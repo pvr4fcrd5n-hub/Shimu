@@ -119,7 +119,9 @@ function CreatorScreen({ props, close }: ScreenComponentProps<'creator'>) {
   const next = (): void => { if (last) finish(); else setStep(steps[at + 1]); };
   const back = (): void => { if (at > 0) setStep(steps[at - 1]); };
 
-  const title = step === 'species' ? '¿Qué animalito eres?' : step === 'colors' ? 'Elige tus colores' : '¿Cómo te llamas?';
+  // editing shows a close button too: keep the titles short so they stay on one or two lines
+  const title = step === 'species' ? (editing ? 'Tu animalito' : '¿Qué animalito eres?')
+    : step === 'colors' ? (editing ? 'Tus colores' : 'Elige tus colores') : '¿Cómo te llamas?';
   const trimmed = name.trim();
 
   return (
@@ -128,7 +130,7 @@ function CreatorScreen({ props, close }: ScreenComponentProps<'creator'>) {
       <div class="c-badge" aria-hidden="true">
         <Lumi size={46} mood={step === 'name' && trimmed ? 'cheer' : 'happy'} />
         <span class="c-badge__text">
-          {step === 'name' && trimmed ? `¡Hola, ${trimmed}!` : editing ? `Nuevo look para ${editing.name}` : `¡Un ${speciesName(look.species).toLowerCase()}!`}
+          {step === 'name' && trimmed ? `¡Hola, ${trimmed}!` : editing ? '¡Nuevo look!' : `¡Un ${speciesName(look.species).toLowerCase()}!`}
         </span>
       </div>
       <IconButton icon="dice" label="¡Sorpréndeme!" tone="honey" hud class="c-dice" onClick={surprise} />
@@ -184,6 +186,10 @@ function CreatorScreen({ props, close }: ScreenComponentProps<'creator'>) {
                 onInput={v => { setName(v.replace(/\s+/g, ' ').slice(0, NAME_MAX)); if (nameError) setNameError(undefined); }}
                 onEnter={finish} />
               <p class="c-name__tip">Así te van a llamar tus amigos de la isla.</p>
+              <div class={cx('c-plate', !trimmed && 'is-empty')} style={{ '--acc': look.accent, '--fur': look.fur } as Record<string, string>} aria-hidden="true">
+                <span class="c-plate__tape" />
+                <span class="c-plate__name">{trimmed || '¿…?'}</span>
+              </div>
             </div>
           )}
         </Panel>

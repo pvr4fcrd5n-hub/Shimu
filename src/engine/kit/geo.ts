@@ -62,6 +62,16 @@ export function profile(pts: [number, number][], steps = 4): THREE.Vector2[] {
   return out;
 }
 
+/** Mesh resolution scale for everything built inside `withDetail` (far-away characters use fewer segments). */
+let DETAIL = 1;
+export function withDetail<T>(k: number, fn: () => T): T {
+  const prev = DETAIL;
+  DETAIL = k;
+  try { return fn(); } finally { DETAIL = prev; }
+}
+/** Scale a segment count by the current detail (never below `min`, never above the full count). */
+export const sg = (n: number, min = 5): number => (DETAIL === 1 ? n : Math.max(Math.min(n, min), Math.round(n * DETAIL)));
+
 export class Geo {
   pos: number[] = [];
   nor: number[] = [];
@@ -144,12 +154,14 @@ export class Geo {
   /** Sphere / ellipsoid (use `s: [x,y,z]`). */
   ball(r: number, o: Part, seg = 16): this {
     // tiny beads (petals, berries, highlights) get very few rows: a 6-row sphere costs 60+ triangles
+    seg = sg(seg, 8);
     const rows = seg <= 5 ? 3 : seg <= 7 ? 4 : Math.max(6, Math.round(seg * 0.7));
     return this.add(new THREE.SphereGeometry(r, seg, rows), o);
   }
 
   /** Upper half sphere (dome), flat side down at y=0. */
   dome(r: number, o: Part, seg = 16, closed = true): this {
+    seg = sg(seg, 8);
     this.add(new THREE.SphereGeometry(r, seg, Math.max(4, Math.round(seg * 0.4)), 0, Math.PI * 2, 0, Math.PI / 2), o);
     if (closed) this.add(new THREE.CircleGeometry(r, seg).rotateX(Math.PI / 2), o);
     return this;
@@ -166,37 +178,37 @@ export class Geo {
 
   /** Cylinder / truncated cone. */
   cyl(rTop: number, rBot: number, h: number, o: Part, seg = 16, open = false): this {
-    return this.add(new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, open), o);
+    return this.add(new THREE.CylinderGeometry(rTop, rBot, h, sg(seg, 6), 1, open), o);
   }
 
   cone(r: number, h: number, o: Part, seg = 16): this {
-    return this.add(new THREE.ConeGeometry(r, h, seg, 1), o);
+    return this.add(new THREE.ConeGeometry(r, h, sg(seg, 6), 1), o);
   }
 
   /** Capsule along y: total height = len + 2r. */
   capsule(r: number, len: number, o: Part, seg = 12): this {
-    return this.add(new THREE.CapsuleGeometry(r, len, 5, seg), o);
+    return this.add(new THREE.CapsuleGeometry(r, len, DETAIL === 1 ? 5 : 3, sg(seg, 6)), o);
   }
 
   /** Torus in the XZ plane (a ring lying flat). `arc` < 2π makes an open ring. */
   ring(R: number, r: number, o: Part, seg = 20, tube = 8, arc = Math.PI * 2): this {
-    return this.add(new THREE.TorusGeometry(R, r, tube, seg, arc).rotateX(Math.PI / 2), o);
+    return this.add(new THREE.TorusGeometry(R, r, sg(tube, 5), sg(seg, 8), arc).rotateX(Math.PI / 2), o);
   }
 
   /** Torus standing in the XY plane (facing +z). */
   hoop(R: number, r: number, o: Part, seg = 20, tube = 8, arc = Math.PI * 2): this {
-    return this.add(new THREE.TorusGeometry(R, r, tube, seg, arc), o);
+    return this.add(new THREE.TorusGeometry(R, r, sg(tube, 5), sg(seg, 8), arc), o);
   }
 
   /** Surface of revolution around y from [radius, y] points (bottom → top). */
   lathe(pts: [number, number][] | THREE.Vector2[], o: Part, seg = 20): this {
     const v = (pts as unknown[]).map(p => (p instanceof THREE.Vector2 ? p : new THREE.Vector2((p as number[])[0], (p as number[])[1])));
-    return this.add(new THREE.LatheGeometry(v, seg), o);
+    return this.add(new THREE.LatheGeometry(v, sg(seg, 8)), o);
   }
 
   /** Smooth lathe through control points (Catmull-Rom). */
   turned(ctrl: [number, number][], o: Part, seg = 20, steps = 4): this {
-    return this.lathe(profile(ctrl, steps), o, seg);
+    return this.lathe(profile(ctrl, DETAIL === 1 ? steps : Math.max(2, Math.round(steps * (DETAIL + 0.15)))), o, seg);
   }
 
   /** Flat disc facing +y. */

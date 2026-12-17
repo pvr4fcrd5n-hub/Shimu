@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../src/data';
+import { BOSQUE } from '../../src/data/islands/bosque';
+import { CORAL } from '../../src/data/islands/coral';
 import { SHIMU } from '../../src/data/islands/shimu';
 import type { IslandDef } from '../../src/data/islandDef';
 import type { IslandQuestTemplate } from '../../src/data/schema';
@@ -88,5 +90,33 @@ describe('Aventura templates against the island layouts', () => {
     expect(problems.some(p => p.startsWith('q_visit_pier:'))).toBe(false);
   });
 
-  it.todo('Cayo Coral and Bosque Susurro: IslandDefs with the spots, friends (Olita, Pino) and finds their Aventuras need');
+  it.skipIf(!filled(CORAL))('Cayo Coral has every spot, friend, tree and find its Aventuras need', () => {
+    expect(checkLayout(CORAL)).toEqual([]);
+  });
+
+  it.skipIf(!filled(BOSQUE))('Bosque Susurro has every spot, friend, tree and find its Aventuras need', () => {
+    expect(checkLayout(BOSQUE)).toEqual([]);
+  });
+
+  it('find spawns and spot ids are unique across islands (the save keys collected finds and shaken trees by id)', () => {
+    const all = [SHIMU, CORAL, BOSQUE];
+    const ids = all.flatMap(d => [...d.finds.map(f => f.id), ...d.spots.filter(s => s.service === 'tree' || s.service === 'plot').map(s => s.id)]);
+    const twice = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(twice).toEqual([]);
+  });
+
+  it('every find a spawn can give exists and lives on that island; every tree gives a real item', () => {
+    const wrong: string[] = [];
+    for (const d of [SHIMU, CORAL, BOSQUE]) {
+      for (const f of d.finds) for (const item of f.items) {
+        const def = data.items[item];
+        if (!def?.find) wrong.push(`${d.id}/${f.id}: ${item} is not a find`);
+        else if (!def.find.islands.includes(d.id)) wrong.push(`${d.id}/${f.id}: ${item} does not live here`);
+        else if (def.find.tag !== f.tag) wrong.push(`${d.id}/${f.id}: ${item} is a ${def.find.tag}, the spawn says ${f.tag}`);
+      }
+      for (const s of d.spots.filter(x => x.service === 'tree')) if (!s.item || !data.items[s.item]) wrong.push(`${d.id}/${s.id}: no fruit item`);
+      for (const n of d.npcs) if (data.npcs[n.npc]?.island !== d.id) wrong.push(`${d.id}: ${n.npc} lives on ${data.npcs[n.npc]?.island}`);
+    }
+    expect(wrong).toEqual([]);
+  });
 });

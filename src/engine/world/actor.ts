@@ -3,6 +3,7 @@ import type { CritterLook, EquippedOutfit } from '../../core/types';
 import { itemColors, itemModel } from '../../data';
 import { Critter } from '../critter/rig';
 import { outfitParts } from '../critter/outfits';
+import { withDetail } from '../kit/geo';
 import { damp, dampAngle } from '../kit/math';
 import type { Island } from './island';
 
@@ -13,7 +14,7 @@ export function wearParts(critter: Critter, outfit: EquippedOutfit | undefined):
     const model = itemModel(id);
     if (model) models[model] = itemColors(id);
   }
-  critter.setOutfit(outfitParts(models, critter.def));
+  critter.setOutfit(withDetail(critter.detail, () => outfitParts(models, critter.def)));
 }
 
 export class Actor {
@@ -32,8 +33,11 @@ export class Actor {
   private stuck = 0;
   private lookKey = '';
 
+  /** Characters in the world are small on screen: they are built with fewer triangles than the close-up ones. */
+  static DETAIL = 0.7;
+
   constructor(look: CritterLook, outfit: EquippedOutfit | undefined, seed = 1, shadows = true) {
-    this.critter = new Critter(look, { seed, shadows });
+    this.critter = new Critter(look, { seed, shadows, detail: Actor.DETAIL });
     this.setLook(look, outfit, true);
   }
 

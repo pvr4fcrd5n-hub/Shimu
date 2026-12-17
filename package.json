@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "shot": "node tools/shot.mjs"
+    "shot": "node tools/shot.mjs",
+    "check:offline": "node tools/check-offline.mjs",
+    "icons": "node tools/make-icons.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dynapuff": "^5.3.1",

@@ -1,0 +1,90 @@
+/* Tiendita de Tito: picture cards with a price tag (buy), tiles with "x3" and price (sell). */
+.s-shop.k-panel { max-width: none; height: 100%; }
+.s-shop .k-panel__body { display: flex; flex-direction: column; gap: var(--sp-4); }
+.s-shop__panel { display: flex; flex-direction: column; gap: var(--sp-5); }
+
+.s-shop__sec { display: flex; flex-direction: column; gap: var(--sp-3); }
+.s-shop__h { display: flex; align-items: center; gap: var(--sp-2); font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); }
+
+.s-shop__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+@media (min-width: 640px) { .s-shop__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .s-shop__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); } }
+
+.s-shop__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 210px;
+  padding: var(--sp-4) var(--sp-3) var(--sp-3);
+  border-radius: var(--r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-paper);
+  text-align: center;
+  color: var(--ink);
+  cursor: pointer;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+  transition: transform var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.s-shop__card:active { transform: translateY(var(--press)) scale(0.98); }
+.s-shop__card:focus-visible { outline: none; box-shadow: var(--ring-focus), var(--shadow-paper); }
+.s-shop__card.s-ppl-nope { animation: k-shake 420ms var(--ease-out); }
+.s-shop__name { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); line-height: var(--lh-snug); text-wrap: balance; }
+.s-shop__owned {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+.s-shop__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 96px;
+  margin-top: auto;
+  padding: 4px 16px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  background: var(--c-honey-soft);
+  box-shadow: 0 3px 0 var(--c-honey-lip);
+}
+.s-shop__tag.is-short { font-size: var(--fs-sm); font-weight: var(--fw-semi); color: var(--ink-soft); background: var(--surface-sunken); box-shadow: 0 3px 0 var(--c-paper-lip); }
+.s-shop__card.is-short .s-ppl__pic { filter: saturate(0.55); opacity: 0.85; }
+
+/* sell */
+.s-shop__all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5);
+  border-radius: var(--r-xl);
+  background: var(--good-soft);
+  box-shadow: inset 0 0 0 2px var(--c-leaf);
+}
+.s-shop__allText { display: flex; flex-direction: column; gap: 2px; }
+.s-shop__allText small { white-space: nowrap; font-family: var(--font-display); font-size: var(--fs-sm); color: var(--good-ink); }
+.s-shop__allText .s-ppl__price { font-size: var(--fs-2xl); }
+.s-shop__sellGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--sp-4) var(--sp-3);
+  justify-items: center;
+}
+
+/* sheets */
+.s-shop__detail { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); padding-block: var(--sp-2) var(--sp-3); text-align: center; }
+.s-shop__detail > .s-ppl__pic { animation: k-pop-in var(--dur-4) var(--ease-spring) both; }
+.s-shop__grows { position: absolute; right: -14px; bottom: -6px; animation: k-pop-in var(--dur-4) var(--ease-spring) 180ms both; }
+.s-shop__about { max-width: 34ch; font-size: var(--fs-md); line-height: var(--lh-body); text-wrap: pretty; }
+.s-shop__about .s-ppl__price { vertical-align: -5px; }
+.s-shop__one { display: flex; align-items: center; gap: 6px; font-size: var(--fs-md); }
+.s-shop__foot { width: 100%; }
+.s-shop__confirm b { display: inline-flex; align-items: center; gap: 3px; vertical-align: -5px; }

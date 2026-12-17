@@ -1,0 +1,172 @@
+/* Mi casita: hello with the avatar, three doors, the saved looks. */
+.s-home .k-panel__body { display: flex; flex-direction: column; gap: var(--sp-4); }
+.s-home__hello {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2);
+  border-radius: var(--r-xl);
+  background: linear-gradient(160deg, var(--c-paper-hi), var(--c-peach-soft));
+  box-shadow: inset 0 0 0 2px var(--surface-line);
+}
+.s-home__me {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, var(--c-paper-hi), var(--c-peach-soft) 80%);
+  box-shadow: 0 0 0 4px var(--c-paper-hi), 0 0 0 6px var(--c-peach);
+}
+.s-home__me img { width: 100%; height: 100%; object-fit: contain; animation: k-bob 3s var(--ease-in-out) infinite; }
+.s-home__me .t-thumb-wait { width: 76px; height: 76px; }
+.s-home__hello-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.s-home__hi {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+.s-home__sub { font-size: var(--fs-md); line-height: var(--lh-snug); color: var(--ink-soft); }
+
+.s-home__doors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+.s-home__door {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--sp-3) 6px var(--sp-4);
+  border: 0;
+  border-radius: var(--r-xl);
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--tone-soft));
+  box-shadow: inset 0 0 0 2px var(--tone-face), 0 var(--lip) 0 var(--tone-lip);
+  cursor: pointer;
+  animation: k-pop-in var(--dur-3) var(--ease-spring) both;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.s-home__door:nth-child(2) { animation-delay: 50ms; }
+.s-home__door:nth-child(3) { animation-delay: 100ms; }
+.s-home__door:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--tone-face), 0 1px 0 var(--tone-lip); }
+.s-home__door:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.s-home__door-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--c-paper-hi);
+  box-shadow: 0 4px 0 var(--tone-lip);
+}
+.s-home__door-label {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: 1.1;
+}
+.s-home__door-hint { font-size: var(--fs-sm); line-height: 1.2; color: var(--ink-soft); text-align: center; }
+.s-home__door-badge { position: absolute; top: 6px; right: 8px; }
+.s-home__door.is-soon { filter: saturate(0.55); }
+.s-home__door.is-soon .s-home__door-icon { opacity: 0.7; }
+.s-home__soon {
+  margin-top: 2px;
+  rotate: -3deg;
+  max-width: 100%;
+  padding: 2px 7px 3px;
+  border-radius: var(--r-xs);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: clamp(11px, 3.2vw, 13px);
+  white-space: nowrap;
+  color: var(--ink);
+  background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.45) 0 4px, transparent 4px 9px), var(--c-lemon);
+  box-shadow: var(--shadow-1);
+}
+
+.s-home__h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--sp-2);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+}
+.s-home__look-row {
+  display: flex;
+  gap: var(--sp-3);
+  overflow-x: auto;
+  padding: 4px 4px 10px;
+  margin: 0 -4px;
+}
+.s-home__look {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 104px;
+  padding: 8px 6px 10px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-lilac-soft));
+  box-shadow: inset 0 0 0 2px var(--c-paper-line), 0 4px 0 var(--surface-lip);
+  cursor: pointer;
+  animation: k-pop-in var(--dur-3) var(--ease-spring) both;
+}
+.s-home__look:active { transform: translateY(3px); }
+.s-home__look:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.s-home__look.is-on {
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-berry-soft));
+  box-shadow: inset 0 0 0 3px var(--c-berry), 0 4px 0 var(--c-berry);
+}
+.s-home__look-pic { display: grid; place-items: center; width: 88px; height: 96px; }
+.s-home__look-pic { overflow: hidden; }
+.s-home__look-pic img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.3); }
+.s-home__look-pic .t-thumb-wait { width: 60px; height: 60px; }
+.s-home__look-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+}
+.s-home__look.is-on .s-home__look-num { color: var(--primary-ink); }
+.s-home__nolooks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  color: var(--ink-soft);
+  background: var(--surface-sunken);
+}
+
+/* narrow: Ropa and Mochila side by side, Decorar as a wide row under them */
+@media (max-width: 520px) {
+  .s-home__doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .s-home__door.is-soon {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    column-gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2);
+  }
+  .s-home__door.is-soon .s-home__door-icon { width: 56px; height: 56px; margin: 0; }
+  .s-home__door.is-soon .s-home__soon { justify-self: end; margin: 0; }
+}

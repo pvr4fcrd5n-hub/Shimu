@@ -1,0 +1,248 @@
+/**
+ * Platicar (`talk`, bare, world `dialogue`: the camera frames the player and the friend).
+ *   open      `actions.talk(npc)` once: the friend's lines (first meeting, a heart beat, the fiesta,
+ *             or today's chat) plus an encouraging "cheer" line; the first talk of the day sends a
+ *             little heart into the Amistad meter on top.
+ *   lines     kit SpeechBubble, tap to continue.
+ *   choices   on the last line: Regalar · the friend's service (Tito Tiendita, Brisa Volar,
+ *             Mimi Buzón, Nana Coco Premios) · Saludar · Adiós.
+ *   Regalar   a sheet with the Mochila things a friend can get (known loves marked with a heart,
+ *             the thing an Aventura asks for flagged) → `giveGift` → the friend's reaction line;
+ *             loved gifts make hearts fly and the friend cheers. Already gave today → a kind line.
+ *   Saludar   `world.emote('wave')` + the friend waves back + `actions.emoteNear(npc)`.
+ */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { friendInfo, inventory, questLog, type BagItem } from '../../core/selectors';
+import type { NpcId } from '../../core/types';
+import { defineScreen, type ScreenComponentProps } from '../app/screens';
+import { useApp, useProfileId, useSave } from '../app/context';
+import { Button, EmptyState, Hearts, Icon, IconButton, Sheet, SpeechBubble, confetti, cx, rewardBurst, type SpeechChoice } from '../kit';
+import { NpcPortrait, ThumbTile, centerOf, npcTone } from './shop/parts';
+import './Talk.css';
+
+type Choice = 'gift' | 'service' | 'wave' | 'bye';
+
+const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon'; open: 'shop' | 'map' | 'mail' | 'premios' }> = {
+  shop: { label: 'Tiendita', icon: 'shop', open: 'shop' },
+  balloon: { label: 'Volar', icon: 'balloon', open: 'map' },
+  mail: { label: 'Buzón', icon: 'mail', open: 'mail' },
+  cafe: { label: 'Premios', icon: 'coupon', open: 'premios' },
+};
+
+const WAVE_BACK = ['¡Hola, hola! ¡Qué bonito saludo!', '¡Hola! Me alegra mucho verte.', '¡Adiós con la manita… digo, hola!', '¡Eso! Un saludo así me pone de buenas.'];
+const GIFT_DEFAULT = { loved: '¡Me encanta! ¡Muchas gracias!', liked: '¡Qué detalle! Muchas gracias.' };
+const GIFTABLE_OTHER = new Set(['material']);
+
+function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
+  const app = useApp();
+  const pid = useProfileId();
+  const npc = props.npc as NpcId;
+  const def = app.game.data.npcs[npc];
+  const info = useSave((s, env) => (pid ? friendInfo(s, env, pid, npc) : null), [pid, npc]);
+  const bag = useSave((s, env) => (pid ? inventory(s, env, pid) : null), [pid]);
+  const asked = useSave((s, env) => {
+    if (!pid) return [] as string[];
+    const log = questLog(s, env, pid);
+    return (log?.island ?? []).filter(q => q.status === 'open' && q.goal.type === 'deliver' && q.goal.npc === npc).map(q => (q.goal as { item: string }).item);
+  }, [pid, npc]);
+
+  const [queue, setQueue] = useState<string[]>([]);
+  const [i, setI] = useState(0);
+  const [giving, setGiving] = useState(false);
+  const [beat, setBeat] = useState(0); // bumps the hearts meter
+  const started = useRef(false);
+  const meter = useRef<HTMLDivElement>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const later = (ms: number, fn: () => void): void => { timers.current.push(setTimeout(fn, ms)); };
+
+  const heartsFly = (amount: number, count?: number): void => {
+    const from = centerOf(bubble.current?.querySelector('.k-say__card')) ?? { x: window.innerWidth / 2, y: window.innerHeight * 0.7 };
+    rewardBurst({ from, to: meter.current?.querySelector('.k-hearts') ?? meter.current ?? undefined, icon: 'heart', amount, count, onArrive: () => setBeat(b => b + 1) });
+  };
+
+  useEffect(() => {
+    if (started.current || !pid) return;
+    started.current = true;
+    app.audio.sfx('talkOpen');
+    const r = app.actions.talk(npc);
+    if (!r.ok) {
+      setQueue([def ? `¡Hola! Soy ${def.name}.` : '¡Hola!']);
+      return;
+    }
+    const lines = r.value.lines.length ? r.value.lines.slice() : ['¡Hola! ¡Qué gusto verte!'];
+    if (r.value.cheer) lines.push(r.value.cheer);
+    setQueue(lines);
+    setI(0);
+    app.world.npcEmote(npc, r.value.kind === 'first' ? 'wave' : r.value.kind === 'level' ? 'cheer' : 'talk');
+    const pts = r.value.reward?.friendship?.points;
+    if (pts) later(900, () => heartsFly(pts, 2));
+  }, [pid, npc]);
+
+  const say = (line: string): void => { setQueue([line]); setI(0); };
+
+  const choices = useMemo((): SpeechChoice<Choice>[] => {
+    const list: SpeechChoice<Choice>[] = [{ value: 'gift', label: 'Regalar', icon: 'gift', variant: 'primary' }];
+    const svc = def?.service ? SERVICE[def.service] : undefined;
+    if (svc) list.push({ value: 'service', label: svc.label, icon: svc.icon, variant: 'good' });
+    list.push({ value: 'wave', label: 'Saludar', icon: 'hand', variant: 'secondary' });
+    list.push({ value: 'bye', label: 'Adiós', icon: 'close', variant: 'secondary' });
+    return list;
+  }, [def?.service]);
+
+  const choose = (c: Choice): void => {
+    if (c === 'bye') { app.world.npcEmote(npc, 'wave'); close(); return; }
+    if (c === 'wave') {
+      app.world.emote('wave');
+      app.world.npcEmote(npc, 'wave');
+      app.actions.emoteNear(npc);
+      app.audio.sfx('chime');
+      say(WAVE_BACK[Math.floor(Math.random() * WAVE_BACK.length)]);
+      return;
+    }
+    if (c === 'service') {
+      const svc = def?.service ? SERVICE[def.service] : undefined;
+      if (svc) app.ui.open(svc.open, {});
+      return;
+    }
+    // gift
+    if (info && !info.canGift && !asked.length) {
+      app.world.npcEmote(npc, 'nod');
+      say('¡Hoy ya me diste un regalo! Gracias. Mañana con gusto recibo otro.');
+      return;
+    }
+    setGiving(true);
+  };
+
+  const give = (item: string): void => {
+    setGiving(false);
+    const r = app.ok(app.actions.giveGift(npc, item));
+    if (!r) return;
+    const line = r.line ?? (r.loved ? GIFT_DEFAULT.loved : GIFT_DEFAULT.liked);
+    say(line);
+    if (r.loved) {
+      app.audio.sfx('heart');
+      app.world.npcEmote(npc, 'cheer');
+      later(450, () => { heartsFly(r.points, 6); confetti({ origin: meter.current ?? undefined, count: 40 }); });
+    } else {
+      app.audio.sfx('gift');
+      app.world.npcEmote(npc, 'nod');
+      if (r.points) later(450, () => heartsFly(r.points, 3));
+    }
+  };
+
+  if (!def) {
+    return (
+      <div class="s-talk">
+        <div class="s-talk__lost k-hud">
+          <EmptyState icon="info" title="No encontramos a ese amigo" action={<Button onClick={close} icon="back">Volver</Button>} />
+        </div>
+      </div>
+    );
+  }
+
+  const tone = npcTone(npc);
+  const hearts = info ? info.hearts + (info.progress.max ? 0 : info.progress.pct) : 0;
+  const last = i >= queue.length - 1;
+  const text = queue[i] ?? '';
+
+  return (
+    <div class="s-talk">
+      <div class="s-talk__top">
+        <div ref={meter} class={cx('s-talk__meter k-hud', `tone-${tone}`)} key={`m${beat}`} data-beat={beat > 0 ? '' : undefined}>
+          <span class="s-talk__who">
+            <b>{def.name}</b>
+            <small>{def.role}</small>
+          </span>
+          <Hearts value={hearts} size={30} label={`Amistad con ${def.name}`} />
+        </div>
+        <IconButton icon="close" label="Adiós" size="md" hud onClick={close} sound="close" class="s-talk__close" />
+      </div>
+
+      <div ref={bubble} class="s-talk__bottom">
+        {text && (
+          <SpeechBubble<Choice>
+            key={`${queue.join('|')}#${i}`}
+            name={def.name}
+            text={text}
+            tone={tone}
+            avatar={<NpcPortrait npc={npc} size={84} />}
+            choices={last ? choices : undefined}
+            onChoice={choose}
+            onNext={last ? undefined : () => setI(n => n + 1)}
+            onSpeak={() => app.say(text)}
+            class="s-talk__say"
+          />
+        )}
+      </div>
+
+      <GiftSheet
+        open={giving}
+        name={def.name}
+        tone={tone}
+        bag={bag}
+        loves={info?.knownLoves ?? []}
+        asked={asked}
+        canGift={info?.canGift ?? true}
+        onGive={give}
+        onShop={() => { setGiving(false); app.ui.open('shop', { tab: 'buy' }); }}
+        onClose={() => setGiving(false)}
+      />
+    </div>
+  );
+}
+
+function GiftSheet({ open, name, bag, loves, asked, canGift, onGive, onShop, onClose }: {
+  open: boolean; name: string; tone: string; bag: ReturnType<typeof inventory> | null; loves: string[]; asked: string[]; canGift: boolean;
+  onGive: (item: string) => void; onShop: () => void; onClose: () => void;
+}) {
+  const items: BagItem[] = useMemo(() => {
+    if (!bag) return [];
+    const all = [...bag.gifts, ...bag.finds, ...bag.seeds, ...bag.other.filter(o => GIFTABLE_OTHER.has(o.kind))];
+    const rank = (b: BagItem) => (asked.includes(b.item) ? 0 : loves.includes(b.item) ? 1 : b.kind === 'gift' ? 2 : 3);
+    return all.sort((a, b) => rank(a) - rank(b));
+  }, [bag, loves, asked]);
+  const list = canGift ? items : items.filter(b => asked.includes(b.item));
+
+  return (
+    <Sheet open={open} onClose={onClose} title={`Un regalo para ${name}`} icon="gift" iconTone="berry" size="md" class="s-talk__sheet">
+      <div class="s-talk__gift">
+        <p class="s-talk__hint">
+          <Icon name="heart" size={26} />
+          {canGift ? <span>Un regalo al día. ¡Lo que más le gusta vale <b>doble</b>!</span> : <span>Hoy ya le diste un regalo, pero puedes entregarle lo que te pidieron.</span>}
+        </p>
+        {list.length ? (
+          <div class="s-talk__grid">
+            {list.map(b => (
+              <div key={b.item} class="s-talk__cell">
+                <ThumbTile item={b.item} count={b.qty} size="md" showLabel onClick={() => onGive(b.item)} />
+                {asked.includes(b.item) ? (
+                  <span class="s-talk__flag is-asked"><Icon name="flag" size={20} />¡Te lo pidió!</span>
+                ) : loves.includes(b.item) ? (
+                  <span class="s-talk__flag is-loved"><Icon name="heart" size={20} />Le encanta</span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon="bag"
+            title="Tu Mochila está vacía"
+            text="Busca conchas, frutas y flores en la isla, o compra un pastelito con Tito."
+            action={<Button variant="secondary" icon="shop" onClick={onShop}>Ir a la Tiendita</Button>}
+            class="s-talk__empty"
+          />
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+defineScreen({
+  id: 'talk',
+  layout: 'bare',
+  world: 'dialogue',
+  insets: (w, h) => (w > h ? { top: 96, bottom: Math.round(Math.min(300, h * 0.36)) } : { top: 110, bottom: Math.round(Math.min(380, h * 0.42)) }),
+  component: TalkScreen,
+});

@@ -19,6 +19,7 @@ import { loadScreens } from '../ui/screens';
 import { setUiSoundHandler, toast } from '../ui/kit';
 import { startBridge } from './bridge';
 import { installDebug } from './debug';
+import { startOffline } from './offline';
 
 const params = new URLSearchParams(location.search);
 const flag = (k: string): boolean => params.has(k) && params.get(k) !== '0';
@@ -96,7 +97,15 @@ const save = game.store.get();
 if (!save.activeProfile) ui.open(save.order.length ? 'title' : 'creator', {});
 
 const root = document.getElementById('app')!;
-void loadScreens().then(() => { render(<AppContext.Provider value={app}><Root /></AppContext.Provider>, root); });
+void loadScreens().then(() => {
+  render(<AppContext.Provider value={app}><Root /></AppContext.Provider>, root);
+  // the first-paint splash from index.html fades out once the real UI is up
+  const boot = document.getElementById('boot');
+  if (boot) { boot.classList.add('is-gone'); window.setTimeout(() => boot.remove(), 600); }
+});
+
+// installable + works without a connection after the first visit (production builds only)
+if (import.meta.env.PROD && !debug) startOffline();
 
 const markReady = (): void => { dbg.ready = true; (window as unknown as { __ready: boolean }).__ready = true; };
 const offReady = world.on('ready', () => { offReady(); markReady(); });

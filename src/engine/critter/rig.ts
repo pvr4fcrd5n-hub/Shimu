@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import type { CritterLook, OutfitSlot } from '../../core/types';
 import type { EmoteName } from '../api';
-import { Geo, type V3, type Xf } from '../kit/geo';
+import { Geo, sg, withDetail, type V3, type Xf } from '../kit/geo';
 import { MAT } from '../kit/material';
 import { col, mix, shade, type ColorLike } from '../kit/palette';
 import { Spring, TAU, clamp, clamp01, damp, easeInOut, hash01, lerp, smoothstep } from '../kit/math';
@@ -135,7 +135,7 @@ export function headCtx(def: SpeciesDef): Head {
   const FQ = (x: number, y: number): THREE.Quaternion => { face(x, y); return new THREE.Quaternion().setFromUnitVectors(Z, _v); };
 
   const skull = (paint?: (dx: number, dy: number, dz: number) => number): THREE.BufferGeometry => {
-    const g = new THREE.SphereGeometry(1, 44, 30);
+    const g = new THREE.SphereGeometry(1, sg(44, 26), sg(30, 18));
     const wts = paint ? new Float32Array(g.getAttribute('position').count) : null;
     const pos = g.getAttribute('position') as THREE.BufferAttribute;
     const nor = g.getAttribute('normal') as THREE.BufferAttribute;
@@ -260,7 +260,7 @@ function blobMesh(): THREE.Mesh {
 
 // ───────────────────────── the critter ─────────────────────────
 
-export interface CritterOpts { blob?: boolean; seed?: number; shadows?: boolean; scale?: number }
+export interface CritterOpts { blob?: boolean; seed?: number; shadows?: boolean; scale?: number; /** Mesh resolution, 1 = full (close-ups); world characters use less. */ detail?: number }
 
 interface Eye { side: 1 | -1; group: THREE.Group; open: THREE.Mesh; arc: THREE.Mesh }
 
@@ -294,6 +294,8 @@ export class Critter {
   private outfit: OutfitParts = {};
   private shadows: boolean;
   private seed: number;
+  /** Mesh resolution the body is built with. */
+  readonly detail: number;
 
   private pose: Pose = { lift: 0, squash: 0, lean: 0, roll: 0, twist: 0, spin: 0, sit: 0, headX: 0, headY: 0, headZ: 0, armLs: 0, armLr: 0, armRs: 0, armRr: 0, legLs: 0, legRs: 0, legLr: 0, legRr: 0, ears: 0, wag: 0, eyes: 'open', mouth: 'rest' };
   private phase = 0; private moveW = 0; private runW = 0;
@@ -314,6 +316,7 @@ export class Critter {
     this.shadows = opts.shadows ?? true;
     this.seed = opts.seed ?? hash01(look.species.length * 7.3 + look.fur.charCodeAt(1));
     this.scale = opts.scale ?? 1;
+    this.detail = opts.detail ?? 1;
     this.nextBlink = 0.6 + this.seed * 3;
     this.phase = this.seed * 6;
 
@@ -362,6 +365,10 @@ export class Critter {
   }
 
   private rebuild(): void {
+    withDetail(this.detail, () => this.build());
+  }
+
+  private build(): void {
     for (const m of this.meshes) { m.parent?.remove(m); m.geometry.dispose(); }
     this.meshes.length = 0;
     const def = this.def, look = this.look, o = this.outfit;

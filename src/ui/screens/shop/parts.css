@@ -1,0 +1,77 @@
+/* Shared pieces of the friends-and-shops screens (prefix s-ppl). */
+.s-ppl__wait {
+  display: block;
+  width: 56%;
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  opacity: 0.7;
+}
+
+.s-ppl__pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  background: radial-gradient(90% 90% at 40% 30%, var(--surface-raised), var(--tone-soft, var(--surface-sunken)) 75%);
+  box-shadow: 0 5px 0 var(--tone-lip, var(--c-paper-lip)), inset 0 0 0 3px rgb(255 255 255 / 0.7);
+}
+.s-ppl__pic.tone-paper { --tone-soft: var(--c-sand); --tone-lip: var(--c-paper-lip); }
+.s-ppl__pic img { width: 86%; height: 86%; object-fit: contain; -webkit-user-drag: none; }
+.s-ppl__pic .s-ppl__wait { width: 60%; }
+
+/* the friend who hosts a screen */
+.s-ppl__host { display: flex; align-items: center; gap: var(--sp-3); }
+.s-ppl__host .k-avatar { flex: none; }
+.s-ppl__say {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 2px var(--tone-face);
+  animation: k-rise-in var(--dur-3) var(--ease-out) both;
+}
+.s-ppl__say::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  background: var(--tone-soft);
+  border-left: 2px solid var(--tone-face);
+  border-bottom: 2px solid var(--tone-face);
+  transform: rotate(45deg);
+}
+.s-ppl__say b { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-sm); color: var(--tone-ink); }
+
+.s-ppl__price { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-display); line-height: 1; }
+.s-ppl__price b { font-weight: var(--fw-bold); }
+
+.s-ppl__pills { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.s-ppl__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 14px 4px 8px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  background: var(--surface-raised);
+  box-shadow: 0 3px 0 var(--c-paper-lip);
+}
+
+.s-ppl-nope { animation: k-shake 420ms var(--ease-out); }

@@ -1,7 +1,7 @@
 /** `window.__shimu`: the debug API used by automated playtests and by hand in the console. */
 import * as selectors from '../core/selectors';
 import type { ManualClock } from '../core/game';
-import type { AvatarSpec, Reward } from '../core/types';
+import type { AvatarSpec, IslandId, Reward } from '../core/types';
 import type { App } from '../ui/app/context';
 import type { ScreenId, ScreenProps } from '../ui/app/uiState';
 
@@ -27,6 +27,8 @@ export interface DebugApi {
     advanceDays(n: number): void;
     teleport(x: number, z: number): void;
     finishQuest(id: string): void;
+    /** Unlock every island that exists (gives stars) and fly to one. */
+    fly(island: string): void;
   };
 }
 
@@ -66,6 +68,7 @@ export function installDebug(app: App, clock: ManualClock | null): DebugApi {
       },
       teleport(x, z) { world.teleport({ x, z }); },
       finishQuest(id) { actions.completeQuest(id); },
+      fly(island) { actions.devGrant({ stars: 200 }); actions.travel(island as IslandId); },
     },
   };
   (window as unknown as { __shimu: DebugApi }).__shimu = api;

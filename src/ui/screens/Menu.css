@@ -122,3 +122,19 @@
   flex: none;
   color: var(--ink-faint);
 }
+
+/* phone: avatar beside name + bar, the sentence and the tags get the whole width below */
+@media (max-width: 480px) {
+  .mn-me {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--sp-4);
+    row-gap: 8px;
+    align-items: center;
+  }
+  .mn-me__pic { grid-row: 1 / span 2; }
+  .mn-me__info { display: contents; }
+  .mn-me__name { align-self: end; }
+  .mn-me .k-prog { align-self: start; }
+  .mn-me__line, .mn-me__chips { grid-column: 1 / -1; }
+}

@@ -411,7 +411,7 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
   }),
 
   colibri: base({
-    scale: 0.5, hover: 1.05,
+    scale: 0.6, hover: 0.95,
     head: { a: 0.27, b: 0.25, c: 0.255, y: 0.2, z: 0.01 },
     face: { eyeX: 0.118, eyeY: 0.004, eyeS: 1, blushX: 0.186, blushY: -0.056, noseY: -0.05, mouthY: -0.1 },
     nose: 'none', mouth: 'none', bellyPatch: false,

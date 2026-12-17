@@ -365,6 +365,47 @@
   font-size: var(--fs-md);
   color: var(--ink-soft);
 }
+/* name tag preview: a little sticker in the player's own colours */
+.c-plate {
+  position: relative;
+  align-self: center;
+  margin: 14px 0 6px;
+  max-width: 100%;
+  padding: 16px 34px 18px;
+  border-radius: 24px;
+  border: 4px solid var(--c-paper-hi);
+  background: color-mix(in srgb, var(--acc) 34%, var(--c-paper-hi));
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--acc) 55%, var(--ink) 8%), var(--shadow-hud);
+  rotate: -2deg;
+  animation: c-plate-in 420ms var(--ease-bounce) both;
+}
+.c-plate__tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 64px;
+  height: 22px;
+  translate: -50% 0;
+  rotate: 4deg;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fur) 55%, transparent);
+}
+.c-plate__name {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 7vw, 38px);
+  line-height: 1.1;
+  color: var(--ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.c-plate.is-empty .c-plate__name {
+  color: var(--ink-soft);
+  opacity: 0.6;
+}
+@keyframes c-plate-in {
+  from { opacity: 0; scale: 0.85; }
+}
 
 @media (min-width: 700px) {
   .c-species__pic {
@@ -431,4 +472,9 @@
   .c-next {
     min-width: 150px;
   }
+}
+
+@media (min-width: 700px) {
+  .c-plate { margin-top: 36px; padding: 22px 46px 24px; }
+  .c-plate__name { font-size: 46px; }
 }
