@@ -18,8 +18,13 @@ const ONCE_MS = 60_000;          // never restart twice within this (belt and br
 const RELOAD_KEY = 'shimu-restarted';
 
 export function startOffline(): void {
-  if (!('serviceWorker' in navigator)) return;
-  const sw = navigator.serviceWorker;
+  // Inside a sandboxed frame (a preview embedded in another page) even reading
+  // `navigator.serviceWorker` throws: the game then simply runs as a plain online page.
+  let sw: ServiceWorkerContainer;
+  try {
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker) return;
+    sw = navigator.serviceWorker;
+  } catch { return; }
   let stale = false;                               // a newer build is active: this page is the old one
   let safeUntil = performance.now() + QUIET_MS;
   let hiddenAt = 0;
