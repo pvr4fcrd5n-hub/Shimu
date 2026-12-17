@@ -11,6 +11,9 @@
     "test": "vitest run",
     "shot": "node tools/shot.mjs",
     "check:offline": "node tools/check-offline.mjs",
+    "build:worker": "node tools/build-worker.mjs",
+    "serve:worker": "node tools/serve-worker.mjs",
+    "deploy": "node tools/deploy.mjs",
     "icons": "node tools/make-icons.mjs"
   },
   "dependencies": {
