@@ -1,0 +1,179 @@
+/* Sheet: bottom sheet (< 700px) / centred dialog (>= 700px). */
+.k-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--edge-t) var(--safe-r) 0 var(--safe-l);
+  overscroll-behavior: contain;
+}
+.k-sheet__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-scrim);
+  backdrop-filter: blur(var(--scrim-blur));
+  -webkit-backdrop-filter: blur(var(--scrim-blur));
+  animation: k-fade-in var(--dur-3) var(--ease-out) both;
+  touch-action: none;
+}
+.k-sheet-root.is-out .k-sheet__scrim {
+  animation: k-fade-out var(--dur-3) var(--ease-in) both;
+}
+.k-sheet {
+  --r: var(--r-2xl);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100dvh - var(--edge-t) - 24px);
+  border-radius: var(--r) var(--r) 0 0;
+  background: var(--surface);
+  box-shadow: inset 0 2px 0 var(--c-paper-hi), 0 -10px 30px rgb(var(--shadow-rgb) / 0.25);
+  color: var(--ink);
+  padding-bottom: var(--safe-b);
+  animation: k-sheet-up var(--dur-4) var(--ease-spring) both;
+  outline: none;
+}
+.k-sheet-root.is-out .k-sheet {
+  animation: k-sheet-down var(--dur-3) var(--ease-in) both;
+}
+@keyframes k-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes k-sheet-down {
+  to { transform: translateY(105%); }
+}
+.k-sheet__grip {
+  align-self: center;
+  width: 48px;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: var(--r-pill);
+  background: var(--c-paper-lip);
+  flex: none;
+}
+.k-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 64px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-5);
+  border-bottom: var(--seam);
+  flex: none;
+}
+.k-sheet__head.is-bare {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  border: 0;
+  min-height: 0;
+  z-index: 1;
+}
+.k-sheet__medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(100% 90% at 35% 25%, var(--tone-hi), var(--tone-face) 65%);
+  box-shadow: 0 3px 0 var(--tone-lip);
+  transform: rotate(-6deg);
+}
+.k-sheet__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-xl);
+}
+.k-sheet__close {
+  margin-left: auto;
+  flex: none;
+}
+.k-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+}
+.k-sheet__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  justify-content: flex-end;
+  padding: var(--sp-3) var(--sp-5) calc(var(--sp-4) + var(--lip));
+  border-top: var(--seam);
+  flex: none;
+}
+@media (max-width: 699.98px) {
+  .k-sheet__foot > .k-btn {
+    flex: 1 1 140px;
+  }
+}
+
+@media (min-width: 700px) {
+  .k-sheet-root {
+    align-items: center;
+    padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l);
+  }
+  .k-sheet {
+    width: min(100%, 560px);
+    max-height: min(86dvh, 760px);
+    border-radius: var(--r);
+    padding-bottom: 0;
+    box-shadow: var(--hud-outline), inset 0 2px 0 var(--c-paper-hi), 0 var(--lip-lg) 0 var(--surface-lip), var(--shadow-4);
+    animation: k-enter var(--dur-4) var(--ease-out) both;
+  }
+  .k-sheet--sm { width: min(100%, 440px); }
+  .k-sheet--lg { width: min(100%, 780px); }
+  .k-sheet-root.is-out .k-sheet {
+    animation: k-exit var(--dur-2) var(--ease-in) both;
+  }
+  .k-sheet__grip {
+    display: none;
+  }
+}
+
+/* ConfirmDialog */
+.k-confirm .k-sheet__body {
+  padding-top: var(--sp-6);
+}
+.k-confirm__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--sp-3);
+}
+.k-confirm__medal {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(100% 90% at 35% 25%, var(--tone-hi), var(--tone-soft) 70%);
+  box-shadow: 0 4px 0 var(--tone-face);
+  animation: k-pop-in var(--dur-4) var(--ease-bounce) both 80ms;
+}
+.k-confirm__title {
+  font-size: var(--fs-xl);
+  text-wrap: balance;
+}
+.k-confirm__msg {
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+  max-width: 32ch;
+}
+.k-confirm__actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+  gap: var(--sp-3);
+  width: 100%;
+  margin-top: var(--sp-3);
+  padding-bottom: var(--lip);
+}
+.k-confirm__actions > .k-btn {
+  flex: 1 1 150px;
+}

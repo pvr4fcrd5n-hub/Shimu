@@ -1,0 +1,3 @@
+/* Shimu UI styles entry. Import once at app boot: import '@/ui/styles/index.css'; */
+@import './tokens.css';
+@import './base.css';

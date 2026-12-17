@@ -1,0 +1,92 @@
+/**
+ * Catalog schema (lead-owned contract): the shape of the static game data in src/data.
+ * Core logic never imports catalog files directly: it reads `ctx.data: Catalogs`, so logic can be
+ * tested with tiny fixture catalogs and must work for any catalog content.
+ */
+import type {
+  CollectionDef, CouponDef, IslandGoal, IslandId, IslandMeta, ItemDef, ItemId, NpcDef, NpcId,
+  TaskCategory, TaskSchedule,
+} from '../core/types';
+
+/** An island quest ("Aventura") the daily picker can choose. */
+export interface IslandQuestTemplate {
+  id: string;
+  /** Kid-facing Spanish, short ("Junta 3 conchas"). */
+  title: string;
+  subtitle?: string;
+  /** Icon id from ui/icons. */
+  icon: string;
+  /** Island where it happens; the profile must have it unlocked. */
+  island: IslandId;
+  /** The goal; its count (or list length) is the quest's target. */
+  goal: IslandGoal;
+  /** NPC involved (gets friendship when the quest is finished). */
+  npc?: NpcId;
+  minLevel?: number;
+  /** Only offered between these days (MM-DD, inclusive, may wrap the year). */
+  season?: { from: string; to: string };
+}
+
+/** What a friend says. Every string is one speech bubble: max ~90 characters, Spanish (Mexico). */
+export interface NpcDialogue {
+  /** First meeting, 2–4 bubbles. */
+  first: string[];
+  /** Everyday chats; one is picked per day (rotating, seeded). Each is 1–3 bubbles. */
+  daily: string[][];
+  /** Said once when a heart level is reached. Keys 1–5. */
+  levels: Record<number, string[]>;
+  /** Reactions to a gift they love / like. One bubble each; one is picked. */
+  giftLoved: string[];
+  giftLiked: string[];
+  /** Thanks after an island quest with them. */
+  thanks: string[];
+  /** Encouragement when the kid still has real tasks to do today / when the day is complete. */
+  cheerTodo: string[];
+  cheerDone: string[];
+  /** Fiesta season chats (Dec 16 – Jan 6). */
+  fiesta?: string[][];
+}
+
+export interface TaskTemplate {
+  title: string;
+  icon: string;
+  category: TaskCategory;
+  effort: 1 | 2 | 3;
+  timeOfDay?: 'manana' | 'tarde' | 'noche';
+  schedule: TaskSchedule | { kind: 'daily' };
+}
+
+/** A set of tasks a parent adds in one tap. */
+export interface Routine { id: string; name: string; desc: string; tasks: TaskTemplate[] }
+
+export interface Catalogs {
+  items: Record<ItemId, ItemDef>;
+  itemList: ItemDef[];
+  collections: CollectionDef[];
+  npcs: Record<NpcId, NpcDef>;
+  npcList: NpcDef[];
+  islands: IslandMeta[];
+  questTemplates: IslandQuestTemplate[];
+  dialogue: Record<NpcId, NpcDialogue>;
+  /** Each friend's own outfit pieces, paid at heart levels 3 and 5. */
+  friendGifts: Record<NpcId, { piece1: ItemId; piece2: ItemId }>;
+  /** The four team-collection pieces, in milestone order. */
+  teamPieces: ItemId[];
+  /** The four fiesta-collection pieces, in piñata hit-day order. */
+  fiestaPieces: ItemId[];
+  reyesCrown: ItemId;
+  /** The three outfit pieces every new profile owns. */
+  starterOutfit: ItemId[];
+  /** Fixed stock of the Tiendita (seeds and treats). */
+  tiendita: ItemId[];
+  /** Small treasures a shaken tree may drop. */
+  treeTreasures: ItemId[];
+  candy: ItemId;
+  /** Milestone stickers by key: 'streak14', 'faro', and `friend:<npcId>`. */
+  stickers: Record<string, ItemId>;
+  routines: Routine[];
+  /** One-tap task ideas for the parent, by category. */
+  taskSuggestions: TaskTemplate[];
+  /** Suggested Premios (created inactive). */
+  coupons: Omit<CouponDef, 'id' | 'active'>[];
+}

@@ -1,0 +1,243 @@
+/* SpeechBubble (NPC dialogue box) and Coachmark (tip bubble). */
+.k-say {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  pointer-events: auto;
+}
+.k-say__card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'text tools';
+  gap: var(--sp-2) var(--sp-3);
+  min-height: 112px;
+  padding: 26px var(--sp-4) var(--sp-4) var(--sp-5);
+  border-radius: var(--r-2xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-hud);
+  color: var(--ink);
+  cursor: pointer;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+  -webkit-tap-highlight-color: transparent;
+}
+/* little tail up toward the speaker */
+.k-say__card::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 120px;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px 0 0 0;
+  background: var(--surface);
+  box-shadow: -2px -2px 0 0 rgb(255 255 255 / 0.95);
+  transform: rotate(45deg);
+}
+.k-say.has-avatar .k-say__card {
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: 'avatar text tools';
+  padding-left: var(--sp-4);
+}
+.k-say.has-avatar .k-say__card::before {
+  left: 40px;
+}
+.k-say__avatar {
+  grid-area: avatar;
+  align-self: center;
+}
+.k-say__name {
+  position: absolute;
+  top: -16px;
+  left: 22px;
+  --zz: 5px;
+  padding: 5px 18px 4px;
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+  color: var(--c-ink);
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.32) 0 4px, transparent 4px 9px),
+    var(--tone-face);
+  transform: rotate(-3deg);
+  filter: drop-shadow(0 2px 0 var(--tone-lip));
+  -webkit-mask:
+    conic-gradient(from -135deg at left, #0000, #000 1deg 89deg, #0000 90deg) 0 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    conic-gradient(from 45deg at right, #0000, #000 1deg 89deg, #0000 90deg) 100% 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    linear-gradient(#000 0 0) 50% 50% / calc(100% - var(--zz) * 2 + 1px) 100% no-repeat;
+  mask:
+    conic-gradient(from -135deg at left, #0000, #000 1deg 89deg, #0000 90deg) 0 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    conic-gradient(from 45deg at right, #0000, #000 1deg 89deg, #0000 90deg) 100% 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    linear-gradient(#000 0 0) 50% 50% / calc(100% - var(--zz) * 2 + 1px) 100% no-repeat;
+}
+.k-say.has-avatar .k-say__name {
+  left: 96px;
+}
+.k-say__text {
+  grid-area: text;
+  align-self: center;
+  font-family: var(--font-text);
+  font-size: 1.1875rem; /* 19px: dialogue is the main reading in the game */
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.k-say__ghost {
+  visibility: hidden;
+}
+.k-say__tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.k-say__next {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-top: auto;
+  border-radius: 50%;
+  color: var(--c-ink);
+  opacity: 0.35;
+  transition: opacity var(--dur-2);
+}
+.k-say__next.is-ready {
+  opacity: 1;
+  background: var(--tone-soft);
+  box-shadow: 0 3px 0 var(--tone-lip);
+  animation: k-bob 1.1s var(--ease-in-out) infinite;
+}
+.k-say__next:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.k-say__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  padding-bottom: var(--lip);
+}
+.k-say__choices > .k-btn {
+  animation: k-enter var(--dur-4) var(--ease-out) both;
+}
+.k-say__choices > .k-btn:nth-child(2) { animation-delay: 60ms; }
+.k-say__choices > .k-btn:nth-child(3) { animation-delay: 120ms; }
+@media (max-width: 520px) {
+  .k-say__choices > .k-btn {
+    flex: 1 1 100%;
+  }
+  .k-say.has-avatar .k-say__card {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'text tools';
+    padding-left: var(--sp-5);
+    padding-top: 52px;
+  }
+  .k-say.has-avatar .k-say__avatar .k-avatar {
+    --d: 64px !important;
+  }
+  .k-say.has-avatar .k-say__avatar {
+    position: absolute;
+    top: -30px;
+    left: 14px;
+  }
+  .k-say.has-avatar .k-say__name {
+    left: 82px;
+  }
+  .k-say.has-avatar .k-say__card::before {
+    display: none;
+  }
+}
+
+/* Coachmark */
+.k-coach-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-coach);
+  pointer-events: none;
+}
+.k-coach__ring {
+  position: fixed;
+  border-radius: 999px;
+  box-shadow: 0 0 0 4px var(--c-lemon), 0 0 0 8px rgb(255 226 122 / 0.45);
+  animation: k-coach-ring 1.4s var(--ease-in-out) infinite;
+}
+.k-coach-root.is-dim .k-coach__ring {
+  box-shadow: 0 0 0 4px var(--c-lemon), 0 0 0 9999px rgb(74 59 92 / 0.4);
+  animation: none;
+}
+@keyframes k-coach-ring {
+  0%, 100% { scale: 1; opacity: 1; }
+  50% { scale: 1.08; opacity: 0.75; }
+}
+.k-coach {
+  position: fixed;
+  display: flex;
+  gap: var(--sp-3);
+  width: min(340px, calc(100vw - 24px));
+  padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + var(--lip));
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-hud);
+  pointer-events: auto;
+  animation: k-enter var(--dur-4) var(--ease-out) both;
+}
+.k-coach::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--ax) - 12px);
+  width: 24px;
+  height: 24px;
+  border-radius: 4px 0 0 0;
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+.k-coach.is-bottom {
+  transform-origin: var(--ax) 0;
+}
+.k-coach.is-bottom::before {
+  top: -10px;
+  box-shadow: -2px -2px 0 rgb(255 255 255 / 0.95);
+}
+.k-coach.is-top {
+  transform-origin: var(--ax) 100%;
+}
+.k-coach.is-top::before {
+  bottom: -12px;
+  border-radius: 0 0 4px 0;
+  box-shadow: 2px 2px 0 var(--surface-lip);
+}
+.k-coach__lumi {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--c-honey-soft);
+  box-shadow: 0 3px 0 var(--c-honey-lip);
+  animation: k-bob 2.4s var(--ease-in-out) infinite;
+}
+.k-coach__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.k-coach__title {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+}
+.k-coach__text {
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}

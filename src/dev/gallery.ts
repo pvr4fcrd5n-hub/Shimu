@@ -1,0 +1,71 @@
+/**
+ * Look-dev gallery (not shipped to players): renders the stage, an island, models and critters
+ * with URL parameters so screenshots can be compared.
+ *   ?view=island|top|models|critters   &hour=12.5   &cam=x,y,z,tx,ty,tz   &q=high|medium|low
+ */
+import * as THREE from 'three';
+import { Stage } from '../engine/render/stage';
+import { buildTerrain } from '../engine/world/terrain';
+import { SHIMU } from '../data/islands/shimu';
+
+const params = new URLSearchParams(location.search);
+const view = params.get('view') ?? 'island';
+const hour = Number(params.get('hour') ?? 12.5);
+
+const canvas = document.createElement('canvas');
+canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none';
+document.body.style.margin = '0';
+document.body.appendChild(canvas);
+
+const stage = new Stage(canvas, { preserveDrawingBuffer: true });
+stage.setQuality((params.get('q') as 'high') ?? 'high');
+stage.resize(innerWidth, innerHeight);
+addEventListener('resize', () => stage.resize(innerWidth, innerHeight));
+stage.setHour(hour);
+
+const extras: ((dt: number, t: number) => void)[] = [];
+
+async function main(): Promise<void> {
+  if (view === 'island' || view === 'top') {
+    const terrain = buildTerrain(SHIMU, 2048);
+    stage.scene.add(terrain.mesh, ...terrain.ponds);
+    stage.sea.setIsland(terrain.sdf, terrain.half);
+    stage.setSeaColors(SHIMU.colors.shallow, SHIMU.colors.deep);
+    const mod = await import('./galleryIsland');
+    mod.populate(stage, terrain, extras);
+    if (view === 'top') {
+      stage.camera.fov = 30;
+      stage.camera.position.set(0, 150, 0.01);
+      stage.camera.lookAt(0, 0, 0);
+      stage.setShadowRange(40);
+      stage.focusShadow(new THREE.Vector3(0, 0, 0));
+    } else {
+      const c = (params.get('cam') ?? '0,17,29,0,1,2').split(',').map(Number);
+      stage.camera.position.set(c[0], c[1], c[2]);
+      stage.camera.lookAt(c[3], c[4], c[5]);
+      stage.focusShadow(new THREE.Vector3(c[3], 0, c[5]));
+    }
+    stage.camera.updateProjectionMatrix();
+  } else {
+    const mod = await import('./galleryModels');
+    await mod.show(stage, view, params, extras);
+  }
+
+  let last = performance.now();
+  let time = Number(params.get('t') ?? 0);
+  const frozen = params.has('t');
+  let frames = 0;
+  const loop = (now: number): void => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!frozen) time += dt;
+    for (const f of extras) f(dt, time);
+    stage.frame(dt, time);
+    if (++frames === 3) (window as unknown as { __ready: boolean }).__ready = true;
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+(window as unknown as { __stage: Stage }).__stage = stage;
+main().catch(err => { console.error(err); document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;top:0;left:0;color:#b00;background:#fff;z-index:9">${String(err && err.stack || err)}</pre>`); (window as unknown as { __ready: boolean }).__ready = true; });

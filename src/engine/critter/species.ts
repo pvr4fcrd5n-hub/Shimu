@@ -1,0 +1,438 @@
+/**
+ * Species definitions for the critter rig: proportions, face layout and the species-specific
+ * parts (ears, tail, muzzle, markings). All original designs in the Shimu toy style:
+ * big round head, eyes far apart, blush, two-tone fur.
+ *
+ * Coordinates: the critter faces +z; +x is the critter's left (the viewer's right).
+ */
+import * as THREE from 'three';
+import type { AnySpeciesId } from '../../core/types';
+import { Geo, type V3 } from '../kit/geo';
+import { mix, shade, type ColorLike } from '../kit/palette';
+
+export interface Cols { fur: ColorLike; belly: ColorLike; accent: ColorLike; dark: ColorLike; furLo: ColorLike }
+
+/** Helpers to place things on the head (coordinates relative to the head group = neck pivot). */
+export interface HeadCtx {
+  a: number; b: number; c: number;
+  /** Skull centre in head-group space. */
+  cy: number; cz: number;
+  /** Point on the front of the skull at lateral x and height y (relative to the skull centre), lifted along the normal. */
+  P(x: number, y: number, lift?: number): V3;
+  /** Like P but on the outermost face surface (skull or muzzle). */
+  F(x: number, y: number, lift?: number): V3;
+  /** Any point on the skull from a direction (from the centre). */
+  D(dx: number, dy: number, dz: number, lift?: number): V3;
+  /** Orientation whose +z is the skull normal at (x, y) on the front. */
+  Q(x: number, y: number): THREE.Quaternion;
+  /** Orientation of the outermost face surface at (x, y). */
+  FQ(x: number, y: number): THREE.Quaternion;
+}
+
+export interface PartPlace { at: V3; rot?: V3 }
+
+export interface SpeciesDef {
+  /** Overall scale of the critter. */
+  scale: number;
+  head: { a: number; b: number; c: number; y: number; z: number };
+  face: { eyeX: number; eyeY: number; eyeS: number; blushX: number; blushY: number; noseY: number; mouthY: number };
+  /** Soft snout bump in the belly colour: half width, half height, centre height, depth. */
+  muzzle?: { w: number; h: number; y: number; d: number; c?: 'belly' | 'fur' | 'mix' };
+  nose: 'dot' | 'tri' | 'wide' | 'none';
+  noseColor?: 'dark' | 'pink' | 'accent';
+  mouth: 'smile' | 'w' | 'wide' | 'none';
+  /** Which colour the limbs use. */
+  limbs?: 'fur' | 'accent' | 'belly';
+  bellyPatch?: boolean;
+  /** Hat fit: scale and vertical nudge. */
+  hat: { s: number; dy: number };
+  /** How ears react to motion: flop back (upright ears) or swing sideways (hanging ears). */
+  earFlop?: 'back' | 'side';
+  /** Two-tone head: weight (0..1) of the belly colour for a skull direction (unit vector from the centre). */
+  skullPaint?(dx: number, dy: number, dz: number, marking?: string): number;
+  /** Extra static geometry merged into the head (cheeks, markings, horn, beak…). */
+  headExtras?(g: Geo, c: Cols, H: HeadCtx, marking?: string): void;
+  /** One ear in ear-local space (base at origin, pointing +y). Returns where it sits on the head. */
+  ear?(side: 1 | -1, g: Geo, c: Cols, H: HeadCtx): PartPlace | null;
+  /** Tail in tail-local space (base at origin, growing toward -z). Returns its place on the body. */
+  tail?(g: Geo, c: Cols, marking?: string): PartPlace | null;
+  /** Extra static geometry merged into the torso (shell, breast…). */
+  torsoExtras?(g: Geo, c: Cols, marking?: string): void;
+  /** Replace the default arm (wings). Geometry hangs along -y from the shoulder. */
+  arm?(side: 1 | -1, g: Geo, c: Cols): void;
+  /** Replace the default leg. Geometry hangs along -y from the hip. */
+  leg?(side: 1 | -1, g: Geo, c: Cols): void;
+  /** Hovering critter (hummingbird): floats at this height, wings blur. */
+  hover?: number;
+  /** Tail wags when happy. */
+  wag?: boolean;
+}
+
+/** Pointy ear (cat/fox): a soft cone, flattened, with an inner triangle facing front. */
+function pointyEar(g: Geo, c: Cols, w: number, h: number, tip?: ColorLike): void {
+  g.turned([[w, 0], [w * 0.94, h * 0.22], [w * 0.62, h * 0.62], [w * 0.22, h * 0.93], [0, h]], { s: [1, 1, 0.52], c: c.fur }, 14, 3);
+  if (tip) g.turned([[w * 0.56, h * 0.6], [w * 0.36, h * 0.8], [w * 0.16, h * 0.96], [0, h * 1.02]], { s: [1.08, 1, 0.6], c: tip }, 14, 3);
+  g.turned([[w * 0.62, 0.0], [w * 0.52, h * 0.24], [w * 0.26, h * 0.58], [0, h * 0.76]], { at: [0, 0.01, w * 0.43], rot: [-0.09, 0, 0], s: [1, 1, 0.26], c: c.belly }, 12, 3);
+}
+
+const base = (o: Partial<SpeciesDef>): SpeciesDef => ({
+  scale: 1,
+  head: { a: 0.3, b: 0.262, c: 0.268, y: 0.212, z: 0.012 },
+  face: { eyeX: 0.118, eyeY: -0.022, eyeS: 1, blushX: 0.176, blushY: -0.086, noseY: -0.06, mouthY: -0.092 },
+  nose: 'dot',
+  mouth: 'smile',
+  bellyPatch: true,
+  hat: { s: 1, dy: 0 },
+  ...o,
+});
+
+const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+const HAIR = ['#FFB3D1', '#FFE27A', '#B6ECC4', '#A8DDF5', '#C9B4F4'];
+
+export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
+  // ───────────────── player species ─────────────────
+  gatito: base({
+    nose: 'tri', noseColor: 'pink', mouth: 'w',
+    ear(side, g, c, H) {
+      pointyEar(g, c, 0.108, 0.185);
+      return { at: H.D(side * 0.58, 0.78, 0.02, -0.04), rot: [-0.05, side * 0.2, -side * 0.42] };
+    },
+    tail(g, c, marking) {
+      const path: V3[] = [[0, 0, 0], [0, 0.02, -0.12], [0.04, 0.16, -0.2], [0.08, 0.32, -0.16], [0.05, 0.4, -0.08]];
+      g.taper(path, t => 0.036 - 0.004 * t, { c: c.fur }, 14, 8);
+      g.ball(0.042, { at: [0.05, 0.405, -0.075], c: marking === 'socks' ? c.belly : c.accent }, 10);
+      return { at: [0, 0.17, -0.15] };
+    },
+    headExtras(g, c, H, marking) {
+      if (marking === 'stripes') for (let i = -1; i <= 1; i++) {
+        g.ball(1, { at: H.P(i * 0.062, 0.168 - Math.abs(i) * 0.018, 0.0), q: H.Q(i * 0.062, 0.168), s: [0.015, 0.05 - Math.abs(i) * 0.012, 0.007], c: c.accent }, 8);
+      }
+      if (marking === 'patch') g.ball(1, { at: H.P(0.12, -0.012, -0.008), q: H.Q(0.12, -0.012), s: [0.088, 0.095, 0.016], c: c.accent }, 14);
+    },
+  }),
+
+  conejito: base({
+    nose: 'tri', noseColor: 'pink', mouth: 'w',
+    ear(side, g, c, H) {
+      g.ball(1, { at: [0, 0.2, 0], s: [0.064, 0.215, 0.038], c: c.fur }, 14);
+      g.ball(1, { at: [0, 0.205, 0.024], s: [0.035, 0.165, 0.02], c: c.belly }, 12);
+      return { at: H.D(side * 0.36, 0.92, -0.04, -0.05), rot: [-0.05, 0, -side * 0.2] };
+    },
+    tail(g, c) {
+      g.ball(0.075, { at: [0, 0, -0.03], c: c.belly }, 12);
+      return { at: [0, 0.15, -0.16] };
+    },
+    headExtras(g, _c, H) {
+      // two little teeth
+      g.box(0.024, 0.02, 0.01, { at: H.F(0, -0.118, 0.003), c: '#FFFFFF' }, 0.004);
+    },
+  }),
+
+  osito: base({
+    nose: 'wide', mouth: 'smile',
+    face: { eyeX: 0.122, eyeY: -0.016, eyeS: 0.95, blushX: 0.186, blushY: -0.084, noseY: -0.058, mouthY: -0.1 },
+    muzzle: { w: 0.086, h: 0.062, y: -0.08, d: 0.05 },
+    ear(side, g, c, H) {
+      g.ball(0.08, { at: [0, 0.03, 0], s: [1, 1, 0.62], c: c.fur }, 14);
+      g.ball(0.048, { at: [0, 0.034, 0.031], s: [1, 1, 0.42], c: c.belly }, 12);
+      return { at: H.D(side * 0.7, 0.72, 0.03, -0.012), rot: [0, 0, -side * 0.5] };
+    },
+    tail(g, c) {
+      g.ball(0.05, { at: [0, 0, -0.02], c: c.fur }, 10);
+      return { at: [0, 0.16, -0.165] };
+    },
+  }),
+
+  zorrito: base({
+    nose: 'dot', mouth: 'smile',
+    muzzle: { w: 0.105, h: 0.066, y: -0.086, d: 0.05 },
+    ear(side, g, c, H) {
+      pointyEar(g, c, 0.118, 0.235, c.accent);
+      return { at: H.D(side * 0.6, 0.76, 0.02, -0.045), rot: [-0.05, side * 0.2, -side * 0.45] };
+    },
+    tail(g, c) {
+      const path: V3[] = [[0, 0, 0], [0, 0.05, -0.12], [0, 0.2, -0.24], [0, 0.4, -0.24]];
+      g.taper(path, t => 0.045 + 0.075 * Math.sin(Math.PI * Math.min(1, t * 1.15)), { c: c.fur }, 14, 12, false);
+      g.ball(1, { at: [0, 0.425, -0.236], s: [0.066, 0.088, 0.066], c: c.belly }, 12);
+      return { at: [0, 0.17, -0.15] };
+    },
+    skullPaint(dx, dy, dz) {
+      // white chin and cheeks
+      return smooth(-0.16, -0.34, dy + 0.1 * Math.abs(dx)) * smooth(-0.1, 0.25, dz);
+    },
+  }),
+
+  ajolote: base({
+    head: { a: 0.325, b: 0.242, c: 0.262, y: 0.2, z: 0.012 },
+    face: { eyeX: 0.148, eyeY: -0.004, eyeS: 0.84, blushX: 0.202, blushY: -0.07, noseY: -0.05, mouthY: -0.062 },
+    nose: 'none', mouth: 'wide',
+    hat: { s: 1.04, dy: -0.01 },
+    ear(side, g, c, H) {
+      // three feathery gills
+      for (let i = 0; i < 3; i++) {
+        const ang = (i - 1) * 0.62;
+        const len = i === 1 ? 0.2 : 0.165;
+        const sx = Math.sin(ang), cx = Math.cos(ang);
+        g.taper([[0, 0, 0], [sx * len * 0.5, cx * len * 0.55, 0], [sx * len, cx * len, 0]], t => 0.03 - 0.013 * t, { c: { y: [mix(c.accent, c.fur, 0.3), c.accent] } }, 6, 8);
+        for (let k = 1; k <= 3; k++) {
+          const t = k / 3.5;
+          for (const s2 of [-1, 1]) g.ball(0.02, { at: [sx * len * t + cx * 0.032 * s2, cx * len * t - sx * 0.032 * s2, 0], c: mix(c.accent, '#FFFFFF', 0.22) }, 7);
+        }
+      }
+      return { at: H.D(side * 0.98, 0.1, -0.1, -0.03), rot: [0, 0, -side * 1.25] };
+    },
+    tail(g, c) {
+      g.blade([[0, 0, 0], [0, 0.0, -0.14], [0, 0.03, -0.28], [0, 0.09, -0.36]], t => 0.085 - 0.06 * t, 0.028, { c: c.fur }, 8, [1, 0, 0]);
+      g.blade([[0, 0.06, -0.04], [0, 0.085, -0.16], [0, 0.11, -0.28], [0, 0.14, -0.35]], t => 0.035 * Math.sin(Math.PI * (0.15 + t * 0.8)), 0.012, { c: c.accent }, 6, [1, 0, 0]);
+      return { at: [0, 0.14, -0.15] };
+    },
+    headExtras(g, c, H) {
+      // freckles
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+        g.ball(1, { at: H.P(s * (0.2 + (i % 2) * 0.03), -0.03 + (i - 1) * 0.022, 0.0), s: 0.009, c: mix(c.fur, c.accent, 0.65) }, 6);
+      }
+    },
+  }),
+
+  perrito: base({
+    nose: 'wide', mouth: 'smile', wag: true, earFlop: 'side',
+    face: { eyeX: 0.12, eyeY: -0.018, eyeS: 1, blushX: 0.186, blushY: -0.086, noseY: -0.056, mouthY: -0.1 },
+    muzzle: { w: 0.09, h: 0.064, y: -0.08, d: 0.052 },
+    ear(side, g, c, H) {
+      // floppy ear hanging down the side
+      g.ball(1, { at: [0, -0.105, 0], s: [0.072, 0.135, 0.042], c: c.accent }, 14);
+      return { at: H.D(side * 0.78, 0.64, 0.0, -0.008), rot: [0, 0, side * 0.3] };
+    },
+    tail(g, c) {
+      g.taper([[0, 0, 0], [0, 0.04, -0.09], [0, 0.14, -0.13], [0, 0.22, -0.1]], t => 0.034 - 0.012 * t, { c: c.fur }, 8, 8);
+      return { at: [0, 0.17, -0.155] };
+    },
+    headExtras(g, c, H, marking) {
+      if (marking === 'patch') g.ball(1, { at: H.P(-0.12, -0.01, -0.008), q: H.Q(-0.12, -0.01), s: [0.088, 0.095, 0.016], c: c.accent }, 14);
+    },
+  }),
+
+  panda: base({
+    nose: 'wide', mouth: 'smile', limbs: 'accent', bellyPatch: false,
+    face: { eyeX: 0.118, eyeY: -0.02, eyeS: 0.9, blushX: 0.192, blushY: -0.098, noseY: -0.06, mouthY: -0.102 },
+    muzzle: { w: 0.08, h: 0.056, y: -0.082, d: 0.044, c: 'fur' },
+    ear(side, g, c, H) {
+      g.ball(0.082, { at: [0, 0.03, 0], s: [1, 1, 0.62], c: c.accent }, 14);
+      return { at: H.D(side * 0.7, 0.72, 0.03, -0.012), rot: [0, 0, -side * 0.5] };
+    },
+    tail(g, c) {
+      g.ball(0.05, { at: [0, 0, -0.02], c: c.fur }, 10);
+      return { at: [0, 0.16, -0.165] };
+    },
+    headExtras(g, c, H) {
+      for (const s of [-1, 1]) {
+        const q = H.Q(s * 0.122, -0.026).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, s * 0.5)));
+        g.ball(1, { at: H.P(s * 0.124, -0.03, -0.009), q, s: [0.064, 0.082, 0.016], c: c.accent }, 14);
+      }
+    },
+    torsoExtras(g, c) {
+      // dark shoulder band
+      g.turned([[0.172, 0.325], [0.142, 0.39], [0.108, 0.445], [0.082, 0.48]], { s: [1.03, 1, 0.93], c: c.accent }, 20, 3);
+    },
+  }),
+
+  unicornio: base({
+    nose: 'none', mouth: 'smile',
+    face: { eyeX: 0.124, eyeY: -0.012, eyeS: 1, blushX: 0.19, blushY: -0.08, noseY: -0.07, mouthY: -0.098 },
+    muzzle: { w: 0.092, h: 0.062, y: -0.09, d: 0.046, c: 'fur' },
+    hat: { s: 0.98, dy: 0 },
+    ear(side, g, c, H) {
+      pointyEar(g, c, 0.07, 0.15);
+      return { at: H.D(side * 0.56, 0.8, -0.04, -0.035), rot: [-0.05, side * 0.2, -side * 0.42] };
+    },
+    tail(g, c) {
+      [c.accent, ...HAIR].slice(0, 5).forEach((h, i) => {
+        const dx = (i - 2) * 0.024;
+        g.taper([[dx * 0.4, 0, 0], [dx, 0.05, -0.12], [dx * 1.5, -0.03, -0.21], [dx * 1.3, -0.12 - (i % 2) * 0.03, -0.18]], t => 0.036 - 0.014 * t, { c: h }, 8, 8);
+      });
+      return { at: [0, 0.2, -0.15] };
+    },
+    headExtras(g, c, H) {
+      // golden spiral horn at the front of the crown
+      const top = H.D(0, 0.84, 0.54, -0.02);
+      const tilt = 0.36;
+      g.turned([[0.043, 0], [0.039, 0.05], [0.027, 0.14], [0.011, 0.235], [0, 0.255]], { at: top, rot: [tilt, 0, 0], c: { y: ['#FFD25E', '#FFF4BE'] }, glow: 0.4 }, 12, 3);
+      for (let i = 0; i < 3; i++) {
+        const d = 0.04 + i * 0.055;
+        g.ring(0.037 - i * 0.0095, 0.0058, { at: [top[0], top[1] + d * Math.cos(tilt), top[2] + d * Math.sin(tilt)], rot: [tilt + 0.25, 0, 0.2], c: '#FFF8DC' }, 12, 6);
+      }
+      // pastel mane: puffs from behind the horn over the top and down the nape, with a forelock each side
+      const hair = [c.accent, ...HAIR];
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const ang = 0.12 - t * 2.15;
+        g.ball(0.074 - t * 0.012, { at: H.D(0, Math.cos(ang), Math.sin(ang), 0.022), s: [1.2, 0.9, 1], c: hair[i] }, 12);
+      }
+      g.ball(0.06, { at: H.D(0.3, 0.9, 0.3, 0.016), s: [1, 0.85, 1], c: hair[1] }, 10);
+      g.ball(0.056, { at: H.D(-0.3, 0.9, 0.3, 0.016), s: [1, 0.85, 1], c: hair[3] }, 10);
+    },
+  }),
+
+  // ───────────────── friends only ─────────────────
+  tortuga: base({
+    head: { a: 0.272, b: 0.25, c: 0.252, y: 0.222, z: 0.02 },
+    face: { eyeX: 0.112, eyeY: 0.002, eyeS: 0.86, blushX: 0.172, blushY: -0.066, noseY: -0.03, mouthY: -0.07 },
+    nose: 'none', mouth: 'wide',
+    hat: { s: 0.92, dy: 0 },
+    tail(g, c) {
+      g.cone(0.03, 0.08, { at: [0, 0, -0.03], rot: [-1.6, 0, 0], c: c.fur }, 8);
+      return { at: [0, 0.13, -0.19] };
+    },
+    headExtras(g, c, H) {
+      for (const s of [-1, 1]) g.ball(0.0065, { at: H.P(s * 0.02, -0.032, 0.001), c: c.dark }, 6);
+    },
+    torsoExtras(g, c) {
+      // shell on the back
+      g.ball(1, { at: [0, 0.27, -0.09], s: [0.235, 0.215, 0.16], c: { y: [shade(c.accent, 0.2), c.accent] } }, 18);
+      g.ring(0.2, 0.028, { at: [0, 0.27, -0.045], rot: [Math.PI / 2, 0, 0], s: [1.08, 1, 1], c: mix(c.accent, '#FFFFFF', 0.35) }, 20, 7);
+      const plate = mix(c.accent, '#FFF6C8', 0.45);
+      const spots: V3[] = [[0, 0.3, -0.245], [0.1, 0.36, -0.2], [-0.1, 0.36, -0.2], [0.1, 0.2, -0.2], [-0.1, 0.2, -0.2], [0, 0.42, -0.165]];
+      for (const p of spots) g.ball(1, { at: p, s: [0.048, 0.048, 0.02], c: plate }, 8);
+    },
+  }),
+
+  castor: base({
+    nose: 'wide', mouth: 'none',
+    face: { eyeX: 0.122, eyeY: -0.008, eyeS: 0.92, blushX: 0.19, blushY: -0.076, noseY: -0.052, mouthY: -0.1 },
+    muzzle: { w: 0.098, h: 0.068, y: -0.078, d: 0.054 },
+    ear(side, g, c, H) {
+      g.ball(0.056, { at: [0, 0.02, 0], s: [1, 1, 0.6], c: c.fur }, 12);
+      g.ball(0.031, { at: [0, 0.022, 0.022], s: [1, 1, 0.4], c: c.belly }, 10);
+      return { at: H.D(side * 0.72, 0.7, 0.03, -0.01), rot: [0, 0, -side * 0.55] };
+    },
+    tail(g, c) {
+      g.ball(1, { at: [0, 0.02, -0.17], rot: [0.35, 0, 0], s: [0.105, 0.028, 0.17], c: { y: [shade(c.accent, 0.1), c.accent] } }, 14);
+      for (let i = 0; i < 3; i++) g.box(0.15 - i * 0.03, 0.006, 0.012, { at: [0, 0.052 + (i - 1) * 0.022, -0.17 - (i - 1) * 0.07], rot: [0.35, 0, 0], c: shade(c.accent, 0.25) }, 0.002);
+      return { at: [0, 0.12, -0.14] };
+    },
+    headExtras(g, _c, H) {
+      // two big teeth
+      for (const s of [-1, 1]) g.box(0.027, 0.036, 0.012, { at: H.F(s * 0.0148, -0.118, 0.004), c: '#FFFFFF' }, 0.006);
+    },
+  }),
+
+  petirrojo: base({
+    head: { a: 0.285, b: 0.255, c: 0.262, y: 0.205, z: 0.012 },
+    face: { eyeX: 0.118, eyeY: -0.004, eyeS: 0.9, blushX: 0.19, blushY: -0.06, noseY: -0.05, mouthY: -0.1 },
+    nose: 'none', mouth: 'none',
+    hat: { s: 0.95, dy: 0 },
+    skullPaint(dx, dy, dz) {
+      // the red breast climbs onto the chin and cheeks
+      return smooth(-0.3, -0.5, dy + 0.08 * Math.abs(dx)) * smooth(-0.1, 0.25, dz);
+    },
+    tail(g, c) {
+      for (let i = -1; i <= 1; i++) g.blade([[0, 0, 0], [i * 0.04, 0.05, -0.12], [i * 0.08, 0.12, -0.24]], t => 0.04 - 0.012 * t, 0.012, { c: i === 0 ? c.fur : shade(c.fur, 0.12) }, 5);
+      return { at: [0, 0.2, -0.15] };
+    },
+    headExtras(g, c, H) {
+      // small beak
+      const p = H.P(0, -0.062, -0.004);
+      g.cone(0.044, 0.09, { at: [p[0], p[1], p[2] + 0.032], rot: [Math.PI / 2, 0, 0], s: [1, 1, 0.74], c: { y: [c.accent, mix(c.accent, '#FFFFFF', 0.3)] } }, 12);
+      // crest
+      g.cone(0.03, 0.08, { at: H.D(0, 1, 0.1, 0.02), rot: [-0.4, 0, 0], c: c.fur }, 8);
+      g.cone(0.025, 0.06, { at: H.D(0, 1, -0.12, 0.015), rot: [-0.8, 0, 0], c: c.fur }, 8);
+    },
+    arm(side, g, c) {
+      g.blade([[0, 0.02, 0], [side * 0.02, -0.08, -0.01], [side * 0.03, -0.2, -0.03]], t => 0.066 * Math.sin(Math.PI * (0.25 + t * 0.7)), 0.022, { c: { y: [shade(c.fur, 0.15), c.fur] } }, 6, [1, 0, 0]);
+    },
+    leg(_side, g, c) {
+      g.cyl(0.016, 0.016, 0.09, { at: [0, -0.05, 0], c: c.accent }, 6);
+      g.ball(1, { at: [0, -0.092, 0.025], s: [0.05, 0.016, 0.065], c: c.accent }, 8);
+    },
+  }),
+
+  capibara: base({
+    head: { a: 0.3, b: 0.25, c: 0.285, y: 0.2, z: 0.025 },
+    face: { eyeX: 0.138, eyeY: 0.034, eyeS: 0.78, blushX: 0.202, blushY: -0.04, noseY: -0.012, mouthY: -0.094 },
+    muzzle: { w: 0.15, h: 0.108, y: -0.052, d: 0.085, c: 'mix' },
+    nose: 'wide', mouth: 'smile',
+    hat: { s: 1, dy: 0.01 },
+    ear(side, g, c, H) {
+      g.ball(0.043, { at: [0, 0.02, 0], s: [1, 1, 0.6], c: c.fur }, 10);
+      g.ball(0.023, { at: [0, 0.022, 0.018], s: [1, 1, 0.4], c: c.accent }, 8);
+      return { at: H.D(side * 0.56, 0.84, -0.1, -0.008), rot: [0, 0, -side * 0.4] };
+    },
+  }),
+
+  mapache: base({
+    nose: 'dot', mouth: 'smile',
+    face: { eyeX: 0.118, eyeY: -0.018, eyeS: 0.92, blushX: 0.192, blushY: -0.094, noseY: -0.058, mouthY: -0.094 },
+    muzzle: { w: 0.094, h: 0.064, y: -0.084, d: 0.052 },
+    ear(side, g, c, H) {
+      pointyEar(g, c, 0.092, 0.14, c.accent);
+      return { at: H.D(side * 0.64, 0.74, 0.02, -0.035), rot: [-0.05, side * 0.2, -side * 0.48] };
+    },
+    tail(g, c) {
+      const fur = mix(c.fur, c.fur, 0), ring = mix(c.accent, c.accent, 0);
+      g.taper([[0, 0, 0], [0, 0.06, -0.12], [0, 0.22, -0.2], [0, 0.4, -0.16]], t => 0.045 + 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.1)),
+        { c: { fn: (_p, _n, t) => (Math.floor(t * 6.4) % 2 ? ring : fur) } }, 26, 12);
+      return { at: [0, 0.17, -0.15] };
+    },
+    headExtras(g, c, H) {
+      for (const s of [-1, 1]) {
+        const q = H.Q(s * 0.125, -0.024).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, s * 0.3)));
+        g.ball(1, { at: H.P(s * 0.128, -0.026, -0.009), q, s: [0.086, 0.06, 0.016], c: c.accent }, 14);
+      }
+    },
+  }),
+
+  pelicano: base({
+    head: { a: 0.275, b: 0.255, c: 0.255, y: 0.215, z: 0.01 },
+    face: { eyeX: 0.118, eyeY: 0.016, eyeS: 0.85, blushX: 0.19, blushY: -0.036, noseY: -0.05, mouthY: -0.1 },
+    nose: 'none', mouth: 'none', bellyPatch: false,
+    hat: { s: 0.92, dy: 0 },
+    tail(g, c) {
+      for (let i = -1; i <= 1; i++) g.blade([[0, 0, 0], [i * 0.035, 0.03, -0.09], [i * 0.07, 0.07, -0.17]], t => 0.04 - 0.012 * t, 0.012, { c: c.fur }, 5);
+      return { at: [0, 0.2, -0.15] };
+    },
+    headExtras(g, c, H) {
+      // big beak with a pouch
+      const p = H.P(0, -0.056, -0.03);
+      g.ball(1, { at: [0, p[1] + 0.012, p[2] + 0.12], rot: [0.12, 0, 0], s: [0.085, 0.036, 0.17], c: { y: [c.accent, mix(c.accent, '#FFFFFF', 0.2)] } }, 14);
+      g.ball(1, { at: [0, p[1] - 0.045, p[2] + 0.09], rot: [0.2, 0, 0], s: [0.08, 0.062, 0.14], c: mix(c.accent, '#FFE9B8', 0.55) }, 14);
+      g.ball(0.022, { at: [0, p[1], p[2] + 0.285], c: mix(c.accent, '#E8704A', 0.6) }, 8);
+      // head tuft
+      g.cone(0.028, 0.09, { at: H.D(0, 1, -0.2, 0.02), rot: [-0.7, 0, 0], c: c.fur }, 8);
+      g.cone(0.024, 0.07, { at: H.D(0, 0.96, -0.36, 0.015), rot: [-1.1, 0, 0], c: c.fur }, 8);
+    },
+    arm(side, g, c) {
+      g.blade([[0, 0.02, 0], [side * 0.02, -0.09, -0.01], [side * 0.03, -0.22, -0.03]], t => 0.07 * Math.sin(Math.PI * (0.25 + t * 0.7)), 0.022, { c: { y: [shade(c.fur, 0.18), c.fur] } }, 6, [1, 0, 0]);
+    },
+    leg(_side, g, c) {
+      g.cyl(0.02, 0.02, 0.09, { at: [0, -0.05, 0], c: c.accent }, 6);
+      g.ball(1, { at: [0, -0.092, 0.03], s: [0.065, 0.016, 0.08], c: c.accent }, 8);
+    },
+  }),
+
+  colibri: base({
+    scale: 0.5, hover: 1.05,
+    head: { a: 0.27, b: 0.25, c: 0.255, y: 0.2, z: 0.01 },
+    face: { eyeX: 0.118, eyeY: 0.004, eyeS: 1, blushX: 0.186, blushY: -0.056, noseY: -0.05, mouthY: -0.1 },
+    nose: 'none', mouth: 'none', bellyPatch: false,
+    hat: { s: 0.9, dy: 0 },
+    tail(g, c) {
+      for (let i = -1; i <= 1; i++) g.blade([[0, 0, 0], [i * 0.04, -0.03, -0.12], [i * 0.09, -0.08, -0.24]], t => 0.04 - 0.014 * t, 0.012, { c: i === 0 ? c.fur : shade(c.fur, 0.15) }, 5);
+      return { at: [0, 0.2, -0.14] };
+    },
+    headExtras(g, c, H) {
+      const p = H.P(0, -0.036, -0.004);
+      g.cone(0.022, 0.26, { at: [p[0], p[1], p[2] + 0.125], rot: [Math.PI / 2, 0, 0], c: c.dark }, 8);
+      g.ball(1, { at: H.P(0, -0.16, -0.05), s: [0.17, 0.1, 0.08], c: c.accent }, 14);
+    },
+    torsoExtras(g, c) {
+      g.ball(1, { at: [0, 0.3, 0.07], s: [0.14, 0.15, 0.11], c: c.belly }, 14);
+    },
+    arm(side, g, c) {
+      g.blade([[0, 0, 0], [side * 0.14, 0.03, -0.02], [side * 0.3, 0.02, -0.06]], t => 0.085 * Math.sin(Math.PI * (0.2 + t * 0.75)), 0.012, { c: mix(c.fur, '#FFFFFF', 0.45) }, 6, [0, 0, 1]);
+    },
+    leg(_side, g, c) {
+      g.ball(0.03, { at: [0, -0.03, 0.01], c: c.dark }, 6);
+    },
+  }),
+};

@@ -1,0 +1,445 @@
+/* Buttons: pill, round icon, bottom-nav item, dock, world action button.
+   Colour comes from a .tone-* class (tokens.css §4). The lip is a box-shadow
+   under the face; pressing moves the face down and shrinks the lip. */
+
+/* Over the world: thin white outline + soft lilac shadow (reads on any sky). */
+.k-hud {
+  --hud-lip: var(--tone-lip, var(--surface-lip));
+}
+
+/* ── Pill button ───────────────────────────────────────────────────────────── */
+.k-btn {
+  --h: var(--ctl-md);
+  --lip-now: var(--lip);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--h) * 1.6);
+  min-height: calc(var(--h) - var(--lip));
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  color: var(--tone-on);
+  text-align: center;
+  background: linear-gradient(180deg, var(--tone-hi) 0%, var(--tone-face) 58%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.55),
+    inset 0 -2px 0 rgb(0 0 0 / 0.03),
+    0 var(--lip-now) 0 var(--tone-lip),
+    0 calc(var(--lip-now) + 4px) 12px var(--tone-glow);
+  transform: translateY(0);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out),
+    filter var(--dur-2) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+}
+/* Glossy toy highlight on the upper-left of the face. */
+.k-btn::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 16px;
+  width: min(34%, 46px);
+  height: 7px;
+  border-radius: var(--r-pill);
+  background: rgb(255 255 255 / 0.5);
+  pointer-events: none;
+  z-index: -1;
+}
+/* Hit area also covers the lip, so the full 52 px is tappable. */
+.k-btn::after {
+  content: '';
+  position: absolute;
+  inset: -2px -2px calc(-2px - var(--lip)) -2px;
+  border-radius: inherit;
+}
+.k-btn--sm {
+  --h: var(--ctl-sm);
+  min-height: var(--ctl-sm);
+  padding: 0 var(--sp-5);
+  font-size: var(--fs-md);
+}
+.k-btn--sm::before {
+  top: 4px;
+  height: 6px;
+}
+.k-btn--md {
+  --h: var(--ctl-md);
+}
+.k-btn--lg {
+  --h: var(--ctl-lg);
+  --lip-now: var(--lip-lg);
+  padding: 0 var(--sp-8);
+  font-size: 1.375rem;
+}
+.k-btn--block {
+  display: flex;
+  width: 100%;
+}
+.k-btn__face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding-top: 1px;
+}
+.k-btn__label {
+  min-width: 0;
+  white-space: nowrap; /* game buttons keep their words together: write short labels */
+}
+.k-btn--block .k-btn__label {
+  white-space: normal;
+  text-wrap: balance;
+}
+.k-btn__icon {
+  margin-inline: -4px 0;
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.6));
+}
+.k-btn__face > .k-btn__icon:last-child:not(:first-child) {
+  margin-inline: 0 -4px;
+}
+
+@media (hover: hover) {
+  .k-btn:hover:not(:disabled):not(.is-busy) {
+    filter: brightness(1.04) saturate(1.05);
+  }
+}
+.k-btn:active:not(:disabled):not(.is-busy) {
+  --lip-now: 1px;
+  transform: translateY(var(--press));
+  transition-duration: 60ms;
+}
+.k-btn--lg:active:not(:disabled):not(.is-busy) {
+  --lip-now: 2px;
+}
+.k-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.k-btn:disabled {
+  color: var(--ink-faint);
+  background: var(--c-paper-lo);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5), 0 var(--lip) 0 var(--c-paper-lip);
+  cursor: default;
+}
+.k-btn:disabled::before {
+  opacity: 0.3;
+}
+.k-btn:disabled .k-btn__icon {
+  opacity: 0.55;
+  filter: grayscale(0.7);
+}
+
+/* Busy: hide the face but keep its width; three bouncing dots on top. */
+.k-btn.is-busy {
+  cursor: progress;
+}
+.k-btn.is-busy .k-btn__face {
+  visibility: hidden;
+}
+.k-btn__busy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.k-btn__busy i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone-on);
+  opacity: 0.8;
+  animation: k-btn-dot 0.9s var(--ease-in-out) infinite;
+}
+.k-btn__busy i:nth-child(2) { animation-delay: 0.12s; }
+.k-btn__busy i:nth-child(3) { animation-delay: 0.24s; }
+@keyframes k-btn-dot {
+  0%, 100% { transform: translateY(0); opacity: 0.45; }
+  40% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* Ghost: text button for quiet actions ("Hoy no", "Ahora no"). */
+.k-btn--ghost {
+  min-width: 0;
+  color: var(--ink-soft);
+  background: transparent;
+  box-shadow: none;
+  padding: 0 var(--sp-4);
+}
+.k-btn--ghost::before {
+  display: none;
+}
+.k-btn--ghost .k-btn__label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-style: dotted;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--c-lilac);
+}
+@media (hover: hover) {
+  .k-btn--ghost:hover:not(:disabled) {
+    filter: none;
+    color: var(--ink);
+    background: rgb(201 180 244 / 0.18);
+  }
+}
+.k-btn--ghost:active:not(:disabled) {
+  transform: translateY(1px);
+  background: rgb(201 180 244 / 0.28);
+}
+.k-btn--ghost:disabled {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* HUD variants of pills get the white outline. */
+.k-btn.k-hud {
+  box-shadow:
+    var(--hud-outline),
+    inset 0 2px 0 rgb(255 255 255 / 0.55),
+    0 var(--lip-now) 0 var(--tone-lip),
+    0 calc(var(--lip-now) + 4px) 14px rgb(var(--shadow-rgb) / 0.3);
+}
+
+/* ── Round icon button ─────────────────────────────────────────────────────── */
+.k-ibtn {
+  --d: 60px;
+  --lip-now: var(--lip);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--d);
+  height: calc(var(--d) - var(--lip));
+  min-height: 48px;
+  border-radius: 50% / 52%;
+  color: var(--c-ink);
+  background: radial-gradient(120% 90% at 35% 20%, var(--tone-hi) 0%, var(--tone-face) 62%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.6),
+    0 var(--lip-now) 0 var(--tone-lip),
+    0 calc(var(--lip-now) + 3px) 10px var(--tone-glow);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.k-ibtn::after {
+  content: '';
+  position: absolute;
+  inset: -4px -4px calc(-4px - var(--lip)) -4px;
+  border-radius: 50%;
+}
+.k-ibtn--sm { --d: 52px; }
+.k-ibtn--md { --d: 60px; }
+.k-ibtn--lg { --d: 72px; --lip-now: var(--lip-lg); }
+.k-ibtn__face {
+  display: grid;
+  place-items: center;
+}
+.k-ibtn.k-hud {
+  box-shadow:
+    var(--hud-outline),
+    inset 0 2px 0 rgb(255 255 255 / 0.6),
+    0 var(--lip-now) 0 var(--tone-lip),
+    0 calc(var(--lip-now) + 4px) 14px rgb(var(--shadow-rgb) / 0.3);
+}
+@media (hover: hover) {
+  .k-ibtn:hover:not(:disabled) {
+    filter: brightness(1.04);
+  }
+}
+.k-ibtn:active:not(:disabled) {
+  --lip-now: 1px;
+  transform: translateY(var(--press));
+  transition-duration: 60ms;
+}
+.k-ibtn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.k-ibtn:disabled {
+  opacity: 0.5;
+  filter: grayscale(0.6);
+}
+.k-ibtn__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
+/* ── Bottom nav ────────────────────────────────────────────────────────────── */
+.k-dock {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 2px;
+  padding: 8px 6px 6px;
+  border-radius: var(--r-2xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-hud);
+  pointer-events: auto;
+}
+.k-nav {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 52px;
+  max-width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0 2px 2px;
+  color: var(--ink);
+  border-radius: var(--r-lg);
+  -webkit-tap-highlight-color: transparent;
+}
+.k-nav__tile {
+  --lip-now: 3px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 48px;
+  border-radius: 18px;
+  background: var(--c-paper-lo);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.7), 0 var(--lip-now) 0 var(--c-paper-lip);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out),
+    background var(--dur-2);
+}
+.k-nav.is-selected .k-nav__tile {
+  background: linear-gradient(180deg, var(--tone-hi), var(--tone-face) 60%);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.55), 0 var(--lip-now) 0 var(--tone-lip);
+  transform: translateY(-3px) rotate(-3deg);
+}
+.k-nav:active .k-nav__tile {
+  --lip-now: 0px;
+  transform: translateY(3px);
+  transition-duration: 60ms;
+}
+.k-nav__tile .k-icon {
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+.k-nav.is-selected .k-nav__tile .k-icon {
+  transform: scale(1.08);
+}
+.k-nav__label {
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xs);
+  font-stretch: 88%;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-nav.is-selected .k-nav__label {
+  color: var(--primary-ink);
+}
+.k-nav:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.k-nav__badge {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+}
+@media (max-width: 400px) {
+  .k-dock {
+    gap: 0;
+    padding-inline: 4px;
+  }
+  .k-nav {
+    padding-inline: 0;
+  }
+  .k-nav__label {
+    font-stretch: 75%;
+    letter-spacing: -0.01em;
+  }
+  .k-nav__tile {
+    width: 50px;
+  }
+}
+@media (min-width: 700px) {
+  .k-dock {
+    gap: 6px;
+    padding: 10px 12px 8px;
+  }
+  .k-nav__tile {
+    width: 64px;
+    height: 56px;
+    border-radius: 20px;
+  }
+  .k-nav__tile .k-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .k-nav__label {
+    font-size: var(--fs-sm);
+    font-stretch: 100%;
+  }
+}
+
+/* ── World action button ───────────────────────────────────────────────────── */
+.k-act {
+  --d: var(--action-btn);
+  --lip-now: var(--lip-lg);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  color: var(--c-ink);
+  background: radial-gradient(110% 90% at 35% 22%, var(--tone-hi) 0%, var(--tone-face) 60%);
+  box-shadow:
+    var(--hud-outline),
+    inset 0 3px 0 rgb(255 255 255 / 0.55),
+    0 var(--lip-now) 0 var(--tone-lip),
+    0 calc(var(--lip-now) + 6px) 18px rgb(var(--shadow-rgb) / 0.34);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.k-act__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin-top: 2px;
+}
+.k-act__label {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+.k-act:active {
+  --lip-now: 1px;
+  transform: translateY(4px);
+  transition-duration: 60ms;
+}
+.k-act:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 5px;
+}
+.k-act.is-pulse {
+  animation: k-act-breathe 2.2s var(--ease-in-out) infinite;
+}
+@keyframes k-act-breathe {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.05; }
+}

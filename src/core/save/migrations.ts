@@ -1,0 +1,402 @@
+/**
+ * Save migrations. `migrate` takes anything (parsed JSON or a JSON string) and returns a valid
+ * `SaveFile`, or null if it is not a Shimu save at all. It never throws:
+ *  - upgrades older versions step by step (STEPS),
+ *  - validates every field defensively, filling missing or broken ones with defaults,
+ *  - keeps unknown fields (a save written by a newer version keeps its extra data),
+ *  - never lowers progress it can read (pearls, stars, XP, items, levels).
+ */
+import { CONFIG } from '../config';
+import type {
+  BoxInstance, BoxTier, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter,
+  Ms, OutfitSlot, PlantState, Profile, Quest, QuestKind, QuestStatus, SaveFile, StudyMode, SubjectId,
+  TaskDef, TaskCategory,
+} from '../types';
+import { OUTFIT_SLOTS, SAVE_VERSION } from '../types';
+import { levelForXp, normalizeReward } from '../economy';
+import { wornKey } from '../common';
+import { isDayKey } from '../util/time';
+import { blankProfile, defaultFamily, defaultSettings, emptyDay, HOME_ISLAND } from './defaults';
+import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str, TASK_CATEGORIES } from './validate';
+import { parseHm } from '../util/time';
+
+type Raw = Record<string, unknown>;
+
+/** Upgrade steps: each takes the raw object at version `to - 1` and returns it at version `to`. */
+const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
+  // v0 (unversioned prototypes) → v1: same shape; normalization fills the gaps.
+  { to: 1, up: raw => raw },
+];
+
+export function migrate(raw: unknown, now: Ms): SaveFile | null {
+  try {
+    let data: unknown = raw;
+    if (typeof data === 'string') data = JSON.parse(data);
+    if (!isObj(data)) return null;
+    if (!('profiles' in data) && !('family' in data) && !('v' in data)) return null;
+    let obj: Raw = data;
+    let v = Math.floor(num(obj.v, 0));
+    for (const step of STEPS) {
+      if (v < step.to) { obj = step.up(obj); v = step.to; }
+    }
+    return normalizeSave(obj, now);
+  } catch {
+    return null;
+  }
+}
+
+// ───────────── helpers ─────────────
+
+const nonNegInt = (v: unknown, f = 0): number => Math.max(0, Math.floor(num(v, f)));
+const strArr = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
+const dayOrNull = (v: unknown): DayKey | null => (isDayKey(v) ? v : null);
+
+function recordOf<T>(v: unknown, fn: (val: unknown, key: string) => T | null | undefined): Record<string, T> {
+  const out: Record<string, T> = {};
+  if (!isObj(v)) return out;
+  for (const [k, val] of Object.entries(v)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    const r = fn(val, k);
+    if (r !== null && r !== undefined) out[k] = r;
+  }
+  return out;
+}
+
+function arrOf<T>(v: unknown, fn: (val: unknown) => T | null | undefined): T[] {
+  if (!Array.isArray(v)) return [];
+  const out: T[] = [];
+  for (const x of v) {
+    const r = fn(x);
+    if (r !== null && r !== undefined) out.push(r);
+  }
+  return out;
+}
+
+// ───────────── root ─────────────
+
+function normalizeSave(raw: Raw, now: Ms): SaveFile {
+  const createdAt = num(raw.createdAt, now);
+  const family = normalizeFamily(raw.family);
+  const profiles = recordOf(raw.profiles, (val, key) => normalizeProfile(val, key, now));
+  const order = strArr(raw.order).filter(id => profiles[id]);
+  for (const id of Object.keys(profiles)) if (!order.includes(id)) order.push(id);
+  // tasks may only name existing profiles
+  for (const t of Object.values(family.tasks)) {
+    if (t.assignees !== 'all') {
+      t.assignees = t.assignees.filter(id => profiles[id]);
+      if (!t.assignees.length) t.assignees = 'all';
+    }
+  }
+  const active = typeof raw.activeProfile === 'string' && profiles[raw.activeProfile] ? raw.activeProfile : order[0] ?? null;
+  return {
+    ...raw,
+    v: SAVE_VERSION,
+    createdAt,
+    updatedAt: num(raw.updatedAt, createdAt),
+    deviceId: str(raw.deviceId, '') || `dev_${Math.floor(createdAt).toString(36)}`,
+    family,
+    profiles,
+    order,
+    activeProfile: active,
+    settings: normalizeSettings(raw.settings),
+  } as SaveFile;
+}
+
+function normalizeSettings(v: unknown): SaveFile['settings'] {
+  const d = defaultSettings();
+  const r = isObj(v) ? v : {};
+  const unit = (x: unknown, f: number) => Math.min(1, Math.max(0, num(x, f)));
+  const [lo, hi] = CONFIG.limits.voiceRate;
+  return {
+    ...r,
+    sfxVolume: unit(r.sfxVolume, d.sfxVolume),
+    musicVolume: unit(r.musicVolume, d.musicVolume),
+    voice: bool(r.voice, d.voice),
+    voiceRate: Math.min(hi, Math.max(lo, num(r.voiceRate, d.voiceRate))),
+    quality: ['auto', 'low', 'medium', 'high'].includes(r.quality as string) ? r.quality as SaveFile['settings']['quality'] : d.quality,
+    reducedMotion: bool(r.reducedMotion, d.reducedMotion),
+    haptics: bool(r.haptics, d.haptics),
+    seenTips: recordOf(r.seenTips, val => (val === true ? true : null)),
+  };
+}
+
+function normalizeFamily(v: unknown): SaveFile['family'] {
+  const d = defaultFamily();
+  const r = isObj(v) ? v : {};
+  const o = isObj(r.options) ? r.options : {};
+  const q = isObj(o.quietHours) ? o.quietHours : {};
+  const options = {
+    ...o,
+    approvalDefault: bool(o.approvalDefault, d.options.approvalDefault),
+    dailyPasses: Math.min(CONFIG.passes.max, Math.max(CONFIG.passes.min, Math.round(num(o.dailyPasses, d.options.dailyPasses)))),
+    dayStartHour: Math.min(CONFIG.limits.dayStartHourMax, Math.max(0, Math.round(num(o.dayStartHour, d.options.dayStartHour)))),
+    quietHours: {
+      enabled: bool(q.enabled, d.options.quietHours.enabled),
+      from: typeof q.from === 'string' && parseHm(q.from) !== null ? q.from : d.options.quietHours.from,
+      to: typeof q.to === 'string' && parseHm(q.to) !== null ? q.to : d.options.quietHours.to,
+    },
+    showGradeToChild: bool(o.showGradeToChild, d.options.showGradeToChild),
+    maxStudyQuestsPerDay: Math.min(CONFIG.limits.maxStudyQuestsPerDayMax, Math.max(0, Math.round(num(o.maxStudyQuestsPerDay, d.options.maxStudyQuestsPerDay)))),
+  };
+  const tasks = recordOf(r.tasks, (val, key) => {
+    if (!isObj(val)) return null;
+    const source = (['parent', 'template', 'remote'] as const).includes(val.source as never) ? val.source as TaskDef['source'] : 'parent';
+    // keep assignee ids as-is here; normalizeSave filters them once profiles are known
+    const ids = Array.isArray(val.assignees) ? strArr(val.assignees) : [];
+    const t = sanitizeTask(val, { id: key, createdAt: num(val.createdAt, 0), source }, ids, options.approvalDefault);
+    return t;
+  });
+  const coupons = recordOf(r.coupons, (val, key) => sanitizeCoupon(val, key));
+  const team = isObj(r.team) ? r.team : {};
+  const remote = isObj(r.remote) ? r.remote : {};
+  return {
+    ...r,
+    pin: typeof r.pin === 'string' && /^\d{4}$/.test(r.pin) ? r.pin : null,
+    setupDone: bool(r.setupDone, false),
+    options,
+    tasks,
+    coupons,
+    team: { ...team, claimed: recordOf(team.claimed, val => strArr(val)) },
+    remote: { ...remote, applied: strArr(remote.applied), lastFetchAt: typeof remote.lastFetchAt === 'number' ? remote.lastFetchAt : null },
+  } as SaveFile['family'];
+}
+
+// ───────────── profile ─────────────
+
+/**
+ * Outfit pieces on the profile now (worn and in saved looks) were worn before: mark them
+ * (`stats[wornKey(item)]`). Idempotent; covers saves from before the marks.
+ */
+function markWornPieces(p: Profile): Profile {
+  for (const outfit of [p.outfit, ...p.savedOutfits.map(o => o.outfit)]) {
+    for (const id of Object.values(outfit)) if (typeof id === 'string' && !(p.stats[wornKey(id)] > 0)) p.stats[wornKey(id)] = 1;
+  }
+  return p;
+}
+
+function normalizeProfile(v: unknown, id: string, now: Ms): Profile | null {
+  const p = normalizeProfileFields(v, id, now);
+  return p ? markWornPieces(p) : null;
+}
+
+function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null {
+  if (!isObj(v)) return null;
+  const createdAt = num(v.createdAt, now);
+  const name = typeof v.name === 'string' && v.name.trim() ? v.name.trim().slice(0, CONFIG.limits.nameMax) : 'Perfil';
+  const b = blankProfile(id, name, sanitizeAvatar(v.avatar), createdAt);
+  const wallet = isObj(v.wallet) ? v.wallet : {};
+  const xp = nonNegInt(v.xp);
+  const storedLevel = Math.floor(num(v.level, 0));
+  const level = Math.min(CONFIG.levels.max, Math.max(1, storedLevel >= 1 ? storedLevel : levelForXp(xp)));
+  const islands = isObj(v.islands) ? v.islands : {};
+  const unlocked = strArr(islands.unlocked);
+  if (!unlocked.length) unlocked.push(HOME_ISLAND);
+  const world = isObj(v.world) ? v.world : {};
+  const room = isObj(world.room) ? world.room : {};
+  const pos = isObj(world.pos) ? world.pos : {};
+  const album = isObj(v.album) ? v.album : {};
+  const story = isObj(v.story) ? v.story : {};
+  const study = isObj(v.study) ? v.study : {};
+  const learning = isObj(v.learning) ? v.learning : {};
+  const streak = isObj(v.streak) ? v.streak : {};
+
+  return {
+    ...v,
+    id,
+    name,
+    createdAt,
+    avatar: b.avatar,
+    outfit: normalizeOutfit(v.outfit),
+    savedOutfits: arrOf(v.savedOutfits, s => isObj(s) ? { name: str(s.name, 'Atuendo').slice(0, CONFIG.limits.outfitNameMax), outfit: normalizeOutfit(s.outfit) } : null)
+      .slice(0, CONFIG.limits.savedOutfits),
+    wallet: { pearls: nonNegInt(wallet.pearls), stars: nonNegInt(wallet.stars) },
+    xp,
+    level,
+    inventory: recordOf(v.inventory, val => { const n = nonNegInt(val); return n > 0 ? n : null; }),
+    fresh: strArr(v.fresh),
+    boxes: arrOf(v.boxes, normalizeBox),
+    islands: { unlocked, visited: strArr(islands.visited) },
+    day: normalizeDay(v.day),
+    history: recordOf(v.history, (val, key) => (isDayKey(key) ? normalizeSummary(val) : null)),
+    streak: {
+      current: nonNegInt(streak.current),
+      best: Math.max(nonNegInt(streak.best), nonNegInt(streak.current)),
+      lastDay: dayOrNull(streak.lastDay),
+      freezes: Math.min(CONFIG.streak.maxFreezes, nonNegInt(streak.freezes, CONFIG.streak.startFreezes)),
+      lastFreezeGrant: dayOrNull(streak.lastFreezeGrant),
+    },
+    friends: recordOf(v.friends, normalizeFriend),
+    mailbox: arrOf(v.mailbox, normalizeLetter),
+    coupons: arrOf(v.coupons, normalizeCouponInstance),
+    study: {
+      ...study,
+      packs: recordOf(study.packs, val => (val === 'all' ? 'all' : Array.isArray(val) ? strArr(val) : null)),
+      sessionsPerDay: Math.min(10, nonNegInt(study.sessionsPerDay, b.study.sessionsPerDay)),
+      questionsPerSession: Math.min(50, Math.max(1, nonNegInt(study.questionsPerSession, b.study.questionsPerSession))),
+    },
+    learning: {
+      ...learning,
+      items: recordOf(learning.items, val => (isObj(val) && typeof val.box === 'number' ? val as never : null)),
+      taught: recordOf(learning.taught, val => (val === true ? true : null)),
+      sessions: arrOf(learning.sessions, val => (isObj(val) && typeof val.id === 'string' ? val as never : null)),
+      bestGrade: recordOf(learning.bestGrade, val => (typeof val === 'number' && Number.isFinite(val) ? val : null)),
+    },
+    world: {
+      ...world,
+      island: str(world.island, unlocked[0]) || unlocked[0],
+      pos: { x: num(pos.x, 0), z: num(pos.z, 0) },
+      collected: recordOf(world.collected, val => dayOrNull(val)),
+      plants: recordOf(world.plants, normalizePlant),
+      room: {
+        ...room,
+        wall: typeof room.wall === 'string' ? room.wall : null,
+        floor: typeof room.floor === 'string' ? room.floor : null,
+        placed: arrOf(room.placed, val => (isObj(val) && typeof val.uid === 'string' && typeof val.item === 'string'
+          ? { uid: val.uid, item: val.item, x: num(val.x, 0), z: num(val.z, 0), rot: ([0, 1, 2, 3].includes(val.rot as number) ? val.rot : 0) as 0 | 1 | 2 | 3 }
+          : null)),
+      },
+      flags: recordOf(world.flags, val => (typeof val === 'number' || typeof val === 'string' || typeof val === 'boolean' ? val : null)),
+    },
+    album: {
+      finds: recordOf(album.finds, val => { const n = nonNegInt(val); return n > 0 ? n : null; }),
+      stickers: strArr(album.stickers),
+    },
+    collectionsClaimed: strArr(v.collectionsClaimed),
+    story: { introDone: bool(story.introDone, false), beats: recordOf(story.beats, val => (val === true ? true : null)) },
+    stats: recordOf(v.stats, val => (typeof val === 'number' && Number.isFinite(val) ? val : null)),
+  } as unknown as Profile;
+}
+
+function normalizeOutfit(v: unknown): Profile['outfit'] {
+  const out: Profile['outfit'] = {};
+  if (!isObj(v)) return out;
+  for (const slot of OUTFIT_SLOTS) if (typeof v[slot] === 'string') out[slot as OutfitSlot] = v[slot] as string;
+  return out;
+}
+
+const BOX_TIERS: readonly BoxTier[] = ['small', 'medium', 'big'];
+
+function normalizeBox(v: unknown): BoxInstance | null {
+  if (!isObj(v) || typeof v.id !== 'string' || !BOX_TIERS.includes(v.tier as BoxTier)) return null;
+  return { id: v.id, tier: v.tier as BoxTier, source: str(v.source, 'other'), at: num(v.at, 0) };
+}
+
+function normalizeSummary(v: unknown): DaySummary | null {
+  if (!isObj(v)) return null;
+  return {
+    lifeDone: nonNegInt(v.lifeDone), lifeTotal: nonNegInt(v.lifeTotal), studyDone: nonNegInt(v.studyDone),
+    studyTotal: nonNegInt(v.studyTotal), islandDone: nonNegInt(v.islandDone), stars: nonNegInt(v.stars),
+    pearls: nonNegInt(v.pearls), minutes: nonNegInt(v.minutes), complete: bool(v.complete, false),
+  };
+}
+
+function normalizeFriend(v: unknown): FriendState | null {
+  if (!isObj(v)) return null;
+  return {
+    points: nonNegInt(v.points),
+    level: Math.min(CONFIG.friendship.levels.length, nonNegInt(v.level)),
+    met: bool(v.met, false),
+    lastTalkDay: dayOrNull(v.lastTalkDay),
+    lastGiftDay: dayOrNull(v.lastGiftDay),
+    seen: strArr(v.seen),
+  };
+}
+
+function normalizeLetter(v: unknown): Letter | null {
+  if (!isObj(v) || typeof v.id !== 'string') return null;
+  const from = isObj(v.from) ? v.from : {};
+  const kind = (['parent', 'npc', 'twin', 'system'] as const).includes(from.kind as never) ? from.kind as Letter['from']['kind'] : 'system';
+  const gift = isObj(v.gift) ? normalizeReward(v.gift as never) : undefined;
+  const hasGift = !!gift && Object.keys(gift).length > 0;
+  return {
+    id: v.id,
+    from: { kind, name: str(from.name, 'Shimu'), ...(typeof from.id === 'string' ? { id: from.id } : {}) },
+    title: str(v.title, ''),
+    body: str(v.body, ''),
+    ...(hasGift ? { gift } : {}),
+    sentAt: num(v.sentAt, 0),
+    read: bool(v.read, false),
+    claimed: hasGift ? bool(v.claimed, false) : true,
+  };
+}
+
+function normalizeCouponInstance(v: unknown): CouponInstance | null {
+  if (!isObj(v) || typeof v.id !== 'string' || typeof v.couponId !== 'string') return null;
+  const status = v.status === 'delivered' ? 'delivered' : 'pending';
+  return {
+    id: v.id, couponId: v.couponId, title: str(v.title, ''), boughtAt: num(v.boughtAt, 0), status,
+    ...(status === 'delivered' && typeof v.deliveredAt === 'number' ? { deliveredAt: v.deliveredAt } : {}),
+  };
+}
+
+function normalizePlant(v: unknown): PlantState | null {
+  if (!isObj(v) || typeof v.seed !== 'string' || !isDayKey(v.plantedDay)) return null;
+  return { seed: v.seed, plantedDay: v.plantedDay, wateredDay: dayOrNull(v.wateredDay), stage: nonNegInt(v.stage) };
+}
+
+// ───────────── day and quests ─────────────
+
+function normalizeDay(v: unknown): DayState {
+  if (!isObj(v)) return emptyDay();
+  const day = isDayKey(v.day) ? v.day : '';
+  return {
+    day,
+    quests: day ? arrOf(v.quests, normalizeQuest) : [],
+    passesUsed: nonNegInt(v.passesUsed),
+    completeClaimed: bool(v.completeClaimed, false),
+    dailyGiftClaimed: bool(v.dailyGiftClaimed, false),
+    extraSessions: nonNegInt(v.extraSessions),
+  };
+}
+
+const KINDS: readonly QuestKind[] = ['life', 'study', 'island'];
+const STATUSES: readonly QuestStatus[] = ['open', 'pending', 'done', 'passed', 'rejected'];
+const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear'];
+const MODES: readonly StudyMode[] = ['learn', 'review', 'exam'];
+const SUBJECTS: readonly SubjectId[] = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'];
+
+function normalizeQuest(v: unknown): Quest | null {
+  if (!isObj(v) || typeof v.id !== 'string' || !isDayKey(v.day)) return null;
+  if (!KINDS.includes(v.kind as QuestKind) || !STATUSES.includes(v.status as QuestStatus)) return null;
+  const base = {
+    ...v,
+    id: v.id,
+    day: v.day,
+    title: str(v.title, ''),
+    icon: str(v.icon, 'star'),
+    status: v.status as QuestStatus,
+    reward: normalizeReward(isObj(v.reward) ? v.reward as never : {}),
+    order: num(v.order, 0),
+    ...(typeof v.doneAt === 'number' ? { doneAt: v.doneAt } : {}),
+  };
+  if (v.kind === 'life') {
+    if (typeof v.taskId !== 'string') return null;
+    const effort = (v.effort === 2 || v.effort === 3 ? v.effort : 1) as 1 | 2 | 3;
+    return {
+      ...base, kind: 'life', taskId: v.taskId,
+      category: TASK_CATEGORIES.includes(v.category as TaskCategory) ? v.category as TaskCategory : 'otro',
+      effort, needsApproval: bool(v.needsApproval, false),
+    };
+  }
+  if (v.kind === 'island') {
+    const g = isObj(v.goal) ? v.goal : null;
+    if (!g || !GOALS.includes(g.type as string) || typeof v.template !== 'string') return null;
+    if (g.type === 'talk' && !Array.isArray(g.npcs)) return null;
+    const target = Math.max(1, nonNegInt(v.target, 1));
+    return {
+      ...base, kind: 'island', template: v.template, island: str(v.island, HOME_ISLAND),
+      goal: g as unknown as IslandGoal, progress: Math.min(target, nonNegInt(v.progress)), target,
+      ...(typeof v.npc === 'string' ? { npc: v.npc } : {}),
+    };
+  }
+  if (typeof v.packId !== 'string') return null;
+  return {
+    ...base, kind: 'study',
+    subject: SUBJECTS.includes(v.subject as SubjectId) ? v.subject as SubjectId : 'otros',
+    packId: v.packId,
+    skills: strArr(v.skills),
+    mode: MODES.includes(v.mode as StudyMode) ? v.mode as StudyMode : 'learn',
+    questions: Math.max(1, nonNegInt(v.questions, 1)),
+    npc: str(v.npc, ''),
+  } as Quest;
+}

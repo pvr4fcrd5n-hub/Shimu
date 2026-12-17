@@ -1,0 +1,105 @@
+/**
+ * Critter studio for look-dev:
+ *   ?view=critters&sp=gatito,osito&cols=4&gap=1.15&yaw=0.3
+ *   &emote=wave&tau=0.6        freeze an emote at a time
+ *   &walk=1&ph=1.2&run=1       freeze the walk cycle at a phase
+ *   &eyes=dot|oval|sparkle|sleepy   &marking=stripes
+ *   &outfit=hat_cap,scarf      outfit model ids applied to everyone
+ *   &cam=x,y,z,tx,ty,tz        or &dist=6&pitch=24
+ */
+import * as THREE from 'three';
+import type { AnySpeciesId, CritterLook } from '../core/types';
+import type { Stage } from '../engine/render/stage';
+import { Geo } from '../engine/kit/geo';
+import { MAT } from '../engine/kit/material';
+import { Critter, type EmoteId } from '../engine/critter/rig';
+
+export const DEMO_LOOKS: Record<AnySpeciesId, CritterLook> = {
+  gatito: { species: 'gatito', fur: '#FFC78A', belly: '#FFF3E0', accent: '#F28C4E', eyes: 'oval', marking: 'stripes' },
+  conejito: { species: 'conejito', fur: '#FBEFF4', belly: '#FFC2D6', accent: '#FF9CC0', eyes: 'dot' },
+  osito: { species: 'osito', fur: '#CFA076', belly: '#F8E1C0', accent: '#8A5E45', eyes: 'dot' },
+  zorrito: { species: 'zorrito', fur: '#FF9F60', belly: '#FFF6EA', accent: '#6B4A45', eyes: 'oval' },
+  ajolote: { species: 'ajolote', fur: '#FFBCD2', belly: '#FFE6EE', accent: '#FF6F9F', eyes: 'dot' },
+  perrito: { species: 'perrito', fur: '#F6E6CB', belly: '#FFF9EE', accent: '#BD875E', eyes: 'oval', marking: 'patch' },
+  panda: { species: 'panda', fur: '#FFFCF5', belly: '#FFFCF5', accent: '#514862', eyes: 'dot' },
+  unicornio: { species: 'unicornio', fur: '#FBF6FF', belly: '#FFE1EF', accent: '#C6A2F5', eyes: 'sparkle' },
+  tortuga: { species: 'tortuga', fur: '#B5E3A0', belly: '#F6F0C2', accent: '#4FB39A', eyes: 'dot' },
+  castor: { species: 'castor', fur: '#B98660', belly: '#EFD3AC', accent: '#6E4B3A', eyes: 'dot' },
+  petirrojo: { species: 'petirrojo', fur: '#A5958A', belly: '#FF8D5E', accent: '#F7B94C', eyes: 'dot' },
+  capibara: { species: 'capibara', fur: '#C99C6C', belly: '#E9CDA4', accent: '#8A5E45', eyes: 'sleepy' },
+  mapache: { species: 'mapache', fur: '#BDB8C9', belly: '#FBF7F0', accent: '#5A526E', eyes: 'dot' },
+  pelicano: { species: 'pelicano', fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFB04A', eyes: 'dot' },
+  colibri: { species: 'colibri', fur: '#4FCBA8', belly: '#F2FBF5', accent: '#E0508C', eyes: 'dot' },
+};
+
+const PLAYER: AnySpeciesId[] = ['gatito', 'conejito', 'osito', 'zorrito', 'ajolote', 'perrito', 'panda', 'unicornio'];
+
+export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
+  const list = (params.get('sp') ?? PLAYER.join(',')).split(',').filter(Boolean) as AnySpeciesId[];
+  const cols = Number(params.get('cols') ?? Math.min(list.length, 4));
+  const rows = Math.ceil(list.length / cols);
+  const gap = Number(params.get('gap') ?? 1.15);
+  const yaw = Number(params.get('yaw') ?? 0);
+
+  const floor = new Geo();
+  floor.cyl(40, 40, 0.2, { at: [0, -0.1, 0], c: params.get('floor') ?? '#A5E28C' }, 48);
+  const fm = new THREE.Mesh(floor.build(), MAT.solid);
+  fm.receiveShadow = true;
+  stage.scene.add(fm);
+  stage.sea.mesh.visible = false;
+
+  let outfits: import('../engine/critter/rig').OutfitParts | null = null;
+  const outfitIds = (params.get('outfit') ?? '').split(',').filter(Boolean);
+
+  const critters: Critter[] = [];
+  list.forEach((sp, i) => {
+    const look: CritterLook = { ...DEMO_LOOKS[sp] };
+    const eyes = params.get('eyes'); if (eyes) look.eyes = eyes as CritterLook['eyes'];
+    const marking = params.get('marking'); if (marking) look.marking = marking === 'none' ? undefined : marking;
+    for (const k of ['fur', 'belly', 'accent'] as const) { const v = params.get(k); if (v) look[k] = '#' + v; }
+    const c = new Critter(look, { seed: (i * 0.37 + 0.11) % 1 });
+    const cx = (i % cols) - (cols - 1) / 2, cz = Math.floor(i / cols) - (rows - 1) / 2;
+    c.root.position.set(cx * gap, 0, cz * gap * 1.25);
+    c.root.rotation.y = yaw + (params.has('fan') ? -cx * 0.18 : 0);
+    stage.scene.add(c.root);
+    critters.push(c);
+    const emote = params.get('emote') as EmoteId | null;
+    if (emote) c.play(emote, { hold: true });
+    const dbg: NonNullable<Critter['dbg']> = {};
+    if (params.has('tau')) dbg.tau = Number(params.get('tau'));
+    if (params.has('walk')) { dbg.move = 1; dbg.phase = Number(params.get('ph') ?? 1.2); dbg.run = Number(params.get('run') ?? 0); }
+    // per-critter poses: poses=walk@0.5,run@1.6,wave@0.6,…
+    const pose = (params.get('poses') ?? '').split(',')[i];
+    if (pose) {
+      const [name, at] = pose.split('@');
+      if (name === 'walk' || name === 'run') { dbg.move = 1; dbg.phase = Number(at ?? 1.2); dbg.run = name === 'run' ? 1 : 0; }
+      else if (name !== 'idle') { c.play(name as EmoteId, { hold: true }); dbg.tau = Number(at ?? 0.5); }
+    }
+    if (Object.keys(dbg).length) c.dbg = dbg;
+    if (params.has('speed')) c.speed = Number(params.get('speed'));
+  });
+
+  if (outfitIds.length) {
+    const mod = await import('../engine/critter/outfits');
+    for (const c of critters) {
+      outfits = mod.outfitParts(Object.fromEntries(outfitIds.map(id => [id, undefined])), c.def);
+      c.setOutfit(outfits);
+    }
+  }
+
+  extras.push((dt, t) => { for (const c of critters) c.update(dt, t); });
+
+  const w = cols * gap, d = rows * gap * 1.25;
+  const cam = (params.get('cam') ?? '').split(',').map(Number);
+  if (cam.length === 6) { stage.camera.position.set(cam[0], cam[1], cam[2]); stage.camera.lookAt(cam[3], cam[4], cam[5]); }
+  else {
+    const aspect = innerWidth / innerHeight;
+    const dist = Number(params.get('dist') ?? Math.max((w + 0.5) / (2 * Math.tan(THREE.MathUtils.degToRad(16)) * aspect), (d + 1.3) / (2 * Math.tan(THREE.MathUtils.degToRad(16)))) + 0.6);
+    const pitch = THREE.MathUtils.degToRad(Number(params.get('pitch') ?? 18));
+    const ty = Number(params.get('ty') ?? 0.5);
+    stage.camera.position.set(0, ty + Math.sin(pitch) * dist, Math.cos(pitch) * dist);
+    stage.camera.lookAt(0, ty, 0);
+  }
+  stage.setShadowRange(Math.max(6, Math.max(w, d) * 0.8));
+  stage.focusShadow(new THREE.Vector3(0, 0, 0));
+}

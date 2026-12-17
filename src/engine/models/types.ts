@@ -1,0 +1,74 @@
+/**
+ * Model contract: every world prop / item is a function that returns up to two merged geometries
+ * (`hard` receives shadows: structures; `soft` is wrap-lit: foliage and small round things),
+ * built with base at y = 0, centred on the origin, front facing +z.
+ */
+import * as THREE from 'three';
+import { Geo } from '../kit/geo';
+import { MAT } from '../kit/material';
+
+export type Params = Record<string, string | number | boolean | undefined>;
+
+export interface Model {
+  hard?: Geo;
+  soft?: Geo;
+  /** Collision footprint radius (0 or undefined = walk-through). */
+  radius?: number;
+  /** Extra collision circles in model space, for long things (fences, railings): [x, z, r]. */
+  colliders?: [number, number, number][];
+  /** Optional animated part, created per placement (kept out of the merged chunks). */
+  dyn?: () => Dyn;
+  /** Preferred thumbnail framing: look-at height and distance multiplier. */
+  thumb?: { y?: number; zoom?: number; yaw?: number };
+}
+
+export interface Dyn {
+  obj: THREE.Object3D;
+  update?(dt: number, t: number): void;
+}
+
+export type ModelFn = (p: Params, rnd: () => number) => Model;
+
+const registry = new Map<string, ModelFn>();
+
+export function defineModels(defs: Record<string, ModelFn>): void {
+  for (const [id, fn] of Object.entries(defs)) registry.set(id, fn);
+}
+
+export function hasModel(id: string): boolean { return registry.has(id); }
+export function modelIds(): string[] { return [...registry.keys()]; }
+
+export function buildModel(id: string, p: Params = {}, rnd: () => number = Math.random): Model {
+  const fn = registry.get(id);
+  if (!fn) {
+    // visible placeholder so missing models are obvious in galleries
+    const g = new Geo();
+    g.box(0.5, 0.5, 0.5, { at: [0, 0.25, 0], c: '#FF66CC' });
+    return { hard: g, radius: 0.3 };
+  }
+  return fn(p, rnd);
+}
+
+/** Stand-alone object for galleries, thumbnails and dynamic placement. */
+export function modelObject(m: Model, shadows = true): THREE.Group {
+  const group = new THREE.Group();
+  if (m.hard && m.hard.vertexCount) {
+    const mesh = new THREE.Mesh(m.hard.build(), MAT.solid);
+    mesh.castShadow = shadows; mesh.receiveShadow = shadows;
+    group.add(mesh);
+  }
+  if (m.soft && m.soft.vertexCount) {
+    const mesh = new THREE.Mesh(m.soft.build(), MAT.soft);
+    mesh.castShadow = shadows;
+    group.add(mesh);
+  }
+  if (m.dyn) {
+    const d = m.dyn();
+    group.add(d.obj);
+    if (d.update) group.userData.update = d.update;
+  }
+  return group;
+}
+
+export const num = (p: Params, k: string, d: number): number => (typeof p[k] === 'number' ? (p[k] as number) : d);
+export const str = (p: Params, k: string, d: string): string => (typeof p[k] === 'string' ? (p[k] as string) : d);

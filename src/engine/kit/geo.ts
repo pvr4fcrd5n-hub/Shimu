@@ -1,0 +1,384 @@
+/**
+ * Geo — a tiny mesh builder: chunky primitives with per-vertex colour merged into ONE geometry.
+ * Every model in the game is made with it (no model files). Conventions:
+ *  - units: 1 = a critter's height; +y up; a model's front faces +z.
+ *  - colours: sRGB hex or palette names; gradients run along the part's local y.
+ *  - `sway`: wind weight (0 = rigid). `glow`: self-light weight used at night (windows, lamps).
+ */
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { col, type ColorLike } from './palette';
+
+export type V3 = [number, number, number];
+
+/** Flat colour, vertical gradient [bottom, top] (optional third = power), or a per-vertex function. */
+export type Paint =
+  | ColorLike
+  | { y: [ColorLike, ColorLike]; pow?: number }
+  | { fn: (p: THREE.Vector3, n: THREE.Vector3, t: number) => THREE.Color };
+
+export interface Xf {
+  at?: V3;
+  /** Euler XYZ in radians. */
+  rot?: V3;
+  /** Orientation as a quaternion (wins over `rot`). */
+  q?: THREE.Quaternion;
+  s?: number | V3;
+}
+
+export interface Part extends Xf {
+  c: Paint;
+  /** Wind sway weight: number, or [bottom, top] along local y. */
+  sway?: number | [number, number];
+  glow?: number;
+  /** Flat-shaded facets instead of smooth normals. */
+  flat?: boolean;
+}
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _nm = new THREE.Matrix3();
+const _c = new THREE.Color();
+
+export function xfMatrix(x: Xf, out = new THREE.Matrix4()): THREE.Matrix4 {
+  const at = x.at ?? [0, 0, 0];
+  const rot = x.rot ?? [0, 0, 0];
+  const s = x.s ?? 1;
+  _p.set(at[0], at[1], at[2]);
+  if (x.q) _q.copy(x.q); else _q.setFromEuler(_e.set(rot[0], rot[1], rot[2], 'XYZ'));
+  if (typeof s === 'number') _s.set(s, s, s); else _s.set(s[0], s[1], s[2]);
+  return out.compose(_p, _q, _s);
+}
+
+/** Smooth 2D profile through control points (Catmull-Rom), for lathes: [radius, y][]. */
+export function profile(pts: [number, number][], steps = 4): THREE.Vector2[] {
+  const curve = new THREE.SplineCurve(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  const out = curve.getPoints((pts.length - 1) * steps);
+  for (const v of out) if (v.x < 0) v.x = 0;
+  return out;
+}
+
+export class Geo {
+  pos: number[] = [];
+  nor: number[] = [];
+  colr: number[] = [];
+  fx: number[] = [];
+  idx: number[] = [];
+
+  get vertexCount(): number { return this.pos.length / 3; }
+  get triCount(): number { return this.idx.length / 3; }
+
+  /** Append any three geometry with a transform and paint. */
+  add(g: THREE.BufferGeometry, o: Part): this {
+    let geom = g;
+    if (o.flat) { geom = g.index ? g.toNonIndexed() : g; geom.computeVertexNormals(); }
+    const P = geom.getAttribute('position') as THREE.BufferAttribute;
+    let N = geom.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    if (!N) { geom.computeVertexNormals(); N = geom.getAttribute('normal') as THREE.BufferAttribute; }
+    const count = P.count;
+    // local y range for gradients
+    let y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < count; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const yr = y1 - y0 || 1;
+    xfMatrix(o, _m);
+    _nm.getNormalMatrix(_m);
+    const base = this.vertexCount;
+    const paint = o.c;
+    const flatC = typeof paint === 'string' || typeof paint === 'number' || paint instanceof THREE.Color ? col(paint) : null;
+    const grad = !flatC && 'y' in (paint as object) ? (paint as { y: [ColorLike, ColorLike]; pow?: number }) : null;
+    const g0 = grad ? col(grad.y[0]) : null;
+    const g1 = grad ? col(grad.y[1]) : null;
+    const fn = !flatC && !grad ? (paint as { fn: (p: THREE.Vector3, n: THREE.Vector3, t: number) => THREE.Color }).fn : null;
+    const sw = o.sway;
+    const glow = o.glow ?? 0;
+    for (let i = 0; i < count; i++) {
+      _p.fromBufferAttribute(P, i);
+      _n.fromBufferAttribute(N, i);
+      const t = (_p.y - y0) / yr;
+      if (flatC) _c.copy(flatC);
+      else if (g0 && g1) _c.copy(g0).lerp(g1, grad!.pow ? Math.pow(t, grad!.pow) : t);
+      else _c.copy(fn!(_p, _n, t));
+      const sway = sw === undefined ? 0 : typeof sw === 'number' ? sw : sw[0] + (sw[1] - sw[0]) * t;
+      _p.applyMatrix4(_m);
+      _n.applyMatrix3(_nm).normalize();
+      this.pos.push(_p.x, _p.y, _p.z);
+      this.nor.push(_n.x, _n.y, _n.z);
+      this.colr.push(_c.r, _c.g, _c.b);
+      this.fx.push(sway, glow);
+    }
+    const I = geom.index;
+    if (I) for (let i = 0; i < I.count; i++) this.idx.push(base + I.getX(i));
+    else for (let i = 0; i < count; i++) this.idx.push(base + i);
+    if (geom !== g) geom.dispose();
+    g.dispose();
+    return this;
+  }
+
+  /** Append another Geo (optionally transformed). */
+  merge(other: Geo, x?: Xf): this {
+    const base = this.vertexCount;
+    if (x) {
+      xfMatrix(x, _m);
+      _nm.getNormalMatrix(_m);
+      for (let i = 0; i < other.pos.length; i += 3) {
+        _p.set(other.pos[i], other.pos[i + 1], other.pos[i + 2]).applyMatrix4(_m);
+        _n.set(other.nor[i], other.nor[i + 1], other.nor[i + 2]).applyMatrix3(_nm).normalize();
+        this.pos.push(_p.x, _p.y, _p.z);
+        this.nor.push(_n.x, _n.y, _n.z);
+      }
+    } else {
+      for (let i = 0; i < other.pos.length; i++) { this.pos.push(other.pos[i]); this.nor.push(other.nor[i]); }
+    }
+    for (let i = 0; i < other.colr.length; i++) this.colr.push(other.colr[i]);
+    for (let i = 0; i < other.fx.length; i++) this.fx.push(other.fx[i]);
+    for (let i = 0; i < other.idx.length; i++) this.idx.push(base + other.idx[i]);
+    return this;
+  }
+
+  // ───────── primitives (all centred on the origin before `at`) ─────────
+
+  /** Sphere / ellipsoid (use `s: [x,y,z]`). */
+  ball(r: number, o: Part, seg = 16): this {
+    return this.add(new THREE.SphereGeometry(r, seg, Math.max(6, Math.round(seg * 0.7))), o);
+  }
+
+  /** Upper half sphere (dome), flat side down at y=0. */
+  dome(r: number, o: Part, seg = 16, closed = true): this {
+    this.add(new THREE.SphereGeometry(r, seg, Math.max(4, Math.round(seg * 0.4)), 0, Math.PI * 2, 0, Math.PI / 2), o);
+    if (closed) this.add(new THREE.CircleGeometry(r, seg).rotateX(Math.PI / 2), o);
+    return this;
+  }
+
+  /** Rounded box. `bevel` is the corner radius (default 14% of the smallest side). */
+  box(w: number, h: number, d: number, o: Part, bevel?: number): this {
+    const r = bevel ?? Math.min(w, h, d) * 0.14;
+    if (r <= 0.001) return this.add(new THREE.BoxGeometry(w, h, d), o);
+    // fewer bevel segments on small corners: a 3-segment rounded box costs ~590 triangles
+    const seg = r < 0.035 ? 1 : r < 0.1 ? 2 : 3;
+    return this.add(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) / 2 - 0.0005)), o);
+  }
+
+  /** Cylinder / truncated cone. */
+  cyl(rTop: number, rBot: number, h: number, o: Part, seg = 16, open = false): this {
+    return this.add(new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, open), o);
+  }
+
+  cone(r: number, h: number, o: Part, seg = 16): this {
+    return this.add(new THREE.ConeGeometry(r, h, seg, 1), o);
+  }
+
+  /** Capsule along y: total height = len + 2r. */
+  capsule(r: number, len: number, o: Part, seg = 12): this {
+    return this.add(new THREE.CapsuleGeometry(r, len, 5, seg), o);
+  }
+
+  /** Torus in the XZ plane (a ring lying flat). `arc` < 2π makes an open ring. */
+  ring(R: number, r: number, o: Part, seg = 20, tube = 8, arc = Math.PI * 2): this {
+    return this.add(new THREE.TorusGeometry(R, r, tube, seg, arc).rotateX(Math.PI / 2), o);
+  }
+
+  /** Torus standing in the XY plane (facing +z). */
+  hoop(R: number, r: number, o: Part, seg = 20, tube = 8, arc = Math.PI * 2): this {
+    return this.add(new THREE.TorusGeometry(R, r, tube, seg, arc), o);
+  }
+
+  /** Surface of revolution around y from [radius, y] points (bottom → top). */
+  lathe(pts: [number, number][] | THREE.Vector2[], o: Part, seg = 20): this {
+    const v = (pts as unknown[]).map(p => (p instanceof THREE.Vector2 ? p : new THREE.Vector2((p as number[])[0], (p as number[])[1])));
+    return this.add(new THREE.LatheGeometry(v, seg), o);
+  }
+
+  /** Smooth lathe through control points (Catmull-Rom). */
+  turned(ctrl: [number, number][], o: Part, seg = 20, steps = 4): this {
+    return this.lathe(profile(ctrl, steps), o, seg);
+  }
+
+  /** Flat disc facing +y. */
+  disc(r: number, o: Part, seg = 20): this {
+    return this.add(new THREE.CircleGeometry(r, seg).rotateX(-Math.PI / 2), o);
+  }
+
+  /** Flat quad facing +z, centred. */
+  quad(w: number, h: number, o: Part): this {
+    return this.add(new THREE.PlaneGeometry(w, h), o);
+  }
+
+  /** Extruded 2D outline (in XY, facing +z), centred in depth, with a soft bevel. */
+  extrude(outline: [number, number][] | THREE.Shape, depth: number, o: Part, bevel = 0.02, curve = 6): this {
+    const shape = outline instanceof THREE.Shape ? outline : new THREE.Shape(outline.map(p => new THREE.Vector2(p[0], p[1])));
+    const b = Math.min(bevel, depth / 2 - 0.001);
+    const g = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.001, depth - b * 2), bevelEnabled: b > 0.001, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: curve, steps: 1,
+    });
+    g.translate(0, 0, -(depth - b * 2) / 2);
+    return this.add(g, o);
+  }
+
+  /** Chubby star facing +z. */
+  star(rOut: number, depth: number, o: Part, points = 5, inner = 0.52, round = 0.18): this {
+    return this.extrude(starShape(rOut, points, inner, round), depth, o, Math.min(depth * 0.4, rOut * 0.12));
+  }
+
+  /** Chubby heart facing +z (width ≈ size). */
+  heart(size: number, depth: number, o: Part): this {
+    return this.extrude(heartShape(size), depth, o, Math.min(depth * 0.4, size * 0.1));
+  }
+
+  /** Round tube along a smooth path. */
+  tube(path: V3[], r: number, o: Part, seg = 12, radial = 7, closed = false): this {
+    const curve = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(p[0], p[1], p[2])), closed, 'catmullrom', 0.5);
+    return this.add(new THREE.TubeGeometry(curve, seg, r, radial, closed), o);
+  }
+
+  /** Tapered tube (radius varies along the path via `rAt(t)`), for tails, horns, branches. */
+  taper(path: V3[], rAt: (t: number) => number, o: Part, seg = 12, radial = 8, caps = true): this {
+    const curve = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.5);
+    const g = new THREE.TubeGeometry(curve, seg, 1, radial, false);
+    const P = g.getAttribute('position') as THREE.BufferAttribute;
+    const centre = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg;
+      curve.getPointAt(t, centre);
+      const r = rAt(t);
+      for (let j = 0; j <= radial; j++) {
+        const k = i * (radial + 1) + j;
+        v.fromBufferAttribute(P, k).sub(centre).multiplyScalar(r).add(centre);
+        P.setXYZ(k, v.x, v.y, v.z);
+      }
+    }
+    g.computeVertexNormals();
+    this.add(g, o);
+    if (caps) {
+      const a = curve.getPointAt(0), b = curve.getPointAt(1);
+      const ra = rAt(0), rb = rAt(1);
+      const at = o.at ?? [0, 0, 0];
+      if (!o.rot && (o.s === undefined || o.s === 1)) {
+        if (ra > 0.01) this.ball(ra, { ...o, at: [at[0] + a.x, at[1] + a.y, at[2] + a.z] }, 8);
+        if (rb > 0.01) this.ball(rb, { ...o, at: [at[0] + b.x, at[1] + b.y, at[2] + b.z] }, 8);
+      }
+    }
+    return this;
+  }
+
+  /**
+   * Leaf / feather / fin: a flattened tube along a path. `wAt(t)` = half width, `thick` = half thickness.
+   * `up` hints which way the flat side faces (default +y).
+   */
+  blade(path: V3[], wAt: (t: number) => number, thick: number, o: Part, seg = 8, up: V3 = [0, 1, 0]): this {
+    const curve = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.5);
+    const radial = 6;
+    const pos: number[] = [], idx: number[] = [];
+    const c = new THREE.Vector3(), tan = new THREE.Vector3(), side = new THREE.Vector3(), nrm = new THREE.Vector3();
+    const upv = new THREE.Vector3(up[0], up[1], up[2]);
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg;
+      curve.getPointAt(t, c); curve.getTangentAt(t, tan);
+      side.crossVectors(tan, upv);
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      side.normalize();
+      nrm.crossVectors(side, tan).normalize();
+      const w = Math.max(0.0005, wAt(t));
+      const th = thick * Math.min(1, w / (thick * 2) + 0.3);
+      for (let j = 0; j < radial; j++) {
+        const a = (j / radial) * Math.PI * 2;
+        pos.push(c.x + side.x * Math.cos(a) * w + nrm.x * Math.sin(a) * th, c.y + side.y * Math.cos(a) * w + nrm.y * Math.sin(a) * th, c.z + side.z * Math.cos(a) * w + nrm.z * Math.sin(a) * th);
+      }
+    }
+    for (let i = 0; i < seg; i++) for (let j = 0; j < radial; j++) {
+      const a = i * radial + j, b = i * radial + ((j + 1) % radial), d = a + radial, e = b + radial;
+      idx.push(a, d, b, b, d, e);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return this.add(g, o);
+  }
+
+  /** Bake into a BufferGeometry (position, normal, color, aFx[sway, glow]). */
+  build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.colr, 3));
+    g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2));
+    g.setIndex(this.vertexCount > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    return g;
+  }
+
+  /** Axis-aligned bounds of what has been added so far. */
+  bounds(): THREE.Box3 {
+    const b = new THREE.Box3();
+    for (let i = 0; i < this.pos.length; i += 3) b.expandByPoint(_p.set(this.pos[i], this.pos[i + 1], this.pos[i + 2]));
+    return b;
+  }
+}
+
+export function starShape(rOut: number, points = 5, inner = 0.52, round = 0.18): THREE.Shape {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? rOut : rOut * inner;
+    const a = Math.PI / 2 + (i * Math.PI) / points;
+    pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
+  }
+  return roundedPoly(pts, rOut * round);
+}
+
+export function heartShape(size: number): THREE.Shape {
+  const s = size / 2;
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -s * 0.95);
+  sh.bezierCurveTo(-s * 0.35, -s * 0.6, -s * 1.15, -s * 0.05, -s * 1.0, s * 0.48);
+  sh.bezierCurveTo(-s * 0.9, s * 1.02, -s * 0.22, s * 1.08, 0, s * 0.52);
+  sh.bezierCurveTo(s * 0.22, s * 1.08, s * 0.9, s * 1.02, s * 1.0, s * 0.48);
+  sh.bezierCurveTo(s * 1.15, -s * 0.05, s * 0.35, -s * 0.6, 0, -s * 0.95);
+  return sh;
+}
+
+/** Polygon with rounded corners (quadratic through each corner). */
+export function roundedPoly(pts: THREE.Vector2[], radius: number): THREE.Shape {
+  const sh = new THREE.Shape();
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+    const d0 = p0.clone().sub(p1), d1 = p2.clone().sub(p1);
+    const r0 = Math.min(radius, d0.length() / 2), r1 = Math.min(radius, d1.length() / 2);
+    const a = p1.clone().add(d0.normalize().multiplyScalar(r0));
+    const b = p1.clone().add(d1.normalize().multiplyScalar(r1));
+    if (i === 0) sh.moveTo(a.x, a.y); else sh.lineTo(a.x, a.y);
+    sh.quadraticCurveTo(p1.x, p1.y, b.x, b.y);
+  }
+  sh.closePath();
+  return sh;
+}
+
+/** Rounded rectangle outline centred on the origin. */
+export function roundRect(w: number, h: number, r: number): THREE.Shape {
+  const x = -w / 2, y = -h / 2;
+  const sh = new THREE.Shape();
+  sh.moveTo(x + r, y);
+  sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r);
+  sh.lineTo(x + w, y + h - r); sh.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  sh.lineTo(x + r, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - r);
+  sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y);
+  return sh;
+}
+
+/** Deterministic small PRNG for model variation (mulberry32). */
+export function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

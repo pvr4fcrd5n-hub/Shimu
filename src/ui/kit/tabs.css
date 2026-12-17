@@ -1,0 +1,157 @@
+/* Tabs (washi tape) and Segmented (sliding thumb). */
+.k-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  padding: 6px 4px 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  touch-action: pan-x;
+}
+.k-tab {
+  --zz: 5px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 18px;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.4) 0 4px, transparent 4px 9px),
+    var(--c-paper-lo);
+  scroll-snap-align: start;
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    background var(--dur-2),
+    color var(--dur-2);
+  /* torn tape ends */
+  -webkit-mask:
+    conic-gradient(from -135deg at left, #0000, #000 1deg 89deg, #0000 90deg) 0 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    conic-gradient(from 45deg at right, #0000, #000 1deg 89deg, #0000 90deg) 100% 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    linear-gradient(#000 0 0) 50% 50% / calc(100% - var(--zz) * 2 + 1px) 100% no-repeat;
+  mask:
+    conic-gradient(from -135deg at left, #0000, #000 1deg 89deg, #0000 90deg) 0 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    conic-gradient(from 45deg at right, #0000, #000 1deg 89deg, #0000 90deg) 100% 50% / var(--zz) calc(var(--zz) * 2) repeat-y,
+    linear-gradient(#000 0 0) 50% 50% / calc(100% - var(--zz) * 2 + 1px) 100% no-repeat;
+}
+.k-tab:nth-child(odd) { transform: rotate(0.6deg); }
+.k-tab:nth-child(even) { transform: rotate(-0.6deg); }
+.k-tab.is-on {
+  color: var(--c-ink);
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.3) 0 4px, transparent 4px 9px),
+    var(--tone-face);
+  transform: rotate(-2deg) translateY(-2px) scale(1.04);
+}
+@media (hover: hover) {
+  .k-tab:not(.is-on):not(:disabled):hover {
+    color: var(--ink);
+    background:
+      repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.4) 0 4px, transparent 4px 9px),
+      var(--tone-soft);
+  }
+}
+.k-tab:disabled {
+  opacity: 0.5;
+}
+.k-tab:focus-visible {
+  outline: none;
+  color: var(--c-ink);
+  text-decoration: underline 3px var(--focus);
+  text-underline-offset: 5px;
+}
+.k-tab__label {
+  white-space: nowrap;
+}
+.k-tab__badge {
+  margin-left: 2px;
+  box-shadow: none !important;
+}
+.k-tab .k-badge--dot {
+  width: 12px;
+  height: 12px;
+}
+
+/* Segmented */
+.k-seg {
+  --h: var(--ctl-sm);
+  --pad: 4px;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  min-height: var(--h);
+  padding: var(--pad);
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  box-shadow: var(--shadow-inset), 0 1px 0 #fff;
+  isolation: isolate;
+}
+.k-seg--block {
+  display: grid;
+  width: 100%;
+}
+.k-seg--md {
+  --h: 58px;
+}
+.k-seg__thumb {
+  position: absolute;
+  top: var(--pad);
+  bottom: calc(var(--pad) + 3px);
+  left: var(--pad);
+  width: calc((100% - var(--pad) * 2) / var(--n));
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, #fff, var(--c-cream));
+  box-shadow: 0 3px 0 var(--c-paper-lip), 0 4px 10px rgb(var(--shadow-rgb) / 0.18);
+  transform: translateX(calc(100% * var(--i)));
+  transition: transform var(--dur-4) var(--ease-spring);
+  z-index: -1;
+}
+.k-seg__opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: calc(var(--h) - var(--pad) * 2);
+  padding: 0 14px 3px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+  transition: color var(--dur-2);
+}
+.k-seg--block {
+  container-type: inline-size; /* block only: an inline group must size to its content */
+}
+/* Narrow groups with icons: icon above the word so nothing gets cut. */
+@container (max-width: 380px) {
+  .k-seg__opt:has(.k-icon) {
+    flex-direction: column;
+    gap: 0;
+    padding: 2px 6px 5px;
+    font-size: var(--fs-sm);
+    line-height: 1.1;
+  }
+  .k-seg__opt .k-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+.k-seg__opt > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-seg__opt.is-on {
+  color: var(--c-ink);
+}
+.k-seg__opt:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -2px;
+}

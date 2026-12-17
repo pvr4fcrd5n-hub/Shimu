@@ -1,0 +1,42 @@
+/* Reward bursts and confetti: always on top, never block input. */
+.k-fxhost,
+.k-fx {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-fx);
+  pointer-events: none;
+  overflow: hidden;
+}
+.k-fx__p {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  filter: drop-shadow(0 3px 2px rgb(var(--shadow-rgb) / 0.3));
+  will-change: transform;
+}
+.k-fx__label {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 14px 4px 6px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-2xl);
+  line-height: 1;
+  color: var(--c-ink);
+  background: var(--c-cream);
+  box-shadow: var(--hud-outline), 0 4px 0 var(--surface-lip), 0 8px 18px rgb(var(--shadow-rgb) / 0.3);
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+.k-confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

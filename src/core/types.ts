@@ -1,0 +1,650 @@
+/**
+ * Shimu — shared data model (the contract between core logic, UI, engine and content).
+ *
+ * Rules for everything in this file:
+ *  - Pure types and constants only. No imports from three, preact or the DOM.
+ *  - Everything in `SaveFile` must be plain JSON (no Date, Map, Set, undefined-in-arrays).
+ *  - Identifiers are English; player-facing text is Spanish and lives in catalogs / content.
+ *  - Never rename or repurpose a persisted field without adding a migration (core/save/migrations.ts).
+ */
+
+// ───────────────────────────── primitives ─────────────────────────────
+
+export type ProfileId = string;
+export type TaskId = string;
+export type QuestId = string;
+export type ItemId = string;
+export type NpcId = string;
+export type IslandId = string;
+export type CouponId = string;
+export type PackId = string;
+/** Local calendar day "YYYY-MM-DD" (the day rolls over at `FamilyOptions.dayStartHour`). */
+export type DayKey = string;
+/** "#RRGGBB" */
+export type Hex = string;
+/** Epoch milliseconds. */
+export type Ms = number;
+
+export type Lang = 'es' | 'en';
+
+export interface Vec2 { x: number; z: number }
+
+// ───────────────────────────── save root ─────────────────────────────
+
+export const SAVE_VERSION = 1;
+
+export interface SaveFile {
+  v: number;
+  createdAt: Ms;
+  updatedAt: Ms;
+  deviceId: string;
+  family: Family;
+  profiles: Record<ProfileId, Profile>;
+  /** Display order of profiles. */
+  order: ProfileId[];
+  activeProfile: ProfileId | null;
+  settings: DeviceSettings;
+}
+
+export interface DeviceSettings {
+  sfxVolume: number;      // 0..1
+  musicVolume: number;    // 0..1
+  voice: boolean;         // read-aloud (TTS) enabled
+  voiceRate: number;      // 0.7..1.2
+  quality: 'auto' | 'low' | 'medium' | 'high';
+  reducedMotion: boolean;
+  haptics: boolean;
+  /** UI hints already shown on this device (tutorial tips). */
+  seenTips: Record<string, true>;
+}
+
+// ───────────────────────────── family (parent side) ─────────────────────────────
+
+export interface Family {
+  /** 4-digit kid gate. null = not set yet (parent area asks to create one). */
+  pin: string | null;
+  setupDone: boolean;
+  options: FamilyOptions;
+  tasks: Record<TaskId, TaskDef>;
+  coupons: Record<CouponId, CouponDef>;
+  team: TeamState;
+  remote: RemoteState;
+}
+
+export interface FamilyOptions {
+  /** New life tasks need a parent's OK before paying out. */
+  approvalDefault: boolean;
+  /** "Pasar" uses per day and profile. */
+  dailyPasses: number;
+  /** Hour (0-6) at which a new day starts. */
+  dayStartHour: number;
+  quietHours: { enabled: boolean; from: string; to: string }; // "HH:MM" local
+  /** Show the 0-10 grade to the child after a toma de lección (parents always see it). */
+  showGradeToChild: boolean;
+  /** Daily cap of study quests that pay stars (extra practice still allowed, pays pearls only). */
+  maxStudyQuestsPerDay: number;
+}
+
+export type TaskCategory = 'hogar' | 'estudio' | 'lectura' | 'cuerpo' | 'familia' | 'creatividad' | 'habito' | 'otro';
+
+export type TaskSchedule =
+  | { kind: 'once'; day: DayKey }
+  | { kind: 'daily' }
+  | { kind: 'weekly'; weekdays: number[] }; // 0 = Sunday … 6 = Saturday
+
+/** A real-life task defined by the parent (or received through the remote channel). */
+export interface TaskDef {
+  id: TaskId;
+  title: string;
+  note?: string;
+  icon: string;                       // icon id from ui/icons
+  category: TaskCategory;
+  assignees: ProfileId[] | 'all';
+  schedule: TaskSchedule;
+  /** 1 = quick (2 min), 2 = normal, 3 = big effort. Drives the reward. */
+  effort: 1 | 2 | 3;
+  needsApproval: boolean;
+  active: boolean;
+  timeOfDay?: 'manana' | 'tarde' | 'noche';
+  startDay?: DayKey;
+  endDay?: DayKey;
+  createdAt: Ms;
+  source: 'parent' | 'template' | 'remote';
+}
+
+/** A real-life treat the parent offers; kids buy it with pearls, the parent delivers it. */
+export interface CouponDef {
+  id: CouponId;
+  title: string;
+  icon: string;
+  price: number;          // pearls
+  active: boolean;
+  /** Max purchases per profile per week (0 = unlimited). */
+  weeklyLimit: number;
+}
+
+export interface CouponInstance {
+  id: string;
+  couponId: CouponId;
+  title: string;
+  boughtAt: Ms;
+  status: 'pending' | 'delivered';
+  deliveredAt?: Ms;
+}
+
+export interface TeamState {
+  /** Team-goal milestone ids already celebrated/claimed, per profile (each twin claims their copy). */
+  claimed: Record<ProfileId, string[]>;
+}
+
+export interface RemoteState {
+  /** Ids of remote tasks/letters already imported (so they are not re-added if the parent deletes them). */
+  applied: string[];
+  lastFetchAt: Ms | null;
+}
+
+// ───────────────────────────── profile (one child) ─────────────────────────────
+
+export interface Profile {
+  id: ProfileId;
+  name: string;
+  createdAt: Ms;
+  avatar: AvatarSpec;
+  outfit: EquippedOutfit;
+  savedOutfits: SavedOutfit[];
+  wallet: Wallet;
+  xp: number;
+  level: number;
+  inventory: Record<ItemId, number>;
+  /** Items obtained and not yet looked at (drives "nuevo" dots). */
+  fresh: ItemId[];
+  boxes: BoxInstance[];
+  islands: { unlocked: IslandId[]; visited: IslandId[] };
+  day: DayState;
+  history: Record<DayKey, DaySummary>;
+  streak: StreakState;
+  friends: Record<NpcId, FriendState>;
+  mailbox: Letter[];
+  coupons: CouponInstance[];
+  study: StudyPlan;
+  learning: LearningState;
+  world: WorldState;
+  album: AlbumState;
+  collectionsClaimed: string[];
+  story: StoryState;
+  stats: Record<string, number>;
+}
+
+export type SpeciesId = 'gatito' | 'conejito' | 'osito' | 'zorrito' | 'ajolote' | 'perrito' | 'panda' | 'unicornio';
+
+export const SPECIES: readonly SpeciesId[] = ['gatito', 'conejito', 'osito', 'zorrito', 'ajolote', 'perrito', 'panda', 'unicornio'];
+
+/** Species only friends (NPCs) can be. They share the critter rig with the player species. */
+export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri';
+export type AnySpeciesId = SpeciesId | NpcSpeciesId;
+
+export interface AvatarSpec {
+  species: SpeciesId;
+  /** Main fur colour. */
+  fur: Hex;
+  /** Belly / muzzle / inner-ear colour. */
+  belly: Hex;
+  /** Accent (gills, horn, tail tip, paw pads). */
+  accent: Hex;
+  eyes: 'dot' | 'oval' | 'sparkle' | 'sleepy';
+  /** Optional marking set understood by the species builder (e.g. "stripes", "socks", "patch"). */
+  marking?: string;
+}
+
+/** A critter look for any species (players are limited to `AvatarSpec`). */
+export interface CritterLook extends Omit<AvatarSpec, 'species'> { species: AnySpeciesId }
+
+export type OutfitSlot = 'head' | 'face' | 'neck' | 'body' | 'back' | 'hand' | 'feet';
+
+export const OUTFIT_SLOTS: readonly OutfitSlot[] = ['head', 'face', 'neck', 'body', 'back', 'hand', 'feet'];
+
+export type EquippedOutfit = Partial<Record<OutfitSlot, ItemId>>;
+
+export interface SavedOutfit { name: string; outfit: EquippedOutfit }
+
+export interface Wallet {
+  pearls: number;
+  /** Lifetime effort stars (never spent). */
+  stars: number;
+}
+
+export interface StreakState {
+  current: number;
+  best: number;
+  lastDay: DayKey | null;
+  /** Freezes available (auto-used on a missed day). */
+  freezes: number;
+  /** Day the weekly freeze was last granted. */
+  lastFreezeGrant: DayKey | null;
+}
+
+export interface FriendState {
+  points: number;
+  level: number;
+  met: boolean;
+  lastTalkDay: DayKey | null;
+  lastGiftDay: DayKey | null;
+  /** Dialogue beats already seen (ids from the NPC's dialogue set). */
+  seen: string[];
+}
+
+export interface Letter {
+  id: string;
+  from: { kind: 'parent' | 'npc' | 'twin' | 'system'; id?: string; name: string };
+  title: string;
+  body: string;
+  gift?: Reward;
+  sentAt: Ms;
+  read: boolean;
+  claimed: boolean;
+}
+
+export interface AlbumState {
+  /** Times each find (shell, bug, fish…) was collected. */
+  finds: Record<ItemId, number>;
+  stickers: string[];
+}
+
+export interface StoryState {
+  introDone: boolean;
+  /** Tutorial / story beats completed. */
+  beats: Record<string, true>;
+}
+
+export interface WorldState {
+  island: IslandId;
+  pos: Vec2;
+  /** spawnId → day it was last collected (finds respawn daily). */
+  collected: Record<string, DayKey>;
+  /** plotId → plant. */
+  plants: Record<string, PlantState>;
+  room: RoomState;
+  flags: Record<string, number | string | boolean>;
+}
+
+export interface PlantState { seed: ItemId; plantedDay: DayKey; wateredDay: DayKey | null; stage: number }
+
+export interface RoomState {
+  wall: ItemId | null;
+  floor: ItemId | null;
+  placed: PlacedFurniture[];
+}
+
+export interface PlacedFurniture { uid: string; item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3 }
+
+// ───────────────────────────── rewards / economy ─────────────────────────────
+
+export interface ItemGrant { item: ItemId; qty: number }
+
+export type BoxTier = 'small' | 'medium' | 'big';
+
+export interface Reward {
+  pearls?: number;
+  stars?: number;
+  xp?: number;
+  items?: ItemGrant[];
+  boxes?: BoxTier[];
+  friendship?: { npc: NpcId; points: number };
+}
+
+export interface BoxInstance { id: string; tier: BoxTier; source: string; at: Ms }
+
+export interface BoxLoot { tier: BoxTier; pearls: number; items: ItemGrant[]; duplicatesConverted: ItemGrant[] }
+
+/** Why a reward was given (drives toasts, stats and the parent log). */
+export type RewardReason =
+  | 'quest_life' | 'quest_study' | 'quest_island' | 'day_complete' | 'level_up' | 'streak'
+  | 'collection' | 'friend' | 'find' | 'sell' | 'box' | 'letter' | 'team_goal' | 'daily_gift' | 'parent' | 'other';
+
+// ───────────────────────────── quests ─────────────────────────────
+
+export type QuestKind = 'life' | 'study' | 'island';
+export type QuestStatus = 'open' | 'pending' | 'done' | 'passed' | 'rejected';
+export type StudyMode = 'learn' | 'review' | 'exam';
+export type SubjectId = 'ingles' | 'mate' | 'espanol' | 'ciencias' | 'otros';
+
+interface QuestBase {
+  id: QuestId;
+  day: DayKey;
+  kind: QuestKind;
+  title: string;
+  subtitle?: string;
+  icon: string;
+  status: QuestStatus;
+  reward: Reward;
+  order: number;
+  doneAt?: Ms;
+}
+
+export interface LifeQuest extends QuestBase {
+  kind: 'life';
+  taskId: TaskId;
+  category: TaskCategory;
+  effort: 1 | 2 | 3;
+  needsApproval: boolean;
+}
+
+export interface StudyQuest extends QuestBase {
+  kind: 'study';
+  subject: SubjectId;
+  packId: PackId;
+  /** Skills ("packId/unitId/skillId" refs) the session draws from. */
+  skills: string[];
+  mode: StudyMode;
+  questions: number;
+  /** Teacher NPC who gives the session. */
+  npc: NpcId;
+  result?: SessionResult;
+}
+
+export type IslandGoal =
+  | { type: 'collect'; tag: string; count: number }        // collect finds with a tag (e.g. "concha")
+  | { type: 'deliver'; item: ItemId; npc: NpcId }
+  | { type: 'talk'; npcs: NpcId[] }
+  | { type: 'water'; count: number }
+  | { type: 'shake'; count: number }
+  | { type: 'visit'; spot: string }
+  | { type: 'emote'; npc: NpcId }
+  | { type: 'wear'; slot?: OutfitSlot };
+
+export interface IslandQuest extends QuestBase {
+  kind: 'island';
+  template: string;
+  island: IslandId;
+  goal: IslandGoal;
+  progress: number;
+  target: number;
+  npc?: NpcId;
+}
+
+export type Quest = LifeQuest | StudyQuest | IslandQuest;
+
+export interface DayState {
+  day: DayKey;
+  quests: Quest[];
+  passesUsed: number;
+  /** "Día completo" celebrated and paid. */
+  completeClaimed: boolean;
+  dailyGiftClaimed: boolean;
+  /** Extra free-practice sessions done today (pay pearls only). */
+  extraSessions: number;
+}
+
+export interface DaySummary {
+  lifeDone: number;
+  lifeTotal: number;
+  studyDone: number;
+  studyTotal: number;
+  islandDone: number;
+  stars: number;
+  pearls: number;
+  minutes: number;
+  complete: boolean;
+}
+
+// ───────────────────────────── learning content (packs) ─────────────────────────────
+
+/** Something the app can say aloud. */
+export interface Speak { text: string; lang: Lang }
+
+/** A small picture built in code (no image files). */
+export type Visual =
+  | { kind: 'emoji'; value: string }
+  | { kind: 'text'; value: string }
+  | { kind: 'clock'; h: number; m: number }
+  | { kind: 'fraction'; shape: 'circle' | 'bar' | 'square'; parts: number; filled: number }
+  | { kind: 'dots'; rows: number; cols: number }
+  | { kind: 'numberline'; min: number; max: number; step: number; mark?: number }
+  | { kind: 'icon'; id: string };
+
+export interface Choice { text?: string; visual?: Visual; say?: Speak }
+export type ChoiceLike = string | Choice;
+
+interface QuestionBase {
+  /** Unique inside the pack. Stable forever (mastery is keyed by it). */
+  id: string;
+  /** Instruction / question shown to the child. */
+  prompt: string;
+  /** Language the prompt is written in (for read-aloud). Defaults to the pack's `promptLang`. */
+  lang?: Lang;
+  /** Audio stimulus (e.g. the English word to listen to). Played automatically when `autoSay`. */
+  say?: Speak;
+  autoSay?: boolean;
+  visual?: Visual;
+  hint?: string;
+  /** Shown after a miss: the why. */
+  explain?: string;
+  /** 1 easy … 3 hard. */
+  level?: 1 | 2 | 3;
+  tags?: string[];
+}
+
+export interface McqQuestion extends QuestionBase { type: 'mcq'; options: ChoiceLike[]; answer: number; shuffle?: boolean }
+export interface TrueFalseQuestion extends QuestionBase { type: 'tf'; answer: boolean }
+export interface MatchQuestion extends QuestionBase { type: 'match'; pairs: { left: ChoiceLike; right: ChoiceLike }[] }
+export interface OrderQuestion extends QuestionBase { type: 'order'; tokens: string[]; distractors?: string[] }
+export interface FillQuestion extends QuestionBase {
+  type: 'fill';
+  /** Text with one or more "___" blanks. */
+  text: string;
+  /** Accepted answers per blank. */
+  answers: string[][];
+  /** If given, the child taps words from this bank; otherwise types. */
+  bank?: string[];
+}
+export interface SpellQuestion extends QuestionBase { type: 'spell'; word: string; extraLetters?: number }
+export interface NumberQuestion extends QuestionBase { type: 'number'; answer: number; unit?: string }
+export interface SortQuestion extends QuestionBase { type: 'sort'; groups: { label: string; items: ChoiceLike[] }[] }
+export interface MemoryQuestion extends QuestionBase { type: 'memory'; pairs: { a: ChoiceLike; b: ChoiceLike }[] }
+
+export type Question =
+  | McqQuestion | TrueFalseQuestion | MatchQuestion | OrderQuestion | FillQuestion
+  | SpellQuestion | NumberQuestion | SortQuestion | MemoryQuestion;
+
+export type QuestionType = Question['type'];
+
+/** A teaching card shown before first practice ("Descubre"). */
+export interface TeachCard { title?: string; text: string; lang?: Lang; say?: Speak; visual?: Visual; example?: string }
+
+/** Procedural exercise families. Each enumerates a finite set of facts with stable ids. */
+export type GeneratorSpec =
+  | { kind: 'times_table'; id: string; tables: number[]; max?: number; forms?: ('product' | 'missing' | 'groups')[] }
+  | { kind: 'add_sub'; id: string; op: 'add' | 'sub' | 'mixed'; max: number; carry?: boolean }
+  | { kind: 'clock'; id: string; lang: Lang; step: 60 | 30 | 15 | 5; ask?: ('read' | 'choose_clock')[] }
+  | { kind: 'fraction'; id: string; denominators: number[]; shapes?: ('circle' | 'bar' | 'square')[] }
+  | { kind: 'number_words'; id: string; lang: Lang; min: number; max: number }
+  | { kind: 'compare'; id: string; max: number };
+
+export interface Skill {
+  id: string;
+  title: string;
+  /** One line the parent sees ("Verbo to be en afirmativo"). */
+  goal?: string;
+  teach?: TeachCard[];
+  items?: Question[];
+  generators?: GeneratorSpec[];
+}
+
+export interface Unit { id: string; title: string; description?: string; skills: Skill[] }
+
+export interface ContentPack {
+  id: PackId;
+  /** Bump when items change; item ids must stay stable. */
+  version: number;
+  title: string;
+  subject: SubjectId;
+  /** Language prompts are written in. */
+  promptLang: Lang;
+  /** Language being learned / of the answers (for TTS of options when not specified). */
+  targetLang: Lang;
+  grade?: string;
+  description?: string;
+  icon?: string;
+  color?: Hex;
+  units: Unit[];
+}
+
+/** `public/content/index.json` */
+export interface ContentIndex {
+  updated: string;
+  packs: { id: PackId; file: string; version: number; title: string; subject: SubjectId; default?: boolean }[];
+}
+
+/** `public/remote/tasks.json` — tasks and letters published by the parent without touching the device. */
+export interface RemoteFeed {
+  updated: string;
+  tasks?: (Omit<TaskDef, 'createdAt' | 'source' | 'assignees' | 'active'> & { assignees?: 'all' | number[] })[];
+  letters?: { id: string; to?: 'all' | number[]; from: string; title: string; body: string; gift?: Reward }[];
+}
+
+// ───────────────────────────── learning state ─────────────────────────────
+
+/** Leitner box 0 (new/missed) … 4 (mastered). Mastery level shown to kids is 0–3. */
+export interface ItemMastery {
+  box: 0 | 1 | 2 | 3 | 4;
+  due: DayKey;
+  seen: number;
+  right: number;
+  wrong: number;
+  /** Consecutive first-try correct answers. */
+  run: number;
+  last: Ms;
+}
+
+export interface StudyPlan {
+  /** packId → which units are active ("all" or unit ids). */
+  packs: Record<PackId, 'all' | string[]>;
+  sessionsPerDay: number;
+  questionsPerSession: number;
+}
+
+export interface AnswerRecord { key: string; ok: boolean; tries: number; ms: number; hint: boolean }
+
+export interface SessionResult {
+  id: string;
+  packId: PackId;
+  skills: string[];
+  mode: StudyMode;
+  startedAt: Ms;
+  endedAt: Ms;
+  total: number;
+  firstTry: number;
+  /** 1–3 for the child. */
+  stars: 1 | 2 | 3;
+  /** 0–10, only for exam mode. */
+  grade?: number;
+  answers: AnswerRecord[];
+}
+
+export interface LearningState {
+  /** key = "packId/itemId" (generator facts use "packId/genId:factId"). */
+  items: Record<string, ItemMastery>;
+  /** Skills whose teach cards were already seen: "packId/unitId/skillId". */
+  taught: Record<string, true>;
+  /** Most recent sessions (capped). */
+  sessions: SessionResult[];
+  /** Best exam grade per skill ref. */
+  bestGrade: Record<string, number>;
+}
+
+/** One question ready to be shown in a session. */
+export interface SessionItem { key: string; skill: string; question: Question; review: boolean }
+
+export interface SessionPlan {
+  id: string;
+  packId: PackId;
+  packTitle: string;
+  subject: SubjectId;
+  mode: StudyMode;
+  skills: string[];
+  teach: TeachCard[];
+  items: SessionItem[];
+  promptLang: Lang;
+  targetLang: Lang;
+}
+
+// ───────────────────────────── catalogs (static game data, not saved) ─────────────────────────────
+
+export type ItemKind = 'outfit' | 'furniture' | 'wall' | 'floor' | 'find' | 'seed' | 'gift' | 'material' | 'sticker';
+export type Rarity = 1 | 2 | 3 | 4; // común, especial, raro, legendario
+export type ItemSource = 'starter' | 'shop' | 'box' | 'quest' | 'friend' | 'collection' | 'event' | 'find' | 'level';
+
+export interface ItemDef {
+  id: ItemId;
+  kind: ItemKind;
+  name: string;
+  desc?: string;
+  rarity: Rarity;
+  /** Buy price in pearls (absent = not sold). */
+  price?: number;
+  /** Sell price in pearls (absent = cannot be sold). */
+  sell?: number;
+  sources: ItemSource[];
+  /** Level needed for it to appear in the shop. */
+  minLevel?: number;
+  /** Only obtainable/visible between these days (MM-DD, inclusive), e.g. seasonal items. */
+  season?: { from: string; to: string };
+  outfit?: { slot: OutfitSlot; collection?: string; model: string; colors?: Hex[] };
+  furniture?: { model: string; w: number; d: number; kind: 'floor' | 'rug' | 'wallhang' | 'surface' };
+  find?: { tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro'; model: string; islands: IslandId[]; english?: string };
+  seed?: { grows: ItemId; days: number; model: string };
+  /** 3D model id used for thumbnails / world display when not covered above. */
+  model?: string;
+}
+
+export interface CollectionDef { id: string; name: string; pieces: ItemId[]; bonus: Reward; theme?: string }
+
+export interface NpcDef {
+  id: NpcId;
+  name: string;
+  role: string;              // "Bibliotecaria", "Piloto del globo"…
+  subject?: SubjectId;       // teachers
+  island: IslandId;
+  /** Critter look. NPCs may use player species or the NPC-only ones. */
+  avatar: CritterLook;
+  outfit?: EquippedOutfit;
+  /** Items this friend loves (extra friendship when gifted). */
+  loves: ItemId[];
+  /** Short personality note for dialogue writers. */
+  voice: string;
+  service?: 'shop' | 'boutique' | 'balloon' | 'mail' | 'quests' | 'cafe';
+}
+
+export interface IslandMeta {
+  id: IslandId;
+  name: string;
+  tagline: string;
+  /** Lifetime stars needed (0 = open from the start). */
+  stars: number;
+  subject?: SubjectId;
+  /** Only open between these days (MM-DD), for seasonal islands. */
+  season?: { from: string; to: string };
+  /** Announced but not built yet: shown as "Próximamente", can never be unlocked. */
+  soon?: boolean;
+  accent: Hex;
+}
+
+// ───────────────────────────── events (core → UI / engine) ─────────────────────────────
+
+export type GameEvent =
+  | { type: 'reward'; profile: ProfileId; reward: Reward; reason: RewardReason; label?: string }
+  | { type: 'level_up'; profile: ProfileId; level: number; reward: Reward }
+  | { type: 'quest_done'; profile: ProfileId; quest: Quest }
+  | { type: 'quest_pending'; profile: ProfileId; quest: Quest }
+  | { type: 'day_complete'; profile: ProfileId; reward: Reward }
+  | { type: 'island_unlocked'; profile: ProfileId; island: IslandId }
+  | { type: 'collection_complete'; profile: ProfileId; collection: string }
+  | { type: 'friend_level'; profile: ProfileId; npc: NpcId; level: number }
+  | { type: 'streak'; profile: ProfileId; days: number; milestone: boolean }
+  | { type: 'letter'; profile: ProfileId; letter: Letter }
+  | { type: 'team_goal'; profile: ProfileId; milestone: string; reward: Reward }
+  | { type: 'box_opened'; profile: ProfileId; loot: BoxLoot }
+  | { type: 'item_new'; profile: ProfileId; item: ItemId }
+  | { type: 'new_day'; profile: ProfileId; day: DayKey }
+  | { type: 'save_error'; message: string }
+  | { type: 'toast'; text: string; icon?: string; tone?: 'info' | 'good' | 'warn' };

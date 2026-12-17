@@ -1,0 +1,133 @@
+/**
+ * Finds: things collected on the islands (Álbum sections by tag). Colour variants of one model make
+ * rarer versions. `find.english` is the simple school-level English word shown the first time.
+ * Sell price per rarity (docs/GAME_DESIGN.md §10): 3 / 6 / 12 / 25.
+ *
+ * Island flavour:
+ *  - shimu: everyday shells on the beach, garden bugs, orchard fruit, meadow flowers.
+ *  - coral: tide-pool shells, pearls, starfish, tropical fruit, sea treasures (fossil, bottle).
+ *  - bosque: butterflies, fireflies, mushrooms, pinecones, crystals, an old key.
+ *
+ * Item ids are saved in profiles: never rename or reuse one.
+ */
+import type { Hex, ItemDef, ItemId, IslandId, Rarity } from '../../core/types';
+import { FIND_MODELS, type FindTag } from '../modelKit';
+import { P, X } from '../palette';
+
+export const FIND_SELL: Record<Rarity, number> = { 1: 3, 2: 6, 3: 12, 4: 25 };
+
+const TAG_OF = new Map(FIND_MODELS.map(m => [m.id, m.tag]));
+
+/** Colours of finds (and other non-outfit items) whose model has colour slots. */
+export const FIND_COLORS: Record<ItemId, Hex[]> = {};
+
+function find(
+  id: string, name: string, model: string, rarity: Rarity, islands: IslandId[], english: string,
+  colors?: Hex[], desc?: string,
+): ItemDef {
+  const tag = TAG_OF.get(model) as FindTag | undefined;
+  if (!tag) throw new Error(`find ${id}: unknown model ${model}`);
+  if (colors) FIND_COLORS[id] = colors;
+  const def: ItemDef = {
+    id,
+    kind: 'find',
+    name,
+    rarity,
+    sell: FIND_SELL[rarity],
+    sources: ['find'],
+    find: { tag, model, islands, english },
+  };
+  if (desc) def.desc = desc;
+  return def;
+}
+
+const S: IslandId = 'shimu';
+const C: IslandId = 'coral';
+const B: IslandId = 'bosque';
+
+export const FINDS: ItemDef[] = [
+  // ── conchas ──
+  find('f_shell_spiral', 'Caracol de mar', 'shell_spiral', 1, [S, C], 'seashell', [P.cream, P.peach]),
+  find('f_shell_spiral_pink', 'Caracol rosado', 'shell_spiral', 2, [C], 'pink seashell', [P.rose, P.cream]),
+  find('f_shell_fan', 'Concha abanico', 'shell_fan', 1, [S, C], 'shell', [P.peach, P.cream]),
+  find('f_shell_fan_lilac', 'Concha lila', 'shell_fan', 2, [S, C], 'purple shell', [P.lilac, P.cream]),
+  find('f_shell_cone', 'Caracola', 'shell_cone', 2, [C], 'conch', [P.vanilla, P.rose]),
+  find('f_shell_cone_gold', 'Caracola dorada', 'shell_cone', 4, [C], 'golden conch', [X.gold, P.peach],
+    'Dicen que si la escuchas, oyes cantar a la caracola gigante.'),
+  find('f_starfish', 'Estrella de mar', 'starfish', 1, [S, C], 'starfish', [P.coral, P.peach]),
+  find('f_starfish_blue', 'Estrella de mar azul', 'starfish', 2, [C], 'blue starfish', [P.sky, P.cloud]),
+  find('f_sand_dollar', 'Galleta de mar', 'sand_dollar', 2, [S, C], 'sand dollar', [P.vanilla]),
+  find('f_oyster_pearl', 'Ostra con perla', 'oyster_pearl', 3, [C], 'pearl', [P.lilac, P.cream]),
+  find('f_oyster_pink', 'Ostra con perla rosa', 'oyster_pearl', 4, [C], 'pink pearl', [P.violet, P.rose],
+    'Una perla rosita, muy muy rara.'),
+
+  // ── bichos ──
+  find('f_butterfly', 'Mariposa amarilla', 'butterfly', 1, [S, B], 'butterfly', [P.lemon, P.honey]),
+  find('f_butterfly_blue', 'Mariposa azul', 'butterfly', 2, [S, B], 'blue butterfly', [P.sky, P.violet]),
+  find('f_butterfly_pink', 'Mariposa rosa', 'butterfly', 2, [S], 'pink butterfly', [P.rose, P.berry]),
+  find('f_butterfly_monarch', 'Mariposa monarca', 'butterfly', 3, [B], 'monarch butterfly', [X.tangerine, P.ink],
+    'Viaja muy lejos cada invierno para descansar en los bosques de México.'),
+  find('f_butterfly_rainbow', 'Mariposa arcoíris', 'butterfly', 4, [B], 'rainbow butterfly', [P.aqua, P.rose]),
+  find('f_ladybug', 'Catarina', 'ladybug', 1, [S, B], 'ladybug', [X.cherry]),
+  find('f_ladybug_gold', 'Catarina dorada', 'ladybug', 3, [B], 'golden ladybug', [X.gold]),
+  find('f_bee', 'Abejita', 'bee', 1, [S], 'bee'),
+  find('f_snail', 'Caracol de jardín', 'snail', 1, [S, B], 'snail', [P.honey, P.sand]),
+  find('f_snail_violet', 'Caracol de jardín lila', 'snail', 2, [B], 'purple snail', [P.violet, P.lilac]),
+  find('f_dragonfly', 'Libélula', 'dragonfly', 2, [S, B], 'dragonfly', [P.teal, P.sky]),
+  find('f_dragonfly_rose', 'Libélula rosa', 'dragonfly', 3, [B], 'pink dragonfly', [P.berry, P.rose]),
+  find('f_firefly', 'Luciérnaga', 'firefly', 2, [B], 'firefly', undefined,
+    'Su colita brilla en la noche.'),
+  find('f_beetle', 'Escarabajo verde', 'beetle', 2, [S, B], 'beetle', [P.moss]),
+  find('f_beetle_jewel', 'Escarabajo joya', 'beetle', 3, [B], 'shiny beetle', [P.violet]),
+
+  // ── fruta ── (orchard trees, wild spawns and garden produce)
+  find('f_apple', 'Manzana', 'apple', 1, [S], 'apple', [X.cherry]),
+  find('f_apple_green', 'Manzana verde', 'apple', 2, [B], 'green apple', [P.leaf]),
+  find('f_orange', 'Naranja', 'orange', 1, [S], 'orange'),
+  find('f_mango', 'Mango', 'mango', 1, [S, C], 'mango'),
+  find('f_coconut', 'Coco', 'coconut', 1, [C], 'coconut'),
+  find('f_banana', 'Plátano', 'banana', 1, [C], 'banana'),
+  find('f_cherry', 'Cerezas', 'cherry', 2, [B], 'cherries'),
+  find('f_strawberry', 'Fresa', 'strawberry', 2, [S], 'strawberry'),
+  find('f_carrot', 'Zanahoria', 'carrot', 2, [S], 'carrot'),
+  find('f_pumpkin', 'Calabaza', 'pumpkin', 3, [S, B], 'pumpkin'),
+
+  // ── flor ──
+  find('f_daisy', 'Margarita', 'daisy', 2, [S, B], 'daisy', [P.cream]),
+  find('f_daisy_lemon', 'Margarita amarilla', 'daisy', 1, [S], 'yellow daisy', [P.lemon]),
+  find('f_tulip', 'Tulipán', 'tulip', 2, [S], 'tulip', [P.rose]),
+  find('f_tulip_violet', 'Tulipán morado', 'tulip', 3, [B], 'purple tulip', [P.violet]),
+  find('f_sunflower', 'Girasol', 'sunflower', 3, [S], 'sunflower'),
+  find('f_rose', 'Rosa', 'rose', 2, [S, B], 'rose', [P.berry]),
+  find('f_rose_peach', 'Rosa durazno', 'rose', 3, [B], 'peach rose', [P.peach]),
+  find('f_bluebell', 'Campanita', 'bluebell', 1, [B], 'bluebell', [P.lilac]),
+  find('f_bluebell_sky', 'Campanita azul', 'bluebell', 2, [B], 'blue bluebell', [P.sky]),
+  find('f_dahlia', 'Dalia', 'dahlia', 3, [S], 'dahlia', [P.berry],
+    'La dalia es la flor nacional de México.'),
+  find('f_dahlia_lilac', 'Dalia lila', 'dahlia', 4, [B], 'purple dahlia', [P.lilac]),
+
+  // ── tesoro ──
+  find('f_gem_pink', 'Gema rosa', 'gem', 3, [S, C, B], 'pink gem', [P.rose]),
+  find('f_gem_blue', 'Gema azul', 'gem', 3, [C, B], 'blue gem', [P.sky]),
+  find('f_gem_star', 'Gema estelar', 'gem', 4, [B], 'star gem', [P.lemon]),
+  find('f_coin', 'Moneda antigua', 'coin', 2, [S, C], 'old coin'),
+  find('f_bottle', 'Botella con mensaje', 'bottle', 3, [S, C], 'bottle',
+    undefined, 'Adentro hay un dibujo de una isla. ¿Quién lo mandaría?'),
+  find('f_feather', 'Pluma', 'feather', 1, [S], 'feather', [P.cream]),
+  find('f_feather_blue', 'Pluma azul', 'feather', 2, [C], 'blue feather', [P.sky]),
+  find('f_feather_rose', 'Pluma rosa', 'feather', 2, [B], 'pink feather', [P.rose]),
+  find('f_acorn', 'Bellota', 'acorn', 1, [S, B], 'acorn'),
+  find('f_pinecone', 'Piña de pino', 'pinecone', 1, [B], 'pinecone'),
+  find('f_crystal', 'Cristal', 'crystal', 3, [B], 'crystal', [P.aqua]),
+  find('f_crystal_violet', 'Cristal morado', 'crystal', 3, [B], 'purple crystal', [P.violet]),
+  find('f_key', 'Llave vieja', 'key', 3, [B], 'key', undefined,
+    '¿Qué puerta abrirá? Nadie lo sabe.'),
+  find('f_fossil', 'Fósil', 'fossil', 3, [C], 'fossil', undefined,
+    'Una conchita de hace muchísimos años, hecha piedra.'),
+  find('f_mushroom', 'Honguito', 'mushroom', 1, [B], 'mushroom', [X.cherry]),
+  find('f_mushroom_blue', 'Honguito azul', 'mushroom', 2, [B], 'blue mushroom', [P.sky]),
+  find('f_mushroom_glow', 'Honguito brillante', 'mushroom', 3, [B], 'glowing mushroom', [P.lemon]),
+];
+
+/** Small treasures a shaken tree may drop (5% of shakes). */
+export const TREE_TREASURES: ItemId[] = ['f_feather', 'f_acorn', 'f_coin', 'f_gem_pink'];

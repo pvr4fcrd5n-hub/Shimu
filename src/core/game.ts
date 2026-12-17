@@ -1,0 +1,613 @@
+/**
+ * The game façade: the single mutation surface for the UI, the engine bridge and the debug API.
+ *
+ *   const game = createGame({ storage: localStorage, data: CATALOGS });
+ *   game.actions.completeQuest(id);            // → Result<…>
+ *   game.store.subscribe(save => …);           // re-render
+ *   game.bus.on(event => …);                   // toasts, fanfares, world effects
+ *   selectors.hud(game.store.get(), game.env(), pid);
+ *
+ * Every action: builds a Ctx (time from the clock, the game day from the family's day start hour,
+ * a seeded rng derived from the save so a reloaded game continues identically), runs the pure core
+ * function inside ONE immer update, emits the collected GameEvents after the update committed, then
+ * autosaves (debounced; at once after important events and parent actions; `flush()` on demand —
+ * the app calls it on `visibilitychange`/`pagehide`).
+ *
+ * Actions on "the active profile" take no profile id; parent-area actions take one.
+ * Actions never throw: logic errors are logged and returned as `{ ok: false, error: 'invalid' }`
+ * (pass `strict: true` in tests to rethrow).
+ */
+import { produce, type Draft } from 'immer';
+import { CONFIG } from './config';
+import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
+import type { Catalogs, TaskTemplate } from '../data/schema';
+import type {
+  AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, FamilyOptions, GameEvent, IslandId, ItemId,
+  Letter, Ms, NpcId, OutfitSlot, ProfileId, QuestId, QuestStatus, Reward, SaveFile, TaskDef, TaskId, Vec2,
+} from './types';
+import type { LearningApi } from './learning/api';
+import { createNullLearning } from './learning';
+import { createStore, type Store } from './store';
+import { createBus, type Bus } from './events';
+import { getProfile, summaryFor } from './common';
+import { grantReward } from './economy';
+import * as quests from './quests';
+import * as world from './world';
+import * as friends from './friends';
+import * as shop from './shop';
+import * as wardrobe from './wardrobe';
+import * as boxes from './boxes';
+import * as mail from './mail';
+import * as team from './team';
+import * as family from './family';
+import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
+import { newSave } from './save/defaults';
+import { createRng, seedFrom } from './util/rng';
+import { gameDay, makeEnv, type SelectorEnv } from './selectors';
+
+export type { StorageLike, LoadStatus };
+
+// ───────────── clock and scheduler ─────────────
+
+export interface Clock { now(): Ms }
+
+/** The device clock. The only place the game reads real time. */
+export const systemClock: Clock = { now: () => Date.now() };
+
+/** A clock the debug API and tests can set (`setTime`, `advanceDays`). */
+export interface ManualClock extends Clock { set(ms: Ms): void; advance(ms: Ms): void }
+
+export function createManualClock(start: Ms): ManualClock {
+  let t = start;
+  return { now: () => t, set: ms => { t = ms; }, advance: ms => { t += ms; } };
+}
+
+/** Timer used for the debounced autosave (defaults to the global setTimeout). */
+export interface Scheduler { set(fn: () => void, ms: number): unknown; clear(handle: unknown): void }
+
+const defaultScheduler: Scheduler | null = typeof setTimeout === 'function'
+  ? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) }
+  : null;
+
+// ───────────── options and the Game object ─────────────
+
+export interface GameOptions {
+  /** localStorage (or any StorageLike). null = play in memory only. */
+  storage: StorageLike | null;
+  data: Catalogs;
+  clock?: Clock;
+  /** Base seed for every action's rng (default: fixed; the save's device id and clock also feed it). */
+  seed?: number | string;
+  /** The learning engine (later layer). Default: the null engine (no study quests). */
+  learning?: LearningApi;
+  /** Autosave timer. null = no timer (only important events and `flush()` save). */
+  scheduler?: Scheduler | null;
+  /** Rethrow logic errors instead of logging them (tests). */
+  strict?: boolean;
+}
+
+export interface Game {
+  store: Store<SaveFile>;
+  /**
+   * Game events. The launch rollover runs inside `createGame`; its events (new day, Comodín toast,
+   * auto-approved quests…) are replayed to every listener that subscribes before the first action.
+   */
+  bus: Bus;
+  /**
+   * How the save was loaded: 'new' | 'loaded' | 'recovered' (from the backup) | 'memory' (no storage,
+   * or it could not be read: this session is never written to storage; tell the parent).
+   */
+  status: LoadStatus;
+  clock: Clock;
+  data: Catalogs;
+  actions: GameActions;
+  /** Selector environment for "now" (catalogs + game day). Same object while the day does not change. */
+  env(): SelectorEnv;
+  /** Write the save now if anything changed since the last write. */
+  flush(): void;
+  /** Flush, stop the autosave timer and drop bus/store listeners added through the game. */
+  dispose(): void;
+}
+
+/** Input of `collectFind`: the spawn as defined in the island data (`FindSpawn`). */
+export interface SpawnRef { id: string; items: readonly ItemId[]; chance?: number }
+
+export interface GameActions {
+  // ── loop ──
+  /** Roll every profile over to the current day if needed (streak, carried approvals, new quests). Cheap and safe to call often (on launch, on resume, every minute). */
+  tick(): Result<{ rolled: ProfileId[] }>;
+  /** Count play time for the active profile (call about once a minute while the island is on screen; capped per call). */
+  playTick(seconds: number): Result<{ minutesToday: number }>;
+
+  // ── profiles ──
+  /** Create a profile (first one becomes active); its day is built at once. */
+  createProfile(input: { name: string; avatar: AvatarSpec }): Result<ProfileId>;
+  /** Pick who plays (null = back to the profile picker). Builds that profile's day. */
+  selectProfile(pid: ProfileId | null): Result;
+  /** Parent: rename a profile. */
+  renameProfile(pid: ProfileId, name: string): Result;
+  /** Parent or creator: new look for a profile. */
+  relookProfile(pid: ProfileId, avatar: AvatarSpec): Result;
+  /** Parent: delete a profile for good (confirm first). Tasks only for it are paused and set back to everyone. */
+  deleteProfile(pid: ProfileId): Result;
+  /** Mark a story / tutorial beat done for the active profile ('intro' also sets introDone). */
+  setBeat(beat: string): Result;
+  /** Store a small app flag on the active profile (null removes it). Reserved game keys are refused. */
+  setFlag(key: string, value: number | string | boolean | null): Result;
+
+  // ── Mi día ──
+  /** "¡Ya lo hice!" on a life quest: pays at once, or waits for the parents (Esperando a papás). */
+  completeQuest(questId: QuestId): Result<quests.CompleteResult>;
+  /** "Hoy no" on a life quest (limited per day). */
+  passQuest(questId: QuestId): Result;
+  /** Claim ¡Día completo! (Cajita + pearls + star + XP). Call when `completeQuest` says `dayCompleteReady`. */
+  claimDayComplete(): Result<Reward>;
+  /** Lumi's Regalo del día (once a day, 7-step cycle). */
+  claimDailyGift(): Result<Reward>;
+
+  // ── island (from world events) ──
+  /** Picked up a find at a spawn (pass the island's FindSpawn). Feeds collect Aventuras. */
+  collectFind(spawn: SpawnRef): Result<world.CollectResult>;
+  /** Shook a fruit tree (once a day per tree). `fruit` is the tree's fruit item. */
+  shakeTree(spotId: string, fruit: ItemId): Result<world.ShakeResult>;
+  /** Talked to a friend: dialogue lines to show; the first talk of the day pays friendship + XP. */
+  talk(npc: NpcId): Result<friends.TalkResult>;
+  /** Give one item to a friend (one paid gift per friend per day; also hands in "deliver" Aventuras). */
+  giveGift(npc: NpcId, item: ItemId): Result<friends.GiftResult>;
+  /** Plant a seed from the Mochila in a garden plot. */
+  plantSeed(plotId: string, seed: ItemId): Result;
+  /** Water a planted plot (once a day; each watered day grows one stage). */
+  waterPlot(plotId: string): Result<{ stage: number; ripe: boolean }>;
+  /** Harvest a ripe plot (2–3 produce into the Mochila and Álbum). */
+  harvestPlot(plotId: string): Result<{ item: ItemId; qty: number }>;
+  /** Reached a spot on the island (feeds "visit" Aventuras). Returns quests completed. */
+  visitSpot(spotId: string): Result<QuestId[]>;
+  /** Did an emote near a friend (feeds "emote" Aventuras). Returns quests completed. */
+  emoteNear(npc: NpcId): Result<QuestId[]>;
+  /** Hit the piñata (fiesta season, once a day). */
+  hitPinata(): Result<world.PinataResult>;
+  /** Cut the Rosca de Reyes (Jan 5–6, once): the Reyes crown. */
+  cutRosca(): Result<ItemId>;
+  /** Fly the balloon to an unlocked island (in season). */
+  travel(island: IslandId): Result;
+  /** Remember where the player stands (call on pause / every few seconds while walking). */
+  savePosition(pos: Vec2): Result;
+
+  // ── shops ──
+  /** Buy from today's Boutique or the Tiendita (outfit pieces once only). */
+  buy(item: ItemId, qty?: number): Result<{ spent: number }>;
+  /** Sell finds to Tito. */
+  sell(item: ItemId, qty?: number): Result<{ pearls: number }>;
+  /** Sell several finds in one tap ("vender todo"). Unknown or unsellable entries are skipped. */
+  sellMany(list: { item: ItemId; qty: number }[]): Result<{ pearls: number; sold: number }>;
+  /** Buy a real-life Premio with pearls (weekly limit). */
+  buyCoupon(couponId: string): Result<CouponInstance>;
+
+  // ── Ropa, cajas, colecciones ──
+  /** Wear an owned outfit piece (also clears its "nuevo" mark; feeds "wear" Aventuras). */
+  equip(item: ItemId): Result<{ slot: OutfitSlot; changed: boolean }>;
+  /** Take off the piece in a slot. */
+  unequip(slot: OutfitSlot): Result;
+  /** Save the current look (append, or replace the one at `index`). Returns its index. */
+  saveOutfit(name?: string, index?: number): Result<number>;
+  /** Put on a saved look. */
+  wearOutfit(index: number): Result;
+  /** Delete a saved look. */
+  deleteOutfit(index: number): Result;
+  /** Open a gift box: pieces (no duplicates) + pearls. */
+  openBox(boxId: string): Result<BoxLoot>;
+  /** Claim a completed Colección's bonus (once). */
+  claimCollection(collectionId: string): Result<Reward>;
+  /** Clear "nuevo" marks (some items or all). */
+  markSeen(items: ItemId[] | 'all'): Result;
+
+  // ── Buzón ──
+  /** Mark a letter read. */
+  readLetter(letterId: string): Result;
+  /** Take a letter's gift. */
+  claimLetter(letterId: string): Result<Reward>;
+  /** Throw away a letter (its gift must be claimed first). */
+  deleteLetter(letterId: string): Result;
+  /** Send today's Cariñito to the twin (`to` may be omitted when there is exactly one other profile). `message` picks one of the fixed messages. */
+  sendCarinito(to?: ProfileId, message?: number): Result<Letter>;
+
+  // ── Faro ──
+  /** Claim this profile's copy of a reached team milestone. */
+  claimTeamMilestone(milestoneId: string): Result<Reward>;
+
+  // ── Zona de papás ──
+  /** True when `pin` is the parent PIN (no state change). */
+  checkPin(pin: string): boolean;
+  /** Set or change the 4-digit PIN. */
+  setPin(pin: string): Result;
+  /** A two-digit × two-digit multiplication to reset a forgotten PIN. */
+  pinChallenge(): family.PinChallenge;
+  /** Answer the challenge: right answer clears the PIN (ask for a new one next). */
+  resetPin(challenge: family.PinChallenge, answer: number): Result;
+  /** First setup done (also creates the suggested Premios, inactive). */
+  completeSetup(): Result;
+  /** Create a task. */
+  addTask(input: family.TaskInput): Result<TaskDef>;
+  /** Edit a task (today's open quests follow; done ones never change). */
+  updateTask(id: TaskId, patch: Partial<family.TaskInput>): Result<TaskDef>;
+  /** Pause or resume a task. */
+  setTaskActive(id: TaskId, active: boolean): Result;
+  /** Delete a task. */
+  deleteTask(id: TaskId): Result;
+  /** Add a starter routine in one tap (skips tasks already there). Returns how many were added. */
+  addRoutine(routineId: string, assignees?: TaskDef['assignees']): Result<number>;
+  /** Add one suggested task. */
+  addSuggestion(tpl: TaskTemplate, assignees?: TaskDef['assignees']): Result<TaskDef>;
+  /** Approve a pending quest (pays, also for older days) or say "aún no" (approve = false). */
+  approveQuest(pid: ProfileId, questId: QuestId, approve: boolean): Result<QuestStatus>;
+  /** Approve every pending quest. Returns how many. */
+  approveAll(): Result<number>;
+  /** Change family options (approval default, passes, day start hour, quiet hours…). */
+  setOptions(patch: Partial<FamilyOptions>): Result<FamilyOptions>;
+  /** Create a Premio. */
+  addCoupon(input: Omit<CouponDef, 'id'>): Result<CouponDef>;
+  /** Edit a Premio (turn it on/off, price, weekly limit…). */
+  updateCoupon(id: string, patch: Partial<Omit<CouponDef, 'id'>>): Result<CouponDef>;
+  /** Delete a Premio. */
+  deleteCoupon(id: string): Result;
+  /** Mark a bought Premio as delivered in real life. */
+  deliverCoupon(pid: ProfileId, instanceId: string): Result;
+  /** Write a letter to one child or all (optional gift: up to 100 pearls and/or a Cajita). */
+  sendLetter(to: ProfileId | 'all', input: family.ParentLetterInput): Result<Letter[]>;
+  /** Give bonus stars with a note (1–5 per grant, 10 per child per day). Returns stars given. */
+  grantBonusStars(pid: ProfileId, stars: number, note?: string): Result<number>;
+  /** Import `remote/tasks.json` (the app fetches it). Idempotent by id. */
+  applyRemoteFeed(feed: unknown): Result<{ tasks: number; letters: number }>;
+  /** The backup text code of the whole save (no state change). */
+  exportCode(): string;
+  /** Replace the whole save with a backup code (confirm first). */
+  importCode(code: string): Result;
+  /** Erase everything and start over (confirm first). */
+  resetGame(): Result;
+
+  // ── device ──
+  /** Sound, voice, quality, motion settings. */
+  updateSettings(patch: Partial<DeviceSettings>): Result<DeviceSettings>;
+  /** Remember that a tutorial tip was shown on this device. */
+  markTipSeen(tip: string): Result;
+
+  // ── debug ──
+  /** Debug API only (`__shimu.dev.give`): grant a reward to a profile (default: the active one). */
+  devGrant(reward: Reward, pid?: ProfileId): Result<Reward>;
+}
+
+/**
+ * The game's bus. Events emitted while `createGame` boots (the launch rollover: new days, the
+ * Comodín toast, auto-approved quests and their level-ups…) happen before the app can subscribe, so
+ * they are kept and replayed to every listener that subscribes before the first action runs.
+ */
+interface BootBus extends Bus { endBoot(): void }
+
+function createBootBus(): BootBus {
+  const inner = createBus();
+  let held: GameEvent[] | null = [];
+  const replay = (fn: (e: GameEvent) => void, filter?: GameEvent['type']) => {
+    for (const e of held ?? []) {
+      if (filter && e.type !== filter) continue;
+      try { fn(e); } catch (err) { console.error('[bus] listener failed', err); }
+    }
+  };
+  return {
+    emit(e) {
+      if (held) held.push(e);
+      inner.emit(e);
+    },
+    on(fn) {
+      const off = inner.on(fn);
+      replay(fn);
+      return off;
+    },
+    onType(type, fn) {
+      const off = inner.onType(type, fn);
+      replay(fn as (e: GameEvent) => void, type);
+      return off;
+    },
+    endBoot() { held = null; },
+  };
+}
+
+/** Events after which the save is written at once instead of debounced. */
+const IMPORTANT = new Set<GameEvent['type']>([
+  'quest_done', 'quest_pending', 'day_complete', 'level_up', 'box_opened', 'island_unlocked', 'team_goal',
+  'collection_complete', 'friend_level', 'letter', 'streak',
+]);
+
+// ───────────── createGame ─────────────
+
+export function createGame(opts: GameOptions): Game {
+  const clock = opts.clock ?? systemClock;
+  const data = opts.data;
+  const learning = opts.learning ?? createNullLearning();
+  const scheduler = opts.scheduler === undefined ? defaultScheduler : opts.scheduler;
+  const baseSeed = opts.seed ?? 'shimu';
+
+  const loaded = loadSave(opts.storage, clock.now());
+  // Storage that could not even be read at launch is never written this session: the save in memory
+  // is a blank one and would overwrite the kids' real save if a later write went through.
+  const storage = loaded.status === 'memory' ? null : opts.storage;
+  const store = createStore<SaveFile>(loaded.save);
+  const bus = createBootBus();
+
+  // ── persistence ──
+  let dirty = loaded.status === 'recovered';
+  let timer: unknown = null;
+  let saveFailing = false;
+  /** The next write replaces whatever is stored (after resetGame / importCode). */
+  let replaceStored = false;
+
+  const writeNow = () => {
+    if (timer !== null && scheduler) { scheduler.clear(timer); timer = null; }
+    if (!dirty || !storage) return;
+    const okWrite = writeSave(storage, store.get(), clock.now(), { guard: !replaceStored });
+    if (okWrite) {
+      dirty = false;
+      saveFailing = false;
+      replaceStored = false;
+    } else if (!saveFailing) {
+      saveFailing = true;
+      bus.emit({ type: 'save_error', message: 'No se pudo guardar. Tu progreso sigue aquí mientras el juego esté abierto.' });
+    }
+  };
+
+  const schedule = () => {
+    if (!scheduler || !storage || timer !== null) return;
+    timer = scheduler.set(() => { timer = null; writeNow(); }, CONFIG.persist.saveDebounceMs);
+  };
+
+  const unsubStore = store.subscribe(() => { dirty = true; schedule(); });
+
+  // ── the action runner ──
+  const strict = !!opts.strict;
+  let readCounter = 0;
+  let booting = false;
+
+  function run<T>(name: string, fallback: T, fn: (s: SaveFile, ctx: Ctx) => T, important = false): T {
+    if (!booting) bus.endBoot();
+    const now = clock.now();
+    const prev = store.get();
+    const events: GameEvent[] = [];
+    const ctx: Ctx = {
+      now,
+      day: gameDay(prev, now),
+      rng: createRng(seedFrom(baseSeed, prev.deviceId, prev.updatedAt, now, name)),
+      data,
+      learning,
+      emit: e => { events.push(e); },
+    };
+    let result: T = fallback;
+    let next: SaveFile;
+    try {
+      next = produce(prev, (d: Draft<SaveFile>) => { result = fn(d as SaveFile, ctx); });
+      if (next !== prev) {
+        // logical clock: strictly increasing, so every change gets a fresh rng seed
+        next = produce(next, (d: Draft<SaveFile>) => { d.updatedAt = Math.max(now, prev.updatedAt + 1); });
+      }
+    } catch (err) {
+      if (strict) throw err;
+      console.error(`[game] action ${name} failed`, err);
+      return fallback;
+    }
+    if (next !== prev) store.replace(next);
+    for (const e of events) bus.emit(e);
+    if (important || events.some(e => IMPORTANT.has(e.type))) writeNow();
+    return result;
+  }
+
+  const invalid = fail('invalid');
+  /** A full-save action returning a Result. */
+  const act = <T>(name: string, fn: (s: SaveFile, ctx: Ctx) => Result<T>, important = false): Result<T> =>
+    run<Result<T>>(name, invalid as Result<T>, fn, important);
+
+  /** An action on the active profile: resolves it and makes sure its day is current first. */
+  const mine = <T>(name: string, fn: (s: SaveFile, ctx: Ctx, pid: ProfileId) => Result<T>, important = false): Result<T> =>
+    act<T>(name, (s, ctx) => {
+      const pid = s.activeProfile;
+      if (!pid || !getProfile(s, pid)) return fail('not_found');
+      quests.ensureDay(s, ctx, pid);
+      return fn(s, ctx, pid);
+    }, important);
+
+  /** An island-quest world event on the active profile. */
+  const worldEvent = (name: string, ev: quests.IslandWorldEvent) =>
+    mine<QuestId[]>(name, (s, ctx, pid) => ok(quests.islandEvent(s, ctx, pid, ev)));
+
+  const okVoid = (): Result => ok(undefined);
+
+  const actions: GameActions = {
+    tick: () => act('tick', (s, ctx) => {
+      const rolled: ProfileId[] = [];
+      for (const pid of s.order) {
+        const r = quests.ensureDay(s, ctx, pid);
+        if (r.ok && r.value.rolled) rolled.push(pid);
+      }
+      return ok({ rolled });
+    }),
+
+    playTick: seconds => mine('playTick', (s, ctx, pid) => {
+      const p = s.profiles[pid];
+      const sec = Math.min(CONFIG.limits.playTickMaxSeconds, Math.max(0, Math.floor(Number(seconds) || 0)));
+      const summary = summaryFor(p, ctx.day);
+      if (sec > 0) {
+        p.stats.playSeconds = (p.stats.playSeconds ?? 0) + sec;
+        const carry = (p.stats.playCarry ?? 0) + sec;
+        summary.minutes += Math.floor(carry / 60);
+        p.stats.playCarry = carry % 60;
+      }
+      return ok({ minutesToday: summary.minutes });
+    }),
+
+    // profiles
+    createProfile: input => act('createProfile', (s, ctx) => family.createProfile(s, ctx, input), true),
+    selectProfile: pid => act('selectProfile', (s, ctx) => family.setActiveProfile(s, ctx, pid), true),
+    renameProfile: (pid, name) => act('renameProfile', (s, ctx) => family.renameProfile(s, ctx, pid, name), true),
+    relookProfile: (pid, avatar) => act('relookProfile', (s, ctx) => family.relookProfile(s, ctx, pid, avatar), true),
+    deleteProfile: pid => act('deleteProfile', (s, ctx) => family.deleteProfile(s, ctx, pid), true),
+    setBeat: beat => mine('setBeat', (s, ctx, pid) => world.setBeat(s, ctx, pid, beat)),
+    setFlag: (key, value) => mine('setFlag', (s, ctx, pid) => world.setFlag(s, ctx, pid, key, value)),
+
+    // Mi día
+    completeQuest: questId => mine('completeQuest', (s, ctx, pid) => quests.completeLifeQuest(s, ctx, pid, questId)),
+    passQuest: questId => mine('passQuest', (s, ctx, pid) => quests.passQuest(s, ctx, pid, questId), true),
+    claimDayComplete: () => mine('claimDayComplete', (s, ctx, pid) => quests.claimDayComplete(s, ctx, pid)),
+    claimDailyGift: () => mine('claimDailyGift', (s, ctx, pid) => quests.claimDailyGift(s, ctx, pid), true),
+
+    // island
+    collectFind: spawn => mine('collectFind', (s, ctx, pid) => {
+      if (!spawn || typeof spawn.id !== 'string' || !Array.isArray(spawn.items)) return fail('invalid');
+      return world.collectFind(s, ctx, pid, spawn.id, spawn.items, spawn.chance ?? 1);
+    }),
+    shakeTree: (spotId, fruit) => mine('shakeTree', (s, ctx, pid) => world.shakeTree(s, ctx, pid, spotId, fruit)),
+    talk: npc => mine('talk', (s, ctx, pid) => friends.talk(s, ctx, pid, npc)),
+    giveGift: (npc, item) => mine('giveGift', (s, ctx, pid) => friends.gift(s, ctx, pid, npc, item), true),
+    plantSeed: (plotId, seed) => mine('plantSeed', (s, ctx, pid) => world.plantSeed(s, ctx, pid, plotId, seed)),
+    waterPlot: plotId => mine('waterPlot', (s, ctx, pid) => world.waterPlot(s, ctx, pid, plotId)),
+    harvestPlot: plotId => mine('harvestPlot', (s, ctx, pid) => world.harvestPlot(s, ctx, pid, plotId)),
+    visitSpot: spotId => worldEvent('visitSpot', { type: 'visit', spot: spotId }),
+    emoteNear: npc => worldEvent('emoteNear', { type: 'emote', npc }),
+    hitPinata: () => mine('hitPinata', (s, ctx, pid) => world.hitPinata(s, ctx, pid), true),
+    cutRosca: () => mine('cutRosca', (s, ctx, pid) => world.cutRosca(s, ctx, pid), true),
+    travel: island => mine('travel', (s, ctx, pid) => world.travel(s, ctx, pid, island)),
+    savePosition: pos => mine('savePosition', (s, ctx, pid) => world.setPosition(s, ctx, pid, pos)),
+
+    // shops
+    buy: (item, qty = 1) => mine('buy', (s, ctx, pid) => shop.buyItem(s, ctx, pid, item, qty), true),
+    sell: (item, qty = 1) => mine('sell', (s, ctx, pid) => shop.sellItem(s, ctx, pid, item, qty), true),
+    sellMany: list => mine('sellMany', (s, ctx, pid) => {
+      if (!Array.isArray(list)) return fail('invalid');
+      let pearls = 0, sold = 0;
+      for (const row of list.slice(0, CONFIG.limits.sellManyMax)) {
+        const r = shop.sellItem(s, ctx, pid, row?.item, row?.qty);
+        if (r.ok) { pearls += r.value.pearls; sold += Math.floor(row.qty); }
+      }
+      return sold > 0 ? ok({ pearls, sold }) : fail('empty');
+    }, true),
+    buyCoupon: couponId => mine('buyCoupon', (s, ctx, pid) => shop.buyCoupon(s, ctx, pid, couponId), true),
+
+    // wardrobe, boxes, collections
+    equip: item => mine('equip', (s, ctx, pid) => wardrobe.equip(s, ctx, pid, item)),
+    unequip: slot => mine('unequip', (s, ctx, pid) => wardrobe.unequip(s, ctx, pid, slot)),
+    saveOutfit: (name, index) => mine('saveOutfit', (s, ctx, pid) => wardrobe.saveOutfit(s, ctx, pid, name, index)),
+    wearOutfit: index => mine('wearOutfit', (s, ctx, pid) => wardrobe.wearSavedOutfit(s, ctx, pid, index)),
+    deleteOutfit: index => mine('deleteOutfit', (s, ctx, pid) => wardrobe.deleteSavedOutfit(s, ctx, pid, index)),
+    openBox: boxId => mine('openBox', (s, ctx, pid) => boxes.openBox(s, ctx, pid, boxId)),
+    claimCollection: id => mine('claimCollection', (s, ctx, pid) => wardrobe.claimCollection(s, ctx, pid, id), true),
+    markSeen: items => mine('markSeen', (s, ctx, pid) => wardrobe.markSeen(s, ctx, pid, items)),
+
+    // mail
+    readLetter: id => mine('readLetter', (s, ctx, pid) => mail.readLetter(s, ctx, pid, id)),
+    claimLetter: id => mine('claimLetter', (s, ctx, pid) => mail.claimLetterGift(s, ctx, pid, id), true),
+    deleteLetter: id => mine('deleteLetter', (s, ctx, pid) => mail.deleteLetter(s, ctx, pid, id)),
+    sendCarinito: (to, message = 0) => mine('sendCarinito', (s, ctx, pid) => {
+      let target = to;
+      if (target === undefined) {
+        const others = s.order.filter(id => id !== pid && s.profiles[id]);
+        if (others.length !== 1) return fail(others.length === 0 ? 'not_found' : 'invalid');
+        target = others[0];
+      }
+      return mail.sendCarinito(s, ctx, pid, target, message);
+    }, true),
+
+    // lighthouse
+    claimTeamMilestone: id => mine('claimTeamMilestone', (s, ctx, pid) => team.claimTeamMilestone(s, ctx, pid, id)),
+
+    // parent area
+    checkPin: pin => family.checkPin(store.get(), pin),
+    setPin: pin => act('setPin', (s, ctx) => family.setPin(s, ctx, pin), true),
+    pinChallenge: () => family.pinChallenge({
+      now: clock.now(), day: gameDay(store.get(), clock.now()), data, learning, emit: () => {},
+      rng: createRng(seedFrom(baseSeed, 'pin', clock.now(), readCounter++)),
+    }),
+    resetPin: (challenge, answer) => act('resetPin', (s, ctx) => family.resetPin(s, ctx, challenge, answer), true),
+    completeSetup: () => act('completeSetup', (s, ctx) => {
+      family.seedCoupons(s, ctx);
+      family.completeSetup(s);
+      return okVoid();
+    }, true),
+    addTask: input => act('addTask', (s, ctx) => family.addTask(s, ctx, input), true),
+    updateTask: (id, patch) => act('updateTask', (s, ctx) => family.updateTask(s, ctx, id, patch), true),
+    setTaskActive: (id, active) => act('setTaskActive', (s, ctx) => family.setTaskActive(s, ctx, id, active), true),
+    deleteTask: id => act('deleteTask', (s, ctx) => family.deleteTask(s, ctx, id), true),
+    addRoutine: (routineId, assignees = 'all') => act('addRoutine', (s, ctx) => family.addRoutine(s, ctx, routineId, assignees), true),
+    addSuggestion: (tpl, assignees = 'all') => act('addSuggestion', (s, ctx) => family.addSuggestion(s, ctx, tpl, assignees), true),
+    approveQuest: (pid, questId, approve) => act('approveQuest', (s, ctx) => quests.approveQuest(s, ctx, pid, questId, approve), true),
+    approveAll: () => act('approveAll', (s, ctx) => ok(family.approveAll(s, ctx)), true),
+    setOptions: patch => act('setOptions', (s, ctx) => family.setOptions(s, ctx, patch), true),
+    addCoupon: input => act('addCoupon', (s, ctx) => family.addCoupon(s, ctx, input), true),
+    updateCoupon: (id, patch) => act('updateCoupon', (s, ctx) => family.updateCoupon(s, ctx, id, patch), true),
+    deleteCoupon: id => act('deleteCoupon', (s, ctx) => family.deleteCoupon(s, ctx, id), true),
+    deliverCoupon: (pid, instanceId) => act('deliverCoupon', (s, ctx) => shop.deliverCoupon(s, ctx, pid, instanceId), true),
+    sendLetter: (to, input) => act('sendLetter', (s, ctx) => family.sendParentLetter(s, ctx, to, input), true),
+    grantBonusStars: (pid, stars, note) => act('grantBonusStars', (s, ctx) => family.grantBonusStars(s, ctx, pid, stars, note), true),
+    applyRemoteFeed: feed => act('applyRemoteFeed', (s, ctx) => family.applyRemoteFeed(s, ctx, feed), true),
+    exportCode: () => encodeSave(store.get()),
+    importCode: code => {
+      const r = decodeSave(code, clock.now());
+      if (!r.ok) return fail(r.error);
+      bus.endBoot();
+      store.replace(r.value);
+      dirty = true;
+      replaceStored = true;
+      actions.tick();
+      writeNow();
+      return okVoid();
+    },
+    resetGame: () => {
+      const now = clock.now();
+      bus.endBoot();
+      store.replace(newSave(now, newDeviceId(now)));
+      dirty = true;
+      replaceStored = true;
+      writeNow();
+      return okVoid();
+    },
+
+    // device
+    updateSettings: patch => act('updateSettings', s => ok(family.updateSettings(s, patch)), true),
+    markTipSeen: tip => act('markTipSeen', s => {
+      if (typeof tip !== 'string' || !tip) return fail('invalid');
+      family.markTipSeen(s, tip);
+      return okVoid();
+    }),
+
+    // debug
+    devGrant: (reward, pid) => act('devGrant', (s, ctx) => {
+      const id = pid ?? s.activeProfile;
+      if (!id) return fail('not_found');
+      return grantReward(s, ctx, id, reward, 'other', 'dev');
+    }, true),
+  };
+
+  // ── env cache ──
+  let envCache: SelectorEnv | null = null;
+  const env = (): SelectorEnv => {
+    const e = makeEnv(store.get(), data, clock.now());
+    if (envCache && envCache.day === e.day && envCache.data === data) return envCache;
+    envCache = e;
+    return e;
+  };
+
+  // build today's quests for everyone right away (streak settled, approvals carried); the events of
+  // this boot tick wait for the app's listeners (see createBootBus)
+  booting = true;
+  actions.tick();
+  booting = false;
+
+  const disposers: (() => void)[] = [unsubStore];
+  return {
+    store, bus, status: loaded.status, clock, data, actions, env,
+    flush: () => { writeNow(); },
+    dispose: () => {
+      writeNow();
+      for (const d of disposers) d();
+      if (timer !== null && scheduler) { scheduler.clear(timer); timer = null; }
+    },
+  };
+}
+
+/** Error codes a UI can map to kid-friendly Spanish. Re-exported for convenience. */
+export type { ErrorCode, Result };

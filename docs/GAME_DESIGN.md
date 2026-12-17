@@ -1,0 +1,277 @@
+# Shimu — Game design (v1)
+
+This document is the contract for game rules. Every number in section 10 is mirrored in
+`src/core/config.ts`; if they differ, this file wins.
+
+## 1. Pitch
+
+**Shimu** is an original cozy 3D island life-sim for two twins (7–9, Spanish-speaking, learning
+English at school). The quest log is their **real** day: chores and habits a parent adds (and,
+in a later layer, short study sessions built from their school material). Doing things in real
+life makes the island bloom: pearls for outfits, stars that relight the Star Lighthouse and open
+new islands, gift boxes, friends. A star mascot, **Lumi**, floats along as companion and guide.
+
+Play pattern: 10–25 minutes a day during a 3-week winter break (Dec 19 – Jan 8) and after, on a
+phone or tablet (touch first), shared device, two profiles. Must also be fun to just wander in.
+
+Pillars: (1) real effort is the only way forward, (2) always kind, never punishing, (3) a toy
+world worth showing to a sibling, (4) the parent stays in control with almost no work.
+
+## 2. Scope
+
+**v1 (now):** profiles and avatar creator; home island with NPC friends, finds, fruit trees,
+garden, shops, mailbox, quest board, lighthouse, balloon; real-life quests with optional parent
+approval; island quests; pearls, stars, XP/levels, streak, gift boxes, outfits and collections,
+friendship, letters; a second and third island unlocked by stars; seasonal fiesta dressing with
+a daily piñata; parent area (tasks, approvals, real-life coupons, letters, bonus stars, backup).
+
+**Later layers (contracts already exist in `core/types.ts`, do not build yet):** study sessions
+(`StudyQuest`, `LearningApi`, content packs) given by the teacher NPCs, the lesson player and the
+parent's learning dashboard; room decorating with furniture; fishing; more islands.
+Until study packs exist, `ctx.learning.planStudyTargets` returns nothing and the day is made of
+life quests + island quests. A parent can still add study as a normal task ("Repasar inglés").
+
+## 3. Glossary (player-facing Spanish, use exactly these)
+
+| Concept | Spanish | Notes |
+| --- | --- | --- |
+| pearls | **Perlas** | spendable |
+| stars | **Estrellas** | lifetime effort, never spent |
+| level / XP | **Nivel** / "experiencia" | |
+| streak | **Racha** | "3 días seguidos" |
+| streak freeze | **Comodín** | |
+| gift boxes | **Cajita** (small), **Caja** (medium), **Cajota** (big) | |
+| quest log | **Misiones** (panel), "Mi día" (title) | |
+| life quests | **Tareas de hoy** | |
+| study quests | **Estudio** | later |
+| island quests | **Aventuras** | |
+| done button | **¡Ya lo hice!** | |
+| pass | **Hoy no** | |
+| pending approval | **Esperando a papás** | |
+| day complete | **¡Día completo!** | |
+| inventory | **Mochila** | |
+| wardrobe | **Ropa** | |
+| collection | **Colección** | |
+| album of finds | **Álbum** | |
+| friendship | **Amistad** (corazones) | |
+| mailbox / letter | **Buzón** / **Carta** | |
+| balloon travel | **Volar** | |
+| real-life coupons | **Premios** | |
+| parent area | **Zona de papás** | |
+| twin's daily greeting | **Cariñito** | |
+| rarity 1–4 | Común, Especial, Raro, Legendario | |
+
+Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
+can be avoided (the twins may be any gender): "¡Bien hecho!", not "¡Qué buen niño!".
+
+## 4. Core loop (one day)
+
+1. Pick profile → island loads at the real local time of day; Lumi greets; **Regalo del día**.
+2. **Mi día** shows today's quests: **Tareas de hoy** (real life), **Aventuras** (in-game).
+3. Kid does a real task, taps **¡Ya lo hice!** → reward burst (pearls, stars, XP).
+4. All real tasks done → **¡Día completo!**: party, gift box, streak.
+5. Spend and play: open boxes, dress up, buy at the boutique, talk and give gifts to friends,
+   collect shells and fruit, tend the garden, hit the piñata (fiesta season), fly to other
+   islands, check the lighthouse, read letters, trade pearls for real-life **Premios**.
+
+The HUD always shows one suggested next quest with a big primary button.
+
+## 5. Quest rules
+
+**Life quests (Tareas de hoy).** Built each day per profile from the family's tasks: active,
+assigned to the profile (or `all`), schedule matches the day (`once` = that day; `daily`;
+`weekly` = weekday listed), inside `startDay..endDay`. A quest is a snapshot of the task (title,
+icon, category, effort, needsApproval). Order: `timeOfDay` (mañana, tarde, noche, none), then
+task creation time.
+- **¡Ya lo hice!** → if the task needs approval the quest becomes `pending` (no reward yet), else
+  `done` and pays at once.
+- Parent approves a pending quest → `done`, pays the reward (also when approved on a later day;
+  the reward goes to the wallet, the day's summary of the quest's own day is updated). Parent
+  says "aún no" → no reward; if it is still the quest's day the quest goes back to `open` so the
+  kid can do it properly, otherwise it becomes `rejected`. Pending quests survive day rollover
+  (kept in the new day's list with their own `day`) and auto-approve after
+  `approvalAutoDays`. No clawbacks, ever.
+- **Hoy no** (pass) → `passed`: no reward, not required for the day. Limited per day.
+- When the parent edits tasks mid-day: missing quests are added, still-open quests are updated or
+  removed to match; `done`/`pending`/`passed` quests are never touched or duplicated.
+
+**Island quests (Aventuras).** A few per day, picked deterministically from templates (seed =
+day + profile id), not repeating yesterday's templates, only templates doable on islands the
+profile has unlocked. Goals: collect finds by tag, deliver an item to an NPC, talk to NPCs, water
+plants, shake trees, visit a spot, do an emote near an NPC, wear something new. Progress comes
+from world events; a quest completes and pays automatically when progress reaches the target.
+They pay pearls and XP, never stars.
+
+**Study quests (later).** Reward plumbing exists (`finishStudy`); sessions come with the
+learning layer.
+
+**Día completo.** Requires at least one life/study quest today, every life/study quest of today
+in `done`/`pending`/`passed`, and at least one of them `done` or `pending`. Claimed once per day.
+
+**Day rollover** at `dayStartHour` local time. Undone quests simply disappear: no penalty.
+
+## 6. Progression rules
+
+- **Perlas**: from quests, day complete, boxes, selling finds, daily gift, letters. Spent on
+  outfits (boutique), seeds and treats (Tiendita), Premios.
+- **Estrellas**: only from real-life effort (life quests, study, day complete, parent bonus).
+  Never spent. A profile's lifetime stars unlock islands. The family's total lights the
+  **Faro de Estrellas** and reaches shared **team milestones** (each profile claims its copy of
+  the reward): co-operation, never comparison. No rankings between profiles anywhere.
+- **Nivel**: XP from everything. Level-up pays a box and pearls and widens the shop.
+- **Racha**: a day counts when at least one life/study quest was done (or is pending). A missed
+  day uses a **Comodín** if there is one, otherwise the streak restarts silently. Days on which
+  the profile had no life/study quests at all neither count nor break it. Milestones pay boxes.
+- **Cajas**: three tiers; contain outfit pieces by rarity plus pearls. Duplicate protection:
+  roll a rarity, pick uniformly among pieces of that rarity the profile does not own (in season,
+  source `box`); if none, try lower then higher rarities; if the profile owns everything, pay
+  pearls instead. Pity: after `pityBoxes` boxes without a Raro or better, the next box's first
+  piece is Raro or better. No real money anywhere.
+- **Colecciones**: sets of 4 outfit pieces; completing one pays its bonus once.
+- **Amistad**: per NPC. Points from the first talk of the day, a gift (one per day per NPC,
+  loved gifts pay double), and quests involving the NPC. Each heart level pays a reward; levels
+  3 and 5 pay that friend's own outfit pieces.
+- **Álbum**: every find type collected is recorded; the first time pays XP and shows its English
+  word (ambient English).
+
+## 7. World and activities
+
+Home island **Isla Shimu** (see `docs/WORLD_BRIEF.md`): plaza with star fountain and quest board,
+Faro de Estrellas, friends' buildings, boutique, Tiendita, the two casitas with a mailbox and six
+garden plots, orchard, beach with pier, balloon deck.
+
+- **Finds**: each island has spawn points; each day a spawn holds one item chosen by seed (day +
+  spawn id, same for both twins) and present with the spawn's `chance`. Collecting adds it to the
+  Mochila and the Álbum. Finds are sold at the Tiendita or given to friends.
+- **Fruit trees**: shake each tree once a day for fruit (sometimes pearls or a small treasure).
+- **Garden**: plant a seed in a plot, water once a day; each watered day advances a stage; ripe
+  plants are harvested for produce. Not watering never kills a plant.
+- **Shops**: Boutique = daily rotation of outfit pieces (same for both twins, filtered by level
+  and season); Tiendita de Tito = seeds and treats (fixed stock) and buys finds.
+- **Buzón**: letters from parents (optionally with a gift), friends, the twin and the system.
+- **Globo**: fly to unlocked islands; locked ones show their star price; islands marked `soon`
+  show as "Próximamente".
+- **Piñata** (fiesta season, Dec 16 – Jan 6): once a day per profile; pays pearls and a candy,
+  and on fixed hit counts a piece of the fiesta collection. On Jan 5–6 the Rosca de Reyes table
+  gives the Reyes crown once.
+- **Lumi**: follows the player, points to the suggested quest, gives the daily gift.
+
+NPC cast (original): Tula (tortoise, librarian), Miss Robin (robin, speaks simple English with
+Spanish support), Castor (beaver, builder), Doctora Luna (axolotl, scientist), Nana Coco
+(capybara, café; hosts **Premios**), Tito (raccoon, Tiendita), Capitán Brisa (pelican, balloon
+pilot), Mimi (hummingbird, mail). When the study layer arrives Tula, Miss Robin, Castor and Luna
+become the teachers of Español, English, Matemáticas and Ciencias.
+
+Islands: `shimu` Isla Shimu (home), `coral` Cayo Coral (sandbars, tide pools, giant conch),
+`bosque` Bosque Susurro (giant mushrooms, storybook forest), and two marked `soon`:
+`cumbre` Cumbre Estelar, `numeros` Laguna Cristal.
+
+## 8. Twins
+
+Separate profiles and economies on one device. The other twin's avatar strolls on your island
+wearing their current outfit. Once a day you can send your twin a **Cariñito**: a system-made
+letter with a few pearls for them (nothing leaves the sender's wallet, so there is nothing to
+exploit). Shared team milestones at the lighthouse. No comparisons, rankings or "who has more".
+
+## 9. Parent area (Zona de papás, 4-digit PIN)
+
+- Tasks: create/edit/delete (title, icon, category, effort 1–3, who, schedule, needs approval,
+  time of day), add a starter routine in one tap, pause a task.
+- Approvals: list of pending quests across profiles, approve / "aún no", approve all.
+- Premios: real-life coupons kids buy with pearls; the parent marks them delivered.
+- Letters to a child (optional gift), bonus stars with a note (capped per day).
+- Options: approval default, passes per day, day start hour, quiet hours, sound.
+- Profiles: rename, new look, delete (with confirmation). Backup: export/import a text code.
+- Remote channel: the app reads `remote/tasks.json` from the site at launch, so tasks and
+  letters can also be published as a file. Idempotent by id.
+- Forgot the PIN: solve a two-digit × two-digit multiplication to reset it.
+
+## 10. Numbers
+
+**Life quest reward by effort**
+
+| effort | pearls | stars | xp |
+| --- | --- | --- | --- |
+| 1 quick | 8 | 1 | 10 |
+| 2 normal | 14 | 2 | 18 |
+| 3 big | 22 | 3 | 30 |
+
+**Other quest rewards**
+- Island quest: 10 pearls, 12 XP (+3 friendship with its NPC, if any). Per day: 2 (3 from
+  level 5).
+- Study quest (later): 16 pearls, 2 stars, 22 XP; +4 pearls per session star above 1; exam mode
+  +1 star. Star-paying study quests per day: `maxStudyQuestsPerDay` (default 3). Extra practice:
+  6 pearls + 8 XP, at most 5 paid per day.
+- Día completo: 1 Cajita + 10 pearls + 1 star + 20 XP.
+- Regalo del día, cycle by number of claims: 8, 10, 12 pearls, Cajita, 12, 15 pearls, Caja.
+- Cariñito: receiver 5 pearls + 2 XP by letter; sender 2 XP. Once per day per sender.
+- Parent bonus stars: 1–5 per grant, at most 10 per profile per day; each star also pays 5 XP.
+- Parent letter gift: up to 100 pearls and/or one Cajita.
+- Passes ("Hoy no"): `dailyPasses` default 1 (parent can set 0–3).
+- Pending approvals auto-approve after 3 days (`approvalAutoDays`).
+
+**Levels**: XP needed from level L to L+1 = 50 + 25·(L−1). Max level 30.
+Level-up reward: Cajita + 15 pearls; levels 5, 10, 15, 20, 25, 30: Cajota + 40 pearls instead.
+Shop tiers (`minLevel`): 1, 3, 6, 9, 12.
+
+**Islands** (profile lifetime stars): shimu 0 · coral 12 · bosque 40 · cumbre 90 (soon) ·
+numeros 150 (soon).
+
+**Team milestones** (sum of all profiles' lifetime stars; each profile claims its own copy):
+20 → Caja · 50 → team outfit piece 1 · 100 → Cajota · 170 → team piece 2 · 260 → team piece 3 +
+Caja · 370 → team piece 4 · 500 → Cajota + sticker "Faro encendido". Lighthouse glow = team
+stars / 500, clamped.
+
+**Streak**: starts with 1 Comodín; +1 every 7 days, at most 2 held. Milestones: 3 days →
+Cajita · 7 → Caja · 14 → Caja + sticker · 21 → Cajota · 30 → Cajota · then every 10 days → Caja.
+
+**Boxes**
+
+| tier | pieces | pearls | rarity odds per piece (Común / Especial / Raro / Legendario) |
+| --- | --- | --- | --- |
+| Cajita | 1 | 6–12 | 72 / 24 / 4 / 0 |
+| Caja | 2 | 15–25 | 50 / 36 / 12 / 2 |
+| Cajota | 3 | 35–50 | first piece 0 / 0 / 85 / 15; others 35 / 43 / 18 / 4 |
+
+Everything owned → pearls instead: 10 / 20 / 40 / 80 by rarity. `pityBoxes` = 8.
+
+**Prices** (pearls): outfit Común 30–60, Especial 80–140, Raro 180–260; Legendario is never
+sold. Seeds 10–20. Treats 12–30. Finds sell for 3 / 6 / 12 / 25 by rarity. Outfits cannot be
+sold. Boutique shows 8 pieces a day.
+
+**Friendship**: first talk of the day +2 (and 4 XP); gift +3, loved gift +6 (one gift per NPC
+per day); island quest with the NPC +3. Heart levels at 4, 12, 26, 46, 72 points. Level rewards:
+1 → 20 pearls + a letter · 2 → Cajita · 3 → friend piece 1 · 4 → Caja · 5 → friend piece 2 +
+sticker.
+
+**World**: first time a find type is collected +5 XP. Tree shake: 80% 1–2 fruit, 15% 3 pearls,
+5% a treasure find. Watering +3 XP; flowers ripen after 2 watered days, fruit/vegetables after 3;
+harvest gives 2–3 produce. Six plots.
+
+**Piñata**: 15 pearls + 1 candy per day; fiesta collection pieces on hit days 1, 4, 8 and 12.
+
+**New profile**: 30 pearls, one Cajita ("de bienvenida"), the three starter outfit pieces.
+
+Pacing targets for a typical kid (4 life quests a day of mixed effort, 2 island quests, talks to
+friends, sells finds): about 9 stars, 150 pearls and 160 XP a day → Cayo Coral on day 2, Bosque
+Susurro around day 5, level 9 around day 7 and 15 around day 21, 55–65 box pieces in 21 days
+(the box pool must hold at least 90 pieces so it never runs dry in that time).
+
+## 11. Defaults
+
+- Family options: approvalDefault off, dailyPasses 1, dayStartHour 4, quietHours off
+  (21:00–07:00 when enabled), showGradeToChild on, maxStudyQuestsPerDay 3.
+- Starter routine "Vacaciones" (parent adds it in one tap, all daily, for everyone): Tender la
+  cama (1, mañana) · Lavarme los dientes (1, mañana) · Leer 20 minutos (2, tarde) · Recoger mi
+  cuarto (2, tarde) · Ayudar a poner la mesa (1, tarde) · Lavarme los dientes (1, noche).
+  More one-tap suggestions by category live in `src/data/routines.ts`.
+- Suggested Premios (inactive until the parent turns them on, weekly limit 2): 30 minutos de
+  videojuego 200 · Elegir la película 150 · Postre especial 120 · Dormir 30 minutos más tarde
+  180 · Salida al parque 250 · Elegir la cena 200.
+- Settings: sfx 0.8, music 0.5, voice on, voiceRate 0.95, quality auto.
+
+## 12. Safety and tone
+
+No ads, no purchases, no chat, no links out, no free text shared anywhere, no AI chat for kids.
+No dark patterns: no loss aversion, no timers pressuring play, a clear "ya terminaste por hoy"
+state. The island stays playable after the day is complete. Everything stays on the device.

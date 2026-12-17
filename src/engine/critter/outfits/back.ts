@@ -1,0 +1,174 @@
+/** Back slot: wings, cape, shell, jetpack, guitar (root space, merged into the torso). */
+import * as THREE from 'three';
+import { Geo, type V3 } from '../../kit/geo';
+import { lighten, shade } from '../../kit/palette';
+import { TORSO_Z } from '../rig';
+import { def, ellipse, extrudeGeo, latheFn, pick, qYawUp, torsoFront, torsoR } from './fit';
+
+/** Two straps over the shoulders (like the backpack's), from the back at height yb. */
+function straps(g: Geo, c: string | THREE.Color, yb = 0.4): void {
+  for (const s of [-1, 1]) g.tube([[s * 0.075, yb, -0.15], [s * 0.1, 0.445, -0.03], [s * 0.118, 0.405, 0.078], [s * 0.15, 0.31, 0.108], [s * 0.186, 0.25, 0.02]], 0.014, { c }, 14, 6);
+}
+
+/** A wing outline (shape in XY, base at the origin), mirrored for the left side when m = -1. */
+function wingShape(pts: [number, number][], m: number): THREE.Shape {
+  const v = pts.map(([x, y]) => new THREE.Vector2(x * m, y));
+  const sh = new THREE.Shape();
+  const curve = new THREE.SplineCurve([...v, v[0]]);
+  sh.setFromPoints(curve.getPoints(v.length * 6));
+  return sh;
+}
+
+function addWing(g: Geo, outline: [number, number][], m: number, at: V3, q: THREE.Quaternion, base: string, rim: string, spots: [number, number, number][] = [], spotC = rim, thick = 0.014, glow = 0, k = 1): void {
+  const sh = wingShape(outline, m);
+  const w = new Geo();
+  w.add(extrudeGeo(sh, thick, 0.005, 6), { c: { y: [shade(base, 0.08), lighten(base, 0.22)] }, sway: [0.05, 0.25], glow });
+  const pts = sh.getPoints(4).map(p => [p.x, p.y, 0] as V3);
+  w.tube(pts, thick * 0.55, { c: rim, sway: [0.05, 0.25] }, pts.length * 2, 5, true);
+  for (const [x, y, r] of spots) for (const z of [-1, 1]) w.ball(1, { at: [x * m, y, z * thick * 0.5], s: [r, r, 0.004], c: spotC, sway: 0.2 }, 10);
+  g.merge(w, { at, q, s: k });
+}
+
+// ── fairy wings ──
+def('back', 'wings_fairy', colors => {
+  const wing = pick(colors, 0, '#C9F0F4'), shine = pick(colors, 1, '#FF9CC0');
+  const g = new Geo();
+  const upper: [number, number][] = [[0, 0], [0.06, 0.1], [0.14, 0.22], [0.22, 0.27], [0.25, 0.23], [0.2, 0.12], [0.1, 0.03]];
+  const lower: [number, number][] = [[0, 0], [0.1, -0.02], [0.17, -0.08], [0.16, -0.14], [0.1, -0.13], [0.04, -0.07]];
+  const at: V3 = [0, 0.35, -torsoFront(0, 0.35) - 0.03];
+  for (const m of [-1, 1]) {
+    const q = qYawUp(Math.PI - m * 0.32, 0.12);
+    addWing(g, upper, m, [at[0] + m * 0.02, at[1], at[2]], q, wing, shine, [[0.17, 0.2, 0.014], [0.12, 0.12, 0.01], [0.2, 0.24, 0.008]], '#FFFFFF', 0.008, 0.15, 1.75);
+    addWing(g, lower, m, [at[0] + m * 0.02, at[1] - 0.02, at[2]], q, wing, shine, [[0.12, -0.08, 0.012]], '#FFFFFF', 0.008, 0.15, 1.5);
+  }
+  g.ball(0.03, { at: [0, 0.35, at[2] - 0.005], c: shine }, 10);
+  return { torso: g };
+});
+
+// ── butterfly wings ──
+def('back', 'wings_butterfly', colors => {
+  const wing = pick(colors, 0, '#FFAA5C'), spot = pick(colors, 1, '#FFF6E4');
+  const g = new Geo();
+  const upper: [number, number][] = [[0, 0], [0.04, 0.1], [0.12, 0.2], [0.21, 0.22], [0.25, 0.16], [0.22, 0.07], [0.12, 0.01]];
+  const lower: [number, number][] = [[0, 0], [0.1, -0.01], [0.18, -0.06], [0.18, -0.13], [0.11, -0.16], [0.04, -0.1]];
+  const at: V3 = [0, 0.34, -torsoFront(0, 0.34) - 0.03];
+  const rim = shade(wing, 0.45).getStyle();
+  for (const m of [-1, 1]) {
+    const q = qYawUp(Math.PI - m * 0.3, 0.08);
+    addWing(g, upper, m, [at[0] + m * 0.02, at[1], at[2]], q, wing, rim, [[0.17, 0.15, 0.035], [0.1, 0.08, 0.02], [0.21, 0.19, 0.014], [0.08, 0.15, 0.012]], spot, 0.009, 0, 1.65);
+    addWing(g, lower, m, [at[0] + m * 0.02, at[1] - 0.02, at[2]], q, wing, rim, [[0.11, -0.09, 0.03], [0.16, -0.05, 0.014]], spot, 0.009, 0, 1.45);
+  }
+  g.capsule(0.026, 0.12, { at: [0, 0.33, at[2] - 0.012], c: shade(wing, 0.5) }, 10);
+  return { torso: g };
+});
+
+// ── cape ──
+def('back', 'cape', colors => {
+  const cape = pick(colors, 0, '#E86A9E'), lining = pick(colors, 1, '#FFE27A'), clasp = pick(colors, 2, '#FFD45E');
+  const g = new Geo();
+  const prof: [number, number][] = [[0.255, 0.08], [0.24, 0.17], [0.222, 0.26], [0.195, 0.34], [0.16, 0.405], [0.125, 0.448], [0.112, 0.462]];
+  const open = 0.42, start = Math.PI / 2 + open, len = Math.PI - open * 2;
+  const fold = (v: THREE.Vector3, phi: number, t: number): void => {
+    const k = (1 - t) * 0.012 * Math.sin((phi - start) * 7);
+    v.x += Math.sin(phi) * k; v.z += Math.cos(phi) * k;
+    v.z *= TORSO_Z;
+  };
+  latheFn(g, prof, { c: { y: [shade(cape, 0.15), cape] }, sway: [0.55, 0] }, 30, fold, start, len);
+  const lin = prof.map(([r, y]) => [r - 0.006, y] as [number, number]).reverse();
+  latheFn(g, lin, { c: { y: [shade(lining, 0.2), lining] }, sway: [0.55, 0] }, 30, (v, phi, t) => fold(v, phi, 1 - t), start, len);
+  // bottom hem and side edges
+  const hem: V3[] = [];
+  for (let i = 0; i <= 30; i++) {
+    const phi = start + (i / 30) * len, r = 0.252 + 0.012 * Math.sin((phi - start) * 7);
+    hem.push([Math.sin(phi) * r, 0.08, Math.cos(phi) * r * TORSO_Z]);
+  }
+  g.tube(hem, 0.009, { c: lining, sway: 0.55 }, 40, 5);
+  for (const phi of [start, start + len]) {
+    const e: V3[] = prof.map(([r, y]) => [Math.sin(phi) * (r - 0.003), y, Math.cos(phi) * (r - 0.003) * TORSO_Z]);
+    g.tube(e, 0.008, { c: lining, sway: [0.5, 0] }, 16, 5);
+  }
+  // collar round the front of the neck with a round clasp
+  const col: V3[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const a = -Math.PI / 2 - open + (i / 12) * (Math.PI + 2 * open), r = torsoR(0.44) + 0.016;
+    col.push([Math.sin(a) * r, 0.44 - 0.01 * Math.cos(a), Math.cos(a) * r * TORSO_Z]);
+  }
+  g.tube(col, 0.019, { c: { y: [shade(cape, 0.15), cape] } }, 20, 7);
+  const z = torsoFront(0, 0.428) + 0.034;
+  g.cyl(0.034, 0.034, 0.014, { at: [0, 0.428, z], rot: [Math.PI / 2 - 0.3, 0, 0], c: { y: [shade(clasp, 0.2), lighten(clasp, 0.2)] } }, 14);
+  g.star(0.022, 0.009, { at: [0, 0.43, z + 0.01], rot: [-0.3, 0, 0], c: lighten(clasp, 0.4) });
+  return { torso: g, hideTail: true };
+});
+
+// ── turtle shell ──
+def('back', 'shell', colors => {
+  const shellC = pick(colors, 0, '#7FD494'), plates = pick(colors, 1, '#E3F5C8');
+  const g = new Geo();
+  const C: V3 = [0, 0.275, -0.12], R: V3 = [0.21, 0.205, 0.13];
+  g.add(new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), { at: C, s: R, c: { y: [shade(shellC, 0.15), shellC] } });
+  // rim
+  g.tube(ellipse(0, R[0] + 0.004, R[1] + 0.004, 28).map(([x, , z]) => [C[0] + x, C[1] + z, C[2] - 0.008] as V3), 0.02, { c: { y: [shade(shellC, 0.25), shade(shellC, 0.1)] } }, 40, 7, true);
+  // plates: a centre hexagon and a ring of six
+  const hex = (r: number): THREE.Shape => { const sh = new THREE.Shape(); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; const p = [Math.cos(a) * r, Math.sin(a) * r]; if (i) sh.lineTo(p[0], p[1]); else sh.moveTo(p[0], p[1]); } sh.closePath(); return sh; };
+  const place = (u: number, v: number, r: number): void => {
+    // u, v: direction on the dome (x, y) in -1..1
+    const dz = Math.sqrt(Math.max(0.05, 1 - u * u - v * v));
+    const p: V3 = [C[0] + u * R[0], C[1] + v * R[1], C[2] - dz * R[2]];
+    const n = new THREE.Vector3(u / R[0], v / R[1], -dz / R[2]).normalize();
+    g.add(extrudeGeo(hex(r), 0.014, 0.005, 2), { at: [p[0] + n.x * 0.004, p[1] + n.y * 0.004, p[2] + n.z * 0.004], q: qYawUp(Math.atan2(n.x, n.z), Math.asin(n.y)), c: { y: [shade(plates, 0.12), plates] } });
+  };
+  place(0, 0, 0.055);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; place(Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0.042); }
+  straps(g, shade(shellC, 0.35), 0.39);
+  return { torso: g, hideTail: true };
+});
+
+// ── jetpack ──
+def('back', 'jetpack', colors => {
+  const body = pick(colors, 0, '#D9D2E0'), det = pick(colors, 1, '#F0606A'), fire = pick(colors, 2, '#FFAA5C');
+  const g = new Geo();
+  const bz = -torsoFront(0, 0.3) - 0.04;
+  g.box(0.13, 0.16, 0.07, { at: [0, 0.31, bz], c: { y: [shade(body, 0.2), body] } }, 0.03);
+  g.ball(0.018, { at: [0, 0.34, bz - 0.037], c: det, glow: 0.6 }, 8);
+  for (const s of [-1, 1]) {
+    const x = s * 0.092, z = bz - 0.03;
+    g.cyl(0.05, 0.05, 0.17, { at: [x, 0.3, z], c: { y: [shade(body, 0.15), lighten(body, 0.15)] } }, 16);
+    g.cone(0.05, 0.075, { at: [x, 0.422, z], c: { y: [det, lighten(det, 0.2)] } }, 16);
+    g.ball(0.018, { at: [x, 0.46, z], c: det }, 8);
+    g.ring(0.051, 0.009, { at: [x, 0.33, z], c: det }, 16, 5);
+    g.ball(1, { at: [x, 0.37, z - 0.045], s: [0.016, 0.016, 0.006], c: '#A8DDF5' }, 8);
+    // fin
+    g.box(0.012, 0.06, 0.05, { at: [x + s * 0.052, 0.235, z], rot: [0, 0, -s * 0.15], c: det }, 0.005);
+    g.cyl(0.036, 0.044, 0.03, { at: [x, 0.2, z], c: shade(body, 0.35) }, 14);
+    // flames
+    g.cone(0.034, 0.1, { at: [x, 0.14, z], rot: [Math.PI, 0, 0], c: { y: [lighten(fire, 0.1), '#FFE27A'] }, glow: 1, sway: 0.15 }, 12);
+    g.cone(0.018, 0.055, { at: [x, 0.165, z], rot: [Math.PI, 0, 0], c: '#FFF6E4', glow: 1 }, 8);
+  }
+  straps(g, shade(body, 0.4), 0.39);
+  return { torso: g };
+});
+
+// ── little guitar slung on the back ──
+def('back', 'guitar', colors => {
+  const wood = pick(colors, 0, '#E39A5C'), top = pick(colors, 1, '#F6D9A0');
+  const gt = new Geo();
+  // modelled flat in XY with the top facing +z, neck up
+  gt.ball(1, { at: [0, 0, 0], s: [0.105, 0.1, 0.035], c: { y: [shade(wood, 0.2), wood] } }, 16);
+  gt.ball(1, { at: [0, 0.105, 0], s: [0.082, 0.075, 0.033], c: { y: [shade(wood, 0.15), wood] } }, 16);
+  gt.ball(1, { at: [0, 0, 0.012], s: [0.095, 0.09, 0.028], c: top }, 16);
+  gt.ball(1, { at: [0, 0.105, 0.012], s: [0.073, 0.066, 0.026], c: top }, 16);
+  gt.cyl(0.028, 0.028, 0.006, { at: [0, 0.07, 0.038], rot: [Math.PI / 2, 0, 0], c: '#5A3E3A' }, 16);
+  gt.ring(0.032, 0.004, { at: [0, 0.07, 0.037], rot: [Math.PI / 2, 0, 0], c: shade(wood, 0.2) }, 16, 4);
+  gt.box(0.06, 0.016, 0.01, { at: [0, -0.04, 0.04], c: shade(wood, 0.4) }, 0.004);
+  gt.box(0.034, 0.2, 0.02, { at: [0, 0.25, 0.012], c: { y: [shade(wood, 0.35), shade(wood, 0.2)] } }, 0.008);
+  gt.box(0.05, 0.06, 0.02, { at: [0, 0.37, 0.008], c: shade(wood, 0.25) }, 0.01);
+  for (const s of [-1, 1]) for (const k of [0, 1]) gt.ball(0.009, { at: [s * 0.03, 0.355 + k * 0.025, 0.012], c: '#FFF6E4' }, 6);
+  for (const x of [-0.009, 0, 0.009]) gt.tube([[x, -0.04, 0.046], [x, 0.17, 0.026], [x, 0.345, 0.024]], 0.0018, { c: '#FFF6E4' }, 4, 3);
+  const g = new Geo();
+  const bz = -torsoFront(0, 0.25) - 0.045;
+  g.merge(gt, { at: [-0.01, 0.2, bz - 0.01], q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, -0.6, 'YXZ')), s: 1.25 });
+  // strap across the chest: right shoulder to left hip
+  const fz = (x: number, y: number): number => torsoFront(x, y) + 0.018;
+  g.tube([[-0.07, 0.36, bz + 0.03], [-0.1, 0.43, -0.05], [-0.1, 0.44, 0.04], [-0.06, 0.39, fz(0.06, 0.39)], [0.05, 0.29, fz(0.05, 0.29)], [0.15, 0.2, fz(0.15, 0.2)], [0.19, 0.17, -0.03], [0.12, 0.15, bz + 0.04]], 0.012, { c: shade(top, 0.45) }, 32, 6);
+  return { torso: g };
+});

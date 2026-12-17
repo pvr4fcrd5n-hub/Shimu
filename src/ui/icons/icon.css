@@ -1,0 +1,70 @@
+/* Shimu icons. Colour of the outline = currentColor (ink by default). */
+.k-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  color: var(--c-ink);
+  overflow: visible;
+}
+.k-icon .s {
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke, 2);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.k-icon .s-bold {
+  stroke-width: calc(var(--icon-stroke, 2) * 1.3);
+}
+.k-icon .s-thin {
+  stroke-width: calc(var(--icon-stroke, 2) * 0.7);
+}
+.k-icon .s-dash {
+  stroke-dasharray: 1.6 2.4;
+}
+.k-icon .fl {
+  stroke: none;
+}
+.k-icon .ink {
+  fill: currentColor;
+  stroke: none;
+}
+.k-icon .hi {
+  fill: #fff;
+  opacity: 0.9;
+  stroke: none;
+}
+.k-icon .hi-line {
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+.k-icon .hi-soft {
+  stroke: #fff;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.k-icon .spark {
+  fill: var(--c-lemon);
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.k-icon__dot {
+  fill: var(--c-lilac);
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+/* Mono: just the outline, for tiny inline use or tinted buttons. */
+.k-icon--mono .s,
+.k-icon--mono .spark {
+  fill: none !important;
+}
+.k-icon--mono .fl,
+.k-icon--mono .hi,
+.k-icon--mono .hi-line,
+.k-icon--mono .hi-soft {
+  display: none;
+}

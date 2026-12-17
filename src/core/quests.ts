@@ -1,0 +1,634 @@
+/**
+ * Mi día: daily rollover, life quests (Tareas de hoy), approvals, passes, island quests
+ * (Aventuras) driven by world events, study reward plumbing, Día completo and the Regalo del día.
+ */
+import { CONFIG } from './config';
+import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
+import type {
+  DayKey, IslandGoal, IslandQuest, ItemId, LifeQuest, Ms, NpcId, OutfitSlot, Profile, ProfileId, Quest, QuestId,
+  QuestStatus, Reward, SaveFile, SessionResult, StudyQuest, TaskDef,
+} from './types';
+import type { IslandQuestTemplate } from '../data/schema';
+import { bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, summaryFor, syncDaySummary, wornKey } from './common';
+import { grantReward } from './economy';
+import { emptyDay } from './save/defaults';
+import { scheduledTasks, settleMissedDays, touchStreak } from './streak';
+import { createRng, seedFrom } from './util/rng';
+import { addDays, dayKey, diffDays, inSeason, isDayKey } from './util/time';
+
+// ───────────── building blocks ─────────────
+
+const TIME_RANK: Record<string, number> = { manana: 0, tarde: 1, noche: 2 };
+const timeRank = (t: TaskDef): number => (t.timeOfDay ? TIME_RANK[t.timeOfDay] ?? 3 : 3);
+
+export function sortTasks(tasks: TaskDef[]): TaskDef[] {
+  return tasks.slice().sort((a, b) => timeRank(a) - timeRank(b) || a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+export function lifeReward(effort: 1 | 2 | 3): Reward {
+  const r = CONFIG.lifeReward[effort] ?? CONFIG.lifeReward[1];
+  return { pearls: r.pearls, stars: r.stars, xp: r.xp };
+}
+
+export const lifeQuestId = (day: DayKey, taskId: string): QuestId => `${day}:life:${taskId}`;
+
+export function lifeQuestFromTask(t: TaskDef, day: DayKey, order: number): LifeQuest {
+  return {
+    id: lifeQuestId(day, t.id),
+    day,
+    kind: 'life',
+    title: t.title,
+    ...(t.note ? { subtitle: t.note } : {}),
+    icon: t.icon,
+    status: 'open',
+    reward: lifeReward(t.effort),
+    order,
+    taskId: t.id,
+    category: t.category,
+    effort: t.effort,
+    needsApproval: t.needsApproval,
+  };
+}
+
+export function islandQuestCount(level: number): number {
+  const c = CONFIG.islandQuest;
+  return level >= c.boostLevel ? c.perDayBoosted : c.perDay;
+}
+
+export function islandQuestReward(npc?: NpcId): Reward {
+  const c = CONFIG.islandQuest;
+  return { pearls: c.pearls, xp: c.xp, ...(npc ? { friendship: { npc, points: c.friendship } } : {}) };
+}
+
+function goalTarget(t: IslandQuestTemplate): number {
+  const g = t.goal;
+  switch (g.type) {
+    case 'collect': case 'water': case 'shake': return Math.max(1, Math.floor(g.count));
+    case 'talk': return Math.max(1, g.npcs.length);
+    default: return 1;
+  }
+}
+
+function islandOpenFor(ctx: Ctx, p: Profile, island: string, day: DayKey): boolean {
+  const meta = ctx.data.islands.find(i => i.id === island);
+  if (!meta || meta.soon) return false;
+  if (meta.season && !inSeason(day, meta.season)) return false;
+  return p.islands.unlocked.includes(island);
+}
+
+// ───────────── outfit pieces worn before ("estrena algo nuevo") ─────────────
+
+export { wornKey };
+
+export function hasWorn(p: Profile, item: ItemId): boolean {
+  return (p.stats[wornKey(item)] ?? 0) > 0;
+}
+
+/** Remember that a piece was worn. Returns true the first time. */
+export function markWorn(p: Profile, item: ItemId): boolean {
+  if (hasWorn(p, item)) return false;
+  p.stats[wornKey(item)] = 1;
+  return true;
+}
+
+/** The profile owns an outfit piece (for `slot`, or any slot) it has never worn. */
+export function hasUnwornPiece(ctx: Ctx, p: Profile, slot?: OutfitSlot): boolean {
+  for (const [id, qty] of Object.entries(p.inventory)) {
+    if (qty <= 0 || hasWorn(p, id)) continue;
+    const def = Object.prototype.hasOwnProperty.call(ctx.data.items, id) ? ctx.data.items[id] : undefined;
+    if (def?.kind === 'outfit' && def.outfit && (!slot || def.outfit.slot === slot)) return true;
+  }
+  return false;
+}
+
+/**
+ * Two goals that one action could advance together ("visit the fountain" twice, a talk round that
+ * includes the same friend, two wear goals…): the day's Aventuras should not repeat themselves.
+ */
+export function goalsOverlap(a: IslandGoal, b: IslandGoal): boolean {
+  if (a.type !== b.type) return false;
+  switch (a.type) {
+    case 'collect': return a.tag === (b as typeof a).tag;
+    case 'deliver': return a.item === (b as typeof a).item && a.npc === (b as typeof a).npc;
+    case 'talk': return a.npcs.some(n => (b as typeof a).npcs.includes(n));
+    case 'visit': return a.spot === (b as typeof a).spot;
+    case 'emote': return a.npc === (b as typeof a).npc;
+    case 'wear': { const bs = (b as typeof a).slot; return !a.slot || !bs || a.slot === bs; }
+    default: return true; // water, shake: every action feeds both
+  }
+}
+
+/**
+ * Today's Aventuras: deterministic for (day, profile), only on unlocked islands, never repeating
+ * yesterday's templates unless there are not enough others, and never two that one action would
+ * finish together (unless there are not enough others). "Wear" ones only when the profile owns a
+ * piece it has not worn yet.
+ */
+export function pickIslandQuests(ctx: Ctx, p: Profile, day: DayKey, avoid: readonly string[], startOrder = 0): IslandQuest[] {
+  const eligible = ctx.data.questTemplates.filter(t =>
+    islandOpenFor(ctx, p, t.island, day) &&
+    (t.minLevel ?? 1) <= p.level &&
+    (!t.season || inSeason(day, t.season)) &&
+    (t.goal.type !== 'talk' || t.goal.npcs.length > 0) &&
+    (t.goal.type !== 'wear' || hasUnwornPiece(ctx, p, t.goal.slot)));
+  const count = islandQuestCount(p.level);
+  const rng = createRng(seedFrom('aventuras', day, p.id));
+  const fresh = rng.shuffle(eligible.filter(t => !avoid.includes(t.id)));
+  const repeat = rng.shuffle(eligible.filter(t => avoid.includes(t.id)));
+  const ordered = [...fresh, ...repeat];
+  const chosen: IslandQuestTemplate[] = [];
+  for (const t of ordered) {
+    if (chosen.length >= count) break;
+    if (!chosen.some(c => goalsOverlap(c.goal, t.goal))) chosen.push(t);
+  }
+  for (const t of ordered) {
+    if (chosen.length >= count) break;
+    if (!chosen.includes(t)) chosen.push(t);
+  }
+  return chosen.map((t, i) => ({
+    id: `${day}:island:${t.id}`,
+    day,
+    kind: 'island',
+    title: t.title,
+    ...(t.subtitle ? { subtitle: t.subtitle } : {}),
+    icon: t.icon,
+    status: 'open',
+    reward: islandQuestReward(t.npc),
+    order: startOrder + i,
+    template: t.id,
+    island: t.island,
+    goal: clone(t.goal),
+    progress: 0,
+    target: goalTarget(t),
+    ...(t.npc ? { npc: t.npc } : {}),
+  }));
+}
+
+function teacherFor(ctx: Ctx, subject: string): NpcId {
+  return ctx.data.npcList.find(n => n.subject === subject)?.id ?? ctx.data.npcList[0]?.id ?? '';
+}
+
+function studyQuests(ctx: Ctx, save: SaveFile, p: Profile, day: DayKey, startOrder: number): StudyQuest[] {
+  const count = Math.max(0, Math.min(save.family.options.maxStudyQuestsPerDay, p.study.sessionsPerDay));
+  if (count <= 0) return [];
+  let targets: ReturnType<Ctx['learning']['planStudyTargets']> = [];
+  try {
+    targets = ctx.learning.planStudyTargets(p, day, createRng(seedFrom('study', day, p.id)), count) ?? [];
+  } catch {
+    targets = [];
+  }
+  const c = CONFIG.study;
+  return targets.slice(0, count).map((t, i) => ({
+    id: `${day}:study:${i}`,
+    day,
+    kind: 'study',
+    title: t.title,
+    subtitle: t.subtitle,
+    icon: `subject_${t.subject}`,
+    status: 'open',
+    reward: { pearls: c.pearls, stars: c.stars, xp: c.xp },
+    order: startOrder + i,
+    subject: t.subject,
+    packId: t.packId,
+    skills: t.skills.slice(),
+    mode: t.mode,
+    questions: t.questions,
+    npc: teacherFor(ctx, t.subject),
+  }));
+}
+
+export function findQuest(p: Profile, questId: QuestId): Quest | undefined {
+  return p.day.quests.find(q => q.id === questId);
+}
+
+const isRealQuest = (q: Quest): boolean => q.kind === 'life' || q.kind === 'study';
+
+// ───────────── clock errors ─────────────
+
+export { CLOCK_BEHIND_FLAG };
+
+/** The device clock's own game day (no clamping to days already reached). */
+export function clockDay(save: SaveFile, now: Ms): DayKey {
+  return dayKey(now, save.family.options.dayStartHour);
+}
+
+/** The profile's built day is further ahead of the clock than `futureDayToleranceDays`. */
+function farAhead(save: SaveFile, p: Profile, now: Ms): boolean {
+  return isDayKey(p.day.day) && diffDays(clockDay(save, now), p.day.day) > CONFIG.limits.futureDayToleranceDays;
+}
+
+/**
+ * Is the profile's built day still the game day, even though the clock may be behind it? Yes when
+ * it is at most `futureDayToleranceDays` ahead of the clock, or the clock has been behind it for
+ * less than `clockBackGraceMs` (a short glitch: nothing replays, nothing pays twice). Past the
+ * grace the built day is a clock error (the clock had jumped forward and was corrected): the game
+ * goes back to the clock's day instead of freezing until the calendar catches up.
+ */
+export function storedDayTrusted(save: SaveFile, p: Profile, now: Ms): boolean {
+  if (!farAhead(save, p, now)) return true;
+  const since = p.world.flags[CLOCK_BEHIND_FLAG];
+  return typeof since !== 'number' || now < since || now - since < CONFIG.limits.clockBackGraceMs;
+}
+
+/** Start (or clear) the clock-behind timer of a profile. */
+function trackClockBehind(save: SaveFile, p: Profile, now: Ms): void {
+  const since = p.world.flags[CLOCK_BEHIND_FLAG];
+  if (!farAhead(save, p, now)) {
+    if (since !== undefined) delete p.world.flags[CLOCK_BEHIND_FLAG];
+  } else if (typeof since !== 'number' || now < since) {
+    p.world.flags[CLOCK_BEHIND_FLAG] = now;
+  }
+}
+
+/**
+ * Leaving a day that only existed because of a clock error: the per-day log of days after `today`
+ * goes (wallet, items and XP earned stay: no clawbacks), and streak dates are clamped so today can
+ * still count. Pending approvals are kept (the parents still see them).
+ */
+function undoFutureDay(p: Profile, today: DayKey): void {
+  delete p.world.flags[CLOCK_BEHIND_FLAG];
+  for (const d of Object.keys(p.history)) if (d > today) delete p.history[d];
+  const s = p.streak;
+  if (s.lastDay && s.lastDay > today) s.lastDay = null;
+  if (s.lastFreezeGrant && s.lastFreezeGrant > today) s.lastFreezeGrant = today;
+}
+
+// ───────────── rollover ─────────────
+
+/**
+ * Make sure the profile's day is today. On a new day: archive the old day into history, settle the
+ * streak (Comodín), carry pending approvals over (auto-approving old ones), build today's life,
+ * study and island quests. Idempotent. If the clock went backwards the existing day is kept.
+ */
+export function ensureDay(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result<{ rolled: boolean }> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  const today = ctx.day;
+  trackClockBehind(save, p, ctx.now);
+  if (p.day.day === today) return ok({ rolled: false });
+  let clockError = false;
+  if (isDayKey(p.day.day) && p.day.day > today) {
+    // the clock is behind the built day: stay on it, unless it was a clock error (see storedDayTrusted)
+    if (storedDayTrusted(save, p, ctx.now)) return ok({ rolled: false });
+    clockError = true;
+    undoFutureDay(p, today);
+  }
+
+  const old = p.day;
+  const hadOld = isDayKey(old.day) && !clockError;
+  if (hadOld) {
+    syncDaySummary(p);
+    settleMissedDays(save, ctx, p, old.day, old.quests, today);
+  }
+
+  const carried = old.quests.filter(q => q.status === 'pending');
+  const yesterdayTemplates = hadOld && old.day === addDays(today, -1)
+    ? old.quests.filter((q): q is IslandQuest => q.kind === 'island').map(q => q.template)
+    : [];
+
+  p.day = emptyDay(today);
+  p.day.quests = carried;
+  for (const q of carried) {
+    if (diffDays(q.day, today) >= CONFIG.approvalAutoDays) settleApproval(save, ctx, p, q.id, true);
+  }
+  // auto-approved quests belong to old days: they leave today's list
+  p.day.quests = p.day.quests.filter(q => q.status === 'pending');
+
+  const life = sortTasks(scheduledTasks(save, p.id, today)).map((t, i) => lifeQuestFromTask(t, today, i));
+  const study = studyQuests(ctx, save, p, today, life.length);
+  const island = pickIslandQuests(ctx, p, today, yesterdayTemplates, life.length + study.length);
+  p.day.quests.push(...life, ...study, ...island);
+  syncDaySummary(p);
+  ctx.emit({ type: 'new_day', profile: p.id, day: today });
+  return ok({ rolled: true });
+}
+
+/** Re-sync today's life quests after the parent edited tasks. done/pending/passed quests are never touched. */
+export function refreshLifeQuests(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result<{ added: number; updated: number; removed: number }> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  const r = ensureDay(save, ctx, profileId);
+  if (!r.ok) return fail(r.error);
+  if (r.value.rolled || p.day.day !== ctx.day) return ok({ added: 0, updated: 0, removed: 0 });
+  const today = p.day.day;
+  const wanted = sortTasks(scheduledTasks(save, p.id, today));
+  const wantedIds = new Set(wanted.map(t => t.id));
+  let added = 0, updated = 0, removed = 0;
+
+  const before = p.day.quests.length;
+  p.day.quests = p.day.quests.filter(q => {
+    if (q.kind !== 'life' || q.day !== today || q.status !== 'open') return true;
+    return wantedIds.has(q.taskId);
+  });
+  removed = before - p.day.quests.length;
+
+  wanted.forEach((t, i) => {
+    const existing = p.day.quests.find((q): q is LifeQuest => q.kind === 'life' && q.day === today && q.taskId === t.id);
+    if (!existing) {
+      p.day.quests.push(lifeQuestFromTask(t, today, i));
+      added++;
+      return;
+    }
+    if (existing.status !== 'open') return;
+    const fresh = lifeQuestFromTask(t, today, existing.order);
+    const changed = existing.title !== fresh.title || existing.icon !== fresh.icon || existing.category !== fresh.category ||
+      existing.effort !== fresh.effort || existing.needsApproval !== fresh.needsApproval || existing.subtitle !== fresh.subtitle;
+    if (changed) {
+      existing.title = fresh.title;
+      existing.icon = fresh.icon;
+      existing.category = fresh.category;
+      existing.effort = fresh.effort;
+      existing.needsApproval = fresh.needsApproval;
+      existing.reward = fresh.reward;
+      if (fresh.subtitle) existing.subtitle = fresh.subtitle; else delete existing.subtitle;
+      updated++;
+    }
+  });
+
+  // life quest order follows the task order; quests whose task is gone keep their place after
+  const rank = new Map(wanted.map((t, i) => [t.id, i]));
+  let next = wanted.length;
+  for (const q of p.day.quests) {
+    if (q.kind === 'life' && q.day === today) q.order = rank.get(q.taskId) ?? next++;
+  }
+  syncDaySummary(p);
+  return ok({ added, updated, removed });
+}
+
+export function refreshAllLifeQuests(save: SaveFile, ctx: Ctx): void {
+  for (const pid of save.order) if (save.profiles[pid]) refreshLifeQuests(save, ctx, pid);
+}
+
+// ───────────── life quests ─────────────
+
+export interface CompleteResult { status: QuestStatus; /** Día completo can be claimed now. */ dayCompleteReady: boolean }
+
+/** "¡Ya lo hice!" */
+export function completeLifeQuest(save: SaveFile, ctx: Ctx, profileId: ProfileId, questId: QuestId): Result<CompleteResult> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  ensureDay(save, ctx, profileId);
+  const q = findQuest(p, questId);
+  if (!q) return fail('not_found');
+  if (q.kind !== 'life') return fail('not_allowed');
+  if (q.status !== 'open') return fail('already_done');
+  if (q.day !== ctx.day) return fail('not_allowed');
+  q.doneAt = ctx.now;
+  if (q.needsApproval) {
+    q.status = 'pending';
+    ctx.emit({ type: 'quest_pending', profile: p.id, quest: clone(q) });
+  } else {
+    q.status = 'done';
+    grantReward(save, ctx, p.id, clone(q.reward), 'quest_life', q.title);
+    ctx.emit({ type: 'quest_done', profile: p.id, quest: clone(q) });
+  }
+  touchStreak(save, ctx, p.id, q.day);
+  syncDaySummary(p);
+  const st = dayCompleteStatus(save, ctx, profileId);
+  return ok({ status: q.status, dayCompleteReady: st.ready });
+}
+
+function settleApproval(save: SaveFile, ctx: Ctx, p: Profile, questId: QuestId, approve: boolean): Result<QuestStatus> {
+  const q = findQuest(p, questId);
+  if (!q) return fail('not_found');
+  if (q.status !== 'pending') return fail('already_done');
+  const today = p.day.day;
+  if (approve) {
+    q.status = 'done';
+    grantReward(save, ctx, p.id, clone(q.reward), q.kind === 'study' ? 'quest_study' : 'quest_life', q.title, { day: q.day });
+    if (q.day !== today) {
+      const s = summaryFor(p, q.day);
+      if (q.kind === 'life') s.lifeDone += 1;
+      else if (q.kind === 'study') s.studyDone += 1;
+    }
+    ctx.emit({ type: 'quest_done', profile: p.id, quest: clone(q) });
+  } else if (q.day === today) {
+    q.status = 'open';
+    delete q.doneAt;
+  } else {
+    q.status = 'rejected';
+  }
+  syncDaySummary(p);
+  return ok(q.status);
+}
+
+/** Parent approves (pays, also for older days) or says "aún no" (no reward; back to open if still its day). */
+export function approveQuest(save: SaveFile, ctx: Ctx, profileId: ProfileId, questId: QuestId, approve: boolean): Result<QuestStatus> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  ensureDay(save, ctx, profileId);
+  return settleApproval(save, ctx, p, questId, approve);
+}
+
+export function passesLeft(save: SaveFile, ctx: Ctx, profileId: ProfileId): number {
+  const p = getProfile(save, profileId);
+  if (!p) return 0;
+  const used = p.day.day === ctx.day ? p.day.passesUsed : 0;
+  return Math.max(0, save.family.options.dailyPasses - used);
+}
+
+/** "Hoy no": the quest is not required today. Limited per day. */
+export function passQuest(save: SaveFile, ctx: Ctx, profileId: ProfileId, questId: QuestId): Result {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  ensureDay(save, ctx, profileId);
+  const q = findQuest(p, questId);
+  if (!q) return fail('not_found');
+  if (!isRealQuest(q) || q.day !== ctx.day) return fail('not_allowed');
+  if (q.status !== 'open') return fail('already_done');
+  if (p.day.passesUsed >= save.family.options.dailyPasses) return fail('no_passes');
+  p.day.passesUsed += 1;
+  q.status = 'passed';
+  syncDaySummary(p);
+  return okVoid;
+}
+
+// ───────────── island quests ─────────────
+
+export type IslandWorldEvent =
+  | { type: 'collect'; tag: string; item?: ItemId; /** How many were collected at once (default 1). */ qty?: number }
+  | { type: 'deliver'; item: ItemId; npc: NpcId }
+  | { type: 'talk'; npc: NpcId }
+  | { type: 'water' }
+  | { type: 'shake' }
+  | { type: 'visit'; spot: string }
+  | { type: 'emote'; npc: NpcId }
+  | { type: 'wear'; slot: OutfitSlot; item: ItemId };
+
+/**
+ * Feed a world event to today's open Aventuras. Quests that reach their target complete and pay.
+ * Returns the ids of the quests completed by this event.
+ */
+export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: IslandWorldEvent): QuestId[] {
+  const p = getProfile(save, profileId);
+  if (!p) return [];
+  ensureDay(save, ctx, profileId);
+  if (p.day.day !== ctx.day) return [];
+  const completed: QuestId[] = [];
+  for (const q of p.day.quests) {
+    if (q.kind !== 'island' || q.status !== 'open' || q.day !== ctx.day) continue;
+    const g = q.goal;
+    let progress = q.progress;
+    switch (g.type) {
+      case 'collect':
+        if (ev.type === 'collect' && ev.tag === g.tag) progress += Math.max(1, Math.floor(ev.qty ?? 1));
+        break;
+      case 'deliver': if (ev.type === 'deliver' && ev.item === g.item && ev.npc === g.npc) progress = q.target; break;
+      case 'talk':
+        if (ev.type === 'talk' && g.npcs.includes(ev.npc)) {
+          progress = g.npcs.filter(n => p.friends[n]?.lastTalkDay === ctx.day).length;
+        }
+        break;
+      case 'water': if (ev.type === 'water') progress += 1; break;
+      case 'shake': if (ev.type === 'shake') progress += 1; break;
+      case 'visit': if (ev.type === 'visit' && ev.spot === g.spot) progress = q.target; break;
+      case 'emote': if (ev.type === 'emote' && ev.npc === g.npc) progress = q.target; break;
+      case 'wear': if (ev.type === 'wear' && (!g.slot || g.slot === ev.slot)) progress = q.target; break;
+    }
+    if (progress === q.progress) continue;
+    q.progress = Math.min(progress, q.target);
+    if (q.progress >= q.target) {
+      q.status = 'done';
+      q.doneAt = ctx.now;
+      grantReward(save, ctx, p.id, clone(q.reward), 'quest_island', q.title);
+      ctx.emit({ type: 'quest_done', profile: p.id, quest: clone(q) });
+      completed.push(q.id);
+      if (ev.type === 'deliver') break; // one item delivers one quest
+    }
+  }
+  if (completed.length) syncDaySummary(p);
+  return completed;
+}
+
+// ───────────── study (reward plumbing for the later layer) ─────────────
+
+export function studyReward(result: Pick<SessionResult, 'stars' | 'mode'>): Reward {
+  const c = CONFIG.study;
+  const extraStars = Math.max(0, Math.min(3, result.stars) - 1);
+  return {
+    pearls: c.pearls + c.pearlsPerExtraStar * extraStars,
+    stars: c.stars + (result.mode === 'exam' ? c.examBonusStars : 0),
+    xp: c.xp,
+  };
+}
+
+/**
+ * A study session ended. With a quest id: that study quest is done and pays (stars capped by
+ * `maxStudyQuestsPerDay`). Without one (or over the cap): extra practice, pearls + XP for the
+ * first few per day. The learning state stores the result either way.
+ */
+export function finishStudy(
+  save: SaveFile, ctx: Ctx, profileId: ProfileId, questId: QuestId | null, result: SessionResult,
+): Result<{ reward: Reward; extra: boolean }> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  ensureDay(save, ctx, profileId);
+  let q: StudyQuest | undefined;
+  if (questId) {
+    const found = findQuest(p, questId);
+    if (!found) return fail('not_found');
+    if (found.kind !== 'study' || found.day !== ctx.day) return fail('not_allowed');
+    if (found.status !== 'open') return fail('already_done');
+    q = found;
+  }
+  try { ctx.learning.storeResult(p.learning, clone(result)); } catch { /* learning layer errors never block rewards */ }
+  const minutes = Math.max(0, Math.round((result.endedAt - result.startedAt) / 60000));
+  summaryFor(p, ctx.day).minutes += minutes;
+
+  const paidToday = p.day.quests.filter(x => x.kind === 'study' && x.day === ctx.day && x.status === 'done').length;
+  if (q && paidToday < save.family.options.maxStudyQuestsPerDay) {
+    const reward = studyReward(result);
+    q.status = 'done';
+    q.doneAt = ctx.now;
+    q.result = clone(result);
+    q.reward = reward;
+    grantReward(save, ctx, p.id, reward, 'quest_study', q.title);
+    ctx.emit({ type: 'quest_done', profile: p.id, quest: clone(q) });
+    touchStreak(save, ctx, p.id, q.day);
+    syncDaySummary(p);
+    return ok({ reward, extra: false });
+  }
+  if (q) {
+    q.status = 'done';
+    q.doneAt = ctx.now;
+    q.result = clone(result);
+    q.reward = {};
+    touchStreak(save, ctx, p.id, q.day);
+    syncDaySummary(p);
+  }
+  if (p.day.extraSessions >= CONFIG.study.maxPaidExtraPerDay) return ok({ reward: {}, extra: true });
+  p.day.extraSessions += 1;
+  const reward: Reward = { pearls: CONFIG.study.extraPearls, xp: CONFIG.study.extraXp };
+  grantReward(save, ctx, p.id, reward, 'quest_study', 'Práctica extra');
+  return ok({ reward, extra: true });
+}
+
+// ───────────── Día completo ─────────────
+
+export interface DayCompleteStatus {
+  /** Life/study quests of today. */
+  total: number;
+  done: number;
+  pending: number;
+  passed: number;
+  open: number;
+  /** All conditions met (regardless of claim). */
+  complete: boolean;
+  claimed: boolean;
+  /** complete && !claimed. */
+  ready: boolean;
+}
+
+export function dayCompleteStatus(save: SaveFile, ctx: Ctx, profileId: ProfileId): DayCompleteStatus {
+  const p = getProfile(save, profileId);
+  const own = p && p.day.day === ctx.day ? p.day.quests.filter(q => q.day === ctx.day && isRealQuest(q)) : [];
+  const count = (s: QuestStatus) => own.filter(q => q.status === s).length;
+  const done = count('done'), pending = count('pending'), passed = count('passed');
+  const open = own.length - done - pending - passed;
+  const complete = own.length > 0 && open === 0 && done + pending > 0;
+  const claimed = !!p && p.day.day === ctx.day && p.day.completeClaimed;
+  return { total: own.length, done, pending, passed, open, complete, claimed, ready: complete && !claimed };
+}
+
+export function dayCompleteReward(): Reward {
+  const c = CONFIG.dayComplete;
+  return { boxes: c.boxes.slice(), pearls: c.pearls, stars: c.stars, xp: c.xp };
+}
+
+export function claimDayComplete(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result<Reward> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  ensureDay(save, ctx, profileId);
+  const st = dayCompleteStatus(save, ctx, profileId);
+  if (st.claimed) return fail('already_done');
+  if (!st.complete) return fail('not_allowed');
+  p.day.completeClaimed = true;
+  const reward = dayCompleteReward();
+  ctx.emit({ type: 'day_complete', profile: p.id, reward: clone(reward) });
+  grantReward(save, ctx, p.id, reward, 'day_complete', '¡Día completo!', { silent: true, boxSource: 'day_complete' });
+  bumpStat(p, 'daysComplete');
+  syncDaySummary(p);
+  return ok(reward);
+}
+
+// ───────────── Regalo del día ─────────────
+
+export const DAILY_GIFT_STAT = 'dailyGifts';
+
+export function dailyGiftPreview(save: SaveFile, profileId: ProfileId): Reward {
+  const p = getProfile(save, profileId);
+  const n = p?.stats[DAILY_GIFT_STAT] ?? 0;
+  return clone(CONFIG.dailyGift[n % CONFIG.dailyGift.length]);
+}
+
+export function claimDailyGift(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result<Reward> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  ensureDay(save, ctx, profileId);
+  if (p.day.day !== ctx.day) return fail('not_allowed');
+  if (p.day.dailyGiftClaimed) return fail('already_done');
+  const reward = dailyGiftPreview(save, profileId);
+  p.day.dailyGiftClaimed = true;
+  bumpStat(p, DAILY_GIFT_STAT);
+  return grantReward(save, ctx, p.id, reward, 'daily_gift', 'Regalo del día', { boxSource: 'daily_gift' });
+}

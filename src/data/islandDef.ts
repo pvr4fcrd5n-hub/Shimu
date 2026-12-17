@@ -1,0 +1,143 @@
+/**
+ * Island layout schema (lead-owned contract). Islands are pure data: the engine builds terrain,
+ * places props, NPCs, interactive spots and collectible finds from an `IslandDef`.
+ *
+ * Coordinates: x grows east, z grows SOUTH (toward the camera). The gameplay camera looks north
+ * (toward -z), so "far/up on screen" is -z and building fronts should face +z.
+ * Units: see docs/ART_BIBLE.md (critter = 1 unit tall). Sea level is y = 0, flat land is y ≈ 1.
+ * Angles (`rot`, `face`) are radians around +y; 0 means the model's front faces +z (the camera).
+ */
+import type { Hex, IslandId, ItemId, NpcId } from '../core/types';
+
+/** What an interactive spot does when used. */
+export type SpotService =
+  | 'questboard' | 'shop' | 'boutique' | 'mailbox' | 'balloon' | 'home' | 'lighthouse'
+  | 'tree' | 'plot' | 'flower' | 'bench' | 'sign' | 'pinata' | 'rosca' | 'cafe' | 'none';
+
+export interface IslandDef {
+  id: IslandId;
+  /** Half-size of the square world area. The island must fit inside with a few units of sea margin. */
+  half: number;
+  seed: number;
+  /** Land shape = union of soft discs. `h` is the land height at the disc centre (default 1). */
+  land: LandBlob[];
+  /** Hills / plateaus raised on top of the land. */
+  hills?: Hill[];
+  /** Ponds carved into the land (water inside the island). */
+  ponds?: { x: number; z: number; r: number }[];
+  /** Width of the sandy beach band at the shoreline. */
+  beach: number;
+  /** Areas that stay flat sand even far from the shore (big beaches). */
+  beachZones?: { x: number; z: number; r: number }[];
+  colors: IslandColors;
+  paths: PathDef[];
+  /** Paved discs (plazas, decks). */
+  pads?: { x: number; z: number; r: number; kind: 'plaza' | 'wood' | 'stone' }[];
+  /** Walkable platforms above the ground or the sea (piers, bridges): rectangle centred on x,z. */
+  decks?: DeckDef[];
+  props: PropPlacement[];
+  /** Extra props shown only during the fiesta season (Dec 16 – Jan 6). They never block walking. */
+  festive?: PropPlacement[];
+  scatter: ScatterDef[];
+  spots: SpotDef[];
+  npcs: NpcPlacement[];
+  finds: FindSpawn[];
+  spawn: { x: number; z: number; face?: number };
+  ambient: AmbientDef;
+}
+
+export interface DeckDef { x: number; z: number; w: number; d: number; rot?: number; /** Height of the walking surface. */ y: number }
+
+export interface LandBlob { x: number; z: number; r: number; h?: number }
+
+export interface Hill { x: number; z: number; r: number; h: number; /** 0 = cliff-like, 1 = very soft slope */ soft?: number }
+
+export interface IslandColors {
+  grass: Hex;
+  grass2: Hex;
+  sand: Hex;
+  path: Hex;
+  cliff: Hex;
+  shallow: Hex;
+  deep: Hex;
+  plaza?: Hex;
+}
+
+export interface PathDef { pts: [number, number][]; w: number; kind: 'sand' | 'stone' | 'plank' }
+
+export interface PropPlacement {
+  /** Optional id so spots can attach to this prop. */
+  id?: string;
+  /** Prop model id registered in the engine's prop registry. */
+  model: string;
+  x: number;
+  z: number;
+  /** Absolute height of the model's base (default: the ground height; use 0 for things floating on the sea). */
+  y?: number;
+  rot?: number;
+  /** Uniform scale (default 1). */
+  s?: number;
+  params?: Record<string, string | number | boolean>;
+  /** Collision radius. 0 = walk-through. Default: the model's own footprint. */
+  solid?: number;
+  /** Name shown/spoken when tapped (ambient English). */
+  label?: { es: string; en: string };
+}
+
+export interface ScatterDef {
+  models: string[];
+  count: number;
+  area: 'grass' | 'beach' | 'all' | { x: number; z: number; r: number };
+  minDist?: number;
+  avoidPaths?: boolean;
+  /** Scale range. */
+  s?: [number, number];
+  seed?: number;
+  /** Scattered props block walking (default false: grass, flowers and pebbles are walk-through). */
+  solid?: boolean;
+}
+
+export interface SpotDef {
+  id: string;
+  service: SpotService;
+  x: number;
+  z: number;
+  /** Reach radius (default 1.6). */
+  r?: number;
+  /** Kid-facing Spanish label ("Tablón de misiones"). */
+  label: string;
+  /** Id of the PropPlacement this spot belongs to (for highlight and facing). */
+  prop?: string;
+  icon?: string;
+}
+
+export interface NpcPlacement {
+  npc: NpcId;
+  x: number;
+  z: number;
+  face?: number;
+  /** Wander radius around the placement (0 = stays put). */
+  wander?: number;
+  /** Local hours [from, to) when the NPC is out; default always. */
+  hours?: [number, number];
+}
+
+export interface FindSpawn {
+  id: string;
+  x: number;
+  z: number;
+  tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro';
+  /** Candidate items; one is chosen per day (seeded by day + spawn id). */
+  items: ItemId[];
+  /** Chance of being present on a given day (default 1). */
+  chance?: number;
+  kind?: 'ground' | 'air' | 'tree' | 'dig';
+}
+
+export interface AmbientDef {
+  music: { day: string; evening: string; night: string };
+  butterflies?: number;
+  birds?: number;
+  fireflies?: boolean;
+  snow?: boolean;
+}

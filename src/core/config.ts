@@ -1,0 +1,292 @@
+/**
+ * Every tunable number of the game, mirrored from docs/GAME_DESIGN.md section 10 ("Numbers") and
+ * section 11 ("Defaults"). If a number here differs from the design document, the document wins:
+ * fix it here. Logic modules must not hard-code game numbers; they read them from CONFIG.
+ */
+import type { BoxTier, DeviceSettings, FamilyOptions, Reward } from './types';
+
+/** Odds in percent per rarity: [Común, Especial, Raro, Legendario]. */
+export type RarityOdds = readonly [number, number, number, number];
+
+export interface BoxTierConfig {
+  pieces: number;
+  pearls: readonly [number, number];
+  /** Odds of the first piece. */
+  firstOdds: RarityOdds;
+  /** Odds of every other piece. */
+  odds: RarityOdds;
+}
+
+export interface TeamMilestoneConfig {
+  id: string;
+  stars: number;
+  boxes?: BoxTier[];
+  /** Index into `ctx.data.teamPieces`. */
+  teamPiece?: number;
+  /** Key into `ctx.data.stickers`. */
+  sticker?: string;
+}
+
+export interface StreakMilestoneConfig { days: number; boxes: BoxTier[]; sticker?: string }
+
+export const CONFIG = {
+  // ── §10 Life quest reward by effort ──
+  lifeReward: {
+    1: { pearls: 8, stars: 1, xp: 10 },
+    2: { pearls: 14, stars: 2, xp: 18 },
+    3: { pearls: 22, stars: 3, xp: 30 },
+  } as Record<1 | 2 | 3, { pearls: number; stars: number; xp: number }>,
+
+  // ── §10 Other quest rewards: island quests ──
+  islandQuest: {
+    pearls: 10,
+    xp: 12,
+    /** Friendship with the quest's NPC, if any. */
+    friendship: 3,
+    perDay: 2,
+    perDayBoosted: 3,
+    /** Level from which `perDayBoosted` applies. */
+    boostLevel: 5,
+  },
+
+  // ── §10 Other quest rewards: study (later layer; plumbing only) ──
+  study: {
+    pearls: 16,
+    stars: 2,
+    xp: 22,
+    pearlsPerExtraStar: 4,
+    examBonusStars: 1,
+    extraPearls: 6,
+    extraXp: 8,
+    maxPaidExtraPerDay: 5,
+    /** Not in the design: defaults of a new profile's StudyPlan. */
+    defaultSessionsPerDay: 3,
+    defaultQuestionsPerSession: 8,
+  },
+
+  // ── §10 Día completo ──
+  dayComplete: { boxes: ['small'] as BoxTier[], pearls: 10, stars: 1, xp: 20 },
+
+  // ── §10 Regalo del día (cycle by number of claims) ──
+  dailyGift: [
+    { pearls: 8 }, { pearls: 10 }, { pearls: 12 }, { boxes: ['small'] },
+    { pearls: 12 }, { pearls: 15 }, { boxes: ['medium'] },
+  ] as Reward[],
+
+  // ── §10 Cariñito ──
+  carinito: { receiverPearls: 5, receiverXp: 2, senderXp: 2 },
+
+  // ── §10 Parent bonus stars and letter gifts ──
+  parentBonus: { minStars: 1, maxStars: 5, maxPerDay: 10, xpPerStar: 5 },
+  parentLetter: { maxPearls: 100, maxBoxes: 1, boxTier: 'small' as BoxTier },
+
+  // ── §10 Passes and approvals ──
+  passes: { default: 1, min: 0, max: 3 },
+  approvalAutoDays: 3,
+
+  // ── §10 Levels ──
+  levels: {
+    /** XP from level L to L+1 = base + step·(L−1). */
+    base: 50,
+    step: 25,
+    max: 30,
+    reward: { boxes: ['small'] as BoxTier[], pearls: 15 },
+    bigLevels: [5, 10, 15, 20, 25, 30] as number[],
+    bigReward: { boxes: ['big'] as BoxTier[], pearls: 40 },
+    /** Shop tiers (`ItemDef.minLevel` values used by the catalog). */
+    shopTiers: [1, 3, 6, 9, 12] as number[],
+  },
+
+  // ── §10 Islands (profile lifetime stars). The catalog's IslandMeta.stars is what logic reads;
+  //    these mirror the design so a catalog test can compare. ──
+  islandStars: { shimu: 0, coral: 12, bosque: 40, cumbre: 90, numeros: 150 } as Record<string, number>,
+
+  // ── §10 Team milestones (family lifetime stars) ──
+  team: {
+    glowFull: 500,
+    milestones: [
+      { id: 'team20', stars: 20, boxes: ['medium'] },
+      { id: 'team50', stars: 50, teamPiece: 0 },
+      { id: 'team100', stars: 100, boxes: ['big'] },
+      { id: 'team170', stars: 170, teamPiece: 1 },
+      { id: 'team260', stars: 260, teamPiece: 2, boxes: ['medium'] },
+      { id: 'team370', stars: 370, teamPiece: 3 },
+      { id: 'team500', stars: 500, boxes: ['big'], sticker: 'faro' },
+    ] as TeamMilestoneConfig[],
+  },
+
+  // ── §10 Streak ──
+  streak: {
+    startFreezes: 1,
+    freezeEveryDays: 7,
+    maxFreezes: 2,
+    milestones: [
+      { days: 3, boxes: ['small'] },
+      { days: 7, boxes: ['medium'] },
+      { days: 14, boxes: ['medium'], sticker: 'streak14' },
+      { days: 21, boxes: ['big'] },
+      { days: 30, boxes: ['big'] },
+    ] as StreakMilestoneConfig[],
+    /** After the last listed milestone, every N days pays `repeatBoxes`. */
+    repeatEvery: 10,
+    repeatBoxes: ['medium'] as BoxTier[],
+    /** Not in the design: longest gap of unopened days the rollover walks day by day. */
+    maxGapDays: 400,
+  },
+
+  // ── §10 Boxes ──
+  boxes: {
+    tiers: {
+      small: { pieces: 1, pearls: [6, 12], firstOdds: [72, 24, 4, 0], odds: [72, 24, 4, 0] },
+      medium: { pieces: 2, pearls: [15, 25], firstOdds: [50, 36, 12, 2], odds: [50, 36, 12, 2] },
+      big: { pieces: 3, pearls: [35, 50], firstOdds: [0, 0, 85, 15], odds: [35, 43, 18, 4] },
+    } as Record<BoxTier, BoxTierConfig>,
+    /** Pearls paid instead of a piece when the profile owns everything, by rarity 1–4. */
+    ownedAllPearls: [10, 20, 40, 80] as number[],
+    pityBoxes: 8,
+  },
+
+  // ── §10 Prices ──
+  prices: {
+    /** Outfit buy price ranges by rarity 1–3 (Legendario is never sold). */
+    outfit: { 1: [30, 60], 2: [80, 140], 3: [180, 260] } as Record<number, [number, number]>,
+    seeds: [10, 20],
+    treats: [12, 30],
+    /** Find sell price by rarity 1–4 (used when the item has no `sell`). */
+    findSell: [3, 6, 12, 25] as number[],
+    boutiqueSize: 8,
+  },
+
+  // ── §10 Friendship ──
+  friendship: {
+    talkPoints: 2,
+    talkXp: 4,
+    giftPoints: 3,
+    lovedGiftPoints: 6,
+    questPoints: 3,
+    /** Points needed for heart levels 1..5. */
+    levels: [4, 12, 26, 46, 72] as number[],
+    /** Heart level rewards. `piece` = the friend's own outfit piece (1 or 2, from ctx.data.friendGifts);
+     *  `sticker` = the `friend:<npcId>` sticker; `letter` = a thank-you letter from the friend. */
+    levelRewards: {
+      1: { pearls: 20, letter: true },
+      2: { boxes: ['small'] },
+      3: { piece: 1 },
+      4: { boxes: ['medium'] },
+      5: { piece: 2, sticker: true },
+    } as Record<number, { pearls?: number; boxes?: BoxTier[]; piece?: 1 | 2; sticker?: boolean; letter?: boolean }>,
+  },
+
+  // ── §10 World ──
+  world: {
+    firstFindXp: 5,
+    tree: {
+      /** Weights of the shake drop table. */
+      fruit: 80, pearls: 15, treasure: 5,
+      fruitQty: [1, 2] as [number, number],
+      pearlsAmount: 3,
+    },
+    waterXp: 3,
+    flowerDays: 2,
+    produceDays: 3,
+    harvestQty: [2, 3] as [number, number],
+    plots: 6,
+  },
+
+  // ── §7 / §10 Piñata and Rosca ──
+  fiesta: {
+    season: { from: '12-16', to: '01-06' },
+    pinataPearls: 15,
+    pinataCandy: 1,
+    /** Piñata hit counts (per season) that pay the fiesta pieces, in order. */
+    pieceHitDays: [1, 4, 8, 12] as number[],
+    rosca: { from: '01-05', to: '01-06' },
+  },
+
+  // ── §10 Pacing targets (for balance tests and catalog checks; logic does not read them) ──
+  pacing: {
+    lifeQuestsPerDay: 4,
+    islandQuestsPerDay: 2,
+    starsPerDay: 9,
+    pearlsPerDay: 150,
+    xpPerDay: 160,
+    coralByDay: 2,
+    bosqueAroundDay: 5,
+    level9AroundDay: 7,
+    level15AroundDay: 21,
+    boxPiecesIn21Days: [55, 65] as [number, number],
+    /** The box pool must hold at least this many pieces. */
+    boxPoolMin: 90,
+  },
+
+  // ── §10 New profile ──
+  newProfile: { pearls: 30, boxes: ['small'] as BoxTier[] },
+
+  // ── §11 Defaults ──
+  familyOptions: {
+    approvalDefault: false,
+    dailyPasses: 1,
+    dayStartHour: 4,
+    quietHours: { enabled: false, from: '21:00', to: '07:00' },
+    showGradeToChild: true,
+    maxStudyQuestsPerDay: 3,
+  } as FamilyOptions,
+  couponWeeklyLimit: 2,
+  settings: {
+    sfxVolume: 0.8,
+    musicVolume: 0.5,
+    voice: true,
+    voiceRate: 0.95,
+    quality: 'auto',
+    reducedMotion: false,
+    haptics: true,
+    seenTips: {},
+  } as DeviceSettings,
+
+  // ── Implementation limits (not game balance; not in the design) ──
+  limits: {
+    maxProfiles: 4,
+    nameMax: 16,
+    taskTitleMax: 60,
+    letterTitleMax: 60,
+    letterBodyMax: 600,
+    savedOutfits: 6,
+    outfitNameMax: 20,
+    /** Read and claimed letters beyond this count are dropped, oldest first. */
+    mailboxMax: 150,
+    dayStartHourMax: 6,
+    maxStudyQuestsPerDayMax: 5,
+    voiceRate: [0.7, 1.2] as [number, number],
+    /** Longest play-time tick counted at once (a sleeping device must not count as play). */
+    playTickMaxSeconds: 120,
+    /** Most finds sold in one "vender todo" tap (sanity cap). */
+    sellManyMax: 200,
+    /**
+     * A built day may be this many days ahead of the device clock and still be trusted (time-zone
+     * travel, a lowered `dayStartHour`, a clock nudged back a little): the game stays on it.
+     */
+    futureDayToleranceDays: 1,
+    /**
+     * A built day further ahead than that is trusted only until the clock has stayed behind it this
+     * long; then it is treated as a clock error and the profile goes back to the clock's day (so a
+     * clock that jumped forward by mistake cannot freeze the game). Short glitches (a phone that
+     * boots with a wrong date and fixes it from the network) change nothing.
+     */
+    clockBackGraceMs: 30 * 60 * 1000,
+  },
+
+  // ── Persistence (ARCHITECTURE "Persistence") ──
+  persist: {
+    mainKey: 'shimu.save.v1',
+    backupKey: 'shimu.save.v1.backup',
+    backupAtKey: 'shimu.save.v1.backupAt',
+    corruptKey: 'shimu.save.v1.corrupt',
+    /** Minimum time between backup rotations. */
+    backupEveryMs: 5 * 60 * 1000,
+    /** Autosave waits this long after the last change (important events save at once). */
+    saveDebounceMs: 1500,
+    codePrefix: 'SHIMU1',
+  },
+} as const;
+
+export type Config = typeof CONFIG;

@@ -1,0 +1,124 @@
+/* ProgressBar and Ring */
+.k-prog {
+  --h: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.k-prog--sm { --h: 12px; }
+.k-prog--lg { --h: 28px; }
+.k-prog.has-marks {
+  padding-top: 4px;
+}
+.k-prog__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.k-prog__label {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+.k-prog__value {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  color: var(--tone-ink);
+}
+.k-prog__track {
+  position: relative;
+  height: var(--h);
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  box-shadow: var(--shadow-inset), 0 1px 0 #fff;
+}
+.k-prog.has-marks .k-prog__track {
+  margin-inline: 14px;
+}
+.k-prog__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  min-width: var(--h);
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--tone-hi), var(--tone-face) 55%, var(--tone-lip));
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.06);
+  transition: width var(--dur-5) var(--ease-spring);
+  overflow: hidden;
+}
+.k-prog__fill[style*='width: 0%'] {
+  min-width: 0;
+  opacity: 0;
+}
+.k-prog__shine {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  right: 6px;
+  height: max(3px, calc(var(--h) * 0.22));
+  border-radius: var(--r-pill);
+  background: rgb(255 255 255 / 0.55);
+}
+.k-prog--sm .k-prog__shine {
+  top: 2px;
+}
+.k-prog__mark {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--h) + 18px);
+  height: calc(var(--h) + 18px);
+  max-width: 44px;
+  max-height: 44px;
+  border-radius: 50%;
+  background: var(--c-cloud);
+  box-shadow: 0 0 0 3px var(--c-paper-lip), 0 3px 6px rgb(var(--shadow-rgb) / 0.2);
+  translate: -50% -50%;
+  filter: grayscale(0.85) opacity(0.75);
+  transition: filter var(--dur-3), transform var(--dur-3) var(--ease-bounce);
+}
+.k-prog__mark i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c-lilac);
+}
+.k-prog__mark.is-reached {
+  filter: none;
+  background: var(--c-lemon);
+  box-shadow: 0 0 0 3px var(--c-honey-lip), 0 3px 8px rgb(220 150 46 / 0.4);
+  transform: scale(1.06);
+}
+
+.k-ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.k-ring > svg {
+  position: absolute;
+  inset: 0;
+}
+.k-ring__track {
+  stroke: var(--surface-sunken);
+}
+.k-ring__fill {
+  stroke: var(--tone-solid);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--dur-5) var(--ease-spring);
+}
+.k-ring__center {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+  color: var(--ink);
+}

@@ -1,0 +1,121 @@
+/** Small shared helpers for the logic modules (profile lookup, inventory, summaries, counters). */
+import type { Ctx } from './ctx';
+import type { DayKey, DaySummary, ItemDef, ItemId, Profile, ProfileId, SaveFile } from './types';
+import { inSeason } from './util/time';
+
+/** `world.flags` key: when the device clock was first seen far behind the profile's built day (see quests.storedDayTrusted). */
+export const CLOCK_BEHIND_FLAG = 'clockBehindSince';
+
+/** `Profile.stats` key marking an outfit piece the profile has worn at least once ("estrena algo nuevo"). */
+export const wornKey = (item: ItemId): string => `worn:${item}`;
+
+/** Deep plain copy (works on immer drafts too). Use for anything put into events or reused elsewhere in the tree. */
+export function clone<T>(v: T): T {
+  return v === undefined ? v : JSON.parse(JSON.stringify(v)) as T;
+}
+
+export function getProfile(save: SaveFile, pid: ProfileId): Profile | undefined {
+  return Object.prototype.hasOwnProperty.call(save.profiles, pid) ? save.profiles[pid] : undefined;
+}
+
+export function emptySummary(): DaySummary {
+  return { lifeDone: 0, lifeTotal: 0, studyDone: 0, studyTotal: 0, islandDone: 0, stars: 0, pearls: 0, minutes: 0, complete: false };
+}
+
+/** The (live) summary of a day, created on demand. */
+export function summaryFor(p: Profile, day: DayKey): DaySummary {
+  let s = p.history[day];
+  if (!s) { s = emptySummary(); p.history[day] = s; }
+  return s;
+}
+
+/** Recompute today's quest counts in the history summary from the day's quest list. */
+export function syncDaySummary(p: Profile): void {
+  if (!p.day.day) return;
+  const s = summaryFor(p, p.day.day);
+  const own = p.day.quests.filter(q => q.day === p.day.day);
+  s.lifeTotal = own.filter(q => q.kind === 'life').length;
+  s.lifeDone = own.filter(q => q.kind === 'life' && q.status === 'done').length;
+  s.studyTotal = own.filter(q => q.kind === 'study').length;
+  s.studyDone = own.filter(q => q.kind === 'study' && q.status === 'done').length;
+  s.islandDone = own.filter(q => q.kind === 'island' && q.status === 'done').length;
+  s.complete = p.day.completeClaimed;
+}
+
+export function itemDef(ctx: Ctx, id: ItemId): ItemDef | undefined {
+  return Object.prototype.hasOwnProperty.call(ctx.data.items, id) ? ctx.data.items[id] : undefined;
+}
+
+/** Seasonal items are only obtainable in their window. */
+export function itemInSeason(def: ItemDef, day: DayKey): boolean {
+  return !def.season || inSeason(day, def.season);
+}
+
+export function owned(p: Profile, id: ItemId): number {
+  return p.inventory[id] ?? 0;
+}
+
+/**
+ * Add items to the inventory. Marks newly owned items "fresh", records stickers in the album,
+ * emits `item_new`. Returns true when the profile did not own the item before.
+ */
+export function addItem(ctx: Ctx, p: Profile, id: ItemId, qty = 1): boolean {
+  const n = Math.max(0, Math.floor(qty));
+  if (n <= 0) return false;
+  const had = owned(p, id);
+  p.inventory[id] = had + n;
+  const def = itemDef(ctx, id);
+  if (def?.kind === 'sticker' && !p.album.stickers.includes(id)) p.album.stickers.push(id);
+  if (had === 0) {
+    if (!p.fresh.includes(id)) p.fresh.push(id);
+    ctx.emit({ type: 'item_new', profile: p.id, item: id });
+    return true;
+  }
+  return false;
+}
+
+export function removeItem(p: Profile, id: ItemId, qty = 1): boolean {
+  const have = owned(p, id);
+  if (qty <= 0 || have < qty) return false;
+  if (have === qty) {
+    delete p.inventory[id];
+    p.fresh = p.fresh.filter(f => f !== id);
+  } else p.inventory[id] = have - qty;
+  return true;
+}
+
+export function spendPearls(p: Profile, amount: number): boolean {
+  const n = Math.floor(amount);
+  if (!(n >= 0) || p.wallet.pearls < n) return false;
+  p.wallet.pearls -= n;
+  return true;
+}
+
+/** Per-day counters kept in `world.flags` (`<key>@day` + `<key>@n`). */
+export function dailyCount(p: Profile, key: string, day: DayKey): number {
+  return p.world.flags[`${key}@day`] === day ? Number(p.world.flags[`${key}@n`]) || 0 : 0;
+}
+
+export function bumpDaily(p: Profile, key: string, day: DayKey, by = 1): number {
+  const n = dailyCount(p, key, day) + by;
+  p.world.flags[`${key}@day`] = day;
+  p.world.flags[`${key}@n`] = n;
+  return n;
+}
+
+export function bumpStat(p: Profile, key: string, by = 1): number {
+  const n = (p.stats[key] ?? 0) + by;
+  p.stats[key] = n;
+  return n;
+}
+
+export const clampInt = (v: unknown, min: number, max: number, fallback: number): number => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : fallback;
+  return Math.min(max, Math.max(min, n));
+};
+
+/** Trim, collapse spaces, cut to max length. */
+export function cleanText(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  return v.replace(/\s+/g, ' ').trim().slice(0, max);
+}

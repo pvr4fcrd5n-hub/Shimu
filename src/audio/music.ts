@@ -1,0 +1,786 @@
+// Music: hand-composed loops stored as compact note data, played by a look-ahead scheduler.
+//
+// Notation (all original melodies, written for Shimu):
+//   melody tokens  "c5:3"  note c5 lasting 3 eighths (default 2 = a quarter)
+//                  "bb4" "f#5"  flats/sharps;  "r:2" rest;  "_:4" extend previous note
+//                  suffix "~"  ornament (grace note) on alternate passes
+//                  suffix "?"  note left out on alternate passes (sparser variation)
+//   bars separated by "|"; chords per bar ("F | C/E | Gm7 C7"): two chords split the bar.
+//   form: section letters, e.g. "AABA".
+//
+// Every pass through the loop changes a little: ornaments vs. plain, sparser melody, the lead
+// moving to another instrument every third pass, a doubling part on some passes, percussion
+// resting for half a loop every fourth pass. The scheduler computes every event time from the
+// track start and an integer pass count, so it never drifts; after the timer was throttled it
+// jumps to "now" instead of playing the missed notes in a pile.
+
+import { getContext, getGraph, glideParam, isRunning, onEngineChange } from './engine';
+import { INSTRUMENTS, type InstrumentName, midiToFreq } from './instruments';
+
+export const MUSIC_TRACKS = [
+  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque',
+] as const;
+
+export type MusicTrack = (typeof MUSIC_TRACKS)[number];
+
+type When = 'always' | 'odd' | 'even' | 'third' | 'later';
+type CompStyle = 'arp8' | 'arp4' | 'strum' | 'waltz' | 'island' | 'halves' | 'lullaby';
+type BassStyle = 'whole' | 'rootFifth' | 'waltz' | 'island';
+
+interface Section { chords: string; melody: string }
+
+interface TrackDef {
+  key: string;
+  /** pitch class of the tonic (C = 0) and scale, for diatonic thirds and grace notes */
+  tonic: number;
+  minor?: boolean;
+  bpm: number;
+  meter: 3 | 4;
+  /** delay of off-beat eighths, in beats */
+  swing?: number;
+  level?: number;
+  form: string;
+  sections: Record<string, Section>;
+  lead: { inst: InstrumentName; gain: number; alt?: InstrumentName; octave?: number; thirds?: boolean; pan?: number; roll?: boolean };
+  double?: { inst: InstrumentName; gain: number; octave: number; when: When; pan?: number };
+  comp?: { style: CompStyle; inst: InstrumentName; gain: number; low: number; when?: When };
+  pad?: { gain: number; low?: number };
+  bass?: { style: BassStyle; gain: number };
+  perc?: { pattern: string[]; gain: number; from?: number };
+}
+
+// ───────────────────────────── the tracks ─────────────────────────────
+
+const TRACKS: Record<MusicTrack, TrackDef> = {
+  // Inviting, a little magical: music box over a soft ukulele arpeggio.
+  title: {
+    key: 'F major', tonic: 5, bpm: 92, meter: 4, form: 'AB',
+    sections: {
+      A: {
+        chords: 'F | C/E | Dm | Bb | F | Am | Gm7 | C7',
+        melody: 'c5:3 a4:1 c5:2 f5:2 | e5:3 d5:1 c5:4 | d5:2 f5:2 a5:3 g5:1? | f5:6~ r:2 | c5:3 a4:1 c5:2 a5:2 | g5:3 e5:1? c5:4 | bb4:2 d5:2 f5:2 e5:2 | g5:6~ r:2',
+      },
+      B: {
+        chords: 'Bb | C | Am | Dm | Gm7 | C | Am | Bb C7',
+        melody: 'd5:2 f5:2 bb5:3 a5:1 | g5:4~ e5:2 c5:2 | a5:2 g5:2 e5:3 c5:1? | d5:6~ r:2 | bb5:2 a5:2 g5:2 f5:2 | e5:3 f5:1 g5:4 | a5:3 g5:1? f5:2 c5:2 | d5:3 c5:1 bb4:2 g4:2',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.3, alt: 'glock' },
+    comp: { style: 'arp8', inst: 'softPluck', gain: 0.11, low: 57 },
+    pad: { gain: 0.045 },
+    bass: { style: 'rootFifth', gain: 0.26 },
+    perc: { pattern: ['..s...s.'], gain: 0.1, from: 8 },
+  },
+
+  // Sunny morning on the island: bouncy marimba, ukulele back-beat, shaker.
+  home_day: {
+    key: 'C major', tonic: 0, bpm: 100, meter: 4, form: 'AABA',
+    sections: {
+      A: {
+        chords: 'C | Am | F | G | C | Em | F G | C',
+        melody: 'g4:1 c5:1 e5:2 d5:1 c5:1 e5:2 | a5:3 g5:1 e5:4~ | f5:1 e5:1 d5:2 c5:2 a4:2? | b4:2 d5:2 g5:4~ | g4:1 c5:1 e5:2 d5:1 c5:1 g5:2 | g5:3 e5:1 b4:4 | a4:1 c5:1 f5:2 d5:1 b4:1 g5:2 | c5:4~ r:2 g4:2',
+      },
+      B: {
+        chords: 'F | G | Em | Am | Dm7 | G | Dm | G7',
+        melody: 'a5:3 g5:1 f5:2 e5:2 | d5:3 e5:1 g5:4~ | e5:2 b4:2 e5:2 g5:2 | a5:6~ r:2 | f5:3 e5:1 d5:2 c5:2? | b4:2 d5:2 g5:2 f5:2 | a5:3 g5:1 f5:2 d5:2 | g5:4 f5:2 d5:2',
+      },
+    },
+    lead: { inst: 'marimba', gain: 0.32, alt: 'musicBox' },
+    double: { inst: 'glock', gain: 0.07, octave: 12, when: 'third' },
+    comp: { style: 'strum', inst: 'softPluck', gain: 0.085, low: 57 },
+    pad: { gain: 0.03 },
+    bass: { style: 'rootFifth', gain: 0.27 },
+    perc: { pattern: ['k.s.w.s.', 'k.s.wss.'], gain: 0.12, from: 2 },
+  },
+
+  // Golden hour: slow flute, ukulele arpeggio, warm pad.
+  home_evening: {
+    key: 'Bb major', tonic: 10, bpm: 84, meter: 4, form: 'AB',
+    sections: {
+      A: {
+        chords: 'Bb | Gm | Eb | F | Bb | Dm | Eb Cm7 | F',
+        melody: 'd5:4~ f5:2 d5:2 | c5:6 bb4:2 | g4:2 bb4:2 eb5:3 d5:1 | c5:8 | d5:4~ f5:2 g5:2 | a5:4 f5:2? d5:2 | g5:3 f5:1 eb5:2 d5:2 | c5:6 r:2',
+      },
+      B: {
+        chords: 'Eb | F | Dm | Gm | Cm7 | F | Ebmaj7 | F',
+        melody: 'g5:3 f5:1 eb5:4~ | f5:3 eb5:1 c5:4 | d5:2 f5:2 a5:4~ | g5:6 r:2 | eb5:3 d5:1 c5:2 bb4:2? | c5:2 f5:2 a4:4 | bb4:3 c5:1 d5:2 eb5:2 | c5:6 r:2',
+      },
+    },
+    lead: { inst: 'flute', gain: 0.2, alt: 'musicBox' },
+    comp: { style: 'arp8', inst: 'softPluck', gain: 0.095, low: 55 },
+    pad: { gain: 0.04 },
+    bass: { style: 'whole', gain: 0.25 },
+    perc: { pattern: ['..s...s.'], gain: 0.07, from: 8 },
+  },
+
+  // Lullaby: music box, very sparse, no drums.
+  home_night: {
+    key: 'D major', tonic: 2, bpm: 72, meter: 3, form: 'AB', level: 0.95,
+    sections: {
+      A: {
+        chords: 'D | G/D | D | A | Bm | G | A | D',
+        melody: 'f#5:4 a5:2? | b5:2 a5:2? g5:2 | f#5:6~ | e5:6 | d5:4 f#5:2? | e5:2 d5:2? b4:2 | c#5:4 e5:2 | d5:6~',
+      },
+      B: {
+        chords: 'Bm | G | D | A | G | D | Em7 A | D',
+        melody: 'd5:2 f#5:2 b5:2 | a5:4~ g5:2? | f#5:4 d5:2 | e5:6 | d5:2 e5:2? g5:2 | f#5:4 a4:2 | b4:3 a4:1? c#5:2 | d5:6~',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.24, alt: 'glock' },
+    comp: { style: 'lullaby', inst: 'musicBox', gain: 0.07, low: 55 },
+    pad: { gain: 0.04 },
+    bass: { style: 'whole', gain: 0.2 },
+  },
+
+  // The shop: playful, a little swing, woodblock ticks and chromatic turns.
+  shop: {
+    key: 'G major', tonic: 7, bpm: 108, meter: 4, swing: 0.08, form: 'AB',
+    sections: {
+      A: {
+        chords: 'G | Em | Am7 | D7 | G | E7 | Am7 D7 | G',
+        melody: 'd5:1 e5:1 g5:2 r:1 b4:1 d5:2 | e5:3 d5:1 b4:2 g4:2 | a4:1 c5:1 e5:2 g5:2 e5:2? | f#5:3 e5:1 d5:2 c5:2 | b4:1 d5:1 g5:2 r:1 a5:1 b5:2 | g#5:3 f#5:1 e5:2 d5:2 | c5:2 e5:2 f#5:2 a5:2 | g5:4~ r:2 d5:1 d#5:1',
+      },
+      B: {
+        chords: 'C | Cm | G | E7 | Am7 | D7 | G Em | Am7 D7',
+        melody: 'e5:2 g5:2 c6:3 b5:1 | a5:3 g5:1 eb5:4~ | d5:2 g5:2 b5:2 a5:2? | g#5:6 r:2 | a5:1 g5:1 e5:2 c5:2 e5:2 | f#5:3 e5:1 d5:2 c5:2 | b4:2 d5:2 g5:2 b5:2 | a5:2 c6:2 f#5:2 r:2',
+      },
+    },
+    lead: { inst: 'marimba', gain: 0.3, alt: 'musicBox' },
+    double: { inst: 'glock', gain: 0.06, octave: 0, when: 'odd' },
+    comp: { style: 'strum', inst: 'softPluck', gain: 0.08, low: 57 },
+    pad: { gain: 0.025 },
+    bass: { style: 'rootFifth', gain: 0.26 },
+    perc: { pattern: ['k.w.k.ws', 'k.w.k.w.'], gain: 0.11 },
+  },
+
+  // Study time: pads and a slow music-box line, nothing busy.
+  lesson: {
+    key: 'F major', tonic: 5, bpm: 76, meter: 4, form: 'AB', level: 0.9,
+    sections: {
+      A: {
+        chords: 'Fmaj7 | Am7 | Bbmaj7 | Csus4 C | Dm7 | Am7 | Bbmaj7 | Csus4 C',
+        melody: 'r:4 a5:4 | g5:4 e5:4? | r:4 d5:4 | c5:8 | r:4 f5:4 | e5:4 c5:4? | r:4 a4:4 | g4:8',
+      },
+      B: {
+        chords: 'Bbmaj7 | C | Am7 | Dm7 | Gm7 | C | Fmaj7 | Csus4 C',
+        melody: 'r:4 d5:4 | e5:4? g5:4 | r:4 e5:4 | f5:4? a5:4 | r:4 bb5:4 | g5:8 | r:4 a5:4 | g5:4 c5:4?',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.2, alt: 'glock' },
+    comp: { style: 'halves', inst: 'softPluck', gain: 0.075, low: 53 },
+    pad: { gain: 0.045 },
+    bass: { style: 'whole', gain: 0.22 },
+  },
+
+  // Fiesta: marimba in parallel thirds, waltz-time guitar plucks, shaker and woodblock.
+  festive: {
+    key: 'D major', tonic: 2, bpm: 108, meter: 3, form: 'AABB',
+    sections: {
+      A: {
+        chords: 'D | G | A7 | D | D | G | A7 | D',
+        melody: 'f#5:1 g5:1 a5:2 f#5:2 | g5:1 a5:1 b5:2 g5:2 | a5:2 g5:1 f#5:1 e5:2 | f#5:4~ d5:2 | f#5:1 g5:1 a5:2 d6:2 | b5:3 a5:1 g5:2 | e5:2 c#5:1 e5:1 g5:2 | f#5:4~ r:2',
+      },
+      B: {
+        chords: 'G | D | A7 | D | Bm | Em | A7 | D',
+        melody: 'd6:2 b5:2 g5:2 | a5:2 f#5:2 d5:2 | e5:1 f#5:1 g5:2 e5:2 | f#5:2 a5:4~ | b5:2 a5:1 g5:1 f#5:2 | g5:2 f#5:1 e5:1 d5:2 | c#5:2 e5:2 a5:2 | d5:4~ r:2',
+      },
+    },
+    lead: { inst: 'marimba', gain: 0.26, thirds: true, roll: true },
+    double: { inst: 'glock', gain: 0.06, octave: 0, when: 'odd' },
+    comp: { style: 'waltz', inst: 'softPluck', gain: 0.085, low: 57 },
+    pad: { gain: 0.02 },
+    bass: { style: 'waltz', gain: 0.27 },
+    perc: { pattern: ['k.s.s.', 'k.s.ws'], gain: 0.12 },
+  },
+
+  // Floating over the sea: a lilting waltz, flute and glock.
+  balloon_ride: {
+    key: 'Eb major', tonic: 3, bpm: 96, meter: 3, form: 'AB',
+    sections: {
+      A: {
+        chords: 'Eb | Ab | Eb | Bb | Cm | Ab | Bb | Eb',
+        melody: 'g5:4 bb5:2 | c6:4~ ab5:2 | g5:2 f5:2 eb5:2 | f5:6 | g5:4 eb5:2? | ab5:2 g5:2 f5:2 | d5:2 f5:2 bb5:2 | g5:6~',
+      },
+      B: {
+        chords: 'Ab | Bb | Gm | Cm | Fm7 | Bb | Ab Bb | Eb',
+        melody: 'c6:3 bb5:1 ab5:2 | bb5:4~ f5:2 | g5:2 bb5:2 d6:2 | c6:6 | ab5:3 g5:1 f5:2? | d5:2 f5:2 ab5:2 | c6:3 bb5:3 | eb5:6~',
+      },
+    },
+    lead: { inst: 'flute', gain: 0.2, octave: -12, alt: 'musicBox' },
+    double: { inst: 'glock', gain: 0.07, octave: 0, when: 'odd' },
+    comp: { style: 'waltz', inst: 'softPluck', gain: 0.08, low: 55 },
+    pad: { gain: 0.04 },
+    bass: { style: 'waltz', gain: 0.24 },
+    perc: { pattern: ['...s.s'], gain: 0.08, from: 8 },
+  },
+
+  // Cayo Coral: beachy ukulele off-beats, marimba, light shaker.
+  coral: {
+    key: 'D major', tonic: 2, bpm: 104, meter: 4, swing: 0.06, form: 'AB',
+    sections: {
+      A: {
+        chords: 'D | Bm | G | A | D | Bm | Em7 | A7',
+        melody: 'r:1 a4:1 d5:1 f#5:2 e5:1 d5:2 | f#5:3 e5:1 d5:2 b4:2 | r:1 b4:1 d5:1 g5:2 f#5:1 e5:2 | e5:6~ r:2 | r:1 a4:1 d5:1 f#5:2 a5:1 b5:2 | a5:3 f#5:1 d5:4~ | e5:2 g5:2 b5:2 a5:2? | a5:3 g5:1 e5:2 c#5:2',
+      },
+      B: {
+        chords: 'G | A | F#m | Bm | G | A | Bm | Em7 A7',
+        melody: 'b5:3 a5:1 g5:2 d5:2 | c#5:3 e5:1 a5:4~ | a5:2 f#5:2 c#5:2 e5:2? | d5:6~ r:2 | r:1 d5:1 g5:1 b5:2 a5:1 g5:2 | a5:3 g5:1 e5:2 c#5:2 | d5:2 f#5:2 b5:3 a5:1 | g5:2 e5:2 c#5:2 r:2',
+      },
+    },
+    lead: { inst: 'marimba', gain: 0.3, alt: 'glock' },
+    comp: { style: 'island', inst: 'softPluck', gain: 0.075, low: 57 },
+    pad: { gain: 0.025 },
+    bass: { style: 'island', gain: 0.26 },
+    perc: { pattern: ['k.sS.ss.', '..sS.ss.'], gain: 0.1, from: 2 },
+  },
+
+  // Bosque: woodland, minor-ish and gentle, flute and pluck, a woodblock now and then.
+  bosque: {
+    key: 'E minor', tonic: 4, minor: true, bpm: 80, meter: 4, form: 'AB',
+    sections: {
+      A: {
+        chords: 'Em | D | Cmaj7 | D | Em | Am7 | C | D',
+        melody: 'b4:2 e5:2 g5:3 f#5:1 | f#5:4~ d5:2 a4:2 | g5:2 e5:2 b4:2 c5:2? | d5:6~ r:2 | b4:2 e5:2 g5:2 a5:2 | b5:3 a5:1 g5:2 e5:2? | g5:3 f#5:1 e5:2 c5:2 | d5:6 r:2',
+      },
+      B: {
+        chords: 'G | D | Em | C | G | D | Am7 | B7',
+        melody: 'd5:2 g5:2 b5:3 a5:1 | a5:4~ f#5:2 d5:2 | e5:3 f#5:1 g5:4 | e5:6~ r:2 | d5:2 g5:2 a5:2 b5:2? | a5:3 g5:1 f#5:4 | e5:2 c5:2 a4:2 c5:2 | d#5:4 f#5:2 b4:2',
+      },
+    },
+    lead: { inst: 'flute', gain: 0.2, alt: 'marimba' },
+    comp: { style: 'arp8', inst: 'softPluck', gain: 0.09, low: 52 },
+    pad: { gain: 0.04 },
+    bass: { style: 'whole', gain: 0.24 },
+    perc: { pattern: ['k...w...', '....w.w.'], gain: 0.1, from: 4 },
+  },
+};
+
+// ───────────────────────────── parsing ─────────────────────────────
+
+const PC: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+
+function pitchClass(letter: string, acc: string | undefined): number {
+  return (PC[letter.toLowerCase()] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
+}
+
+const QUALITIES: Record<string, number[]> = {
+  '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
+  sus2: [0, 2, 7], sus4: [0, 5, 7], add9: [0, 4, 7, 14], '6': [0, 4, 7, 9], dim: [0, 3, 6],
+};
+
+interface Chord { root: number; bass: number; intervals: number[] }
+
+function parseChord(sym: string): Chord | null {
+  const m = /^([A-G])(#|b)?(maj7|m7|sus2|sus4|add9|dim|m|7|6)?(?:\/([A-G])(#|b)?)?$/.exec(sym);
+  if (!m) return null;
+  const root = pitchClass(m[1], m[2]);
+  const bass = m[4] ? pitchClass(m[4], m[5]) : root;
+  return { root, bass, intervals: QUALITIES[m[3] ?? ''] };
+}
+
+interface MelNote { beat: number; len: number; midi: number; orn: boolean; opt: boolean }
+interface ChordSpan { beat: number; len: number; chord: Chord }
+interface ParsedSection { bars: number; notes: MelNote[]; chords: ChordSpan[] }
+interface Parsed { sections: Record<string, ParsedSection>; bars: number; loopBeats: number; problems: string[] }
+
+const parsedCache = new Map<MusicTrack, Parsed>();
+
+function parseTrack(name: MusicTrack): Parsed {
+  const hit = parsedCache.get(name);
+  if (hit) return hit;
+  const def = TRACKS[name];
+  const problems: string[] = [];
+  const sections: Record<string, ParsedSection> = {};
+  for (const [key, sec] of Object.entries(def.sections)) {
+    const melBars = sec.melody.split('|').map((s) => s.trim());
+    const chordBars = sec.chords.split('|').map((s) => s.trim());
+    if (melBars.length !== chordBars.length) problems.push(`${name}.${key}: ${melBars.length} melody bars vs ${chordBars.length} chord bars`);
+    const notes: MelNote[] = [];
+    const chords: ChordSpan[] = [];
+    chordBars.forEach((bar, bi) => {
+      const syms = bar.split(/\s+/).filter(Boolean);
+      const len = def.meter / Math.max(1, syms.length);
+      syms.forEach((s, i) => {
+        const c = parseChord(s);
+        if (!c) problems.push(`${name}.${key} bar ${bi + 1}: bad chord "${s}"`);
+        else chords.push({ beat: bi * def.meter + i * len, len, chord: c });
+      });
+    });
+    melBars.forEach((bar, bi) => {
+      let pos = 0; // eighths
+      for (const tok of bar.split(/\s+/).filter(Boolean)) {
+        const m = /^(r|_|([a-g])(#|b)?(\d))(?::(\d+(?:\.\d+)?))?([~?]*)$/.exec(tok);
+        if (!m) { problems.push(`${name}.${key} bar ${bi + 1}: bad token "${tok}"`); continue; }
+        const len = m[5] ? parseFloat(m[5]) : 2;
+        const beat = bi * def.meter + pos / 2;
+        if (m[1] === '_') {
+          const prev = notes[notes.length - 1];
+          if (prev) prev.len += len / 2;
+        } else if (m[1] !== 'r') {
+          const midi = 12 * (parseInt(m[4], 10) + 1) + pitchClass(m[2], m[3]);
+          notes.push({ beat, len: len / 2, midi, orn: m[6].includes('~'), opt: m[6].includes('?') });
+        }
+        pos += len;
+      }
+      if (pos !== def.meter * 2) problems.push(`${name}.${key} bar ${bi + 1}: ${pos} eighths, expected ${def.meter * 2}`);
+    });
+    sections[key] = { bars: chordBars.length, notes, chords };
+  }
+  let bars = 0;
+  for (const ch of def.form) {
+    const s = sections[ch];
+    if (!s) problems.push(`${name}: form uses missing section ${ch}`);
+    else bars += s.bars;
+  }
+  const parsed = { sections, bars, loopBeats: bars * def.meter, problems };
+  parsedCache.set(name, parsed);
+  return parsed;
+}
+
+// ───────────────────────────── arranging one pass ─────────────────────────────
+
+interface MusicEvent { beat: number; inst: InstrumentName; midi: number; dur: number; gain: number; pan: number }
+
+function rngFor(seed: number): () => number {
+  let s = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+function when(w: When | undefined, pass: number): boolean {
+  switch (w ?? 'always') {
+    case 'odd': return pass % 2 === 1;
+    case 'even': return pass % 2 === 0;
+    case 'third': return pass % 3 === 1;
+    case 'later': return pass >= 1;
+    default: return true;
+  }
+}
+
+/** Close voicing of the chord's pitch classes inside [low, low + 12). */
+function voicing(c: Chord, low: number): number[] {
+  const out = c.intervals.map((iv) => {
+    const pc = (c.root + iv) % 12;
+    return low + ((pc - low) % 12 + 12) % 12;
+  });
+  return Array.from(new Set(out)).sort((a, b) => a - b);
+}
+
+function bassNote(pc: number): number {
+  return 40 + ((pc - 40) % 12 + 12) % 12; // E2..D#3
+}
+
+function scaleOf(def: TrackDef): number[] {
+  const steps = def.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  return steps.map((s) => (s + def.tonic) % 12);
+}
+
+/** Move `midi` by `steps` scale degrees (null when the note is outside the scale). */
+function diatonic(scale: number[], midi: number, steps: number): number | null {
+  const idx = scale.indexOf(midi % 12);
+  if (idx < 0) return null;
+  const target = idx + steps;
+  const oct = Math.floor(target / 7);
+  const deg = ((target % 7) + 7) % 7;
+  const base = midi - (midi % 12) + oct * 12;
+  let m = base + scale[deg];
+  // scale pcs are not sorted when the tonic is not C: fix the octave.
+  if (steps < 0 && m >= midi) m -= 12;
+  if (steps > 0 && m <= midi) m += 12;
+  return m;
+}
+
+const PERC_BASE: Record<string, [InstrumentName, number, number]> = {
+  k: ['softKick', 0, 1],
+  s: ['shaker', 0, 0.55],
+  S: ['shaker', 0, 0.9],
+  w: ['woodblock', 880, 0.45],
+  W: ['woodblock', 1175, 0.4],
+};
+
+function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
+  const def = TRACKS[name];
+  const parsed = parseTrack(name);
+  const scale = scaleOf(def);
+  const rnd = rngFor(pass * 7919 + name.length * 131 + name.charCodeAt(0));
+  const ev: MusicEvent[] = [];
+  const add = (beat: number, inst: InstrumentName, midi: number, dur: number, gain: number, pan = 0): void => {
+    if (gain > 0) ev.push({ beat, inst, midi, dur, gain, pan });
+  };
+  const odd = pass % 2 === 1;
+  const leadInst = def.lead.alt && pass % 3 === 2 ? def.lead.alt : def.lead.inst;
+  const leadGain = def.lead.gain * (leadInst === def.lead.inst ? 1 : 0.85);
+  const leadOct = leadInst === def.lead.inst ? def.lead.octave ?? 0 : 0;
+  const half = parsed.loopBeats / 2;
+  const percRest = pass % 4 === 3;
+  const seen: Record<string, number> = {};
+  let offset = 0;
+  let barNo = 0;
+
+  for (const key of def.form) {
+    const sec = parsed.sections[key];
+    if (!sec) continue;
+    const occurrence = (seen[key] = (seen[key] ?? -1) + 1);
+    const ornaments = occurrence % 2 === 1 ? !odd : odd;
+
+    // melody
+    for (const n of sec.notes) {
+      if (n.opt && odd) continue;
+      const beat = offset + n.beat + (rnd() - 0.5) * 0.012;
+      const g = leadGain * (0.92 + rnd() * 0.14);
+      const dur = n.len * 0.92;
+      add(beat, leadInst, n.midi + leadOct, dur, g, def.lead.pan ?? 0);
+      const third = def.lead.thirds ? diatonic(scale, n.midi, -2) : null;
+      if (third !== null) add(beat + 0.008, leadInst, third + leadOct, dur, g * 0.7, 0.15);
+      if (def.lead.roll && n.len >= 1.5) {
+        // Marimba roll: soft repeats keep long notes alive (a marimba bar decays fast).
+        for (let r = 1 / 3; r < n.len - 0.2; r += 1 / 3) {
+          const rg = g * (0.42 - 0.1 * Math.min(1, r / n.len));
+          add(beat + r, leadInst, n.midi + leadOct, 0.3, rg, -0.1);
+          if (third !== null) add(beat + r + 0.02, leadInst, third + leadOct, 0.3, rg * 0.7, 0.15);
+        }
+      }
+      if (n.orn && ornaments) {
+        const grace = diatonic(scale, n.midi, 1);
+        if (grace !== null) add(beat - 0.14, leadInst, grace + leadOct, 0.12, g * 0.5, def.lead.pan ?? 0);
+      }
+      if (def.double && when(def.double.when, pass)) {
+        add(beat, def.double.inst, n.midi + def.double.octave, dur, def.double.gain, def.double.pan ?? 0.3);
+      }
+    }
+
+    // pad: merge repeated chords
+    if (def.pad) {
+      const spans: ChordSpan[] = [];
+      for (const c of sec.chords) {
+        const last = spans[spans.length - 1];
+        if (last && last.chord.root === c.chord.root && last.chord.intervals.join() === c.chord.intervals.join() && last.chord.bass === c.chord.bass) {
+          last.len += c.len;
+        } else {
+          spans.push({ ...c });
+        }
+      }
+      for (const s of spans) {
+        voicing(s.chord, def.pad.low ?? 55).forEach((m, i, all) => {
+          add(offset + s.beat, 'pad', m, s.len, def.pad!.gain, (i / Math.max(1, all.length - 1) - 0.5) * 0.6);
+        });
+      }
+    }
+
+    // bass and comping per chord span
+    for (const s of sec.chords) {
+      const bar = Math.floor(s.beat / def.meter);
+      const inBar = s.beat - bar * def.meter;
+      const fullBar = s.len >= def.meter - 1e-6;
+      const root = bassNote(s.chord.bass);
+      const fifth = bassNote((s.chord.root + 7) % 12);
+      const b0 = offset + s.beat;
+      if (def.bass) {
+        const g = def.bass.gain;
+        switch (def.bass.style) {
+          case 'whole':
+            add(b0, 'softBass', root, s.len * 0.95, g);
+            break;
+          case 'rootFifth':
+            if (s.len >= 4) { add(b0, 'softBass', root, 1.8, g); add(b0 + 2, 'softBass', fifth, 1.8, g * 0.85); }
+            else add(b0, 'softBass', root, s.len * 0.9, g);
+            break;
+          case 'waltz':
+            add(b0, 'softBass', fullBar && (barNo + bar) % 2 === 1 ? fifth : root, Math.min(1.4, s.len * 0.9), g);
+            break;
+          case 'island':
+            if (fullBar) {
+              add(b0, 'softBass', root, 1.2, g);
+              add(b0 + 1.5, 'softBass', root, 0.4, g * 0.7);
+              add(b0 + 2, 'softBass', fifth, 1, g * 0.85);
+              add(b0 + 3.5, 'softBass', root, 0.4, g * 0.6);
+            } else {
+              add(b0, 'softBass', root, 1.2, g);
+              if (s.len >= 2) add(b0 + 1.5, 'softBass', root, 0.4, g * 0.7);
+            }
+            break;
+        }
+      }
+      if (def.comp && when(def.comp.when, pass)) {
+        const v = voicing(s.chord, def.comp.low);
+        const ext = [...v, v[0] + 12];
+        const g = def.comp.gain;
+        const inst = def.comp.inst;
+        const strumAt = (beat: number, amp: number): void => {
+          if (beat < inBar - 1e-6 || beat >= inBar + s.len - 1e-6) return;
+          v.forEach((m, i) => add(offset + bar * def.meter + beat + i * 0.035, inst, m, 0.45, g * amp * (i === 0 ? 1 : 0.8), -0.2 + i * 0.15));
+        };
+        switch (def.comp.style) {
+          case 'arp8': {
+            const pat = ext.length >= 4 ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 1];
+            for (let i = 0; i * 0.5 < s.len - 1e-6; i++) {
+              const m = ext[pat[i % pat.length]];
+              add(b0 + i * 0.5, inst, m, 0.5, g * (i % 2 ? 0.7 : 1), (i % 3 - 1) * 0.3);
+            }
+            break;
+          }
+          case 'arp4':
+            for (let i = 0; i < s.len - 1e-6; i++) add(b0 + i, inst, ext[[0, 1, 2, 1][i % 4]], 1, g);
+            break;
+          case 'strum':
+            for (const [b, a] of [[1, 0.8], [2.5, 0.55], [3, 0.9]] as Array<[number, number]>) strumAt(b, a);
+            break;
+          case 'waltz':
+            strumAt(1, 0.85); strumAt(2, 0.7);
+            break;
+          case 'island':
+            for (const [b, a] of [[0.5, 0.7], [1.5, 0.9], [2.5, 0.7], [3.5, 0.9]] as Array<[number, number]>) strumAt(b, a);
+            break;
+          case 'halves':
+            add(b0, inst, v[0], 1.8, g, -0.25);
+            if (s.len >= 2) add(b0 + 2, inst, v[Math.min(2, v.length - 1)], 1.8, g * 0.8, 0.25);
+            break;
+          case 'lullaby':
+            if (s.len >= 2) {
+              add(b0 + 1, inst, v[1] ?? v[0], 0.9, g, -0.3);
+              add(b0 + 2, inst, v[2] ?? v[0], 0.9, g * 0.85, 0.3);
+            } else {
+              add(b0 + 0.5, inst, v[1] ?? v[0], 0.9, g * 0.9, 0);
+            }
+            break;
+        }
+      }
+    }
+
+    // percussion
+    if (def.perc) {
+      for (let bar = 0; bar < sec.bars; bar++) {
+        const abs = barNo + bar;
+        if (abs < (pass === 0 ? def.perc.from ?? 0 : 0)) continue;
+        const barBeat = offset + bar * def.meter;
+        if (percRest && barBeat < half) continue;
+        const pat = def.perc.pattern[abs % def.perc.pattern.length];
+        for (let i = 0; i < pat.length; i++) {
+          const spec = PERC_BASE[pat[i]];
+          if (!spec) continue;
+          const [inst, midi, amp] = spec;
+          add(barBeat + i * 0.5, inst, midi, 0.1, def.perc.gain * amp * (0.9 + rnd() * 0.2), inst === 'shaker' ? 0.25 : 0);
+        }
+      }
+    }
+
+    offset += sec.bars * def.meter;
+    barNo += sec.bars;
+  }
+  ev.sort((a, b) => a.beat - b.beat);
+  return ev;
+}
+
+// ───────────────────────────── scheduler ─────────────────────────────
+
+function playEvent(ctx: BaseAudioContext, dest: AudioNode, e: MusicEvent, time: number, spb: number, level: number): void {
+  const inst = INSTRUMENTS[e.inst];
+  // Percussion uses `midi` as a raw frequency hint (0 = default).
+  const isPerc = e.inst === 'shaker' || e.inst === 'woodblock' || e.inst === 'softKick';
+  inst(ctx, dest, { freq: isPerc ? e.midi : midiToFreq(e.midi), time, dur: e.dur * spb, gain: e.gain * level, pan: e.pan });
+}
+
+class Player {
+  private pass = 0;
+  private idx = 0;
+  private events: MusicEvent[];
+  private lastTime: number;
+  readonly spb: number;
+  readonly loopBeats: number;
+  stopAt = Infinity;
+
+  constructor(readonly ctx: BaseAudioContext, readonly dest: AudioNode, readonly name: MusicTrack, readonly start: number) {
+    const def = TRACKS[name];
+    this.spb = 60 / def.bpm;
+    this.loopBeats = parseTrack(name).loopBeats;
+    this.events = buildPass(name, 0);
+    this.lastTime = start;
+  }
+
+  private timeOf(beat: number): number {
+    const def = TRACKS[this.name];
+    const frac = beat - Math.floor(beat);
+    const swing = def.swing && Math.abs(frac - 0.5) < 0.02 ? def.swing : 0;
+    return this.start + (this.pass * this.loopBeats + beat + swing) * this.spb;
+  }
+
+  /** Schedule every event in [from, to). Late events are dropped, never piled up. */
+  schedule(from: number, to: number): void {
+    if (this.loopBeats <= 0) return;
+    const level = TRACKS[this.name].level ?? 1;
+    const next = this.idx < this.events.length ? this.timeOf(this.events[this.idx].beat) : this.lastTime;
+    if (next < from - 0.5 && from > this.start) {
+      // The timer slept (throttled tab): jump to where the music should be now.
+      const elapsed = (from - this.start) / this.spb;
+      const pass = Math.floor(elapsed / this.loopBeats);
+      if (pass !== this.pass) { this.pass = pass; this.events = buildPass(this.name, pass); }
+      const within = elapsed - pass * this.loopBeats;
+      this.idx = this.events.findIndex((e) => e.beat >= within);
+      if (this.idx < 0) this.idx = this.events.length;
+      this.lastTime = from;
+    }
+    for (let guard = 0; guard < 4096; guard++) {
+      if (this.idx >= this.events.length) {
+        this.pass++;
+        this.events = buildPass(this.name, this.pass);
+        this.idx = 0;
+        if (this.events.length === 0) return;
+      }
+      const e = this.events[this.idx];
+      const t = this.timeOf(e.beat);
+      if (t >= to || t >= this.stopAt) return;
+      if (t >= from - 0.03) playEvent(this.ctx, this.dest, e, Math.max(t, from), this.spb, level);
+      this.lastTime = t;
+      this.idx++;
+    }
+  }
+}
+
+/** Test helper: the arranged events of one pass (beats from the loop start). */
+export function passEvents(track: MusicTrack, pass: number): ReadonlyArray<Readonly<MusicEvent>> {
+  return buildPass(track, pass);
+}
+
+/** Offline / test helper: schedule `seconds` of a track on any context. */
+export function renderTrackInto(ctx: BaseAudioContext, dest: AudioNode, track: MusicTrack, start: number, seconds: number): void {
+  new Player(ctx, dest, track, start).schedule(start, start + seconds);
+}
+
+export function trackInfo(track: MusicTrack): { key: string; bpm: number; meter: string; bars: number; loopSeconds: number; form: string; problems: string[] } {
+  const def = TRACKS[track];
+  const p = parseTrack(track);
+  return { key: def.key, bpm: def.bpm, meter: `${def.meter}/4`, bars: p.bars, loopSeconds: p.loopBeats * 60 / def.bpm, form: def.form, problems: p.problems };
+}
+
+// ───────────────────────────── live manager ─────────────────────────────
+
+const LOOKAHEAD = 0.4;
+const TICK_MS = 50;
+const TAIL = 4;
+
+interface Playing { name: MusicTrack; player: Player; gain: GainNode }
+
+let desired: MusicTrack | null = null;
+let desiredFade = 1.2;
+let current: Playing | null = null;
+const fading: Playing[] = [];
+let timer: ReturnType<typeof setInterval> | null = null;
+let hooked = false;
+
+function hook(): void {
+  if (hooked) return;
+  hooked = true;
+  onEngineChange(() => {
+    if (isRunning()) { apply(); ensureTimer(); }
+    else stopTimer();
+  });
+}
+
+function fadeParam(param: AudioParam, value: number, now: number, secs: number): void {
+  const p = param as AudioParam & { cancelAndHoldAtTime?: (t: number) => AudioParam };
+  if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(now);
+  else { const v = param.value; param.cancelScheduledValues(now); param.setValueAtTime(v, now); }
+  param.linearRampToValueAtTime(value, now + Math.max(0.03, secs));
+}
+
+function apply(): void {
+  const g = getGraph();
+  const ctx = getContext();
+  if (!g || !ctx || !isRunning()) return;
+  if (current?.name === desired) return;
+  const now = ctx.currentTime;
+  if (current) {
+    fadeParam(current.gain.gain, 0, now, desiredFade);
+    current.player.stopAt = now + desiredFade;
+    fading.push(current);
+    current = null;
+  }
+  if (desired) {
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(g.music);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + Math.max(0.03, desiredFade));
+    current = { name: desired, player: new Player(ctx, gain, desired, now + 0.08), gain };
+  }
+  ensureTimer();
+  tick();
+}
+
+function tick(): void {
+  const ctx = getContext();
+  if (!ctx || !isRunning()) return;
+  const now = ctx.currentTime;
+  try {
+    current?.player.schedule(now, now + LOOKAHEAD);
+    for (let i = fading.length - 1; i >= 0; i--) {
+      const f = fading[i];
+      if (now > f.player.stopAt + TAIL) {
+        f.gain.disconnect();
+        fading.splice(i, 1);
+      } else {
+        f.player.schedule(now, now + LOOKAHEAD);
+      }
+    }
+  } catch { /* never let a bad note kill the timer */ }
+  if (!current && fading.length === 0) stopTimer();
+}
+
+function ensureTimer(): void {
+  if (timer !== null || (!current && fading.length === 0)) return;
+  timer = setInterval(tick, TICK_MS);
+}
+
+function stopTimer(): void {
+  if (timer !== null) { clearInterval(timer); timer = null; }
+}
+
+/** Cross-fade to `track` (or to silence). Safe before unlock: it starts once audio runs. */
+export function setMusic(track: MusicTrack | null, opts?: { fadeMs?: number }): void {
+  hook();
+  desired = track;
+  desiredFade = Math.max(0, opts?.fadeMs ?? 1200) / 1000;
+  apply();
+}
+
+export function currentMusic(): MusicTrack | null {
+  return desired;
+}
+
+// ───────────────────────────── ducking ─────────────────────────────
+
+const holds = new Map<string, number>();
+let duckSeq = 0;
+
+function applyDuck(): void {
+  const g = getGraph();
+  const ctx = getContext();
+  if (!g || !ctx) return;
+  let amount = 0;
+  for (const a of holds.values()) amount = Math.max(amount, a);
+  const level = 1 - Math.min(0.9, Math.max(0, amount));
+  const goingDown = level < g.duck.gain.value;
+  glideParam(g.duck.gain, level, ctx.currentTime, goingDown ? 0.04 : 0.25);
+}
+
+/** Lower the music by `amount` (0..1) for `ms`, then bring it back gently. */
+export function duck(amount: number, ms: number): void {
+  const key = `d${++duckSeq}`;
+  holds.set(key, amount);
+  applyDuck();
+  setTimeout(() => { holds.delete(key); applyDuck(); }, Math.max(0, ms));
+}
+
+/** Hold the music down until `duckRelease(key)` (used while speaking). */
+export function duckHold(key: string, amount: number): void {
+  holds.set(key, amount);
+  applyDuck();
+}
+
+export function duckRelease(key: string): void {
+  if (holds.delete(key)) applyDuck();
+}

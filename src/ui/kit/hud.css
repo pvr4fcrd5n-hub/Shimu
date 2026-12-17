@@ -1,0 +1,92 @@
+/* HUD frame over the world. Pointer events pass through the empty space. */
+.k-hudlayer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--sp-3);
+  padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l);
+  pointer-events: none;
+}
+.k-hudlayer__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.k-hudlayer__tl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  min-width: 0;
+}
+.k-hudlayer__tr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.k-hudlayer__tl > *,
+.k-hudlayer__tr > *,
+.k-hudlayer__action > *,
+.k-hudlayer__card > *,
+.k-hudlayer__dock > * {
+  pointer-events: auto;
+}
+.k-hudlayer__mid {
+  position: relative;
+  min-height: 0;
+}
+.k-hudlayer__mid > * {
+  pointer-events: auto;
+}
+.k-hudlayer__bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+.k-hudlayer__action {
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 4px;
+}
+.k-hudlayer__card,
+.k-hudlayer__dock {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+@media (max-width: 400px) {
+  .k-hudlayer__tr .k-ibtn {
+    --d: 52px;
+  }
+  .k-hudlayer__tl {
+    gap: 8px 10px;
+  }
+  .k-hudlayer__tl .k-chip {
+    min-width: 0;
+    padding-right: 12px;
+  }
+}
+@media (min-width: 700px) {
+  .k-hudlayer {
+    gap: var(--sp-4);
+  }
+  .k-hudlayer__bottom {
+    grid-template-columns: 1fr minmax(0, 620px) 1fr;
+    grid-template-areas:
+      '. card .'
+      '. dock action';
+    align-items: end;
+    column-gap: var(--sp-5);
+  }
+  .k-hudlayer__card { grid-area: card; }
+  .k-hudlayer__dock { grid-area: dock; }
+  .k-hudlayer__action {
+    grid-area: action;
+    justify-content: flex-start;
+    padding: 0 0 4px;
+  }
+}

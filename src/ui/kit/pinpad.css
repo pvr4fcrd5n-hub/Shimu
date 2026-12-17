@@ -1,0 +1,124 @@
+/* PinPad */
+.k-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+  outline: none;
+}
+.k-pin__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.k-pin__medal {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 68px;
+  border-radius: 50%;
+  background: radial-gradient(100% 90% at 35% 25%, #fff, var(--c-honey-soft) 70%);
+  box-shadow: 0 4px 0 var(--c-honey-lip);
+  transition: transform var(--dur-4) var(--ease-spring);
+}
+.k-pin.is-ok .k-pin__medal {
+  background: radial-gradient(100% 90% at 35% 25%, #fff, var(--c-leaf-soft) 70%);
+  box-shadow: 0 4px 0 var(--c-moss);
+  transform: scale(1.08) rotate(-6deg);
+}
+.k-pin__title {
+  font-size: var(--fs-xl);
+}
+.k-pin__hint {
+  min-height: 1.5em;
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+.k-pin__hint.is-error {
+  color: var(--danger-ink);
+  font-weight: var(--fw-bold);
+}
+.k-pin__dots {
+  display: flex;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+}
+.k-pin.is-error .k-pin__dots {
+  animation: k-shake 420ms var(--ease-out);
+}
+.k-pin__dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c-paper-lo);
+  box-shadow: var(--shadow-inset), inset 0 0 0 2px var(--c-paper-lip);
+  transition: transform var(--dur-3) var(--ease-bounce), background var(--dur-2);
+}
+.k-pin__dot.is-filled {
+  background: radial-gradient(circle at 35% 30%, #fff 0 15%, var(--c-violet) 55%);
+  box-shadow: 0 2px 0 var(--c-violet-ink);
+  transform: scale(1.12);
+}
+.k-pin.is-error .k-pin__dot.is-filled {
+  background: radial-gradient(circle at 35% 30%, #fff 0 15%, var(--c-coral) 55%);
+  box-shadow: 0 2px 0 var(--c-coral-lip);
+}
+.k-pin.is-ok .k-pin__dot {
+  background: radial-gradient(circle at 35% 30%, #fff 0 15%, var(--c-leaf) 55%);
+  box-shadow: 0 2px 0 var(--c-moss);
+}
+.k-pin__keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3);
+  width: 100%;
+  padding-bottom: var(--lip);
+}
+.k-pin__key {
+  --lip-now: var(--lip);
+  height: 64px;
+  border-radius: var(--r-lg);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-2xl);
+  color: var(--ink);
+  background: linear-gradient(180deg, #fff, var(--c-cream) 70%);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line), 0 var(--lip-now) 0 var(--c-paper-lip);
+  transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-press) var(--ease-out);
+  display: grid;
+  place-items: center;
+}
+.k-pin__key:active:not(:disabled) {
+  --lip-now: 1px;
+  transform: translateY(3px);
+  transition-duration: 60ms;
+}
+.k-pin__key:disabled {
+  color: var(--ink-faint);
+}
+.k-pin__key:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.k-pin__key--back {
+  background: var(--c-paper-lo);
+}
+.k-pin__forgot {
+  min-height: var(--tap);
+  padding: 0 var(--sp-4);
+  font-family: var(--font-display);
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+  text-decoration: underline dotted 2px var(--c-lilac);
+  text-underline-offset: 5px;
+  border-radius: var(--r-pill);
+}
+.k-pin__forgot:focus-visible {
+  outline: 3px solid var(--focus);
+}

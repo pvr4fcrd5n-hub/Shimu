@@ -1,0 +1,351 @@
+/* =============================================================================
+   Shimu · design tokens
+   -----------------------------------------------------------------------------
+   Single source of truth for every colour, size, shadow and timing in the UI.
+   Components never hard-code these values: they read the variables below.
+
+   1. Palette          docs/ART_BIBLE.md §4 (binding, same names as engine palette)
+   2. Derived shades   same hues, only where the palette has no step (lips, inks)
+   3. Semantic colour  surface / ink / primary / good / warn / danger / info / magic
+   4. Tones            .tone-* classes: one face + lip + soft + ink set per hue
+   5. Type             families, scale, weights, line heights
+   6. Shape            radii, spacing, sizes, lips
+   7. Depth            shadows (soft, lilac-tinted, never black), z-layers
+   8. Motion           durations and easings (incl. a bouncy one)
+   9. Safe areas
+  10. HUD and kit sizes (pieces that float over the 3D world)
+   Breakpoints (CSS vars cannot be used in media queries, so they live here as
+   documentation): narrow < 700px (phone portrait: bottom sheets), wide >= 700px
+   (tablet: centred dialogs), desk >= 1100px.
+   ============================================================================= */
+
+:root {
+  /* ── 1. Palette (binding) ─────────────────────────────────────────────── */
+  --c-cream: #fff6e4;   /* highlights, walls, UI paper */
+  --c-vanilla: #ffe9b8; /* sand light, wood light */
+  --c-sand: #f6d9a0;    /* beach, paths */
+  --c-peach: #ffc9a3;   /* roofs, fruit, warm accent */
+  --c-coral: #ff9e8a;   /* accents, flowers */
+  --c-rose: #ff9cc0;    /* blossoms, hearts */
+  --c-berry: #e86a9e;   /* strong accent, UI primary */
+  --c-lilac: #c9b4f4;   /* shadows on light things */
+  --c-violet: #9b84dc;  /* deep shadow accent, night */
+  --c-sky: #a8ddf5;     /* sky, water light */
+  --c-aqua: #6fd3d8;    /* shallow water */
+  --c-teal: #3fafc0;    /* deep water */
+  --c-mint: #b6ecc4;    /* grass light */
+  --c-leaf: #7fd494;    /* grass, leaves */
+  --c-moss: #4fae7b;    /* leaf shadow, bushes */
+  --c-lemon: #ffe27a;   /* stars, lights, Lumi */
+  --c-honey: #f7b94c;   /* wood warm, coins */
+  --c-cocoa: #9a6b4f;   /* trunks, wood dark */
+  --c-ink: #4a3b5c;     /* eyes, outlines, text (never #000) */
+  --c-cloud: #fdfbff;   /* clouds, foam */
+
+  /* ── 2. Derived shades ────────────────────────────────────────────────── */
+  /* Paper: warm face, cool lilac edge (art bible: shadows shift toward lilac). */
+  --c-paper-hi: #fffdf7;    /* lit top edge of a paper card */
+  --c-paper-lo: #f7ebdc;    /* wells: tracks, sunken slots, input rests */
+  --c-paper-lip: #dccdea;   /* the thick edge under a card or neutral pill */
+  --c-paper-line: #ecdfd6;  /* hairlines and stitched dividers on paper */
+
+  /* Ink ramp. ink-2 is 5.5:1 on cream; ink-3 is decoration/disabled only. */
+  --c-ink-2: #6e5d84;
+  --c-ink-3: #9a8cad;
+  --c-ink-deep: #382b48;
+
+  /* Text-safe darks of each hue (all >= 4.5:1 on cream and on their soft tint). */
+  --c-berry-ink: #b3326b;
+  --c-coral-ink: #b03a28;
+  --c-peach-ink: #9c4a17;
+  --c-honey-ink: #855608;
+  --c-moss-ink: #22704a;
+  --c-teal-ink: #1b6c84;
+  --c-violet-ink: #6349b4;
+
+  /* Lips the palette does not provide. */
+  --c-coral-lip: #e2705c;
+  --c-peach-lip: #ee9b6c;
+  --c-honey-lip: #dc962e;
+  --c-sky-lip: #62b6dc;
+
+  /* Soft tints (tag / selected backgrounds on paper). */
+  --c-berry-soft: #ffe6ef;
+  --c-coral-soft: #ffe7e0;
+  --c-peach-soft: #ffeedd;
+  --c-honey-soft: #fff1c9;
+  --c-leaf-soft: #e0f6e5;
+  --c-sky-soft: #e2f3fb;
+  --c-lilac-soft: #efe9fd;
+
+  /* ── 3. Semantic colour ───────────────────────────────────────────────── */
+  --surface: var(--c-cream);          /* paper cards, panels, chips */
+  --surface-raised: var(--c-cloud);   /* inputs, tiles, the thumb on a track */
+  --surface-sunken: var(--c-paper-lo);
+  --surface-lip: var(--c-paper-lip);
+  --surface-line: var(--c-paper-line);
+  --surface-scrim: rgb(74 59 92 / 0.46); /* behind sheets; ink-tinted, never black */
+  --scrim-blur: 0px;                   /* raise to ~4px on fast devices only */
+
+  --ink: var(--c-ink);                /* primary text */
+  --ink-soft: var(--c-ink-2);         /* secondary text, captions */
+  --ink-faint: var(--c-ink-3);        /* disabled, decorative only */
+  --ink-on-dark: var(--c-cloud);
+
+  --primary: var(--c-berry);
+  --primary-soft: var(--c-berry-soft);
+  --primary-ink: var(--c-berry-ink);
+  --good: var(--c-moss);
+  --good-soft: var(--c-leaf-soft);
+  --good-ink: var(--c-moss-ink);
+  --warn: var(--c-honey);
+  --warn-soft: var(--c-honey-soft);
+  --warn-ink: var(--c-honey-ink);
+  --danger: var(--c-coral);
+  --danger-soft: var(--c-coral-soft);
+  --danger-ink: var(--c-coral-ink);
+  --info: var(--c-teal);
+  --info-soft: var(--c-sky-soft);
+  --info-ink: var(--c-teal-ink);
+  --magic: var(--c-violet);           /* XP, levels, Lumi */
+  --magic-soft: var(--c-lilac-soft);
+  --magic-ink: var(--c-violet-ink);
+
+  --focus: var(--c-violet);
+
+  /* Currencies */
+  --pearl: #f3ecff;
+  --star: var(--c-lemon);
+  --heart: var(--c-rose);
+
+  /* Rarity frames 1-4: común, especial, raro, legendario */
+  --rarity-1: #e3d6c8;
+  --rarity-1-soft: #fbf3e6;
+  --rarity-2: var(--c-leaf);
+  --rarity-2-soft: #e3f7e8;
+  --rarity-3: var(--c-violet);
+  --rarity-3-soft: #ece5fc;
+  --rarity-4: var(--c-honey);
+  --rarity-4-soft: #fff0c2;
+
+  /* ── 5. Type ──────────────────────────────────────────────────────────── */
+  --font-display: 'DynaPuff Variable', 'DynaPuff', ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  --font-text: 'Andika', ui-rounded, 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+
+  /* rem-based so one root font-size change scales the whole UI. */
+  --fs-2xs: 0.75rem;    /* 12  badge counts only */
+  --fs-xs: 0.8125rem;   /* 13  nav captions, tags */
+  --fs-sm: 0.9375rem;   /* 15  labels, meta */
+  --fs-md: 1.0625rem;   /* 17  body minimum (art bible) */
+  --fs-lg: 1.25rem;     /* 20  card titles, buttons */
+  --fs-xl: 1.5rem;      /* 24  panel titles */
+  --fs-2xl: 1.875rem;   /* 30  screen titles */
+  --fs-3xl: 2.5rem;     /* 40  celebrations */
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semi: 600;
+  --fw-bold: 700;
+
+  --lh-tight: 1.12;
+  --lh-snug: 1.28;
+  --lh-body: 1.5;
+
+  /* ── 6. Shape ─────────────────────────────────────────────────────────── */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;   /* small cards */
+  --r-xl: 24px;   /* cards */
+  --r-2xl: 28px;  /* panels, sheets */
+  --r-pill: 999px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 28px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  --tap: 52px;          /* minimum touch target (art bible) */
+  --ctl-sm: 52px;       /* control heights, lip included */
+  --ctl-md: 58px;
+  --ctl-lg: 68px;
+
+  --lip: 4px;           /* thickness of the darker edge under pills and cards */
+  --lip-lg: 5px;
+  --press: 3px;         /* how far a pressed pill travels */
+
+  --panel-max: 560px;   /* comfortable reading width for panels and sheets */
+
+  /* ── 7. Depth ─────────────────────────────────────────────────────────── */
+  --shadow-rgb: 104 80 156; /* lilac-violet: shadows are never grey or black */
+  --shadow-1: 0 2px 5px rgb(var(--shadow-rgb) / 0.14);
+  --shadow-2: 0 6px 14px rgb(var(--shadow-rgb) / 0.18);
+  --shadow-3: 0 12px 28px rgb(var(--shadow-rgb) / 0.22);
+  --shadow-4: 0 22px 56px rgb(var(--shadow-rgb) / 0.3);
+  /* Paper: lit top edge + thick lilac lip + soft drop. */
+  --shadow-paper: inset 0 2px 0 var(--c-paper-hi), 0 var(--lip) 0 var(--surface-lip), 0 10px 22px rgb(var(--shadow-rgb) / 0.2);
+  --shadow-paper-flat: inset 0 2px 0 var(--c-paper-hi), 0 3px 0 var(--surface-lip);
+  --shadow-inset: inset 0 2px 3px rgb(var(--shadow-rgb) / 0.16);
+  --ring-focus: 0 0 0 3px var(--c-cloud), 0 0 0 6px var(--focus);
+
+  --z-world: 0;
+  --z-hud: 10;
+  --z-panel: 20;
+  --z-dialogue: 30;
+  --z-sheet: 40;
+  --z-coach: 50;
+  --z-toast: 60;
+  --z-fx: 70;
+
+  /* ── 8. Motion ────────────────────────────────────────────────────────── */
+  --dur-1: 90ms;    /* press */
+  --dur-2: 150ms;   /* hover, small state changes */
+  --dur-3: 240ms;   /* enter of small things */
+  --dur-4: 380ms;   /* sheets, panels */
+  --dur-5: 620ms;   /* celebrations, counters */
+  --dur-press: 120ms; /* pill lip compress / release */
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 0.8, 0.2);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots once, then settles */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* upgraded to a real spring below */
+
+  /* ── 9. Safe areas ────────────────────────────────────────────────────── */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --edge: 12px; /* gap between the HUD and the screen edge */
+  --edge-t: max(var(--edge), var(--safe-t));
+  --edge-r: max(var(--edge), var(--safe-r));
+  --edge-b: max(var(--edge), var(--safe-b));
+  --edge-l: max(var(--edge), var(--safe-l));
+
+  /* ── 10. HUD and kit sizes ────────────────────────────────────────────── */
+  /* Over the world every HUD piece gets a thin white outline + lilac shadow so it
+     reads on bright sky, green grass and the violet night alike. */
+  --hud-outline: 0 0 0 2px rgb(255 255 255 / 0.95);
+  --shadow-hud: var(--hud-outline), 0 var(--lip) 0 var(--surface-lip), 0 8px 18px rgb(var(--shadow-rgb) / 0.3);
+  --hud-chip-h: 48px;     /* currency chips (the tap area grows to 52 with padding) */
+  --nav-btn: 64px;        /* bottom-nav icon tile */
+  --action-btn: 84px;     /* round world action button ("Hablar") */
+  --icon-stroke: 2;       /* icon outline width on the 24 grid */
+  --sheet-max: 600px;
+  --seam: 2px dashed var(--surface-line); /* stitched dashed seam */
+  --seam-strong: 2px dashed rgb(201 180 244 / 0.9);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* Damped spring (zeta .42): pops past the target, wobbles back. */
+    --ease-spring: linear(
+      0, 0.107, 0.356, 0.648, 0.911, 1.101, 1.206, 1.233, 1.205, 1.145, 1.077, 1.017, 0.974, 0.951,
+      0.946, 0.953, 0.967, 0.983, 0.997, 1.007, 1.012, 1.013, 1.011, 1.007, 1.004, 1
+    );
+  }
+}
+
+@media (min-width: 700px) {
+  :root {
+    --edge: 16px;
+  }
+}
+
+/* ── 4. Tones ──────────────────────────────────────────────────────────────
+   A tone is one hue of the palette prepared for UI:
+     --tone-hi    top of the face gradient          --tone-lip   darker edge
+     --tone-face  the face itself (palette colour)  --tone-soft  tint on paper
+     --tone-solid saturated fill (bars, dots)       --tone-ink   text-safe dark
+     --tone-on    text colour on the face           --tone-glow  coloured shadow
+   Ink text is >= 5:1 on every face, so labels are always --c-ink.
+   Use: class="k-btn tone-berry". Default (no class) is paper.
+   ───────────────────────────────────────────────────────────────────────── */
+:root,
+.tone-paper {
+  --tone-hi: var(--c-cloud);
+  --tone-face: var(--c-cream);
+  --tone-lip: var(--c-paper-lip);
+  --tone-soft: var(--c-paper-lo);
+  --tone-solid: var(--c-violet);
+  --tone-ink: var(--c-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(var(--shadow-rgb) / 0.22);
+}
+.tone-berry {
+  --tone-hi: #ffb9d3;
+  --tone-face: var(--c-rose);
+  --tone-lip: var(--c-berry);
+  --tone-soft: var(--c-berry-soft);
+  --tone-solid: var(--c-berry);
+  --tone-ink: var(--c-berry-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(232 106 158 / 0.36);
+}
+.tone-coral {
+  --tone-hi: #ffb9a9;
+  --tone-face: var(--c-coral);
+  --tone-lip: var(--c-coral-lip);
+  --tone-soft: var(--c-coral-soft);
+  --tone-solid: var(--c-coral);
+  --tone-ink: var(--c-coral-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(226 112 92 / 0.32);
+}
+.tone-peach {
+  --tone-hi: #ffdcc2;
+  --tone-face: var(--c-peach);
+  --tone-lip: var(--c-peach-lip);
+  --tone-soft: var(--c-peach-soft);
+  --tone-solid: var(--c-peach-lip);
+  --tone-ink: var(--c-peach-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(238 155 108 / 0.32);
+}
+.tone-honey {
+  --tone-hi: var(--c-lemon);
+  --tone-face: #fbc95e;
+  --tone-lip: var(--c-honey-lip);
+  --tone-soft: var(--c-honey-soft);
+  --tone-solid: var(--c-honey);
+  --tone-ink: var(--c-honey-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(220 150 46 / 0.34);
+}
+.tone-leaf {
+  --tone-hi: var(--c-mint);
+  --tone-face: #8cdb9f;
+  --tone-lip: var(--c-moss);
+  --tone-soft: var(--c-leaf-soft);
+  --tone-solid: var(--c-moss);
+  --tone-ink: var(--c-moss-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(79 174 123 / 0.34);
+}
+.tone-sky {
+  --tone-hi: #c9ecfb;
+  --tone-face: var(--c-sky);
+  --tone-lip: var(--c-sky-lip);
+  --tone-soft: var(--c-sky-soft);
+  --tone-solid: var(--c-teal);
+  --tone-ink: var(--c-teal-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(63 150 200 / 0.3);
+}
+.tone-lilac {
+  --tone-hi: #ded2fa;
+  --tone-face: var(--c-lilac);
+  --tone-lip: var(--c-violet);
+  --tone-soft: var(--c-lilac-soft);
+  --tone-solid: var(--c-violet);
+  --tone-ink: var(--c-violet-ink);
+  --tone-on: var(--c-ink);
+  --tone-glow: rgb(155 132 220 / 0.36);
+}

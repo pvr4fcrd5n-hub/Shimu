@@ -1,0 +1,334 @@
+/**
+ * Builds a playable island from an `IslandDef`: terrain, props merged into two static meshes,
+ * animated props, colliders + nav grid, interactive spots, daily finds and tappable labels.
+ */
+import * as THREE from 'three';
+import type { DeckDef, FindSpawn, IslandDef, PropPlacement, ScatterDef, SpotDef } from '../../data/islandDef';
+import type { ItemId } from '../../core/types';
+import { itemColors, itemModel } from '../../data';
+import { Geo, rng } from '../kit/geo';
+import { MAT, flatMaterial } from '../kit/material';
+import { TAU, hash01 } from '../kit/math';
+import { buildModel, modelObject, type Model } from '../models';
+import { Nav, type Collider } from './nav';
+import { buildTerrain, type Terrain } from './terrain';
+
+export interface PropInst {
+  def: PropPlacement;
+  x: number; y: number; z: number;
+  radius: number; height: number;
+  /** Own object for props that have an id (they can wobble / be highlighted); null when merged. */
+  obj: THREE.Object3D | null;
+  wobble: number;
+}
+
+export interface SpotInst { def: SpotDef; x: number; y: number; z: number; r: number; prop: PropInst | null }
+
+export interface FindInst {
+  def: FindSpawn;
+  item: ItemId | null;
+  obj: THREE.Object3D | null;
+  x: number; y: number; z: number;
+  /** Hover height above the ground. */
+  lift: number;
+  taken: boolean;
+  /** > 0 while the pick-up pop plays. */
+  pop: number;
+}
+
+export interface LabelBox { box: THREE.Box3; label: { es: string; en: string } }
+
+function strHash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) / 4294967296;
+}
+
+function modelBounds(m: Model): THREE.Box3 {
+  const b = new THREE.Box3();
+  if (m.hard?.vertexCount) b.union(m.hard.bounds());
+  if (m.soft?.vertexCount) b.union(m.soft.bounds());
+  if (b.isEmpty()) b.set(new THREE.Vector3(-0.3, 0, -0.3), new THREE.Vector3(0.3, 0.6, 0.3));
+  return b;
+}
+
+export class Island {
+  readonly group = new THREE.Group();
+  readonly terrain: Terrain;
+  readonly nav: Nav;
+  readonly props: PropInst[] = [];
+  readonly spots: SpotInst[] = [];
+  readonly finds: FindInst[] = [];
+  readonly labels: LabelBox[] = [];
+  readonly dyn: ((dt: number, t: number) => void)[] = [];
+  /** Flowery places (butterflies and fireflies hover here). */
+  readonly meadows: { x: number; y: number; z: number }[] = [];
+  readonly colliders: Collider[] = [];
+  private festive = new THREE.Group();
+  private findGroup = new THREE.Group();
+  private decks: { d: DeckDef; cos: number; sin: number }[] = [];
+  private rnd: () => number = Math.random;
+  private beam: { cone: THREE.Mesh; halo: THREE.Mesh; level: number } | null = null;
+  private owned: THREE.BufferGeometry[] = [];
+  private day = '';
+
+  constructor(readonly def: IslandDef, opts: { texSize?: number } = {}) {
+    const terrain = (this.terrain = buildTerrain(def, opts.texSize ?? 2048));
+    this.group.add(terrain.mesh, ...terrain.ponds);
+    this.decks = (def.decks ?? []).map(d => ({ d, cos: Math.cos(d.rot ?? 0), sin: Math.sin(d.rot ?? 0) }));
+    const hard = new Geo(), soft = new Geo();
+    const fest = { hard: new Geo(), soft: new Geo() };
+    const rnd = (this.rnd = rng(def.seed * 101 + 7));
+
+    const place = (p: PropPlacement, into: { hard: Geo; soft: Geo }, collide = true): void => {
+      const m = buildModel(p.model, p.params ?? {}, rnd);
+      const s = p.s ?? 1, y = p.y ?? terrain.heightAt(p.x, p.z) - 0.01;
+      const rot = p.rot ?? 0, cos = Math.cos(rot), sin = Math.sin(rot);
+      const xf = { at: [p.x, y, p.z] as [number, number, number], rot: [0, rot, 0] as [number, number, number], s };
+      const bounds = modelBounds(m);
+      const inst: PropInst = { def: p, x: p.x, y, z: p.z, radius: (m.radius ?? 0) * s, height: bounds.max.y * s, obj: null, wobble: 0 };
+      if (p.id) {
+        const obj = modelObject(m);
+        obj.position.set(p.x, y, p.z); obj.rotation.y = p.rot ?? 0; obj.scale.setScalar(s);
+        this.group.add(obj);
+        inst.obj = obj;
+        if (obj.userData.update) this.dyn.push(obj.userData.update as (dt: number, t: number) => void);
+        this.props.push(inst);
+      } else {
+        if (m.hard?.vertexCount) into.hard.merge(m.hard, xf);
+        if (m.soft?.vertexCount) into.soft.merge(m.soft, xf);
+        if (m.dyn) {
+          const d = m.dyn();
+          d.obj.position.set(p.x, y, p.z); d.obj.rotation.y = p.rot ?? 0; d.obj.scale.setScalar(s);
+          (into === fest ? this.festive : this.group).add(d.obj);
+          if (d.update) this.dyn.push(d.update);
+        }
+      }
+      const solid = p.solid ?? inst.radius;
+      if (collide && solid > 0) this.colliders.push({ x: p.x, z: p.z, r: solid });
+      if (collide && p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) {
+        this.colliders.push({ x: p.x + (cx * cos + cz * sin) * s, z: p.z + (-cx * sin + cz * cos) * s, r: cr * s });
+      }
+      if (p.label) {
+        const r = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z, 0.35) * s;
+        this.labels.push({ box: new THREE.Box3(new THREE.Vector3(p.x - r, y, p.z - r), new THREE.Vector3(p.x + r, y + Math.max(0.5, inst.height), p.z + r)), label: p.label });
+      }
+      if (/flower|tulip|meadow/.test(p.model)) this.meadows.push({ x: p.x, y, z: p.z });
+    };
+
+    for (const p of def.props) place(p, { hard, soft });
+    for (const p of def.festive ?? []) place(p, fest, false);
+
+    // scatter (never on reserved ground: spots, spawn, NPC homes, in front of doors)
+    const reserved: Collider[] = [
+      ...def.spots.map(s => ({ x: s.x, z: s.z, r: (s.r ?? 1.6) })),
+      ...def.npcs.map(n => ({ x: n.x, z: n.z, r: 1.5 })),
+      ...def.finds.map(f => ({ x: f.x, z: f.z, r: 0.9 })),
+      { x: def.spawn.x, z: def.spawn.z, r: 2.4 },
+    ];
+    for (const sd of def.scatter) this.scatter(sd, reserved, p => place(p, { hard, soft }));
+
+    const addStatic = (g: Geo, mat: THREE.Material, parent: THREE.Object3D, receive: boolean): void => {
+      if (!g.vertexCount) return;
+      const geom = g.build();
+      this.owned.push(geom);
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.castShadow = true; mesh.receiveShadow = receive;
+      parent.add(mesh);
+    };
+    addStatic(hard, MAT.solid, this.group, true);
+    addStatic(soft, MAT.soft, this.group, false);
+    addStatic(fest.hard, MAT.solid, this.festive, true);
+    addStatic(fest.soft, MAT.soft, this.festive, false);
+    this.festive.visible = false;
+    this.group.add(this.festive, this.findGroup);
+
+    // navigation
+    const ponds = def.ponds ?? [];
+    this.nav = new Nav({
+      half: def.half,
+      ground: (x, z) => {
+        if (Math.abs(x) > def.half - 1 || Math.abs(z) > def.half - 1) return false;
+        if (this.deckAt(x, z, 0.32)) return true;
+        if (terrain.heightAt(x, z) < 0.15) return false;
+        for (const p of ponds) if (Math.hypot(x - p.x, z - p.z) < p.r + 0.3) return false;
+        return true;
+      },
+    }, this.colliders, 0.3);
+
+    for (const s of def.spots) {
+      const prop = s.prop ? this.props.find(p => p.def.id === s.prop) ?? null : null;
+      this.spots.push({ def: s, x: s.x, y: this.heightAt(s.x, s.z), z: s.z, r: s.r ?? 1.6, prop });
+    }
+    for (const f of def.finds) {
+      const lift = f.kind === 'air' ? 0.75 : f.kind === 'tree' ? 0.25 : 0.06;
+      this.finds.push({ def: f, item: null, obj: null, x: f.x, y: this.heightAt(f.x, f.z), z: f.z, lift, taken: false, pop: 0 });
+    }
+    this.buildBeam();
+  }
+
+  /** The deck under a point (shrunk by `inset` from its edges), or null. */
+  private deckAt(x: number, z: number, inset = 0): DeckDef | null {
+    for (const { d, cos, sin } of this.decks) {
+      const dx = x - d.x, dz = z - d.z;
+      const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
+      if (Math.abs(lx) <= d.w / 2 - inset && Math.abs(lz) <= d.d / 2 - inset) return d;
+    }
+    return null;
+  }
+
+  /** Height of the surface a critter stands on: the ground, or a deck above it. */
+  heightAt(x: number, z: number): number {
+    const y = this.terrain.heightAt(x, z);
+    const d = this.decks.length ? this.deckAt(x, z) : null;
+    return d && d.y > y ? d.y : y;
+  }
+
+  /** Rebuild a prop that has an id with new model parameters (garden plots grow, signs change). */
+  setPropParams(id: string, params: Record<string, string | number | boolean>): void {
+    const inst = this.props.find(p => p.def.id === id);
+    if (!inst || !inst.obj) return;
+    const key = JSON.stringify(params);
+    if (inst.obj.userData.paramsKey === key) return;
+    const m = buildModel(inst.def.model, { ...(inst.def.params ?? {}), ...params }, this.rnd);
+    const next = modelObject(m);
+    next.position.copy(inst.obj.position); next.rotation.copy(inst.obj.rotation); next.scale.copy(inst.obj.scale);
+    next.userData.paramsKey = key;
+    const old = inst.obj;
+    const oldUpdate = old.userData.update as ((dt: number, t: number) => void) | undefined;
+    if (oldUpdate) { const i = this.dyn.indexOf(oldUpdate); if (i >= 0) this.dyn.splice(i, 1); }
+    old.traverse(o => { const mesh = o as THREE.Mesh; if (mesh.isMesh) mesh.geometry.dispose(); });
+    this.group.remove(old);
+    this.group.add(next);
+    if (next.userData.update) this.dyn.push(next.userData.update as (dt: number, t: number) => void);
+    inst.obj = next;
+    inst.height = modelBounds(m).max.y * (inst.def.s ?? 1);
+  }
+
+  private scatter(sd: ScatterDef, reserved: Collider[], place: (p: PropPlacement) => void): void {
+    const { terrain, def } = this;
+    const rnd = rng((sd.seed ?? 1) * 7919 + def.seed);
+    const pts: [number, number][] = [];
+    const [s0, s1] = sd.s ?? [0.85, 1.15];
+    let tries = 0;
+    while (pts.length < sd.count && tries++ < sd.count * 60) {
+      let x: number, z: number;
+      if (typeof sd.area === 'object') { const a = rnd() * TAU, r = Math.sqrt(rnd()) * sd.area.r; x = sd.area.x + Math.cos(a) * r; z = sd.area.z + Math.sin(a) * r; }
+      else { x = (rnd() * 2 - 1) * def.half; z = (rnd() * 2 - 1) * def.half; }
+      const kind = terrain.kindAt(x, z);
+      if (kind === 'sea' || kind === 'pond' || kind === 'wet') continue;
+      if (sd.area === 'grass' && kind !== 'grass') continue;
+      if (sd.area === 'beach' && kind !== 'sand') continue;
+      if ((sd.avoidPaths ?? true) && (kind === 'path' || kind === 'pad' || terrain.pathDist(x, z) < 0.45)) continue;
+      const pad = sd.solid ? 0.7 : 0.25;
+      if (reserved.some(c => Math.hypot(c.x - x, c.z - z) < c.r + pad)) continue;
+      if (this.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + pad + 0.2)) continue;
+      if (sd.minDist && pts.some(p => Math.hypot(p[0] - x, p[1] - z) < sd.minDist!)) continue;
+      pts.push([x, z]);
+      place({ model: sd.models[Math.floor(rnd() * sd.models.length)], x, z, rot: rnd() * TAU, s: s0 + (s1 - s0) * rnd(), solid: sd.solid ? undefined : 0 });
+    }
+  }
+
+  /** Pick today's finds (deterministic per day + spawn) and hide the collected ones. */
+  setFinds(day: string, collected: string[]): void {
+    const taken = new Set(collected);
+    const rebuild = day !== this.day;
+    this.day = day;
+    for (const f of this.finds) {
+      if (rebuild) {
+        if (f.obj) { this.findGroup.remove(f.obj); f.obj = null; }
+        const present = strHash(day + '|' + f.def.id) < (f.def.chance ?? 1);
+        f.item = present && f.def.items.length ? f.def.items[Math.floor(strHash(day + '#' + f.def.id) * f.def.items.length)] : null;
+        f.pop = 0;
+        if (f.item) {
+          const model = itemModel(f.item);
+          const colors = itemColors(f.item);
+          const params: Record<string, string> = {};
+          colors.forEach((c, i) => { params['c' + i] = c; });
+          const m = buildModel(model ?? '?', params, rng(7));
+          const b = modelBounds(m), size = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+          const obj = modelObject(m, true);
+          const holder = new THREE.Group();
+          obj.scale.setScalar(Math.min(3.2, Math.max(1, 0.5 / Math.max(0.05, size))));
+          holder.add(obj);
+          holder.position.set(f.x, f.y + f.lift, f.z);
+          holder.rotation.y = strHash(f.def.id) * TAU;
+          this.findGroup.add(holder);
+          f.obj = holder;
+        }
+      }
+      f.taken = taken.has(f.def.id) || !f.item;
+      if (f.obj && f.pop <= 0) f.obj.visible = !f.taken;
+    }
+  }
+
+  /** Decoration that depends on progress and season. */
+  setState(s: { lighthouse?: number; season?: 'none' | 'fiesta' }): void {
+    if (s.season !== undefined) this.festive.visible = s.season === 'fiesta';
+    if (s.lighthouse !== undefined && this.beam) this.beam.level = s.lighthouse;
+  }
+
+  private buildBeam(): void {
+    const lh = this.def.props.find(p => p.model === 'lighthouse');
+    if (!lh) return;
+    const y = this.terrain.heightAt(lh.x, lh.z) + (0.5 + 6.4 + 0.85) * (lh.s ?? 1);
+    const mat = flatMaterial({ transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const cg = new Geo();
+    cg.cyl(2.6, 0.25, 22, { at: [0, 0, 11.2], rot: [Math.PI / 2, 0, 0], c: { y: ['#FFF3B0', '#FFE27A'] } }, 16, true);
+    const cone = new THREE.Mesh(cg.build(), mat);
+    cone.position.set(lh.x, y, lh.z);
+    const hg = new Geo();
+    hg.ball(1.5, { c: '#FFF3B0' }, 14);
+    const halo = new THREE.Mesh(hg.build(), flatMaterial({ transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    halo.position.copy(cone.position);
+    cone.renderOrder = 5; halo.renderOrder = 5;
+    this.group.add(cone, halo);
+    this.owned.push(cone.geometry, halo.geometry);
+    this.beam = { cone, halo, level: 0.3 };
+  }
+
+  update(dt: number, t: number, night: number): void {
+    for (const f of this.dyn) f(dt, t);
+    for (const p of this.props) {
+      if (p.wobble > 0 && p.obj) {
+        p.wobble = Math.max(0, p.wobble - dt * 1.4);
+        const k = p.wobble * p.wobble;
+        p.obj.rotation.z = Math.sin(t * 28) * 0.085 * k;
+        p.obj.rotation.x = Math.cos(t * 23) * 0.05 * k;
+      }
+    }
+    for (const f of this.finds) {
+      if (!f.obj) continue;
+      if (f.pop > 0) {
+        f.pop -= dt * 2.6;
+        const k = Math.max(0, f.pop);
+        f.obj.position.y = f.y + f.lift + (1 - k) * 1.2;
+        f.obj.scale.setScalar(k < 0.5 ? k * 2 : 1 + (1 - k) * 0.6);
+        f.obj.rotation.y += dt * 14;
+        if (f.pop <= 0) f.obj.visible = false;
+      } else if (f.obj.visible) {
+        const ph = t * 2 + hash01(f.x * 3.1 + f.z) * 6;
+        f.obj.position.y = f.y + f.lift + (f.def.kind === 'air' ? Math.sin(ph) * 0.12 : Math.abs(Math.sin(ph)) * 0.05);
+        if (f.def.kind === 'air') { f.obj.position.x = f.x + Math.cos(ph * 0.6) * 0.3; f.obj.position.z = f.z + Math.sin(ph * 0.45) * 0.3; }
+        f.obj.rotation.y += dt * 0.9;
+        f.obj.scale.setScalar(1);
+      }
+    }
+    if (this.beam) {
+      const on = Math.max(0, night - 0.25) / 0.75, lv = 0.35 + this.beam.level * 0.65;
+      this.beam.cone.visible = on > 0.02;
+      this.beam.cone.rotation.y = t * 0.35;
+      (this.beam.cone.material as THREE.MeshBasicMaterial).opacity = 0.16 * on * lv;
+      this.beam.halo.visible = true;
+      (this.beam.halo.material as THREE.MeshBasicMaterial).opacity = (0.05 + 0.3 * on) * lv;
+      this.beam.halo.scale.setScalar(0.8 + this.beam.level * 0.5 + Math.sin(t * 2) * 0.04);
+    }
+  }
+
+  dispose(): void {
+    this.terrain.dispose();
+    for (const g of this.owned) g.dispose();
+    this.group.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !this.owned.includes(m.geometry) && m.geometry !== this.terrain.mesh.geometry) m.geometry.dispose(); });
+    this.group.parent?.remove(this.group);
+  }
+}

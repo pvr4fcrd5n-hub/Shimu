@@ -1,0 +1,356 @@
+// Sound effects: a typed catalogue of small synthesized recipes. The same recipe renders live
+// (through the sfx bus) and offline (audio lab), so what we measure is what kids hear.
+
+import { canPlay, getGraph } from './engine';
+import {
+  audioClockTimer, flute, glide, glock, type Instrument, marimba, midiToFreq, musicBox, noiseSweep,
+  pad, shaker, softBass, softKick, softPluck, woodblock,
+} from './instruments';
+import { duck } from './music';
+
+export const SFX_NAMES = [
+  'tap', 'toggle', 'open', 'close', 'tabSwitch', 'error', 'success',
+  'step', 'jump', 'land',
+  'collect', 'pearl', 'star', 'heart', 'xp', 'equip', 'buy', 'sell',
+  'boxShake', 'boxOpen', 'rare', 'levelUp', 'questDone', 'dayComplete',
+  'correct', 'wrong', 'hint', 'cardFlip', 'matchPair',
+  'typewriter', 'talkOpen', 'letter',
+  'whoosh', 'balloon', 'splash', 'treeShake', 'fruitDrop', 'water', 'butterfly',
+  'pinataHit', 'pinataBreak', 'chime', 'notification', 'unlock', 'gift', 'sticker',
+] as const;
+
+export type SfxName = (typeof SFX_NAMES)[number];
+
+export interface SfxOpts {
+  /** Frequency ratio: 1 = normal, 2 ** (n / 12) = n semitones up. Clamped to 0.25..4. */
+  pitch?: number;
+  /** Linear gain multiplier (default 1). */
+  gain?: number;
+}
+
+/** What a recipe receives. `t` is the start time, `p` the pitch ratio. */
+interface Cue {
+  ctx: BaseAudioContext;
+  out: AudioNode;
+  t: number;
+  p: number;
+}
+
+type Recipe = (c: Cue) => number;
+
+/** Play `inst` at midi note `m` (pitch-shifted), `dt` seconds after the cue start. */
+function n(c: Cue, inst: Instrument, m: number, dt: number, dur: number, gain: number, pan?: number): number {
+  // m <= 0: percussion at its own default pitch.
+  return inst(c.ctx, c.out, { freq: m > 0 ? midiToFreq(m) * c.p : 0, time: c.t + dt, dur, gain, pan });
+}
+
+/** Several notes in sequence: [midi, dt] pairs. */
+function run(c: Cue, inst: Instrument, notes: Array<[number, number]>, dur: number, gain: number, spread = 0): number {
+  let end = c.t;
+  notes.forEach(([m, dt], i) => {
+    const pan = spread ? (i / Math.max(1, notes.length - 1) - 0.5) * spread : undefined;
+    end = Math.max(end, n(c, inst, m, dt, dur, gain, pan));
+  });
+  return end;
+}
+
+function chord(c: Cue, inst: Instrument, notes: number[], dt: number, dur: number, gain: number, strum = 0): number {
+  let end = c.t;
+  notes.forEach((m, i) => { end = Math.max(end, n(c, inst, m, dt + i * strum, dur, gain)); });
+  return end;
+}
+
+let stepFlip = false;
+
+// MIDI reference: C4 = 60, C5 = 72, C6 = 84.
+const RECIPES: Record<SfxName, Recipe> = {
+  // ── UI ──
+  tap: (c) => n(c, marimba, 84, 0, 0.1, 0.5),
+  toggle: (c) => run(c, marimba, [[79, 0], [86, 0.05]], 0.1, 0.42),
+  open: (c) => Math.max(
+    run(c, marimba, [[72, 0], [76, 0.045], [79, 0.09]], 0.15, 0.38),
+    noiseSweep(c.ctx, c.out, { freq: 500, to: 1600, time: c.t, dur: 0.16, gain: 0.08 }),
+  ),
+  close: (c) => Math.max(
+    run(c, marimba, [[79, 0], [76, 0.045], [72, 0.09]], 0.15, 0.36),
+    noiseSweep(c.ctx, c.out, { freq: 1500, to: 450, time: c.t, dur: 0.16, gain: 0.07 }),
+  ),
+  tabSwitch: (c) => Math.max(n(c, marimba, 81, 0, 0.1, 0.4), n(c, woodblock, 0, 0, 0.05, 0.08)),
+  error: (c) => run(c, softPluck, [[64, 0], [60, 0.13]], 0.16, 0.3),
+  success: (c) => run(c, musicBox, [[72, 0], [76, 0.07], [79, 0.14], [84, 0.21]], 0.3, 0.36, 0.5),
+
+  // ── movement ──
+  step: (c) => {
+    stepFlip = !stepFlip;
+    const r = (stepFlip ? 1 : 0.88) * (0.96 + Math.random() * 0.08);
+    const cc = { ...c, p: c.p * r };
+    return Math.max(
+      noiseSweep(c.ctx, c.out, { freq: 900 * cc.p, to: 380 * cc.p, time: c.t, dur: 0.07, gain: 0.32, q: 1.1, attack: 0.006 }),
+      n(cc, softKick, 0, 0, 0.06, 0.12),
+    );
+  },
+  jump: (c) => glide(c.ctx, c.out, { freq: 330 * c.p, to: 700 * c.p, time: c.t, dur: 0.16, gain: 0.26, type: 'triangle' }),
+  land: (c) => Math.max(
+    softKick(c.ctx, c.out, { freq: 150 * c.p, time: c.t, dur: 0.15, gain: 0.5 }),
+    noiseSweep(c.ctx, c.out, { freq: 700, to: 250, time: c.t, dur: 0.12, gain: 0.25, attack: 0.008 }),
+  ),
+
+  // ── rewards ──
+  collect: (c) => run(c, glock, [[84, 0], [91, 0.07]], 0.3, 0.3),
+  pearl: (c) => Math.max(
+    run(c, glock, [[86, 0], [91, 0.05], [95, 0.1]], 0.4, 0.24, 0.6),
+    glide(c.ctx, c.out, { freq: 700 * c.p, to: 1400 * c.p, time: c.t, dur: 0.12, gain: 0.08 }),
+  ),
+  star: (c) => Math.max(
+    run(c, glock, [[84, 0], [88, 0.06], [91, 0.12], [96, 0.18]], 0.6, 0.24, 0.8),
+    chord(c, pad, [72, 76, 79], 0, 0.3, 0.05),
+  ),
+  heart: (c) => Math.max(
+    run(c, softPluck, [[76, 0], [81, 0.12]], 0.4, 0.36),
+    chord(c, pad, [69, 73, 76], 0.05, 0.35, 0.05),
+  ),
+  xp: (c) => run(c, marimba, [[72, 0], [74, 0.035], [76, 0.07], [79, 0.105], [81, 0.14]], 0.12, 0.28),
+  equip: (c) => Math.max(
+    run(c, softPluck, [[67, 0], [74, 0.08]], 0.3, 0.34),
+    noiseSweep(c.ctx, c.out, { freq: 400, to: 1800, time: c.t, dur: 0.22, gain: 0.1 }),
+  ),
+  buy: (c) => Math.max(
+    n(c, woodblock, 0, 0, 0.05, 0.22),
+    run(c, glock, [[79, 0.05], [84, 0.12]], 0.4, 0.3),
+  ),
+  sell: (c) => Math.max(
+    n(c, woodblock, 0, 0, 0.05, 0.22),
+    run(c, glock, [[84, 0.05], [79, 0.12]], 0.4, 0.28),
+  ),
+
+  // ── gift boxes ──
+  boxShake: (c) => {
+    let end = c.t;
+    [0, 0.09, 0.18, 0.3].forEach((dt, i) => {
+      const f = (i % 2 ? 760 : 640) * c.p;
+      end = Math.max(end, woodblock(c.ctx, c.out, { freq: f, time: c.t + dt, dur: 0.05, gain: 0.28, pan: i % 2 ? 0.3 : -0.3 }));
+      end = Math.max(end, shaker(c.ctx, c.out, { freq: 0, time: c.t + dt + 0.01, dur: 0.05, gain: 0.3 }));
+    });
+    return end;
+  },
+  boxOpen: (c) => Math.max(
+    run(c, glock, [[72, 0], [74, 0.06], [76, 0.12], [79, 0.18], [81, 0.24], [84, 0.3], [88, 0.36], [91, 0.42]], 0.5, 0.2, 1),
+    chord(c, pad, [60, 67, 72, 76], 0, 0.5, 0.05),
+    noiseSweep(c.ctx, c.out, { freq: 600, to: 3000, time: c.t, dur: 0.45, gain: 0.06 }),
+  ),
+  rare: (c) => Math.max(
+    chord(c, pad, [60, 64, 67, 71, 74], 0, 1.1, 0.055),
+    run(c, glock, [[84, 0.05], [88, 0.13], [91, 0.21], [95, 0.29], [96, 0.37]], 0.8, 0.18, 1.2),
+    run(c, musicBox, [[79, 0.55], [83, 0.75], [84, 0.95]], 1, 0.26),
+    n(c, softBass, 48, 0, 1.1, 0.25),
+  ),
+  levelUp: (c) => {
+    const s = 0.09;
+    return Math.max(
+      run(c, marimba, [[67, 0], [72, s], [76, 2 * s], [79, 3 * s]], 0.2, 0.34),
+      chord(c, softPluck, [64, 67, 72], 4 * s, 0.6, 0.2, 0.012),
+      chord(c, glock, [84, 88, 91], 4 * s, 0.8, 0.14, 0.03),
+      n(c, softBass, 48, 4 * s, 0.6, 0.3),
+      n(c, softKick, 0, 4 * s, 0.1, 0.25),
+    );
+  },
+  questDone: (c) => {
+    const e = 0.11; // eighth note at ~136 bpm
+    return Math.max(
+      run(c, marimba, [[67, 0], [72, e], [74, 2 * e], [76, 3 * e], [74, 4 * e], [76, 5 * e]], 0.25, 0.34),
+      n(c, marimba, 79, 6 * e, 0.4, 0.38),
+      chord(c, softPluck, [60, 64, 67], 0, 0.3, 0.16, 0.01),
+      chord(c, softPluck, [62, 67, 71], 4 * e, 0.2, 0.15, 0.01),
+      chord(c, softPluck, [64, 67, 72], 6 * e, 0.5, 0.18, 0.01),
+      n(c, softBass, 48, 0, 0.4, 0.28),
+      n(c, softBass, 43, 4 * e, 0.2, 0.26),
+      n(c, softBass, 48, 6 * e, 0.5, 0.3),
+      n(c, glock, 84, 6 * e, 0.5, 0.14),
+    );
+  },
+  dayComplete: (c) => {
+    const e = 0.125; // eighth at 120 bpm
+    const mel: Array<[number, number]> = [
+      [72, 0], [76, 1], [79, 2], [81, 3], [79, 4], [76, 5],
+      [77, 6], [81, 7], [84, 8], [83, 9], [79, 10], [74, 11],
+    ];
+    let end = run(c, marimba, mel.map(([m, i]) => [m, i * e] as [number, number]), 0.25, 0.3);
+    end = Math.max(end, run(c, musicBox, [[84, 12 * e], [88, 13 * e], [91, 14 * e]], 0.6, 0.28));
+    const chords: Array<[number[], number, number]> = [
+      [[60, 64, 67], 48, 0], [[60, 65, 69], 53, 6], [[62, 67, 71], 55, 9], [[64, 67, 72], 48, 12],
+    ];
+    for (const [notes, bass, step] of chords) {
+      const last = step === 12;
+      end = Math.max(end, chord(c, softPluck, notes, step * e, last ? 1 : 0.5, 0.13, 0.012));
+      end = Math.max(end, n(c, softBass, bass, step * e, last ? 1 : 0.6, 0.26));
+      end = Math.max(end, chord(c, pad, notes, step * e, last ? 1.2 : 0.7, 0.035));
+    }
+    end = Math.max(end, run(c, glock, [[96, 12 * e], [91, 12.5 * e], [96, 15 * e]], 0.8, 0.1, 1));
+    for (let i = 0; i < 12; i += 2) end = Math.max(end, n(c, shaker, 0, (i + 1) * e, 0.05, 0.14));
+    end = Math.max(end, n(c, softKick, 0, 0, 0.1, 0.2), n(c, softKick, 0, 12 * e, 0.1, 0.24));
+    return end;
+  },
+
+  // ── lessons ──
+  correct: (c) => run(c, musicBox, [[79, 0], [84, 0.07]], 0.35, 0.36),
+  wrong: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 247 * c.p, to: 196 * c.p, time: c.t, dur: 0.28, gain: 0.22, type: 'triangle', attack: 0.02 }),
+    n(c, softBass, 43, 0.02, 0.2, 0.14),
+  ),
+  hint: (c) => run(c, glock, [[81, 0], [86, 0.12]], 0.35, 0.24),
+  cardFlip: (c) => Math.max(
+    noiseSweep(c.ctx, c.out, { freq: 2400 * c.p, to: 900 * c.p, time: c.t, dur: 0.07, gain: 0.22, attack: 0.01 }),
+    n(c, marimba, 79, 0.03, 0.08, 0.16),
+  ),
+  matchPair: (c) => Math.max(
+    chord(c, musicBox, [84, 88], 0, 0.4, 0.22),
+    n(c, glock, 91, 0.1, 0.5, 0.22),
+  ),
+
+  // ── dialogue ──
+  typewriter: (c) => glide(c.ctx, c.out, { freq: 520 * c.p, to: 560 * c.p, time: c.t, dur: 0.045, gain: 0.16, type: 'triangle', attack: 0.004 }),
+  talkOpen: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 330 * c.p, to: 520 * c.p, time: c.t, dur: 0.12, gain: 0.2 }),
+    n(c, softPluck, 79, 0.08, 0.2, 0.26),
+  ),
+  letter: (c) => Math.max(
+    noiseSweep(c.ctx, c.out, { freq: 1800, to: 700, time: c.t, dur: 0.18, gain: 0.14 }),
+    run(c, glock, [[79, 0.12], [88, 0.22]], 0.5, 0.24),
+  ),
+
+  // ── world ──
+  whoosh: (c) => noiseSweep(c.ctx, c.out, { freq: 300 * c.p, to: 1800 * c.p, time: c.t, dur: 0.42, gain: 0.34, q: 1.4, attack: 0.2 }),
+  balloon: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 392 * c.p, to: 880 * c.p, time: c.t, dur: 0.85, gain: 0.18, attack: 0.08 }),
+    noiseSweep(c.ctx, c.out, { freq: 400, to: 1500, time: c.t, dur: 0.8, gain: 0.12, attack: 0.3 }),
+    run(c, glock, [[84, 0.5], [91, 0.65]], 0.4, 0.14),
+  ),
+  splash: (c) => {
+    let end = noiseSweep(c.ctx, c.out, { freq: 1600 * c.p, to: 400 * c.p, time: c.t, dur: 0.38, gain: 0.34, q: 0.8, attack: 0.012 });
+    [0.08, 0.15, 0.24].forEach((dt, i) => {
+      end = Math.max(end, glide(c.ctx, c.out, { freq: (420 + i * 130) * c.p, to: (900 + i * 200) * c.p, time: c.t + dt, dur: 0.06, gain: 0.12, attack: 0.005 }));
+    });
+    return end;
+  },
+  treeShake: (c) => {
+    let end = c.t;
+    for (let i = 0; i < 7; i++) {
+      const dt = i * 0.065 + (i % 2) * 0.012;
+      end = Math.max(end, noiseSweep(c.ctx, c.out, { freq: 1500 + (i % 3) * 300, to: 900, time: c.t + dt, dur: 0.12, gain: 0.5 * (1 - i * 0.08), q: 1.1, attack: 0.025, pan: i % 2 ? 0.35 : -0.35 }));
+    }
+    return end;
+  },
+  fruitDrop: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 620 * c.p, to: 300 * c.p, time: c.t, dur: 0.12, gain: 0.22, attack: 0.004 }),
+    softKick(c.ctx, c.out, { freq: 160 * c.p, time: c.t + 0.1, dur: 0.1, gain: 0.34 }),
+  ),
+  water: (c) => {
+    let end = c.t;
+    [0, 0.07, 0.16, 0.22, 0.33].forEach((dt, i) => {
+      const f = (380 + ((i * 173) % 400)) * c.p;
+      end = Math.max(end, glide(c.ctx, c.out, { freq: f, to: f * 1.9, time: c.t + dt, dur: 0.07, gain: 0.15, attack: 0.006, pan: (i % 3 - 1) * 0.3 }));
+    });
+    return end;
+  },
+  butterfly: (c) => {
+    let end = c.t;
+    [88, 91, 88, 93, 91].forEach((m, i) => {
+      end = Math.max(end, n(c, glock, m, i * 0.075, 0.2, 0.11 + (i % 2) * 0.03, (i % 2 ? 0.4 : -0.4)));
+    });
+    return end;
+  },
+  pinataHit: (c) => Math.max(
+    softKick(c.ctx, c.out, { freq: 170 * c.p, time: c.t, dur: 0.12, gain: 0.5 }),
+    woodblock(c.ctx, c.out, { freq: 560 * c.p, time: c.t, dur: 0.05, gain: 0.22 }),
+    shaker(c.ctx, c.out, { freq: 0, time: c.t + 0.02, dur: 0.05, gain: 0.32 }),
+  ),
+  pinataBreak: (c) => {
+    let end = Math.max(
+      softKick(c.ctx, c.out, { freq: 150 * c.p, time: c.t, dur: 0.15, gain: 0.5 }),
+      noiseSweep(c.ctx, c.out, { freq: 2000, to: 500, time: c.t, dur: 0.35, gain: 0.22, attack: 0.01 }),
+      chord(c, pad, [60, 64, 67, 72], 0.05, 0.9, 0.04),
+    );
+    const fall = [96, 93, 91, 88, 86, 84, 81, 79, 76, 72];
+    fall.forEach((m, i) => {
+      end = Math.max(end, n(c, i % 2 ? marimba : glock, m, 0.08 + i * 0.06, 0.3, i % 2 ? 0.22 : 0.14, (i % 3 - 1) * 0.5));
+    });
+    return end;
+  },
+  chime: (c) => run(c, musicBox, [[79, 0], [84, 0.18], [88, 0.36], [91, 0.6]], 1.2, 0.26, 0.8),
+  notification: (c) => run(c, musicBox, [[86, 0], [91, 0.11]], 0.5, 0.28),
+  unlock: (c) => {
+    let end = chord(c, pad, [60, 67, 72, 76], 0, 1.6, 0.05);
+    end = Math.max(end, n(c, softBass, 48, 0, 1.6, 0.22));
+    end = Math.max(end, run(c, flute, [[72, 0.15], [74, 0.45], [79, 0.75]], 0.3, 0.18));
+    end = Math.max(end, n(c, flute, 84, 1.05, 0.8, 0.2));
+    end = Math.max(end, run(c, glock, [[84, 1.05], [88, 1.13], [91, 1.21], [96, 1.29]], 0.8, 0.13, 1));
+    return end;
+  },
+  gift: (c) => Math.max(
+    run(c, softPluck, [[67, 0], [72, 0.07], [76, 0.14], [79, 0.21]], 0.35, 0.26),
+    n(c, glock, 88, 0.28, 0.6, 0.2),
+  ),
+  sticker: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 900 * c.p, to: 420 * c.p, time: c.t, dur: 0.05, gain: 0.26, attack: 0.003 }),
+    n(c, glock, 88, 0.05, 0.4, 0.2),
+  ),
+};
+
+/** Per-sfx level trims (set by measurement: see the audio lab). */
+const LEVEL: Partial<Record<SfxName, number>> = {
+  toggle: 0.75, open: 0.72, close: 0.72, cardFlip: 1.6, step: 1.5, typewriter: 3.6, jump: 1.25, land: 1.3,
+  whoosh: 1.9, splash: 2, water: 1.6, xp: 0.72, buy: 0.8, sell: 0.85, correct: 0.8, success: 0.8,
+  wrong: 0.85, questDone: 0.8, dayComplete: 0.8, levelUp: 0.82, rare: 0.85, unlock: 0.88, boxShake: 1.3, treeShake: 2.4,
+};
+
+/** Jingles that push the music down while they play: [duck amount, extra ms]. */
+const DUCKS: Partial<Record<SfxName, number>> = {
+  levelUp: 0.55, questDone: 0.55, dayComplete: 0.65, rare: 0.55, unlock: 0.6, boxOpen: 0.35, pinataBreak: 0.4,
+};
+
+/** Schedule `name` on any context. Returns the time it ends (before reverb tail). */
+export function renderSfxInto(ctx: BaseAudioContext, dest: AudioNode, name: SfxName, time: number, opts?: SfxOpts): number {
+  const recipe = RECIPES[name];
+  if (!recipe) return time;
+  const p = Math.min(4, Math.max(0.25, opts?.pitch ?? 1));
+  const out = ctx.createGain();
+  out.gain.value = Math.max(0, (opts?.gain ?? 1) * (LEVEL[name] ?? 1));
+  out.connect(dest);
+  const end = recipe({ ctx, out, t: time, p });
+  audioClockTimer(ctx, end + 0.05, () => out.disconnect());
+  return end;
+}
+
+// ───────────────────────────── live playback ─────────────────────────────
+
+const RATE_LIMIT_MS = 35;
+const MAX_LIVE = 12;
+const lastPlayed = new Map<SfxName, number>();
+let live = 0;
+
+export function isSfxName(x: string): x is SfxName {
+  return (SFX_NAMES as readonly string[]).includes(x);
+}
+
+export function playSfx(name: SfxName, opts?: SfxOpts): void {
+  try {
+    if (!canPlay()) return;
+    const g = getGraph();
+    if (!g || !RECIPES[name]) return;
+    const nowMs = performance.now();
+    const last = lastPlayed.get(name);
+    if (last !== undefined && nowMs - last < RATE_LIMIT_MS) return;
+    // Bounded polyphony: under a storm of sounds, drop the small ones first.
+    if (live >= MAX_LIVE && !DUCKS[name]) return;
+    lastPlayed.set(name, nowMs);
+    const ctx = g.ctx;
+    const t = ctx.currentTime + 0.005;
+    live++;
+    const end = renderSfxInto(ctx, g.sfx, name, t, opts);
+    audioClockTimer(ctx, end, () => { live = Math.max(0, live - 1); });
+    const d = DUCKS[name];
+    if (d) duck(d, (end - t) * 1000 + 150);
+  } catch {
+    // Audio must never break the game.
+  }
+}

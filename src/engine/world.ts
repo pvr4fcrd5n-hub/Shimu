@@ -1,0 +1,782 @@
+/**
+ * The 3D world behind `WorldApi`: islands, the player, friends, camera, touch controls, effects.
+ * It never touches the save: it reports what happened through events (see src/engine/api.ts).
+ */
+import * as THREE from 'three';
+import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, NpcId, ProfileId, Vec2 } from '../core/types';
+import { npcDef } from '../data';
+import { islandLayout } from '../data/islands';
+import type {
+  CelebrateKind, EmoteName, InteractTarget, MarkerKind, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode,
+} from './api';
+import { Critter } from './critter/rig';
+import { Geo } from './kit/geo';
+import { FX, MAT } from './kit/material';
+import { TAU, clamp, damp, smoothstep } from './kit/math';
+import { Stage, type Quality } from './render/stage';
+import { Actor, wearParts } from './world/actor';
+import { Ambient, Markers, Particles, Rings } from './world/fx';
+import { Island } from './world/island';
+import { Thumbs } from './world/thumbs';
+
+interface Friend {
+  kind: 'npc' | 'visitor';
+  id: string;
+  name: string;
+  actor: Actor;
+  homeX: number; homeZ: number; homeYaw: number;
+  wander: number;
+  wait: number;
+  greet: number;
+  hours?: [number, number];
+}
+
+interface TargetInfo { x: number; y: number; z: number; reach: number; label: string; top: number; friend: Friend | null }
+
+export interface World extends WorldApi {
+  /** Dev / test hooks (not part of the app contract). */
+  debug: {
+    stage(): Stage | null;
+    island(): Island | null;
+    player(): Actor;
+    /** Stop the game camera so a test can place the camera itself. */
+    freeCam(on: boolean): void;
+    friends(): { id: string; x: number; z: number }[];
+  };
+}
+
+const STUDIO = new THREE.Vector3(0, 300, 0);
+const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#FFF6E4', accent: '#FF9CC0', eyes: 'dot' };
+const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
+
+const localDay = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const realHour = (): number => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+const inHours = (h: number, r: [number, number]): boolean => (r[0] <= r[1] ? h >= r[0] && h < r[1] : h >= r[0] || h < r[1]);
+const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+
+export function createWorld(opts: { preserveDrawingBuffer?: boolean } = {}): World { return new WorldImpl(opts); }
+
+class WorldImpl implements World {
+  private stage: Stage | null = null;
+  private canvas: HTMLCanvasElement | null = null;
+  private isl: Island | null = null;
+  private islId: IslandId | null = null;
+  private player = new Actor(DEFAULT_LOOK, undefined, 1);
+  private playerHead = new THREE.Vector3();
+  private friends: Friend[] = [];
+  private visitorDefs: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit }[] = [];
+  private particles = new Particles();
+  private markers = new Markers();
+  private rings = new Rings();
+  private ambient: Ambient | null = null;
+  private thumbs: Thumbs | null = null;
+  private thumbWait: (() => void)[] = [];
+  private handlers = new Map<string, Set<(p: never) => void>>();
+  private modeV: WorldMode = 'explore';
+  private talk: InteractTarget | null = null;
+  private insets: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  private inputOn = true;
+  private clock: { mode: 'real' } | { mode: 'fixed'; hour: number } = { mode: 'real' };
+  private clockT = 99;
+  private time = 0; private last = 0; private raf = 0; private frames = 0; private readyPending = false;
+  private near: InteractTarget | null = null; private nearKey = '';
+  private nearLook = new THREE.Vector3();
+  private collected: string[] = [];
+  private day = localDay();
+  private markerList: { target: InteractTarget; kind: MarkerKind }[] = [];
+  private state: { lighthouse: number; season: 'none' | 'fiesta' } = { lighthouse: 0.3, season: 'none' };
+  private timers: { t: number; fn: () => void }[] = [];
+  // camera
+  private camT = new THREE.Vector3(); private camD = 18; private camP = 0.66; private camSnap = true;
+  private camOff = new THREE.Vector2(); private shadowR = 0; private free = false;
+  // studio
+  private studio = new THREE.Group(); private studioCritter: Critter | null = null; private studioYaw = 0; private studioKey = '';
+  private playerLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
+  private previewLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
+  // input
+  private ptr: { id: number; x0: number; y0: number; x: number; y: number; t0: number; stick: boolean } | null = null;
+  private keys = new Set<string>();
+  private stickX = 0; private stickY = 0;
+  private ray = new THREE.Raycaster();
+  // misc
+  private fps = 60; private manualQuality = false; private slowT = 0;
+  private w = 0; private h = 0;
+  private stepT = 0; private twinkleT = 0; private wasMoving = false;
+
+  constructor(private opts: { preserveDrawingBuffer?: boolean }) {}
+
+  readonly debug = {
+    stage: (): Stage | null => this.stage,
+    island: (): Island | null => this.isl,
+    player: (): Actor => this.player,
+    freeCam: (on: boolean): void => { this.free = on; if (on) this.stage?.camera.clearViewOffset(); },
+    friends: (): { id: string; x: number; z: number }[] => this.friends.map(f => ({ id: f.id, x: f.actor.x, z: f.actor.z })),
+  };
+
+  // ───────────────────────── lifecycle ─────────────────────────
+
+  async mount(canvas: HTMLCanvasElement): Promise<void> {
+    this.canvas = canvas;
+    const stage = (this.stage = new Stage(canvas, { preserveDrawingBuffer: this.opts.preserveDrawingBuffer }));
+    this.thumbs = new Thumbs(stage.renderer);
+    for (const f of this.thumbWait.splice(0)) f();
+    this.buildStudio();
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.studio);
+    canvas.addEventListener('pointerdown', this.onDown);
+    window.addEventListener('pointermove', this.onMove);
+    window.addEventListener('pointerup', this.onUp);
+    window.addEventListener('pointercancel', this.onUp);
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.raf);
+    const c = this.canvas;
+    c?.removeEventListener('pointerdown', this.onDown);
+    window.removeEventListener('pointermove', this.onMove);
+    window.removeEventListener('pointerup', this.onUp);
+    window.removeEventListener('pointercancel', this.onUp);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
+    this.clearIsland();
+    this.particles.dispose();
+    this.thumbs?.dispose();
+    this.player.critter.dispose();
+    this.studioCritter?.dispose();
+    this.stage?.dispose();
+    this.stage = null;
+  }
+
+  setQuality(q: Quality): void { this.manualQuality = true; this.stage?.setQuality(q); }
+
+  private loop = (now: number): void => {
+    this.raf = requestAnimationFrame(this.loop);
+    const stage = this.stage, canvas = this.canvas;
+    if (!stage || !canvas) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000));
+    this.last = now;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (cw !== this.w || ch !== this.h) { this.w = cw; this.h = ch; if (cw && ch) stage.resize(cw, ch); }
+    this.thumbs?.pump(2);
+    if (this.modeV === 'paused' || !cw || !ch) return;
+    this.time += dt;
+    this.fps = damp(this.fps, 1 / dt, 2, dt);
+    this.update(dt);
+    stage.frame(dt, this.time);
+    if (this.readyPending && ++this.frames >= 2) { this.readyPending = false; this.emit('ready', undefined); }
+    if (!this.manualQuality && this.isl) {
+      this.slowT = dt > 0.03 ? this.slowT + dt : Math.max(0, this.slowT - dt * 2);
+      if (this.slowT > 2.5) { this.slowT = 0; if (stage.quality === 'high') stage.setQuality('medium'); else if (stage.quality === 'medium') stage.setQuality('low'); }
+    }
+  };
+
+  // ───────────────────────── islands ─────────────────────────
+
+  private clearIsland(): void {
+    for (const f of this.friends) f.actor.critter.dispose();
+    this.friends = [];
+    if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
+    this.isl?.dispose();
+    this.isl = null; this.islId = null;
+    this.near = null; this.nearKey = '';
+    this.rings.setTarget(null);
+  }
+
+  async loadIsland(id: IslandId, opts: { spawn?: string; at?: Vec2; instant?: boolean } = {}): Promise<void> {
+    const stage = this.stage;
+    if (!stage) throw new Error('world: mount() first');
+    const def = islandLayout(id);
+    if (!def) throw new Error(`world: no layout for island "${id}"`);
+    this.player.cancel(false);
+    this.clearIsland();
+    if (!opts.instant) await new Promise<void>(r => setTimeout(r, 0));
+    const isl = (this.isl = new Island(def, { texSize: stage.quality === 'low' ? 1024 : 2048 }));
+    this.islId = id;
+    stage.scene.add(isl.group);
+    stage.sea.setIsland(isl.terrain.sdf, isl.terrain.half);
+    stage.setSeaColors(def.colors.shallow, def.colors.deep);
+    isl.setState(this.state);
+    isl.setFinds(this.day, this.collected);
+    let seed = 11;
+    for (const n of def.npcs) {
+      const d = npcDef(n.npc);
+      if (!d) continue;
+      const actor = new Actor(d.avatar, d.outfit, seed++);
+      actor.place(n.x, n.z, n.face ?? 0, isl);
+      stage.scene.add(actor.critter.root);
+      this.friends.push({ kind: 'npc', id: n.npc, name: d.name, actor, homeX: n.x, homeZ: n.z, homeYaw: n.face ?? 0, wander: n.wander ?? 0, wait: 2 + Math.random() * 6, greet: 0, hours: n.hours });
+    }
+    this.spawnVisitors();
+    const homes = isl.meadows.length ? isl.meadows : [{ x: def.spawn.x, y: isl.heightAt(def.spawn.x, def.spawn.z), z: def.spawn.z }];
+    this.ambient = new Ambient(homes, def.ambient.butterflies ?? 0, !!def.ambient.fireflies);
+    stage.scene.add(this.ambient.group);
+    let sx = def.spawn.x, sz = def.spawn.z;
+    const face = def.spawn.face ?? Math.PI;
+    if (opts.at) { sx = opts.at.x; sz = opts.at.z; }
+    else if (opts.spawn && opts.spawn !== 'default') { const s = isl.spots.find(q => q.def.id === opts.spawn); if (s) { sx = s.x; sz = s.z; } }
+    const open = isl.nav.nearestOpen(sx, sz, 6);
+    if (open) { sx = open[0]; sz = open[1]; }
+    this.player.place(sx, sz, face, isl);
+    this.camSnap = true;
+    this.readyPending = true; this.frames = 0;
+    this.clockT = 99;
+    this.setMarkers(this.markerList);
+    this.emit('arrive', { island: id });
+  }
+
+  island(): IslandId | null { return this.islId; }
+
+  private spawnVisitors(): void {
+    const isl = this.isl, stage = this.stage;
+    if (!isl || !stage) return;
+    const keep = new Set(this.visitorDefs.map(v => v.id));
+    this.friends = this.friends.filter(f => {
+      if (f.kind === 'visitor' && !keep.has(f.id)) { f.actor.critter.dispose(); return false; }
+      return true;
+    });
+    const cx = isl.def.spawn.x, cz = isl.def.spawn.z;
+    this.visitorDefs.forEach((v, i) => {
+      const have = this.friends.find(f => f.kind === 'visitor' && f.id === v.id);
+      if (have) { have.actor.setLook(v.avatar, v.outfit); have.name = v.name; return; }
+      const a = (i + 1) * 2.4, spot = isl.nav.nearestOpen(cx + Math.cos(a) * 3.2, cz - 4 + Math.sin(a) * 2.2, 6) ?? [cx, cz];
+      const actor = new Actor(v.avatar, v.outfit, 40 + i);
+      actor.place(spot[0], spot[1], 0, isl);
+      stage.scene.add(actor.critter.root);
+      this.friends.push({ kind: 'visitor', id: v.id, name: v.name, actor, homeX: spot[0], homeZ: spot[1], homeYaw: 0, wander: 5, wait: 2 + Math.random() * 4, greet: 0 });
+    });
+  }
+
+  // ───────────────────────── looks and state ─────────────────────────
+
+  setPlayer(avatar: AvatarSpec, outfit: EquippedOutfit): void {
+    this.playerLook = { avatar, outfit };
+    this.player.setLook(avatar, outfit);
+    this.syncStudio();
+  }
+
+  setPreview(avatar: AvatarSpec, outfit: EquippedOutfit = {}): void {
+    this.previewLook = { avatar, outfit };
+    this.syncStudio();
+  }
+
+  setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit }[]): void {
+    this.visitorDefs = list.slice();
+    this.spawnVisitors();
+  }
+
+  setCollected(spawnIds: string[]): void {
+    this.collected = spawnIds.slice();
+    this.isl?.setFinds(this.day, this.collected);
+  }
+
+  setMarkers(list: { target: InteractTarget; kind: MarkerKind }[]): void {
+    this.markerList = list.slice();
+    this.markers.set(list.map(m => ({
+      kind: m.kind,
+      pos: () => {
+        const i = this.info(m.target);
+        if (!i || (i.friend && !i.friend.actor.critter.root.visible)) return null;
+        return { x: i.x, y: i.top + 0.42, z: i.z };
+      },
+    })));
+  }
+
+  setWorldState(state: { lighthouse?: number; season?: 'none' | 'fiesta'; day?: string }): void {
+    if (state.lighthouse !== undefined) this.state.lighthouse = state.lighthouse;
+    if (state.season !== undefined) this.state.season = state.season;
+    this.isl?.setState(this.state);
+    if (state.day !== undefined && state.day !== this.day) { this.day = state.day; this.isl?.setFinds(this.day, this.collected); }
+  }
+
+  // ───────────────────────── modes ─────────────────────────
+
+  setMode(mode: WorldMode, opts: { target?: InteractTarget; npc?: NpcId } = {}): void {
+    const prev = this.modeV;
+    this.modeV = mode;
+    this.talk = opts.target ?? (opts.npc ? { kind: 'npc', id: opts.npc } : null);
+    if (mode !== 'explore') { this.releaseStick(); this.player.cancel(false); }
+    if (mode === 'dialogue' || mode === 'lesson') {
+      const i = this.talk ? this.info(this.talk) : null;
+      if (i) this.player.face(i.x, i.z);
+    }
+    const studio = STUDIO_MODES.includes(mode);
+    if (studio !== STUDIO_MODES.includes(prev)) { this.camSnap = true; this.clockT = 99; if (studio) this.studioYaw = 0; }
+    this.syncStudio();
+    if (prev === 'paused') this.last = performance.now();
+  }
+
+  mode(): WorldMode { return this.modeV; }
+
+  setViewInsets(insets: Partial<ViewInsets>): void { Object.assign(this.insets, insets); }
+
+  turn(dx: number): void { this.studioYaw += dx * 0.011; }
+
+  private syncStudio(): void {
+    if (!this.stage) return;
+    const look = this.modeV === 'creator' ? this.previewLook : this.playerLook;
+    const key = JSON.stringify(look);
+    if (key === this.studioKey && this.studioCritter) return;
+    this.studioKey = key;
+    if (!this.studioCritter) {
+      this.studioCritter = new Critter(look.avatar, { seed: 5 });
+      this.studio.add(this.studioCritter.root);
+    } else if (JSON.stringify(this.studioCritter.look) !== JSON.stringify(look.avatar)) {
+      this.studioCritter.setLook(look.avatar);
+      this.studioCritter.boing(0.12);
+    } else this.studioCritter.boing(0.08);
+    wearParts(this.studioCritter, look.outfit);
+  }
+
+  private buildStudio(): void {
+    const g = new Geo();
+    g.cyl(1.3, 1.42, 0.34, { at: [0, -0.17, 0], c: { y: ['#E9D8FB', '#FFF6E4'] } }, 40);
+    g.ring(1.33, 0.07, { at: [0, -0.01, 0], c: '#FFFFFF' }, 40, 8);
+    g.ring(0.92, 0.028, { at: [0, 0.004, 0], c: '#FFE3A8' }, 40, 6);
+    const base = new THREE.Mesh(g.build(), MAT.solid);
+    base.receiveShadow = true;
+    const c = new Geo();
+    const puffs: [number, number, number, number][] = [[-1.9, -0.5, -0.6, 0.75], [-1.3, -0.62, 0.5, 0.6], [1.7, -0.55, -0.4, 0.8], [1.25, -0.66, 0.6, 0.55], [0, -0.75, -1.5, 0.9], [-2.6, -0.7, 0.2, 0.5], [2.55, -0.72, 0.3, 0.52], [0.2, -0.8, 1.2, 0.6]];
+    for (const [x, y, z, r] of puffs) c.ball(r, { at: [x, y, z], s: [1.25, 0.8, 1], c: { y: ['#EAF3FF', '#FFFFFF'] } }, 16);
+    const clouds = new THREE.Mesh(c.build(), MAT.plush);
+    const s = new Geo();
+    const stars: [number, number, number, number][] = [[-2.3, 1.5, -1.6, 0.16], [2.2, 1.9, -1.9, 0.2], [-1.6, 2.4, -2.4, 0.12], [1.5, 0.9, -2.2, 0.1], [2.9, 0.6, -1.2, 0.13], [-3, 0.5, -1, 0.11], [0.3, 2.7, -2.8, 0.14]];
+    for (const [x, y, z, r] of stars) s.star(r, r * 0.45, { at: [x, y, z], rot: [0, 0, x * 0.4], c: '#FFE27A', glow: 0.5 });
+    const deco = new THREE.Mesh(s.build(), MAT.lit);
+    this.studio.add(base, clouds, deco);
+    this.studio.position.copy(STUDIO);
+    this.studio.visible = false;
+    this.studio.userData.deco = deco;
+  }
+
+  // ───────────────────────── actions ─────────────────────────
+
+  walkTo(target: InteractTarget | Vec2, opts: { interact?: boolean } = {}): Promise<boolean> {
+    return new Promise<boolean>(resolve => {
+      const isl = this.isl, p = this.player;
+      if (!isl) { resolve(false); return; }
+      let gx: number, gz: number;
+      let tgt: InteractTarget | null = null;
+      if ('kind' in target) {
+        const i = this.info(target);
+        if (!i) { resolve(false); return; }
+        tgt = target;
+        const d = Math.hypot(p.x - i.x, p.z - i.z);
+        if (d < i.reach * 0.85) { p.face(i.x, i.z); if (opts.interact) this.interact(target); resolve(true); return; }
+        if (i.friend) { const k = 1.25 / Math.max(d, 0.001); gx = i.x + (p.x - i.x) * k; gz = i.z + (p.z - i.z) * k; }
+        else { gx = i.x; gz = i.z; }
+      } else { gx = target.x; gz = target.z; }
+      const path = isl.nav.path(p.x, p.z, gx, gz);
+      if (!path) { resolve(false); return; }
+      if (p.critter.emoting) p.critter.stop();
+      p.follow(path, 4.8, ok => {
+        if (ok && tgt) {
+          const i = this.info(tgt);
+          if (i) p.face(i.x, i.z);
+          if (opts.interact && i && Math.hypot(p.x - i.x, p.z - i.z) < i.reach + 0.6) this.interact(tgt);
+        }
+        resolve(ok);
+      });
+    });
+  }
+
+  playerPos(): Vec2 { return { x: this.player.x, z: this.player.z }; }
+
+  teleport(pos: Vec2): void {
+    const open = this.isl?.nav.nearestOpen(pos.x, pos.z, 8);
+    this.player.place(open ? open[0] : pos.x, open ? open[1] : pos.z, this.player.yaw, this.isl);
+    this.camSnap = true;
+  }
+
+  emote(name: EmoteName): void { this.player.critter.play(name); }
+
+  npcEmote(id: NpcId, name: EmoteName): void { this.friends.find(f => f.kind === 'npc' && f.id === id)?.actor.critter.play(name); }
+
+  celebrate(kind: CelebrateKind): void {
+    if (STUDIO_MODES.includes(this.modeV)) {
+      this.particles.burst(kind, STUDIO.x, STUDIO.y, STUDIO.z, STUDIO.y);
+      this.studioCritter?.play(kind === 'hearts' ? 'wave' : 'cheer');
+      return;
+    }
+    const p = this.player;
+    this.particles.burst(kind, p.x, p.y, p.z, p.y);
+    if (kind !== 'sparkle' && !p.walking && p.speed < 0.5) p.critter.play(kind === 'hearts' ? 'wave' : 'cheer');
+    p.critter.happy = 1;
+  }
+
+  setClock(c: { mode: 'real' } | { mode: 'fixed'; hour: number }): void { this.clock = c; this.clockT = 99; }
+
+  setInputEnabled(on: boolean): void { this.inputOn = on; if (!on) this.releaseStick(); }
+
+  useNearest(): void { if (this.near && this.modeV === 'explore') this.interact(this.near); }
+
+  renderThumb(req: ThumbRequest): Promise<string> {
+    if (this.thumbs) return this.thumbs.request(req);
+    return new Promise<string>(resolve => this.thumbWait.push(() => { void this.thumbs!.request(req).then(resolve); }));
+  }
+
+  on<K extends keyof WorldEvents>(ev: K, fn: (payload: WorldEvents[K]) => void): () => void {
+    let set = this.handlers.get(ev);
+    if (!set) { set = new Set(); this.handlers.set(ev, set); }
+    set.add(fn as (p: never) => void);
+    return () => { set!.delete(fn as (p: never) => void); };
+  }
+
+  private emit<K extends keyof WorldEvents>(ev: K, payload: WorldEvents[K]): void {
+    const set = this.handlers.get(ev);
+    if (set) for (const fn of [...set]) (fn as (p: WorldEvents[K]) => void)(payload);
+  }
+
+  stats(): { fps: number; drawCalls: number; triangles: number } {
+    const i = this.stage?.renderer.info.render;
+    return { fps: Math.round(this.fps), drawCalls: i?.calls ?? 0, triangles: i?.triangles ?? 0 };
+  }
+
+  // ───────────────────────── targets ─────────────────────────
+
+  private info(t: InteractTarget): TargetInfo | null {
+    if (t.kind === 'spot') {
+      const s = this.isl?.spots.find(q => q.def.id === t.id);
+      if (!s) return null;
+      return { x: s.x, y: s.y, z: s.z, reach: s.r, label: s.def.label, top: s.y + (s.prop ? s.prop.height : 1.15), friend: null };
+    }
+    const f = this.friends.find(q => q.kind === t.kind && q.id === t.id);
+    if (!f) return null;
+    const a = f.actor, sc = a.critter.def.scale;
+    return { x: a.x, y: a.y, z: a.z, reach: 2.1, label: f.name, top: a.y + (1.0 + (a.critter.def.hover ?? 0)) * sc, friend: f };
+  }
+
+  private interact(target: InteractTarget): void {
+    const i = this.info(target), p = this.player;
+    if (i) p.face(i.x, i.z);
+    if (target.kind === 'spot' && target.service === 'tree') {
+      const s = this.isl?.spots.find(q => q.def.id === target.id);
+      p.critter.play('push');
+      this.timers.push({ t: 0.3, fn: () => {
+        if (!s) return;
+        if (s.prop) s.prop.wobble = 1;
+        const px = s.prop?.x ?? s.x, pz = s.prop?.z ?? s.z;
+        this.particles.leaves(px, s.y + (s.prop ? s.prop.height * 0.72 : 1.8), pz, s.y);
+        this.emit('shake', { spot: target.id });
+      } });
+      return;
+    }
+    this.emit('interact', { target });
+  }
+
+  // ───────────────────────── frame update ─────────────────────────
+
+  private update(dt: number): void {
+    const stage = this.stage!, isl = this.isl, t = this.time, p = this.player;
+    const studio = STUDIO_MODES.includes(this.modeV);
+    this.clockT += dt;
+    if (this.clockT > 4) {
+      this.clockT = 0;
+      const h = studio ? 11.5 : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
+      if (Math.abs(h - stage.hour) > 0.002) stage.setHour(h);
+    }
+    for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
+    if (isl) isl.group.visible = !studio;
+    stage.sea.mesh.visible = !studio;
+    this.studio.visible = studio;
+    p.critter.root.visible = !studio;
+    this.markers.group.visible = !studio && this.modeV === 'explore';
+    this.rings.group.visible = !studio;
+    if (this.ambient) this.ambient.group.visible = !studio;
+    for (const f of this.friends) if (studio) f.actor.critter.root.visible = false;
+    if (studio) {
+      const c = this.studioCritter;
+      if (c) { c.root.rotation.y = this.studioYaw; c.update(dt, t); }
+      const deco = this.studio.userData.deco as THREE.Object3D | undefined;
+      if (deco) deco.position.y = Math.sin(t * 0.8) * 0.06;
+    } else if (isl) {
+      this.applyInput();
+      p.update(dt, t, isl);
+      this.playerHead.set(p.x, p.y + 0.66 * p.critter.def.scale, p.z);
+      this.updateFriends(dt);
+      this.updateFinds(dt);
+      this.updateNear();
+      isl.update(dt, t, FX.uGlow.value);
+      this.ambient?.update(t);
+      this.markers.update(t);
+      this.rings.update(dt, t);
+      const moving = p.speed > 0.4;
+      if (moving !== this.wasMoving) { this.wasMoving = moving; this.emit('moving', { moving }); }
+      if (p.speed > 3.6) {
+        this.stepT -= dt;
+        if (this.stepT <= 0) { this.stepT = 0.24; this.particles.puff(p.x, p.y, p.z, isl.terrain.kindAt(p.x, p.z) === 'grass' ? '#D9F5C4' : '#FFF1D0'); }
+      }
+      p.critter.happy = damp(p.critter.happy, 0, 0.6, dt);
+    }
+    this.particles.update(dt);
+    this.updateCamera(dt);
+  }
+
+  private applyInput(): void {
+    const p = this.player;
+    let sx = this.stickX, sy = this.stickY;
+    const k = this.keys;
+    if (k.size) {
+      const kx = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+      const ky = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
+      if (kx || ky) { const l = Math.hypot(kx, ky), m = k.has('shift') ? 0.45 : 1; sx = (kx / l) * m; sy = (ky / l) * m; }
+    }
+    const mag = this.inputOn && this.modeV === 'explore' ? Math.min(1, Math.hypot(sx, sy)) : 0;
+    if (mag > 0.14) {
+      const sp = 2.3 + 2.9 * smoothstep(0.4, 0.85, mag);
+      p.wishX = (sx / mag) * sp; p.wishZ = (sy / mag) * sp;
+    } else { p.wishX = 0; p.wishZ = 0; }
+  }
+
+  private updateFriends(dt: number): void {
+    const isl = this.isl!, p = this.player, hour = this.stage!.hour, t = this.time;
+    for (const f of this.friends) {
+      const a = f.actor;
+      const out = !f.hours || inHours(hour, f.hours);
+      a.critter.root.visible = out;
+      if (!out) continue;
+      const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz);
+      const talking = !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore';
+      if (d < 2.9 || talking) {
+        if (a.walking) a.cancel(false);
+        if (a.critter.emoting === 'sit') a.critter.stop();
+        a.face(p.x, p.z);
+        a.critter.lookAt(this.playerHead);
+        if (f.greet <= 0 && d < 2.6 && this.modeV === 'explore' && !a.critter.emoting) { a.critter.play('wave'); f.greet = 45; }
+        a.critter.happy = damp(a.critter.happy, 1, 4, dt);
+        // do not let the player walk through a friend
+        if (d < 0.62 && d > 0.001) { const nx = a.x + (dx / d) * 0.62, nz = a.z + (dz / d) * 0.62; if (isl.nav.free(nx, nz)) { p.x = nx; p.z = nz; } }
+      } else {
+        a.critter.lookAt(null);
+        a.critter.happy = damp(a.critter.happy, 0, 2, dt);
+        f.wait -= dt;
+        if (!a.walking && f.wait <= 0) {
+          f.wait = 4 + Math.random() * 8;
+          const roll = Math.random();
+          if (f.wander > 0 && roll < 0.7) {
+            const ang = Math.random() * TAU, r = Math.sqrt(Math.random()) * f.wander;
+            const tx = f.homeX + Math.cos(ang) * r, tz = f.homeZ + Math.sin(ang) * r;
+            if (isl.nav.open(tx, tz) && isl.nav.clear(a.x, a.z, tx, tz)) {
+              if (a.critter.emoting) a.critter.stop();
+              a.follow([[tx, tz]], f.kind === 'visitor' ? 2.5 : 1.7);
+            }
+          } else if (f.kind === 'visitor' && roll < 0.9) a.critter.play(pick(['dance', 'wave', 'sit', 'think', 'spin'] as const));
+          else if (f.kind === 'npc' && Math.hypot(a.x - f.homeX, a.z - f.homeZ) < 0.6) a.faceYaw = f.homeYaw;
+        }
+      }
+      if (f.greet > 0) f.greet -= dt;
+      a.update(dt, t, isl);
+    }
+  }
+
+  private updateFinds(dt: number): void {
+    const isl = this.isl!, p = this.player;
+    for (const f of isl.finds) {
+      if (f.taken || !f.obj || !f.item) continue;
+      if (this.modeV === 'explore' && Math.hypot(p.x - f.x, p.z - f.z) < 0.9) {
+        f.taken = true; f.pop = 1;
+        this.particles.sparkle(f.x, f.y + f.lift + 0.35, f.z, 12);
+        p.critter.boing(0.16); p.critter.happy = 1;
+        this.emit('collect', { spawn: f.def.id, item: f.item });
+      }
+    }
+    this.twinkleT -= dt;
+    if (this.twinkleT <= 0) {
+      this.twinkleT = 0.35;
+      const live = isl.finds.filter(f => !f.taken && f.obj && Math.hypot(p.x - f.x, p.z - f.z) < 20);
+      if (live.length) { const f = pick(live); this.particles.sparkle(f.x + (Math.random() - 0.5) * 0.3, f.y + f.lift + 0.3, f.z + (Math.random() - 0.5) * 0.3, 1); }
+    }
+  }
+
+  private updateNear(): void {
+    const isl = this.isl!, p = this.player;
+    let best: { target: InteractTarget; info: TargetInfo; score: number } | null = null;
+    if (this.modeV === 'explore') {
+      for (const f of this.friends) {
+        if (!f.actor.critter.root.visible) continue;
+        const d = Math.hypot(p.x - f.actor.x, p.z - f.actor.z);
+        if (d >= 2.1) continue;
+        const score = d / 2.1;
+        if (!best || score < best.score) { const target = { kind: f.kind, id: f.id } as InteractTarget; best = { target, info: this.info(target)!, score }; }
+      }
+      for (const s of isl.spots) {
+        const d = Math.hypot(p.x - s.x, p.z - s.z);
+        if (d >= s.r) continue;
+        const score = d / s.r + 0.08;
+        if (!best || score < best.score) { const target: InteractTarget = { kind: 'spot', id: s.def.id, service: s.def.service }; best = { target, info: this.info(target)!, score }; }
+      }
+    }
+    const key = best ? `${best.target.kind}:${best.target.id}` : '';
+    if (key !== this.nearKey) {
+      this.nearKey = key;
+      this.near = best?.target ?? null;
+      this.emit('near', { target: this.near, label: best?.info.label ?? '' });
+    }
+    if (best) {
+      const i = best.info;
+      this.rings.setTarget({ x: i.x, y: i.y, z: i.z, r: i.friend ? 1 : 1.25 });
+      this.nearLook.set(i.x, i.friend ? i.top - 0.3 : i.y + 0.7, i.z);
+      p.critter.lookAt(p.speed < 3 ? this.nearLook : null);
+    } else {
+      this.rings.setTarget(null);
+      p.critter.lookAt(null);
+    }
+  }
+
+  private updateCamera(dt: number): void {
+    const stage = this.stage!, cam = stage.camera, p = this.player;
+    if (this.free || !this.w || !this.h) return;
+    const aspect = cam.aspect, portrait = aspect < 1;
+    const fov = portrait ? 40 : 32;
+    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const tanH = Math.tan((fov * Math.PI) / 360);
+    const ins = this.insets;
+    const freeW = Math.max(120, this.w - ins.left - ins.right), freeH = Math.max(120, this.h - ins.top - ins.bottom);
+    let tx: number, ty: number, tz: number, dist: number, pitch: number, offY = 0, range = 16;
+    const mode = this.modeV;
+    const talk = (mode === 'dialogue' || mode === 'lesson') && this.talk ? this.info(this.talk) : null;
+    if (STUDIO_MODES.includes(mode)) {
+      tx = STUDIO.x; ty = STUDIO.y + 0.56; tz = STUDIO.z;
+      dist = Math.max((1.95 * (this.h / freeH)) / (2 * tanH), (1.9 * (this.w / freeW)) / (2 * tanH * aspect));
+      pitch = 0.12; range = 5;
+    } else if (talk) {
+      const sep = Math.hypot(talk.x - p.x, talk.z - p.z);
+      tx = (p.x + talk.x) / 2; tz = (p.z + talk.z) / 2; ty = (p.y + talk.y) / 2 + 0.55;
+      dist = clamp(Math.max(((sep + 2.7) * (this.w / freeW)) / (2 * tanH * aspect), (2.7 * (this.h / freeH)) / (2 * tanH)), 5, 17);
+      pitch = 0.36; range = 9;
+    } else {
+      const W = portrait ? 7.6 : clamp(11 + aspect * 2.6, 13, 17);
+      dist = clamp(W / (2 * tanH * aspect), 12, 26);
+      tx = p.x + p.vx * 0.22; tz = p.z + p.vz * 0.22; ty = p.y + 0.6;
+      pitch = 0.68; offY = 0.07; range = clamp(dist * 0.8, 14, 20);
+    }
+    const k = this.camSnap ? 1 : 1 - Math.exp(-(mode === 'explore' ? 7 : 4.5) * dt);
+    const ks = this.camSnap ? 1 : 1 - Math.exp(-3.6 * dt);
+    this.camT.x += (tx - this.camT.x) * k; this.camT.z += (tz - this.camT.z) * k; this.camT.y += (ty - this.camT.y) * ks;
+    this.camD += (dist - this.camD) * ks; this.camP += (pitch - this.camP) * ks;
+    const ox = (ins.left - ins.right) / 2, oy = (ins.top - ins.bottom) / 2 + offY * this.h;
+    this.camOff.x += (ox - this.camOff.x) * ks; this.camOff.y += (oy - this.camOff.y) * ks;
+    this.camSnap = false;
+    cam.position.set(this.camT.x, this.camT.y + Math.sin(this.camP) * this.camD, this.camT.z + Math.cos(this.camP) * this.camD);
+    cam.lookAt(this.camT);
+    if (Math.abs(this.camOff.x) > 0.5 || Math.abs(this.camOff.y) > 0.5) cam.setViewOffset(this.w, this.h, -this.camOff.x, -this.camOff.y, this.w, this.h);
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
+    if (Math.abs(range - this.shadowR) > 0.5) { this.shadowR = range; stage.setShadowRange(range); }
+    stage.focusShadow(this.camT);
+  }
+
+  // ───────────────────────── input ─────────────────────────
+
+  private releaseStick(): void {
+    if (this.ptr?.stick) this.emit('stick', null);
+    this.ptr = null;
+    this.stickX = this.stickY = 0;
+    this.keys.clear();
+  }
+
+  private onDown = (e: PointerEvent): void => {
+    if (this.ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const studio = STUDIO_MODES.includes(this.modeV);
+    if (!studio && (!this.inputOn || this.modeV !== 'explore')) return;
+    this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), stick: false };
+    try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+  };
+
+  private onMove = (e: PointerEvent): void => {
+    const q = this.ptr;
+    if (!q || e.pointerId !== q.id) return;
+    if (STUDIO_MODES.includes(this.modeV)) { this.turn(e.clientX - q.x); q.x = e.clientX; q.stick = true; return; }
+    q.x = e.clientX; q.y = e.clientY;
+    let dx = q.x - q.x0, dy = q.y - q.y0, d = Math.hypot(dx, dy);
+    if (!q.stick && d > 12) q.stick = true;
+    if (!q.stick) return;
+    const R = 58;
+    if (d > R * 1.4) { q.x0 = q.x - (dx / d) * R * 1.4; q.y0 = q.y - (dy / d) * R * 1.4; dx = q.x - q.x0; dy = q.y - q.y0; d = R * 1.4; }
+    const kk = d > R ? R / d : 1;
+    this.stickX = (dx * kk) / R; this.stickY = (dy * kk) / R;
+    const rect = this.canvas!.getBoundingClientRect();
+    this.emit('stick', { x: q.x0 - rect.left, y: q.y0 - rect.top, dx: dx * kk, dy: dy * kk });
+  };
+
+  private onUp = (e: PointerEvent): void => {
+    const q = this.ptr;
+    if (!q || e.pointerId !== q.id) return;
+    this.ptr = null;
+    if (q.stick) { this.stickX = this.stickY = 0; if (!STUDIO_MODES.includes(this.modeV)) this.emit('stick', null); return; }
+    if (e.type === 'pointerup' && performance.now() - q.t0 < 600 && this.inputOn && this.modeV === 'explore') this.tap(q.x, q.y);
+  };
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    const el = document.activeElement;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
+    if (!this.inputOn || this.modeV !== 'explore') return;
+    const key = e.key.toLowerCase();
+    if (key === 'e' || key === 'enter' || key === ' ') { if (!e.repeat) this.useNearest(); return; }
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) { this.keys.add(key); if (key.startsWith('arrow')) e.preventDefault(); }
+  };
+  private onKeyUp = (e: KeyboardEvent): void => { this.keys.delete(e.key.toLowerCase()); };
+  private onBlur = (): void => { this.keys.clear(); };
+
+  private tap(cx: number, cy: number): void {
+    const isl = this.isl, stage = this.stage, canvas = this.canvas;
+    if (!isl || !stage || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1));
+    this.ray.setFromCamera(ndc, stage.camera);
+    const ray = this.ray.ray, hit = new THREE.Vector3(), sphere = new THREE.Sphere();
+    let best: { d: number; target: InteractTarget } | null = null;
+    const test = (x: number, y: number, z: number, r: number, target: InteractTarget): void => {
+      sphere.center.set(x, y, z); sphere.radius = r;
+      if (!ray.intersectSphere(sphere, hit)) return;
+      const d = hit.distanceTo(ray.origin);
+      if (!best || d < best.d) best = { d, target };
+    };
+    for (const f of this.friends) {
+      const a = f.actor;
+      if (!a.critter.root.visible) continue;
+      const sc = a.critter.def.scale;
+      test(a.x, a.y + (0.55 + (a.critter.def.hover ?? 0)) * sc, a.z, 0.62, { kind: f.kind, id: f.id } as InteractTarget);
+    }
+    for (const s of isl.spots) {
+      const target: InteractTarget = { kind: 'spot', id: s.def.id, service: s.def.service };
+      test(s.x, s.y + 0.5, s.z, 0.8, target);
+      if (s.prop) test(s.prop.x, s.prop.y + s.prop.height * 0.5, s.prop.z, Math.max(0.5, Math.min(s.prop.height * 0.5, s.prop.radius + 0.4)), target);
+    }
+    const found = best as { d: number; target: InteractTarget } | null;
+    if (found) { void this.walkTo(found.target, { interact: true }); return; }
+    let label: { d: number; l: { es: string; en: string } } | null = null;
+    for (const l of isl.labels) {
+      if (!ray.intersectBox(l.box, hit)) continue;
+      const d = hit.distanceTo(ray.origin);
+      if (!label || d < label.d) label = { d, l: l.label };
+    }
+    // ground point under the finger
+    let ground: THREE.Vector3 | null = null;
+    const pt = new THREE.Vector3();
+    let prev = 0;
+    for (let s = 2; s < 160; s += 0.5) {
+      pt.copy(ray.origin).addScaledVector(ray.direction, s);
+      if (pt.y < isl.heightAt(pt.x, pt.z)) {
+        let lo = prev, hi = s;
+        for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; pt.copy(ray.origin).addScaledVector(ray.direction, mid); if (pt.y < isl.heightAt(pt.x, pt.z)) hi = mid; else lo = mid; }
+        ground = pt.clone();
+        break;
+      }
+      prev = s;
+    }
+    const lab = label as { d: number; l: { es: string; en: string } } | null;
+    if (lab && (!ground || lab.d < ground.distanceTo(ray.origin) - 0.2)) { this.emit('label', lab.l); return; }
+    if (!ground) return;
+    const open = isl.nav.nearestOpen(ground.x, ground.z, 3);
+    if (!open) return;
+    const path = isl.nav.path(this.player.x, this.player.z, open[0], open[1]);
+    if (!path) return;
+    this.rings.tapAt(open[0], isl.heightAt(open[0], open[1]), open[1]);
+    if (this.player.critter.emoting) this.player.critter.stop();
+    this.player.follow(path, 4.8);
+  }
+}

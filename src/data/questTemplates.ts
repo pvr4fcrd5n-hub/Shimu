@@ -1,0 +1,163 @@
+/**
+ * Island quests ("Aventuras"). The daily picker chooses a few (seeded by day + profile), only on
+ * islands the profile has unlocked, never yesterday's. They pay pearls and XP, never stars.
+ * Collect goals use find tags (concha, bicho, fruta, flor, tesoro). Visit goals use the spot ids
+ * the lead creates on Isla Shimu (see SHIMU_SPOTS).
+ */
+import type { IslandQuestTemplate } from './schema';
+import { FIESTA_SEASON } from './items/outfits';
+
+/** Spot ids that exist on Isla Shimu and may be used by 'visit' goals. */
+export const SHIMU_SPOTS = [
+  'lighthouse', 'fountain', 'pier', 'quest_board', 'orchard', 'garden', 'balloon_deck', 'cafe',
+  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita',
+] as const;
+
+const FIESTA = FIESTA_SEASON;
+const REYES = { from: '01-01', to: '01-06' };
+
+export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
+  // ───────── Isla Shimu: collect ─────────
+  { id: 'q_shells3', title: 'Junta 3 conchas', subtitle: 'Busca en la playa, cerca del muelle.', icon: 'shell', island: 'shimu',
+    goal: { type: 'collect', tag: 'concha', count: 3 } },
+  { id: 'q_shells5', title: 'Tesoros de la playa', subtitle: 'Encuentra 5 conchas o estrellas de mar.', icon: 'shell', island: 'shimu',
+    goal: { type: 'collect', tag: 'concha', count: 5 }, minLevel: 4 },
+  { id: 'q_bugs2', title: 'Encuentra 2 bichitos', subtitle: 'Mira entre las flores del jardín.', icon: 'bug', island: 'shimu',
+    goal: { type: 'collect', tag: 'bicho', count: 2 } },
+  { id: 'q_bugs4', title: 'Safari de bichitos', subtitle: 'Encuentra 4 bichitos por la isla.', icon: 'bug', island: 'shimu',
+    goal: { type: 'collect', tag: 'bicho', count: 4 }, minLevel: 3 },
+  { id: 'q_flowers3', title: 'Junta 3 flores', subtitle: 'Un ramito para alguien especial.', icon: 'flower', island: 'shimu',
+    goal: { type: 'collect', tag: 'flor', count: 3 } },
+  { id: 'q_fruit4', title: 'Junta 4 frutas', subtitle: 'El huerto está lleno hoy.', icon: 'fruit', island: 'shimu',
+    goal: { type: 'collect', tag: 'fruta', count: 4 } },
+  { id: 'q_treasure1', title: 'Encuentra un tesoro', subtitle: 'Algo brilla por ahí…', icon: 'search', island: 'shimu',
+    goal: { type: 'collect', tag: 'tesoro', count: 1 } },
+
+  // ───────── Isla Shimu: garden and orchard ─────────
+  { id: 'q_water2', title: 'Riega 2 plantitas', subtitle: 'Tu jardín tiene sed.', icon: 'water', island: 'shimu',
+    goal: { type: 'water', count: 2 } },
+  { id: 'q_water4', title: 'Jardín feliz: riega 4', subtitle: 'Cada gotita las hace crecer.', icon: 'water', island: 'shimu',
+    goal: { type: 'water', count: 4 }, minLevel: 3 },
+  { id: 'q_shake3', title: 'Sacude 3 árboles', subtitle: '¿Qué caerá? ¡A ver!', icon: 'tree', island: 'shimu',
+    goal: { type: 'shake', count: 3 } },
+  { id: 'q_shake5', title: 'Gran cosecha del huerto', subtitle: 'Sacude los 5 árboles del huerto.', icon: 'tree', island: 'shimu',
+    goal: { type: 'shake', count: 5 }, minLevel: 5 },
+
+  // ───────── Isla Shimu: visit ─────────
+  { id: 'q_visit_lighthouse', title: 'Visita el Faro de Estrellas', subtitle: 'Mira cuánto brilla hoy.', icon: 'lighthouse', island: 'shimu',
+    goal: { type: 'visit', spot: 'lighthouse' } },
+  { id: 'q_visit_pier', title: 'Saluda al mar desde el muelle', icon: 'pin', island: 'shimu',
+    goal: { type: 'visit', spot: 'pier' } },
+  { id: 'q_visit_fountain', title: 'Pide un deseo en la fuente', subtitle: 'La fuente de estrella está en la plaza.', icon: 'sparkle', island: 'shimu',
+    goal: { type: 'visit', spot: 'fountain' } },
+  { id: 'q_visit_library', title: 'Pasa por la biblioteca', subtitle: 'Tula tiene un libro nuevo.', icon: 'book', island: 'shimu',
+    goal: { type: 'visit', spot: 'library' }, npc: 'tula' },
+  { id: 'q_visit_workshop', title: 'Visita el taller de Castor', subtitle: '¿Qué estará construyendo?', icon: 'hand', island: 'shimu',
+    goal: { type: 'visit', spot: 'workshop' }, npc: 'castor' },
+  { id: 'q_visit_observatory', title: 'Asómate al observatorio', subtitle: 'La Doctora Luna quiere enseñarte algo.', icon: 'moon', island: 'shimu',
+    goal: { type: 'visit', spot: 'observatory' }, npc: 'luna' },
+  { id: 'q_visit_nest', title: 'Sube al Nido de Miss Robin', subtitle: 'Hello! Te está esperando.', icon: 'bell', island: 'shimu',
+    goal: { type: 'visit', spot: 'nest_school' }, npc: 'robin' },
+  { id: 'q_visit_cafe', title: 'Un ratito en el café', subtitle: 'Nana Coco tiene chocolate calientito.', icon: 'heart', island: 'shimu',
+    goal: { type: 'visit', spot: 'cafe' }, npc: 'coco' },
+  { id: 'q_visit_balloon', title: 'Mira el globo de cerca', subtitle: 'El Capitán Brisa lo está revisando.', icon: 'balloon', island: 'shimu',
+    goal: { type: 'visit', spot: 'balloon_deck' }, npc: 'brisa' },
+  { id: 'q_visit_boutique', title: 'Curiosea en la boutique', subtitle: 'Hoy hay ropa nueva.', icon: 'shirt', island: 'shimu',
+    goal: { type: 'visit', spot: 'boutique' } },
+  { id: 'q_visit_tiendita', title: 'Pasa a la Tiendita de Tito', subtitle: 'Tito tiene una historia nueva.', icon: 'shop', island: 'shimu',
+    goal: { type: 'visit', spot: 'tiendita' }, npc: 'tito' },
+  { id: 'q_visit_garden', title: 'Dale una vuelta a tu jardín', icon: 'seed', island: 'shimu',
+    goal: { type: 'visit', spot: 'garden' } },
+  { id: 'q_visit_board', title: 'Revisa el tablón de misiones', icon: 'quests', island: 'shimu',
+    goal: { type: 'visit', spot: 'quest_board' } },
+  { id: 'q_visit_orchard', title: 'Pasea por el huerto', subtitle: 'Huele a naranjas y manzanas.', icon: 'apple', island: 'shimu',
+    goal: { type: 'visit', spot: 'orchard' } },
+
+  // ───────── Isla Shimu: talk ─────────
+  { id: 'q_talk_plaza', title: 'Saluda a 3 amigos', subtitle: 'Nana Coco, Tito y Mimi.', icon: 'heart', island: 'shimu',
+    goal: { type: 'talk', npcs: ['coco', 'tito', 'mimi'] } },
+  { id: 'q_talk_north', title: 'Ronda de saludos', subtitle: 'Tula, Miss Robin, Castor y Luna.', icon: 'hand', island: 'shimu',
+    goal: { type: 'talk', npcs: ['tula', 'robin', 'castor', 'luna'] }, minLevel: 2 },
+  { id: 'q_talk_sky', title: 'Noticias del cielo', subtitle: 'Platica con el Capitán Brisa y Mimi.', icon: 'cloud', island: 'shimu',
+    goal: { type: 'talk', npcs: ['brisa', 'mimi'] } },
+
+  // ───────── Isla Shimu: deliver ─────────
+  { id: 'q_give_tea_tula', title: 'Lleva un tecito a Tula', subtitle: 'Lo venden en la Tiendita.', icon: 'gift', island: 'shimu',
+    goal: { type: 'deliver', item: 't_tea', npc: 'tula' }, npc: 'tula' },
+  { id: 'q_give_apple_robin', title: 'Una manzana para Miss Robin', subtitle: 'An apple! Búscala en el huerto.', icon: 'apple', island: 'shimu',
+    goal: { type: 'deliver', item: 'f_apple', npc: 'robin' }, npc: 'robin' },
+  { id: 'q_give_acorn_castor', title: 'Una bellota para Castor', subtitle: 'A veces caen de los árboles.', icon: 'gift', island: 'shimu',
+    goal: { type: 'deliver', item: 'f_acorn', npc: 'castor' }, npc: 'castor', minLevel: 3 },
+  { id: 'q_give_dollar_luna', title: 'Galleta de mar para Luna', subtitle: 'Búscala en la arena.', icon: 'shell', island: 'shimu',
+    goal: { type: 'deliver', item: 'f_sand_dollar', npc: 'luna' }, npc: 'luna', minLevel: 2 },
+  { id: 'q_give_orange_coco', title: 'Naranja para Nana Coco', subtitle: 'Para su jugo de la mañana.', icon: 'fruit', island: 'shimu',
+    goal: { type: 'deliver', item: 'f_orange', npc: 'coco' }, npc: 'coco' },
+  { id: 'q_give_coin_tito', title: 'Tito busca una moneda', subtitle: 'Una moneda antigua para su colección.', icon: 'search', island: 'shimu',
+    goal: { type: 'deliver', item: 'f_coin', npc: 'tito' }, npc: 'tito', minLevel: 3 },
+  { id: 'q_give_tulip_mimi', title: 'Un tulipán para Mimi', subtitle: 'Crece en los jardines.', icon: 'flower', island: 'shimu',
+    goal: { type: 'deliver', item: 'f_tulip', npc: 'mimi' }, npc: 'mimi', minLevel: 2 },
+  { id: 'q_give_cupcake_brisa', title: 'Pastelito para el Capitán', subtitle: 'Para el viaje en globo.', icon: 'gift', island: 'shimu',
+    goal: { type: 'deliver', item: 't_cupcake', npc: 'brisa' }, npc: 'brisa' },
+
+  // ───────── Isla Shimu: emote and wear ─────────
+  { id: 'q_emote_coco', title: 'Baila con Nana Coco', subtitle: 'Un bailecito la pone feliz.', icon: 'music', island: 'shimu',
+    goal: { type: 'emote', npc: 'coco' }, npc: 'coco' },
+  { id: 'q_emote_tito', title: 'Hazle una porra a Tito', icon: 'sparkle', island: 'shimu',
+    goal: { type: 'emote', npc: 'tito' }, npc: 'tito' },
+  { id: 'q_emote_mimi', title: 'Saluda a Mimi con alegría', icon: 'hand', island: 'shimu',
+    goal: { type: 'emote', npc: 'mimi' }, npc: 'mimi' },
+  { id: 'q_emote_castor', title: 'Echa porras a Castor', subtitle: 'Está construyendo algo grande.', icon: 'trophy', island: 'shimu',
+    goal: { type: 'emote', npc: 'castor' }, npc: 'castor' },
+  { id: 'q_wear_new', title: 'Estrena algo nuevo', subtitle: 'Ponte una prenda que no hayas usado.', icon: 'shirt', island: 'shimu',
+    goal: { type: 'wear' } },
+  { id: 'q_wear_head', title: 'Ponte un gorro nuevo', icon: 'hat', island: 'shimu',
+    goal: { type: 'wear', slot: 'head' } },
+  { id: 'q_wear_feet', title: 'Zapatos nuevos, ¡a pasear!', icon: 'outfits', island: 'shimu',
+    goal: { type: 'wear', slot: 'feet' }, minLevel: 2 },
+
+  // ───────── Cayo Coral ─────────
+  { id: 'q_coral_shells4', title: 'Conchas del Cayo Coral', subtitle: 'Las pozas de marea esconden muchas.', icon: 'shell', island: 'coral',
+    goal: { type: 'collect', tag: 'concha', count: 4 } },
+  { id: 'q_coral_fruit3', title: 'Cocos y plátanos', subtitle: 'Junta 3 frutas del cayo.', icon: 'fruit', island: 'coral',
+    goal: { type: 'collect', tag: 'fruta', count: 3 } },
+  { id: 'q_coral_treasure', title: 'Un tesoro en la marea', subtitle: 'La marea trae sorpresas.', icon: 'search', island: 'coral',
+    goal: { type: 'collect', tag: 'tesoro', count: 1 } },
+  { id: 'q_coral_talk', title: 'Visita a Olita', subtitle: 'Está en las pozas de marea.', icon: 'heart', island: 'coral',
+    goal: { type: 'talk', npcs: ['olita'] }, npc: 'olita' },
+  { id: 'q_coral_mango', title: 'Un mango para Olita', icon: 'fruit', island: 'coral',
+    goal: { type: 'deliver', item: 'f_mango', npc: 'olita' }, npc: 'olita' },
+  { id: 'q_coral_dance', title: 'Baila en la arena con Olita', icon: 'music', island: 'coral',
+    goal: { type: 'emote', npc: 'olita' }, npc: 'olita' },
+
+  // ───────── Bosque Susurro ─────────
+  { id: 'q_bosque_bugs3', title: 'Bichitos del bosque', subtitle: 'Busca 3 entre los hongos.', icon: 'bug', island: 'bosque',
+    goal: { type: 'collect', tag: 'bicho', count: 3 } },
+  { id: 'q_bosque_flowers3', title: 'Flores del bosque', subtitle: 'Las campanitas crecen en la sombra.', icon: 'flower', island: 'bosque',
+    goal: { type: 'collect', tag: 'flor', count: 3 } },
+  { id: 'q_bosque_treasure2', title: 'Tesoros entre hongos', subtitle: 'Encuentra 2 tesoros del bosque.', icon: 'key', island: 'bosque',
+    goal: { type: 'collect', tag: 'tesoro', count: 2 } },
+  { id: 'q_bosque_talk', title: 'Un cuento con Pino', subtitle: 'Shhh… está por empezar.', icon: 'book', island: 'bosque',
+    goal: { type: 'talk', npcs: ['pino'] }, npc: 'pino' },
+  { id: 'q_bosque_honey', title: 'Miel para Pino', subtitle: 'Tito vende frascos de miel.', icon: 'gift', island: 'bosque',
+    goal: { type: 'deliver', item: 't_honey', npc: 'pino' }, npc: 'pino' },
+  { id: 'q_bosque_dance', title: 'Despierta a Pino con un baile', icon: 'music', island: 'bosque',
+    goal: { type: 'emote', npc: 'pino' }, npc: 'pino' },
+
+  // ───────── Fiesta season (Dec 16 – Jan 6) ─────────
+  { id: 'q_fiesta_invite', title: 'Invita a todos a la posada', subtitle: 'Nana Coco, Tito, Mimi y el Capitán.', icon: 'mail', island: 'shimu',
+    goal: { type: 'talk', npcs: ['coco', 'tito', 'mimi', 'brisa'] }, season: FIESTA },
+  { id: 'q_fiesta_ponche', title: 'Ponche para Nana Coco', subtitle: 'El ponche calientito está en la Tiendita.', icon: 'gift', island: 'shimu',
+    goal: { type: 'deliver', item: 't_ponche', npc: 'coco' }, npc: 'coco', season: FIESTA },
+  { id: 'q_fiesta_tamal', title: 'Un tamal para Castor', subtitle: 'Trabajó mucho decorando la plaza.', icon: 'gift', island: 'shimu',
+    goal: { type: 'deliver', item: 't_tamal', npc: 'castor' }, npc: 'castor', season: FIESTA },
+  { id: 'q_fiesta_dance', title: 'Baile de posada con Mimi', icon: 'music', island: 'shimu',
+    goal: { type: 'emote', npc: 'mimi' }, npc: 'mimi', season: FIESTA },
+  { id: 'q_fiesta_tree', title: 'Mira el árbol de la plaza', subtitle: 'Está junto a la fuente, lleno de luces.', icon: 'tree', island: 'shimu',
+    goal: { type: 'visit', spot: 'fountain' }, season: FIESTA },
+  { id: 'q_fiesta_wear', title: 'Estrena algo para la fiesta', icon: 'sparkle', island: 'shimu',
+    goal: { type: 'wear' }, season: FIESTA },
+  { id: 'q_fiesta_lights', title: 'Mira el faro de fiesta', subtitle: 'Hoy tiene lucecitas de colores.', icon: 'lighthouse', island: 'shimu',
+    goal: { type: 'visit', spot: 'lighthouse' }, season: FIESTA },
+  { id: 'q_reyes_rosca', title: 'Rosca para Tula', subtitle: 'Para compartir en Día de Reyes.', icon: 'crown', island: 'shimu',
+    goal: { type: 'deliver', item: 't_rosca', npc: 'tula' }, npc: 'tula', season: REYES },
+];
