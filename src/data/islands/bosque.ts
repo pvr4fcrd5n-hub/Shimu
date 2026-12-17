@@ -28,7 +28,7 @@ const puff = (x: number, z: number, s = 1): PropPlacement => ({ model: 'tree_puf
 /** Big mushroom caps (the cap colour is `c0`). */
 const CAP = { coral: '#F58F86', lilac: '#C9B4F4', peach: '#FFC9A3', sky: '#8FD3EE', lemon: '#FFE27A', rose: '#FF9CC0' };
 const cap = (x: number, z: number, c: string, s = 1): PropPlacement => ({ model: 'mushroom_big', x, z, s, rot: x * 1.3 + z, params: { c0: c } });
-const glow = (x: number, z: number, c0?: string, s = 1): PropPlacement =>
+const glow = (x: number, z: number, c0?: string, s = 1.7): PropPlacement =>
   ({ model: 'mushroom_small_glow', x, z, s, rot: x * 2.1, ...(c0 ? { params: { c0 } } : {}) });
 
 /** The moss path from the balloon, north to the story circle. */
@@ -55,7 +55,7 @@ function along(pts: [number, number][], d: number, off: number): [number, number
 const lanterns = (pts: [number, number][], ds: number[], off = 1.75): PropPlacement[] =>
   ds.map((d, i): PropPlacement => {
     const [x, z] = along(pts, d, i % 2 ? off : -off);
-    return { model: 'stone_lantern', x, z, rot: i * 1.9, label: L('farol de piedra', 'lantern') };
+    return { model: 'stone_lantern', x, z, s: 1.3, rot: i * 1.9, label: L('farol de piedra', 'lantern') };
   });
 
 /** The story circle: a half ring of stump seats around Pino, open to the south where the path arrives. */
@@ -79,18 +79,23 @@ const FRUIT_TREES: { id: string; x: number; z: number; fruit: string; item: stri
 
 /** Forest trees: [kind (p pine, r round, u purple puff), x, z, scale]. Dense on the rim, open around paths and clearings. */
 const FOREST: ['p' | 'r' | 'u', number, number, number][] = [
-  ['p', -0.7, -23.3, 0.92], ['p', 2.2, -22.2, 1.01], ['r', -4.8, -22.2, 1.11], ['p', -2.4, -21.8, 1.09],
-  ['p', -14.3, -20.3, 1.1], ['r', -4.2, -20.1, 1.11], ['p', -7.6, -20.0, 1.02], ['r', 3.6, -20.0, 1.13],
-  ['r', -12.2, -19.9, 0.99], ['r', 10.6, -19.4, 1], ['r', 8.4, -19.0, 1.01], ['p', -9.3, -18.8, 1.03],
-  ['u', -17.2, -17.8, 1.12], ['p', -7.6, -17.6, 1.11], ['p', -9.8, -14.7, 1.09], ['r', -7.9, -13.5, 0.97],
-  ['r', -18.5, -12.8, 1.13], ['r', 18.5, -10.4, 1.12], ['r', -17.9, -9.1, 1.07],
-  ['r', 16.0, -8.9, 1.06], ['p', 14.4, -7.4, 1.06], ['r', -17.6, -7.2, 1], ['r', -19.1, -5.6, 0.96],
-  ['r', 17.3, -5.4, 1.03], ['r', 19.5, -4.4, 1.04], ['r', 15.1, -4.0, 0.98], ['p', 17.7, -3.3, 1.13],
-  ['p', 2.2, -3.2, 1], ['r', -19.2, -2.8, 0.98], ['p', -16.8, -0.8, 1.14],
-  ['p', -13.9, 0.2, 0.96], ['p', -7.5, 1.5, 1.06], ['r', -2.7, 2.1, 1.11],
-  ['p', 17.5, 2.6, 1.1], ['p', 19.4, 3.3, 0.92], ['p', -16.5, 4.7, 1.12], ['p', 20.4, 6.7, 1.08],
-  ['p', -18.5, 9.2, 1.13], ['r', -0.9, 10.2, 1.09], ['p', -17.4, 11.3, 0.93], ['p', -4.3, 11.8, 1.07],
-  ['p', -13.3, 12.8, 1.1], ['p', -9.3, 18.5, 1.07], 
+  ['u', -1.6, -23.5, 1.03], ['p', -4.2, -23.4, 1.04], ['p', 2.7, -23.2, 1.08], ['r', 5.1, -23.1, 1.12],
+  ['p', 0.6, -22.8, 1.06], ['p', -3.4, -21.5, 0.93], ['p', 3.9, -21.3, 1.09], ['p', -14.4, -20.8, 1.08],
+  ['p', -10.5, -20.5, 0.96], ['p', 6.0, -20.4, 1.06], ['p', -5.0, -20.1, 1.13], ['p', 15.1, -20.0, 0.95],
+  ['p', 8.6, -19.9, 1.02], ['p', -8.3, -19.7, 0.98], ['r', -17.1, -19.3, 0.99], ['p', 3.6, -19.3, 0.96],
+  ['p', 10.8, -19.1, 1.09], ['p', -11.9, -19.0, 1.02], ['p', -14.4, -18.8, 1.01], ['p', 16.9, -18.3, 1.07],
+  ['p', -10.2, -17.5, 1.1], ['p', -7.8, -17.0, 1.04], ['p', -19.2, -16.2, 1.13], ['p', -9.2, -14.8, 1.08],
+  ['p', 19.2, -13.2, 0.93], ['p', -18.6, -12.6, 1.01], ['p', 20.0, -10.5, 1.06], ['p', 12.9, -8.7, 1.08],
+  ['p', -2.2, -8.4, 1.01], ['p', -19.1, -8.2, 1.12], ['p', 15.2, -7.8, 0.95], ['u', 20.6, -7.4, 1.1],
+  ['r', -4.6, -6.7, 1.08], ['p', -20.3, -6.7, 1.04], ['p', 16.9, -5.6, 0.94], ['p', 19.6, -5.5, 1.05],
+  ['p', -17.8, -5.1, 1.08], ['p', 14.8, -4.1, 0.92], ['p', 20.0, -3.2, 1.1], ['p', -18.9, -3.2, 1.07],
+  ['p', 18.0, -2.3, 0.93], ['p', 18.4, -0.0, 1], ['p', -18.1, 0.0, 1.11], ['p', -12.7, 0.3, 1],
+  ['p', -4.8, 1.4, 1.09], ['p', -7.5, 2.0, 0.96], ['p', 18.0, 2.3, 1.06], ['p', 20.1, 3.1, 0.97],
+  ['p', -17.5, 3.5, 1.04], ['p', -6.5, 4.2, 1.02], ['p', -15.6, 4.9, 0.95], ['p', -18.9, 5.1, 0.96],
+  ['p', 20.0, 6.1, 0.98], ['p', 20.2, 8.0, 1.02], ['p', -20.3, 8.6, 1.07], ['p', -1.0, 9.7, 0.96],
+  ['p', -2.7, 10.9, 0.97], ['p', -17.5, 11.1, 1.12], ['p', -13.2, 13.5, 1.03], ['p', 9.4, 15.5, 1.09],
+  ['p', -11.5, 16.4, 1.08], ['p', 2.1, 17.6, 1.06], ['p', -10.2, 17.8, 1], ['p', -0.1, 19.7, 0.97],
+  ['p', -2.2, 20.3, 1.06],
 ];
 
 export const BOSQUE: IslandDef = {
@@ -111,11 +116,11 @@ export const BOSQUE: IslandDef = {
     { x: -7, z: 5, r: 8 },
   ],
   hills: [
-    { x: -15, z: -13, r: 5.5, h: 0.6, soft: 1 },
-    { x: 15, z: 6, r: 4.5, h: 0.45, soft: 1 },
+    { x: -15, z: -13, r: 5.5, h: 0.9, soft: 1 },
+    { x: 15, z: 6, r: 4.5, h: 0.6, soft: 1 },
   ],
   ponds: [{ x: 10, z: -2, r: 3.4 }],
-  beach: 2.0,
+  beach: 1.0,
   colors: {
     grass: '#86D08A', grass2: '#6EC48C', sand: '#F2E3B4', path: '#D9E4A6', cliff: '#5FB07F',
     shallow: '#86E6DD', deep: '#3FA9DA', plaza: '#E8F0CC',
@@ -146,13 +151,12 @@ export const BOSQUE: IslandDef = {
 
     // ── lanterns along the main path, and at each clearing ──
     ...lanterns(MAIN, [3.5, 7, 13.5, 18, 26.5], 2.0),
-    { model: 'stone_lantern', x: -10.2, z: -5.3, label: L('farol de piedra', 'lantern') },
-    { model: 'stone_lantern', x: 11.0, z: -14.4, label: L('farol de piedra', 'lantern') },
-    { model: 'stone_lantern', x: -1.0, z: 18.2 },
+    { model: 'stone_lantern', s: 1.3, x: -10.2, z: -5.3, label: L('farol de piedra', 'lantern') },
+    { model: 'stone_lantern', s: 1.3, x: 11.0, z: -14.4, label: L('farol de piedra', 'lantern') },
+    { model: 'stone_lantern', s: 1.3, x: -1.0, z: 18.2 },
     { model: 'birdhouse_post', x: -2.0, z: 14.0, rot: 0.4, label: L('casita de pájaros', 'birdhouse') },
     { model: 'birdhouse_post', x: -3.4, z: -18.2, rot: 0.2, params: { c0: '#FF9CC0' }, label: L('casita de pájaros', 'birdhouse') },
     { model: 'birdhouse_post', x: 10.0, z: -15.2, rot: -0.3, params: { c0: '#FFE27A' }, label: L('casita de pájaros', 'birdhouse') },
-    { model: 'birdhouse_post', x: 11.6, z: 7.6, rot: 0.3, label: L('casita de pájaros', 'birdhouse') },
     { model: 'birdhouse_post', x: -3.6, z: -9.2, rot: -0.4, params: { c0: '#C9B4F4' }, label: L('casita de pájaros', 'birdhouse') },
 
     // ── mushroom clusters (different caps) ──
@@ -167,7 +171,7 @@ export const BOSQUE: IslandDef = {
     { model: 'mushrooms', x: 6.4, z: -13.6 },
 
     // ── the fairy ring and the glowing mushrooms ──
-    { model: 'fairy_ring', x: 14.6, z: -15.2, label: L('anillo de hadas', 'fairy ring') },
+    { model: 'fairy_ring', x: 14.6, z: -15.2, s: 1.6, label: L('anillo de hadas', 'fairy ring') },
     glow(13.0, -16.4), glow(16.2, -14.2, '#FFC9F0'), glow(12.2, -14.6, '#FFE9A0'), glow(15.6, -17.6, '#C9B4F4'), glow(10.6, -17.6, '#9FE8E0'),
     glow(17.2, -12.4, '#FFC9F0'), glow(13.4, -12.0, '#FFE9A0', 0.9),
 
@@ -176,6 +180,17 @@ export const BOSQUE: IslandDef = {
     { model: 'lily_pads', x: 11.2, z: -3.0, y: 0.85, rot: 2, solid: 0 },
     { model: 'lily_pads', x: 8.6, z: -3.0, y: 0.85, rot: 4, solid: 0 },
     { id: 'bench_pond', model: 'bench', x: 2.9, z: -1.4, rot: Math.PI / 2, params: { c0: '#A8DDF5' }, label: L('banca', 'bench') },
+
+    // ── bluebells and violet tulips in the shade ──
+    { model: 'flower_patch', x: -10.6, z: 5.4, s: 1.2, params: { c: '#C9B4F4', n: 7 } },
+    { model: 'flower_patch', x: -14.6, z: 7.4, s: 1.2, params: { c: '#A8DDF5', n: 7 } },
+    { model: 'flower_patch', x: -15.4, z: 11.6, s: 1.2, params: { c: '#A8DDF5', n: 7 } },
+    { model: 'tulips', x: -6.4, z: -9.6, s: 1.2, params: { c: '#9B84DC' } },
+    { model: 'tulips', x: 5.2, z: -13.2, s: 1.2, params: { c: '#9B84DC' } },
+
+    // ── the hill of stones ──
+    { model: 'stone_lantern', s: 1.3, x: -15.8, z: -13.0, rot: 0.4, label: L('farol de piedra', 'lantern') },
+    { model: 'stone_lantern', s: 1.3, x: -16.6, z: -13.6, rot: 1.2, label: L('farol de piedra', 'lantern') },
 
     // ── logs, stumps and rocks (moss on top) ──
     { model: 'log', x: -3.8, z: -0.4, rot: 0.5, label: L('tronco', 'log') },
@@ -199,15 +214,15 @@ export const BOSQUE: IslandDef = {
   ],
 
   scatter: [
-    { models: ['fern'], count: 70, area: 'grass', minDist: 1.3, s: [0.9, 1.5], seed: 1 },
-    { models: ['grass_tuft'], count: 170, area: 'grass', minDist: 1.3, s: [0.8, 1.2], seed: 2 },
-    { models: ['flower_patch', 'tulips', 'flower_patch'], count: 14, area: 'grass', minDist: 2.8, seed: 3 },
-    { models: ['mushrooms'], count: 6, area: 'grass', minDist: 4, seed: 4 },
-    { models: ['mushroom_small_glow'], count: 9, area: 'grass', minDist: 5.5, seed: 5 },
-    { models: ['bush'], count: 8, area: 'grass', minDist: 5, solid: true, seed: 6 },
+    { models: ['fern'], count: 24, area: 'grass', minDist: 1.3, s: [0.9, 1.5], seed: 1 },
+    { models: ['grass_tuft'], count: 100, area: 'grass', minDist: 1.3, s: [0.8, 1.2], seed: 2 },
+    { models: ['flower_patch', 'tulips', 'flower_patch'], count: 7, area: 'grass', minDist: 2.8, seed: 3 },
+    { models: ['mushrooms'], count: 4, area: 'grass', minDist: 4, seed: 4 },
+    { models: ['mushroom_small_glow'], count: 4, area: 'grass', minDist: 5.5, s: [1.4, 1.9], seed: 5 },
+    { models: ['bush'], count: 6, area: 'grass', minDist: 5, solid: true, seed: 6 },
     { models: ['reeds'], count: 9, area: { x: 10, z: -2, r: 4.4 }, minDist: 1.2, seed: 7 },
-    { models: ['flower_patch', 'tulips'], count: 9, area: { x: -13, z: 8.6, r: 5.2 }, minDist: 1.5, seed: 8 },
-    { models: ['mushroom_small_glow'], count: 5, area: { x: 14.6, z: -15, r: 4.6 }, minDist: 1.3, seed: 9 },
+    { models: ['flower_patch', 'tulips'], count: 4, area: { x: -13, z: 8.6, r: 5.2 }, minDist: 1.5, seed: 8 },
+    { models: ['mushroom_small_glow'], count: 3, area: { x: 14.6, z: -15, r: 4.6 }, minDist: 1.3, s: [1.5, 2.1], seed: 9 },
     { models: ['rock'], count: 8, area: 'beach', minDist: 3.5, seed: 10 },
   ],
 
@@ -272,6 +287,6 @@ export const BOSQUE: IslandDef = {
     { id: 'b_t9', x: -16.0, z: -14.2, tag: 'tesoro', items: ['f_key', 'f_crystal_violet'], chance: 0.6 },
   ],
 
-  spawn: { x: -1.2, z: 16.2, face: Math.PI },
+  spawn: { x: -2.3, z: 16.4, face: Math.PI },
   ambient: { music: { day: 'bosque', evening: 'bosque', night: 'bosque' }, butterflies: 6, birds: 4, fireflies: true },
 };

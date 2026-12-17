@@ -77,7 +77,8 @@ function LookCard({ look, index, current, onWear, onDelete }: { look: SavedOutfi
     <div class={cx('s-wr__look', current && 'is-on')} style={{ animationDelay: `${index * 50}ms` }}>
       <button type="button" class="s-wr__look-pick" onClick={onWear} aria-pressed={current} aria-label={`Ponerme el look ${index + 1}`}>
         <span class="s-wr__look-pic">{thumb ? <img src={thumb} alt="" draggable={false} /> : <span class="t-thumb-wait" />}</span>
-        <span class="s-wr__look-num">{current ? <><Icon name="check" size={18} mono /> Puesto</> : `Look ${index + 1}`}</span>
+        {current && <span class="s-wr__look-on"><Icon name="check" size={16} mono /> Puesto</span>}
+        <span class="s-wr__look-num">Look {index + 1}</span>
       </button>
       <IconButton icon="trash" label={`Borrar el look ${index + 1}`} size="sm" class="s-wr__look-del" onClick={onDelete} />
     </div>

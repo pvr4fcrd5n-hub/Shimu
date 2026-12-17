@@ -254,7 +254,7 @@ button.s-album__find:focus-visible { outline: none; box-shadow: var(--ring-focus
   background: radial-gradient(circle at 45% 35%, #fff, var(--rarity-3-soft) 80%);
   box-shadow: 0 0 0 5px var(--c-paper-hi), 0 0 0 7px var(--rarity-3), 0 8px 14px rgb(var(--shadow-rgb) / 0.2);
 }
-.s-album__st-pic img { width: 88%; height: 88%; object-fit: contain; }
+.s-album__st-pic img { width: 92%; height: 92%; object-fit: contain; border-radius: 50%; }
 .s-album__st-spark { top: 0; right: 4px; }
 .s-album__st-q {
   font-family: var(--font-display);

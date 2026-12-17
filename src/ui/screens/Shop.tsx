@@ -12,7 +12,7 @@ import { sellable, tiendita, type SellEntry, type ShopEntry } from '../../core/s
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
 import { Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, Sheet, Stepper, Tabs, cx, formatNumber, rewardBurst, toast } from '../kit';
-import { Host, ItemPic, Price, ThumbTile, centerOf, plural, useNope } from './shop/parts';
+import { Host, ItemPic, Price, ThumbTile, centerOf, plural, pluralName, useNope } from './shop/parts';
 import './Shop.css';
 
 type TabId = 'buy' | 'sell';
@@ -198,7 +198,7 @@ function BuySheet({ entry, pearls, onBuy, onClose }: { entry: ShopEntry | null; 
   const n = Math.min(qty, max);
   const grows = def?.seed ? app.game.data.items[def.seed.grows] : undefined;
   const about = def?.seed
-    ? `Plántala en tu huerto y riégala. En ${plural(def.seed.days, 'día', 'días')} te da ${grows?.name.toLowerCase() ?? 'una sorpresa'}.`
+    ? `Plántala en tu huerto y riégala. En ${plural(def.seed.days, 'día', 'días')} te da ${grows ? pluralName(grows.name, 2) : 'una sorpresa'}.`
     : def?.desc ?? 'Un regalito para tus amigos de la isla.';
   return (
     <Sheet

@@ -1,0 +1,99 @@
+/* Huerto: the bed illustration on top, then what to do; the main action in the panel footer. */
+.s-gdn.k-panel { height: 100%; }
+.s-gdn .k-panel__body { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+.s-gdn__stage {
+  position: relative;
+  flex: none;
+  padding: var(--sp-2) var(--sp-2) 0;
+  border-radius: var(--r-xl);
+  background: radial-gradient(120% 90% at 50% 0%, var(--c-sky-soft), var(--surface-raised) 75%);
+}
+.s-gdn.is-ripe .s-gdn__stage { background: radial-gradient(120% 90% at 50% 0%, var(--c-honey-soft), var(--surface-raised) 75%); }
+.s-gdn__bubble {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  animation: k-bob 1.6s var(--ease-in-out) infinite;
+}
+
+.s-gdn__h { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); }
+.s-gdn__pick { display: flex; flex-direction: column; gap: var(--sp-3); }
+.s-gdn__seeds { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--sp-3); justify-items: center; }
+.s-gdn__will {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  background: var(--c-honey-soft);
+  animation: k-rise-in var(--dur-3) var(--ease-out) both;
+}
+.s-gdn__will b { font-family: var(--font-display); font-weight: var(--fw-semi); }
+
+.s-gdn__none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--sp-3);
+  text-align: center;
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+.s-gdn__none b { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: var(--fs-lg); color: var(--ink); }
+
+.s-gdn__grow { display: flex; flex-direction: column; gap: var(--sp-3); }
+.s-gdn__line {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+  text-align: center;
+  animation: k-rise-in var(--dur-3) var(--ease-out) both;
+}
+.s-gdn__line.is-ripe { color: var(--c-honey-ink); }
+
+.s-gdn__harvest {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-3);
+  border-radius: var(--r-xl);
+  background: var(--good-soft);
+  box-shadow: inset 0 0 0 2px var(--c-leaf);
+  animation: k-enter var(--dur-4) var(--ease-spring) both;
+}
+.s-gdn__harvest p { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-md); }
+.s-gdn__harvest b { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: var(--fs-lg); color: var(--good-ink); }
+
+.s-gdn__done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--ctl-lg, 60px);
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  text-align: center;
+  color: var(--good-ink);
+  background: var(--good-soft);
+}
+.s-gdn__done .k-icon { flex: none; }
+.s-gdn__buy { min-height: 60px; white-space: nowrap; }
+
+/* phone portrait: the sheet is short, keep the bed compact so the choices stay in view */
+@media (orientation: portrait) and (max-width: 700px) {
+  .s-gdn .k-panel__body { gap: var(--sp-3); }
+  .s-gdn__stage .s-gart { max-width: 220px; }
+  .s-gdn__stage { padding-top: 0; }
+  .s-gdn__bubble { top: 4px; right: 8px; }
+  .s-gdn__bubble .s-ppl__pic { --d: 52px !important; }
+  .s-gdn__line { font-size: var(--fs-md); }
+}

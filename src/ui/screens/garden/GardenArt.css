@@ -1,0 +1,27 @@
+/* Garden bed illustration. */
+.s-gart { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto; overflow: visible; }
+.s-gart__soil { fill: #8A5A3B; transition: fill var(--dur-4) var(--ease-out); }
+.s-gart__rows { stroke: #7A4B31; }
+.s-gart.is-wet .s-gart__soil { fill: #6B4230; }
+.s-gart.is-wet .s-gart__rows { stroke: #5A3725; }
+.s-gart__shine { animation: k-fade-in var(--dur-5) var(--ease-out) both; }
+.s-gart__ready { transform-box: fill-box; transform-origin: center; animation: k-twinkle 2.6s var(--ease-in-out) infinite; }
+.s-gart__plant { animation: s-gart-grow var(--dur-5) var(--ease-spring) both; transform-box: fill-box; }
+.s-gart__sway { transform-box: fill-box; transform-origin: 50% 100%; animation: s-gart-sway 3.2s var(--ease-in-out) infinite; }
+.s-gart__fruit > g { animation: k-pop-in var(--dur-4) var(--ease-spring) both; animation-delay: inherit; transform-box: fill-box; transform-origin: center; }
+.s-gart.is-ripe .s-gart__sway { animation-duration: 1.8s; }
+.s-gart__can { transform-box: fill-box; transform-origin: 80% 80%; animation: s-gart-tilt 1.4s var(--ease-in-out) both; }
+.s-gart__drop { opacity: 0; animation: s-gart-drop 620ms var(--ease-in) both; }
+@keyframes s-gart-grow { from { opacity: 0.2; } }
+@keyframes s-gart-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes s-gart-tilt {
+  0% { opacity: 0; transform: translateY(-10px) rotate(0deg); }
+  20% { opacity: 1; transform: rotate(-28deg); }
+  80% { opacity: 1; transform: rotate(-28deg); }
+  100% { opacity: 0; transform: rotate(0deg); }
+}
+@keyframes s-gart-drop {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(62px); }
+}

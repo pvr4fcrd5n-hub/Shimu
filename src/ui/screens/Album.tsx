@@ -222,7 +222,7 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
       tabs={<Tabs items={tabs} value={tab} onChange={setTab} label="Partes del álbum" tone="sky" idBase="s-album" class="t-tabs-fit" />}
       headerExtra={tab === 'collections'
         ? <Chip icon="pearl" value={profile?.wallet.pearls ?? 0} label="Perlas" fxTarget="pearl" size="sm" />
-        : <span class="s-album__total" aria-label={`Encontraste ${summary.found} de ${summary.total}`}><Icon name="search" size={22} />{summary.found}/{summary.total}</span>}
+        : <span class="s-album__total" aria-label={`Encontraste ${summary.found} de ${summary.total}`}><Icon name="book" size={22} />{summary.found}/{summary.total}</span>}
     >
       <div role="tabpanel" id={`s-album-panel-${tab}`} aria-labelledby={`s-album-tab-${tab}`} class="s-album__panel" key={tab}>
         {tab === 'finds' && <FindsTab />}

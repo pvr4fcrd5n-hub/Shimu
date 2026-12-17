@@ -70,6 +70,7 @@ class WorldImpl implements World {
   private rings = new Rings();
   private ambient: Ambient | null = null;
   private thumbs: Thumbs | null = null;
+  private thumbSpecies: AvatarSpec['species'] = 'gatito';
   private thumbWait: (() => void)[] = [];
   private handlers = new Map<string, Set<(p: never) => void>>();
   private modeV: WorldMode = 'explore';
@@ -121,6 +122,7 @@ class WorldImpl implements World {
     this.canvas = canvas;
     const stage = (this.stage = new Stage(canvas, { preserveDrawingBuffer: this.opts.preserveDrawingBuffer }));
     this.thumbs = new Thumbs(stage.renderer);
+    this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
     stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.studio);
@@ -259,6 +261,8 @@ class WorldImpl implements World {
 
   setPlayer(avatar: AvatarSpec, outfit: EquippedOutfit): void {
     this.playerLook = { avatar, outfit };
+    this.thumbSpecies = avatar.species;
+    this.thumbs?.setSpecies(avatar.species);
     this.player.setLook(avatar, outfit);
     this.syncStudio();
   }

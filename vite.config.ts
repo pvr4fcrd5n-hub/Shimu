@@ -48,7 +48,9 @@ export default defineConfig({
   cacheDir: process.env.SHIMU_VITE_CACHE || 'node_modules/.vite',
   plugins: [preact(), offlineList()],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
-  server: { host: '127.0.0.1', strictPort: true },
+  // SHIMU_NO_HMR=1: an open page is never reloaded when files change (steady screenshots while
+  // other people are editing); a new page load still gets the new code.
+  server: { host: '127.0.0.1', strictPort: true, hmr: process.env.SHIMU_NO_HMR ? false : undefined },
   build: {
     target: 'es2020',
     outDir: 'dist',

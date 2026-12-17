@@ -122,3 +122,20 @@ export function RewardPills({ reward, class: cls }: { reward: Reward | undefined
 export function plural(n: number, one: string, many: string): string {
   return `${formatNumber(n)} ${n === 1 ? one : many}`;
 }
+
+/** "Fresa" → "fresas", "Girasol" → "girasoles", "Tulipán morado" → "tulipanes morados" (n = 1 keeps it). */
+export function pluralName(name: string, n: number): string {
+  const low = name.toLowerCase();
+  if (n === 1) return low;
+  const one = (w: string): string => {
+    if (/[aeiouáéíóú]$/.test(w)) return `${w}s`;
+    if (/án$/.test(w)) return `${w.slice(0, -2)}anes`;
+    if (/ón$/.test(w)) return `${w.slice(0, -2)}ones`;
+    if (/z$/.test(w)) return `${w.slice(0, -1)}ces`;
+    return `${w}es`;
+  };
+  const words = low.split(' ');
+  // "semillas de fresa": only the head noun changes; a lone adjective after it changes too
+  if (words.length === 2) return `${one(words[0])} ${one(words[1])}`;
+  return [one(words[0]), ...words.slice(1)].join(' ');
+}

@@ -79,8 +79,8 @@ function BoxRow({ tier, count, onOpen, index }: { tier: BoxTier; count: number; 
         <span class={cx(`bx-${tier}`, 's-bag__box-svg')}><BoxArt level={0} /></span>
       </button>
       <div class="s-bag__box-text">
-        <span class="s-bag__box-name">{info.name}</span>
-        <span class="s-bag__box-count">{count === 1 ? 'Tienes 1' : `Tienes ${count}`} · {info.pieces === 1 ? '1 sorpresa' : `${info.pieces} sorpresas`}</span>
+        <span class="s-bag__box-name">{info.name}<span class="s-bag__box-qty" aria-label={`Tienes ${count}`}>×{count}</span></span>
+        <span class="s-bag__box-count">{info.pieces === 1 ? 'Trae 1 sorpresa' : `Trae ${info.pieces} sorpresas`}</span>
       </div>
       <Button icon="gift" onClick={onOpen} class="s-bag__box-open">Abrir</Button>
     </li>

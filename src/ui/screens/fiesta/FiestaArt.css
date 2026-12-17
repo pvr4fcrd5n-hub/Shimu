@@ -1,0 +1,45 @@
+/* Fiesta illustrations (prefix s-fart). */
+.s-fart { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* piñata */
+.s-fart--pinata .s-fart__body { transform-origin: 150px 0; }
+.s-fart__tassel { transform-box: fill-box; transform-origin: top center; animation: s-fart-tassel 1.6s var(--ease-in-out) infinite alternate; }
+.s-fart__crack { stroke-dasharray: 80; stroke-dashoffset: 80; animation: s-fart-crack 0.35s var(--ease-out) forwards; }
+.s-fart__cone, .s-fart__half { transform-box: view-box; transform-origin: 150px 170px; }
+.s-fart--pinata.is-broken .s-fart__rope { animation: s-fart-rope 0.6s var(--ease-out) both; }
+.s-fart--pinata.is-broken .s-fart__ball { animation: s-fart-fade 0.25s var(--ease-out) both; }
+.s-fart--pinata.is-broken .s-fart__half--l { animation: s-fart-half-l 0.9s var(--ease-out) both; }
+.s-fart--pinata.is-broken .s-fart__half--r { animation: s-fart-half-r 0.9s var(--ease-out) both; }
+.s-fart--pinata.is-broken .s-fart__cone { animation: s-fart-fly 1s var(--ease-out) both; }
+.s-fart__candy { transform: translate(150px, 170px); opacity: 0; animation: s-fart-candy 1.3s var(--ease-out) calc(0.1s + var(--i) * 0.05s) both; }
+
+@keyframes s-fart-tassel { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+@keyframes s-fart-crack { to { stroke-dashoffset: 0; } }
+@keyframes s-fart-rope { to { transform: translateY(-40px); opacity: 0; } }
+@keyframes s-fart-fade { to { opacity: 0; } }
+@keyframes s-fart-half-l { to { transform: translate(-90px, 70px) rotate(-50deg); opacity: 0; } }
+@keyframes s-fart-half-r { to { transform: translate(90px, 70px) rotate(50deg); opacity: 0; } }
+@keyframes s-fart-fly {
+  0% { transform: rotate(var(--a)) translateX(0) rotate(calc(var(--a) * -1)); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(150px) rotate(calc(var(--a) * -1 + 120deg)); opacity: 0; }
+}
+@keyframes s-fart-candy {
+  0% { transform: translate(150px, 170px) scale(0.3) rotate(0); opacity: 0; }
+  15% { opacity: 1; }
+  45% { transform: translate(calc(150px + var(--x)), 130px) scale(1) rotate(90deg); }
+  100% { transform: translate(calc(150px + var(--x) * 1.3), var(--y, 290px)) scale(1) rotate(var(--r, 200deg)); opacity: 1; }
+}
+
+/* rosca */
+.s-fart__slice { transition: transform 0.7s var(--ease-spring); }
+.s-fart--rosca.is-cut .s-fart__slice { transform: translate(0, 34px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .s-fart__tassel { animation: none; }
+  .s-fart__slice { transition: none; }
+  .s-fart--pinata.is-broken .s-fart__cone,
+  .s-fart--pinata.is-broken .s-fart__half--l,
+  .s-fart--pinata.is-broken .s-fart__half--r,
+  .s-fart--pinata.is-broken .s-fart__rope { animation-duration: 1ms; }
+  .s-fart__candy { animation: none; opacity: 1; transform: translate(calc(150px + var(--x) * 1.3), var(--y, 290px)) rotate(var(--r, 200deg)); }
+}
