@@ -1,0 +1,400 @@
+/* HUD over the island (shell). Every piece that floats over the world uses the kit hud look. */
+
+.h-hud .k-hudlayer__card,
+.h-hud .k-hudlayer__dock,
+.h-hud .k-hudlayer__action {
+  transition: opacity var(--dur-4) var(--ease-out), transform var(--dur-4) var(--ease-out);
+}
+/* While walking the bottom pieces step back a little so the island shows. */
+.h-hud.is-moving .k-hudlayer__card {
+  opacity: 0.55;
+  transform: translateY(6px);
+}
+.h-hud.is-moving .k-hudlayer__dock {
+  opacity: 0.8;
+}
+
+/* ── top-left: the player ─────────────────────────────────────────────── */
+.h-tl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.h-tl > * {
+  pointer-events: auto;
+}
+.h-me {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  min-height: var(--tap);
+  border-radius: var(--r-pill);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.h-me:active {
+  transform: translateY(2px) scale(0.98);
+}
+.h-me:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.h-me__avatar {
+  position: relative;
+  z-index: 1;
+}
+.h-me__initial {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: 26px;
+  color: var(--c-violet-ink);
+}
+.h-me__plate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-left: -20px;
+  padding: 5px 14px 7px 28px;
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-cream) 70%);
+  box-shadow: var(--shadow-hud);
+}
+.h-me__name {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  line-height: 1.1;
+  color: var(--ink);
+  max-width: 9.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 2px;
+}
+/* The level chip sits inside the plate: no second pill around it. */
+.h-me__lvl.k-lvl {
+  height: auto;
+  padding: 0;
+  gap: 6px;
+  background: none;
+  box-shadow: none;
+}
+.h-me__lvl .k-lvl__badge {
+  width: 30px;
+  height: 28px;
+}
+.h-me__lvl .k-lvl__word {
+  display: none;
+}
+.h-me__lvl .k-lvl__num {
+  font-size: var(--fs-md);
+}
+.h-me__lvl .k-lvl__bar {
+  width: 72px;
+  height: 12px;
+}
+
+/* ── top-right: wallet and mail ───────────────────────────────────────── */
+.h-tr {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.h-wallet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.h-wallet > *,
+.h-tr > * {
+  pointer-events: auto;
+}
+.h-wallet .k-chip.is-button {
+  cursor: pointer;
+}
+@media (min-width: 700px) {
+  .h-wallet {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .h-tr {
+    align-items: center;
+    gap: 14px;
+  }
+}
+
+/* ── next-step card + Lumi ────────────────────────────────────────────── */
+.h-next {
+  position: relative;
+  padding-top: 6px;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+}
+.h-next__lumi {
+  position: absolute;
+  z-index: 2;
+  left: -6px;
+  top: -34px;
+  filter: drop-shadow(0 3px 0 rgb(255 255 255 / 0.9)) drop-shadow(0 6px 8px rgb(var(--shadow-rgb) / 0.25));
+}
+.h-next .k-quest__tile {
+  margin-left: 10px;
+}
+.h-step {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 84px;
+  padding-left: 18px;
+}
+.h-step__medal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: var(--r-lg);
+  background: radial-gradient(110% 90% at 35% 22%, var(--tone-hi), var(--tone-face) 65%);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.55), 0 4px 0 var(--tone-lip);
+}
+.h-step__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.h-step__title {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  color: var(--ink);
+}
+.h-step__sub {
+  margin-top: 3px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  color: var(--ink-soft);
+}
+.h-step__prog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.h-step__prog > .k-progress,
+.h-step__prog > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.h-step__progtext {
+  flex: none;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  color: var(--c-teal-ink);
+}
+.h-step__act {
+  flex: none;
+}
+@media (max-width: 400px) {
+  .h-step__title {
+    font-size: var(--fs-md);
+  }
+  .h-step__medal {
+    width: 50px;
+    height: 50px;
+  }
+  .h-step {
+    padding-left: 14px;
+    gap: 10px;
+  }
+  .h-step__act .k-btn__icon {
+    display: none;
+  }
+}
+
+/* The "all done" pill: small, calm, Lumi dozing on it. */
+.h-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 4px 20px 4px 10px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-cream) 70%);
+  box-shadow: var(--shadow-hud);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  color: var(--ink);
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+}
+
+/* ── world action button with the target's name ───────────────────────── */
+.h-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: k-pop-in var(--dur-3) var(--ease-bounce) both;
+}
+.h-act__name {
+  max-width: 150px;
+  padding: 3px 12px;
+  border-radius: var(--r-pill);
+  background: var(--c-cream);
+  box-shadow: var(--shadow-hud);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.h-act .k-act__label {
+  max-width: 76px;
+  text-align: center;
+  line-height: 1.02;
+}
+
+/* ── word bubble (ambient English) ─────────────────────────────────────── */
+.h-word {
+  position: absolute;
+  left: 50%;
+  top: 16%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(calc(100vw - 40px), 460px);
+  padding: 12px 12px 12px 22px;
+  border-radius: var(--r-2xl);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-cream) 75%);
+  box-shadow: var(--shadow-hud);
+  animation: k-enter var(--dur-4) var(--ease-out) both;
+}
+.h-word::after {
+  /* little tail pointing down to the world */
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  width: 22px;
+  height: 22px;
+  translate: -50% 0;
+  rotate: 45deg;
+  border-radius: 4px;
+  background: var(--c-cream);
+  box-shadow: 3px 3px 0 0 var(--surface-lip);
+  z-index: -1;
+}
+.h-word.is-out {
+  animation: k-exit var(--dur-3) var(--ease-in) both;
+}
+.h-word__flag {
+  position: absolute;
+  top: -12px;
+  left: 18px;
+  padding: 1px 10px;
+  border-radius: var(--r-pill);
+  background: var(--c-sky);
+  box-shadow: 0 2px 0 var(--c-sky-lip);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xs);
+  color: var(--ink);
+}
+.h-word__text {
+  min-width: 0;
+}
+.h-word__en {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-2xl);
+  line-height: 1.05;
+  color: var(--c-teal-ink);
+  overflow-wrap: break-word;
+}
+.h-word__es {
+  margin-top: 2px;
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+
+/* ── first-run hint ───────────────────────────────────────────────────── */
+.h-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 20px 8px 12px;
+  border-radius: var(--r-pill);
+  background: var(--c-cream);
+  box-shadow: var(--shadow-hud);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  line-height: 1.2;
+  color: var(--ink);
+  pointer-events: none !important;
+  animation: k-enter-up var(--dur-4) var(--ease-out) 0.6s both;
+}
+.h-tip__hand {
+  display: grid;
+  place-items: center;
+  animation: h-swipe 1.8s var(--ease-in-out) infinite;
+}
+@keyframes h-swipe {
+  0%, 100% { transform: translateX(-5px) rotate(-8deg); }
+  50% { transform: translateX(7px) rotate(6deg); }
+}
+
+/* ── joystick ─────────────────────────────────────────────────────────── */
+.h-stick {
+  position: fixed;
+  z-index: var(--z-hud);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.h-stick__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.18) 40%, rgb(255 255 255 / 0.34) 70%);
+  box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.9), 0 0 0 2px rgb(var(--shadow-rgb) / 0.22), 0 6px 18px rgb(var(--shadow-rgb) / 0.25);
+  animation: k-pop-in var(--dur-2) var(--ease-out) both;
+}
+.h-stick__dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.9);
+}
+.h-stick__dot--n { top: 12px; }
+.h-stick__dot--s { bottom: 12px; }
+.h-stick__dot--e { right: 12px; }
+.h-stick__dot--w { left: 12px; }
+.h-stick__thumb {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(110% 90% at 35% 22%, #ffb9d3, var(--c-rose) 62%);
+  box-shadow: var(--hud-outline), 0 4px 0 var(--c-berry), 0 8px 14px rgb(var(--shadow-rgb) / 0.3);
+}

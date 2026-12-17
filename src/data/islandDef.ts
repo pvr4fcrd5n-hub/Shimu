@@ -12,7 +12,9 @@ import type { Hex, IslandId, ItemId, NpcId } from '../core/types';
 /** What an interactive spot does when used. */
 export type SpotService =
   | 'questboard' | 'shop' | 'boutique' | 'mailbox' | 'balloon' | 'home' | 'lighthouse'
-  | 'tree' | 'plot' | 'flower' | 'bench' | 'sign' | 'pinata' | 'rosca' | 'cafe' | 'none';
+  | 'tree' | 'plot' | 'flower' | 'bench' | 'sign' | 'pinata' | 'rosca' | 'cafe'
+  /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
+  | 'none';
 
 export interface IslandDef {
   id: IslandId;
@@ -106,9 +108,15 @@ export interface SpotDef {
   r?: number;
   /** Kid-facing Spanish label ("Tablón de misiones"). */
   label: string;
-  /** Id of the PropPlacement this spot belongs to (for highlight and facing). */
+  /** Id of the PropPlacement this spot belongs to (it wobbles when used; its height places the marker). */
   prop?: string;
+  /** Height of the quest marker above the ground (default: the prop's height, or 1.15). */
+  top?: number;
   icon?: string;
+  /** Item the spot gives: the fruit of a 'tree' spot. */
+  item?: ItemId;
+  /** Only usable during the fiesta season (piñata, Rosca de Reyes). */
+  season?: 'fiesta';
 }
 
 export interface NpcPlacement {

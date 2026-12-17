@@ -1,0 +1,170 @@
+/* Faro de Estrellas (sheet: bottom 56% on phones, 440 px side panel on tablets). */
+.s-light.k-panel { height: 100%; max-width: none; }
+.s-light .k-panel__body { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+/* ── hero ── */
+.s-light__hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) var(--sp-3) var(--sp-2);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(120% 140% at 15% 30%, var(--c-lilac-soft), transparent 70%),
+    linear-gradient(180deg, var(--c-sky-soft), var(--c-honey-soft));
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+}
+.s-light__art { flex: none; }
+.s-light__halo { animation: s-light-breathe 3.2s var(--ease-in-out) infinite; transform-origin: 60px 35px; }
+.s-light__beams { animation: s-light-sweep 5s var(--ease-in-out) infinite; transform-origin: 60px 35px; }
+.s-light__tw { animation: k-twinkle 2.2s var(--ease-in-out) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes s-light-breathe { 50% { transform: scale(1.12); } }
+@keyframes s-light-sweep { 50% { transform: rotate(4deg); } }
+.s-light__count { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.s-light__num {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--warn-ink);
+}
+.s-light__label { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.s-light__msg { font-size: var(--fs-md); color: var(--ink-soft); line-height: var(--lh-snug); }
+.s-light__glow {
+  position: relative;
+  height: 14px;
+  margin-top: 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  box-shadow: var(--shadow-inset);
+  overflow: hidden;
+}
+.s-light__glow > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--c-honey), var(--c-lemon));
+  box-shadow: 0 0 10px var(--c-lemon);
+  transition: width var(--dur-5) var(--ease-spring);
+}
+
+.s-light__team {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+.s-light__team .k-icon { flex: none; }
+
+/* ── milestone track: a lit rope with star stops ── */
+.s-light__track { display: flex; flex-direction: column; padding-bottom: var(--sp-2); }
+.s-light__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+}
+.s-light__rope {
+  position: absolute;
+  left: 29px;
+  top: -50%;
+  bottom: 50%;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--surface-sunken);
+}
+.s-light__row:first-child .s-light__rope { top: 0; }
+.s-light__rope > span {
+  position: absolute;
+  inset: 0 0 auto 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--c-lemon), var(--c-honey));
+  transition: height var(--dur-5) var(--ease-spring);
+}
+.s-light__stop {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 3px var(--c-paper-lip), 0 3px 0 var(--c-paper-lip);
+  filter: grayscale(0.85);
+  opacity: 0.8;
+}
+.s-light__stop .k-icon { position: absolute; top: 4px; }
+.s-light__stop b { position: absolute; bottom: 6px; font-size: var(--fs-sm); line-height: 1; color: var(--ink); }
+.s-light__row.is-reached .s-light__stop {
+  filter: none;
+  opacity: 1;
+  background: radial-gradient(100% 90% at 35% 25%, var(--c-cream), var(--c-lemon) 75%);
+  box-shadow: inset 0 0 0 3px var(--c-honey), 0 3px 0 var(--c-honey-lip), 0 0 16px var(--c-lemon);
+}
+.s-light__row.is-next .s-light__stop { filter: none; opacity: 1; box-shadow: inset 0 0 0 3px var(--c-honey), 0 3px 0 var(--c-paper-lip); }
+.s-light__card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+}
+.s-light__row.is-claimable .s-light__card {
+  background: var(--good-soft);
+  box-shadow: inset 0 0 0 3px var(--c-leaf), 0 6px 14px rgb(var(--shadow-rgb) / 0.16);
+  animation: k-enter var(--dur-4) var(--ease-out) both;
+}
+.s-light__row.is-claimed .s-light__card { background: var(--c-paper-lo); }
+.s-light__row.is-just .s-light__stop { animation: k-bump var(--dur-5) var(--ease-spring); }
+.s-light__rewards { display: flex; flex-wrap: wrap; gap: var(--sp-2); flex: 1 1 auto; min-width: 0; }
+.s-light__reward { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
+.s-light__box {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--c-lilac-soft);
+  box-shadow: inset 0 0 0 2px var(--c-lilac);
+}
+.s-light__tile.k-item--sm { --d: 56px; }
+.s-light__rname { font-family: var(--font-display); font-size: var(--fs-xs); color: var(--ink-soft); text-align: center; line-height: 1.1; }
+.s-light__row:not(.is-reached) .s-light__rewards { opacity: 0.8; }
+.s-light__state { flex: none; }
+.s-light__claim { animation: k-pulse 1.6s var(--ease-in-out) infinite; }
+.s-light__stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.s-light__stamp.is-done { color: var(--good-ink); background: var(--good-soft); box-shadow: inset 0 0 0 2px var(--c-leaf); }
+.s-light__stamp.is-done .k-icon { color: var(--good-ink); }
+.s-light__stamp.is-locked { color: var(--ink-soft); background: var(--c-paper-lo); }
+
+@media (prefers-reduced-motion: reduce) {
+  .s-light__halo, .s-light__beams, .s-light__tw, .s-light__claim, .s-light__row .s-light__card, .s-light__stop { animation: none !important; }
+}
+
+/* phones: the sheet is short, keep the hero small so the track shows */
+@media (max-width: 699.98px) {
+  .s-light .k-panel__body { gap: var(--sp-3); }
+  .s-light__hero { padding: var(--sp-1) var(--sp-3) var(--sp-2) var(--sp-1); }
+  .s-light__num { font-size: 34px; }
+  .s-light__num .k-icon { width: 30px; height: 30px; }
+  .s-light__msg { display: none; }
+  .s-light__team { font-size: var(--fs-sm); }
+}

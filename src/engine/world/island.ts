@@ -22,7 +22,7 @@ export interface PropInst {
   wobble: number;
 }
 
-export interface SpotInst { def: SpotDef; x: number; y: number; z: number; r: number; prop: PropInst | null }
+export interface SpotInst { def: SpotDef; x: number; y: number; z: number; r: number; prop: PropInst | null; /** False for seasonal spots out of season. */ active: boolean }
 
 export interface FindInst {
   def: FindSpawn;
@@ -35,6 +35,9 @@ export interface FindInst {
   /** > 0 while the pick-up pop plays. */
   pop: number;
 }
+
+/** Size of the ground tiles static props are merged into. */
+const TILE = 12;
 
 export interface LabelBox { box: THREE.Box3; label: { es: string; en: string } }
 
@@ -55,7 +58,7 @@ function modelBounds(m: Model): THREE.Box3 {
 export class Island {
   readonly group = new THREE.Group();
   readonly terrain: Terrain;
-  readonly nav: Nav;
+  nav!: Nav;
   readonly props: PropInst[] = [];
   readonly spots: SpotInst[] = [];
   readonly finds: FindInst[] = [];
@@ -64,6 +67,8 @@ export class Island {
   /** Flowery places (butterflies and fireflies hover here). */
   readonly meadows: { x: number; y: number; z: number }[] = [];
   readonly colliders: Collider[] = [];
+  private festColliders: Collider[] = [];
+  private season: 'none' | 'fiesta' = 'none';
   private festive = new THREE.Group();
   private findGroup = new THREE.Group();
   private decks: { d: DeckDef; cos: number; sin: number }[] = [];
@@ -76,11 +81,19 @@ export class Island {
     const terrain = (this.terrain = buildTerrain(def, opts.texSize ?? 2048));
     this.group.add(terrain.mesh, ...terrain.ponds);
     this.decks = (def.decks ?? []).map(d => ({ d, cos: Math.cos(d.rot ?? 0), sin: Math.sin(d.rot ?? 0) }));
-    const hard = new Geo(), soft = new Geo();
+    // static props are merged per ground tile, so the renderer can skip the tiles out of view
+    const tiles = new Map<string, { hard: Geo; soft: Geo }>();
+    const tileAt = (x: number, z: number): { hard: Geo; soft: Geo } => {
+      const key = Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
+      let t = tiles.get(key);
+      if (!t) tiles.set(key, (t = { hard: new Geo(), soft: new Geo() }));
+      return t;
+    };
     const fest = { hard: new Geo(), soft: new Geo() };
     const rnd = (this.rnd = rng(def.seed * 101 + 7));
 
-    const place = (p: PropPlacement, into: { hard: Geo; soft: Geo }, collide = true): void => {
+    const place = (p: PropPlacement, festive = false, list: Collider[] = this.colliders): void => {
+      const into = festive ? fest : tileAt(p.x, p.z);
       const m = buildModel(p.model, p.params ?? {}, rnd);
       const s = p.s ?? 1, y = p.y ?? terrain.heightAt(p.x, p.z) - 0.01;
       const rot = p.rot ?? 0, cos = Math.cos(rot), sin = Math.sin(rot);
@@ -90,7 +103,7 @@ export class Island {
       if (p.id) {
         const obj = modelObject(m);
         obj.position.set(p.x, y, p.z); obj.rotation.y = p.rot ?? 0; obj.scale.setScalar(s);
-        this.group.add(obj);
+        (festive ? this.festive : this.group).add(obj);
         inst.obj = obj;
         if (obj.userData.update) this.dyn.push(obj.userData.update as (dt: number, t: number) => void);
         this.props.push(inst);
@@ -100,14 +113,14 @@ export class Island {
         if (m.dyn) {
           const d = m.dyn();
           d.obj.position.set(p.x, y, p.z); d.obj.rotation.y = p.rot ?? 0; d.obj.scale.setScalar(s);
-          (into === fest ? this.festive : this.group).add(d.obj);
+          (festive ? this.festive : this.group).add(d.obj);
           if (d.update) this.dyn.push(d.update);
         }
       }
       const solid = p.solid ?? inst.radius;
-      if (collide && solid > 0) this.colliders.push({ x: p.x, z: p.z, r: solid });
-      if (collide && p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) {
-        this.colliders.push({ x: p.x + (cx * cos + cz * sin) * s, z: p.z + (-cx * sin + cz * cos) * s, r: cr * s });
+      if (solid > 0) list.push({ x: p.x, z: p.z, r: solid });
+      if (p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) {
+        list.push({ x: p.x + (cx * cos + cz * sin) * s, z: p.z + (-cx * sin + cz * cos) * s, r: cr * s });
       }
       if (p.label) {
         const r = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z, 0.35) * s;
@@ -116,17 +129,18 @@ export class Island {
       if (/flower|tulip|meadow/.test(p.model)) this.meadows.push({ x: p.x, y, z: p.z });
     };
 
-    for (const p of def.props) place(p, { hard, soft });
-    for (const p of def.festive ?? []) place(p, fest, false);
+    for (const p of def.props) place(p);
+    for (const p of def.festive ?? []) place(p, true, this.festColliders);
 
     // scatter (never on reserved ground: spots, spawn, NPC homes, in front of doors)
     const reserved: Collider[] = [
       ...def.spots.map(s => ({ x: s.x, z: s.z, r: (s.r ?? 1.6) })),
       ...def.npcs.map(n => ({ x: n.x, z: n.z, r: 1.5 })),
       ...def.finds.map(f => ({ x: f.x, z: f.z, r: 0.9 })),
+      ...(def.festive ?? []).map(f => ({ x: f.x, z: f.z, r: 1.3 })),
       { x: def.spawn.x, z: def.spawn.z, r: 2.4 },
     ];
-    for (const sd of def.scatter) this.scatter(sd, reserved, p => place(p, { hard, soft }));
+    for (const sd of def.scatter) this.scatter(sd, reserved, p => place(p));
 
     const addStatic = (g: Geo, mat: THREE.Material, parent: THREE.Object3D, receive: boolean): void => {
       if (!g.vertexCount) return;
@@ -136,15 +150,33 @@ export class Island {
       mesh.castShadow = true; mesh.receiveShadow = receive;
       parent.add(mesh);
     };
-    addStatic(hard, MAT.solid, this.group, true);
-    addStatic(soft, MAT.soft, this.group, false);
+    for (const t of tiles.values()) {
+      addStatic(t.hard, MAT.solid, this.group, true);
+      addStatic(t.soft, MAT.soft, this.group, false);
+    }
     addStatic(fest.hard, MAT.solid, this.festive, true);
     addStatic(fest.soft, MAT.soft, this.festive, false);
     this.festive.visible = false;
     this.group.add(this.festive, this.findGroup);
 
-    // navigation
+    this.buildNav();
+
+    for (const s of def.spots) {
+      const prop = s.prop ? this.props.find(p => p.def.id === s.prop) ?? null : null;
+      this.spots.push({ def: s, x: s.x, y: this.heightAt(s.x, s.z), z: s.z, r: s.r ?? 1.6, prop, active: !s.season });
+    }
+    for (const f of def.finds) {
+      const lift = f.kind === 'air' ? 0.75 : f.kind === 'tree' ? 0.25 : 0.06;
+      this.finds.push({ def: f, item: null, obj: null, x: f.x, y: this.heightAt(f.x, f.z), z: f.z, lift, taken: false, pop: 0 });
+    }
+    this.buildBeam();
+  }
+
+  /** Walkable grid: the ground rules plus every collider (festive ones only in season). */
+  private buildNav(): void {
+    const { def, terrain } = this;
     const ponds = def.ponds ?? [];
+    const all = this.season === 'fiesta' ? [...this.colliders, ...this.festColliders] : this.colliders;
     this.nav = new Nav({
       half: def.half,
       ground: (x, z) => {
@@ -154,17 +186,7 @@ export class Island {
         for (const p of ponds) if (Math.hypot(x - p.x, z - p.z) < p.r + 0.3) return false;
         return true;
       },
-    }, this.colliders, 0.3);
-
-    for (const s of def.spots) {
-      const prop = s.prop ? this.props.find(p => p.def.id === s.prop) ?? null : null;
-      this.spots.push({ def: s, x: s.x, y: this.heightAt(s.x, s.z), z: s.z, r: s.r ?? 1.6, prop });
-    }
-    for (const f of def.finds) {
-      const lift = f.kind === 'air' ? 0.75 : f.kind === 'tree' ? 0.25 : 0.06;
-      this.finds.push({ def: f, item: null, obj: null, x: f.x, y: this.heightAt(f.x, f.z), z: f.z, lift, taken: false, pop: 0 });
-    }
-    this.buildBeam();
+    }, all, 0.3);
   }
 
   /** The deck under a point (shrunk by `inset` from its edges), or null. */
@@ -198,8 +220,9 @@ export class Island {
     const oldUpdate = old.userData.update as ((dt: number, t: number) => void) | undefined;
     if (oldUpdate) { const i = this.dyn.indexOf(oldUpdate); if (i >= 0) this.dyn.splice(i, 1); }
     old.traverse(o => { const mesh = o as THREE.Mesh; if (mesh.isMesh) mesh.geometry.dispose(); });
-    this.group.remove(old);
-    this.group.add(next);
+    const parent = old.parent ?? this.group;
+    parent.remove(old);
+    parent.add(next);
     if (next.userData.update) this.dyn.push(next.userData.update as (dt: number, t: number) => void);
     inst.obj = next;
     inst.height = modelBounds(m).max.y * (inst.def.s ?? 1);
@@ -264,7 +287,12 @@ export class Island {
 
   /** Decoration that depends on progress and season. */
   setState(s: { lighthouse?: number; season?: 'none' | 'fiesta' }): void {
-    if (s.season !== undefined) this.festive.visible = s.season === 'fiesta';
+    if (s.season !== undefined && s.season !== this.season) {
+      this.season = s.season;
+      this.festive.visible = s.season === 'fiesta';
+      for (const sp of this.spots) sp.active = !sp.def.season || sp.def.season === s.season;
+      if (this.festColliders.length) this.buildNav();
+    }
     if (s.lighthouse !== undefined && this.beam) this.beam.level = s.lighthouse;
   }
 

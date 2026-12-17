@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Geo, type Paint, type Part, type V3 } from '../../kit/geo';
+import { Geo, starShape, type Paint, type Part, type V3 } from '../../kit/geo';
 import { PAL, lighten, mix, shade, type ColorLike } from '../../kit/palette';
 import type { Params } from '../types';
 
@@ -86,7 +86,7 @@ export function bush(g: Geo, at: V3, r: number, leaf: ColorLike = LEAF, flowers?
 
 /** Five-arm starfish lying flat (for decorations). */
 export function starfish(g: Geo, at: V3, r: number, c: ColorLike, yaw = 0): void {
-  g.star(r, r * 0.32, { at, rot: [-Math.PI / 2, 0, yaw], c: { y: [shade(c, 0.2), lighten(c, 0.15)] } }, 5, 0.45, 0.3);
+  g.extrude(starShape(r, 5, 0.45, 0.3), r * 0.32, { at, rot: [-Math.PI / 2, 0, yaw], c: { y: [shade(c, 0.2), lighten(c, 0.15)] } }, r * 0.1, 2);
   for (let k = 0; k < 5; k++) {
     const a = yaw + (k / 5) * TAU + Math.PI / 2;
     bead(g, { at: [at[0] + Math.cos(a) * r * 0.42, at[1] + r * 0.17, at[2] - Math.sin(a) * r * 0.42], s: r * 0.07, c: lighten(c, 0.45) }, 5, 3);
@@ -123,4 +123,14 @@ export function flip(geom: THREE.BufferGeometry): THREE.BufferGeometry {
 export function twoSided(g: Geo, make: () => THREE.BufferGeometry, o: Part, ci: Paint): void {
   g.add(make(), o);
   g.add(flip(make()), { ...o, c: ci });
+}
+
+/** Light round window (cheaper than buildings' roundWindow): glowing glass, frame, cross. */
+export function pane(g: Geo, r: number, at: V3, rotY = 0, frame: ColorLike = '#FFFFFF'): void {
+  const w = new Geo();
+  w.cyl(r, r, 0.06, { rot: [Math.PI / 2, 0, 0], c: GLASS, glow: 1 }, 12);
+  w.hoop(r, r * 0.2, { c: frame }, 14, 5);
+  w.add(new THREE.BoxGeometry(r * 2, r * 0.15, 0.08), { c: frame });
+  w.add(new THREE.BoxGeometry(r * 0.15, r * 2, 0.08), { c: frame });
+  g.merge(w, { at, rot: [0, rotY, 0] });
 }

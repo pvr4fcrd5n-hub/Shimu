@@ -1,0 +1,200 @@
+/* Title: logo on top, players at the bottom, the island turning in the middle. */
+.t-screen {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(var(--safe-t) + 26px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 12px);
+}
+.t-screen button {
+  pointer-events: auto;
+}
+.t-back {
+  position: absolute;
+  top: calc(var(--safe-t) + 14px);
+  left: calc(var(--safe-l) + 14px);
+  z-index: 1;
+}
+.t-top {
+  display: flex;
+  justify-content: center;
+  padding-top: 34px; /* room for Lumi above the "i" */
+  animation: t-drop 900ms var(--ease-spring) both;
+}
+.t-bottom {
+  width: 100%;
+  max-width: 980px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.t-who {
+  padding: 6px 22px 8px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-cream) 70%);
+  box-shadow: var(--shadow-hud);
+  font-size: var(--fs-xl);
+  color: var(--ink);
+  text-align: center;
+  animation: k-enter-up var(--dur-4) var(--ease-out) 60ms both;
+}
+.t-hello {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.t-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+/* one big card per player */
+.t-card {
+  appearance: none;
+  border: 0;
+  position: relative;
+  flex: 0 1 calc(50% - 7px);
+  max-width: 186px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 10px 14px;
+  border-radius: var(--r-2xl);
+  background: linear-gradient(180deg, var(--c-paper-hi) 0%, var(--c-cream) 55%, var(--tone-soft) 100%);
+  box-shadow: var(--hud-outline), inset 0 2px 0 var(--c-paper-hi), 0 var(--lip-lg) 0 var(--tone-face), 0 14px 26px rgb(var(--shadow-rgb) / 0.32);
+  color: var(--ink);
+  cursor: pointer;
+  animation: k-enter-up var(--dur-4) var(--ease-out) var(--delay, 0ms) both;
+  transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-press) var(--ease-out);
+}
+.t-card:active {
+  transform: translateY(3px) scale(0.98);
+  box-shadow: var(--hud-outline), inset 0 2px 0 var(--c-paper-hi), 0 2px 0 var(--tone-face), 0 8px 16px rgb(var(--shadow-rgb) / 0.28);
+}
+.t-card:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.t-card__pic {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(100% 90% at 35% 25%, #fff, var(--tone-soft) 70%);
+  box-shadow: 0 0 0 4px var(--ring, var(--tone-face)), 0 0 0 7px #fff, 0 6px 0 7px var(--tone-lip);
+  margin-bottom: 8px;
+}
+.t-card__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.t-card__initial {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: 48px;
+  color: var(--tone-ink);
+}
+.t-card__name {
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xl);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.t-card__lvl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 12px 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-lilac-soft);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  color: var(--c-violet-ink);
+}
+.t-card__now {
+  position: absolute;
+  top: -12px;
+  right: -6px;
+  --washi: var(--c-honey-soft);
+  color: var(--c-honey-ink);
+}
+.t-cards--n3 .t-card,
+.t-cards--n4 .t-card {
+  padding-top: 12px;
+}
+.t-cards--n3 .t-card__pic,
+.t-cards--n4 .t-card__pic {
+  width: 84px;
+  height: 84px;
+}
+
+.t-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  animation: k-fade-in var(--dur-4) var(--ease-out) 360ms both;
+}
+.t-screen--empty .t-new {
+  min-width: 280px;
+}
+
+@media (min-width: 700px) {
+  .t-screen {
+    padding-top: calc(var(--safe-t) + 24px);
+    padding-bottom: calc(var(--safe-b) + 22px);
+  }
+  .t-cards {
+    gap: 22px;
+  }
+  .t-card {
+    flex-basis: 200px;
+    max-width: 200px;
+    padding-top: 20px;
+  }
+  .t-card__pic {
+    width: 128px;
+    height: 128px;
+  }
+  .t-actions {
+    flex-direction: row;
+    gap: 16px;
+  }
+  .t-cards--n3 .t-card,
+  .t-cards--n4 .t-card {
+    flex-basis: 190px;
+  }
+  .t-cards--n3 .t-card__pic,
+  .t-cards--n4 .t-card__pic {
+    width: 112px;
+    height: 112px;
+  }
+}
+/* short landscape screens: the logo shrinks so the cards keep their room */
+@media (max-height: 700px) and (min-aspect-ratio: 1/1) {
+  .t-top .logo--lg { font-size: 72px; }
+  .t-card__pic { width: 92px; height: 92px; }
+}
+
+@keyframes t-drop {
+  0% { opacity: 0; transform: translateY(-40px) scale(0.9); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}

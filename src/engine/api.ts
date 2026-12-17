@@ -14,7 +14,7 @@ export type { SpotService };
  * wardrobe  studio backdrop with the player's avatar on a pedestal (outfits)
  * creator   studio backdrop with the preview avatar set by setPreview (profile creation)
  * lesson    small stage with the teacher NPC (`opts.npc`) and the player reacting to answers
- * cinematic input off, scripted camera (travel, celebrations)
+ * cinematic input off, wide slow camera over the island, the player hidden (title screen)
  * room      inside the player's room (decorating)
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
@@ -42,6 +42,8 @@ export interface WorldEvents {
   collect: { spawn: string; item: ItemId };
   /** Shook a tree spot. */
   shake: { spot: string };
+  /** The player walked into a spot's reach (once per entry; feeds "visit" Aventuras). */
+  visit: { spot: string };
   /** Finished arriving on an island. */
   arrive: { island: IslandId };
   /** Tapped a labelled world object (ambient English). */
@@ -79,8 +81,15 @@ export interface WorldApi {
   setCollected(spawnIds: string[]): void;
   /** Floating markers above targets (quest givers, mail…). Replaces the previous list. */
   setMarkers(list: { target: InteractTarget; kind: MarkerKind }[]): void;
-  /** Seasonal dressing, progress landmarks (lighthouse 0..1) and the game day (finds re-roll when `day` changes). */
-  setWorldState(state: { lighthouse?: number; season?: 'none' | 'fiesta'; day?: string }): void;
+  /**
+   * Seasonal dressing, progress landmarks (lighthouse 0..1), the game day (finds re-roll when `day`
+   * changes) and per-prop model parameters by prop id (garden plots grow, casita colours):
+   * `props: { plot_1: { stage: 2, c0: '#F58F86' }, home: { roof: '#FF9CC0' } }`.
+   */
+  setWorldState(state: {
+    lighthouse?: number; season?: 'none' | 'fiesta'; day?: string;
+    props?: Record<string, Record<string, string | number | boolean>>;
+  }): void;
 
   setMode(mode: WorldMode, opts?: { target?: InteractTarget; npc?: NpcId }): void;
   mode(): WorldMode;

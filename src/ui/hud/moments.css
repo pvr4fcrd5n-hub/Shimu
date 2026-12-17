@@ -1,0 +1,278 @@
+/* Celebration moments: one big joyful card over everything (below toasts and effects). */
+.m-host {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-coach);
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-t) + 56px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
+  pointer-events: auto;
+}
+.m-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 60% at 50% 45%, rgb(74 59 92 / 0.32), rgb(74 59 92 / 0.58));
+  animation: k-fade-in var(--dur-4) var(--ease-out) both;
+}
+.m-card {
+  --r: var(--r-2xl);
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 46px 24px 22px;
+  border-radius: var(--r);
+  background: linear-gradient(180deg, var(--c-paper-hi) 0%, var(--c-cream) 46%, var(--tone-soft) 100%);
+  box-shadow: 0 0 0 4px #fff, 0 var(--lip-lg) 0 4px var(--tone-face), 0 26px 60px rgb(var(--shadow-rgb) / 0.4);
+  animation: m-pop 560ms var(--ease-spring) both;
+}
+.m-card__lumi {
+  position: absolute;
+  top: -50px;
+  left: 50%;
+  translate: -50% 0;
+  filter: drop-shadow(0 4px 0 rgb(255 255 255 / 0.9));
+}
+.m-card__eyebrow {
+  margin-top: 2px;
+  font-size: var(--fs-md);
+}
+.m-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 156px;
+  margin: 2px 0 0;
+}
+.m-art__rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 250px;
+  height: 250px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, var(--tone-face) 0deg 10deg, transparent 10deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 22%, transparent 68%);
+  mask: radial-gradient(circle, #000 22%, transparent 68%);
+  opacity: 0.55;
+  animation: m-spin 18s linear infinite;
+}
+.m-art > :not(.m-art__rays) {
+  position: relative;
+  animation: m-art-in 700ms var(--ease-spring) 120ms both;
+}
+.m-art__medal {
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: radial-gradient(110% 90% at 35% 22%, var(--tone-hi), var(--tone-face) 62%);
+  box-shadow: 0 0 0 5px #fff, inset 0 3px 0 rgb(255 255 255 / 0.55), 0 7px 0 4px var(--tone-lip), 0 16px 28px rgb(var(--shadow-rgb) / 0.3);
+}
+.m-art__num {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--c-cream);
+  box-shadow: 0 0 0 3px #fff, 0 4px 0 3px var(--surface-lip);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-xl);
+  color: var(--ink);
+}
+.m-art__level {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 134px;
+  height: 134px;
+  border-radius: 50%;
+  background: radial-gradient(100% 90% at 35% 25%, #ded2fa, var(--c-lilac) 62%);
+  box-shadow: 0 0 0 5px #fff, inset 0 3px 0 rgb(255 255 255 / 0.6), 0 7px 0 4px var(--c-violet), 0 16px 28px rgb(var(--shadow-rgb) / 0.3);
+  font-family: var(--font-display);
+  color: var(--c-ink-deep);
+  line-height: 0.9;
+}
+.m-art__levelword {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semi);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.m-art__levelnum {
+  font-size: 64px;
+  font-weight: var(--fw-bold);
+}
+/* A tiny island drawn in CSS, tinted with the island's own colour. */
+.m-art__island {
+  position: relative;
+  width: 170px;
+  height: 140px;
+}
+.m-art__islandsea {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--c-aqua), var(--c-sky) 75%, transparent);
+}
+.m-art__islandland {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  bottom: 22px;
+  height: 40px;
+  border-radius: 50% 50% 46% 46%;
+  background: var(--isl);
+  box-shadow: 0 6px 0 var(--c-sand), 0 9px 0 var(--c-vanilla);
+}
+.m-art__balloon {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  translate: -50% 0;
+  animation: k-bob 2.4s var(--ease-in-out) infinite;
+  filter: drop-shadow(0 3px 0 #fff);
+}
+.m-art__friend {
+  display: grid;
+  place-items: center;
+}
+.m-art__portrait {
+  display: grid;
+  place-items: center;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(100% 90% at 35% 25%, #fff, var(--c-berry-soft) 70%);
+  box-shadow: 0 0 0 5px #fff, 0 7px 0 4px var(--c-rose), 0 16px 28px rgb(var(--shadow-rgb) / 0.3);
+}
+.m-art__portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.m-art__pieces {
+  display: grid;
+  grid-template-columns: repeat(2, 64px);
+  gap: 10px;
+}
+.m-piece {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-md);
+  background: var(--c-cloud);
+  box-shadow: 0 0 0 3px #fff, 0 4px 0 3px var(--tone-face);
+  overflow: hidden;
+}
+.m-piece img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.m-card__title {
+  font-size: var(--fs-3xl);
+  line-height: 1.05;
+  color: var(--ink);
+}
+.m-card__text {
+  max-width: 30ch;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+  color: var(--ink-soft);
+}
+.m-hearts {
+  margin-top: -2px;
+}
+.m-prizes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 14px;
+  margin-top: 4px;
+}
+.m-prize {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 70px;
+  animation: k-pop-in var(--dur-4) var(--ease-bounce) both;
+}
+.m-prize:nth-child(2) { animation-delay: 0.45s; }
+.m-prize:nth-child(3) { animation-delay: 0.55s; }
+.m-prize:nth-child(4) { animation-delay: 0.65s; }
+.m-prize:first-child { animation-delay: 0.35s; }
+.m-prize__icon,
+.m-prize__thumb {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: var(--r-lg);
+  background: radial-gradient(110% 90% at 35% 22%, var(--tone-hi), var(--tone-face) 70%);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.6), 0 4px 0 var(--tone-lip);
+}
+.m-prize__thumb {
+  background: var(--c-cloud);
+  box-shadow: inset 0 0 0 2px var(--surface-line), 0 4px 0 var(--surface-lip);
+  overflow: hidden;
+}
+.m-prize__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.m-prize__label {
+  max-width: 96px;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  line-height: 1.1;
+  color: var(--ink);
+}
+.m-card__actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+@media (max-height: 700px) {
+  .m-art { height: 120px; transform: scale(0.82); margin: -10px 0; }
+  .m-card { gap: 6px; padding-top: 40px; }
+  .m-card__title { font-size: var(--fs-2xl); }
+}
+
+@keyframes m-pop {
+  0% { opacity: 0; transform: translateY(30px) scale(0.7); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes m-art-in {
+  0% { opacity: 0; transform: scale(0.3) rotate(-20deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes m-spin {
+  to { rotate: 360deg; }
+}

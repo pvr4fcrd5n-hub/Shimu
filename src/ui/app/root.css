@@ -1,0 +1,87 @@
+/* App root and screen frames (layout contract in Root.tsx). */
+.app-root { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.app-root > * { pointer-events: auto; }
+
+.app-frame { position: fixed; inset: 0; z-index: var(--z-panel); pointer-events: none; display: flex; }
+.app-frame:not(.is-top):not(.is-under):not(.is-leaving) { visibility: hidden; }
+.app-frame.is-under, .app-frame.is-leaving { pointer-events: none !important; }
+.app-frame.is-under .app-frame__box, .app-frame.is-leaving .app-frame__box { pointer-events: none; }
+.app-frame__box { pointer-events: auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.app-frame__box > * { flex: 1 1 auto; min-height: 0; }
+
+/* full: whole viewport, opaque, world paused */
+.app-frame--full { background: var(--surface-sunken); pointer-events: auto; }
+.app-frame--full .app-frame__box { flex: 1; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px); max-width: 980px; margin: 0 auto; width: 100%; }
+.app-frame--full.is-top { animation: app-fade-in var(--dur-3) var(--ease-out) both; }
+.app-frame--full.is-top .app-frame__box { animation: app-rise var(--dur-4) var(--ease-out) both; }
+.app-frame--full.is-leaving { animation: app-fade-out var(--dur-3) var(--ease-in) both; }
+
+/* sheet: bottom 56% in portrait, 440 px right panel in landscape; world visible */
+.app-frame--sheet { align-items: flex-end; justify-content: stretch; }
+.app-frame--sheet .app-frame__box { width: 100%; height: 56%; padding: 0 calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px); }
+.app-frame--sheet.is-top .app-frame__box { animation: app-sheet-up var(--dur-4) var(--ease-spring) both; }
+.app-frame--sheet.is-leaving .app-frame__box { animation: app-sheet-down var(--dur-3) var(--ease-in) both; }
+@media (min-aspect-ratio: 1/1) {
+  .app-frame--sheet { align-items: stretch; justify-content: flex-end; }
+  .app-frame--sheet .app-frame__box { width: 440px; max-width: 42%; height: auto; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) 0; }
+  .app-frame--sheet.is-top .app-frame__box { animation-name: app-sheet-side; }
+  .app-frame--sheet.is-leaving .app-frame__box { animation-name: app-sheet-side-out; }
+}
+
+/* modal: centred card (max 560 px) over a scrim; the screen under it stays visible */
+.app-frame--modal { align-items: center; justify-content: center; pointer-events: auto; padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px); }
+.app-frame__scrim { position: absolute; inset: 0; background: var(--surface-scrim); }
+.app-frame--modal .app-frame__box { position: relative; width: 100%; max-width: 560px; max-height: 100%; }
+.app-frame--modal.is-top .app-frame__scrim { animation: app-fade-in var(--dur-3) var(--ease-out) both; }
+.app-frame--modal.is-top .app-frame__box { animation: app-pop var(--dur-4) var(--ease-spring) both; }
+.app-frame--modal.is-leaving .app-frame__scrim { animation: app-fade-out var(--dur-3) var(--ease-in) both; }
+.app-frame--modal.is-leaving .app-frame__box { animation: app-pop-out var(--dur-3) var(--ease-in) both; }
+
+/* bare: whole viewport, transparent; the screen draws itself and opts in to taps */
+.app-frame--bare .app-frame__box { flex: 1; pointer-events: none; }
+.app-frame--bare .app-frame__box > * { pointer-events: none; }
+.app-frame--bare.is-top .app-frame__box { animation: app-fade-in var(--dur-4) var(--ease-out) both; }
+.app-frame--bare.is-leaving .app-frame__box { animation: app-fade-out var(--dur-3) var(--ease-in) both; }
+
+/* The HUD fades in when the kid comes back to the island. */
+.h-hud { animation: app-fade-in var(--dur-4) var(--ease-out) both; }
+
+@keyframes app-fade-in { from { opacity: 0; } }
+@keyframes app-fade-out { to { opacity: 0; } }
+@keyframes app-rise { from { transform: translateY(18px) scale(0.985); opacity: 0; } }
+@keyframes app-sheet-up { from { transform: translateY(70px); opacity: 0; } }
+@keyframes app-sheet-down { to { transform: translateY(80px); opacity: 0; } }
+@keyframes app-sheet-side { from { transform: translateX(60px); opacity: 0; } }
+@keyframes app-sheet-side-out { to { transform: translateX(70px); opacity: 0; } }
+@keyframes app-pop { from { transform: scale(0.88); opacity: 0; } 40% { opacity: 1; } }
+@keyframes app-pop-out { to { transform: scale(0.9); opacity: 0; } }
+
+/* ── travel curtain: cloud banks close from both sides ───────────────────── */
+.cur { position: fixed; inset: 0; z-index: var(--z-toast); display: grid; place-items: center; pointer-events: auto; overflow: hidden; }
+.cur.is-out { pointer-events: none; }
+.cur__sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--c-sky) 0%, #d6effb 45%, #fde9ef 100%); animation: app-fade-in 420ms var(--ease-out) both; }
+.cur.is-out .cur__sky { animation: app-fade-out 620ms var(--ease-in) 120ms both; }
+.cur__bank { position: absolute; top: -10%; bottom: -10%; width: 62%; background: var(--c-cloud); }
+.cur__bank--l { left: 0; border-radius: 0 40% 40% 0; animation: cur-in-l 620ms var(--ease-out) both; box-shadow: inset -18px 0 30px rgb(201 180 244 / 0.25); }
+.cur__bank--r { right: 0; border-radius: 40% 0 0 40%; animation: cur-in-r 620ms var(--ease-out) both; box-shadow: inset 18px 0 30px rgb(201 180 244 / 0.25); }
+.cur.is-out .cur__bank--l { animation: cur-out-l 700ms var(--ease-in-out) both; }
+.cur.is-out .cur__bank--r { animation: cur-out-r 700ms var(--ease-in-out) both; }
+.cur__puff { position: absolute; border-radius: 50%; background: var(--c-cloud); box-shadow: 0 10px 0 rgb(201 180 244 / 0.35); }
+.cur__bank--l .cur__puff { right: 0; translate: 45% 0; }
+.cur__bank--r .cur__puff { left: 0; translate: -45% 0; }
+.cur__center { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 24px; text-align: center; animation: k-enter var(--dur-4) var(--ease-out) 220ms both; }
+.cur.is-out .cur__center { animation: app-fade-out 240ms var(--ease-in) both; }
+.cur__text { margin: 0; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-2xl); line-height: var(--lh-tight); color: var(--ink); text-wrap: balance; }
+.cur__dots { display: flex; gap: 10px; }
+.cur__dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--c-lilac); animation: k-bob 1s var(--ease-in-out) infinite; }
+.cur__dots i:nth-child(1) { background: var(--c-rose); }
+.cur__dots i:nth-child(2) { background: var(--c-lemon); animation-delay: 0.15s; }
+.cur__dots i:nth-child(3) { background: var(--c-sky); animation-delay: 0.3s; }
+
+@keyframes cur-in-l { from { transform: translateX(-105%); } }
+@keyframes cur-in-r { from { transform: translateX(105%); } }
+@keyframes cur-out-l { to { transform: translateX(-112%); } }
+@keyframes cur-out-r { to { transform: translateX(112%); } }
+
+@media (prefers-reduced-motion: reduce) { .app-frame__box, .app-frame { animation: none !important; } }
+:root[data-motion='reduced'] .app-frame__box, :root[data-motion='reduced'] .app-frame { animation: none !important; }

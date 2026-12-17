@@ -1,0 +1,107 @@
+/**
+ * The HUD "next step" card: one line + one big button, from `hud().next`. Lumi sits on it.
+ */
+import type { ComponentChildren } from 'preact';
+import type { NextStep } from '../../core/selectors';
+import type { Quest } from '../../core/types';
+import { Button, Card, Icon, ProgressBar, QuestCard, cx, isIconName, type IconName, type QuestReward, type Tone } from '../kit';
+import { useApp } from '../app/context';
+import { Lumi, type LumiMood } from './Lumi';
+import { plural } from './util';
+
+export function questIcon(q: Quest): IconName {
+  return isIconName(q.icon) ? q.icon : q.kind === 'island' ? 'explore' : q.kind === 'study' ? 'book' : 'quests';
+}
+
+export function questRewards(q: Quest): QuestReward[] {
+  const out: QuestReward[] = [];
+  if (q.reward.pearls) out.push({ icon: 'pearl', amount: q.reward.pearls, label: 'perlas' });
+  if (q.reward.stars) out.push({ icon: 'star', amount: q.reward.stars, label: 'estrellas' });
+  if (q.reward.xp && out.length === 0) out.push({ icon: 'xp', amount: q.reward.xp, label: 'experiencia' });
+  return out;
+}
+
+function Step({ icon, tone, title, sub, action, mood = 'happy', progress }: { icon: IconName; tone: Tone; title: string; sub?: string; action: ComponentChildren; mood?: LumiMood; progress?: { value: number; max: number } }) {
+  return (
+    <div class="h-next">
+      <Lumi mood={mood} size={58} class="h-next__lumi" />
+      <Card hud padding="sm" class="h-step">
+        <span class={cx('h-step__medal', `tone-${tone}`)} aria-hidden="true">
+          <Icon name={icon} size={38} />
+        </span>
+        <div class="h-step__text">
+          <p class="h-step__title">{title}</p>
+          {sub && <p class="h-step__sub">{sub}</p>}
+          {progress && (
+            <span class="h-step__prog">
+              <ProgressBar value={progress.value} max={progress.max} tone="sky" size="sm" ariaLabel="Avance" />
+              <span class="h-step__progtext">{progress.value}/{progress.max}</span>
+            </span>
+          )}
+        </div>
+        <div class="h-step__act">{action}</div>
+      </Card>
+    </div>
+  );
+}
+
+export function NextCard({ next }: { next: NextStep }) {
+  const app = useApp();
+  const { ui, actions } = app;
+
+  switch (next.kind) {
+    case 'daily_gift':
+      return (
+        <Step icon="gift" tone="berry" mood="cheer" title="¡Tu regalo del día!" sub="Lumi te guardó algo"
+          action={<Button variant="primary" icon="gift" onClick={() => ui.open('quests', {})}>Abrir</Button>} />
+      );
+    case 'day_complete':
+      return (
+        <Step icon="trophy" tone="honey" mood="cheer" title="¡Día completo!" sub="Hiciste todas tus tareas"
+          action={<Button variant="good" icon="sparkle" sound="success" onClick={() => app.ok(actions.claimDayComplete())}>¡Festejar!</Button>} />
+      );
+    case 'boxes':
+      return (
+        <Step icon="boxSmall" tone="lilac" title={`Tienes ${plural(next.count, 'caja', 'cajas')}`} sub="¿Qué habrá adentro?"
+          action={<Button variant="primary" icon="gift" onClick={() => ui.open('box', {})}>Abrir</Button>} />
+      );
+    case 'claim': {
+      if (next.what === 'lighthouse')
+        return <Step icon="lighthouse" tone="honey" title="¡Regalo en el Faro!" sub="Lo ganaron entre todos"
+          action={<Button variant="primary" icon="next" onClick={() => ui.open('lighthouse', {})}>Ver</Button>} />;
+      if (next.what === 'collection')
+        return <Step icon="trophy" tone="lilac" title="¡Colección completa!" sub="Reclama tu premio"
+          action={<Button variant="primary" icon="next" onClick={() => ui.open('album', { tab: 'collections' })}>Ver</Button>} />;
+      return <Step icon="mail" tone="sky" title="Una carta con regalo" sub="Te espera en el Buzón"
+        action={<Button variant="primary" icon="mail" onClick={() => ui.open('mail', {})}>Abrir</Button>} />;
+    }
+    case 'quest': {
+      const q = next.quest;
+      if (q.kind === 'life') {
+        return (
+          <div class="h-next">
+            <Lumi size={58} class="h-next__lumi" />
+            <QuestCard compact icon={questIcon(q)} tone="leaf" title={q.title} subtitle={q.needsApproval ? 'Papás lo revisan' : undefined}
+              rewards={questRewards(q)} onPrimary={() => app.ok(actions.completeQuest(q.id))} class="h-quest" />
+          </div>
+        );
+      }
+      if (q.kind === 'study') {
+        return <Step icon={questIcon(q)} tone="sky" title={q.title} sub="Estudio"
+          action={<Button variant="primary" icon="next" onClick={() => ui.open('quests', { tab: 'study' })}>Ir</Button>} />;
+      }
+      return (
+        <Step icon={questIcon(q)} tone="sky" title={q.title} progress={{ value: q.progress, max: q.target }}
+          action={<Button variant="primary" icon="quests" onClick={() => ui.open('quests', { tab: 'island' })}>Ver</Button>} />
+      );
+    }
+    case 'done':
+    default:
+      return (
+        <div class="h-done k-hud" role="status">
+          <Lumi mood="sleepy" size={44} />
+          <span>¡Todo listo por hoy!</span>
+        </div>
+      );
+  }
+}

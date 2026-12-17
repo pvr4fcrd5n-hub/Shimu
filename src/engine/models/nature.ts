@@ -15,17 +15,17 @@ function trunk(g: Geo, h: number, r: number, lean = 0, c: [ColorLike, ColorLike]
 /** A leafy crown: overlapping puffs, dark below → light above, with highlight puffs on the sun side. */
 function crown(g: Geo, at: V3, r: number, rnd: () => number, lo: ColorLike, hi: ColorLike, puffs = 5, sway = 1): void {
   const light = mix(hi, '#FFFFD8', 0.35);
-  g.ball(r, { at, s: [1.08, 0.9, 1.05], c: { y: [lo, hi], pow: 0.8 }, sway: [0.35 * sway, sway] }, 22);
+  g.ball(r, { at, s: [1.08, 0.9, 1.05], c: { y: [lo, hi], pow: 0.8 }, sway: [0.35 * sway, sway] }, 18);
   for (let i = 0; i < puffs; i++) {
     const a = (i / puffs) * Math.PI * 2 + rnd() * 0.6;
     const e = 0.15 + rnd() * 0.55;
     const d = r * (0.62 + rnd() * 0.16);
     const pr = r * (0.42 + rnd() * 0.2);
     const p: V3 = [at[0] + Math.cos(a) * Math.cos(e) * d, at[1] + Math.sin(e) * d * 0.85 - r * 0.1, at[2] + Math.sin(a) * Math.cos(e) * d];
-    g.ball(pr, { at: p, c: { y: [mix(lo, hi, 0.35), i % 2 ? light : hi], pow: 0.8 }, sway: [0.5 * sway, sway] }, 18);
+    g.ball(pr, { at: p, c: { y: [mix(lo, hi, 0.35), i % 2 ? light : hi], pow: 0.8 }, sway: [0.5 * sway, sway] }, 14);
   }
   // top highlight
-  g.ball(r * 0.5, { at: [at[0] - r * 0.22, at[1] + r * 0.56, at[2] + r * 0.2], s: [1.1, 0.7, 1.1], c: light, sway }, 16);
+  g.ball(r * 0.5, { at: [at[0] - r * 0.22, at[1] + r * 0.56, at[2] + r * 0.2], s: [1.1, 0.7, 1.1], c: light, sway }, 12);
 }
 
 const FRUIT: Record<string, { c: ColorLike; r: number }> = {
@@ -85,8 +85,8 @@ defineModels({
         const e = -0.25 + rnd() * 0.8;
         const d = R * 1.02;
         const at: V3 = [Math.cos(a) * Math.cos(e) * d * 1.08, cy + Math.sin(e) * d * 0.9, Math.sin(a) * Math.cos(e) * d * 1.05];
-        g.ball(f.r, { at, c: { y: [mix(f.c, '#7A2C4A', 0.18), mix(f.c, '#FFFFFF', 0.18)] }, sway: 0.8 }, 10);
-        g.ball(f.r * 0.32, { at: [at[0] - f.r * 0.35, at[1] + f.r * 0.45, at[2] + f.r * 0.5], c: '#FFFFFF', sway: 0.8 }, 6);
+        g.ball(f.r, { at, c: { y: [mix(f.c, '#7A2C4A', 0.18), mix(f.c, '#FFFFFF', 0.18)] }, sway: 0.8 }, 8);
+        g.ball(f.r * 0.32, { at: [at[0] - f.r * 0.35, at[1] + f.r * 0.45, at[2] + f.r * 0.5], c: '#FFFFFF', sway: 0.8 }, 5);
       }
     }
     return { soft: g, radius: 0.45 };
@@ -148,7 +148,7 @@ defineModels({
     for (let i = 0; i < 12; i++) {
       const a = rnd() * Math.PI * 2, e = 0.1 + rnd() * 1.1;
       const R = 0.5;
-      g.ball(0.055, { at: [Math.cos(a) * Math.cos(e) * R * 1.05, 0.4 + Math.sin(e) * R * 0.8, Math.sin(a) * Math.cos(e) * R * 1.05], c: i % 3 ? c : mix(c, '#FFFFFF', 0.4), sway: 0.4 }, 6);
+      g.ball(0.055, { at: [Math.cos(a) * Math.cos(e) * R * 1.05, 0.4 + Math.sin(e) * R * 0.8, Math.sin(a) * Math.cos(e) * R * 1.05], c: i % 3 ? c : mix(c, '#FFFFFF', 0.4), sway: 0.4 }, 5);
     }
     return { soft: g, radius: 0.45 };
   },
@@ -168,7 +168,7 @@ defineModels({
     // a couple of leaves at the base
     for (let i = 0; i < 4; i++) {
       const a = rnd() * 6.28, d = rnd() * 0.35;
-      g.ball(1, { at: [Math.cos(a) * d, 0.05, Math.sin(a) * d], rot: [0, a, 0.5], s: [0.12, 0.02, 0.055], c: '#7FD494', sway: 0.2 }, 6);
+      g.ball(1, { at: [Math.cos(a) * d, 0.05, Math.sin(a) * d], rot: [0, a, 0.5], s: [0.12, 0.02, 0.055], c: '#7FD494', sway: 0.2 }, 5);
     }
     return { soft: g };
   },
@@ -180,9 +180,9 @@ defineModels({
       const a = (i / 5) * 6.28 + rnd(), d = i === 0 ? 0 : 0.2 + rnd() * 0.12;
       const x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.3 + rnd() * 0.12;
       const c = typeof p.c === 'string' ? cols[0] : cols[i % cols.length];
-      g.cyl(0.015, 0.02, h, { at: [x, h / 2, z], c: '#62BF7F', sway: [0, 0.6] }, 5);
-      g.turned([[0, 0], [0.06, 0.02], [0.075, 0.08], [0.05, 0.15], [0.035, 0.17]], { at: [x, h - 0.02, z], c: { y: [mix(c, '#7A2C4A', 0.15), mix(c, '#FFFFFF', 0.25)] }, sway: 0.7 }, 8, 2);
-      g.ball(1, { at: [x + 0.05, h * 0.4, z], rot: [0, a, 1.0], s: [0.1, 0.015, 0.035], c: '#7FD494', sway: 0.3 }, 6);
+      g.cyl(0.015, 0.02, h, { at: [x, h / 2, z], c: '#62BF7F', sway: [0, 0.6] }, 4, true);
+      g.turned([[0, 0], [0.06, 0.02], [0.075, 0.08], [0.05, 0.15], [0.035, 0.17]], { at: [x, h - 0.02, z], c: { y: [mix(c, '#7A2C4A', 0.15), mix(c, '#FFFFFF', 0.25)] }, sway: 0.7 }, 7, 2);
+      g.ball(1, { at: [x + 0.05, h * 0.4, z], rot: [0, a, 1.0], s: [0.1, 0.015, 0.035], c: '#7FD494', sway: 0.3 }, 5);
     }
     return { soft: g };
   },
@@ -194,8 +194,8 @@ defineModels({
       const a = (i / 3) * 6.28 + rnd(), d = i === 0 ? 0 : 0.2;
       const s = (i === 0 ? 1 : 0.6 + rnd() * 0.2) * 1.7;
       const x = Math.cos(a) * d * 1.6, z = Math.sin(a) * d * 1.6;
-      g.turned([[0.05, 0], [0.06, 0.02], [0.045, 0.1], [0.04, 0.16]], { at: [x, 0, z], s, c: { y: ['#F1E4D0', '#FFFAF0'] } }, 8, 2);
-      g.turned([[0.0, 0.0], [0.12, 0.0], [0.15, 0.03], [0.1, 0.1], [0, 0.13]], { at: [x, 0.14 * s, z], s, c: { y: [mix(cap, '#7A2C4A', 0.2), mix(cap, '#FFFFFF', 0.15)] } }, 10, 3);
+      g.turned([[0.05, 0], [0.06, 0.02], [0.045, 0.1], [0.04, 0.16]], { at: [x, 0, z], s, c: { y: ['#F1E4D0', '#FFFAF0'] } }, 7, 1);
+      g.turned([[0.0, 0.0], [0.12, 0.0], [0.15, 0.03], [0.1, 0.1], [0, 0.13]], { at: [x, 0.14 * s, z], s, c: { y: [mix(cap, '#7A2C4A', 0.2), mix(cap, '#FFFFFF', 0.15)] } }, 10, 2);
       g.ball(0.022 * s, { at: [x + 0.06 * s, 0.14 * s + 0.085 * s, z + 0.05 * s], c: '#FFFFFF' }, 5);
       g.ball(0.018 * s, { at: [x - 0.05 * s, 0.14 * s + 0.095 * s, z + 0.03 * s], c: '#FFFFFF' }, 5);
     }
@@ -235,9 +235,9 @@ defineModels({
     for (let i = 0; i < 5; i++) {
       const a = rnd() * 6.28, d = rnd() * 0.22, h = 0.7 + rnd() * 0.5;
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      g.cyl(0.012, 0.02, h, { at: [x, h / 2, z], c: { y: ['#5FBE80', '#A9E38D'] }, sway: [0, 1] }, 5);
-      if (i < 3) g.capsule(0.035, 0.12, { at: [x, h - 0.02, z], c: '#9A6B4F', sway: 1 }, 6);
-      else g.ball(1, { at: [x + 0.06, h * 0.5, z], rot: [0, a, 1.1], s: [0.2, 0.012, 0.03], c: '#7FD494', sway: 0.6 }, 6);
+      g.cyl(0.012, 0.02, h, { at: [x, h / 2, z], c: { y: ['#5FBE80', '#A9E38D'] }, sway: [0, 1] }, 4, true);
+      if (i < 3) g.ball(1, { at: [x, h + 0.04, z], s: [0.036, 0.1, 0.036], c: '#9A6B4F', sway: 1 }, 6);
+      else g.ball(1, { at: [x + 0.06, h * 0.5, z], rot: [0, a, 1.1], s: [0.2, 0.012, 0.03], c: '#7FD494', sway: 0.6 }, 5);
     }
     return { soft: g };
   },
@@ -272,13 +272,13 @@ defineModels({
 
 /** One daisy-like flower on a stem. */
 export function flower(g: Geo, at: V3, h: number, c: ColorLike, r: number, rnd: () => number, stem = true): void {
-  if (stem) g.cyl(0.012, 0.016, h, { at: [at[0], at[1] + h / 2, at[2]], c: '#62BF7F', sway: [0, 0.7] }, 5);
+  if (stem) g.cyl(0.012, 0.016, h, { at: [at[0], at[1] + h / 2, at[2]], c: '#62BF7F', sway: [0, 0.7] }, 4, true);
   const top: V3 = [at[0], at[1] + h, at[2]];
   const petals = 6;
   const tilt = (rnd() - 0.5) * 0.5;
   for (let k = 0; k < petals; k++) {
     const a = (k / petals) * Math.PI * 2;
-    g.ball(1, { at: [top[0] + Math.cos(a) * r * 0.75, top[1] + 0.005, top[2] + Math.sin(a) * r * 0.75], rot: [tilt * 0.3, -a, 0], s: [r * 0.62, r * 0.26, r * 0.42], c, sway: 0.7 }, 6);
+    g.ball(1, { at: [top[0] + Math.cos(a) * r * 0.75, top[1] + 0.005, top[2] + Math.sin(a) * r * 0.75], rot: [tilt * 0.3, -a, 0], s: [r * 0.62, r * 0.26, r * 0.42], c, sway: 0.7 }, 5);
   }
   g.ball(r * 0.42, { at: [top[0], top[1] + r * 0.12, top[2]], s: [1, 0.7, 1], c: c === PAL.lemon ? '#F7A54C' : '#FFD75E', sway: 0.7 }, 6);
 }

@@ -1,0 +1,120 @@
+/* Lumi: the guide star. Illustration colours come from the palette tokens. */
+.lumi {
+  display: inline-block;
+  flex: none;
+  position: relative;
+  line-height: 0;
+  pointer-events: none;
+}
+.lumi__svg {
+  overflow: visible;
+  display: block;
+}
+.lumi__star {
+  transform-origin: 50px 55px;
+  transform: rotate(-9deg);
+}
+.lumi--bob .lumi__svg {
+  animation: lumi-bob 2.6s var(--ease-in-out) infinite;
+}
+.lumi--cheer.lumi--bob .lumi__svg {
+  animation: lumi-hop 0.9s var(--ease-in-out) infinite;
+}
+.lumi--sleepy.lumi--bob .lumi__svg {
+  animation: lumi-bob 4s var(--ease-in-out) infinite;
+}
+.lumi__glow {
+  fill: var(--c-lemon);
+  opacity: 0.32;
+  filter: blur(6px);
+}
+.lumi__body {
+  fill: var(--c-lemon);
+  stroke: var(--c-lemon);
+  stroke-width: 15;
+  stroke-linejoin: round;
+}
+.lumi__lip {
+  fill: var(--c-honey);
+  stroke: var(--c-honey);
+  stroke-width: 15;
+  stroke-linejoin: round;
+}
+.lumi__curl {
+  fill: none;
+  stroke: var(--c-honey);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+}
+.lumi__shine {
+  fill: var(--c-cloud);
+  opacity: 0.75;
+}
+.lumi__cheek {
+  fill: var(--c-rose);
+  opacity: 0.85;
+}
+.lumi__ink {
+  fill: var(--c-ink);
+}
+.lumi__spark {
+  fill: var(--c-cloud);
+}
+.lumi__line {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lumi__mouth {
+  fill: var(--c-ink);
+}
+.lumi__tongue {
+  fill: var(--c-rose);
+}
+.lumi__eyes {
+  transform-origin: 50px 55px;
+  animation: lumi-blink 5.2s linear infinite;
+}
+.lumi__twinkle {
+  fill: var(--c-lemon);
+  stroke: var(--c-honey);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: k-twinkle 1.6s var(--ease-in-out) infinite;
+}
+.lumi__twinkle--b { animation-delay: -0.5s; }
+.lumi__twinkle--c { animation-delay: -1s; }
+.lumi__zz text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  fill: var(--c-violet);
+}
+.lumi__zz .lumi__z2 {
+  font-size: 11px;
+}
+.lumi__zz {
+  animation: lumi-zz 3s var(--ease-in-out) infinite;
+}
+
+@keyframes lumi-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5%) rotate(3deg); }
+}
+@keyframes lumi-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.08, 0.92); }
+  45% { transform: translateY(-12%) scale(0.96, 1.05); }
+  70% { transform: translateY(0) scale(1.04, 0.96); }
+}
+@keyframes lumi-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes lumi-zz {
+  0%, 100% { opacity: 0.4; transform: translateY(2px); }
+  50% { opacity: 1; transform: translateY(-3px); }
+}

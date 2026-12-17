@@ -1,0 +1,49 @@
+/* Settings: three calm groups (Sonido, Voz, Imagen). */
+.st-group + .st-group {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: var(--seam);
+}
+.st-group__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--sp-3);
+  font-size: var(--fs-lg);
+  color: var(--ink);
+}
+.st-group__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.st-voice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.st-voice > .k-seg {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.st-try {
+  flex: none;
+}
+.st-hint {
+  margin-top: -6px;
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+@media (max-width: 420px) {
+  .st-voice {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+/* the words must fit on a phone: less side padding in the segmented options */
+.st-panel .k-seg__opt {
+  padding-inline: 4px;
+}
+.st-group__body .k-slider + .k-slider {
+  margin-top: -4px;
+}

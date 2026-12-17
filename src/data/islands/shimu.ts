@@ -1,8 +1,57 @@
 /**
- * Isla Shimu — the home island (see docs/WORLD_BRIEF.md). x east, z south (toward the camera).
- * Plaza at the centre, lighthouse hill north, village around, big beach south.
+ * Isla Shimu — the home island. x east, z south (toward the camera).
+ *
+ * Plan (walk it clockwise from the plaza):
+ *   N   the lighthouse on its hill, at the end of the north path
+ *   NE  Castor's workshop, Doctora Luna's observatory and the pond
+ *   E   the Nest (Miss Robin's school)
+ *   SE  Boutique, Tiendita, and the balloon deck at the far east
+ *   S   the big beach, a boardwalk and the pier
+ *   SW  the two casitas, the mailbox and the garden
+ *   W   Nana Coco's teapot café with its terrace
+ *   NW  Tula's library and the orchard hill
+ * Buildings stand north of their path so their doors face the camera; nothing tall stands just
+ * south of a walkway (it would hide the player).
  */
-import type { IslandDef } from '../islandDef';
+import type { IslandDef, PropPlacement } from '../islandDef';
+
+const L = (es: string, en: string): { es: string; en: string } => ({ es, en });
+
+/** Height of the flat land (props that hang in the air are placed from here). */
+const GROUND = 0.99;
+
+/** Lamp posts around the plaza, clockwise from the east. Festive lines hang between them. */
+const LAMPS: [number, number][] = [[5.64, -4.05], [2.54, -7.44], [-2.54, -7.44], [-5.64, -4.05], [-3.0, 3.2], [3.0, 3.2]];
+const PLAZA: [number, number] = [0, -2];
+
+/** A festive line (string lights and bunting are 6 long with ends at 2.5) hung between two posts. */
+function span(model: string, a: [number, number], b: [number, number]): PropPlacement {
+  const dx = b[0] - a[0], dz = b[1] - a[1], s = Math.hypot(dx, dz) / 6;
+  return { model, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: GROUND + 2.45 - 2.5 * s, rot: Math.atan2(-dz, dx), s, solid: 0 };
+}
+
+/** Rotation that turns a prop's front toward a point. */
+const facing = (x: number, z: number, to: [number, number]): number => Math.atan2(to[0] - x, to[1] - z);
+
+const tree = (model: string, x: number, z: number, s = 1, params?: PropPlacement['params']): PropPlacement =>
+  ({ model, x, z, s, ...(params ? { params } : {}) });
+
+/** The orchard and a few lone fruit trees: each can be shaken once a day. */
+const FRUIT_TREES: { id: string; x: number; z: number; fruit: string; item: string; es: string; en: string }[] = [
+  { id: 'tree_1', x: -18.5, z: -13.5, fruit: 'apple', item: 'f_apple', es: 'manzano', en: 'apple tree' },
+  { id: 'tree_2', x: -16.0, z: -15.6, fruit: 'orange', item: 'f_orange', es: 'naranjo', en: 'orange tree' },
+  { id: 'tree_3', x: -14.9, z: -12.7, fruit: 'apple', item: 'f_apple', es: 'manzano', en: 'apple tree' },
+  { id: 'tree_4', x: -18.7, z: -10.4, fruit: 'mango', item: 'f_mango', es: 'árbol de mango', en: 'mango tree' },
+  { id: 'tree_5', x: -13.4, z: -16.9, fruit: 'orange', item: 'f_orange', es: 'naranjo', en: 'orange tree' },
+  { id: 'tree_6', x: -18.8, z: 5.8, fruit: 'mango', item: 'f_mango', es: 'árbol de mango', en: 'mango tree' },
+  { id: 'tree_7', x: 11.3, z: -5.7, fruit: 'apple', item: 'f_apple', es: 'manzano', en: 'apple tree' },
+];
+
+/** Garden plots: two rows of three between the west path and the casitas. */
+const PLOTS: { id: string; x: number; z: number }[] = [
+  { id: 'plot_1', x: -12.6, z: -0.2 }, { id: 'plot_2', x: -10.8, z: -0.2 }, { id: 'plot_3', x: -9.0, z: -0.2 },
+  { id: 'plot_4', x: -12.6, z: 1.5 }, { id: 'plot_5', x: -10.8, z: 1.5 }, { id: 'plot_6', x: -9.0, z: 1.5 },
+];
 
 export const SHIMU: IslandDef = {
   id: 'shimu',
@@ -18,6 +67,7 @@ export const SHIMU: IslandDef = {
     { x: 0, z: 13, r: 11.5 },
     { x: -21, z: -2, r: 7.5 },
     { x: 22, z: 4, r: 6.5 },
+    { x: 19.5, z: -4.5, r: 6.5 },
     { x: -9, z: 18, r: 6.5 },
     { x: 10, z: 18, r: 6.5 },
   ],
@@ -44,29 +94,212 @@ export const SHIMU: IslandDef = {
   },
   paths: [
     // plaza spokes
-    { kind: 'sand', w: 2.3, pts: [[0, -7], [0.4, -11], [-0.3, -15], [0, -18.5]] },           // north → lighthouse
-    { kind: 'sand', w: 2.1, pts: [[-4, -5.5], [-7.5, -8.5], [-11, -10.5]] },                 // NW → library
-    { kind: 'sand', w: 2.1, pts: [[4, -5.5], [7.5, -8.5], [11, -10.5]] },                    // NE → workshop
-    { kind: 'sand', w: 2.2, pts: [[5, -2], [9, -2.6], [13, -2], [16.5, -2.5]] },             // east → nest school
-    { kind: 'sand', w: 2.2, pts: [[-5, -2], [-9, -2.6], [-13, -2], [-17, -2.5]] },           // west → café
-    { kind: 'sand', w: 2.5, pts: [[0, 3], [0.3, 6.5], [0, 10], [0, 13.5]] },                 // south → beach
-    { kind: 'sand', w: 2.1, pts: [[0, 8], [-4, 8.6], [-8, 8], [-12, 8.8]] },                 // → casitas
-    { kind: 'sand', w: 2.1, pts: [[0, 8], [4, 8.6], [8, 8], [12, 8.6], [16, 7.5], [20, 6]] }, // → shops, balloon
+    { kind: 'sand', w: 2.3, pts: [[0, -7], [0.4, -11], [-0.3, -15], [0, -18.5]] },                 // north → lighthouse
+    { kind: 'sand', w: 2.1, pts: [[-4, -5.5], [-7.5, -8.5], [-10.2, -10.8]] },                      // NW → library
+    { kind: 'sand', w: 2.1, pts: [[4, -5.5], [7, -8.6], [8.7, -10.9]] },                           // NE → workshop
+    { kind: 'sand', w: 2.2, pts: [[5, -2], [9, -2.6], [13, -2], [16.5, -2.4], [18.8, -2.0]] },      // east → the Nest
+    { kind: 'sand', w: 2.2, pts: [[-5, -2], [-9, -2.6], [-13, -2], [-17, -2.5], [-19.2, -2.3]] },   // west → café
+    { kind: 'sand', w: 2.5, pts: [[0, 3], [0.3, 6.5], [0, 10], [0, 13.5]] },                       // south → beach
+    { kind: 'sand', w: 2.1, pts: [[0, 8], [-4, 8.6], [-8, 8], [-12, 8.8]] },                       // → casitas
+    { kind: 'sand', w: 2.1, pts: [[0, 8], [4, 8.6], [8, 8], [12, 8.6], [16, 7.5], [20, 6]] },       // → shops, balloon
+    { kind: 'plank', w: 1.7, pts: [[0, 13.5], [0.2, 17], [0, 20], [0, 22.6]] },                    // boardwalk → pier
     // outer loop
-    { kind: 'stone', w: 1.5, pts: [[-17, -2.5], [-17.5, 2], [-15, 6], [-12, 8.8]] },
-    { kind: 'stone', w: 1.5, pts: [[16.5, -2.5], [17.5, 1], [16.5, 4.5], [16, 7.5]] },
-    { kind: 'stone', w: 1.4, pts: [[11, -10.5], [13.5, -7], [16.5, -2.5]] },
-    { kind: 'stone', w: 1.4, pts: [[-11, -10.5], [-14.5, -7], [-17, -2.5]] },
+    { kind: 'stone', w: 1.5, pts: [[-17.6, -2.4], [-17.6, 2], [-15, 6], [-12, 8.8]] },
+    { kind: 'stone', w: 1.5, pts: [[16.8, -2.1], [17.5, 1], [16.5, 4.5], [16, 7.5]] },
+    { kind: 'stone', w: 1.4, pts: [[8.7, -10.9], [11.4, -11.5], [13.4, -8], [16.2, -2.8]] },
+    { kind: 'stone', w: 1.3, pts: [[11.4, -11.5], [13, -12.9]] },                                  // → observatory
+    { kind: 'stone', w: 1.4, pts: [[-10.2, -10.8], [-13.6, -9.2], [-15.6, -6.4], [-17.4, -2.6]] },
+    { kind: 'stone', w: 1.3, pts: [[-13.6, -9.2], [-15.6, -10.8], [-16.6, -12.6]] },               // → orchard hill
   ],
   pads: [
     { x: 0, z: -2, r: 5.4, kind: 'plaza' },
     { x: 21.5, z: 5, r: 2.9, kind: 'wood' },
   ],
-  props: [],
-  scatter: [],
-  spots: [],
-  npcs: [],
-  finds: [],
+  decks: [{ x: 0, z: 26.1, w: 2, d: 7, y: 0.55 }],
+
+  props: [
+    // ── landmarks ──
+    { model: 'lighthouse', x: 0, z: -21.5, label: L('faro', 'lighthouse') },
+    { model: 'fountain_star', x: 0, z: -2, label: L('fuente', 'fountain') },
+    { id: 'quest_board', model: 'quest_board', x: 4.5, z: 0.6, rot: -0.6, label: L('tablón', 'board') },
+    { model: 'library_books', x: -10.4, z: -13.4, label: L('biblioteca', 'library') },
+    { model: 'workshop_castor', x: 8.6, z: -13.6, label: L('taller', 'workshop') },
+    { model: 'observatory', x: 14.4, z: -16.4, rot: -0.3, label: L('observatorio', 'observatory') },
+    { model: 'nest_school', x: 19.0, z: -5.0, label: L('escuela', 'school') },
+    { model: 'cafe_teapot', x: -19.4, z: -5.4, label: L('café', 'café') },
+    { id: 'home', model: 'casita', x: -11.6, z: 5.4, label: L('casa', 'house') },
+    { id: 'home_twin', model: 'casita', x: -6.6, z: 5.1, params: { variant: 1, roof: '#8FD6DA', door: '#FF9CC0' }, label: L('casa', 'house') },
+    { model: 'boutique', x: 8.4, z: 5.0, label: L('tienda de ropa', 'clothes shop') },
+    { model: 'market_stall', x: 13.4, z: 5.3, label: L('tienda', 'shop') },
+    { model: 'balloon', x: 22.5, z: 4.3, label: L('globo', 'balloon') },
+    { model: 'pier', x: 0, z: 22.6, y: 0.45, label: L('muelle', 'pier') },
+
+    // ── plaza ──
+    ...LAMPS.map(([x, z]): PropPlacement => ({ model: 'lamp_post', x, z, rot: facing(x, z, PLAZA), label: L('farol', 'lamp') })),
+    { id: 'bench_plaza', model: 'bench', x: -3.81, z: -4.2, rot: facing(-3.81, -4.2, PLAZA), label: L('banca', 'bench') },
+    { model: 'bench', x: 3.81, z: -4.2, rot: facing(3.81, -4.2, PLAZA), params: { c0: '#F58F86' }, label: L('banca', 'bench') },
+    { model: 'planter', x: -2.0, z: 3.05 },
+    { model: 'planter', x: 2.0, z: 3.05, params: { c0: '#FFE27A' } },
+    { model: 'signpost', x: 1.75, z: 7.0, rot: -0.2, label: L('letrero', 'sign') },
+
+    // ── casitas and garden ──
+    { id: 'mailbox', model: 'mailbox', x: -9.1, z: 7.0, label: L('buzón', 'mailbox') },
+    ...PLOTS.map((p): PropPlacement => ({ id: p.id, model: 'garden_plot', x: p.x, z: p.z, params: { stage: 0 }, solid: 0 })),
+    { model: 'scarecrow_friend', x: -14.2, z: 0.7, rot: 0.5, label: L('espantapájaros', 'scarecrow') },
+    { model: 'watering_can', x: -7.8, z: 1.4, rot: -0.7, label: L('regadera', 'watering can') },
+    { model: 'bush', x: -9.1, z: 4.4 },
+
+    // ── café terrace ──
+    { model: 'cafe_table', x: -22.0, z: 0.4, label: L('mesa', 'table') },
+    { model: 'cafe_table', x: -20.2, z: 2.6, rot: 1.1, params: { c0: '#A8DDF5' }, label: L('mesa', 'table') },
+    { model: 'planter', x: -21.9, z: -2.9, params: { c0: '#FFE27A' } },
+
+    // ── shops and balloon deck ──
+    { model: 'mannequin', x: 10.2, z: 6.9, rot: -0.3, label: L('vestido', 'dress') },
+    { model: 'crate_stack', x: 15.9, z: 4.2, rot: 0.4, label: L('cajas', 'boxes') },
+    { model: 'windsock', x: 23.9, z: 6.6 },
+    { model: 'rope_post', x: 20.3, z: 7.6 },
+    { model: 'rope_post', x: 22.8, z: 7.5 },
+    { model: 'crate_stack', x: 24.0, z: 3.5, rot: -0.5, s: 0.85 },
+
+    // ── the Nest and the pond ──
+    { model: 'bench', x: 21.2, z: -8.9, rot: -Math.PI / 2, params: { c0: '#A8DDF5' }, label: L('banca', 'bench') },
+    { model: 'lily_pads', x: 16.2, z: -9.8, y: 0.85, solid: 0 },
+    { model: 'lily_pads', x: 18.1, z: -11.5, y: 0.85, rot: 2, solid: 0 },
+    { model: 'lamp_post', x: 16.3, z: -0.6, rot: Math.PI },
+    { model: 'lamp_post', x: -15.7, z: -0.7, rot: Math.PI },
+    { model: 'lamp_post', x: -1.8, z: 13.2, rot: 1.2 },
+    { model: 'lamp_post', x: 1.9, z: -17.6, rot: -1.2 },
+
+    // ── fruit trees (shake once a day) ──
+    ...FRUIT_TREES.map((t): PropPlacement => ({ id: t.id, model: 'tree_fruit', x: t.x, z: t.z, params: { fruit: t.fruit }, label: L(t.es, t.en) })),
+
+    // ── trees: the north rim is the backdrop ──
+    tree('tree_pine', -4.6, -20.9, 1.1), tree('tree_pine', 4.7, -21.1, 1.05), tree('tree_pine', -6.4, -18.4), tree('tree_round', 5.6, -18.6),
+    tree('tree_round', -10.2, -17.7, 1.1), tree('tree_puff', -7.2, -17.0), tree('tree_round', -4.4, -15.2), tree('tree_round', -3.6, -11.2, 0.95),
+    tree('tree_pine', 3.4, -16.0), tree('tree_round', 11.4, -18.0), tree('tree_pine', 17.5, -17.1, 0.95), tree('tree_round', 3.9, -12.2),
+    tree('tree_puff', -7.6, -5.3), tree('tree_round', 7.6, -5.3, 0.95), tree('tree_round', -11.6, -6.2),
+    tree('tree_puff', 20.9, -10.7), tree('tree_round', 22.3, -6.6, 0.9),
+    tree('tree_round', -16.0, 10.4), tree('tree_puff', -19.4, 8.6, 0.95), tree('tree_puff', 10.9, 3.1), tree('tree_round', 18.6, 10.9, 0.95),
+    tree('tree_round', 3.5, 12.0, 0.9), tree('tree_round', -3.6, 12.2, 0.9),
+    { model: 'log', x: 5.2, z: -14.4, rot: 0.6, label: L('tronco', 'log') },
+    { model: 'stump', x: 7.4, z: -17.9 },
+    { model: 'mushrooms', x: 6.4, z: -16.6, label: L('hongos', 'mushrooms') },
+
+    // ── beach ──
+    { model: 'palm', x: -9.4, z: 15.4, label: L('palmera', 'palm tree') }, { model: 'palm', x: -12.6, z: 18.0, s: 1.1 },
+    { model: 'palm', x: 9.0, z: 15.2, s: 1.05, label: L('palmera', 'palm tree') }, { model: 'palm', x: 12.4, z: 17.8 },
+    { model: 'palm', x: -4.6, z: 21.2 }, { model: 'palm', x: 5.4, z: 21.4, s: 1.1 }, { model: 'palm', x: 17.2, z: 13.9, s: 0.95 }, { model: 'palm', x: -17.6, z: 13.2 },
+    { model: 'parasol', x: -6.6, z: 17.6, rot: 0.4, label: L('sombrilla', 'umbrella') },
+    { model: 'parasol', x: 7.4, z: 18.4, rot: -0.5, params: { c0: '#FF9CC0', c1: '#FFE27A' }, label: L('sombrilla', 'umbrella') },
+    { model: 'sandcastle', x: 3.6, z: 17.0, label: L('castillo de arena', 'sandcastle') },
+    { model: 'beach_ball', x: -2.8, z: 18.8, label: L('pelota', 'ball') },
+    { model: 'rowboat', x: 2.7, z: 26.6, y: 0, rot: 1.25, solid: 0, label: L('bote', 'boat') },
+    { model: 'rock_big', x: -16.4, z: 16.6 }, { model: 'rock_big', x: 15.8, z: 17.2, rot: 2 },
+  ],
+
+  festive: [
+    { model: 'pine_festive', x: -5.7, z: 1.9, label: L('árbol de Navidad', 'Christmas tree') },
+    span('string_lights', LAMPS[1], LAMPS[2]), span('string_lights', LAMPS[2], LAMPS[3]),
+    span('string_lights', LAMPS[0], LAMPS[1]), span('string_lights', LAMPS[4], LAMPS[5]),
+    span('bunting', LAMPS[3], LAMPS[4]), span('bunting', LAMPS[5], LAMPS[0]),
+    { model: 'arch_post', x: 4.3, z: 5.2, params: { c0: '#FFE27A' } },
+    { id: 'pinata', model: 'pinata_star', x: 4.3, z: 5.2, solid: 0, label: L('piñata', 'piñata') },
+    { model: 'rosca_table', x: -4.4, z: 5.4, label: L('rosca', 'sweet bread') },
+    { model: 'gift_pile', x: -7.0, z: 3.5, rot: 0.5, label: L('regalos', 'gifts') },
+    { model: 'snowman_sand', x: -3.4, z: 15.6, rot: 0.3, label: L('muñeco de arena', 'sand snowman') },
+  ],
+
+  scatter: [
+    { models: ['grass_tuft'], count: 150, area: 'grass', minDist: 1.1, s: [0.8, 1.25], seed: 1 },
+    { models: ['flower_patch', 'flower_patch', 'tulips'], count: 32, area: 'grass', minDist: 2.6, seed: 2 },
+    { models: ['bush', 'bush', 'bush_berry'], count: 14, area: 'grass', minDist: 4.2, solid: true, seed: 3 },
+    { models: ['mushrooms'], count: 4, area: { x: 6, z: -16, r: 3.6 }, minDist: 1.4, seed: 4 },
+    { models: ['rock'], count: 10, area: 'beach', minDist: 3, seed: 5 },
+    { models: ['reeds'], count: 9, area: { x: 17, z: -10.5, r: 4.3 }, minDist: 1.2, seed: 7 },
+    { models: ['flower_patch', 'tulips'], count: 12, area: { x: -11, z: 11.4, r: 6 }, minDist: 1.6, seed: 8 },
+    { models: ['flower_patch', 'tulips'], count: 9, area: { x: 11, z: 11.4, r: 6 }, minDist: 1.6, seed: 9 },
+  ],
+
+  spots: [
+    // places with something to do
+    { id: 'quest_board', service: 'questboard', x: 3.8, z: 1.7, r: 1.7, label: 'Tablón de misiones', prop: 'quest_board' },
+    { id: 'lighthouse', service: 'lighthouse', x: 0, z: -17.9, r: 2.3, label: 'Faro', top: 2.6 },
+    { id: 'home', service: 'home', x: -12.2, z: 7.6, r: 1.7, label: 'Mi casita', prop: 'home', top: 2.5 },
+    { id: 'mailbox', service: 'mailbox', x: -9.1, z: 7.8, r: 1.4, label: 'Buzón', prop: 'mailbox' },
+    { id: 'boutique', service: 'boutique', x: 7.6, z: 7.5, r: 1.7, label: 'Boutique', top: 2.5 },
+    { id: 'tiendita', service: 'shop', x: 13.4, z: 7.7, r: 1.7, label: 'Tiendita', top: 2.5 },
+    { id: 'balloon_deck', service: 'balloon', x: 21.2, z: 5.7, r: 1.8, label: 'Globo', top: 2.6 },
+    { id: 'cafe', service: 'cafe', x: -19.3, z: -2.2, r: 1.9, label: 'Café de Nana Coco', top: 2.6 },
+    { id: 'bench_plaza', service: 'bench', x: -3.2, z: -3.6, r: 1.2, label: 'Banca', prop: 'bench_plaza' },
+    ...PLOTS.map((p, i) => ({ id: p.id, service: 'plot' as const, x: p.x, z: p.z, r: 1.05, label: `Huerto ${i + 1}`, prop: p.id, top: 1.0 })),
+    ...FRUIT_TREES.map(t => ({ id: t.id, service: 'tree' as const, x: t.x, z: t.z, r: 1.5, label: 'Árbol frutal', prop: t.id, item: t.item })),
+    // places to visit
+    { id: 'fountain', service: 'none', x: 0, z: -2, r: 3.6, label: 'Fuente' },
+    { id: 'library', service: 'none', x: -10.3, z: -10.7, r: 2.1, label: 'Biblioteca' },
+    { id: 'workshop', service: 'none', x: 8.7, z: -10.9, r: 2.1, label: 'Taller' },
+    { id: 'observatory', service: 'none', x: 13.1, z: -13.1, r: 2.1, label: 'Observatorio' },
+    { id: 'nest_school', service: 'none', x: 18.9, z: -2.0, r: 2.1, label: 'El Nido' },
+    { id: 'garden', service: 'none', x: -10.8, z: 0.65, r: 3.0, label: 'Huerto' },
+    { id: 'orchard', service: 'none', x: -16.6, z: -12.8, r: 3.2, label: 'Huerta de frutas' },
+    { id: 'pier', service: 'none', x: 0, z: 27.6, r: 2.4, label: 'Muelle' },
+    // fiesta season
+    { id: 'pinata', service: 'pinata', x: 4.3, z: 6.1, r: 1.5, label: 'Piñata', prop: 'pinata', season: 'fiesta' },
+    { id: 'rosca', service: 'rosca', x: -4.4, z: 6.5, r: 1.5, label: 'Rosca de Reyes', season: 'fiesta', top: 1.5 },
+  ],
+
+  npcs: [
+    { npc: 'mimi', x: -2.6, z: 1.2, face: 0.4, wander: 2.2 },
+    { npc: 'tula', x: -8.0, z: -10.9, face: 0.2 },
+    { npc: 'castor', x: 6.5, z: -11.0, face: -0.2 },
+    { npc: 'luna', x: 11.9, z: -13.4, face: 0.3 },
+    { npc: 'robin', x: 21.2, z: -2.6, face: -0.3 },
+    { npc: 'coco', x: -21.3, z: -2.5, face: 0.3 },
+    { npc: 'tito', x: 15.7, z: 6.3, face: -0.3 },
+    { npc: 'brisa', x: 20.3, z: 3.6, face: 0.3 },
+  ],
+
+  finds: [
+    // shells along the beach
+    { id: 's1', x: -12.6, z: 16.4, tag: 'concha', items: ['f_shell_spiral', 'f_shell_fan'] },
+    { id: 's2', x: -7.4, z: 20.4, tag: 'concha', items: ['f_shell_fan', 'f_starfish', 'f_shell_fan_lilac'] },
+    { id: 's3', x: -2.8, z: 16.4, tag: 'concha', items: ['f_shell_spiral', 'f_starfish'] },
+    { id: 's4', x: 3.4, z: 21.6, tag: 'concha', items: ['f_starfish', 'f_sand_dollar', 'f_shell_spiral'] },
+    { id: 's5', x: 7.0, z: 16.4, tag: 'concha', items: ['f_shell_fan', 'f_shell_spiral'] },
+    { id: 's6', x: 11.4, z: 20.2, tag: 'concha', items: ['f_shell_fan', 'f_shell_fan_lilac', 'f_starfish'] },
+    { id: 's7', x: 15.6, z: 15.2, tag: 'concha', items: ['f_shell_spiral', 'f_sand_dollar'] },
+    { id: 's8', x: -16.8, z: 14.4, tag: 'concha', items: ['f_starfish', 'f_sand_dollar'], chance: 0.7 },
+    { id: 's9', x: -9.8, z: 22.2, tag: 'concha', items: ['f_shell_fan_lilac', 'f_sand_dollar', 'f_shell_fan'], chance: 0.6 },
+    // bugs in the meadows, the garden, the pond and the woods
+    { id: 'b1', x: -13.8, z: 11.4, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_pink'] },
+    { id: 'b2', x: -7.6, z: 11.8, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_blue'] },
+    { id: 'b3', x: 9.2, z: 11.6, tag: 'bicho', kind: 'air', items: ['f_butterfly_pink', 'f_bee', 'f_butterfly_blue'] },
+    { id: 'b4', x: -14.0, z: 2.2, tag: 'bicho', items: ['f_ladybug', 'f_snail'] },
+    { id: 'b5', x: 14.9, z: -6.9, tag: 'bicho', kind: 'air', items: ['f_dragonfly', 'f_butterfly_blue'] },
+    { id: 'b6', x: 5.6, z: -15.8, tag: 'bicho', items: ['f_beetle', 'f_snail'] },
+    { id: 'b7', x: -17.2, z: -14.6, tag: 'bicho', items: ['f_ladybug', 'f_ladybug', 'f_beetle'] },
+    { id: 'b8', x: -8.0, z: -3.9, tag: 'bicho', kind: 'air', items: ['f_bee', 'f_butterfly'], chance: 0.8 },
+    // flowers
+    { id: 'fl1', x: -11.2, z: 12.2, tag: 'flor', items: ['f_daisy_lemon', 'f_daisy'] },
+    { id: 'fl2', x: -5.6, z: 11.2, tag: 'flor', items: ['f_tulip', 'f_daisy_lemon'] },
+    { id: 'fl3', x: 10.6, z: 12.0, tag: 'flor', items: ['f_daisy', 'f_rose'] },
+    { id: 'fl4', x: 2.7, z: -13.9, tag: 'flor', items: ['f_rose', 'f_tulip'] },
+    { id: 'fl5', x: 21.6, z: -0.9, tag: 'flor', items: ['f_tulip', 'f_daisy'] },
+    { id: 'fl6', x: 15.4, z: 11.4, tag: 'flor', items: ['f_sunflower', 'f_daisy_lemon'], chance: 0.8 },
+    { id: 'fl7', x: -13.0, z: -7.4, tag: 'flor', items: ['f_dahlia', 'f_daisy_lemon', 'f_daisy_lemon'], chance: 0.7 },
+    // fruit on the ground
+    { id: 'fr1', x: -7.0, z: 2.6, tag: 'fruta', items: ['f_strawberry', 'f_carrot'] },
+    { id: 'fr2', x: -17.0, z: -11.3, tag: 'fruta', items: ['f_apple'], chance: 0.8 },
+    { id: 'fr3', x: 12.3, z: 2.4, tag: 'fruta', items: ['f_strawberry'], chance: 0.7 },
+    { id: 'fr4', x: -15.7, z: 0.6, tag: 'fruta', items: ['f_pumpkin', 'f_carrot', 'f_carrot'], chance: 0.6 },
+    // treasures in out-of-the-way corners
+    { id: 't1', x: 3.5, z: -22.5, tag: 'tesoro', items: ['f_coin', 'f_gem_pink', 'f_coin'] },
+    { id: 't2', x: 9.6, z: -17.3, tag: 'tesoro', items: ['f_acorn', 'f_feather'] },
+    { id: 't3', x: -19.0, z: 14.4, tag: 'tesoro', items: ['f_bottle', 'f_coin'], chance: 0.7 },
+    { id: 't4', x: 21.4, z: -12.6, tag: 'tesoro', items: ['f_feather', 'f_gem_pink'], chance: 0.6 },
+    { id: 't5', x: 0.2, z: 28.8, tag: 'tesoro', items: ['f_bottle'], chance: 0.5 },
+  ],
+
   spawn: { x: 0, z: 5.5, face: Math.PI },
   ambient: { music: { day: 'home_day', evening: 'home_evening', night: 'home_night' }, butterflies: 8, birds: 3, fireflies: true },
 };

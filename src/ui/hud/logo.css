@@ -1,0 +1,44 @@
+/* The Shimu logo (type + Lumi). Puffy sticker letters: white outline, coloured lip. */
+.logo {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.02em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+.logo--lg { font-size: clamp(76px, 22vw, 116px); }
+.logo--md { font-size: 64px; }
+.logo__l {
+  --face: var(--c-rose);
+  --lipc: var(--c-berry);
+  position: relative;
+  display: inline-block;
+  color: var(--face);
+  -webkit-text-stroke: 0.13em #fff;
+  paint-order: stroke fill;
+  text-shadow: 0 0.07em 0 var(--lipc), 0 0.1em 0 #fff, 0 0.16em 0.22em rgb(var(--shadow-rgb) / 0.32);
+  transform-origin: 50% 90%;
+  animation: logo-bob 3.2s var(--ease-in-out) infinite;
+  animation-delay: calc(var(--i) * -0.55s);
+  rotate: calc((var(--i) - 2) * 2.5deg);
+}
+.logo__l--berry { --face: var(--c-rose); --lipc: var(--c-berry); }
+.logo__l--peach { --face: var(--c-peach); --lipc: var(--c-peach-lip); }
+.logo__l--leaf { --face: #8cdb9f; --lipc: var(--c-moss); }
+.logo__l--sky { --face: var(--c-sky); --lipc: var(--c-sky-lip); }
+.logo__l--lilac { --face: var(--c-lilac); --lipc: var(--c-violet); }
+.logo__lumi {
+  position: absolute;
+  left: 50%;
+  bottom: 74%;
+  translate: -50% 0;
+  filter: drop-shadow(0 3px 0 #fff) drop-shadow(0 6px 8px rgb(var(--shadow-rgb) / 0.25));
+}
+@keyframes logo-bob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-0.05em) scale(1.02, 0.98); }
+}

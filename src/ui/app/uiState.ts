@@ -1,0 +1,128 @@
+/**
+ * Non-persistent UI state (lead-owned contract): the stack of open screens, the queue of
+ * celebration "moments", and what the 3D world tells the HUD (nearby target, joystick, tapped word).
+ * Screens never talk to each other: they open/close through this API.
+ */
+import type { GameEvent, NpcId, ProfileId } from '../../core/types';
+import type { InteractTarget } from '../../engine/api';
+
+/** Every screen of the game and the props it takes. A screen module registers itself with `defineScreen`. */
+export interface ScreenProps {
+  /** Who is playing? Profile picker shown at launch and from the menu. */
+  title: { reason?: 'launch' | 'switch' };
+  /** Create (or re-look) a profile: name + species + colours. `profile` set = edit that profile's look. */
+  creator: { profile?: ProfileId };
+  /** Small menu behind the avatar chip: switch player, settings, Zona de papás. */
+  menu: Record<string, never>;
+  /** Mi día: Tareas de hoy / Aventuras / Estudio, Regalo del día, ¡Día completo! */
+  quests: { tab?: 'life' | 'island' | 'study' };
+  /** Ropero: dress the avatar (3D studio behind). */
+  wardrobe: { slot?: string };
+  /** Mochila: finds, gifts, seeds, gift boxes. */
+  bag: { tab?: 'finds' | 'seeds' | 'boxes' | 'other' };
+  /** Álbum: finds by kind with their English word, collections, stickers. */
+  album: { tab?: 'finds' | 'collections' | 'stickers' };
+  /** Opening one gift box (interactive shake → loot). No boxId = the next unopened box. */
+  box: { boxId?: string };
+  /** Globo de Capitán Brisa: travel between islands. */
+  map: Record<string, never>;
+  /** Tiendita de Tito: buy seeds/treats, sell finds. */
+  shop: { tab?: 'buy' | 'sell' };
+  /** Boutique: buy outfit pieces with pearls. */
+  boutique: Record<string, never>;
+  /** Premios: real-life coupons the parents offer (bought with pearls). */
+  premios: Record<string, never>;
+  /** Buzón: letters and the Cariñito for the twin. */
+  mail: { compose?: boolean };
+  /** Faro de Estrellas: family stars and shared milestones. */
+  lighthouse: Record<string, never>;
+  /** Amigos: the island friends and their hearts. */
+  friends: Record<string, never>;
+  /** Talking to an island friend (dialogue, daily chat, gifts, services). */
+  talk: { npc: NpcId };
+  /** Tapping the twin's avatar on the island. */
+  visitor: { profile: ProfileId };
+  /** One garden plot: plant / water / harvest. */
+  garden: { plot: string };
+  /** Mi casita: door menu (Ropero, saved looks). */
+  home: Record<string, never>;
+  /** Fiesta: the piñata and the Rosca de Reyes. */
+  pinata: Record<string, never>;
+  rosca: Record<string, never>;
+  /** Sound, voice, quality. */
+  settings: Record<string, never>;
+  /** Zona de papás (PIN gate inside). */
+  parent: { page?: 'home' | 'tasks' | 'approvals' | 'premios' | 'letters' | 'options' | 'backup' };
+}
+
+export type ScreenId = keyof ScreenProps;
+
+export interface ScreenEntry<K extends ScreenId = ScreenId> { key: number; id: K; props: ScreenProps[K] }
+
+/** Game events that deserve a full-screen celebration, shown one at a time over everything. */
+export type MomentEvent = Extract<GameEvent, { type: 'level_up' | 'day_complete' | 'island_unlocked' | 'collection_complete' | 'friend_level' | 'streak' | 'team_goal' }>;
+export interface Moment { key: number; event: MomentEvent }
+
+export interface UiState {
+  /** Open screens, the last one is on top. Empty = exploring the island with the HUD. */
+  stack: ScreenEntry[];
+  moments: Moment[];
+  /** Nearest usable thing in the world (drives the HUD action button). */
+  near: { target: InteractTarget; label: string } | null;
+  /** Floating joystick to draw (canvas px), null = hidden. */
+  stick: { x: number; y: number; dx: number; dy: number } | null;
+  /** Word bubble for a tapped world object (ambient English). `id` changes on every tap. */
+  word: { id: number; es: string; en: string } | null;
+  /** The player is walking (the HUD may fade a little). */
+  moving: boolean;
+  /** Full-screen cloud transition text ("Volando a Cayo Coral…"), null = none. */
+  curtain: string | null;
+  /** False until the first island frame is on screen. */
+  worldReady: boolean;
+}
+
+export interface UiApi {
+  get(): UiState;
+  subscribe(fn: (s: UiState) => void): () => void;
+  set(patch: Partial<UiState>): void;
+  /** Push a screen on top. */
+  open<K extends ScreenId>(id: K, props?: ScreenProps[K]): void;
+  /** Replace the top screen (or open if none). */
+  replace<K extends ScreenId>(id: K, props?: ScreenProps[K]): void;
+  /** Close the top screen. */
+  close(): void;
+  /** Close every screen (back to the island). */
+  home(): void;
+  top(): ScreenEntry | null;
+  isOpen(id: ScreenId): boolean;
+  pushMoment(event: MomentEvent): void;
+  /** Dismiss the current moment. */
+  nextMoment(): void;
+}
+
+export function createUi(): UiApi {
+  let state: UiState = { stack: [], moments: [], near: null, stick: null, word: null, moving: false, curtain: null, worldReady: false };
+  let seq = 1;
+  const subs = new Set<(s: UiState) => void>();
+  const set = (patch: Partial<UiState>): void => {
+    let changed = false;
+    for (const k of Object.keys(patch) as (keyof UiState)[]) if (state[k] !== patch[k]) changed = true;
+    if (!changed) return;
+    state = { ...state, ...patch };
+    for (const fn of [...subs]) { try { fn(state); } catch (err) { console.error('[ui] listener failed', err); } }
+  };
+  const entry = <K extends ScreenId>(id: K, props?: ScreenProps[K]): ScreenEntry => ({ key: seq++, id, props: (props ?? {}) as ScreenProps[K] });
+  return {
+    get: () => state,
+    subscribe(fn) { subs.add(fn); return () => { subs.delete(fn); }; },
+    set,
+    open(id, props) { set({ stack: [...state.stack, entry(id, props)] }); },
+    replace(id, props) { set({ stack: [...state.stack.slice(0, -1), entry(id, props)] }); },
+    close() { if (state.stack.length) set({ stack: state.stack.slice(0, -1) }); },
+    home() { if (state.stack.length) set({ stack: [] }); },
+    top: () => state.stack[state.stack.length - 1] ?? null,
+    isOpen: id => state.stack.some(e => e.id === id),
+    pushMoment(event) { set({ moments: [...state.moments, { key: seq++, event }] }); },
+    nextMoment() { if (state.moments.length) set({ moments: state.moments.slice(1) }); },
+  };
+}

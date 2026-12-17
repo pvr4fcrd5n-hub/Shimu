@@ -1,0 +1,309 @@
+/* Mi día (quests). Phone: one column. Tablet: quest cards in two columns. */
+.s-quests.k-panel {
+  max-width: none;
+  height: 100%;
+}
+.s-quests .k-panel__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-bottom: 0;
+}
+
+/* ── summary: ring, mood, chips ── */
+.s-quests__summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'ring mood' 'ring chips';
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-xl);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-leaf-soft));
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+}
+.s-quests__ring { grid-area: ring; }
+.s-quests__ring-num {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--good-ink);
+}
+.s-quests__ring-num small {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+.s-quests__mood { grid-area: mood; min-width: 0; }
+.s-quests__mood-title {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+}
+.s-quests__mood-sub {
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+.s-quests__chips {
+  grid-area: chips;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+@media (min-width: 700px) {
+  .s-quests__summary {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: 'ring mood chips';
+    padding: var(--sp-3) var(--sp-5);
+  }
+  .s-quests__chips { justify-content: flex-end; }
+}
+
+/* ── body and groups ── */
+.s-quests__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding-top: var(--sp-2);
+}
+.s-quests__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.s-quests__group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  color: var(--ink);
+}
+.s-quests__group-ico {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 2px var(--tone-face);
+  transform: rotate(-4deg);
+}
+.s-quests__group-count {
+  margin-left: auto;
+  padding: 2px 12px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+  background: var(--c-paper-lo);
+}
+.s-quests__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: start;
+  gap: var(--sp-5) var(--sp-4);
+}
+@media (min-width: 760px) {
+  .s-quests__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.s-quests__card {
+  display: flex;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+}
+.s-quests__card > .k-quest { flex: 1 1 auto; }
+.s-quests__card.is-done > .k-quest { animation: s-quests-done var(--dur-5) var(--ease-spring); }
+@keyframes s-quests-done {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.035) rotate(-0.6deg); }
+  100% { transform: scale(1); }
+}
+.s-quests__empty { margin: var(--sp-6) auto; max-width: 460px; }
+
+/* ── "ya terminaste" ribbon ── */
+.s-quests__alldone {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-xl);
+  background: var(--good-soft);
+  box-shadow: inset 0 0 0 2px var(--c-leaf);
+  animation: k-enter var(--dur-4) var(--ease-out) both;
+}
+.s-quests__alldone > div { display: flex; flex-direction: column; }
+.s-quests__alldone strong { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--good-ink); }
+.s-quests__alldone span { font-size: var(--fs-md); color: var(--ink-soft); }
+
+/* ── Aventuras hint ── */
+.s-quests__hint {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+  background: var(--info-soft);
+}
+.s-quests__hint > .k-icon { flex: none; }
+.s-quests__hint-count {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  color: var(--info-ink);
+}
+
+/* ── Regalo del día ── */
+.s-quests__gift {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-xl);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--tone-soft) 80%);
+  box-shadow: inset 0 0 0 2px var(--tone-face), 0 var(--lip) 0 var(--tone-lip), 0 10px 22px rgb(var(--shadow-rgb) / 0.18);
+  animation: k-enter var(--dur-4) var(--ease-out) both;
+}
+.s-quests__gift.is-opened { animation: s-quests-gift-out 2.6s var(--ease-in-out) both; }
+@keyframes s-quests-gift-out {
+  0%, 80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.94); }
+}
+.s-quests__gift-head { display: flex; align-items: center; gap: var(--sp-3); }
+.s-quests__gift-medal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(100% 90% at 35% 25%, var(--tone-hi), var(--tone-face) 70%);
+  box-shadow: 0 0 0 3px var(--c-cream), 0 4px 0 3px var(--tone-lip);
+  animation: k-bob 2.4s var(--ease-in-out) infinite;
+}
+.s-quests__gift.is-opened .s-quests__gift-medal { animation: k-bump var(--dur-5) var(--ease-spring); }
+.s-quests__gift-sub { font-size: var(--fs-md); color: var(--ink-soft); }
+.s-quests__gift-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-display);
+  color: var(--ink);
+  vertical-align: middle;
+}
+.s-quests__gift-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.s-quests__gift-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px 6px;
+  border-radius: 16px;
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+  opacity: 0.85;
+}
+.s-quests__gift-day {
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+}
+.s-quests__gift-ico { display: grid; place-items: center; height: 34px; }
+.s-quests__gift-amt {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+.s-quests__gift-step.is-box { background: var(--c-lilac-soft); }
+.s-quests__gift-step.is-past { opacity: 0.55; }
+.s-quests__gift-step.is-now {
+  opacity: 1;
+  background: var(--c-honey-soft);
+  box-shadow: inset 0 0 0 3px var(--c-honey), 0 4px 10px rgb(var(--shadow-rgb) / 0.2);
+  transform: translateY(-3px);
+  animation: k-pulse 1.8s var(--ease-in-out) infinite;
+}
+.s-quests__gift-step.is-now .s-quests__gift-day { color: var(--warn-ink); }
+.s-quests__gift-check {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--c-cloud);
+  background: var(--good);
+  box-shadow: 0 0 0 2px var(--c-cream);
+}
+.s-quests__gift-check .k-icon { color: var(--c-cloud); }
+@media (min-width: 760px) {
+  .s-quests__gift {
+    grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.6fr) auto;
+    align-items: center;
+    gap: var(--sp-5);
+    padding: var(--sp-4) var(--sp-5);
+  }
+  .s-quests__gift-action { min-width: 180px; }
+}
+
+/* ── ¡Día completo! footer ── */
+.s-quests .k-panel__foot {
+  padding-top: var(--sp-3);
+  background: linear-gradient(180deg, var(--c-honey-soft), var(--surface));
+  border-radius: 0 0 var(--r-2xl) var(--r-2xl);
+}
+.s-quests__dayready {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+}
+.s-quests__dayready-medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(100% 90% at 35% 25%, var(--c-cream), var(--c-lemon) 70%);
+  box-shadow: 0 0 0 3px var(--c-cream), 0 4px 0 3px var(--c-honey);
+  animation: k-bob 1.6s var(--ease-in-out) infinite;
+}
+.s-quests__dayready-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.s-quests__dayready-text strong { font-family: var(--font-display); font-size: var(--fs-xl); line-height: var(--lh-tight); }
+.s-quests__dayready-text span { font-size: var(--fs-md); color: var(--ink-soft); }
+.s-quests__dayready-btn { flex: none; animation: k-pulse 1.6s var(--ease-in-out) infinite; }
+@media (max-width: 480px) {
+  .s-quests__dayready { flex-wrap: wrap; }
+  .s-quests__dayready-btn { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-quests__card, .s-quests__gift, .s-quests__gift-medal, .s-quests__gift-step.is-now,
+  .s-quests__dayready, .s-quests__dayready-medal, .s-quests__dayready-btn, .s-quests__card.is-done > .k-quest {
+    animation: none !important;
+  }
+}
+
+/* ── phone: keep the fixed top short so the list has room ── */
+@media (max-width: 699.98px) {
+  .s-quests__summary { padding: var(--sp-2) var(--sp-3); column-gap: var(--sp-3); row-gap: 4px; }
+  .s-quests__mood-title { font-size: var(--fs-lg); }
+  .s-quests__mood-sub { font-size: var(--fs-sm); }
+  .s-quests .k-tabs { padding-bottom: 6px; }
+  .s-quests .k-tab { flex: 1 1 auto; justify-content: center; padding: 0 12px; }
+}
+@media (max-width: 480px) {
+  .s-quests .k-tab > .k-icon { display: none; }
+}

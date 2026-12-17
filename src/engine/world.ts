@@ -85,10 +85,12 @@ class WorldImpl implements World {
   private day = localDay();
   private markerList: { target: InteractTarget; kind: MarkerKind }[] = [];
   private state: { lighthouse: number; season: 'none' | 'fiesta' } = { lighthouse: 0.3, season: 'none' };
+  private propParams: Record<string, Record<string, string | number | boolean>> = {};
+  private inside = new Set<string>();
   private timers: { t: number; fn: () => void }[] = [];
   // camera
   private camT = new THREE.Vector3(); private camD = 18; private camP = 0.66; private camSnap = true;
-  private camOff = new THREE.Vector2(); private shadowR = 0; private free = false;
+  private camOff = new THREE.Vector2(); private shadowR = 0; private free = false; private camYaw = 0;
   // studio
   private studio = new THREE.Group(); private studioCritter: Critter | null = null; private studioYaw = 0; private studioKey = '';
   private playerLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
@@ -184,6 +186,7 @@ class WorldImpl implements World {
     this.isl?.dispose();
     this.isl = null; this.islId = null;
     this.near = null; this.nearKey = '';
+    this.inside.clear();
     this.rings.setTarget(null);
   }
 
@@ -201,6 +204,7 @@ class WorldImpl implements World {
     stage.sea.setIsland(isl.terrain.sdf, isl.terrain.half);
     stage.setSeaColors(def.colors.shallow, def.colors.deep);
     isl.setState(this.state);
+    for (const [pid, params] of Object.entries(this.propParams)) isl.setPropParams(pid, params);
     isl.setFinds(this.day, this.collected);
     let seed = 11;
     for (const n of def.npcs) {
@@ -286,10 +290,11 @@ class WorldImpl implements World {
     })));
   }
 
-  setWorldState(state: { lighthouse?: number; season?: 'none' | 'fiesta'; day?: string }): void {
+  setWorldState(state: { lighthouse?: number; season?: 'none' | 'fiesta'; day?: string; props?: Record<string, Record<string, string | number | boolean>> }): void {
     if (state.lighthouse !== undefined) this.state.lighthouse = state.lighthouse;
     if (state.season !== undefined) this.state.season = state.season;
     this.isl?.setState(this.state);
+    if (state.props) for (const [pid, params] of Object.entries(state.props)) { this.propParams[pid] = params; this.isl?.setPropParams(pid, params); }
     if (state.day !== undefined && state.day !== this.day) { this.day = state.day; this.isl?.setFinds(this.day, this.collected); }
   }
 
@@ -306,6 +311,7 @@ class WorldImpl implements World {
     }
     const studio = STUDIO_MODES.includes(mode);
     if (studio !== STUDIO_MODES.includes(prev)) { this.camSnap = true; this.clockT = 99; if (studio) this.studioYaw = 0; }
+    if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     this.syncStudio();
     if (prev === 'paused') this.last = performance.now();
   }
@@ -441,8 +447,8 @@ class WorldImpl implements World {
   private info(t: InteractTarget): TargetInfo | null {
     if (t.kind === 'spot') {
       const s = this.isl?.spots.find(q => q.def.id === t.id);
-      if (!s) return null;
-      return { x: s.x, y: s.y, z: s.z, reach: s.r, label: s.def.label, top: s.y + (s.prop ? s.prop.height : 1.15), friend: null };
+      if (!s || !s.active) return null;
+      return { x: s.x, y: s.y, z: s.z, reach: s.r, label: s.def.label, top: s.y + (s.def.top ?? (s.prop ? s.prop.height : 1.15)), friend: null };
     }
     const f = this.friends.find(q => q.kind === t.kind && q.id === t.id);
     if (!f) return null;
@@ -483,7 +489,7 @@ class WorldImpl implements World {
     if (isl) isl.group.visible = !studio;
     stage.sea.mesh.visible = !studio;
     this.studio.visible = studio;
-    p.critter.root.visible = !studio;
+    p.critter.root.visible = !studio && this.modeV !== 'cinematic';
     this.markers.group.visible = !studio && this.modeV === 'explore';
     this.rings.group.visible = !studio;
     if (this.ambient) this.ambient.group.visible = !studio;
@@ -604,8 +610,11 @@ class WorldImpl implements World {
         if (!best || score < best.score) { const target = { kind: f.kind, id: f.id } as InteractTarget; best = { target, info: this.info(target)!, score }; }
       }
       for (const s of isl.spots) {
+        if (!s.active) continue;
         const d = Math.hypot(p.x - s.x, p.z - s.z);
-        if (d >= s.r) continue;
+        if (d >= s.r) { if (d > s.r + 0.6) this.inside.delete(s.def.id); continue; }
+        if (!this.inside.has(s.def.id)) { this.inside.add(s.def.id); this.emit('visit', { spot: s.def.id }); }
+        if (s.def.service === 'none') continue; // a place to visit: nothing to press
         const score = d / s.r + 0.08;
         if (!best || score < best.score) { const target: InteractTarget = { kind: 'spot', id: s.def.id, service: s.def.service }; best = { target, info: this.info(target)!, score }; }
       }
@@ -636,20 +645,25 @@ class WorldImpl implements World {
     const tanH = Math.tan((fov * Math.PI) / 360);
     const ins = this.insets;
     const freeW = Math.max(120, this.w - ins.left - ins.right), freeH = Math.max(120, this.h - ins.top - ins.bottom);
-    let tx: number, ty: number, tz: number, dist: number, pitch: number, offY = 0, range = 16;
+    let tx: number, ty: number, tz: number, dist: number, pitch: number, offY = 0, range = 16, yaw = 0;
     const mode = this.modeV;
     const talk = (mode === 'dialogue' || mode === 'lesson') && this.talk ? this.info(this.talk) : null;
     if (STUDIO_MODES.includes(mode)) {
       tx = STUDIO.x; ty = STUDIO.y + 0.56; tz = STUDIO.z;
       dist = Math.max((1.95 * (this.h / freeH)) / (2 * tanH), (1.9 * (this.w / freeW)) / (2 * tanH * aspect));
       pitch = 0.12; range = 5;
+    } else if (mode === 'cinematic' && this.isl) {
+      const sp = this.isl.def.spawn;
+      tx = sp.x; tz = sp.z - 7; ty = 1.4;
+      dist = portrait ? 34 : 27; pitch = 0.5; range = 26;
+      yaw = Math.sin(this.time * 0.07) * 0.5;
     } else if (talk) {
       const sep = Math.hypot(talk.x - p.x, talk.z - p.z);
       tx = (p.x + talk.x) / 2; tz = (p.z + talk.z) / 2; ty = (p.y + talk.y) / 2 + 0.55;
       dist = clamp(Math.max(((sep + 2.7) * (this.w / freeW)) / (2 * tanH * aspect), (2.7 * (this.h / freeH)) / (2 * tanH)), 5, 17);
       pitch = 0.36; range = 9;
     } else {
-      const W = portrait ? 7.6 : clamp(11 + aspect * 2.6, 13, 17);
+      const W = portrait ? 6.7 : clamp(11 + aspect * 2.6, 13, 17);
       dist = clamp(W / (2 * tanH * aspect), 12, 26);
       tx = p.x + p.vx * 0.22; tz = p.z + p.vz * 0.22; ty = p.y + 0.6;
       pitch = 0.68; offY = 0.07; range = clamp(dist * 0.8, 14, 20);
@@ -657,11 +671,12 @@ class WorldImpl implements World {
     const k = this.camSnap ? 1 : 1 - Math.exp(-(mode === 'explore' ? 7 : 4.5) * dt);
     const ks = this.camSnap ? 1 : 1 - Math.exp(-3.6 * dt);
     this.camT.x += (tx - this.camT.x) * k; this.camT.z += (tz - this.camT.z) * k; this.camT.y += (ty - this.camT.y) * ks;
-    this.camD += (dist - this.camD) * ks; this.camP += (pitch - this.camP) * ks;
+    this.camD += (dist - this.camD) * ks; this.camP += (pitch - this.camP) * ks; this.camYaw += (yaw - this.camYaw) * ks;
     const ox = (ins.left - ins.right) / 2, oy = (ins.top - ins.bottom) / 2 + offY * this.h;
     this.camOff.x += (ox - this.camOff.x) * ks; this.camOff.y += (oy - this.camOff.y) * ks;
     this.camSnap = false;
-    cam.position.set(this.camT.x, this.camT.y + Math.sin(this.camP) * this.camD, this.camT.z + Math.cos(this.camP) * this.camD);
+    const flat = Math.cos(this.camP) * this.camD;
+    cam.position.set(this.camT.x + Math.sin(this.camYaw) * flat, this.camT.y + Math.sin(this.camP) * this.camD, this.camT.z + Math.cos(this.camYaw) * flat);
     cam.lookAt(this.camT);
     if (Math.abs(this.camOff.x) > 0.5 || Math.abs(this.camOff.y) > 0.5) cam.setViewOffset(this.w, this.h, -this.camOff.x, -this.camOff.y, this.w, this.h);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
@@ -742,6 +757,7 @@ class WorldImpl implements World {
       test(a.x, a.y + (0.55 + (a.critter.def.hover ?? 0)) * sc, a.z, 0.62, { kind: f.kind, id: f.id } as InteractTarget);
     }
     for (const s of isl.spots) {
+      if (!s.active || s.def.service === 'none') continue;
       const target: InteractTarget = { kind: 'spot', id: s.def.id, service: s.def.service };
       test(s.x, s.y + 0.5, s.z, 0.8, target);
       if (s.prop) test(s.prop.x, s.prop.y + s.prop.height * 0.5, s.prop.z, Math.max(0.5, Math.min(s.prop.height * 0.5, s.prop.radius + 0.4)), target);

@@ -1,0 +1,103 @@
+/**
+ * Boot: build the game (core), the 3D world, audio and the UI state, start the bridge and render the
+ * UI over the canvas. URL flags: ?debug=1 (manual clock + stats), ?fresh=1 (ignore the stored save),
+ * ?time=18.5 (fixed island hour), ?nosound=1, ?stub=1 (no 3D: UI work and tests), ?q=low|medium|high.
+ */
+import { render } from 'preact';
+import '../ui/styles/index.css';
+import { audio } from '../audio';
+import { createGame, createManualClock, systemClock, type ManualClock } from '../core/game';
+import { errorText } from '../core/selectors';
+import { CATALOGS } from '../data';
+import { createWorld } from '../engine/world';
+import { createStubWorld } from '../engine/stub';
+import type { WorldApi } from '../engine/api';
+import { AppContext, type App } from '../ui/app/context';
+import { createUi } from '../ui/app/uiState';
+import { Root } from '../ui/app/Root';
+import { loadScreens } from '../ui/screens';
+import { setUiSoundHandler, toast } from '../ui/kit';
+import { startBridge } from './bridge';
+import { installDebug } from './debug';
+
+const params = new URLSearchParams(location.search);
+const flag = (k: string): boolean => params.has(k) && params.get(k) !== '0';
+
+function safeStorage(): Storage | null {
+  try {
+    const s = window.localStorage;
+    const k = '__shimu_probe';
+    s.setItem(k, '1'); s.removeItem(k);
+    return s;
+  } catch { return null; }
+}
+
+function hasWebGL(): boolean {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2')); } catch { return false; }
+}
+
+const debug = flag('debug');
+const manual: ManualClock | null = debug ? createManualClock(Date.now()) : null;
+if (manual) {
+  // a manual clock that still runs in real time until a test moves it
+  let last = performance.now();
+  window.setInterval(() => { const now = performance.now(); manual.advance(now - last); last = now; }, 1000);
+}
+
+const game = createGame({
+  storage: flag('fresh') ? null : safeStorage(),
+  data: CATALOGS,
+  clock: manual ?? systemClock,
+  scheduler: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
+});
+
+const canvas = document.createElement('canvas');
+canvas.id = 'world';
+canvas.setAttribute('aria-hidden', 'true');
+canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none';
+document.body.prepend(canvas);
+
+const world: WorldApi = flag('stub') || !hasWebGL() ? createStubWorld() : createWorld({ preserveDrawingBuffer: debug });
+const q = params.get('q');
+if (q === 'low' || q === 'medium' || q === 'high') world.setQuality(q);
+
+const ui = createUi();
+const settings = game.store.get().settings;
+audio.init({ sfxVolume: settings.sfxVolume, musicVolume: settings.musicVolume, voice: settings.voice, voiceRate: settings.voiceRate });
+if (flag('nosound')) audio.suspend();
+setUiSoundHandler(name => audio.sfx(name));
+
+const app: App = {
+  game, actions: game.actions, world, audio, ui,
+  ok(result) {
+    if (result.ok) return result.value as never;
+    audio.sfx('error');
+    toast({ text: errorText(result.error), icon: 'info', id: 'err-' + result.error });
+    return null;
+  },
+  say(text, lang = 'es') { if (game.store.get().settings.voice) audio.say(text, lang); },
+};
+
+// keep audio in step with the settings
+let lastSettings = settings;
+game.store.subscribe(s => {
+  if (s.settings === lastSettings) return;
+  lastSettings = s.settings;
+  audio.setSettings({ sfxVolume: s.settings.sfxVolume, musicVolume: s.settings.musicVolume, voice: s.settings.voice, voiceRate: s.settings.voiceRate });
+  if (s.settings.quality !== 'auto') world.setQuality(s.settings.quality);
+});
+
+const dbg = installDebug(app, manual);
+const time = params.get('time');
+startBridge(app, canvas, time !== null && time !== '' && !Number.isNaN(Number(time)) ? { fixedHour: Number(time) } : {});
+
+// first screen: who is playing?
+const save = game.store.get();
+if (!save.activeProfile) ui.open(save.order.length ? 'title' : 'creator', {});
+
+const root = document.getElementById('app')!;
+void loadScreens().then(() => { render(<AppContext.Provider value={app}><Root /></AppContext.Provider>, root); });
+
+const markReady = (): void => { dbg.ready = true; (window as unknown as { __ready: boolean }).__ready = true; };
+const offReady = world.on('ready', () => { offReady(); markReady(); });
+window.setTimeout(markReady, 12000);

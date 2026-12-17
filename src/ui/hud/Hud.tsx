@@ -1,0 +1,146 @@
+/**
+ * The HUD over the island (only while no screen is open):
+ *   top-left   the player (bust + level) → menu
+ *   top-right  Perlas, Estrellas, Racha (2+ days), mail when there is something unread
+ *   bottom     the next-step card with Lumi, the dock, the world action button
+ *   floating   joystick, the English word bubble, the first-run "how to walk" hint
+ */
+import { useEffect } from 'preact/hooks';
+import { hud } from '../../core/selectors';
+import type { InteractTarget } from '../../engine/api';
+import { ActionButton, AvatarFrame, Chip, Dock, HudLayer, Icon, IconButton, LevelChip, NavButton, cx, type IconName, type Tone } from '../kit';
+import { useApp, useProfileId, useSave, useThumb, useUi } from '../app/context';
+import type { ScreenId } from '../app/uiState';
+import { Joystick } from './Joystick';
+import { NextCard } from './NextCard';
+import { WordBubble } from './WordBubble';
+import { WIDE, useMedia } from './util';
+import './hud.css';
+
+const WALK_TIP = 'walk';
+
+/** Verb, icon and tone of the action button for what the player stands next to. */
+export function actionFor(t: InteractTarget): { verb: string; icon: IconName; tone: Tone } {
+  if (t.kind === 'npc') return { verb: 'Hablar', icon: 'hand', tone: 'berry' };
+  if (t.kind === 'visitor') return { verb: 'Saludar', icon: 'heart', tone: 'berry' };
+  switch (t.service) {
+    case 'questboard': return { verb: 'Ver misiones', icon: 'quests', tone: 'honey' };
+    case 'shop': return { verb: 'Entrar', icon: 'shop', tone: 'peach' };
+    case 'boutique': return { verb: 'Entrar', icon: 'outfits', tone: 'berry' };
+    case 'tree': return { verb: 'Sacudir', icon: 'tree', tone: 'leaf' };
+    case 'plot': return { verb: 'Cuidar', icon: 'seed', tone: 'leaf' };
+    case 'flower': return { verb: 'Oler', icon: 'flower', tone: 'berry' };
+    case 'mailbox': return { verb: 'Abrir', icon: 'mail', tone: 'sky' };
+    case 'balloon': return { verb: 'Volar', icon: 'balloon', tone: 'sky' };
+    case 'lighthouse': return { verb: 'Ver el faro', icon: 'lighthouse', tone: 'honey' };
+    case 'home': return { verb: 'Entrar', icon: 'home', tone: 'peach' };
+    case 'pinata': return { verb: '¡Pegarle!', icon: 'gift', tone: 'berry' };
+    case 'rosca': return { verb: 'Partir', icon: 'crown', tone: 'honey' };
+    case 'cafe': return { verb: 'Entrar', icon: 'glass', tone: 'peach' };
+    case 'bench': return { verb: 'Sentarse', icon: 'sofa', tone: 'lilac' };
+    case 'sign': return { verb: 'Leer', icon: 'book', tone: 'lilac' };
+    default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
+  }
+}
+
+interface DockItem { id: ScreenId; label: string; icon: IconName; tone: Tone }
+const DOCK: DockItem[] = [
+  { id: 'quests', label: 'Mi día', icon: 'quests', tone: 'honey' },
+  { id: 'bag', label: 'Mochila', icon: 'bag', tone: 'peach' },
+  { id: 'wardrobe', label: 'Ropa', icon: 'outfits', tone: 'berry' },
+  { id: 'album', label: 'Álbum', icon: 'book', tone: 'sky' },
+  { id: 'friends', label: 'Amigos', icon: 'heart', tone: 'lilac' },
+];
+
+function Me({ onClick }: { onClick: () => void }) {
+  const pid = useProfileId();
+  const info = useSave((save, env) => (pid ? hud(save, env, pid) : null), [pid]);
+  const thumb = useThumb(info ? { kind: 'avatar', avatar: info.profile.avatar, outfit: info.profile.outfit, pose: 'bust', size: 160 } : null);
+  if (!info) return null;
+  return (
+    <button type="button" class="h-me" onClick={onClick} aria-label={`${info.profile.name}, nivel ${info.level.level}. Abrir menú`}>
+      <AvatarFrame src={thumb} size={62} tone="lilac" hud class="h-me__avatar">
+        <span class="h-me__initial">{info.profile.name.slice(0, 1).toUpperCase()}</span>
+      </AvatarFrame>
+      <span class="h-me__plate k-hud">
+        <span class="h-me__name">{info.profile.name}</span>
+        <LevelChip level={info.level.level} progress={info.level.pct} class="h-me__lvl" />
+      </span>
+    </button>
+  );
+}
+
+export function Hud() {
+  const app = useApp();
+  const { ui } = app;
+  const pid = useProfileId();
+  const info = useSave((save, env) => (pid ? hud(save, env, pid) : null), [pid]);
+  const tipSeen = useSave(save => !!save.settings.seenTips[WALK_TIP]);
+  const near = useUi(s => s.near);
+  const moving = useUi(s => s.moving);
+  const wide = useMedia(WIDE);
+
+  // the first time the kid walks, the "how to walk" hint goes away for good
+  useEffect(() => { if (moving && !tipSeen) app.actions.markTipSeen(WALK_TIP); }, [moving, tipSeen]);
+
+  if (!info) return null;
+  const b = info.badges;
+  const mail = b.mail > 0 ? <IconButton icon="mail" label="Buzón" count={b.mail} hud tone="sky" onClick={() => ui.open('mail', {})} class="h-mail" /> : null;
+  const act = near ? actionFor(near.target) : null;
+  const dockCount = (id: ScreenId): { count?: number; dot?: boolean } => {
+    switch (id) {
+      case 'quests': return { count: b.quests || undefined, dot: !b.quests && (b.dailyGift || b.dayComplete || b.adventures > 0) };
+      case 'bag': return { count: b.bag || undefined, dot: !b.bag && b.boxes > 0 };
+      case 'wardrobe': return { count: b.wardrobe || undefined };
+      case 'album': return { count: b.collections || undefined };
+      default: return {};
+    }
+  };
+
+  return (
+    <>
+      <HudLayer
+        class={cx('h-hud', moving && 'is-moving')}
+        topLeft={
+          <div class="h-tl">
+            <Me onClick={() => ui.open('menu', {})} />
+            {!wide && mail}
+          </div>
+        }
+        topRight={
+          <div class="h-tr">
+            <div class="h-wallet">
+              <Chip icon="pearl" value={info.pearls} label="Perlas" hud fxTarget="pearl" />
+              <Chip icon="star" value={info.stars} label="Estrellas" hud fxTarget="star" onClick={() => ui.open('lighthouse', {})} />
+              {info.streak.current >= 2 && <Chip icon="streak" value={`${info.streak.current} días`} label="Racha" hud tone="peach" />}
+            </div>
+            {wide && mail}
+          </div>
+        }
+        action={act && near ? (
+          <div class="h-act" key={near.target.kind + near.target.id}>
+            <span class="h-act__name k-hud">{near.label}</span>
+            <ActionButton icon={act.icon} label={act.verb} tone={act.tone} pulse onClick={() => app.world.useNearest()} />
+          </div>
+        ) : undefined}
+        bottomCard={<NextCard next={info.next} />}
+        dock={
+          <Dock>
+            {DOCK.map(d => <NavButton key={d.id} icon={d.icon} label={d.label} tone={d.tone} {...dockCount(d.id)} onClick={() => ui.open(d.id, {})} />)}
+          </Dock>
+        }
+      >
+        <WordBubble />
+        {!tipSeen && (
+          <div class="h-tip k-hud" role="note">
+            <span class="h-tip__hand" aria-hidden="true">
+              <Icon name="hand" size={34} />
+            </span>
+            <span class="h-tip__text">Arrastra para caminar<br />o toca para ir</span>
+          </div>
+        )}
+      </HudLayer>
+      <Joystick />
+    </>
+  );
+}

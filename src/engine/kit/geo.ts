@@ -143,7 +143,9 @@ export class Geo {
 
   /** Sphere / ellipsoid (use `s: [x,y,z]`). */
   ball(r: number, o: Part, seg = 16): this {
-    return this.add(new THREE.SphereGeometry(r, seg, Math.max(6, Math.round(seg * 0.7))), o);
+    // tiny beads (petals, berries, highlights) get very few rows: a 6-row sphere costs 60+ triangles
+    const rows = seg <= 5 ? 3 : seg <= 7 ? 4 : Math.max(6, Math.round(seg * 0.7));
+    return this.add(new THREE.SphereGeometry(r, seg, rows), o);
   }
 
   /** Upper half sphere (dome), flat side down at y=0. */
