@@ -135,11 +135,16 @@ export function Section({ title, icon: ic, tone = 'lilac', extra, children, clas
 }
 
 /** A friendly note block (info / warn / good). */
-export function Note({ icon: ic = 'info', tone = 'sky', children, class: cls }: { icon?: IconName; tone?: Tone; children: ComponentChildren; class?: string }) {
+export function Note({ icon: ic = 'info', tone = 'sky', children, actions, class: cls }: {
+  icon?: IconName; tone?: Tone; children: ComponentChildren; actions?: ComponentChildren; class?: string;
+}) {
   return (
     <div class={cx('s-parent__note', `tone-${tone}`, cls)}>
-      <Icon name={ic} size={26} />
-      <div class="s-parent__note-text">{children}</div>
+      <div class="s-parent__note-row">
+        <Icon name={ic} size={26} />
+        <div class="s-parent__note-text">{children}</div>
+      </div>
+      {actions && <div class="s-parent__note-actions">{actions}</div>}
     </div>
   );
 }
@@ -180,7 +185,7 @@ export function Choices<T extends string | number>({ label, options, value, onCh
             role={multi ? 'checkbox' : 'radio'}
             aria-checked={on(o.value)}
             disabled={o.disabled}
-            class={cx('s-parent__choice', on(o.value) && 'is-on', o.tone && `tone-${o.tone}`)}
+            class={cx('s-parent__choice', on(o.value) && 'is-on', `tone-${o.tone ?? 'leaf'}`)}
             onClick={() => { uiSound(multi ? 'toggle' : 'tap'); onChange(o.value); }}
           >
             {o.icon && <Icon name={o.icon} size={size === 'sm' ? 24 : 28} />}

@@ -67,8 +67,8 @@
   box-shadow: inset 0 0 0 2px var(--c-berry);
 }
 @container s-mail-side (max-width: 560px) {
-  .s-mail__car { flex-wrap: wrap; }
-  .s-mail__car > .k-btn { flex: 1 1 100%; }
+  .s-mail__car:not(.is-sent) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .s-mail__car:not(.is-sent) > .k-btn { grid-column: 1 / -1; }
 }
 .s-mail__car.is-sent { background: var(--surface-sunken); box-shadow: none; }
 .s-mail__car .k-avatar { flex: none; }

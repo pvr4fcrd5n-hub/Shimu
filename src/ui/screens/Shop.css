@@ -88,3 +88,6 @@
 .s-shop__one { display: flex; align-items: center; gap: 6px; font-size: var(--fs-md); }
 .s-shop__foot { width: 100%; }
 .s-shop__confirm b { display: inline-flex; align-items: center; gap: 3px; vertical-align: -5px; }
+
+.s-shop__tag { white-space: nowrap; }
+@media (max-width: 520px) { .s-shop__tag { padding: 4px 10px; min-width: 0; } }

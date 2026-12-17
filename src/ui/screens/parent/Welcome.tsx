@@ -37,7 +37,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   };
 
   const finish = (): void => {
-    if (!app.ok(app.actions.completeSetup())) return;
+    if (app.ok(app.actions.completeSetup()) === null) return;
     confetti({ count: 90 });
     onDone();
   };

@@ -223,7 +223,12 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
 
   const pondMat = createPondMaterial(def.colors.shallow, def.colors.deep);
   const ponds = (def.ponds ?? []).map(p => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(p.r + 0.45, 40).rotateX(-Math.PI / 2), pondMat);
+    const R = p.r + 0.45;
+    const geo = new THREE.CircleGeometry(R, 40).rotateX(-Math.PI / 2);
+    // the pond shader reads the distance from the middle out of the uv: 1 = the bank (radius p.r)
+    const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * (R / p.r), 0.5 + (uv.getY(i) - 0.5) * (R / p.r));
+    const m = new THREE.Mesh(geo, pondMat);
     m.position.set(p.x, POND_Y, p.z);
     m.renderOrder = -4;
     return m;

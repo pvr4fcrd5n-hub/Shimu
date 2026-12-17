@@ -75,6 +75,9 @@ class WorldImpl implements World {
   private handlers = new Map<string, Set<(p: never) => void>>();
   private modeV: WorldMode = 'explore';
   private talk: InteractTarget | null = null;
+  /** The conversation the camera angle was last chosen for, and that angle. */
+  private talkPick: InteractTarget | null = null;
+  private talkYaw = 0;
   private insets: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   private inputOn = true;
   private clock: { mode: 'real' } | { mode: 'fixed'; hour: number } = { mode: 'real' };
@@ -308,6 +311,7 @@ class WorldImpl implements World {
     const prev = this.modeV;
     this.modeV = mode;
     this.talk = opts.target ?? (opts.npc ? { kind: 'npc', id: opts.npc } : null);
+    if (mode !== 'dialogue' && mode !== 'lesson') this.talkPick = null;
     if (mode !== 'explore') { this.releaseStick(); this.player.cancel(false); }
     if (mode === 'dialogue' || mode === 'lesson') {
       const i = this.talk ? this.info(this.talk) : null;
@@ -640,6 +644,25 @@ class WorldImpl implements World {
     }
   }
 
+  /**
+   * Side to film a conversation from: the one with nothing in the way (a lamp post, a tree), looking
+   * at the two of them side by side rather than one behind the other, and as frontal as possible.
+   */
+  private pickTalkYaw(a: { x: number; z: number }, b: { x: number; z: number }, tx: number, ty: number, tz: number, dist: number, pitch: number): number {
+    const isl = this.isl;
+    if (!isl) return 0;
+    const flat = Math.cos(pitch) * dist, cy = ty + Math.sin(pitch) * dist;
+    const ax = b.x - a.x, az = b.z - a.z, al = Math.hypot(ax, az) || 1;
+    let best = 0, bestCost = Infinity;
+    for (const yaw of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+      const cx = tx + Math.sin(yaw) * flat, cz = tz + Math.cos(yaw) * flat;
+      let cost = Math.abs(yaw) * 0.35 + Math.abs((Math.sin(yaw) * ax + Math.cos(yaw) * az) / al) * 0.9;
+      cost += isl.blockedView(cx, cy, cz, a.x, ty, a.z) + isl.blockedView(cx, cy, cz, b.x, ty, b.z);
+      if (cost < bestCost - 1e-6) { bestCost = cost; best = yaw; }
+    }
+    return best;
+  }
+
   private updateCamera(dt: number): void {
     const stage = this.stage!, cam = stage.camera, p = this.player;
     if (this.free || !this.w || !this.h) return;
@@ -666,8 +689,11 @@ class WorldImpl implements World {
       tx = (p.x + talk.x) / 2; tz = (p.z + talk.z) / 2; ty = (p.y + talk.y) / 2 + 0.55;
       dist = clamp(Math.max(((sep + 2.7) * (this.w / freeW)) / (2 * tanH * aspect), (2.7 * (this.h / freeH)) / (2 * tanH)), 5, 17);
       pitch = 0.36; range = 9;
+      if (this.talkPick !== this.talk) { this.talkPick = this.talk; this.talkYaw = this.pickTalkYaw(p, talk, tx, ty, tz, dist, pitch); }
+      yaw = this.talkYaw;
     } else {
-      const W = portrait ? 6.7 : clamp(11 + aspect * 2.6, 13, 17);
+      // how many world units fit across the screen: a phone held upright is narrow, so it comes in closer
+      const W = portrait ? 5.4 : clamp(11 + aspect * 2.6, 13, 17);
       dist = clamp(W / (2 * tanH * aspect), 12, 26);
       tx = p.x + p.vx * 0.22; tz = p.z + p.vz * 0.22; ty = p.y + 0.6;
       pitch = 0.68; offY = 0.07; range = clamp(dist * 0.8, 14, 20);

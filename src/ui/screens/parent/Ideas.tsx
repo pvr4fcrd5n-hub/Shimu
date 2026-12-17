@@ -8,7 +8,7 @@ import type { TaskDef } from '../../../core/types';
 import type { TaskTemplate } from '../../../data/schema';
 import { useApp, useSave } from '../../app/context';
 import { Button, Icon, Segmented, Sheet, confetti, cx, toast, uiSound } from '../../kit';
-import { CATEGORIES, Choices, icon, lifeReward, scheduleText } from './common';
+import { CATEGORIES, Choices, icon, scheduleText } from './common';
 
 const norm = (s: string): string => s.trim().toLowerCase();
 const has = (tasks: TaskDef[], tpl: TaskTemplate, withTime: boolean): boolean =>
@@ -100,14 +100,13 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
                 <div class="s-parent-ideas__chips">
                   {list.map(t => {
                     const got = has(tasks, t, false);
-                    const rw = lifeReward(t.effort ?? 1);
                     return (
                       <button key={t.title} type="button" class={cx('s-parent-ideas__chip', got && 'is-have')} disabled={got}
                         onClick={() => addOne(t)} aria-label={got ? `${t.title}: ya está` : `Agregar ${t.title}`}>
                         <Icon name={icon(t.icon)} size={30} />
                         <span class="s-parent-ideas__chip-text">{t.title}</span>
                         <span class="s-parent-ideas__chip-end">
-                          {got ? <Icon name="check" size={22} /> : <><Icon name="star" size={18} />{rw.stars}</>}
+                          {got ? <Icon name="check" size={22} /> : <span class="s-parent-ideas__plus"><Icon name="plus" size={20} mono /></span>}
                         </span>
                       </button>
                     );

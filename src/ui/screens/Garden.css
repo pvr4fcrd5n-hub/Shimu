@@ -97,3 +97,9 @@
   .s-gdn__bubble .s-ppl__pic { --d: 52px !important; }
   .s-gdn__line { font-size: var(--fs-md); }
 }
+
+/* side sheet (landscape): the bed grows to fill the panel instead of leaving a blank gap */
+@media (orientation: landscape) and (min-height: 600px) {
+  .s-gdn.is-growing .s-gdn__stage,
+  .s-gdn.is-ripe .s-gdn__stage { flex: 1 1 auto; display: grid; align-content: center; min-height: 260px; max-height: 460px; }
+}

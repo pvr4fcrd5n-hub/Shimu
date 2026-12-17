@@ -25,13 +25,13 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
   const paused = rows.filter(r => !r.task.active);
 
   const togglePause = (t: TaskDef): void => {
-    if (!app.ok(app.actions.setTaskActive(t.id, !t.active))) return;
+    if (app.ok(app.actions.setTaskActive(t.id, !t.active)) === null) return;
     toast(t.active ? { text: `En pausa: «${t.title}»`, icon: 'pause', tone: 'sky' } : { text: `De vuelta: «${t.title}»`, icon: 'play', tone: 'leaf' });
   };
   const remove = (): void => {
     const t = deleting;
     setDeleting(null);
-    if (!t || !app.ok(app.actions.deleteTask(t.id))) return;
+    if (!t || app.ok(app.actions.deleteTask(t.id)) === null) return;
     toast({ text: 'Tarea borrada', icon: 'trash', tone: 'coral' });
   };
   const addVacaciones = (): void => {
@@ -75,7 +75,7 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
       <p class="s-parent__count">
         {active.length === 1 ? '1 tarea activa' : `${active.length} tareas activas`}
         {paused.length ? ` · ${paused.length} en pausa` : ''}
-        {' · Toca una para cambiarla'}
+        {kidCount > 1 ? ' · Diarias y para todos, salvo lo que diga cada una' : ' · Diarias, salvo lo que diga cada una'}
       </p>
 
       {groups.map(g => (
@@ -127,8 +127,8 @@ function TaskItem({ r, today, showWho, onEdit, onPause, onDelete }: {
         <span class="s-parent__task-text">
           <span class="s-parent__task-title">{t.title}</span>
           <span class="s-parent__task-meta">
-            {showWho && <span class="s-parent__tag"><Icon name="hug" size={18} />{r.who.join(', ')}</span>}
-            <span class="s-parent__tag"><Icon name="calendar" size={18} />{scheduleText(t.schedule, today)}</span>
+            {showWho && t.assignees !== 'all' && <span class="s-parent__tag tone-lilac"><Icon name="hug" size={18} />{r.who.join(', ')}</span>}
+            {t.schedule.kind !== 'daily' && <span class="s-parent__tag tone-sky"><Icon name="calendar" size={18} />{scheduleText(t.schedule, today)}</span>}
             {t.needsApproval && <span class="s-parent__tag tone-honey"><Icon name="check" size={18} />Con tu OK</span>}
             <RewardLine pearls={rw.pearls} stars={rw.stars} />
           </span>

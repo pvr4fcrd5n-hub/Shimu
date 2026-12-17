@@ -44,29 +44,29 @@ export function HomePage({ go }: { go: Go }) {
       {(pending > 0 || toDeliver > 0 || taskCount === 0) && (
         <div class="s-parent__alerts">
           {taskCount === 0 && (
-            <Note icon="quests" tone="sky" class="s-parent__alert">
-              <b>Aún no hay tareas.</b> Agrega la rutina de vacaciones en un toque o crea las suyas.
-              <div class="s-parent__alert-actions">
+            <Note icon="quests" tone="sky" class="s-parent__alert"
+              actions={<>
                 <Button variant="good" size="sm" icon="plus" onClick={() => go('tasks', { ideas: true })}>Ver rutinas</Button>
                 <Button variant="secondary" size="sm" icon="edit" onClick={() => go('tasks', { newTask: true })}>Nueva tarea</Button>
-              </div>
+              </>}>
+              <b>Aún no hay tareas.</b> Agrega la rutina de vacaciones en un toque o crea las suyas.
             </Note>
           )}
           {pending > 0 && (
-            <Note icon="check" tone="honey" class="s-parent__alert">
-              <b>{pending === 1 ? '1 tarea espera tu OK' : `${pending} tareas esperan tu OK`}</b>
-              <div class="s-parent__alert-actions">
+            <Note icon="check" tone="honey" class="s-parent__alert"
+              actions={<>
                 <Button variant="good" size="sm" icon="check" onClick={approveAll}>Aprobar todo</Button>
                 <Button variant="secondary" size="sm" onClick={() => go('approvals')}>Ver una por una</Button>
-              </div>
+              </>}>
+              <b>{pending === 1 ? '1 tarea espera tu OK' : `${pending} tareas esperan tu OK`}</b>
             </Note>
           )}
           {toDeliver > 0 && (
-            <Note icon="coupon" tone="lilac" class="s-parent__alert">
-              <b>{toDeliver === 1 ? '1 premio por entregar' : `${toDeliver} premios por entregar`}</b>
-              <div class="s-parent__alert-actions">
+            <Note icon="coupon" tone="lilac" class="s-parent__alert"
+              actions={<>
                 <Button variant="secondary" size="sm" iconRight="next" onClick={() => go('premios')}>Ver premios</Button>
-              </div>
+              </>}>
+              <b>{toDeliver === 1 ? '1 premio por entregar' : `${toDeliver} premios por entregar`}</b>
             </Note>
           )}
         </div>

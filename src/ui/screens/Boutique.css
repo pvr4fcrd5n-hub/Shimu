@@ -136,3 +136,9 @@
   animation: k-enter var(--dur-4) var(--ease-spring) both;
 }
 .s-btq__foot { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); width: 100%; }
+
+.s-btq__tag { white-space: nowrap; }
+@media (max-width: 520px) {
+  .s-btq__tag { padding: 4px 10px; min-width: 0; }
+  .s-btq__foot { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+}

@@ -7,11 +7,13 @@ import { FX } from '../kit/material';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
+varying vec2 vUv;
 #include <common>
 #include <fog_pars_vertex>
 void main() {
   vec4 wp = modelMatrix * vec4( position, 1.0 );
   vWorld = wp.xyz;
+  vUv = uv;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -29,6 +31,7 @@ uniform vec3 uSparkle;
 uniform float uSpark;
 uniform float uFlat;
 varying vec3 vWorld;
+varying vec2 vUv;
 #include <common>
 #include <fog_pars_fragment>
 
@@ -88,6 +91,25 @@ void main() {
 
   float alpha = mix( 0.55, 1.0, smoothstep( 0.0, 2.4, depth ) );
   alpha = max( alpha, foam );
+
+  if ( uFlat > 0.5 ) {
+    // a pond: still water. rr runs from 0 in the middle to 1 at the bank (set up in the disc's uv)
+    float rr = length( vUv - 0.5 ) * 2.0;
+    float n2 = vnoise( vWorld.xz * 1.3 + vec2( uTime * 0.05, -uTime * 0.04 ) );
+    float mid = smoothstep( 1.05, 0.3, rr + ( n2 - 0.5 ) * 0.2 );
+    vec3 pc = mix( uShallow, uDeep, 0.12 + mid * 0.62 );
+    // a fine, faint net of light instead of the sea's big cells
+    float net = cells( vWorld.xz * 1.15 + vec2( uTime * 0.02, uTime * 0.015 ), uTime * 0.6 );
+    pc = mix( pc, uFoam, smoothstep( 0.07, 0.02, net ) * ( 0.05 + 0.09 * mid ) );
+    // slow rings drifting out from the middle
+    float ring = sin( rr * 21.0 - uTime * 1.15 + n2 * 3.2 );
+    pc += vec3( 0.07 ) * smoothstep( 0.88, 1.0, ring ) * smoothstep( 1.0, 0.45, rr );
+    // a soft light rim where the water meets the bank
+    pc = mix( pc, uFoam, smoothstep( 0.78, 1.02, rr ) * 0.3 );
+    pc += uSparkle * spark * uSpark * 0.8;
+    c = pc;
+    alpha = mix( 0.92, 0.7, smoothstep( 0.35, 1.0, rr ) );
+  }
   gl_FragColor = vec4( c, alpha );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

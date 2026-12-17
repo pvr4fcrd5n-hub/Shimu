@@ -68,6 +68,9 @@ export class Island {
   readonly meadows: { x: number; y: number; z: number }[] = [];
   readonly colliders: Collider[] = [];
   private festColliders: Collider[] = [];
+  /** Every placed prop as a rough upright cylinder: what can stand between a camera and a character. */
+  private blockers: { x: number; z: number; r: number; top: number }[] = [];
+  private festBlockers: { x: number; z: number; r: number; top: number }[] = [];
   private season: 'none' | 'fiesta' = 'none';
   private festive = new THREE.Group();
   private findGroup = new THREE.Group();
@@ -117,6 +120,8 @@ export class Island {
           if (d.update) this.dyn.push(d.update);
         }
       }
+      const wide = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z) * s;
+      if (inst.height > 0.45) (festive ? this.festBlockers : this.blockers).push({ x: p.x, z: p.z, r: Math.max(0.2, wide), top: y + inst.height });
       const solid = p.solid ?? inst.radius;
       if (solid > 0) list.push({ x: p.x, z: p.z, r: solid });
       if (p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) {
@@ -200,6 +205,28 @@ export class Island {
   }
 
   /** Height of the surface a critter stands on: the ground, or a deck above it. */
+  /**
+   * How much stands in the way between a camera at (cx, cy, cz) and a point (tx, ty, tz): 0 = a clear
+   * view. Props count more the closer they are to the camera (they look bigger there).
+   */
+  blockedView(cx: number, cy: number, cz: number, tx: number, ty: number, tz: number): number {
+    const dx = tx - cx, dz = tz - cz, len2 = dx * dx + dz * dz || 1;
+    let cost = 0;
+    const scan = (list: { x: number; z: number; r: number; top: number }[]): void => {
+      for (const b of list) {
+        const t = ((b.x - cx) * dx + (b.z - cz) * dz) / len2;
+        if (t < 0.02 || t > 0.96) continue;
+        const side = Math.hypot(cx + dx * t - b.x, cz + dz * t - b.z);
+        if (side > b.r * 0.85 + 0.35) continue;
+        if (b.top < cy + (ty - cy) * t - 0.25) continue; // the view passes over it
+        cost += 1 + (1 - t) * 1.5;
+      }
+    };
+    scan(this.blockers);
+    if (this.season === 'fiesta') scan(this.festBlockers);
+    return cost;
+  }
+
   heightAt(x: number, z: number): number {
     const y = this.terrain.heightAt(x, z);
     const d = this.decks.length ? this.deckAt(x, z) : null;

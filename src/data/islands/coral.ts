@@ -100,40 +100,41 @@ export const CORAL: IslandDef = {
     { model: 'palm', x: 9.8, z: -8.2, rot: 1.66 }, { model: 'palm', x: 12.2, z: -8.6, rot: 2.46, s: 0.95 }, { model: 'palm', x: -3.2, z: -8.0, rot: 1.51, s: 0.9 },
 
     // ── palms along the shores and out on the spits ──
-    { model: 'palm', x: -0.6, z: 14.4, rot: 3.56, s: 1.05 }, { model: 'palm', x: 13.2, z: 10.2, rot: 3.17, s: 1.1 },
-    { model: 'palm', x: 17.6, z: 11.4, rot: 1.44 }, { model: 'palm', x: -10.4, z: 10.2, rot: 0.29, s: 1.05 }, { model: 'palm', x: -15.4, z: 10.8, rot: 3.34, s: 0.95 },
-    { model: 'palm', x: 16.4, z: -10.4, rot: 5.24, s: 1.05 }, { model: 'palm', x: -18.4, z: -4.0, rot: 3.61, s: 1.1 }, { model: 'palm', x: -16.8, z: -8.2, rot: 1.99, s: 0.95 },
+    // (a palm hides whatever stands up to ~4.5 units north of it, so these stand where nothing is fetched behind them)
+    { model: 'palm', x: -2.4, z: 14.4, rot: 3.56, s: 1.05 }, { model: 'palm', x: 13.2, z: 10.2, rot: 3.17, s: 1.1 },
+    { model: 'palm', x: 19.6, z: 10.0, rot: 1.44 }, { model: 'palm', x: -10.4, z: 10.2, rot: 0.29, s: 1.05 }, { model: 'palm', x: -15.4, z: 10.8, rot: 3.34, s: 0.95 },
+    { model: 'palm', x: 16.0, z: -16.4, rot: 5.24, s: 1.05 }, { model: 'palm', x: -18.4, z: -4.0, rot: 3.61, s: 1.1 }, { model: 'palm', x: -19.2, z: -16.0, rot: 1.99, s: 0.95 },
 
     // ── around the giant shell ──
     { model: 'palm', x: -6.0, z: -14.0, rot: 6.01, s: 1.15 }, { model: 'palm', x: 6.0, z: -14.6, rot: 3.86, s: 1.1 },
-    { model: 'coral_fan', x: -3.2, z: -13.0, params: { c0: '#FF9CC0' } }, { model: 'coral_fan', x: 3.3, z: -12.8, params: { c0: '#C9B4F4' } },
-    { model: 'crab_deco', x: 2.4, z: -11.2, rot: 0.7 }, { model: 'starfish_deco', x: -2.3, z: -11.0 },
+    { model: 'coral_fan', label: L('coral', 'coral'), x: -3.2, z: -13.0, params: { c0: '#FF9CC0' } }, { model: 'coral_fan', label: L('coral', 'coral'), x: 3.3, z: -12.8, params: { c0: '#C9B4F4' } },
+    { model: 'crab_deco', x: 2.4, z: -11.2, rot: 0.7, label: L('cangrejo', 'crab') }, { model: 'starfish_deco', x: -2.3, z: -11.0, label: L('estrella de mar', 'starfish') },
 
 
     // ── coral, fans and sea rocks along the waterline and in the shallows ──
-    { model: 'coral_branch', x: 18.1, z: 1.8, params: { c0: '#FF9CC0' } }, { model: 'sea_rock', x: 19.9, z: 2.6, rot: 0.8, label: L('roca', 'rock') },
-    { model: 'coral_fan', x: 18.8, z: 6.4, rot: 0.6, params: { c0: '#C9B4F4' } }, { model: 'sea_rock', x: 21.2, z: 7.4, rot: 2.1 },
-    { model: 'coral_branch', x: 21.7, z: 13.8, params: { c0: '#FFB37A' } }, { model: 'sea_rock', x: 23.2, z: 14.9, rot: 1.2 },
-    { model: 'coral_branch', x: 9.7, z: 14.7, rot: 2 }, { model: 'coral_fan', x: 6.0, z: 16.5, rot: 3, params: { c0: '#FF9CC0' } },
-    { model: 'sea_rock', x: 2.2, z: 17.6, rot: 0.4, label: L('roca', 'rock') }, { model: 'coral_branch', x: -1.8, z: 15.2, rot: 1, params: { c0: '#C9B4F4' } },
-    { model: 'coral_fan', x: -4.4, z: 11.5, rot: 2.6, params: { c0: '#FFB37A' } }, { model: 'coral_branch', x: -7.0, z: 11.4, rot: 1.5 },
-    { model: 'coral_branch', x: -12.5, z: 13.2, rot: 0.3 }, { model: 'coral_fan', x: -15.2, z: 13.2, rot: 3.4, params: { c0: '#FF9CC0' } },
-    { model: 'sea_rock', x: -17.6, z: 13.3, rot: 2.8 }, { model: 'coral_branch', x: -17.9, z: 11.6, rot: 1.6, params: { c0: '#FFB37A' } },
-    { model: 'coral_fan', x: -19.6, z: 2.2, rot: 4.4 }, { model: 'coral_fan', x: -18.2, z: 10.2, rot: 4.1, params: { c0: '#FFB37A' } }, { model: 'coral_branch', x: -20.9, z: -2.0, rot: 0.9, params: { c0: '#FF9CC0' } },
-    { model: 'sea_rock', x: -22.3, z: -1.6, rot: 0.2, label: L('roca', 'rock') }, { model: 'coral_fan', x: -20.1, z: -6.3, rot: 4.8, params: { c0: '#C9B4F4' } },
-    { model: 'coral_branch', x: -18.4, z: -10.2, rot: 2.4 }, { model: 'sea_rock', x: -20.9, z: -17.2, rot: 1.1 },
-    { model: 'coral_branch', x: -9.6, z: -12.7, rot: 0.5, params: { c0: '#C9B4F4' } }, { model: 'coral_fan', x: -7.3, z: -14.6, rot: 3.9 },
-    { model: 'coral_fan', x: -4.9, z: -17.2, rot: 3.2, params: { c0: '#FF9CC0' } }, { model: 'sea_rock', x: -2.4, z: -20.3, rot: 0.7 },
-    { model: 'coral_branch', x: -1.7, z: -19.0, rot: 2.2 }, { model: 'coral_branch', x: 1.9, z: -19.1, rot: 0.4, params: { c0: '#FFB37A' } },
-    { model: 'sea_rock', x: 2.6, z: -20.8, rot: 2.9 }, { model: 'coral_fan', x: 5.0, z: -17.3, rot: 3.0, params: { c0: '#C9B4F4' } },
-    { model: 'coral_branch', x: 7.3, z: -14.6, rot: 1.3 }, { model: 'coral_fan', x: 10.8, z: -14.0, rot: 3.6, params: { c0: '#FF9CC0' } },
-    { model: 'sea_rock', x: 15.6, z: -13.2, rot: 0.9 }, { model: 'coral_branch', x: 13.2, z: -10.8, rot: 2.7 },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: 18.1, z: 1.8, params: { c0: '#FF9CC0' } }, { model: 'sea_rock', x: 19.9, z: 2.6, rot: 0.8, label: L('roca', 'rock') },
+    { model: 'coral_fan', label: L('coral', 'coral'), x: 18.8, z: 6.4, rot: 0.6, params: { c0: '#C9B4F4' } }, { model: 'sea_rock', x: 21.2, z: 7.4, rot: 2.1 },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: 21.7, z: 13.8, params: { c0: '#FFB37A' } }, { model: 'sea_rock', x: 23.2, z: 14.9, rot: 1.2 },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: 9.7, z: 14.7, rot: 2 }, { model: 'coral_fan', label: L('coral', 'coral'), x: 6.0, z: 16.5, rot: 3, params: { c0: '#FF9CC0' } },
+    { model: 'sea_rock', x: 2.2, z: 17.6, rot: 0.4, label: L('roca', 'rock') }, { model: 'coral_branch', label: L('coral', 'coral'), x: 0.4, z: 16.2, rot: 1, params: { c0: '#C9B4F4' } },
+    { model: 'coral_fan', label: L('coral', 'coral'), x: -4.4, z: 11.5, rot: 2.6, params: { c0: '#FFB37A' } }, { model: 'coral_branch', label: L('coral', 'coral'), x: -7.0, z: 11.4, rot: 1.5 },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: -12.5, z: 13.2, rot: 0.3 }, { model: 'coral_fan', label: L('coral', 'coral'), x: -15.2, z: 13.2, rot: 3.4, params: { c0: '#FF9CC0' } },
+    { model: 'sea_rock', x: -17.6, z: 13.3, rot: 2.8 }, { model: 'coral_branch', label: L('coral', 'coral'), x: -17.9, z: 11.6, rot: 1.6, params: { c0: '#FFB37A' } },
+    { model: 'coral_fan', label: L('coral', 'coral'), x: -19.6, z: 2.2, rot: 4.4 }, { model: 'coral_fan', label: L('coral', 'coral'), x: -18.2, z: 10.2, rot: 4.1, params: { c0: '#FFB37A' } }, { model: 'coral_branch', label: L('coral', 'coral'), x: -20.9, z: -2.0, rot: 0.9, params: { c0: '#FF9CC0' } },
+    { model: 'sea_rock', x: -22.3, z: -1.6, rot: 0.2, label: L('roca', 'rock') }, { model: 'coral_fan', label: L('coral', 'coral'), x: -20.1, z: -6.3, rot: 4.8, params: { c0: '#C9B4F4' } },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: -18.4, z: -10.2, rot: 2.4 }, { model: 'sea_rock', x: -20.9, z: -17.2, rot: 1.1 },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: -9.6, z: -12.7, rot: 0.5, params: { c0: '#C9B4F4' } }, { model: 'coral_fan', label: L('coral', 'coral'), x: -7.3, z: -14.6, rot: 3.9 },
+    { model: 'coral_fan', label: L('coral', 'coral'), x: -4.9, z: -17.2, rot: 3.2, params: { c0: '#FF9CC0' } }, { model: 'sea_rock', x: -2.4, z: -20.3, rot: 0.7 },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: -1.7, z: -19.0, rot: 2.2 }, { model: 'coral_branch', label: L('coral', 'coral'), x: 1.9, z: -19.1, rot: 0.4, params: { c0: '#FFB37A' } },
+    { model: 'sea_rock', x: 2.6, z: -20.8, rot: 2.9 }, { model: 'coral_fan', label: L('coral', 'coral'), x: 5.0, z: -17.3, rot: 3.0, params: { c0: '#C9B4F4' } },
+    { model: 'coral_branch', label: L('coral', 'coral'), x: 7.3, z: -14.6, rot: 1.3 }, { model: 'coral_fan', label: L('coral', 'coral'), x: 10.8, z: -14.0, rot: 3.6, params: { c0: '#FF9CC0' } },
+    { model: 'sea_rock', x: 15.6, z: -13.2, rot: 0.9 }, { model: 'coral_branch', label: L('coral', 'coral'), x: 13.2, z: -10.8, rot: 2.7 },
     { model: 'sea_rock', x: 18.9, z: -5.9, rot: 1.9 },
 
     // ── arrival deck ──
     { model: 'rope_post', x: 5.6, z: 11.2 }, { model: 'rope_post', x: 8.4, z: 11.6 }, { model: 'windsock', x: 11.0, z: 10.6 },
     { model: 'crate_stack', x: 11.4, z: 7.6, rot: -0.5, s: 0.85, label: L('cajas', 'boxes') },
-    { model: 'signpost', x: 4.6, z: 10.0, rot: 0.3, label: L('letrero', 'sign') },
+    { model: 'signpost', x: 5.4, z: 6.2, rot: 0.3, label: L('letrero', 'sign') },
 
     // ── beach life ──
     { model: 'parasol', x: -1.6, z: 12.8, rot: 0.4, label: L('sombrilla', 'umbrella') },
@@ -175,7 +176,7 @@ export const CORAL: IslandDef = {
     { id: 'c_s7', x: 19.2, z: 13.8, tag: 'concha', items: ['f_starfish_blue', 'f_shell_fan_lilac', 'f_sand_dollar'] },
     { id: 'c_s8', x: -17.4, z: -15.2, tag: 'concha', items: ['f_shell_spiral_pink', 'f_shell_cone', 'f_starfish'] },
     { id: 'c_s9', x: 17.6, z: -11.5, tag: 'concha', items: ['f_shell_fan', 'f_shell_fan_lilac', 'f_starfish'] },
-    { id: 'c_s10', x: -4, z: -16, tag: 'concha', items: ['f_sand_dollar', 'f_shell_cone', 'f_shell_spiral'] },
+    { id: 'c_s10', x: -7.4, z: -11.8, tag: 'concha', items: ['f_sand_dollar', 'f_shell_cone', 'f_shell_spiral'] },
     { id: 'c_s11', x: 14, z: 5.6, tag: 'concha', items: ['f_shell_spiral', 'f_shell_fan'] },
     { id: 'c_s12', x: 9.2, z: 13.2, tag: 'concha', items: ['f_starfish', 'f_shell_fan', 'f_shell_spiral'] },
     // oysters with pearls near the tide pools; the rare ones turn up only some days
@@ -184,13 +185,13 @@ export const CORAL: IslandDef = {
     { id: 'c_o3', x: -8.4, z: -3.2, tag: 'concha', items: ['f_oyster_pearl', 'f_oyster_pink'], chance: 0.3 },
     { id: 'c_g1', x: -18, z: -14.2, tag: 'concha', items: ['f_shell_cone_gold'], chance: 0.14 },
     // fruit that fell from the trees
-    { id: 'c_f1', x: 6.4, z: -8, tag: 'fruta', items: ['f_coconut', 'f_banana'] },
+    { id: 'c_f1', x: 2.4, z: -3.8, tag: 'fruta', items: ['f_coconut', 'f_banana'] },
     { id: 'c_f2', x: -6.5, z: -3, tag: 'fruta', items: ['f_mango', 'f_banana', 'f_coconut'] },
     { id: 'c_f3', x: 11.2, z: 2.2, tag: 'fruta', items: ['f_coconut', 'f_mango'] },
-    { id: 'c_f4', x: -2, z: 10.5, tag: 'fruta', items: ['f_banana', 'f_mango'], chance: 0.7 },
+    { id: 'c_f4', x: -1.0, z: 8.6, tag: 'fruta', items: ['f_banana', 'f_mango'], chance: 0.7 },
     // sea treasures in out-of-the-way corners
     { id: 'c_t1', x: 20, z: 15.8, tag: 'tesoro', items: ['f_bottle', 'f_coin'] },
-    { id: 'c_t2', x: -1, z: -17, tag: 'tesoro', items: ['f_gem_pink', 'f_gem_blue', 'f_coin'] },
+    { id: 'c_t2', x: -14.2, z: 12.0, tag: 'tesoro', items: ['f_gem_pink', 'f_gem_blue', 'f_coin'] },
     { id: 'c_t3', x: -17.6, z: -13, tag: 'tesoro', items: ['f_fossil', 'f_feather_blue'] },
     { id: 'c_t4', x: 18, z: -14, tag: 'tesoro', items: ['f_feather_blue', 'f_coin', 'f_gem_blue'] },
     { id: 'c_t5', x: -14.5, z: 5.4, tag: 'tesoro', items: ['f_coin', 'f_bottle'] },

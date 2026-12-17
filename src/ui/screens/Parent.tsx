@@ -68,17 +68,35 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
     if (body) body.scrollTop = 0;
   };
 
+  // closing with nobody playing (a player was deleted): back to the picker, like at launch
+  const exit = (): void => {
+    const save = app.game.store.get();
+    const below = app.ui.get().stack.slice(0, -1).map(e => e.id);
+    if (save.activeProfile || below.includes('title') || below.includes('creator')) { close(); return; }
+    app.ui.home();
+    app.ui.open(save.order.length ? 'title' : 'creator', {});
+  };
+
+  // phone tabs scroll sideways: keep the current one in view (e.g. after "Carta" on Inicio)
+  useEffect(() => {
+    const tab = document.getElementById(`s-parent-tab-${page}`);
+    const row = tab?.closest('.k-tabs') as HTMLElement | null;
+    if (!tab || !row || row.scrollWidth <= row.clientWidth) return;
+    const left = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+    row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+  }, [page, unlocked, setupDone]);
+
   const pending = useSave(save => approvals(save).length);
   const toDeliver = useSave(save => premiosToDeliver(save).length);
   const counts: Partial<Record<ParentPage, number>> = { approvals: pending, premios: toDeliver };
 
   if (!unlocked || !hasPin) {
-    return <Gate hasPin={hasPin} setupDone={setupDone} onClose={close} onUnlock={() => setUnlocked(true)} />;
+    return <Gate hasPin={hasPin} setupDone={setupDone} onClose={exit} onUnlock={() => setUnlocked(true)} />;
   }
 
   if (!setupDone) {
     return (
-      <Panel title="Zona de papás" icon="parent" iconTone="honey" onClose={close} class="s-parent is-welcome">
+      <Panel title="Zona de papás" icon="parent" iconTone="honey" onClose={exit} class="s-parent is-welcome">
         <Welcome onDone={() => { go('home'); }} />
       </Panel>
     );
@@ -95,7 +113,7 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
       title="Zona de papás"
       icon="parent"
       iconTone="honey"
-      onClose={close}
+      onClose={exit}
       class="s-parent"
       headerExtra={<IconButton icon="lock" label="Cerrar con llave" size="sm" onClick={lock} sound={false} />}
       tabs={

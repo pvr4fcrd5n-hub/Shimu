@@ -1,6 +1,9 @@
 /* App root and screen frames (layout contract in Root.tsx). */
+/* The root never takes input itself. Each layer inside decides for itself: the HUD, toast and
+   effect layers are click-through with tappable children (kit rules); frames and the curtain take
+   input. (A blanket `> * { pointer-events: auto }` here once made the full-screen effect layer
+   swallow every tap.) */
 .app-root { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.app-root > * { pointer-events: auto; }
 
 .app-frame { position: fixed; inset: 0; z-index: var(--z-panel); pointer-events: none; display: flex; }
 .app-frame:not(.is-top):not(.is-under):not(.is-leaving) { visibility: hidden; }

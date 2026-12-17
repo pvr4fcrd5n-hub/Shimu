@@ -104,7 +104,7 @@ export function TaskEditor({ open, task, onClose }: { open: boolean; task: TaskD
   const remove = (): void => {
     if (!task) return;
     setAsking(false);
-    if (!app.ok(app.actions.deleteTask(task.id))) return;
+    if (app.ok(app.actions.deleteTask(task.id)) === null) return;
     toast({ text: 'Tarea borrada', icon: 'trash', tone: 'coral' });
     onClose();
   };

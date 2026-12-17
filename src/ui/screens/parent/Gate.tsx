@@ -97,7 +97,7 @@ export function Gate({ hasPin, setupDone, onUnlock, onClose }: {
             onComplete={pin => {
               if (pin !== first.current) return false;
               first.current = '';
-              if (!app.ok(app.actions.setPin(pin))) return false;
+              if (app.ok(app.actions.setPin(pin)) === null) return false;
               later(onUnlock, 380);
               return true;
             }}
