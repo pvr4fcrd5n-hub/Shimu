@@ -18,6 +18,7 @@ import { Root } from '../ui/app/Root';
 import { loadScreens } from '../ui/screens';
 import { setUiSoundHandler, toast } from '../ui/kit';
 import { startBridge } from './bridge';
+import { createCloudClient } from './cloud';
 import { installDebug } from './debug';
 import { startOffline } from './offline';
 
@@ -88,7 +89,25 @@ game.store.subscribe(s => {
   if (s.settings.quality !== 'auto') world.setQuality(s.settings.quality);
 });
 
-const dbg = installDebug(app, manual);
+// the family cloud (docs/FAMILY_CLOUD.md): an unlinked game never makes a request
+const cloud = createCloudClient({
+  game,
+  fetch: (url, init) => window.fetch(url, init),
+  timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
+  online: () => navigator.onLine !== false,
+  visible: () => document.visibilityState !== 'hidden',
+});
+window.addEventListener('online', () => cloud.wake('online'));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') void cloud.hidden();
+  else cloud.wake('visible');
+});
+window.addEventListener('pagehide', () => { void cloud.hidden(); });
+cloud.start();
+// the UI reads it as `app.cloud` once src/ui/app/context.ts declares the field
+(app as App & { cloud?: typeof cloud }).cloud = cloud;
+
+const dbg = installDebug(app, manual, cloud);
 const time = params.get('time');
 startBridge(app, canvas, time !== null && time !== '' && !Number.isNaN(Number(time)) ? { fixedHour: Number(time) } : {});
 

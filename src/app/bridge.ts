@@ -4,17 +4,19 @@
  *   world → rules   picking up finds, shaking trees, visiting places, using spots and friends
  *   rules → world   celebrations and sounds for game events; full-screen "moments" for the UI
  *   UI    → world   which mode the world is in while a screen is open
+ *   casitas         the four lots (roofs, labels, empty lots hidden), entering a room behind the
+ *                   cloud curtain, the 3D room kept in step with the save, decorating and visits
  */
 import { itemColors, itemDef, npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type { SpotDef } from '../data/islandDef';
-import { fiesta, garden, hiddenSpawns, mailbox, otherProfiles, questLog, worldState } from '../core/selectors';
-import type { GameEvent, IslandId, Profile, SaveFile } from '../core/types';
-import type { InteractTarget, MarkerKind, ViewInsets, WorldMode } from '../engine/api';
+import { errorText, fiesta, garden, hiddenSpawns, houses, mailbox, otherProfiles, placeCheck, questLog, roomState, worldState } from '../core/selectors';
+import type { GameEvent, IslandId, Profile, ProfileId, SaveFile } from '../core/types';
+import type { InteractTarget, MarkerKind, RoomScene, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
 import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
-import type { MomentEvent, ScreenEntry } from '../ui/app/uiState';
+import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
 import { toast } from '../ui/kit';
 
 export interface BridgeOptions {
@@ -24,6 +26,19 @@ export interface BridgeOptions {
 
 const MOMENTS: GameEvent['type'][] = ['level_up', 'day_complete', 'island_unlocked', 'collection_complete', 'friend_level', 'team_goal'];
 
+/** Cloud curtain timing for entering / leaving a casita (the clouds close in ~620 ms). */
+const CURTAIN_CLOSE_MS = 650;
+const CURTAIN_HOLD_MS = 550;
+
+type RoomEntry = ScreenEntry<'room'> & { props: ScreenProps['room'] };
+
+/** Which lot a prop belongs to: the longest lot id it equals or starts with (`home_3_flowers` → `home_3`). */
+function lotOfProp(propId: string, lots: SpotDef[]): string | null {
+  let best: string | null = null;
+  for (const l of lots) if ((propId === l.id || propId.startsWith(l.id + '_')) && (!best || l.id.length > best.length)) best = l.id;
+  return best;
+}
+
 export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOptions = {}): { dispose(): void } {
   const { game, world, ui, audio, actions } = app;
   const off: (() => void)[] = [];
@@ -31,8 +46,18 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let mounted = false;
   let loading: IslandId | null = null;
   let shown: { island: IslandId | null; profile: string | null } = { island: null, profile: null };
-  const keys = { look: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '' };
+  const keys = { look: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '' };
   let wordSeq = 1;
+  /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
+  let roomKey: number | null = null;
+  let roomShown = false;
+  let roomDoor: { x: number; z: number } | null = null;
+  let entering = false;
+  const timers = new Set<number>();
+  const later = (fn: () => void, ms: number): void => {
+    const t = window.setTimeout(() => { timers.delete(t); if (!disposed) fn(); }, ms);
+    timers.add(t);
+  };
 
   const hour = (): number => {
     if (opts.fixedHour !== undefined) return opts.fixedHour;
@@ -111,11 +136,22 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
         const color = grows ? itemColors(grows)[0] : undefined;
         props[spot.prop] = { stage: !v.plant ? 0 : v.ripe ? 3 : v.plant.stage === 0 ? 1 : 2, ...(color ? { c0: color } : {}) };
       }
-      const home = layout.spots.find(s => s.service === 'home');
-      if (home?.prop) props[home.prop] = { roof: p.avatar.accent };
-      const twin = others[0];
-      if (twin && layout.props.some(q => q.id === 'home_twin')) props.home_twin = { roof: twin.avatar.accent };
     }
+    // casita lots: lot i belongs to the i-th player; an empty lot hides its house and its little garden
+    const spots: Record<string, { off?: boolean; label?: string }> = {};
+    // (before the first player exists the island keeps its default first casita)
+    const lots = layout && save.order.some(id => save.profiles[id]) ? layout.spots.filter(s => s.service === 'home') : [];
+    const homes = lots.length ? houses(save, env, p ? p.id : null) : [];
+    lots.forEach((spot, i) => {
+      const h = homes[i];
+      const owner = h?.profile ?? null;
+      const propId = spot.prop ?? spot.id;
+      props[propId] = owner && h.roof ? { roof: h.roof, hidden: false } : { hidden: true };
+      for (const q of layout!.props) if (q.id && q.id !== propId && lotOfProp(q.id, lots) === spot.id) props[q.id] = { hidden: !owner };
+      spots[spot.id] = owner ? { label: h.mine ? 'Mi casita' : `Casita de ${owner.name}` } : { off: true };
+    });
+    const spKey = JSON.stringify(spots);
+    if (spKey !== keys.spots) { keys.spots = spKey; world.setSpots(spots); }
     const ws = worldState(save, env);
     const sKey = JSON.stringify([ws, env.day, props]);
     if (sKey !== keys.state) { keys.state = sKey; world.setWorldState({ ...ws, day: env.day, props }); }
@@ -144,6 +180,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       if ((log?.life ?? []).some(r => r.quest.status === 'open')) { const b = layout.spots.find(s => s.service === 'questboard'); if (b) spot(b.id, 'life'); }
       const f = fiesta(save, env, p.id);
       if (f.active && f.canHitPinata) { const s = layout.spots.find(q => q.service === 'pinata'); if (s) spot(s.id, 'gift'); }
+      // a sibling's ¡Día completo!: a golden star over their casita
+      lots.forEach((s, i) => { const h = homes[i]; if (h?.profile && !h.mine && h.dayComplete) spot(s.id, 'new'); });
     }
     const mKey = JSON.stringify(marks);
     if (mKey !== keys.markers) { keys.markers = mKey; world.setMarkers(marks); }
@@ -165,13 +203,17 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (top) mode = def?.world ?? (def?.layout === 'full' ? 'paused' : 'explore');
     const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
     const insets = { top: 0, right: 0, bottom: 0, left: 0, ...(top && def ? (def.insets ? def.insets(w, h) : defaultInsets(def.layout, w, h)) : {}) };
+    // inside a casita the room screen measures the area its controls cover; fingers reach the room
+    const inRoom = top?.id === 'room';
+    if (inRoom) { mode = 'room'; Object.assign(insets, s.room?.insets ?? {}); }
     const target = top?.id === 'talk' ? { npc: (top.props as { npc: string }).npc } : top?.id === 'visitor' ? { target: { kind: 'visitor', id: (top.props as { profile: string }).profile } as InteractTarget } : {};
-    const key = JSON.stringify([mode, insets, target, !!top, s.moments.length > 0]);
+    const input = (!top || inRoom) && s.moments.length === 0;
+    const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
       world.setViewInsets(insets);
       world.setMode(mode, target);
-      world.setInputEnabled(!top && s.moments.length === 0);
+      world.setInputEnabled(input);
     }
     music();
   }
@@ -196,6 +238,127 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (track !== keys.music) { keys.music = track ?? ''; audio.music(track); }
   }
 
+  // ───────────── casitas: the room screen ↔ the 3D room ─────────────
+
+  /** The room screen in the stack (the top-most one), if any. */
+  function roomEntry(): RoomEntry | null {
+    const st = ui.get().stack;
+    for (let i = st.length - 1; i >= 0; i--) if (st[i].id === 'room') return st[i] as RoomEntry;
+    return null;
+  }
+  const roomOpen = (): boolean => roomEntry() !== null;
+
+  /** Keep `world.setRoom` and `ui.room` in step with the room screen and the save. */
+  function syncRoom(): void {
+    if (disposed || !mounted) return;
+    const entry = roomEntry();
+    if (!entry) {
+      if (roomShown) { roomShown = false; world.setRoom(null); }
+      keys.room = keys.roomIn = '';
+      if (roomKey !== null) { roomKey = null; roomClosed(); }
+      if (ui.get().room) ui.set({ room: null });
+      return;
+    }
+    if (entry.key !== roomKey) { roomKey = entry.key; roomOpened(entry); }
+    const save = game.store.get(), env = game.env(), s = ui.get();
+    const me = active(save);
+    const ownerId = entry.props.owner ?? me?.id ?? null;
+    const owner = ownerId ? save.profiles[ownerId] : undefined;
+    const visiting = !!owner && !!me && owner.id !== me.id;
+    const edit = !visiting && !!s.room?.edit;
+    // no work when nothing that the room shows changed
+    const inKey = `${entry.key}|${save.updatedAt}|${save.activeProfile}|${edit}`;
+    if (inKey === keys.roomIn && roomShown) return;
+    keys.roomIn = inKey;
+    const room = owner ? roomState(save, env, owner.id) : null;
+    if (!owner || !room) {
+      if (roomShown) { roomShown = false; world.setRoom(null); }
+      keys.room = '';
+      return;
+    }
+    const scene: RoomScene = {
+      room,
+      owner: { name: owner.name, avatar: owner.avatar, outfit: owner.outfit },
+      ...(visiting && me ? { guest: { name: me.name, avatar: me.avatar, outfit: me.outfit } } : {}),
+      edit,
+    };
+    const key = JSON.stringify(scene);
+    if (key === keys.room && roomShown) return;
+    keys.room = key;
+    roomShown = true;
+    world.setRoom(scene);
+  }
+
+  /** Show the room again as the save has it (after the rules refused a move: the piece glides back). */
+  function resendRoom(): void { keys.room = keys.roomIn = ''; syncRoom(); }
+
+  function roomOpened(entry: RoomEntry): void {
+    const save = game.store.get();
+    const me = active(save);
+    const visit = entry.props.owner && me && entry.props.owner !== me.id ? entry.props.owner : null;
+    // (a word tapped on the island must not pop up again inside)
+    ui.set({ room: { edit: !visit && !!entry.props.edit, selected: null, insets: ui.get().room?.insets ?? {} }, word: null });
+    if (!visit) return;
+    // a visit: the rules pay the first one of the day and leave the owner a note
+    const r = actions.visitSibling(visit);
+    const name = save.profiles[visit]?.name ?? '';
+    if (r.ok && r.value.first) later(() => toast({ text: `¡Viniste de visita! ${name} lo va a ver en su Buzón.`, icon: 'home', tone: 'peach', id: 'visit-first', duration: 3800 }), CURTAIN_HOLD_MS + 400);
+  }
+
+  function roomClosed(): void {
+    // back on the island, at the casita's door
+    if (roomDoor) world.teleport(roomDoor);
+    roomDoor = null;
+    // a word tapped inside must not pop up again on the island
+    if (ui.get().word) ui.set({ word: null });
+  }
+
+  /** Go into a casita behind the cloud curtain. `owner` = a sibling's (a visit); none = mine. */
+  function enterRoom(owner: ProfileId | null, door: { x: number; z: number } | null): void {
+    if (entering || roomOpen()) return;
+    entering = true;
+    roomDoor = door;
+    const name = owner ? game.store.get().profiles[owner]?.name ?? '' : '';
+    ui.set({ curtain: owner ? `Visitando a ${name}…` : 'Entrando a tu casita…' });
+    later(() => {
+      ui.open('room', owner ? { owner } : {});
+      later(() => { entering = false; if (ui.get().curtain !== null) ui.set({ curtain: null }); }, CURTAIN_HOLD_MS);
+    }, CURTAIN_CLOSE_MS);
+  }
+
+  function useCasita(spotId: string): void {
+    const save = game.store.get();
+    const me = active(save);
+    const isl = world.island();
+    const lots = isl ? islandLayout(isl)?.spots.filter(s => s.service === 'home') ?? [] : [];
+    const lot = lots.findIndex(s => s.id === spotId);
+    if (!me || lot < 0) return;
+    const h = houses(save, game.env(), me.id)[lot];
+    if (!h?.profile) return;
+    const spot = lots[lot];
+    enterRoom(h.mine ? null : h.profile.id, { x: spot.x, z: spot.z });
+  }
+
+  off.push(world.on('roomPlace', e => {
+    const entry = roomEntry();
+    const save = game.store.get(), env = game.env();
+    const me = active(save);
+    if (!entry || !me || (entry.props.owner && entry.props.owner !== me.id) || !ui.get().room?.edit) { resendRoom(); return; }
+    const at = { x: e.x, z: e.z, rot: e.rot, ...(e.wall !== undefined ? { wall: e.wall } : {}) };
+    const r = e.uid === null ? actions.placeFurniture(e.item, at) : actions.moveFurniture(e.uid, at);
+    if (r.ok) { audio.sfx('land'); syncRoom(); return; }
+    const check = placeCheck(save, env, me.id, e.item, at, e.uid ?? undefined);
+    audio.sfx('error');
+    toast({ text: check.ok ? errorText(r.error, e.uid === null ? 'placeFurniture' : 'moveFurniture') : check.text, icon: 'sofa', tone: 'peach', id: 'room-place' });
+    resendRoom();
+  }));
+  off.push(world.on('roomSelect', sel => {
+    const cur = ui.get().room;
+    if (!cur) return;
+    const same = (cur.selected?.uid ?? null) === (sel?.uid ?? null);
+    if (!same) ui.set({ room: { ...cur, selected: sel ? { uid: sel.uid, item: sel.item } : null } });
+  }));
+
   // ───────────── world → rules / UI ─────────────
 
   function openSpot(target: Extract<InteractTarget, { kind: 'spot' }>): void {
@@ -205,7 +368,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'boutique': ui.open('boutique', {}); break;
       case 'mailbox': ui.open('mail', {}); break;
       case 'balloon': ui.open('map', {}); break;
-      case 'home': ui.open('home', {}); break;
+      case 'home': useCasita(target.id); break;
       case 'lighthouse': ui.open('lighthouse', {}); break;
       case 'plot': ui.open('garden', { plot: target.id }); break;
       case 'pinata': ui.open('pinata', {}); break;
@@ -229,8 +392,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     else if (target.kind === 'visitor') ui.open('visitor', { profile: target.id });
     else openSpot(target);
   }));
-  off.push(world.on('visit', ({ spot }) => { if (active(game.store.get())) actions.visitSpot(spot); }));
+  off.push(world.on('visit', ({ spot }) => { if (active(game.store.get()) && !roomOpen()) actions.visitSpot(spot); }));
   off.push(world.on('collect', ({ spawn }) => {
+    if (roomOpen()) return;
     const isl = world.island();
     const def = isl ? islandLayout(isl)?.finds.find(f => f.id === spawn) : undefined;
     if (!def || !active(game.store.get())) return;
@@ -242,7 +406,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     else toast({ text: `¡Encontraste: ${name}!`, icon: 'sparkle', tone: 'leaf' });
   }));
   off.push(world.on('shake', ({ spot }) => {
-    if (!active(game.store.get())) return;
+    if (!active(game.store.get()) || roomOpen()) return;
     audio.sfx('treeShake');
     const fruit = spotOf(spot)?.item ?? 'f_apple';
     const r = actions.shakeTree(spot, fruit);
@@ -283,17 +447,17 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   const queueSync = (): void => {
     if (queued) return;
     queued = true;
-    queueMicrotask(() => { queued = false; sync(); syncMode(); });
+    queueMicrotask(() => { queued = false; sync(); syncRoom(); syncMode(); });
   };
   off.push(game.store.subscribe(queueSync));
-  off.push(ui.subscribe(() => { syncMode(); }));
+  off.push(ui.subscribe(() => { syncRoom(); syncMode(); }));
   // screens register lazily: the top screen's world mode and insets are only known once its module loaded
   off.push(onScreensDefined(() => { keys.mode = ''; syncMode(); }));
 
   let lastPos = { x: 0, z: 0 };
   const savePos = (): void => {
     const save = game.store.get();
-    if (!active(save) || loading || !ui.get().worldReady) return;
+    if (!active(save) || loading || !ui.get().worldReady || roomOpen()) return;
     const pos = world.playerPos();
     if (Math.hypot(pos.x - lastPos.x, pos.z - lastPos.z) < 1) return;
     lastPos = pos;
@@ -325,6 +489,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     }
     mounted = true;
     sync();
+    syncRoom();
     syncMode();
   })();
 
@@ -332,6 +497,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     dispose(): void {
       disposed = true;
       window.clearInterval(everyHalfMinute);
+      for (const t of timers) window.clearTimeout(t);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('resize', onResize);

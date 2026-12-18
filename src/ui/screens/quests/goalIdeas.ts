@@ -49,7 +49,7 @@ export const PARTS: { value: Part; label: string; icon: IconName }[] = [
   { value: 'manana', label: 'Mañana', icon: 'sun' },
   { value: 'tarde', label: 'Tarde', icon: 'cloud' },
   { value: 'noche', label: 'Noche', icon: 'moon' },
-  { value: 'any', label: 'Cuando quiera', icon: 'clock' },
+  { value: 'any', label: 'Cuando sea', icon: 'clock' },
 ];
 
 export const EFFORT_CHOICES: { value: 1 | 2 | 3; label: string; hint: string }[] = [

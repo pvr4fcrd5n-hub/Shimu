@@ -116,6 +116,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* long names (up to 12 letters) shrink instead of being cut */
+.t-card__name--long {
+  font-size: var(--fs-lg);
+}
+.t-card__name--xlong {
+  font-size: var(--fs-md);
+}
 .t-card__lvl {
   display: inline-flex;
   align-items: center;

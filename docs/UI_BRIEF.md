@@ -127,6 +127,18 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
   papás"), **Aventuras** (`questLog().island`, progress bars, a hint of where to go),
   **Estudio** only when there are study quests. When the day is ready the ¡Día completo! banner
   claims it (`claimDayComplete`). No tasks yet → a kind empty state that sends to Zona de papás.
+  - **Mis metas** (only when `ownTasks(...).allowed`, i.e. play style 'grande'; a 'peque' sees nothing
+    of it): inside Tareas de hoy, after the open parent tasks, its own group with the player's goals
+    as quest cards (the quests with `self: true`): to do (¡Ya lo hice! and **Quitar**, which asks first
+    and says a daily goal will not come back tomorrow), waiting (Esperando a papás, no deadline),
+    done. No "Hoy no" on them. A carried goal still waiting from an older day says "De otro día".
+    The tile **Agregar una meta** closes the group: it opens a sheet (`quests/OwnGoals.tsx`) with 8
+    picture ideas (`quests/goalIdeas.ts`) + "Escribir la mía" (text capped at `taskTitleMax`, a
+    picture), then Cuándo (solo hoy / todos los días), A qué hora, Qué tan grande, the prize, one line
+    on what happens next ("Tus papás la verán…" or "…llega al momento", from `needsApproval`) and
+    ¡Listo! (`addOwnTask`). At the limit (`canAdd` false) the tile is locked and says why
+    (6 active / 3 added today; removing does not give the day's slot back). Ideas already on the list
+    are marked "Ya la tienes". A goal whose player turned 'peque' later shows as a normal task.
 - **Lighthouse** `lighthouse` (`sheet`): the family's stars together (never per child), the
   light level, the milestone track, "Reclamar" on reached ones (`claimTeamMilestone`).
 - **Map** `map` (`full`): the islands as big cards (`islandList`): open → "Volar"
@@ -137,7 +149,7 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
 - **Premios** `premios` (`full`): real-life coupons the parents offer (`premios`): buy with
   pearls (`buyCoupon`, confirm first), "Mis premios" waiting to be delivered.
 
-### Things: screens `Wardrobe`, `Bag`, `Box`, `Album`, `Home`
+### Things: screens `Wardrobe`, `Bag`, `Box`, `Album`
 
 - **Wardrobe** `wardrobe` (`bare`, world `wardrobe`: the player stands in the 3D studio and
   changes clothes live; dragging the canvas turns them): slot tabs (cabeza, cara, cuello, cuerpo,
@@ -152,7 +164,47 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
 - **Album** `album` (`full`): tabs Hallazgos (`album`: by kind, found ones with picture, Spanish
   and English name and a speaker button, missing ones as silhouettes), Colecciones
   (`collections`, claim with `claimCollection`), Estampas (stickers).
-- **Home** `home` (`modal`): "Mi casita": Ropa, looks guardados; decorating says "Próximamente".
+
+### Mi casita: screen `Room` (+ `src/ui/screens/room/*`), wired by `src/app/bridge.ts`
+
+- **The lots** (bridge): lot i of Isla Shimu (spots and props `home`, `home_twin`, `home_3`,
+  `home_4`) belongs to the i-th player (`houses()`): roof = the owner's colour, label "Mi casita" /
+  "Casita de <name>"; an empty lot hides its casita and its `<lot>_*` garden props and its spot is
+  off (walkable). A sibling's ¡Día completo! puts the golden star marker (`new`) over their casita.
+- **Going in** (bridge): using a casita spot closes the cloud curtain ("Entrando a tu casita…" /
+  "Visitando a Sol…"), opens `room` (`{}` mine, `{ owner }` a sibling's), lifts the curtain once the
+  room is on screen. Leaving ("Salir") does the same the other way and the player stands at the
+  door again. While a `room` screen is in the stack the bridge keeps `world.setRoom` in step with
+  the save (owner, guest on a visit, `edit` = `ui.room.edit`, never on a visit); with `room` on top
+  the world mode is `room`, the insets are `ui.room.insets` and fingers reach the room; a screen
+  opened over it (Ropa) takes the world and gives it back. `roomPlace` → `placeFurniture` /
+  `moveFurniture` (sound `land`; refused → the rule's text in a toast and the piece glides back);
+  `roomSelect` → `ui.room.selected`. A visit calls `visitSibling` once (first of the day: a kind
+  toast). No island logic (finds, trees, position saving) runs while a room is open.
+- **Room** `room` (`bare`, world `room`), over the live 3D room. The screen measures its own
+  controls (`data-inset="top" | "bottom" | "dock"`) and writes `ui.room.insets` and `ui.room.edit`.
+  - My room: "Salir", "Mi casita", big **Decorar** (badge = new furniture) and **Ropa** (opens
+    `wardrobe` over the room). Tapping a piece: its word bubble (the screen draws the HUD's
+    `WordBubble`, the HUD is hidden while a screen is open).
+  - **Decorar**: "¡Listo!", the counter `count/max`, "Guardar todo" (broom, with a confirm). The
+    tray: phones a bottom strip (tabs + one sideways row of tiles), landscape ≥ 700 px a 340 px
+    side panel with a grid. Tabs Muebles, Tapetes, Adornos, Pared, Estilo. A tile: thumbnail,
+    "×N" free copies, "Nuevo" dot, "En tu cuarto" (dimmed; a tap picks that piece in the room).
+    A tile with a free copy → `world.roomAdd` (the piece pops in selected); no place → a kind toast.
+    With a piece picked: a bar with its name, **Girar** (`roomRotate`; hidden for wall pieces) and
+    **Guardar** (`storeFurniture`) — in the sky above the room on phones, at the bottom of the free
+    area on tablets. Estilo: Papel tapiz and Piso (plain one first, the current one marked; a tap =
+    `setRoomStyle`) and a card with the size and what Castor can do (`room().expansion`). First-time
+    hint "Toca un mueble y arrástralo con tu dedo" until the first drag (tip `room_drag`). "Nuevo"
+    marks clear when the kid leaves a tab or finishes.
+  - A visit (`props.owner`): "Salir", "Casita de <name>", the **Su avance** card (`visitCard`):
+    portrait, name, Nivel, Estrellas, Racha, ¡Día completo!, a grid (Álbum, Colecciones, Corazones,
+    Islas, Ropa, Muebles, Días completos) and **Mandar un Cariñito** (a sheet with the messages, one
+    tap sends; then "¡Cariñito enviado!"). Phones: a bottom card that folds to a small tab; tablets:
+    a side card. Tapping the sibling in the room (`roomTap`) unfolds it.
+  - Works with `?stub=1` (no 3D): tray, Girar, Guardar, Estilo, the visit card.
+  - Regression scenarios: `tools/scenarios/casita-own.mjs` (needs `--keep-save`), `casita-visit.mjs`,
+    `casita-full.mjs`, `casita-stub.mjs` (helpers in `casita-lib.mjs`).
 
 ### Friends and shops: screens `Talk`, `Visitor`, `Shop`, `Boutique`, `Mail`, `Garden`, `Fiesta`
 
@@ -192,7 +244,17 @@ For the adult, same kit, calmer and denser, still touch-first. `full` layout.
 - Cartas y estrellas: write a letter with an optional gift (`sendLetter`), bonus stars with a
   note (`grantBonusStars`, shows what is left today).
 - Opciones: `setOptions` (approval default, passes per day, day start hour, quiet hours).
-- Jugadores: rename, new look (opens `creator` with the profile), delete with a typed confirm.
+- Jugadores: rename, new look (opens `creator` with the profile), delete with a typed confirm, and
+  **Estilo de juego** per player: "Peque (7 a 9)" / "Grande (10 o más)" with one line on what changes
+  (`setProfileStage`; a toast says the Mis metas part appears, or that the goals stay in Tareas).
+- Mis metas in the parent area: Opciones has the switch `selfTasksNeedApproval` (explained in one line,
+  it also updates the goals that already exist). Tareas shows the players' own goals in their own
+  lilac group **Metas propias** (the player's name, "Meta propia"; read-only, only delete) and never
+  mixes them into the parents' groups or counts. Aprobar marks them "Meta propia" and says they wait
+  until a parent answers (no auto-approval, unlike the other tasks after `approvalAutoDays`).
+  Rutinas e ideas asks **¿Para quién?** (Todos or a name) before adding; the routine `mayor`
+  ("Hermana o hermano mayor") goes first and is offered "Agregar para <name>" when someone plays in
+  'grande' style.
 - Respaldo: show the backup code (`exportCode`) with a copy button, restore from a code
   (`importCode`), erase everything (`resetGame`, double confirm). The save status when it is
   `memory` or `recovered` (`app.game.status`).

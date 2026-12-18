@@ -276,3 +276,32 @@
 @keyframes m-spin {
   to { rotate: 360deg; }
 }
+
+/* "¡Hay una sorpresa más!": a row of dots, the lit one is this card */
+.m-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-md);
+  color: var(--tone-ink, var(--ink-soft));
+}
+.m-more__dots {
+  display: flex;
+  gap: 5px;
+}
+.m-more__dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone-soft, var(--c-paper-lip));
+  box-shadow: inset 0 0 0 2px var(--tone-face, var(--c-paper-lip));
+}
+.m-more__dots i.is-on {
+  width: 22px;
+  border-radius: var(--r-pill);
+  background: var(--tone-face, var(--c-lilac));
+}

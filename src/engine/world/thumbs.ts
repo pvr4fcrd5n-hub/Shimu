@@ -6,8 +6,10 @@ import * as THREE from 'three';
 import type { AnySpeciesId, CritterLook, EquippedOutfit, OutfitSlot } from '../../core/types';
 import { itemColors, itemDef, itemModel, npcDef } from '../../data';
 import type { ThumbRequest } from '../api';
+import { outfitParts } from '../critter/outfits';
 import { Critter, DIM } from '../critter/rig';
-import { FX } from '../kit/material';
+import { SPECIES_DEFS } from '../critter/species';
+import { FX, MAT } from '../kit/material';
 import { rng } from '../kit/geo';
 import { buildModel, modelObject } from '../models';
 import { wearParts } from './actor';
@@ -32,6 +34,7 @@ const SLOT_VIEW: Record<OutfitSlot, { x: number; y: number | 'head'; dy?: number
   body: { x: 0, y: 0.3, r: 0.31, yaw: 0.45, pitch: 0.12 },
   back: { x: 0, y: 0.36, r: 0.33, yaw: Math.PI - 0.62, pitch: 0.14 },
   hand: { x: -0.2, y: 0.27, r: 0.25, yaw: -0.35, pitch: 0.1 },
+  // (shoes are drawn alone, as a pair: see `shoePair`; this is only the fallback)
   feet: { x: 0, y: 0.09, r: 0.2, yaw: 0.55, pitch: 0.36 },
 };
 
@@ -109,6 +112,26 @@ function swatch(surface: 'wall' | 'floor', style: { pattern: string; colors: str
   return { obj: g, dispose: () => { geos.forEach(x => x.dispose()); mats.forEach(x => x.dispose()); } };
 }
 
+/** A pair of shoes on their own (as they would stand on the doll's feet), or null when the piece adds nothing to the legs. */
+function shoePair(item: string, species: AnySpeciesId): THREE.Group | null {
+  const model = itemModel(item);
+  if (!model) return null;
+  const def = SPECIES_DEFS[species];
+  const parts = outfitParts({ [model]: itemColors(item) }, def);
+  const group = new THREE.Group();
+  for (const side of [1, -1] as const) {
+    const g = parts.feet?.leg?.(side);
+    if (!g || !g.vertexCount) continue;
+    const mesh = new THREE.Mesh(g.build(), MAT.soft);
+    mesh.position.set(side * DIM.hipX, DIM.hipY, 0);
+    group.add(mesh);
+  }
+  if (!group.children.length) return null;
+  group.scale.setScalar(def.scale);
+  group.updateMatrixWorld(true);
+  return group;
+}
+
 export class Thumbs {
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(24, 1, 0.05, 60);
@@ -169,7 +192,28 @@ export class Thumbs {
     let obj: THREE.Object3D, dispose: () => void;
     const look = new THREE.Vector3(), eye = new THREE.Vector3();
     const piece = req.kind === 'item' ? itemDef(req.item)?.outfit : undefined;
-    if (req.kind === 'item' && piece) {
+    const pair = req.kind === 'item' && piece?.slot === 'feet' ? shoePair(req.item, this.species) : null;
+    if (pair) {
+      // shoes are small under a big round body: the pair is shown alone, so its shape reads
+      obj = pair;
+      const b = new THREE.Box3().setFromObject(obj);
+      const yaw = 0.62, pitch = 0.5;
+      const fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const up = new THREE.Vector3().crossVectors(fwd, right);
+      const c = b.getCenter(new THREE.Vector3());
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      const corner = new THREE.Vector3();
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c);
+        const px = corner.dot(right), py = corner.dot(up);
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      const r = Math.max(x1 - x0, y1 - y0, 0.05) * 0.5;
+      look.copy(c).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+      eye.copy(look).addScaledVector(fwd, (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.3);
+      dispose = () => pair.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+    } else if (req.kind === 'item' && piece) {
       // an outfit piece, worn by the doll
       const doll: CritterLook = { species: this.species, ...DOLL };
       const critter = new Critter(doll, { blob: false, shadows: false, seed: 2 });
@@ -291,8 +335,8 @@ export class Thumbs {
 
     const r = this.renderer, rt = this.target(px);
     const prevTarget = r.getRenderTarget(), prevClear = r.getClearColor(new THREE.Color()), prevAlpha = r.getClearAlpha(), prevShadow = r.shadowMap.enabled;
-    const glow = FX.uGlow.value, rim = FX.uRim.value, rimC = FX.uRimColor.value.clone();
-    FX.uGlow.value = 0; FX.uRim.value = 0.55; FX.uRimColor.value.set(1, 1, 1);
+    const glow = FX.uGlow.value, rim = FX.uRim.value, rimC = FX.uRimColor.value.clone(), hole = FX.uHole.value.z;
+    FX.uGlow.value = 0; FX.uRim.value = 0.55; FX.uRimColor.value.set(1, 1, 1); FX.uHole.value.z = 0;
     r.shadowMap.enabled = false;
     r.setRenderTarget(rt);
     r.setClearColor(0x000000, 0);
@@ -303,7 +347,7 @@ export class Thumbs {
     r.setRenderTarget(prevTarget);
     r.setClearColor(prevClear, prevAlpha);
     r.shadowMap.enabled = prevShadow;
-    FX.uGlow.value = glow; FX.uRim.value = rim; FX.uRimColor.value.copy(rimC);
+    FX.uGlow.value = glow; FX.uRim.value = rim; FX.uRimColor.value.copy(rimC); FX.uHole.value.z = hole;
     this.scene.remove(obj);
     dispose();
 

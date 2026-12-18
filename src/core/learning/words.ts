@@ -6,11 +6,20 @@ import type { Lang } from '../types';
 
 // ───────────── normalisation ─────────────
 
-const ACCENT_MARKS = /[\u0300\u0301\u0308]/g; // grave, acute, diaeresis (the tilde of ñ is kept)
+/** The accented letters of Spanish and their plain twins (ñ is a letter of its own and stays). */
+const SPANISH_ACCENTS: Record<string, string> = {
+  á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ü: 'u', Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U', Ü: 'U',
+};
+const SPANISH_ACCENT_RE = /[áéíóúüÁÉÍÓÚÜ]/g;
 
-/** Remove Spanish accents (á é í ó ú ü → a e i o u); ñ stays ñ. */
+/** Remove Spanish accents (á é í ó ú ü → a e i o u); ñ stays ñ and other marks (è, ï…) are kept. */
 export function stripAccents(s: string): string {
-  return s.normalize('NFD').replace(ACCENT_MARKS, '').normalize('NFC');
+  return String(s ?? '').normalize('NFC').replace(SPANISH_ACCENT_RE, ch => SPANISH_ACCENTS[ch] ?? ch);
+}
+
+/** The plain twin of a Spanish accented letter ("ó" → "o"), or null. */
+export function plainTwin(ch: string): string | null {
+  return Object.prototype.hasOwnProperty.call(SPANISH_ACCENTS, ch) ? SPANISH_ACCENTS[ch] : null;
 }
 
 /**
@@ -25,6 +34,20 @@ export function normalizeText(input: string, keepAccents = false): string {
   s = s.replace(/(\s*\.)+$/, '').trim();
   if (!keepAccents) s = stripAccents(s);
   return s;
+}
+
+/**
+ * Does a typed answer match an accepted one? Both are normalised (keeping accents); then every
+ * letter must be the same, except that a Spanish accent of the accepted answer may be left out
+ * ("cancion" for "canción"). Accents that are not in the accepted answer are not forgiven
+ * ("rábbit" is not "rabbit", "cáncion" is not "canción"). With `keepAccents` (items tagged
+ * "acentos") the accents must be exactly right.
+ */
+export function typedMatches(input: string, accepted: string, keepAccents = false): boolean {
+  const a = [...normalizeText(accepted, true)];
+  const b = [...normalizeText(input, true)];
+  if (a.length !== b.length) return false;
+  return a.every((ca, i) => ca === b[i] || (!keepAccents && plainTwin(ca) === b[i]));
 }
 
 // ───────────── number words ─────────────
@@ -84,14 +107,18 @@ export function numberWord(n: number, lang: Lang): string {
   return lang === 'en' ? enWord(n) : esWord(n);
 }
 
-/** Key used to look up a typed number word: accents off, hyphens as spaces, English "and" dropped. */
+/**
+ * Key used to look up a typed number word: accents off, hyphens as spaces, and the British
+ * "and" after "hundred" dropped ("one hundred and one" = "one hundred one"; "and" anywhere else
+ * is not part of a number).
+ */
 function wordKey(s: string): string {
   return normalizeText(s)
     .replace(/[-‐‑–]/g, ' ')
     .replace(/[,.!?¡¿]/g, ' ')
-    .replace(/\band\b/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .replace(/\bhundred and (?=\S)/g, 'hundred ');
 }
 
 let WORD_TABLE: Map<string, number> | null = null;
@@ -124,19 +151,20 @@ export function parseNumberWords(input: string): number | null {
 }
 
 /**
- * A typed number: digits (spaces inside and thousands commas allowed: "1 000", "1,000"),
- * a decimal ("2.5", "2,5"), a leading minus, or a number word in Spanish or English.
- * Returns null when it is not a number.
+ * A typed number: digits, with thousands written "1,000" or "1 000" (groups of three only),
+ * a decimal ("2.5", "2,5"), a leading minus ("-5" or "−5"), or a number word in Spanish or
+ * English. Returns null when it is not a number ("1 01" is not 101).
  */
 export function parseNumberAnswer(input: unknown): number | null {
   if (typeof input === 'number') return Number.isFinite(input) ? input : null;
   if (typeof input !== 'string') return null;
-  const raw = input.trim().replace(/\.$/, '').trim();
+  const raw = input.normalize('NFC').replace(/[\u2212\u2012\u2013\uFE63\uFF0D]/g, '-').trim().replace(/\.$/, '').trim();
   if (!raw) return null;
-  const compact = raw.replace(/[\s\u00A0]+/g, '');
-  if (/^-?\d{1,3}(,\d{3})+$/.test(compact)) return Number(compact.replace(/,/g, ''));
-  if (/^-?\d+(\.\d+)?$/.test(compact)) return Number(compact);
-  if (/^-?\d+,\d{1,2}$/.test(compact)) return Number(compact.replace(',', '.'));
+  const n = raw.replace(/^-\s+(?=\d)/, '-');
+  if (/^-?\d{1,3}([ \u00A0\u202F]\d{3})+$/.test(n)) return Number(n.replace(/[ \u00A0\u202F]/g, ''));
+  if (/^-?\d{1,3}(,\d{3})+$/.test(n)) return Number(n.replace(/,/g, ''));
+  if (/^-?\d+(\.\d+)?$/.test(n)) return Number(n);
+  if (/^-?\d+,\d{1,2}$/.test(n)) return Number(n.replace(',', '.'));
   return parseNumberWords(raw);
 }
 
@@ -186,15 +214,42 @@ export function digitalTime(h: number, m: number): string {
 
 // ───────────── speech ─────────────
 
-/** Text made friendlier for a speech voice: math signs as words, blanks as a pause, emoji removed. */
+const ES_FRACTION = ['', '', 'medio', 'tercio', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo', 'noveno', 'décimo', 'onceavo', 'doceavo'];
+const EN_FRACTION = ['', '', 'half', 'third', 'quarter', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+
+/** "3/4" read aloud: "tres cuartos" / "three quarters"; other fractions "n sobre d" / "n over d". */
+export function fractionWords(n: number, d: number, lang: Lang): string {
+  if (Number.isInteger(n) && Number.isInteger(d) && n >= 1 && n <= 100 && d >= 2 && d <= 12) {
+    if (lang === 'en') {
+      const name = EN_FRACTION[d];
+      return `${enWord(n)} ${n === 1 ? name : d === 2 ? 'halves' : name + 's'}`;
+    }
+    return `${n === 1 ? 'un' : esWord(n)} ${ES_FRACTION[d]}${n === 1 ? '' : 's'}`;
+  }
+  return lang === 'en' ? `${n} over ${d}` : `${n} sobre ${d}`;
+}
+
+/**
+ * Text made friendlier for a speech voice: math signs as words (× ÷ + − = < >), fractions as
+ * words ("3/4" → "tres cuartos"), thousands commas dropped ("19,704" → "19704", so the voice does
+ * not say "coma"), blanks as a short pause, emoji removed.
+ */
 export function speechText(text: string, lang: Lang): string {
+  const en = lang === 'en';
   let s = String(text ?? '');
-  s = s.replace(/_{2,}/g, lang === 'en' ? ' blank ' : ' espacio ');
-  s = s.replace(/\s×\s|×/g, lang === 'en' ? ' times ' : ' por ');
-  s = s.replace(/\s÷\s|÷/g, lang === 'en' ? ' divided by ' : ' entre ');
-  s = s.replace(/\s=\s/g, lang === 'en' ? ' equals ' : ' es igual a ');
-  s = s.replace(/(\d)\s*<\s*(\d)/g, lang === 'en' ? '$1 is less than $2' : '$1 es menor que $2');
-  s = s.replace(/(\d)\s*>\s*(\d)/g, lang === 'en' ? '$1 is greater than $2' : '$1 es mayor que $2');
+  s = s.replace(/_{2,}/g, ' … ');
+  for (let i = 0; i < 3; i++) s = s.replace(/(\d),(\d{3})(?!\d)/g, '$1$2');
+  s = s.replace(/(\d+)\s*\/\s*(\d+)/g, (_, a: string, b: string) => fractionWords(Number(a), Number(b), lang));
+  s = s.replace(/\s×\s|×/g, en ? ' times ' : ' por ');
+  s = s.replace(/\s÷\s|÷/g, en ? ' divided by ' : ' entre ');
+  // (no lookbehind: older Safari on tablets cannot parse it)
+  s = s.replace(/([\d…])\s*\+\s*(?=[\d…])/g, en ? '$1 plus ' : '$1 más ');
+  s = s.replace(/([\d…])\s*-\s*(?=[\d…])/g, en ? '$1 minus ' : '$1 menos ');
+  s = s.replace(/\s*\u2212\s*/g, en ? ' minus ' : ' menos ');
+  s = s.replace(/\s=\s/g, en ? ' equals ' : ' es igual a ');
+  s = s.replace(/(\d)\s*<\s*(\d)/g, en ? '$1 is less than $2' : '$1 es menor que $2');
+  s = s.replace(/(\d)\s*>\s*(\d)/g, en ? '$1 is greater than $2' : '$1 es mayor que $2');
+  s = s.replace(/\s*·\s*/g, ', ');
   s = s.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]/gu, '');
-  return s.replace(/\s+/g, ' ').trim();
+  return s.replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
 }

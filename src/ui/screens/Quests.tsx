@@ -3,8 +3,8 @@
  * is opened, then the tabs Tareas de hoy / Aventuras / Estudio, and the ¡Día completo! banner.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { dailyGift, dayProgress, questLog, streakInfo, type LifeRow } from '../../core/selectors';
-import type { IslandQuest, LifeQuest, StudyQuest } from '../../core/types';
+import { dailyGift, dayProgress, ownTasks, questLog, streakInfo, type LifeRow, type OwnTasksInfo } from '../../core/selectors';
+import type { IslandQuest, LifeQuest, StudyQuest, TaskId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
 import {
@@ -12,6 +12,8 @@ import {
 } from '../kit';
 import { DailyGiftCard } from './quests/DailyGift';
 import { CATEGORY_TONE, burstReward, centerOf, iconOr, rewardChips, worked } from './quests/shared';
+import { AddGoalSheet, AddGoalTile } from './quests/OwnGoals';
+import { repeatText } from './quests/goalIdeas';
 import './Quests.css';
 
 type TabId = 'life' | 'island' | 'study';
@@ -78,12 +80,16 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
   const prog = useSave((s, env) => (pid ? dayProgress(s, env, pid) : null), [pid]);
   const gift = useSave((s, env) => (pid ? dailyGift(s, env, pid) : null), [pid]);
   const streak = useSave((s, env) => (pid ? streakInfo(s, env, pid) : null), [pid]);
+  const own = useSave((s, env) => (pid ? ownTasks(s, env, pid) : null), [pid]);
   const narrow = useNarrow();
 
   const [tab, setTab] = useState<TabId>(props.tab ?? 'life');
   const [giftHold, setGiftHold] = useState(false);
   const [passing, setPassing] = useState<LifeQuest | null>(null);
   const [claimingDay, setClaimingDay] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [newGoal, setNewGoal] = useState<TaskId | null>(null);
+  const [removing, setRemoving] = useState<{ id: TaskId; title: string; repeat: 'today' | 'daily' | 'other' } | null>(null);
   const [lingering, setLingering] = useState<ReadonlySet<string>>(() => new Set());
   const footRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -169,6 +175,21 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
     if (worked(app, app.actions.passQuest(id))) linger(id);
     setPassing(null);
   };
+  const removeGoal = (): void => {
+    const g = removing;
+    setRemoving(null);
+    if (!g) return;
+    if (worked(app, app.actions.removeOwnTask(g.id))) toast({ text: 'Meta quitada', icon: 'flag', tone: 'lilac', id: 'goal-removed', duration: 2200 });
+  };
+  /** The goal just added: show the child where it landed. */
+  const showNewGoal = (taskId: TaskId): void => {
+    setNewGoal(taskId);
+    later(() => setNewGoal(null), 1800);
+    later(() => {
+      const el = bodyRef.current?.querySelector(`[data-task="${taskId}"]`);
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    }, 350);
+  };
   const claimDay = (): void => {
     const from = centerOf(footRef.current?.querySelector('button') ?? footRef.current);
     setClaimingDay(true);
@@ -240,12 +261,28 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
         {activeTab === 'life' && (
           <>
             {showGift && gift && <DailyGiftCard info={gift} onClaimed={() => setGiftHold(true)} />}
-            <LifeList rows={log.life} lingering={lingering} passesLeft={log.passesLeft} claimed={prog.claimed} onDone={complete} onPass={setPassing} />
+            <LifeList rows={log.life} lingering={lingering} passesLeft={log.passesLeft} claimed={prog.claimed} onDone={complete} onPass={setPassing}
+              own={own} newGoal={newGoal} onAddGoal={() => setAdding(true)} onRemoveGoal={setRemoving} />
           </>
         )}
         {activeTab === 'island' && <IslandList quests={log.island} here={profile.world.island} />}
         {activeTab === 'study' && <StudyList quests={study} />}
       </div>
+      {own?.allowed && (
+        <AddGoalSheet open={adding} onClose={() => setAdding(false)} info={own} have={own.tasks.map(t => t.task.title)} onAdded={showNewGoal} />
+      )}
+      <ConfirmDialog
+        open={!!removing}
+        title="¿Quitar esta meta?"
+        icon="flag"
+        iconTone="lilac"
+        message={removing ? <>“{removing.title}” sale de tu día.{removing.repeat === 'daily' ? <><br />Tampoco vuelve mañana.</> : null}</> : null}
+        confirmLabel="Quitar"
+        cancelLabel="Mejor la dejo"
+        confirmVariant="warn"
+        onConfirm={removeGoal}
+        onCancel={() => setRemoving(null)}
+      />
       <ConfirmDialog
         open={!!passing}
         title="¿Hoy no?"
@@ -263,30 +300,45 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
 
 // ───────────── Tareas de hoy ─────────────
 
+type OwnRow = OwnTasksInfo['tasks'][number];
 type Entry =
   | { kind: 'head'; key: string; label: string; icon: IconName; tone: Tone; count: string }
-  | { kind: 'card'; key: string; row: LifeRow; settled: boolean; fresh: boolean };
+  | { kind: 'card'; key: string; row: LifeRow; settled: boolean; fresh: boolean; mine?: OwnRow['repeat'] }
+  | { kind: 'rest'; key: string; row: OwnRow }
+  | { kind: 'add'; key: string; first: boolean };
 
 /**
- * One flat list: what is still to do (by time of day), then what waits for the parents, then what is
- * done. Cards that were just settled linger in the first part for a moment, then glide down.
+ * One flat list: what is still to do (by time of day), then the player's own goals (Mis metas, only for
+ * players who may have them), then what waits for the parents, then what is done. Cards that were just
+ * settled linger in the first part for a moment, then glide down.
  */
-function layoutLife(rows: LifeRow[], lingering: ReadonlySet<string>): Entry[] {
+function layoutLife(rows: LifeRow[], lingering: ReadonlySet<string>, own: OwnTasksInfo | null, newGoal: TaskId | null): Entry[] {
   const out: Entry[] = [];
   const active = (r: LifeRow): boolean => r.quest.status === 'open' || lingering.has(r.quest.id);
+  const separate = !!own?.allowed;
+  const mine = separate ? rows.filter(r => r.quest.self) : [];
+  const others = separate ? rows.filter(r => !r.quest.self) : rows;
   for (const g of GROUPS) {
-    const all = rows.filter(r => (g.id === 'carried' ? r.carried : !r.carried && r.timeOfDay === g.id));
+    const all = others.filter(r => (g.id === 'carried' ? r.carried : !r.carried && r.timeOfDay === g.id));
     const todo = all.filter(active);
     if (!todo.length) continue;
     out.push({ kind: 'head', key: `h-${String(g.id)}`, label: g.label, icon: g.icon, tone: g.tone, count: `${all.filter(r => r.quest.status !== 'open').length}/${all.length}` });
     for (const r of todo) out.push({ kind: 'card', key: r.quest.id, row: r, settled: false, fresh: lingering.has(r.quest.id) });
   }
-  const waiting = rows.filter(r => !active(r) && r.quest.status === 'pending');
+  if (own && separate) {
+    const repeatOf = (r: LifeRow): OwnRow['repeat'] => own.tasks.find(t => t.task.id === r.quest.taskId)?.repeat ?? 'other';
+    out.push({ kind: 'head', key: 'h-own', label: 'Mis metas', icon: 'flag', tone: 'lilac', count: `${own.active} de ${own.maxActive}` });
+    const order = [...mine.filter(active), ...mine.filter(r => !active(r) && r.quest.status === 'pending'), ...mine.filter(r => !active(r) && r.quest.status !== 'pending')];
+    for (const r of order) out.push({ kind: 'card', key: r.quest.id, row: r, settled: !active(r), fresh: lingering.has(r.quest.id) || r.quest.taskId === newGoal, mine: repeatOf(r) });
+    for (const t of own.tasks) if (!t.quest && !mine.some(r => r.quest.taskId === t.task.id)) out.push({ kind: 'rest', key: `rest-${t.task.id}`, row: t });
+    out.push({ kind: 'add', key: 'add-goal', first: !order.length && !own.tasks.length });
+  }
+  const waiting = others.filter(r => !active(r) && r.quest.status === 'pending');
   if (waiting.length) {
     out.push({ kind: 'head', key: 'h-wait', label: 'Esperando a papás', icon: 'clock', tone: 'honey', count: String(waiting.length) });
     for (const r of waiting) out.push({ kind: 'card', key: r.quest.id, row: r, settled: true, fresh: false });
   }
-  const finished = rows.filter(r => !active(r) && r.quest.status !== 'pending');
+  const finished = others.filter(r => !active(r) && r.quest.status !== 'pending');
   if (finished.length) {
     out.push({ kind: 'head', key: 'h-done', label: '¡Ya hechas!', icon: 'check', tone: 'leaf', count: String(finished.length) });
     for (const r of finished) out.push({ kind: 'card', key: r.quest.id, row: r, settled: true, fresh: false });
@@ -294,12 +346,13 @@ function layoutLife(rows: LifeRow[], lingering: ReadonlySet<string>): Entry[] {
   return out;
 }
 
-function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass }: {
+function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass, own, newGoal, onAddGoal, onRemoveGoal }: {
   rows: LifeRow[]; lingering: ReadonlySet<string>; passesLeft: number; claimed: boolean;
   onDone: (q: LifeQuest, el: Element | null) => void; onPass: (q: LifeQuest) => void;
+  own: OwnTasksInfo | null; newGoal: TaskId | null; onAddGoal: () => void; onRemoveGoal: (g: { id: TaskId; title: string; repeat: OwnRow['repeat'] }) => void;
 }) {
   const app = useApp();
-  if (!rows.length) {
+  if (!rows.length && !own?.allowed) {
     return (
       <EmptyState
         icon="parent"
@@ -310,7 +363,7 @@ function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass }: {
       />
     );
   }
-  const entries = layoutLife(rows, lingering);
+  const entries = layoutLife(rows, lingering, own, newGoal);
   let n = 0;
   return (
     <>
@@ -321,30 +374,52 @@ function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass }: {
         </div>
       )}
       <div class="s-quests__grid">
-        {entries.map(e => e.kind === 'head' ? (
-          <h3 key={e.key} data-flip={e.key} class={cx('s-quests__group-title', `tone-${e.tone}`)}>
-            <span class="s-quests__group-ico" aria-hidden="true"><Icon name={e.icon} size={26} /></span>
-            {e.label}
-            <span class="s-quests__group-count">{e.count}</span>
-          </h3>
-        ) : (
-          <LifeCard key={`${e.key}:${e.settled ? 's' : 'a'}`} row={e.row} index={n++} settled={e.settled} fresh={e.fresh} passesLeft={passesLeft} onDone={onDone} onPass={onPass} />
-        ))}
+        {entries.map(e => {
+          if (e.kind === 'head') {
+            return (
+              <h3 key={e.key} data-flip={e.key} class={cx('s-quests__group-title', `tone-${e.tone}`)}>
+                <span class="s-quests__group-ico" aria-hidden="true"><Icon name={e.icon} size={26} /></span>
+                {e.label}
+                <span class="s-quests__group-count">{e.count}</span>
+              </h3>
+            );
+          }
+          if (e.kind === 'add') return own ? <AddGoalTile key={e.key} info={own} first={e.first} onOpen={onAddGoal} /> : null;
+          if (e.kind === 'rest') {
+            const t = e.row.task;
+            return (
+              <div key={e.key} data-flip={e.key} data-task={t.id} class="s-quests__rest">
+                <span class="s-quests__rest-pic" aria-hidden="true"><Icon name={iconOr(t.icon, iconOr(t.category, 'otro'))} size={30} /></span>
+                <span class="s-quests__rest-text"><b>{t.title}</b><span>Descansa por ahora</span></span>
+              </div>
+            );
+          }
+          return (
+            <LifeCard key={`${e.key}:${e.settled ? 's' : 'a'}`} row={e.row} index={n++} settled={e.settled} fresh={e.fresh} passesLeft={passesLeft} onDone={onDone} onPass={onPass}
+              mine={e.mine} onRemove={e.mine ? () => onRemoveGoal({ id: e.row.quest.taskId, title: e.row.quest.title, repeat: e.mine ?? 'other' }) : undefined} />
+          );
+        })}
       </div>
+      {own?.allowed && !rows.length && (
+        <p class="s-quests__hint"><Icon name="parent" size={28} /><span>Tus papás también pueden poner tareas aquí.</span></p>
+      )}
     </>
   );
 }
 
-function LifeCard({ row, index, settled, fresh, passesLeft, onDone, onPass }: {
+function LifeCard({ row, index, settled, fresh, passesLeft, onDone, onPass, mine, onRemove }: {
   row: LifeRow; index: number; settled: boolean; fresh: boolean; passesLeft: number;
   onDone: (q: LifeQuest, el: Element | null) => void; onPass: (q: LifeQuest) => void;
+  /** Set for the player's own goals (Mis metas): how it repeats. */
+  mine?: 'today' | 'daily' | 'other'; onRemove?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const q = row.quest;
   const status = kitStatus(q.status);
-  const sub = row.carried ? 'De otro día' : q.subtitle ?? (q.needsApproval && status === 'open' ? 'Tus papás lo revisan' : undefined);
+  const sub = mine ? `Mi meta · ${row.carried ? 'De otro día' : repeatText(mine)}`
+    : row.carried ? 'De otro día' : q.subtitle ?? (q.needsApproval && status === 'open' ? 'Tus papás lo revisan' : undefined);
   return (
-    <div ref={ref} data-flip={q.id} data-qid={q.id} class={cx('s-quests__card', `is-${status}`, settled && 'is-settled')} style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
+    <div ref={ref} data-flip={q.id} data-qid={q.id} data-task={q.taskId} class={cx('s-quests__card', `is-${status}`, settled && 'is-settled', mine && 'is-own')} style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
       <QuestCard
         icon={iconOr(q.icon, iconOr(q.category, 'otro'))}
         tone={CATEGORY_TONE[q.category] ?? 'sky'}
@@ -353,7 +428,9 @@ function LifeCard({ row, index, settled, fresh, passesLeft, onDone, onPass }: {
         rewards={rewardChips(q.reward)}
         status={status}
         onPrimary={() => onDone(q, ref.current)}
-        onSecondary={passesLeft > 0 ? () => onPass(q) : undefined}
+        {...(mine
+          ? { secondaryLabel: 'Quitar', onSecondary: onRemove }
+          : { onSecondary: passesLeft > 0 ? () => onPass(q) : undefined })}
         class={cx(settled && status !== 'pending' && 's-quests__settled', fresh && 's-quests__pop')}
       />
     </div>

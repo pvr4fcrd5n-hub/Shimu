@@ -1,0 +1,139 @@
+/** The shipped content: every pack validates cleanly, the index matches, and the packs work over a holiday. */
+import { describe, expect, it } from 'vitest';
+import type { ChoiceLike, ContentPack, Profile, Question } from '../../src/core/types';
+import { correctAnswer, createLearning, QUESTION_TYPES, validateIndex, validatePack } from '../../src/core/learning';
+import { createRng, seedFrom } from '../../src/core/util/rng';
+import { addDays } from '../../src/core/util/time';
+import { makeProfile, shippedIndex, shippedPacks } from './fixtures';
+
+const packs = shippedPacks();
+const byId = (id: string) => packs.find(p => p.id === id)!;
+const questions = (p: ContentPack): Question[] => p.units.flatMap(u => u.skills.flatMap(s => s.items ?? []));
+
+describe('shipped packs', () => {
+  it('the index validates and lists the five starter packs', () => {
+    const v = validateIndex(shippedIndex());
+    expect(v.ok && v.warnings).toEqual([]);
+    expect(packs.map(p => p.id)).toEqual(['mate-tablas', 'ingles-inicio', 'mate-grande', 'lectura-grande', 'ingles-grande']);
+  });
+
+  it.each(packs.map(p => [p.id, p] as const))('%s validates with zero errors and zero warnings', (_id, pack) => {
+    const v = validatePack(pack);
+    if (!v.ok) throw new Error(v.errors.join('\n'));
+    expect(v.warnings).toEqual([]);
+  });
+
+  it('index entries match their packs', () => {
+    for (const e of shippedIndex().packs as Record<string, unknown>[]) {
+      const p = byId(e.id as string);
+      expect(e.version).toBe(p.version);
+      expect(e.title).toBe(p.title);
+      expect(e.subject).toBe(p.subject);
+      expect(e.audience ?? 'all').toBe(p.audience ?? 'all');
+      expect(e.default ?? false).toBe(p.default ?? false);
+    }
+  });
+
+  it('audiences and defaults', () => {
+    expect(packs.map(p => [p.id, p.audience, p.default])).toEqual([
+      ['mate-tablas', 'peque', true], ['ingles-inicio', 'peque', true], ['mate-grande', 'grande', true],
+      ['lectura-grande', 'grande', true], ['ingles-grande', 'grande', true],
+    ]);
+  });
+
+  it('mate-tablas: one unit per table in the order 2, 5, 10, 3, 4, 6, 9, 8, 7, then a mixed unit; every table has tricks', () => {
+    const p = byId('mate-tablas');
+    expect(p.units.map(u => u.id)).toEqual(['tabla-2', 'tabla-5', 'tabla-10', 'tabla-3', 'tabla-4', 'tabla-6', 'tabla-9', 'tabla-8', 'tabla-7', 'revueltas']);
+    for (const u of p.units.slice(0, 9)) expect(u.skills[0].teach?.length).toBeGreaterThan(0);
+  });
+
+  it('ingles-inicio uses every question type, and its English words can be heard', () => {
+    const qs = questions(byId('ingles-inicio'));
+    expect(new Set(qs.map(q => q.type))).toEqual(new Set(QUESTION_TYPES));
+    expect(qs.some(q => q.type === 'fill' && q.bank)).toBe(true);
+    const choices: ChoiceLike[] = qs.flatMap(q =>
+      q.type === 'mcq' ? q.options : q.type === 'match' ? q.pairs.flatMap(x => [x.left, x.right])
+        : q.type === 'memory' ? q.pairs.flatMap(x => [x.a, x.b]) : q.type === 'sort' ? q.groups.flatMap(g => g.items) : []);
+    for (const c of choices) {
+      if (typeof c === 'string') throw new Error(`plain string option without say: ${c}`);
+      if (c.text) expect(c.say, c.text).toBeDefined();
+    }
+    for (const q of qs.filter(x => x.type === 'spell')) expect(q.say?.lang).toBe('en');
+  });
+
+  it('every authored question is answerable with its own right answer', () => {
+    const L = createLearning(packs);
+    for (const p of packs) for (const q of questions(p)) expect(L.checkAnswer(q, correctAnswer(q)).ok, `${p.id}/${q.id}`).toBe(true);
+  });
+
+  it('lectura-grande: three passages of 120-200 words with 4-5 questions each; accent items are tagged', () => {
+    const p = byId('lectura-grande');
+    expect(p.passages!.length).toBe(3);
+    for (const ps of p.passages!) {
+      const words = ps.text.split(/\s+/).filter(Boolean).length;
+      expect(words, ps.id).toBeGreaterThanOrEqual(120);
+      expect(words, ps.id).toBeLessThanOrEqual(200);
+      const n = questions(p).filter(q => q.passage === ps.id).length;
+      expect(n).toBeGreaterThanOrEqual(4);
+      expect(n).toBeLessThanOrEqual(5);
+    }
+    expect(questions(p).filter(q => q.tags?.includes('acentos')).length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+/** Play `days` days with everything answered right (or with a miss pattern); returns the profile. */
+function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d: number) => false): { p: Profile; L: ReturnType<typeof createLearning> } {
+  const L = createLearning(packs);
+  const p = makeProfile({ stage });
+  L.offerPacks(p);
+  let now = 1_800_000_000_000;
+  for (let d = 0; d < days; d++) {
+    const day = addDays('2026-12-14', d);
+    const targets = L.planStudyTargets(p, day, createRng(seedFrom('study', day, p.id)), 3);
+    expect(targets.length).toBeGreaterThan(0);
+    for (const t of targets) {
+      const plan = L.buildSession(p, t, day, createRng(seedFrom('session', day, t.packId, t.skills.join())));
+      expect(plan.items.length).toBeGreaterThan(0);
+      const run = L.startRun(plan, { now });
+      const start = now;
+      for (let g = 0; g < 500 && !run.isDone(); g++) {
+        const s = run.current();
+        if (s.kind === 'teach') {
+          run.next((now += 2000));
+          if (s.lastOfSkill && s.skill) L.markTaught(p.learning, s.skill);
+          continue;
+        }
+        if (s.kind !== 'question') break;
+        const wrong = s.comeback === 0 && miss(s.item.key, d);
+        const o = run.answer(wrong ? '__nope__' : correctAnswer(s.item.question), (now += 4000));
+        if (o.record) L.recordAnswer(p.learning, o.record.key, o.record.ok, o.record.firstTry, day, now);
+        run.next((now += 500));
+      }
+      expect(run.isDone()).toBe(true);
+      L.storeResult(p.learning, L.summarize(plan, run.answers(), start, now));
+    }
+    now += 86_400_000;
+  }
+  return { p, L };
+}
+
+describe('a three-week holiday with the shipped packs', () => {
+  it('peque: keeps opening new tables and English units (no stalls), and reviews come back', () => {
+    const { p, L } = holiday('peque', 21, (k, d) => (k.length + d) % 5 === 0);
+    const started = (packId: string) => L.lib.packs().find(x => x.id === packId)!.units
+      .filter(u => u.skills.some(s => L.lib.itemKeys(`${packId}/${u.id}/${s.id}`).some(k => p.learning.items[k]))).length;
+    expect(started('mate-tablas')).toBeGreaterThanOrEqual(4);
+    expect(started('ingles-inicio')).toBeGreaterThanOrEqual(3);
+    expect(Object.keys(p.learning.taught).length).toBeGreaterThanOrEqual(6);
+    expect(Object.values(p.learning.items).some(m => m.seen >= 3)).toBe(true);
+    expect(p.learning.sessions.length).toBe(Math.min(60, 21 * 3));
+  });
+
+  it('grande: all three packs progress', () => {
+    const { p } = holiday('grande', 14);
+    for (const id of ['mate-grande', 'lectura-grande', 'ingles-grande']) {
+      expect(Object.keys(p.learning.items).some(k => k.startsWith(`${id}/`)), id).toBe(true);
+    }
+    expect(Object.keys(p.study.packs).sort()).toEqual(['ingles-grande', 'lectura-grande', 'mate-grande']);
+  });
+});

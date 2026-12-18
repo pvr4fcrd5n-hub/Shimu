@@ -3,12 +3,17 @@ import * as selectors from '../core/selectors';
 import type { ManualClock } from '../core/game';
 import type { AvatarSpec, IslandId, ItemDef, ProfileStage, Reward } from '../core/types';
 import { CONFIG } from '../core/config';
+import type { CloudClientStatus, CloudJoinResult, CloudResult, CloudSyncReport } from '../core/cloud';
+import type { CloudClientImpl } from './cloud';
 import type { App } from '../ui/app/context';
 import type { MomentEvent, ScreenId, ScreenProps, UiState } from '../ui/app/uiState';
 
 const LOOKS: AvatarSpec[] = [
   { species: 'gatito', fur: '#FFD9A8', belly: '#FFF6E4', accent: '#FF9CC0', eyes: 'dot' },
   { species: 'conejito', fur: '#F4F0FF', belly: '#FFFFFF', accent: '#8FD3F4', eyes: 'dot' },
+  // a third and a fourth look, so every test casita gets its own roof colour
+  { species: 'perrito', fur: '#E8C9A0', belly: '#FFF4E0', accent: '#FFD76A', eyes: 'dot' },
+  { species: 'osito', fur: '#C9A38A', belly: '#F6E6D6', accent: '#B7E39A', eyes: 'dot' },
 ];
 
 export interface DebugApi {
@@ -48,9 +53,23 @@ export interface DebugApi {
     /** Unlock every island that exists (gives stars) and fly to one. */
     fly(island: string): void;
   };
+  /** The family cloud client (null when the app runs without one). Never prints the family code. */
+  cloud: {
+    client: CloudClientImpl | null;
+    status(): CloudClientStatus | null;
+    syncNow(): Promise<CloudResult<CloudSyncReport>>;
+    available(): Promise<CloudResult<boolean>>;
+    create(): Promise<CloudResult<{ code: string; codeText: string; synced: boolean }>>;
+    join(code: string): Promise<CloudResult<CloudJoinResult & { synced: boolean }>>;
+    unlink(opts?: { discardParked?: boolean }): Promise<CloudResult>;
+    bringHere(playerId: string): Promise<CloudResult>;
+    useParked(playerId: string): Promise<CloudResult>;
+  };
 }
 
-export function installDebug(app: App, clock: ManualClock | null): DebugApi {
+const NO_CLOUD = async (): Promise<{ ok: false; error: 'unavailable' }> => ({ ok: false, error: 'unavailable' });
+
+export function installDebug(app: App, clock: ManualClock | null, cloud: CloudClientImpl | null = null): DebugApi {
   const { game, actions, world, ui } = app;
   const api: DebugApi = {
     ready: false,
@@ -121,6 +140,17 @@ export function installDebug(app: App, clock: ManualClock | null): DebugApi {
       teleport(x, z) { world.teleport({ x, z }); },
       finishQuest(id) { actions.completeQuest(id); },
       fly(island) { actions.devGrant({ stars: 200 }); actions.travel(island as IslandId); },
+    },
+    cloud: {
+      client: cloud,
+      status: () => cloud?.status.get() ?? null,
+      syncNow: () => (cloud ? cloud.syncNow() : NO_CLOUD()),
+      available: () => (cloud ? cloud.available() : NO_CLOUD()),
+      create: () => (cloud ? cloud.create() : NO_CLOUD()),
+      join: code => (cloud ? cloud.join(code) : NO_CLOUD()),
+      unlink: opts => (cloud ? cloud.unlink(opts) : NO_CLOUD()),
+      bringHere: id => (cloud ? cloud.bringHere(id) : NO_CLOUD()),
+      useParked: id => (cloud ? cloud.useParked(id) : NO_CLOUD()),
     },
   };
   (window as unknown as { __shimu: DebugApi }).__shimu = api;

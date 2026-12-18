@@ -1,0 +1,454 @@
+{
+  "id": "mate-grande",
+  "version": 1,
+  "title": "Mate para grandes",
+  "subject": "mate",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "4.º a 6.º de primaria",
+  "description": "Tablas hasta el 12, fracciones, números grandes y problemas cortos.",
+  "icon": "subject_mate",
+  "color": "#E98A4F",
+  "audience": "grande",
+  "default": true,
+  "units": [
+    {
+      "id": "tablas",
+      "title": "Tablas del 6 al 12",
+      "skills": [
+        {
+          "id": "seis-a-ocho",
+          "title": "Tablas del 6, 7 y 8",
+          "goal": "Multiplicar por 6, 7 y 8 hasta el 12.",
+          "teach": [
+            {
+              "title": "Hasta el 12",
+              "text": "Ahora llegamos hasta × 12. Un truco: 6 × 12 = 6 × 10 + 6 × 2 = 60 + 12 = 72.",
+              "example": "7 × 12 = 70 + 14 = 84"
+            },
+            {
+              "title": "Usa lo que ya sabes",
+              "text": "Si olvidas 8 × 7, piensa en 7 × 8 = 56. El orden no cambia el resultado.",
+              "example": "8 × 7 = 7 × 8 = 56"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "g678",
+              "tables": [
+                6,
+                7,
+                8
+              ],
+              "max": 12
+            }
+          ]
+        },
+        {
+          "id": "nueve-a-doce",
+          "title": "Tablas del 9, 10, 11 y 12",
+          "goal": "Multiplicar por 9, 10, 11 y 12 hasta el 12.",
+          "teach": [
+            {
+              "title": "La del 11",
+              "text": "Del 11 × 1 al 11 × 9 se repite la cifra: 11 × 4 = 44. Para 11 × 12: 110 + 22 = 132.",
+              "example": "11 × 7 = 77"
+            },
+            {
+              "title": "La del 12",
+              "text": "12 × un número = 10 × el número + 2 × el número.",
+              "example": "12 × 6 = 60 + 12 = 72"
+            },
+            {
+              "title": "La del 9",
+              "text": "9 × un número = 10 × el número, menos el número.",
+              "example": "9 × 12 = 120 − 12 = 108"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "g9to12",
+              "tables": [
+                9,
+                10,
+                11,
+                12
+              ],
+              "max": 12
+            }
+          ]
+        },
+        {
+          "id": "revueltas",
+          "title": "Tablas revueltas del 6 al 12",
+          "goal": "Recordar las tablas mezcladas, rápido y sin contar.",
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "gmix",
+              "tables": [
+                6,
+                7,
+                8,
+                9,
+                11,
+                12
+              ],
+              "max": 12,
+              "forms": [
+                "product",
+                "missing"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fracciones",
+      "title": "Fracciones",
+      "skills": [
+        {
+          "id": "fracciones-dibujos",
+          "title": "Fracciones en dibujos",
+          "goal": "Leer y representar fracciones con dibujos.",
+          "teach": [
+            {
+              "title": "¿Qué es una fracción?",
+              "text": "El número de abajo dice en cuántas partes iguales se divide. El de arriba, cuántas partes tomamos.",
+              "visual": {
+                "kind": "fraction",
+                "shape": "circle",
+                "parts": 4,
+                "filled": 3
+              },
+              "example": "3/4: 3 de 4 partes iguales"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "fraction",
+              "id": "gfr",
+              "denominators": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                8,
+                10
+              ],
+              "shapes": [
+                "circle",
+                "bar",
+                "square"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fracciones-uso",
+          "title": "Fracciones de todos los días",
+          "goal": "Comparar fracciones y calcular la mitad o un cuarto de una cantidad.",
+          "teach": [
+            {
+              "title": "La mitad y el cuarto",
+              "text": "La mitad de algo es dividirlo entre 2. Un cuarto es dividirlo entre 4.",
+              "example": "1/2 de 10 = 5 · 1/4 de 12 = 3"
+            }
+          ],
+          "items": [
+            {
+              "id": "fr-bigger",
+              "type": "mcq",
+              "prompt": "¿Qué fracción es mayor?",
+              "options": [
+                "1/2",
+                "1/4"
+              ],
+              "answer": 0,
+              "shuffle": true,
+              "explain": "Si partes algo en 2, cada parte es más grande que si lo partes en 4."
+            },
+            {
+              "id": "fr-equal-half",
+              "type": "mcq",
+              "prompt": "¿Qué fracción es igual a 1/2?",
+              "options": [
+                "2/4",
+                "1/3",
+                "2/3",
+                "3/4"
+              ],
+              "answer": 0,
+              "explain": "2/4 = 1/2: dos de cuatro partes es la mitad."
+            },
+            {
+              "id": "fr-half-12",
+              "type": "number",
+              "prompt": "¿Cuánto es la mitad de 12?",
+              "answer": 6
+            },
+            {
+              "id": "fr-quarter-20",
+              "type": "number",
+              "prompt": "¿Cuánto es un cuarto (1/4) de 20?",
+              "answer": 5,
+              "hint": "Reparte 20 en 4 partes iguales.",
+              "explain": "20 ÷ 4 = 5."
+            },
+            {
+              "id": "fr-whole",
+              "type": "tf",
+              "prompt": "3/3 es un entero.",
+              "answer": true,
+              "explain": "Tres de tres partes: todo está completo."
+            },
+            {
+              "id": "fr-fill",
+              "type": "fill",
+              "prompt": "Escribe el número que falta.",
+              "text": "1/2 = ___/8",
+              "answers": [
+                [
+                  "4"
+                ]
+              ],
+              "explain": "La mitad de 8 es 4, así que 1/2 = 4/8."
+            },
+            {
+              "id": "fr-sort",
+              "type": "sort",
+              "prompt": "¿Es menos o más de la mitad?",
+              "groups": [
+                {
+                  "label": "Menos de la mitad",
+                  "items": [
+                    "1/3",
+                    "2/5",
+                    "1/4"
+                  ]
+                },
+                {
+                  "label": "Más de la mitad",
+                  "items": [
+                    "3/4",
+                    "2/3",
+                    "5/6"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "fr-match",
+              "type": "match",
+              "prompt": "Une cada fracción con su dibujo.",
+              "pairs": [
+                {
+                  "left": "1/4",
+                  "right": {
+                    "visual": {
+                      "kind": "fraction",
+                      "shape": "square",
+                      "parts": 4,
+                      "filled": 1
+                    }
+                  }
+                },
+                {
+                  "left": "2/3",
+                  "right": {
+                    "visual": {
+                      "kind": "fraction",
+                      "shape": "bar",
+                      "parts": 3,
+                      "filled": 2
+                    }
+                  }
+                },
+                {
+                  "left": "5/8",
+                  "right": {
+                    "visual": {
+                      "kind": "fraction",
+                      "shape": "circle",
+                      "parts": 8,
+                      "filled": 5
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "fr-pizza",
+              "type": "number",
+              "prompt": "Una pizza tiene 8 rebanadas. Ana se come 3/8. ¿Cuántas rebanadas quedan?",
+              "answer": 5,
+              "unit": "rebanadas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comparar",
+      "title": "Números grandes",
+      "skills": [
+        {
+          "id": "comparar-numeros",
+          "title": "Comparar y ordenar números",
+          "goal": "Comparar, ordenar y redondear números hasta 100,000.",
+          "teach": [
+            {
+              "title": "Compara de izquierda a derecha",
+              "text": "Si dos números tienen las mismas cifras, mira la primera cifra de la izquierda. Si es igual, pasa a la siguiente.",
+              "example": "4,732 > 4,723 porque 3 decenas es más que 2."
+            },
+            {
+              "title": "Los signos",
+              "text": "La boca del signo se abre hacia el número mayor: 8 > 3 y 3 < 8.",
+              "example": "56 < 65"
+            }
+          ],
+          "items": [
+            {
+              "id": "cmp-order",
+              "type": "order",
+              "prompt": "Ordena de menor a mayor.",
+              "tokens": [
+                "1,099",
+                "1,909",
+                "9,019",
+                "9,101"
+              ],
+              "explain": "Primero compara los millares, luego las centenas."
+            },
+            {
+              "id": "cmp-biggest",
+              "type": "mcq",
+              "prompt": "¿Cuál es el número más grande?",
+              "options": [
+                "45,320",
+                "45,302",
+                "54,023",
+                "45,230"
+              ],
+              "answer": 2
+            },
+            {
+              "id": "cmp-tf",
+              "type": "tf",
+              "prompt": "7,080 es mayor que 7,800.",
+              "answer": false,
+              "explain": "7,800 tiene 8 centenas y 7,080 no tiene ninguna."
+            },
+            {
+              "id": "cmp-next",
+              "type": "number",
+              "prompt": "¿Qué número va justo después de 9,999?",
+              "answer": 10000
+            },
+            {
+              "id": "cmp-round",
+              "type": "mcq",
+              "prompt": "Redondea 3,468 a la centena más cercana.",
+              "options": [
+                "3,500",
+                "3,400",
+                "3,000",
+                "4,000"
+              ],
+              "answer": 0,
+              "explain": "3,468 está más cerca de 3,500 que de 3,400."
+            }
+          ],
+          "generators": [
+            {
+              "kind": "compare",
+              "id": "gcmp",
+              "max": 100000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "problemas",
+      "title": "Problemas",
+      "skills": [
+        {
+          "id": "problemas-cortos",
+          "title": "Problemas cortos",
+          "goal": "Elegir la operación correcta y resolver problemas de un paso.",
+          "teach": [
+            {
+              "title": "Tres pasos",
+              "text": "1. Lee el problema dos veces. 2. Busca qué te preguntan. 3. Decide: ¿sumar, restar, multiplicar o repartir?"
+            }
+          ],
+          "items": [
+            {
+              "id": "pr-boats",
+              "type": "number",
+              "prompt": "En el muelle hay 4 lanchas. En cada lancha caben 6 personas. ¿Cuántas personas caben en total?",
+              "answer": 24,
+              "unit": "personas"
+            },
+            {
+              "id": "pr-boards",
+              "type": "number",
+              "prompt": "Castor tiene 120 tablas y usa 45 para una casita. ¿Cuántas tablas le quedan?",
+              "answer": 75,
+              "unit": "tablas"
+            },
+            {
+              "id": "pr-balloon",
+              "type": "number",
+              "prompt": "Un viaje en globo cuesta 35 perlas. ¿Cuánto cuestan 3 viajes?",
+              "answer": 105,
+              "unit": "perlas"
+            },
+            {
+              "id": "pr-shells",
+              "type": "number",
+              "prompt": "Hay 48 conchas para repartir en partes iguales entre 6 amigos. ¿Cuántas le tocan a cada uno?",
+              "answer": 8,
+              "unit": "conchas",
+              "hint": "¿Qué número por 6 da 48?"
+            },
+            {
+              "id": "pr-walk",
+              "type": "mcq",
+              "prompt": "Mía camina 250 metros hasta el faro y luego regresa por el mismo camino. ¿Cuánto camina en total?",
+              "options": [
+                "500 metros",
+                "250 metros",
+                "5,000 metros",
+                "400 metros"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "pr-pages",
+              "type": "number",
+              "prompt": "Leo lee 15 páginas cada día. ¿Cuántas páginas lee en una semana?",
+              "answer": 105,
+              "unit": "páginas",
+              "hint": "Una semana tiene 7 días.",
+              "explain": "15 × 7 = 105."
+            },
+            {
+              "id": "pr-change",
+              "type": "number",
+              "prompt": "Dani paga una nieve de 28 pesos con un billete de 50. ¿Cuánto le dan de cambio?",
+              "answer": 22,
+              "unit": "pesos"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

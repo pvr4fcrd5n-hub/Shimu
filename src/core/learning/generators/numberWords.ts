@@ -21,8 +21,10 @@ function parse(factId: string): number {
 
 function mistakesOf(n: number, min: number, max: number): number[] {
   const teenTy = n >= 13 && n <= 19 ? (n - 10) * 10 : n >= 30 && n <= 90 && n % 10 === 0 ? n / 10 + 10 : -1;
-  return [n + 1, n - 1, teenTy, swapDigits(n) ?? -1, n + 10, n - 10, n + 2, n - 2]
-    .filter(v => v >= Math.max(0, min - 10) && v <= Math.min(1000, max + 10) && v !== n && v >= 0);
+  // the teen/ty swap is the classic confusion, so it is offered even outside min..max
+  const near = [n + 1, n - 1, swapDigits(n) ?? -1, n + 10, n - 10, n + 2, n - 2]
+    .filter(v => v >= Math.max(0, min - 10) && v <= Math.min(1000, max + 10));
+  return [teenTy, ...near].filter(v => v >= 0 && v <= 1000 && v !== n);
 }
 
 export const numberWords: Generator<NumberWordsSpec> = {

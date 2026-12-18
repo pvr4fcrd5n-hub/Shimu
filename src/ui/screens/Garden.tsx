@@ -87,7 +87,7 @@ function GardenScreen({ props, close }: ScreenComponentProps<'garden'>) {
   }
 
   return (
-    <Panel title={title} icon="seed" iconTone="leaf" onClose={close} class={cx('s-gdn', `is-${state}`)} footer={footer}>
+    <Panel title={title} icon="seed" iconTone="leaf" onClose={close} class={cx('s-gdn', `is-${state}`, harvest && state === 'empty' && 'has-harvest')} footer={footer}>
       <div class="s-gdn__stage" ref={art}>
         <GardenArt
           stage={plant?.stage ?? 0}

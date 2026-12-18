@@ -1,0 +1,937 @@
+{
+  "id": "ingles-grande",
+  "version": 1,
+  "title": "English for big kids",
+  "subject": "ingles",
+  "promptLang": "es",
+  "targetLang": "en",
+  "grade": "4.º a 6.º de primaria",
+  "description": "La hora de 5 en 5 minutos, números hasta el 100 y la rutina diaria, con una lectura corta.",
+  "icon": "subject_ingles",
+  "color": "#5A9BD8",
+  "audience": "grande",
+  "default": true,
+  "passages": [
+    {
+      "id": "tomas",
+      "title": "Tomás's day",
+      "text": "Tomás lives on a small island. He wakes up at half past six every day. First, he takes a shower and gets dressed. Then he has breakfast with his family: fruit, bread and a glass of milk. At a quarter past seven, he walks to school with his friend Ana. School starts at eight o'clock and finishes at one.\n\nIn the afternoon, Tomás does his homework at the kitchen table. After that, he plays football on the beach or helps his dad at the fish market. On Saturdays, he goes swimming.\n\nThe family has dinner at half past seven. Tomás always brushes his teeth before bed. He reads a comic for twenty minutes and goes to sleep at nine o'clock. He says it is a busy day, but a happy one.",
+      "lang": "en",
+      "visual": {
+        "kind": "emoji",
+        "value": "🏝️"
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "the-time",
+      "title": "The time",
+      "skills": [
+        {
+          "id": "past-and-to",
+          "title": "Quarter past, half past, quarter to",
+          "goal": "Decir la hora en inglés en cuartos de hora.",
+          "teach": [
+            {
+              "title": "Past y to",
+              "text": "Del minuto 1 al 30 decimos los minutos «past» la hora. Del 31 al 59 decimos los minutos que faltan, «to» la hora siguiente.",
+              "visual": {
+                "kind": "clock",
+                "h": 3,
+                "m": 20
+              },
+              "say": {
+                "text": "twenty past three. twenty to four.",
+                "lang": "en"
+              },
+              "example": "3:20 twenty past three · 3:40 twenty to four"
+            },
+            {
+              "title": "Quarter y half",
+              "text": "15 minutos es «a quarter» y 30 minutos es «half».",
+              "visual": {
+                "kind": "clock",
+                "h": 3,
+                "m": 15
+              },
+              "say": {
+                "text": "quarter past three. half past three. quarter to four.",
+                "lang": "en"
+              },
+              "example": "3:15 quarter past three · 3:45 quarter to four"
+            }
+          ],
+          "items": [
+            {
+              "id": "tm-quarter-to",
+              "type": "mcq",
+              "prompt": "What time is it?",
+              "lang": "en",
+              "visual": {
+                "kind": "clock",
+                "h": 4,
+                "m": 45
+              },
+              "options": [
+                {
+                  "text": "quarter to five",
+                  "say": {
+                    "text": "quarter to five",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "quarter to four",
+                  "say": {
+                    "text": "quarter to four",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "quarter past four",
+                  "say": {
+                    "text": "quarter past four",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "quarter past five",
+                  "say": {
+                    "text": "quarter past five",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0,
+              "explain": "4:45 → faltan 15 minutos para las 5: quarter to five."
+            },
+            {
+              "id": "tm-fill",
+              "type": "fill",
+              "prompt": "Completa con «past» o «to».",
+              "visual": {
+                "kind": "clock",
+                "h": 2,
+                "m": 20
+              },
+              "text": "It's twenty ___ two.",
+              "answers": [
+                [
+                  "past"
+                ]
+              ],
+              "bank": [
+                "past",
+                "to"
+              ],
+              "explain": "Del minuto 1 al 30 usamos «past»."
+            },
+            {
+              "id": "tm-tf",
+              "type": "tf",
+              "prompt": "«Ten to nine» son las 9:10.",
+              "say": {
+                "text": "ten to nine",
+                "lang": "en"
+              },
+              "answer": false,
+              "explain": "Ten to nine son las 8:50: faltan diez minutos para las nueve."
+            },
+            {
+              "id": "tm-number",
+              "type": "number",
+              "prompt": "«Twenty-five past three»: ¿cuántos minutos pasaron de las tres?",
+              "say": {
+                "text": "twenty-five past three",
+                "lang": "en"
+              },
+              "answer": 25,
+              "unit": "minutos"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "clock",
+              "id": "clk15",
+              "lang": "en",
+              "step": 15
+            }
+          ]
+        },
+        {
+          "id": "five-minutes",
+          "title": "De cinco en cinco minutos",
+          "goal": "Decir cualquier hora en inglés de 5 en 5 minutos.",
+          "teach": [
+            {
+              "title": "De cinco en cinco",
+              "text": "Cada número del reloj son 5 minutos. Cuenta de 5 en 5 desde el 12.",
+              "visual": {
+                "kind": "clock",
+                "h": 10,
+                "m": 25
+              },
+              "say": {
+                "text": "five, ten, quarter, twenty, twenty-five, half",
+                "lang": "en"
+              },
+              "example": "10:25 twenty-five past ten"
+            },
+            {
+              "title": "Ojo con el «to»",
+              "text": "Con «to» se dice la hora que sigue: 7:50 es «ten to eight», no «ten to seven».",
+              "visual": {
+                "kind": "clock",
+                "h": 7,
+                "m": 50
+              },
+              "say": {
+                "text": "ten to eight",
+                "lang": "en"
+              },
+              "example": "7:50 ten to eight"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "clock",
+              "id": "clk5",
+              "lang": "en",
+              "step": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "numbers",
+      "title": "Numbers to 100",
+      "skills": [
+        {
+          "id": "teen-or-ty",
+          "title": "-teen o -ty",
+          "goal": "Distinguir al oído 14 y 40, 16 y 60…",
+          "teach": [
+            {
+              "title": "-teen o -ty",
+              "text": "Los números del 13 al 19 terminan en -teen y suenan fuerte al final: fourTEEN. Las decenas terminan en -ty y suenan fuerte al principio: FORty.",
+              "say": {
+                "text": "fourteen, forty. sixteen, sixty.",
+                "lang": "en"
+              },
+              "example": "14 fourteen · 40 forty"
+            }
+          ],
+          "items": [
+            {
+              "id": "tt-14",
+              "type": "mcq",
+              "prompt": "Escucha. ¿Qué número es?",
+              "say": {
+                "text": "fourteen",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                "14",
+                "40"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "tt-60",
+              "type": "mcq",
+              "prompt": "Escucha. ¿Qué número es?",
+              "say": {
+                "text": "sixty",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                "16",
+                "60"
+              ],
+              "answer": 1
+            },
+            {
+              "id": "tt-18",
+              "type": "mcq",
+              "prompt": "Escucha. ¿Qué número es?",
+              "say": {
+                "text": "eighteen",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                "18",
+                "80"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "tt-30",
+              "type": "mcq",
+              "prompt": "Escucha. ¿Qué número es?",
+              "say": {
+                "text": "thirty",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                "13",
+                "30"
+              ],
+              "answer": 1
+            },
+            {
+              "id": "tt-match",
+              "type": "match",
+              "prompt": "Match the numbers.",
+              "lang": "en",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "fifteen",
+                    "say": {
+                      "text": "fifteen",
+                      "lang": "en"
+                    }
+                  },
+                  "right": "15"
+                },
+                {
+                  "left": {
+                    "text": "fifty",
+                    "say": {
+                      "text": "fifty",
+                      "lang": "en"
+                    }
+                  },
+                  "right": "50"
+                },
+                {
+                  "left": {
+                    "text": "seventeen",
+                    "say": {
+                      "text": "seventeen",
+                      "lang": "en"
+                    }
+                  },
+                  "right": "17"
+                },
+                {
+                  "left": {
+                    "text": "seventy",
+                    "say": {
+                      "text": "seventy",
+                      "lang": "en"
+                    }
+                  },
+                  "right": "70"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "to-100",
+          "title": "Del 21 al 100",
+          "goal": "Leer y escribir en inglés los números hasta el 100.",
+          "teach": [
+            {
+              "title": "Decenas con guion",
+              "text": "Del 21 al 99 se escriben las decenas, un guion y las unidades.",
+              "lang": "es",
+              "say": {
+                "text": "twenty-one, fifty-six, ninety-nine",
+                "lang": "en"
+              },
+              "example": "twenty-one · fifty-six · ninety-nine"
+            },
+            {
+              "title": "Forty, sin u",
+              "text": "Four lleva u, pero forty no. Fourteen sí la lleva.",
+              "say": {
+                "text": "four, fourteen, forty",
+                "lang": "en"
+              },
+              "example": "4 four · 14 fourteen · 40 forty"
+            },
+            {
+              "title": "One hundred",
+              "text": "El 100 es one hundred. En algunos libros verás «one hundred and one» para el 101: las dos formas se aceptan.",
+              "say": {
+                "text": "one hundred. one hundred one.",
+                "lang": "en"
+              },
+              "example": "100 one hundred"
+            }
+          ],
+          "items": [
+            {
+              "id": "nm-forty",
+              "type": "mcq",
+              "prompt": "Which one is spelled correctly?",
+              "lang": "en",
+              "visual": {
+                "kind": "text",
+                "value": "40"
+              },
+              "options": [
+                {
+                  "text": "forty",
+                  "say": {
+                    "text": "forty",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "fourty",
+                  "say": {
+                    "text": "fourty",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "fortee",
+                  "say": {
+                    "text": "fortee",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0,
+              "explain": "Forty se escribe sin u, aunque four sí la lleva."
+            },
+            {
+              "id": "nm-spell-forty",
+              "type": "spell",
+              "prompt": "Spell 40.",
+              "lang": "en",
+              "visual": {
+                "kind": "text",
+                "value": "40"
+              },
+              "say": {
+                "text": "forty",
+                "lang": "en"
+              },
+              "word": "forty"
+            },
+            {
+              "id": "nm-ninety-nine",
+              "type": "fill",
+              "prompt": "Complete the number.",
+              "lang": "en",
+              "visual": {
+                "kind": "text",
+                "value": "99"
+              },
+              "text": "ninety-___",
+              "answers": [
+                [
+                  "nine"
+                ]
+              ]
+            },
+            {
+              "id": "nm-order",
+              "type": "order",
+              "prompt": "Order from smallest to biggest.",
+              "lang": "en",
+              "tokens": [
+                "thirteen",
+                "thirty",
+                "thirty-one",
+                "forty"
+              ]
+            },
+            {
+              "id": "nm-hundred",
+              "type": "number",
+              "prompt": "Write the number: one hundred",
+              "lang": "en",
+              "say": {
+                "text": "one hundred",
+                "lang": "en"
+              },
+              "answer": 100
+            }
+          ],
+          "generators": [
+            {
+              "kind": "number_words",
+              "id": "nw100",
+              "lang": "en",
+              "min": 21,
+              "max": 100
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "routines",
+      "title": "Daily routines",
+      "skills": [
+        {
+          "id": "my-day",
+          "title": "My day",
+          "goal": "Vocabulario de la rutina diaria.",
+          "teach": [
+            {
+              "title": "My day",
+              "text": "wake up · get up · take a shower · get dressed · have breakfast · go to school",
+              "lang": "en",
+              "say": {
+                "text": "wake up, get up, take a shower, get dressed, have breakfast, go to school",
+                "lang": "en"
+              }
+            },
+            {
+              "text": "do homework · have dinner · brush my teeth · go to bed",
+              "lang": "en",
+              "say": {
+                "text": "do homework, have dinner, brush my teeth, go to bed",
+                "lang": "en"
+              }
+            },
+            {
+              "title": "Con «he» o «she», agrega -s",
+              "text": "I wake up → He wakes up. I have breakfast → She has breakfast.",
+              "say": {
+                "text": "He wakes up. She has breakfast.",
+                "lang": "en"
+              },
+              "example": "Tomás gets dressed."
+            }
+          ],
+          "items": [
+            {
+              "id": "rt-match",
+              "type": "match",
+              "prompt": "Match each action with its picture.",
+              "lang": "en",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "wake up",
+                    "say": {
+                      "text": "wake up",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "⏰"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "have breakfast",
+                    "say": {
+                      "text": "have breakfast",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🍳"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "take a shower",
+                    "say": {
+                      "text": "take a shower",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🚿"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "go to bed",
+                    "say": {
+                      "text": "go to bed",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🛏️"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "rt-teeth",
+              "type": "mcq",
+              "prompt": "What do you do with a toothbrush?",
+              "lang": "en",
+              "visual": {
+                "kind": "emoji",
+                "value": "🪥"
+              },
+              "options": [
+                {
+                  "text": "I brush my teeth.",
+                  "say": {
+                    "text": "I brush my teeth.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "I get dressed.",
+                  "say": {
+                    "text": "I get dressed.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "I do my homework.",
+                  "say": {
+                    "text": "I do my homework.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "I have dinner.",
+                  "say": {
+                    "text": "I have dinner.",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "rt-order",
+              "type": "order",
+              "prompt": "Put the words in order.",
+              "lang": "en",
+              "tokens": [
+                "I",
+                "brush",
+                "my",
+                "teeth",
+                "every",
+                "morning."
+              ]
+            },
+            {
+              "id": "rt-fill",
+              "type": "fill",
+              "prompt": "Complete the sentence.",
+              "lang": "en",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍳"
+              },
+              "text": "I ___ breakfast at seven.",
+              "answers": [
+                [
+                  "have",
+                  "eat"
+                ]
+              ]
+            },
+            {
+              "id": "rt-sort",
+              "type": "sort",
+              "prompt": "Morning or evening?",
+              "lang": "en",
+              "groups": [
+                {
+                  "label": "Morning",
+                  "items": [
+                    {
+                      "text": "wake up",
+                      "say": {
+                        "text": "wake up",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "have breakfast",
+                      "say": {
+                        "text": "have breakfast",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "get dressed",
+                      "say": {
+                        "text": "get dressed",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "Evening",
+                  "items": [
+                    {
+                      "text": "have dinner",
+                      "say": {
+                        "text": "have dinner",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "brush my teeth before bed",
+                      "say": {
+                        "text": "brush my teeth before bed",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "go to sleep",
+                      "say": {
+                        "text": "go to sleep",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "rt-tf",
+              "type": "tf",
+              "prompt": "«Get dressed» quiere decir «vestirse».",
+              "say": {
+                "text": "get dressed",
+                "lang": "en"
+              },
+              "answer": true
+            },
+            {
+              "id": "rt-memory",
+              "type": "memory",
+              "prompt": "Memory: find the pairs.",
+              "lang": "en",
+              "pairs": [
+                {
+                  "a": {
+                    "text": "go to school",
+                    "say": {
+                      "text": "go to school",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🏫"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "do homework",
+                    "say": {
+                      "text": "do homework",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "📚"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "play football",
+                    "say": {
+                      "text": "play football",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "⚽"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "go swimming",
+                    "say": {
+                      "text": "go swimming",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🏊"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tomas-day",
+          "title": "Reading: Tomás's day",
+          "goal": "Entender un texto corto en inglés sobre una rutina.",
+          "items": [
+            {
+              "id": "rd-wake",
+              "type": "mcq",
+              "passage": "tomas",
+              "prompt": "What time does Tomás wake up?",
+              "lang": "en",
+              "options": [
+                {
+                  "text": "At half past six.",
+                  "say": {
+                    "text": "At half past six.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "At seven o'clock.",
+                  "say": {
+                    "text": "At seven o'clock.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "At a quarter past seven.",
+                  "say": {
+                    "text": "At a quarter past seven.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "At nine o'clock.",
+                  "say": {
+                    "text": "At nine o'clock.",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "rd-bus",
+              "type": "tf",
+              "passage": "tomas",
+              "prompt": "Tomás goes to school by bus.",
+              "lang": "en",
+              "answer": false,
+              "explain": "He walks to school with his friend Ana."
+            },
+            {
+              "id": "rd-homework",
+              "type": "mcq",
+              "passage": "tomas",
+              "prompt": "Where does he do his homework?",
+              "lang": "en",
+              "options": [
+                {
+                  "text": "At the kitchen table.",
+                  "say": {
+                    "text": "At the kitchen table.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "On the beach.",
+                  "say": {
+                    "text": "On the beach.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "At school.",
+                  "say": {
+                    "text": "At school.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "At the fish market.",
+                  "say": {
+                    "text": "At the fish market.",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "rd-order",
+              "type": "order",
+              "passage": "tomas",
+              "prompt": "Put his morning in order.",
+              "lang": "en",
+              "tokens": [
+                "He wakes up.",
+                "He takes a shower.",
+                "He has breakfast.",
+                "He walks to school."
+              ]
+            },
+            {
+              "id": "rd-bed",
+              "type": "mcq",
+              "passage": "tomas",
+              "prompt": "What does he always do before bed?",
+              "lang": "en",
+              "options": [
+                {
+                  "text": "He brushes his teeth.",
+                  "say": {
+                    "text": "He brushes his teeth.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "He goes swimming.",
+                  "say": {
+                    "text": "He goes swimming.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "He plays football.",
+                  "say": {
+                    "text": "He plays football.",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "He does his homework.",
+                  "say": {
+                    "text": "He does his homework.",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

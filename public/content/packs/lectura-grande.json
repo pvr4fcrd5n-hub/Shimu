@@ -1,0 +1,495 @@
+{
+  "id": "lectura-grande",
+  "version": 1,
+  "title": "Leer y escribir mejor",
+  "subject": "espanol",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "4.º a 6.º de primaria",
+  "description": "Lecturas cortas de la isla y reglas de ortografía: acentos y mayúsculas.",
+  "icon": "subject_espanol",
+  "color": "#8CC66D",
+  "audience": "grande",
+  "default": true,
+  "passages": [
+    {
+      "id": "faro",
+      "title": "La luz del faro",
+      "text": "En la punta norte de la isla hay un faro blanco con rayas rojas. Cada tarde, cuando el sol empieza a bajar, Nico sube los ochenta y dos escalones para encender la luz. Su abuela le enseñó a hacerlo cuando él tenía ocho años.\n\nUna noche de tormenta, el viento sopló tan fuerte que la luz se apagó. Nico escuchó a lo lejos la bocina de una lancha de pescadores que no encontraba el camino de regreso. Sin perder tiempo, tomó la linterna grande, subió corriendo y cambió el foco quemado por uno nuevo. La luz volvió a girar sobre el mar.\n\nMedia hora después, la lancha llegó al muelle. Los pescadores, empapados pero contentos, le regalaron a Nico el pescado más grande de la noche. Su abuela le dio un abrazo y le dijo: «Un faro no sirve de nada si nadie lo cuida».",
+      "visual": {
+        "kind": "emoji",
+        "value": "🗼"
+      }
+    },
+    {
+      "id": "huerto",
+      "title": "El huerto de la escuela",
+      "text": "Los niños de la escuelita de la isla decidieron sembrar un huerto. Primero limpiaron un rincón del patio y quitaron las piedras. Después, la maestra Rosa repartió semillas de rábano, de frijol y de calabaza.\n\nDani quería ver crecer sus frijoles al día siguiente, pero no pasó nada. Al tercer día, tampoco. «Las semillas trabajan bajo la tierra, aunque no las veamos», le explicó la maestra.\n\nCada mañana, un equipo diferente regaba el huerto con la cubeta azul. A la semana aparecieron unas hojitas verdes. Los rábanos fueron los primeros en estar listos: tardaron menos de un mes. Las calabazas, en cambio, necesitaron casi tres meses.\n\nAl final, hicieron una sopa con todo lo que cosecharon y la compartieron con sus familias. Dani dijo que era la sopa más rica del mundo, porque la habían esperado mucho tiempo.",
+      "visual": {
+        "kind": "emoji",
+        "value": "🌱"
+      }
+    },
+    {
+      "id": "tortugas",
+      "title": "Las huellas en la arena",
+      "text": "Una mañana, Leo y su hermana Mía encontraron unas huellas raras en la arena de la playa. Parecían las marcas de un tractor pequeño que salían del mar y regresaban a él. Corrieron a contárselo a la doctora Luna, la científica de la isla.\n\n—Son huellas de una tortuga marina —les dijo—. Vino anoche a poner sus huevos.\n\nLa doctora les explicó que las tortugas marinas regresan a la misma playa donde nacieron, aunque hayan pasado muchos años. Entre todos pusieron una cerca de palitos alrededor del nido para que nadie lo pisara.\n\nCasi dos meses después, en una noche de luna llena, la arena empezó a moverse. Decenas de tortuguitas salieron del nido y caminaron hacia el mar, guiadas por el brillo del agua. Leo contó cuarenta y siete. Mía no contó ninguna: estaba demasiado ocupada despidiéndose de cada una.",
+      "visual": {
+        "kind": "emoji",
+        "value": "🐢"
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "comprension",
+      "title": "Comprensión lectora",
+      "description": "Tres historias de la isla para leer y pensar.",
+      "skills": [
+        {
+          "id": "el-faro",
+          "title": "Lectura: La luz del faro",
+          "goal": "Encontrar datos y entender el mensaje de un cuento.",
+          "items": [
+            {
+              "id": "faro-donde",
+              "type": "mcq",
+              "passage": "faro",
+              "prompt": "¿Dónde está el faro?",
+              "options": [
+                "En la punta norte de la isla",
+                "Junto al mercado",
+                "En el muelle",
+                "En una montaña lejana"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "faro-escalones",
+              "type": "number",
+              "passage": "faro",
+              "prompt": "¿Cuántos escalones sube Nico para encender la luz?",
+              "answer": 82,
+              "hint": "Busca el número escrito con letras en el primer párrafo."
+            },
+            {
+              "id": "faro-apagon",
+              "type": "mcq",
+              "passage": "faro",
+              "prompt": "¿Por qué se apagó la luz?",
+              "options": [
+                "Por el viento de la tormenta",
+                "Porque Nico se quedó dormido",
+                "Porque se acabó la gasolina",
+                "Porque ya era de día"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "faro-orden",
+              "type": "order",
+              "passage": "faro",
+              "prompt": "Ordena lo que pasó en la historia.",
+              "tokens": [
+                "La luz se apagó.",
+                "Nico cambió el foco.",
+                "La lancha llegó al muelle.",
+                "Los pescadores le regalaron un pescado."
+              ]
+            },
+            {
+              "id": "faro-frase",
+              "type": "mcq",
+              "passage": "faro",
+              "prompt": "¿Qué quiere decir la abuela con su frase?",
+              "options": [
+                "Que las cosas importantes necesitan que alguien las cuide",
+                "Que los faros ya no sirven",
+                "Que Nico debe dormir temprano",
+                "Que no hay que pescar de noche"
+              ],
+              "answer": 0
+            }
+          ]
+        },
+        {
+          "id": "el-huerto",
+          "title": "Lectura: El huerto de la escuela",
+          "goal": "Comparar información y entender palabras de enlace.",
+          "items": [
+            {
+              "id": "huerto-brotan",
+              "type": "tf",
+              "passage": "huerto",
+              "prompt": "Los frijoles de Dani brotaron al día siguiente.",
+              "answer": false,
+              "explain": "No pasó nada al día siguiente; las hojitas salieron a la semana."
+            },
+            {
+              "id": "huerto-primero",
+              "type": "mcq",
+              "passage": "huerto",
+              "prompt": "¿Qué verdura estuvo lista primero?",
+              "options": [
+                "Los rábanos",
+                "Las calabazas",
+                "Los frijoles",
+                "Los jitomates"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "huerto-encambio",
+              "type": "mcq",
+              "passage": "huerto",
+              "prompt": "En el texto, las palabras «en cambio» sirven para…",
+              "options": [
+                "Mostrar una diferencia",
+                "Dar una orden",
+                "Hacer una pregunta",
+                "Contar un chiste"
+              ],
+              "answer": 0,
+              "explain": "Comparan dos cosas distintas: los rábanos tardaron poco; las calabazas, mucho."
+            },
+            {
+              "id": "huerto-tiempos",
+              "type": "match",
+              "passage": "huerto",
+              "prompt": "Une cada verdura con lo que tardó en estar lista.",
+              "pairs": [
+                {
+                  "left": "Rábanos",
+                  "right": "Menos de un mes"
+                },
+                {
+                  "left": "Calabazas",
+                  "right": "Casi tres meses"
+                }
+              ]
+            },
+            {
+              "id": "huerto-sopa",
+              "type": "mcq",
+              "passage": "huerto",
+              "prompt": "¿Por qué a Dani le pareció la sopa más rica del mundo?",
+              "options": [
+                "Porque la habían esperado mucho tiempo",
+                "Porque tenía mucha sal",
+                "Porque la hizo su abuela",
+                "Porque era de pescado"
+              ],
+              "answer": 0
+            }
+          ]
+        },
+        {
+          "id": "las-tortugas",
+          "title": "Lectura: Las huellas en la arena",
+          "goal": "Entender causas y detalles de un texto.",
+          "items": [
+            {
+              "id": "tort-huellas",
+              "type": "mcq",
+              "passage": "tortugas",
+              "prompt": "¿Qué encontraron Leo y Mía en la playa?",
+              "options": [
+                "Las huellas de una tortuga marina",
+                "Un tractor pequeño",
+                "Una concha gigante",
+                "Un mapa del tesoro"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "tort-regresan",
+              "type": "tf",
+              "passage": "tortugas",
+              "prompt": "Las tortugas marinas regresan a la playa donde nacieron.",
+              "answer": true
+            },
+            {
+              "id": "tort-cuantas",
+              "type": "number",
+              "passage": "tortugas",
+              "prompt": "¿Cuántas tortuguitas contó Leo?",
+              "answer": 47
+            },
+            {
+              "id": "tort-cerca",
+              "type": "mcq",
+              "passage": "tortugas",
+              "prompt": "¿Para qué pusieron una cerca de palitos?",
+              "options": [
+                "Para que nadie pisara el nido",
+                "Para jugar a las escondidas",
+                "Para atrapar a la tortuga",
+                "Para hacer una fogata"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "tort-mia",
+              "type": "mcq",
+              "passage": "tortugas",
+              "prompt": "¿Por qué Mía no contó ninguna tortuguita?",
+              "options": [
+                "Porque se estaba despidiendo de cada una",
+                "Porque estaba dormida",
+                "Porque no sabía contar",
+                "Porque no vio el nido"
+              ],
+              "answer": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ortografia",
+      "title": "Reglas de ortografía",
+      "skills": [
+        {
+          "id": "acentos",
+          "title": "Los acentos",
+          "goal": "Saber cuándo lleva acento una palabra aguda, grave o esdrújula.",
+          "teach": [
+            {
+              "title": "La sílaba más fuerte",
+              "text": "Toda palabra tiene una sílaba que suena más fuerte. Por ella sabemos si es aguda, grave o esdrújula.",
+              "example": "can-CIÓN · ÁR-bol · PÁ-ja-ro"
+            },
+            {
+              "title": "Agudas",
+              "text": "La sílaba fuerte es la última. Llevan acento si terminan en n, s o vocal.",
+              "example": "canción, compás, café · pero: reloj, papel"
+            },
+            {
+              "title": "Graves",
+              "text": "La sílaba fuerte es la penúltima. Llevan acento si NO terminan en n, s o vocal.",
+              "example": "árbol, lápiz, fácil · pero: mesa, examen"
+            },
+            {
+              "title": "Esdrújulas",
+              "text": "La sílaba fuerte es la antepenúltima. ¡Siempre llevan acento!",
+              "example": "pájaro, música, número"
+            }
+          ],
+          "items": [
+            {
+              "id": "ac-arbol",
+              "type": "fill",
+              "tags": [
+                "acentos"
+              ],
+              "prompt": "Escribe bien la palabra «arbol», con su acento.",
+              "text": "El ___ del patio da mucha sombra.",
+              "answers": [
+                [
+                  "árbol"
+                ]
+              ],
+              "explain": "Árbol es grave y no termina en n, s ni vocal: lleva acento."
+            },
+            {
+              "id": "ac-lapiz",
+              "type": "fill",
+              "tags": [
+                "acentos"
+              ],
+              "prompt": "Escribe bien la palabra «lapiz», con su acento.",
+              "text": "Se me rompió la punta del ___.",
+              "answers": [
+                [
+                  "lápiz"
+                ]
+              ],
+              "explain": "Lápiz es grave y termina en z: lleva acento."
+            },
+            {
+              "id": "ac-cancion",
+              "type": "spell",
+              "tags": [
+                "acentos"
+              ],
+              "prompt": "Escribe la palabra «canción».",
+              "say": {
+                "text": "canción",
+                "lang": "es"
+              },
+              "word": "canción",
+              "explain": "Canción es aguda y termina en n: lleva acento."
+            },
+            {
+              "id": "ac-musica",
+              "type": "fill",
+              "tags": [
+                "acentos"
+              ],
+              "prompt": "Escribe bien la palabra «musica».",
+              "text": "Me gusta escuchar ___ en la playa.",
+              "answers": [
+                [
+                  "música"
+                ]
+              ],
+              "explain": "Música es esdrújula: siempre lleva acento."
+            },
+            {
+              "id": "ac-examen",
+              "type": "fill",
+              "tags": [
+                "acentos"
+              ],
+              "prompt": "Escribe bien la palabra «examen». ¿Lleva acento o no?",
+              "text": "Mañana tengo ___ de ciencias.",
+              "answers": [
+                [
+                  "examen"
+                ]
+              ],
+              "explain": "Examen es grave y termina en n: no lleva acento."
+            },
+            {
+              "id": "ac-cafe",
+              "type": "fill",
+              "tags": [
+                "acentos"
+              ],
+              "prompt": "Escribe bien la palabra «cafe».",
+              "text": "Mi abuelo toma ___ con pan dulce.",
+              "answers": [
+                [
+                  "café"
+                ]
+              ],
+              "explain": "Café es aguda y termina en vocal: lleva acento."
+            },
+            {
+              "id": "ac-pajaro",
+              "type": "mcq",
+              "prompt": "¿Cuál palabra está bien escrita?",
+              "options": [
+                "pájaro",
+                "pajaro",
+                "pajáro"
+              ],
+              "answer": 0,
+              "explain": "Pájaro es esdrújula: siempre lleva acento en la antepenúltima sílaba."
+            },
+            {
+              "id": "ac-esdrujulas",
+              "type": "mcq",
+              "prompt": "Las palabras esdrújulas…",
+              "options": [
+                "siempre llevan acento",
+                "nunca llevan acento",
+                "solo a veces llevan acento"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "ac-reloj",
+              "type": "tf",
+              "prompt": "La palabra «reloj» se escribe sin acento.",
+              "answer": true,
+              "explain": "Reloj es aguda pero termina en j, no en n, s ni vocal: no lleva acento."
+            },
+            {
+              "id": "ac-sort",
+              "type": "sort",
+              "prompt": "¿Dónde va la sílaba más fuerte?",
+              "groups": [
+                {
+                  "label": "Agudas (última sílaba)",
+                  "items": [
+                    "canción",
+                    "café",
+                    "reloj"
+                  ]
+                },
+                {
+                  "label": "Graves (penúltima)",
+                  "items": [
+                    "árbol",
+                    "mesa",
+                    "lápiz"
+                  ]
+                },
+                {
+                  "label": "Esdrújulas (antepenúltima)",
+                  "items": [
+                    "pájaro",
+                    "música",
+                    "número"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "mayusculas",
+          "title": "Las mayúsculas",
+          "goal": "Usar mayúscula al empezar, en nombres propios y después de punto.",
+          "teach": [
+            {
+              "title": "¿Cuándo va mayúscula?",
+              "text": "Al empezar a escribir, después de un punto y en los nombres de personas y lugares.",
+              "example": "Mía y Tomás viven en Mérida."
+            }
+          ],
+          "items": [
+            {
+              "id": "may-oracion",
+              "type": "mcq",
+              "prompt": "¿Cuál oración está bien escrita?",
+              "options": [
+                "Leo vive en la isla con su abuela.",
+                "leo vive en la isla con su abuela.",
+                "Leo Vive en la isla con su Abuela."
+              ],
+              "answer": 0
+            },
+            {
+              "id": "may-dias",
+              "type": "tf",
+              "prompt": "En español, los días de la semana se escriben con mayúscula: Lunes, Martes…",
+              "answer": false,
+              "explain": "En español se escriben con minúscula: lunes, martes, miércoles."
+            },
+            {
+              "id": "may-punto",
+              "type": "mcq",
+              "prompt": "Después de un punto, la siguiente palabra empieza con…",
+              "options": [
+                "mayúscula",
+                "minúscula"
+              ],
+              "answer": 0
+            },
+            {
+              "id": "may-nombres",
+              "type": "mcq",
+              "prompt": "¿Cuál de estas palabras siempre se escribe con mayúscula?",
+              "options": [
+                "México",
+                "mar",
+                "martes",
+                "mango"
+              ],
+              "answer": 0,
+              "explain": "Los nombres de lugares y personas llevan mayúscula."
+            },
+            {
+              "id": "may-meses",
+              "type": "tf",
+              "prompt": "Los meses del año se escriben con minúscula: enero, febrero…",
+              "answer": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -117,7 +117,7 @@ function normalizeSave(raw: Raw, now: Ms): SaveFile {
   const createdAt = num(raw.createdAt, now);
   const family = normalizeFamily(raw.family);
   const profiles = recordOf(raw.profiles, (val, key) => normalizeProfile(val, key, now));
-  const order = strArr(raw.order).filter(id => profiles[id]);
+  const order = strArr(raw.order).filter(id => Object.prototype.hasOwnProperty.call(profiles, id));
   for (const id of Object.keys(profiles)) if (!order.includes(id)) order.push(id);
   const cloud = normalizeCloud(raw.cloud, profiles);
   // tasks may only name existing profiles; a player's own goal (Mis metas) whose player is gone goes
@@ -353,7 +353,7 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
     collectionsClaimed: strArr(v.collectionsClaimed),
     story: { introDone: bool(story.introDone, false), beats: recordOf(story.beats, val => (val === true ? true : null)) },
     stats: recordOf(v.stats, val => (typeof val === 'number' && Number.isFinite(val) ? val : null)),
-    received: strArr(v.received).slice(-CONFIG.cloud.receivedMax),
+    received: strArr(v.received).slice(-(CONFIG.cloud.receivedMax + CONFIG.cloud.serverWaitingMax)),
   } as unknown as Profile;
 }
 

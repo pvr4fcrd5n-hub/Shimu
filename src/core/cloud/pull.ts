@@ -22,7 +22,7 @@ import { uid } from '../util/id';
 import { applyCommand, overlayOutbox } from './commands';
 import { applyDoc, familyDoc, mergeDocs, mergeOrder } from './merge';
 import {
-  cloudDevice, emptyCloud, isCloudId, markFeedLettersReceived, normalizeCode, pruneOutbox, pruneParked,
+  clockAgrees, cloudDevice, emptyCloud, isCloudId, markFeedLettersReceived, normalizeCode, pruneOutbox, pruneParked,
 } from './state';
 import { packPlayer, profileSum, stableStringify, unpackDoc, unpackPlayer, type FamilyDoc } from './text';
 
@@ -47,6 +47,9 @@ export interface CloudSnapshot {
 
 const isRev = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1e12;
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A device id as the server accepts it (every row it stores carries one). */
+const DEVICE_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
+const isDevice = (v: unknown): v is string => typeof v === 'string' && DEVICE_RE.test(v);
 
 /** A listing made safe to use, or null when it is not one (then nothing may be decided from it). */
 export function parseSnapshot(raw: unknown): CloudSnapshot | null {
@@ -57,9 +60,11 @@ export function parseSnapshot(raw: unknown): CloudSnapshot | null {
   const seenIds = new Set<string>();
   for (const r of raw.profiles) {
     if (!isObj(r) || !isCloudId(r.id) || !isRev(r.rev) || seenIds.has(r.id)) continue;
+    // a living row without a real device id cannot say who plays it (it would look like a move)
+    if (r.deleted !== true && !isDevice(r.device)) continue;
     seenIds.add(r.id);
     const row: CloudRow = {
-      id: r.id, rev: r.rev, at: isTime(r.at) ? r.at : 0, device: typeof r.device === 'string' ? r.device : '', deleted: r.deleted === true,
+      id: r.id, rev: r.rev, at: isTime(r.at) ? r.at : 0, device: isDevice(r.device) ? r.device : '', deleted: r.deleted === true,
     };
     if (typeof r.card === 'string') row.card = r.card;
     if (typeof r.data === 'string') row.data = r.data;
@@ -95,8 +100,18 @@ function putProfile(save: SaveFile, p: Profile): void {
 /** Every profile once in `order`, in `want`'s order first. */
 function settleOrder(save: SaveFile, want: readonly ProfileId[]): void {
   const out: ProfileId[] = [];
-  for (const id of [...want, ...save.order, ...Object.keys(save.profiles)]) if (save.profiles[id] && !out.includes(id)) out.push(id);
+  for (const id of [...want, ...save.order, ...Object.keys(save.profiles)]) if (getProfile(save, id) && !out.includes(id)) out.push(id);
   save.order = out;
+}
+
+/** The roster order of the last merged document first (players that just arrived take their place), then ours. */
+function settleByDoc(save: SaveFile): void {
+  let base: ProfileId[] = [];
+  try {
+    const raw = save.cloud?.docBase ? JSON.parse(save.cloud.docBase) as { order?: unknown } : null;
+    if (raw && Array.isArray(raw.order)) base = raw.order.filter((x): x is string => typeof x === 'string');
+  } catch { base = []; }
+  settleOrder(save, mergeOrder(base, save.order, new Set(save.cloud?.removed ?? [])));
 }
 
 /** The active player stops being played here: back to the title screen. */
@@ -137,10 +152,10 @@ function mergeDocInto(save: SaveFile, ctx: Ctx, doc: { rev: number; body?: strin
 function writeDoc(save: SaveFile, doc: FamilyDoc, gone: ReadonlySet<ProfileId>): void {
   applyDoc(save, doc);
   settleOrder(save, doc.order);
-  for (const id of gone) if (!save.profiles[id]) forgetInFamily(save, id);
+  for (const id of gone) if (!getProfile(save, id)) forgetInFamily(save, id);
   // the document's place for players whose data has not arrived yet
   const cloud = save.cloud!;
-  const pending = doc.order.filter(id => !save.profiles[id] && !gone.has(id));
+  const pending = doc.order.filter(id => !getProfile(save, id) && !gone.has(id));
   if (pending.length) cloud.pending = [...new Set([...(cloud.pending ?? []), ...pending])];
 }
 
@@ -238,6 +253,7 @@ export function cloudJoin(save: SaveFile, ctx: Ctx, rawCode: unknown, raw: unkno
   for (const id of local) markFeedLettersReceived(save, save.profiles[id], feedBefore);
 
   // the family document
+  let wantOrder: ProfileId[] = ours;
   if (docR.value) {
     const doc = docR.value;
     const keptGoals = Object.values(save.family.tasks)
@@ -256,7 +272,7 @@ export function cloudJoin(save: SaveFile, ctx: Ctx, rawCode: unknown, raw: unkno
     };
     for (const t of keptGoals) if (!joined.tasks[t.id]) joined.tasks[t.id] = JSON.parse(JSON.stringify(t));
     applyDoc(save, joined);
-    settleOrder(save, joined.order);
+    wantOrder = joined.order;
     cloud.docRev = snap.doc.rev;
     cloud.docBase = snap.doc.body ?? '';
   } else {
@@ -274,7 +290,7 @@ export function cloudJoin(save: SaveFile, ctx: Ctx, rawCode: unknown, raw: unkno
     leaveIfActive(save, r.id);
     if (clashed.includes(r.id)) ctx.emit({ type: 'cloud_moved', profile: r.id, name: save.profiles[r.id].name });
   }
-  settleOrder(save, save.order);
+  settleOrder(save, wantOrder);
   for (const id of copies) { ensureDay(save, ctx, id); overlayOutbox(save, ctx, id); }
   refreshAllLifeQuests(save, ctx);
   cloud.lastSyncAt = ctx.now;
@@ -305,6 +321,11 @@ export interface CloudPullResult {
   removed: ProfileId[];
   /** Copies replaced by the server's version. */
   refreshed: ProfileId[];
+  /**
+   * Copies whose row this device wrote: a claim whose answer was lost (the app closed between the
+   * claim and the adopt). They are played here now, exactly as `cloudAdopt` would have made them.
+   */
+  adopted: ProfileId[];
   /** Commands for local players applied now (each at most once). */
   applied: number;
   /** Listed players whose data this pull needed and did not get: fetch them and pull again. */
@@ -328,7 +349,7 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
   const snap = parseSnapshot(raw);
   if (!snap) return fail('invalid');
   let update = false;
-  const res: CloudPullResult = { moved: [], removed: [], refreshed: [], applied: 0, need: [], doc: 'same', problem: null, again: false };
+  const res: CloudPullResult = { moved: [], removed: [], refreshed: [], adopted: [], applied: 0, need: [], doc: 'same', problem: null, again: false };
 
   // 1. deleted players (§5.3): any device, also when local here
   const gone = new Set<ProfileId>(cloud.removed);
@@ -390,6 +411,13 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
       if (u.why === 'update') update = true;
       continue; // keep what we show; never overwrite with what we cannot read
     }
+    if (r.device === cloudDevice(save) && !cloud.removed.includes(r.id)) {
+      // a row only this device writes (its id is fresh for every link): our own claim ("Traer
+      // aquí", "Usar este avance") whose answer never arrived (the app closed in between)
+      becomeLocal(save, ctx, r.id, r.rev, toDevice(snap, ctx, r.at), u.value, r.data);
+      res.adopted.push(r.id);
+      continue;
+    }
     putProfile(save, u.value);
     cloud.seen[r.id] = { rev: r.rev, at: toDevice(snap, ctx, r.at), device: r.device };
     ensureDay(save, ctx, r.id); // silent: it is a copy
@@ -399,23 +427,25 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
   // players listed and not deleted whose data never arrived keep their place in the shared order
   const waiting = res.need.filter(id => !save.profiles[id]);
   if (waiting.length) cloud.pending = [...new Set([...(cloud.pending ?? []), ...waiting])];
-  settleOrder(save, save.order);
+  if (res.refreshed.length) settleByDoc(save);
   if (res.refreshed.length && res.doc !== 'merged') {
     // today's lists of the fresh copies follow this device's tasks (display only; never uploaded)
     refreshAllLifeQuests(save, ctx);
   }
 
   // 4. waiting commands for local players, each at most once, with their normal events
+  // (ids still listed are never forgotten from `received` to make room: they would come back)
   for (const c of snap.commands) {
     if (!cloud.local.includes(c.to) || !save.profiles[c.to]) continue;
-    if (applyCommand(save, ctx, c.to, c.id, c.body)) res.applied++;
+    if (applyCommand(save, ctx, c.to, c.id, c.body, snap.listed)) res.applied++;
   }
 
   // 5. outbox: entries already sent that the server no longer lists were confirmed (or expired)
-  cloud.outbox = pruneOutbox(cloud.outbox.filter(c => !c.sent || snap.listed.has(c.id)), ctx.now);
+  const clockOk = clockAgrees(ctx.now, snap.now);
+  cloud.outbox = pruneOutbox(cloud.outbox.filter(c => !c.sent || snap.listed.has(c.id)), ctx.now, clockOk);
 
   // 6. upkeep
-  pruneParked(cloud, ctx.now);
+  if (clockOk) pruneParked(cloud, ctx.now);
   cloud.problem = update ? 'update' : null;
   cloud.lastSyncAt = ctx.now;
   res.problem = cloud.problem;
@@ -459,15 +489,21 @@ export function cloudAdopt(save: SaveFile, ctx: Ctx, input: AdoptInput): Result 
     if (u.why === 'update') { cloud.problem = 'update'; return fail('locked'); }
     return fail('invalid');
   }
-  putProfile(save, u.value);
-  if (!cloud.local.includes(input.id)) cloud.local.push(input.id);
-  cloud.seen[input.id] = { rev: input.rev, at: isTime(input.at) ? input.at : ctx.now, device: cloudDevice(save), sum: profileSum(u.value) };
-  if (cloud.parked[input.id]?.data === input.data) delete cloud.parked[input.id];
-  for (const c of cloud.outbox.filter(x => x.to === input.id)) applyCommand(save, ctx, input.id, c.id, c.body);
-  cloud.outbox = cloud.outbox.filter(c => c.to !== input.id || c.sent);
-  settleOrder(save, save.order);
-  ensureDay(save, ctx, input.id);
+  becomeLocal(save, ctx, input.id, input.rev, isTime(input.at) ? input.at : ctx.now, u.value, input.data);
   return okVoid;
+}
+
+/** A player claimed on the server for this device becomes local here with that data (§5.4). */
+function becomeLocal(save: SaveFile, ctx: Ctx, id: ProfileId, rev: number, at: Ms, p: Profile, data: string): void {
+  const cloud = save.cloud!;
+  putProfile(save, p);
+  if (!cloud.local.includes(id)) cloud.local.push(id);
+  cloud.seen[id] = { rev, at, device: cloudDevice(save), sum: profileSum(p) };
+  if (cloud.parked[id]?.data === data) delete cloud.parked[id];
+  for (const c of cloud.outbox.filter(x => x.to === id)) applyCommand(save, ctx, id, c.id, c.body);
+  cloud.outbox = cloud.outbox.filter(c => c.to !== id || c.sent);
+  settleByDoc(save);
+  ensureDay(save, ctx, id);
 }
 
 /** "Descartar" parked progress. */

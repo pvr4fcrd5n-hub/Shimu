@@ -44,57 +44,83 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 export function describeQuestion(q: Question): string {
   const parts = [q.prompt.trim()];
   if (q.type === 'fill') parts.push(q.text);
-  if (q.visual && (q.visual.kind === 'text' || q.visual.kind === 'emoji')) parts.push(q.visual.value);
+  const shown = q.visual && (q.visual.kind === 'text' || q.visual.kind === 'emoji') ? q.visual.value : '';
+  if (shown) parts.push(shown);
   if (q.type === 'spell') parts.push(`(${q.word})`);
+  else if (!shown && q.say && !q.prompt.toLowerCase().includes(q.say.text.toLowerCase())) {
+    // listening items look alike ("Escucha. ¿Qué número es?"): say what was heard
+    parts.push(`(${q.say.text})`);
+  }
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 export function createLibrary(packs: readonly unknown[] = []): Library {
   const byId = new Map<PackId, ContentPack>();
   const rejected: { id: string; errors: string[] }[] = [];
-  for (const raw of packs) {
+  const idOf = (raw: unknown): string => {
+    try {
+      const id = (raw as { id?: unknown })?.id;
+      return typeof id === 'string' ? id : '?';
+    } catch { return '?'; }
+  };
+  for (const raw of Array.isArray(packs) ? packs : []) {
     const v = validatePack(raw);
-    const id = typeof (raw as { id?: unknown })?.id === 'string' ? (raw as { id: string }).id : '?';
-    if (!v.ok) { rejected.push({ id, errors: v.errors }); continue; }
+    if (!v.ok) { rejected.push({ id: idOf(raw), errors: v.errors }); continue; }
     // a later copy of the same pack id replaces an earlier one
     byId.set(v.pack.id, v.pack);
   }
-  const order = [...byId.values()];
 
   const skills = new Map<SkillRef, { pack: ContentPack; unit: Unit; skill: Skill }>();
   const keysOf = new Map<SkillRef, ItemKey[]>();
   const items = new Map<ItemKey, ItemEntry>();
   const passages = new Map<string, Passage>();
-  for (const pack of order) {
-    let n = 0;
-    for (const p of pack.passages ?? []) passages.set(`${pack.id}/${p.id}`, p);
-    for (const unit of pack.units) {
-      for (const skill of unit.skills) {
-        const ref = skillRefOf(pack.id, unit.id, skill.id);
-        skills.set(ref, { pack, unit, skill });
-        const keys: ItemKey[] = [];
-        for (const question of skill.items ?? []) {
-          const key = `${pack.id}/${question.id}`;
-          items.set(key, { kind: 'item', key, ref, pack, question, order: n++ });
-          keys.push(key);
-        }
-        for (const spec of skill.generators ?? []) {
-          for (const f of generatorFacts(spec)) {
-            const key = `${pack.id}/${spec.id}:${f.id}`;
-            items.set(key, { kind: 'fact', key, ref, pack, spec, factId: f.id, order: n++ });
+  const order: ContentPack[] = [];
+  for (const pack of byId.values()) {
+    // index one pack at a time: if anything in it fails, only that pack is left out
+    const pSkills: [SkillRef, { pack: ContentPack; unit: Unit; skill: Skill }][] = [];
+    const pKeys: [SkillRef, ItemKey[]][] = [];
+    const pItems: [ItemKey, ItemEntry][] = [];
+    const pPassages: [string, Passage][] = [];
+    try {
+      let n = 0;
+      for (const p of pack.passages ?? []) pPassages.push([`${pack.id}/${p.id}`, p]);
+      for (const unit of pack.units) {
+        for (const skill of unit.skills) {
+          const ref = skillRefOf(pack.id, unit.id, skill.id);
+          pSkills.push([ref, { pack, unit, skill }]);
+          const keys: ItemKey[] = [];
+          for (const question of skill.items ?? []) {
+            const key = `${pack.id}/${question.id}`;
+            pItems.push([key, { kind: 'item', key, ref, pack, question, order: n++ }]);
             keys.push(key);
           }
+          for (const spec of skill.generators ?? []) {
+            for (const f of generatorFacts(spec)) {
+              const key = `${pack.id}/${spec.id}:${f.id}`;
+              pItems.push([key, { kind: 'fact', key, ref, pack, spec, factId: f.id, order: n++ }]);
+              keys.push(key);
+            }
+          }
+          pKeys.push([ref, keys]);
         }
-        keysOf.set(ref, keys);
       }
+    } catch (e) {
+      rejected.push({ id: pack.id, errors: [`pack: could not be loaded (${e instanceof Error ? e.message : String(e)})`] });
+      continue;
     }
+    order.push(pack);
+    for (const [k, v] of pSkills) skills.set(k, v);
+    for (const [k, v] of pKeys) keysOf.set(k, v);
+    for (const [k, v] of pItems) items.set(k, v);
+    for (const [k, v] of pPassages) passages.set(k, v);
   }
+  const loaded = new Map(order.map(p => [p.id, p] as const));
 
   return {
     packs: () => order.slice(),
-    pack: id => byId.get(id),
+    pack: id => loaded.get(id),
     skillRefs(packId, units = 'all') {
-      const pack = byId.get(packId);
+      const pack = loaded.get(packId);
       if (!pack) return [];
       const out: SkillRef[] = [];
       for (const u of pack.units) {

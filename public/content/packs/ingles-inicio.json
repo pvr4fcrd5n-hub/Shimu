@@ -1,0 +1,2124 @@
+{
+  "id": "ingles-inicio",
+  "version": 1,
+  "title": "Inglés para empezar",
+  "subject": "ingles",
+  "promptLang": "es",
+  "targetLang": "en",
+  "grade": "1.º a 3.º de primaria",
+  "description": "Colores, números, saludos, familia, animales, el salón y la hora, con todo para escuchar.",
+  "icon": "subject_ingles",
+  "color": "#6FB7E8",
+  "audience": "peque",
+  "default": true,
+  "units": [
+    {
+      "id": "colores",
+      "title": "Los colores",
+      "skills": [
+        {
+          "id": "colores",
+          "title": "Los colores",
+          "goal": "Nombrar 10 colores en inglés.",
+          "teach": [
+            {
+              "title": "Los colores",
+              "text": "Escucha cada color en inglés y repítelo en voz alta.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎨"
+              }
+            },
+            {
+              "text": "red = rojo · blue = azul · yellow = amarillo · green = verde",
+              "say": {
+                "text": "red, blue, yellow, green",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🔴🔵🟡🟢"
+              }
+            },
+            {
+              "text": "orange = naranja · purple = morado · pink = rosa · brown = café",
+              "say": {
+                "text": "orange, purple, pink, brown",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🟠🟣🌸🟤"
+              }
+            },
+            {
+              "text": "black = negro · white = blanco",
+              "say": {
+                "text": "black, white",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "⚫⚪"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "col-red",
+              "type": "mcq",
+              "prompt": "Escucha y elige el color.",
+              "say": {
+                "text": "red",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🔴"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🔵"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🟢"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🟡"
+                  }
+                }
+              ],
+              "answer": 0,
+              "explain": "Red es rojo 🔴."
+            },
+            {
+              "id": "col-blue",
+              "type": "mcq",
+              "prompt": "¿Cómo se dice «azul» en inglés?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔵"
+              },
+              "options": [
+                {
+                  "text": "blue",
+                  "say": {
+                    "text": "blue",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "black",
+                  "say": {
+                    "text": "black",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "brown",
+                  "say": {
+                    "text": "brown",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "green",
+                  "say": {
+                    "text": "green",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0,
+              "hint": "Es el color del cielo y del mar.",
+              "explain": "Azul es blue."
+            },
+            {
+              "id": "col-match",
+              "type": "match",
+              "prompt": "Une cada palabra con su color.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "yellow",
+                    "say": {
+                      "text": "yellow",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🟡"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "green",
+                    "say": {
+                      "text": "green",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🟢"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "orange",
+                    "say": {
+                      "text": "orange",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🟠"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "purple",
+                    "say": {
+                      "text": "purple",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🟣"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "col-memory",
+              "type": "memory",
+              "prompt": "Memoria: encuentra las parejas.",
+              "pairs": [
+                {
+                  "a": {
+                    "text": "white",
+                    "say": {
+                      "text": "white",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "⚪"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "black",
+                    "say": {
+                      "text": "black",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "⚫"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "brown",
+                    "say": {
+                      "text": "brown",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🟤"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "red",
+                    "say": {
+                      "text": "red",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🔴"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "col-spell-red",
+              "type": "spell",
+              "prompt": "Escribe «rojo» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔴"
+              },
+              "say": {
+                "text": "red",
+                "lang": "en"
+              },
+              "word": "red",
+              "extraLetters": 2
+            },
+            {
+              "id": "col-spell-blue",
+              "type": "spell",
+              "prompt": "Escribe «azul» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔵"
+              },
+              "say": {
+                "text": "blue",
+                "lang": "en"
+              },
+              "word": "blue",
+              "extraLetters": 2
+            },
+            {
+              "id": "col-banana",
+              "type": "tf",
+              "prompt": "The banana is yellow.",
+              "lang": "en",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍌"
+              },
+              "say": {
+                "text": "The banana is yellow.",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "answer": true,
+              "explain": "Sí: el plátano es amarillo, yellow."
+            },
+            {
+              "id": "col-sky",
+              "type": "fill",
+              "prompt": "Completa: el cielo es azul.",
+              "visual": {
+                "kind": "emoji",
+                "value": "☁️"
+              },
+              "text": "The sky is ___.",
+              "answers": [
+                [
+                  "blue"
+                ]
+              ],
+              "bank": [
+                "blue",
+                "red",
+                "green"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "numeros",
+      "title": "Los números",
+      "skills": [
+        {
+          "id": "del-1-al-10",
+          "title": "Del 1 al 10",
+          "goal": "Decir, leer y escribir los números del 1 al 10.",
+          "teach": [
+            {
+              "title": "Del 1 al 10",
+              "text": "one, two, three, four, five, six, seven, eight, nine, ten",
+              "lang": "en",
+              "say": {
+                "text": "one, two, three, four, five, six, seven, eight, nine, ten",
+                "lang": "en"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "n10-stars",
+              "type": "mcq",
+              "prompt": "¿Cuántas estrellas hay? Elige en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "⭐⭐⭐⭐"
+              },
+              "options": [
+                {
+                  "text": "four",
+                  "say": {
+                    "text": "four",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "five",
+                  "say": {
+                    "text": "five",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "three",
+                  "say": {
+                    "text": "three",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "two",
+                  "say": {
+                    "text": "two",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "n10-order",
+              "type": "order",
+              "prompt": "Ordena del 1 al 5.",
+              "tokens": [
+                "one",
+                "two",
+                "three",
+                "four",
+                "five"
+              ]
+            },
+            {
+              "id": "n10-listen",
+              "type": "number",
+              "prompt": "Escucha y escribe el número.",
+              "say": {
+                "text": "seven",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "answer": 7,
+              "hint": "Es el número que va después del seis."
+            },
+            {
+              "id": "n10-fish",
+              "type": "mcq",
+              "prompt": "¿Cuántos peces hay?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐟🐟🐟🐟🐟🐟🐟🐟"
+              },
+              "options": [
+                {
+                  "text": "eight",
+                  "say": {
+                    "text": "eight",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "six",
+                  "say": {
+                    "text": "six",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "nine",
+                  "say": {
+                    "text": "nine",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "ten",
+                  "say": {
+                    "text": "ten",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            }
+          ],
+          "generators": [
+            {
+              "kind": "number_words",
+              "id": "nw10",
+              "lang": "en",
+              "min": 1,
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "del-11-al-20",
+          "title": "Del 11 al 20",
+          "goal": "Decir, leer y escribir los números del 11 al 20.",
+          "teach": [
+            {
+              "title": "Del 11 al 20",
+              "text": "eleven, twelve, thirteen, fourteen, fifteen, sixteen, seventeen, eighteen, nineteen, twenty",
+              "lang": "en",
+              "say": {
+                "text": "eleven, twelve, thirteen, fourteen, fifteen, sixteen, seventeen, eighteen, nineteen, twenty",
+                "lang": "en"
+              }
+            },
+            {
+              "title": "¡Escucha bien el final!",
+              "text": "Del 13 al 19 terminan en «teen»: thirteen es 13. Pero thirty es 30. Escucha la diferencia.",
+              "say": {
+                "text": "thirteen, thirty. fourteen, forty.",
+                "lang": "en"
+              },
+              "example": "fourteen = 14 · forty = 40"
+            }
+          ],
+          "items": [
+            {
+              "id": "n20-fifteen",
+              "type": "tf",
+              "prompt": "Escucha. ¿Es el número 15?",
+              "say": {
+                "text": "fifteen",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "visual": {
+                "kind": "text",
+                "value": "15"
+              },
+              "answer": true,
+              "explain": "Fifteen es 15."
+            },
+            {
+              "id": "n20-thirty",
+              "type": "tf",
+              "prompt": "Escucha. ¿Es el número 13?",
+              "say": {
+                "text": "thirty",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "visual": {
+                "kind": "text",
+                "value": "13"
+              },
+              "answer": false,
+              "explain": "Escuchaste thirty, que es 30. El 13 es thirteen."
+            },
+            {
+              "id": "n20-sort",
+              "type": "sort",
+              "prompt": "¿Es menos de 10 o más de 10?",
+              "groups": [
+                {
+                  "label": "Menos de 10",
+                  "items": [
+                    {
+                      "text": "three",
+                      "say": {
+                        "text": "three",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "seven",
+                      "say": {
+                        "text": "seven",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "nine",
+                      "say": {
+                        "text": "nine",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "Más de 10",
+                  "items": [
+                    {
+                      "text": "twelve",
+                      "say": {
+                        "text": "twelve",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "fifteen",
+                      "say": {
+                        "text": "fifteen",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "twenty",
+                      "say": {
+                        "text": "twenty",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "n20-twelve",
+              "type": "spell",
+              "prompt": "Escribe 12 en inglés.",
+              "visual": {
+                "kind": "text",
+                "value": "12"
+              },
+              "say": {
+                "text": "twelve",
+                "lang": "en"
+              },
+              "word": "twelve",
+              "extraLetters": 2
+            }
+          ],
+          "generators": [
+            {
+              "kind": "number_words",
+              "id": "nw20",
+              "lang": "en",
+              "min": 11,
+              "max": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "saludos",
+      "title": "Saludos y emociones",
+      "skills": [
+        {
+          "id": "saludos",
+          "title": "Saludos",
+          "goal": "Saludar, despedirse y dar las gracias.",
+          "teach": [
+            {
+              "title": "Saludos",
+              "text": "Hello = Hola · Goodbye = Adiós",
+              "say": {
+                "text": "Hello! Goodbye!",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "👋"
+              }
+            },
+            {
+              "text": "Good morning = Buenos días · Good night = Buenas noches",
+              "say": {
+                "text": "Good morning! Good night!",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🌅🌙"
+              }
+            },
+            {
+              "text": "How are you? = ¿Cómo estás? · I'm fine, thank you. = Bien, gracias.",
+              "say": {
+                "text": "How are you? I'm fine, thank you.",
+                "lang": "en"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "sal-morning",
+              "type": "mcq",
+              "prompt": "¿Qué dices cuando llegas a la escuela en la mañana?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌅"
+              },
+              "options": [
+                {
+                  "text": "Good morning!",
+                  "say": {
+                    "text": "Good morning!",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "Good night!",
+                  "say": {
+                    "text": "Good night!",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "Goodbye!",
+                  "say": {
+                    "text": "Goodbye!",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "sal-bye",
+              "type": "mcq",
+              "prompt": "¿Cómo te despides?",
+              "visual": {
+                "kind": "emoji",
+                "value": "👋"
+              },
+              "options": [
+                {
+                  "text": "Goodbye!",
+                  "say": {
+                    "text": "Goodbye!",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "Hello!",
+                  "say": {
+                    "text": "Hello!",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "Thank you!",
+                  "say": {
+                    "text": "Thank you!",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "sal-match",
+              "type": "match",
+              "prompt": "Une cada saludo con lo que significa.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "Hello",
+                    "say": {
+                      "text": "Hello",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "text": "Hola",
+                    "say": {
+                      "text": "Hola",
+                      "lang": "es"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Goodbye",
+                    "say": {
+                      "text": "Goodbye",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "text": "Adiós",
+                    "say": {
+                      "text": "Adiós",
+                      "lang": "es"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Thank you",
+                    "say": {
+                      "text": "Thank you",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "text": "Gracias",
+                    "say": {
+                      "text": "Gracias",
+                      "lang": "es"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Please",
+                    "say": {
+                      "text": "Please",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "text": "Por favor",
+                    "say": {
+                      "text": "Por favor",
+                      "lang": "es"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "sal-order",
+              "type": "order",
+              "prompt": "Ordena la pregunta: ¿Cómo estás?",
+              "tokens": [
+                "How",
+                "are",
+                "you?"
+              ]
+            },
+            {
+              "id": "sal-fill",
+              "type": "fill",
+              "prompt": "En la mañana dices:",
+              "text": "Good ___!",
+              "answers": [
+                [
+                  "morning"
+                ]
+              ],
+              "bank": [
+                "morning",
+                "cat",
+                "red"
+              ]
+            },
+            {
+              "id": "sal-thanks",
+              "type": "tf",
+              "prompt": "«Thank you» quiere decir «gracias».",
+              "say": {
+                "text": "Thank you",
+                "lang": "en"
+              },
+              "answer": true
+            }
+          ]
+        },
+        {
+          "id": "emociones",
+          "title": "¿Cómo me siento?",
+          "goal": "Decir cómo se siente con I am…",
+          "teach": [
+            {
+              "title": "¿Cómo te sientes?",
+              "text": "happy = feliz · sad = triste · angry = enojado o enojada",
+              "say": {
+                "text": "happy, sad, angry",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "😀😢😠"
+              }
+            },
+            {
+              "text": "tired = cansado o cansada · hungry = con hambre · scared = con miedo",
+              "say": {
+                "text": "tired, hungry, scared",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "😴😋😨"
+              }
+            },
+            {
+              "text": "Para decir cómo estás: I am happy. = Estoy feliz.",
+              "say": {
+                "text": "I am happy.",
+                "lang": "en"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "fe-happy",
+              "type": "mcq",
+              "prompt": "Escucha. ¿Cuál carita es?",
+              "say": {
+                "text": "happy",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "😀"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "😢"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "😠"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "😴"
+                  }
+                }
+              ],
+              "answer": 0,
+              "explain": "Happy es feliz 😀."
+            },
+            {
+              "id": "fe-sad",
+              "type": "mcq",
+              "prompt": "¿Cómo se siente?",
+              "visual": {
+                "kind": "emoji",
+                "value": "😢"
+              },
+              "options": [
+                {
+                  "text": "sad",
+                  "say": {
+                    "text": "sad",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "happy",
+                  "say": {
+                    "text": "happy",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "hungry",
+                  "say": {
+                    "text": "hungry",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "fe-memory",
+              "type": "memory",
+              "prompt": "Memoria: une la palabra con la carita.",
+              "pairs": [
+                {
+                  "a": {
+                    "text": "sad",
+                    "say": {
+                      "text": "sad",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "😢"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "happy",
+                    "say": {
+                      "text": "happy",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "😀"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "tired",
+                    "say": {
+                      "text": "tired",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "😴"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "angry",
+                    "say": {
+                      "text": "angry",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "😠"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "fe-hungry",
+              "type": "fill",
+              "prompt": "Tienes mucha hambre. Completa:",
+              "visual": {
+                "kind": "emoji",
+                "value": "😋"
+              },
+              "text": "I am ___.",
+              "answers": [
+                [
+                  "hungry"
+                ]
+              ],
+              "bank": [
+                "hungry",
+                "happy",
+                "tired"
+              ]
+            },
+            {
+              "id": "fe-spell-sad",
+              "type": "spell",
+              "prompt": "Escribe «triste» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "😢"
+              },
+              "say": {
+                "text": "sad",
+                "lang": "en"
+              },
+              "word": "sad",
+              "extraLetters": 2
+            },
+            {
+              "id": "fe-order",
+              "type": "order",
+              "prompt": "Ordena: Yo estoy feliz.",
+              "tokens": [
+                "I",
+                "am",
+                "happy"
+              ],
+              "distractors": [
+                "sad"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "familia",
+      "title": "Mi familia",
+      "skills": [
+        {
+          "id": "familia",
+          "title": "Mi familia",
+          "goal": "Nombrar a la familia en inglés.",
+          "teach": [
+            {
+              "title": "Mi familia",
+              "text": "mom = mamá · dad = papá",
+              "say": {
+                "text": "mom, dad",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "👩👨"
+              }
+            },
+            {
+              "text": "sister = hermana · brother = hermano · baby = bebé",
+              "say": {
+                "text": "sister, brother, baby",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "👧👦👶"
+              }
+            },
+            {
+              "text": "grandma = abuela · grandpa = abuelo",
+              "say": {
+                "text": "grandma, grandpa",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "👵👴"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "fam-sister",
+              "type": "mcq",
+              "prompt": "¿Cómo se dice «hermana» en inglés?",
+              "visual": {
+                "kind": "emoji",
+                "value": "👧"
+              },
+              "options": [
+                {
+                  "text": "sister",
+                  "say": {
+                    "text": "sister",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "brother",
+                  "say": {
+                    "text": "brother",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "baby",
+                  "say": {
+                    "text": "baby",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "dad",
+                  "say": {
+                    "text": "dad",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "fam-match",
+              "type": "match",
+              "prompt": "Une cada palabra con su dibujo.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "grandma",
+                    "say": {
+                      "text": "grandma",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "👵"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "grandpa",
+                    "say": {
+                      "text": "grandpa",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "👴"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "baby",
+                    "say": {
+                      "text": "baby",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "👶"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "brother",
+                    "say": {
+                      "text": "brother",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "👦"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "fam-dad",
+              "type": "tf",
+              "prompt": "«Dad» quiere decir «papá».",
+              "say": {
+                "text": "dad",
+                "lang": "en"
+              },
+              "answer": true
+            },
+            {
+              "id": "fam-fill",
+              "type": "fill",
+              "prompt": "Completa con la palabra del dibujo.",
+              "visual": {
+                "kind": "emoji",
+                "value": "👵"
+              },
+              "text": "This is my ___.",
+              "answers": [
+                [
+                  "grandma"
+                ]
+              ],
+              "bank": [
+                "grandma",
+                "grandpa",
+                "baby"
+              ]
+            },
+            {
+              "id": "fam-spell-mom",
+              "type": "spell",
+              "prompt": "Escribe «mamá» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "👩"
+              },
+              "say": {
+                "text": "mom",
+                "lang": "en"
+              },
+              "word": "mom",
+              "extraLetters": 2
+            },
+            {
+              "id": "fam-order",
+              "type": "order",
+              "prompt": "Ordena: Ella es mi hermana.",
+              "tokens": [
+                "She",
+                "is",
+                "my",
+                "sister"
+              ]
+            },
+            {
+              "id": "fam-sort",
+              "type": "sort",
+              "prompt": "¿Es una persona adulta o una niña o niño?",
+              "groups": [
+                {
+                  "label": "Adultos",
+                  "items": [
+                    {
+                      "text": "mom",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "👩"
+                      },
+                      "say": {
+                        "text": "mom",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "dad",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "👨"
+                      },
+                      "say": {
+                        "text": "dad",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "grandma",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "👵"
+                      },
+                      "say": {
+                        "text": "grandma",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "Niñas y niños",
+                  "items": [
+                    {
+                      "text": "sister",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "👧"
+                      },
+                      "say": {
+                        "text": "sister",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "brother",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "👦"
+                      },
+                      "say": {
+                        "text": "brother",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "baby",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "👶"
+                      },
+                      "say": {
+                        "text": "baby",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "animales",
+      "title": "Los animales",
+      "skills": [
+        {
+          "id": "animales",
+          "title": "Los animales",
+          "goal": "Nombrar animales comunes.",
+          "teach": [
+            {
+              "title": "Animales",
+              "text": "cat = gato · dog = perro · bird = pájaro · fish = pez",
+              "say": {
+                "text": "cat, dog, bird, fish",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🐱🐶🐦🐟"
+              }
+            },
+            {
+              "text": "turtle = tortuga · rabbit = conejo · frog = rana · duck = pato",
+              "say": {
+                "text": "turtle, rabbit, frog, duck",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🐢🐰🐸🦆"
+              }
+            },
+            {
+              "text": "horse = caballo · cow = vaca · bee = abeja",
+              "say": {
+                "text": "horse, cow, bee",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🐴🐮🐝"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "ani-dog",
+              "type": "mcq",
+              "prompt": "Escucha. ¿Qué animal es?",
+              "say": {
+                "text": "dog",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🐶"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🐱"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🐴"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🐮"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "ani-turtle",
+              "type": "mcq",
+              "prompt": "¿Cómo se dice «tortuga» en inglés?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐢"
+              },
+              "options": [
+                {
+                  "text": "turtle",
+                  "say": {
+                    "text": "turtle",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "rabbit",
+                  "say": {
+                    "text": "rabbit",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "frog",
+                  "say": {
+                    "text": "frog",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "duck",
+                  "say": {
+                    "text": "duck",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "ani-memory",
+              "type": "memory",
+              "prompt": "Memoria: une cada animal con su nombre.",
+              "pairs": [
+                {
+                  "a": {
+                    "text": "cat",
+                    "say": {
+                      "text": "cat",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🐱"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "frog",
+                    "say": {
+                      "text": "frog",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🐸"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "horse",
+                    "say": {
+                      "text": "horse",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🐴"
+                    }
+                  }
+                },
+                {
+                  "a": {
+                    "text": "duck",
+                    "say": {
+                      "text": "duck",
+                      "lang": "en"
+                    }
+                  },
+                  "b": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🦆"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ani-cow",
+              "type": "fill",
+              "prompt": "¿Quién dice «muuu»?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐮"
+              },
+              "text": "The ___ says moo.",
+              "answers": [
+                [
+                  "cow"
+                ]
+              ],
+              "bank": [
+                "cow",
+                "cat",
+                "duck"
+              ]
+            },
+            {
+              "id": "ani-frog",
+              "type": "tf",
+              "prompt": "This is a frog.",
+              "lang": "en",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐸"
+              },
+              "say": {
+                "text": "This is a frog.",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "answer": true
+            },
+            {
+              "id": "ani-horse",
+              "type": "tf",
+              "prompt": "This is a horse.",
+              "lang": "en",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐰"
+              },
+              "say": {
+                "text": "This is a horse.",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "answer": false,
+              "explain": "Es un conejo: a rabbit 🐰."
+            },
+            {
+              "id": "ani-wings",
+              "type": "sort",
+              "prompt": "¿Tiene alas o no tiene alas?",
+              "groups": [
+                {
+                  "label": "Tiene alas",
+                  "items": [
+                    {
+                      "text": "bird",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "🐦"
+                      },
+                      "say": {
+                        "text": "bird",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "duck",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "🦆"
+                      },
+                      "say": {
+                        "text": "duck",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "bee",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "🐝"
+                      },
+                      "say": {
+                        "text": "bee",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "No tiene alas",
+                  "items": [
+                    {
+                      "text": "cat",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "🐱"
+                      },
+                      "say": {
+                        "text": "cat",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "dog",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "🐶"
+                      },
+                      "say": {
+                        "text": "dog",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "cow",
+                      "visual": {
+                        "kind": "emoji",
+                        "value": "🐮"
+                      },
+                      "say": {
+                        "text": "cow",
+                        "lang": "en"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "ani-spell-cat",
+              "type": "spell",
+              "prompt": "Escribe «gato» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐱"
+              },
+              "say": {
+                "text": "cat",
+                "lang": "en"
+              },
+              "word": "cat",
+              "extraLetters": 2
+            },
+            {
+              "id": "ani-spell-dog",
+              "type": "spell",
+              "prompt": "Escribe «perro» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐶"
+              },
+              "say": {
+                "text": "dog",
+                "lang": "en"
+              },
+              "word": "dog",
+              "extraLetters": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "salon",
+      "title": "En el salón",
+      "skills": [
+        {
+          "id": "salon",
+          "title": "En el salón",
+          "goal": "Nombrar los útiles escolares.",
+          "teach": [
+            {
+              "title": "En el salón",
+              "text": "pencil = lápiz · pen = pluma · book = libro",
+              "say": {
+                "text": "pencil, pen, book",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "✏️🖊️📘"
+              }
+            },
+            {
+              "text": "ruler = regla · scissors = tijeras · crayon = crayola",
+              "say": {
+                "text": "ruler, scissors, crayon",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "📏✂️🖍️"
+              }
+            },
+            {
+              "text": "backpack = mochila · notebook = cuaderno",
+              "say": {
+                "text": "backpack, notebook",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🎒📓"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "cls-pencil",
+              "type": "mcq",
+              "prompt": "Escucha. ¿Cuál es?",
+              "say": {
+                "text": "pencil",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "options": [
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "✏️"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "📘"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "✂️"
+                  }
+                },
+                {
+                  "visual": {
+                    "kind": "emoji",
+                    "value": "🎒"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "cls-backpack",
+              "type": "mcq",
+              "prompt": "¿Cómo se dice «mochila» en inglés?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎒"
+              },
+              "options": [
+                {
+                  "text": "backpack",
+                  "say": {
+                    "text": "backpack",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "book",
+                  "say": {
+                    "text": "book",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "ruler",
+                  "say": {
+                    "text": "ruler",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "pen",
+                  "say": {
+                    "text": "pen",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0
+            },
+            {
+              "id": "cls-match",
+              "type": "match",
+              "prompt": "Une cada cosa con su nombre.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "book",
+                    "say": {
+                      "text": "book",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "📘"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "scissors",
+                    "say": {
+                      "text": "scissors",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "✂️"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "ruler",
+                    "say": {
+                      "text": "ruler",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "📏"
+                    }
+                  }
+                },
+                {
+                  "left": {
+                    "text": "crayon",
+                    "say": {
+                      "text": "crayon",
+                      "lang": "en"
+                    }
+                  },
+                  "right": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🖍️"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "cls-fill",
+              "type": "fill",
+              "prompt": "Completa con la palabra del dibujo.",
+              "visual": {
+                "kind": "emoji",
+                "value": "✂️"
+              },
+              "text": "I have ___.",
+              "answers": [
+                [
+                  "scissors"
+                ]
+              ],
+              "bank": [
+                "scissors",
+                "a book",
+                "a pen"
+              ]
+            },
+            {
+              "id": "cls-ruler",
+              "type": "tf",
+              "prompt": "This is a ruler.",
+              "lang": "en",
+              "visual": {
+                "kind": "emoji",
+                "value": "✏️"
+              },
+              "say": {
+                "text": "This is a ruler.",
+                "lang": "en"
+              },
+              "autoSay": true,
+              "answer": false,
+              "explain": "Es un lápiz: a pencil ✏️. A ruler es una regla 📏."
+            },
+            {
+              "id": "cls-order",
+              "type": "order",
+              "prompt": "Ordena: Es mi libro.",
+              "tokens": [
+                "It",
+                "is",
+                "my",
+                "book"
+              ]
+            },
+            {
+              "id": "cls-spell-book",
+              "type": "spell",
+              "prompt": "Escribe «libro» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "📘"
+              },
+              "say": {
+                "text": "book",
+                "lang": "en"
+              },
+              "word": "book",
+              "extraLetters": 2
+            },
+            {
+              "id": "cls-spell-pen",
+              "type": "spell",
+              "prompt": "Escribe «pluma» en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🖊️"
+              },
+              "say": {
+                "text": "pen",
+                "lang": "en"
+              },
+              "word": "pen",
+              "extraLetters": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "la-hora",
+      "title": "La hora",
+      "skills": [
+        {
+          "id": "en-punto-y-media",
+          "title": "En punto y y media",
+          "goal": "Decir la hora en punto (o'clock) y la media hora (half past).",
+          "teach": [
+            {
+              "title": "¿Qué hora es?",
+              "text": "En inglés se pregunta: What time is it?",
+              "say": {
+                "text": "What time is it?",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "clock",
+                "h": 3,
+                "m": 0
+              }
+            },
+            {
+              "title": "En punto: o'clock",
+              "text": "Cuando la manecilla larga está en el 12, decimos «o'clock».",
+              "say": {
+                "text": "three o'clock",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "clock",
+                "h": 3,
+                "m": 0
+              },
+              "example": "three o'clock"
+            },
+            {
+              "title": "Y media: half past",
+              "text": "Cuando la manecilla larga está en el 6, decimos «half past» y la hora.",
+              "say": {
+                "text": "half past three",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "clock",
+                "h": 3,
+                "m": 30
+              },
+              "example": "half past three"
+            }
+          ],
+          "items": [
+            {
+              "id": "time-three",
+              "type": "tf",
+              "prompt": "¿El reloj marca «three o'clock»?",
+              "visual": {
+                "kind": "clock",
+                "h": 3,
+                "m": 0
+              },
+              "say": {
+                "text": "three o'clock",
+                "lang": "en"
+              },
+              "answer": true,
+              "explain": "Sí: las tres en punto son three o'clock."
+            },
+            {
+              "id": "time-half-six",
+              "type": "mcq",
+              "prompt": "What time is it?",
+              "lang": "en",
+              "visual": {
+                "kind": "clock",
+                "h": 6,
+                "m": 30
+              },
+              "options": [
+                {
+                  "text": "half past six",
+                  "say": {
+                    "text": "half past six",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "six o'clock",
+                  "say": {
+                    "text": "six o'clock",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "half past seven",
+                  "say": {
+                    "text": "half past seven",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "seven o'clock",
+                  "say": {
+                    "text": "seven o'clock",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0,
+              "hint": "La manecilla larga apunta al 6: es «half past».",
+              "explain": "Las seis y media es half past six."
+            }
+          ],
+          "generators": [
+            {
+              "kind": "clock",
+              "id": "clk30",
+              "lang": "en",
+              "step": 30
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

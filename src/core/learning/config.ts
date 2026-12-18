@@ -21,6 +21,11 @@ export interface LearningConfig {
   session: {
     /** New items allowed in one 'learn'/'review' session (more only when nothing else is left). */
     maxNewPerSession: number;
+    /**
+     * In a 'learn' session (the target brings a new skill) this share of the questions is kept for
+     * new items, so due reviews cannot crowd the new skill out (at least room for its first passage group).
+     */
+    learnNewShare: number;
     /** Hard bounds of a session's question count (buildSession clamps the target to these). */
     minQuestions: number;
     maxQuestions: number;
@@ -88,6 +93,8 @@ export interface LearningConfig {
     grande: { passageWords: number };
     /** Warn when a skill without a generator has fewer items than this. */
     minItemsPerSkill: number;
+    /** Warn when fewer questions than this use a passage (a text is worth 3-5 questions). */
+    minPassageQuestions: number;
     timesTable: { min: number; max: number };
     addSubMax: number;
     denominators: { min: number; max: number };
@@ -110,6 +117,7 @@ export const LEARNING_CONFIG: LearningConfig = {
   },
   session: {
     maxNewPerSession: 5,
+    learnNewShare: 0.5,
     minQuestions: 1,
     maxQuestions: 40,
   },
@@ -150,6 +158,7 @@ export const LEARNING_CONFIG: LearningConfig = {
     peque: { promptMax: 140, optionMax: 60, passageWords: 120 },
     grande: { passageWords: 350 },
     minItemsPerSkill: 4,
+    minPassageQuestions: 3,
     timesTable: { min: 1, max: 12 },
     addSubMax: 100,
     denominators: { min: 2, max: 12 },
@@ -161,8 +170,10 @@ export const LEARNING_CONFIG: LearningConfig = {
   },
 };
 
-/** Valid id: lowercase letters, digits, "_" and "-", 1-40 characters. */
+/** Valid id: lowercase letters, digits, "_" and "-", 1-40 characters (and not one of RESERVED_IDS). */
 export const ID_PATTERN = /^[a-z0-9_-]+$/;
+/** Ids that would clash with JavaScript object internals when used as keys (e.g. in a study plan). */
+export const RESERVED_IDS: readonly string[] = ['__proto__', 'constructor', 'prototype'];
 
 export const SUBJECT_IDS = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'] as const;
 export const LANGS = ['es', 'en'] as const;

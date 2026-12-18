@@ -86,13 +86,13 @@ function runBody(save: SaveFile, ctx: Ctx, pid: ProfileId, body: CommandBody): v
 /**
  * Apply one command to a player at most once. Returns true when it was new here (applied, or
  * consumed because the body is unknown or malformed); false when it had been applied before or the
- * player does not exist. Never throws: if the action fails half-way the player is put back as it was
+ * player does not exist. `keep`: ids the server still lists (never forgotten from `received`). Never throws: if the action fails half-way the player is put back as it was
  * (with the id remembered) and its events are dropped.
  */
-export function applyCommand(save: SaveFile, ctx: Ctx, pid: ProfileId, id: string, rawBody: unknown): boolean {
+export function applyCommand(save: SaveFile, ctx: Ctx, pid: ProfileId, id: string, rawBody: unknown, keep?: ReadonlySet<string>): boolean {
   const p = getProfile(save, pid);
   if (!p || typeof id !== 'string' || !id) return false;
-  if (!addReceived(p, id)) return false;
+  if (!addReceived(p, id, keep)) return false;
   const body = parseCommandBody(rawBody);
   if (!body) return true;
   const before = clone(save.profiles[pid]);
@@ -119,7 +119,7 @@ export function queueCommand(save: SaveFile, ctx: Ctx, to: ProfileId, body: Comm
   while (!ID_RE.test(id) || cloud.outbox.some(c => c.id === id)) id = uid('cmd', ctx.rng, 12);
   const cmd: CloudCommand = { id, to, at: ctx.now, sent: false, body: clone(body) };
   cloud.outbox.push(cmd);
-  cloud.outbox = pruneOutbox(cloud.outbox, ctx.now);
+  cloud.outbox = pruneOutbox(cloud.outbox, ctx.now, false); // ages only with the server's clock (cloudPull)
   return id;
 }
 

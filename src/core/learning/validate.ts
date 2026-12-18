@@ -9,8 +9,10 @@
  */
 import type { ContentIndex, ContentPack } from '../types';
 import {
-  ACCENT_TAG, AUDIENCES, GENERATOR_KINDS, ID_PATTERN, LANGS, LEARNING_CONFIG, QUESTION_TYPES, SUBJECT_IDS,
+  ACCENT_TAG, AUDIENCES, GENERATOR_KINDS, ID_PATTERN, LANGS, LEARNING_CONFIG, QUESTION_TYPES, RESERVED_IDS, SUBJECT_IDS,
 } from './config';
+import { normalizeText } from './words';
+import { isDayKey } from '../util/time';
 
 export type PackValidation = { ok: true; pack: ContentPack; warnings: string[] } | { ok: false; errors: string[]; warnings: string[] };
 export type IndexValidation = { ok: true; index: ContentIndex; warnings: string[] } | { ok: false; errors: string[]; warnings: string[] };
@@ -22,6 +24,9 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+/** Own-key lookup (never an inherited Object.prototype member such as "constructor" or "__proto__"). */
+const own = <T>(table: Record<string, T>, key: string): T | undefined =>
+  Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
 const q = (s: string) => JSON.stringify(s);
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 export const BLANK = /_{3,}/g;
@@ -40,6 +45,7 @@ function checkId(r: Report, path: string, v: unknown, what = 'id'): v is string 
   if (!isStr(v) || !v) { r.err(path, `${what} is missing (lowercase letters, digits, "_" or "-")`); return false; }
   if (!ID_PATTERN.test(v)) { r.err(path, `${what} ${q(v)} may only use lowercase letters a-z, digits, "_" and "-"`); return false; }
   if (v.length > V.idMaxLength) { r.err(path, `${what} ${q(v)} is longer than ${V.idMaxLength} characters`); return false; }
+  if (RESERVED_IDS.includes(v)) { r.err(path, `${what} ${q(v)} is a reserved word, choose another id`); return false; }
   return true;
 }
 
@@ -66,8 +72,9 @@ function checkVisual(r: Report, path: string, v: unknown) {
   if (v === undefined) return;
   if (!isObj(v)) { r.err(path, 'visual must be an object with a "kind"'); return; }
   const kind = v.kind;
-  if (!isStr(kind) || !VISUAL_KEYS[kind]) { r.err(path, `visual.kind must be one of ${Object.keys(VISUAL_KEYS).join(', ')}`); return; }
-  r.unknownKeys(v, `${path}.visual`, VISUAL_KEYS[kind]);
+  const keys = isStr(kind) ? own(VISUAL_KEYS, kind) : undefined;
+  if (!isStr(kind) || !keys) { r.err(path, `visual.kind must be one of ${Object.keys(VISUAL_KEYS).join(', ')}`); return; }
+  r.unknownKeys(v, `${path}.visual`, keys);
   switch (kind) {
     case 'emoji': case 'text':
       if (!nonEmpty(v.value)) r.err(path, `visual ${kind} needs a non-empty "value"`);
@@ -106,9 +113,10 @@ function checkVisual(r: Report, path: string, v: unknown) {
 
 /** Comparable key of a choice (two options with the same key look the same to a child). */
 export function choiceKey(c: unknown): string {
-  if (isStr(c)) return 't:' + c.trim().toLowerCase();
+  // case matters: "Leo" and "leo" are different options in a capital-letters question
+  if (isStr(c)) return 't:' + c.trim().replace(/\s+/g, ' ');
   if (isObj(c)) {
-    if (nonEmpty(c.text)) return 't:' + c.text.trim().toLowerCase();
+    if (nonEmpty(c.text)) return 't:' + c.text.trim().replace(/\s+/g, ' ');
     if (c.visual !== undefined) return 'v:' + JSON.stringify(c.visual);
   }
   return '?:' + JSON.stringify(c);
@@ -148,7 +156,16 @@ const TYPE_KEYS: Record<string, readonly string[]> = {
   memory: ['pairs'],
 };
 
-interface PackCtx { r: Report; forPeque: boolean; passages: Set<string>; usedPassages: Set<string>; itemIds: Map<string, string> }
+interface PackCtx {
+  r: Report;
+  forPeque: boolean;
+  passages: Set<string>;
+  usedPassages: Set<string>;
+  itemIds: Map<string, string>;
+  /** Path of the skill being checked, and per passage: how many questions use it, from which skills. */
+  skill: string;
+  passageUse: Map<string, { count: number; skills: Set<string> }>;
+}
 
 function checkQuestion(c: PackCtx, path0: string, raw: unknown) {
   const { r } = c;
@@ -165,7 +182,7 @@ function checkQuestion(c: PackCtx, path0: string, raw: unknown) {
     r.err(path, `type must be one of ${QUESTION_TYPES.join(', ')}${type === undefined ? ' (missing)' : `, not ${JSON.stringify(type)}`}`);
     return;
   }
-  r.unknownKeys(raw, path, [...BASE_KEYS, ...TYPE_KEYS[type as string]]);
+  r.unknownKeys(raw, path, [...BASE_KEYS, ...(own(TYPE_KEYS, type as string) ?? [])]);
   if (!nonEmpty(raw.prompt)) r.err(path, 'prompt is empty');
   else if (c.forPeque && raw.prompt.length > V.peque.promptMax) r.warn(path, `prompt is ${raw.prompt.length} characters (over ${V.peque.promptMax} is long for new readers)`);
   checkLang(r, path, raw.lang, 'lang', false);
@@ -179,7 +196,13 @@ function checkQuestion(c: PackCtx, path0: string, raw: unknown) {
   if (raw.tags !== undefined && (!Array.isArray(raw.tags) || raw.tags.some(t => !nonEmpty(t)))) r.err(path, 'tags must be a list of non-empty texts');
   if (raw.passage !== undefined) {
     if (!isStr(raw.passage) || !c.passages.has(raw.passage)) r.err(path, `passage ${JSON.stringify(raw.passage)} does not exist in "passages"`);
-    else c.usedPassages.add(raw.passage);
+    else {
+      c.usedPassages.add(raw.passage);
+      const use = c.passageUse.get(raw.passage) ?? { count: 0, skills: new Set<string>() };
+      use.count++;
+      use.skills.add(c.skill);
+      c.passageUse.set(raw.passage, use);
+    }
   }
 
   switch (type) {
@@ -233,7 +256,8 @@ function checkQuestion(c: PackCtx, path0: string, raw: unknown) {
         if (!Array.isArray(raw.distractors)) r.err(path, 'distractors must be a list of texts');
         else raw.distractors.forEach((d, i) => {
           if (!nonEmpty(d)) r.err(`${path}.distractors[${i}]`, 'is empty');
-          else if (tokens.some(t => isStr(t) && t.trim().toLowerCase() === d.trim().toLowerCase())) {
+          // compared the way answers are checked (case and spacing ignored), so "the" vs "The" is ambiguous too
+          else if (tokens.some(t => isStr(t) && normalizeText(t, true) === normalizeText(d, true))) {
             r.err(`${path}.distractors[${i}]`, `${q(d)} is also a token (the answer would be ambiguous)`);
           }
         });
@@ -392,11 +416,26 @@ export function audienceIncludesPeque(audience: unknown): boolean {
   return audience === undefined || audience === 'all' || audience === 'peque';
 }
 
+/** Skill and unit titles become quest titles ("Aprende: <title>"), so a few shapes read badly. */
+function titleAdvice(r: Report, path: string, title: string) {
+  if (title.includes(':')) r.warn(path, `title ${q(title)} has ":"; quest titles already start with "Aprende:" or "Repasa:"`);
+  if (/\by y\b/i.test(title)) r.warn(path, `title ${q(title)} has "y y" (typo?)`);
+}
+
 /**
  * Validate a study pack (parsed JSON). On success the pack is returned (a deep copy) with the
- * warnings; on failure every error is listed with its path.
+ * warnings; on failure every error is listed with its path. Never throws: anything unexpected in
+ * the input becomes an error.
  */
 export function validatePack(raw: unknown): PackValidation {
+  try {
+    return checkPack(raw);
+  } catch (e) {
+    return { ok: false, errors: [`pack: could not be checked (${e instanceof Error ? e.message : String(e)})`], warnings: [] };
+  }
+}
+
+function checkPack(raw: unknown): PackValidation {
   const r = new Report();
   if (!isObj(raw)) return { ok: false, errors: ['pack: must be a JSON object'], warnings: [] };
   const P = 'pack';
@@ -412,7 +451,7 @@ export function validatePack(raw: unknown): PackValidation {
   if (raw.audience !== undefined && !AUDIENCES.includes(raw.audience as never)) r.err(P, `audience must be "peque", "grande" or "all", not ${JSON.stringify(raw.audience)}`);
   if (raw.default !== undefined && typeof raw.default !== 'boolean') r.err(P, 'default must be true or false');
   const forPeque = audienceIncludesPeque(raw.audience);
-  const c: PackCtx = { r, forPeque, passages: new Set(), usedPassages: new Set(), itemIds: new Map() };
+  const c: PackCtx = { r, forPeque, passages: new Set(), usedPassages: new Set(), itemIds: new Map(), skill: '', passageUse: new Map() };
 
   if (raw.passages !== undefined) {
     if (!Array.isArray(raw.passages)) r.err(P, 'passages must be a list');
@@ -451,6 +490,7 @@ export function validatePack(raw: unknown): PackValidation {
         unitIds.add(u.id as string);
       }
       if (!nonEmpty(u.title)) r.err(up, 'title is empty');
+      else titleAdvice(r, up, u.title);
       if (u.description !== undefined && !isStr(u.description)) r.err(up, 'description must be a text');
       if (!Array.isArray(u.skills) || u.skills.length === 0) { r.err(up, 'skills must be a non-empty list'); return; }
       const skillIds = new Set<string>();
@@ -464,6 +504,8 @@ export function validatePack(raw: unknown): PackValidation {
           skillIds.add(s.id as string);
         }
         if (!nonEmpty(s.title)) r.err(sp, 'title is empty');
+        else titleAdvice(r, sp, s.title);
+        c.skill = sp0;
         if (s.goal !== undefined && !isStr(s.goal)) r.err(sp, 'goal must be a text');
         if (s.teach !== undefined) {
           if (!Array.isArray(s.teach)) r.err(sp, 'teach must be a list of cards');
@@ -493,17 +535,36 @@ export function validatePack(raw: unknown): PackValidation {
     });
   }
   for (const id of c.passages) if (!c.usedPassages.has(id)) r.warn(`passages (id ${q(id)})`, 'no question uses this passage');
+  for (const [id, use] of c.passageUse) {
+    if (use.skills.size > 1) {
+      r.warn(`passages (id ${q(id)})`, `its questions are split across ${[...use.skills].join(', ')}: keep them in one skill`);
+    }
+    if (use.count < V.minPassageQuestions) {
+      r.warn(`passages (id ${q(id)})`, `only ${use.count} question(s) use it (a text is worth ${V.minPassageQuestions}-5 questions)`);
+    }
+  }
 
   if (r.errors.length) return { ok: false, errors: r.errors, warnings: r.warnings };
   return { ok: true, pack: JSON.parse(JSON.stringify(raw)) as ContentPack, warnings: r.warnings };
 }
 
-/** Validate `public/content/index.json`. */
+/** "packs/a.json", "v1.2/a.b.json": relative, lowercase, no empty or dot-leading folder (so no "//", "..", "/x"). */
+const INDEX_FILE = /^(?:[a-z0-9_-][a-z0-9_.-]*\/)*[a-z0-9_-][a-z0-9_.-]*\.json$/;
+
+/** Validate `public/content/index.json`. Never throws. */
 export function validateIndex(raw: unknown): IndexValidation {
+  try {
+    return checkIndex(raw);
+  } catch (e) {
+    return { ok: false, errors: [`index: could not be checked (${e instanceof Error ? e.message : String(e)})`], warnings: [] };
+  }
+}
+
+function checkIndex(raw: unknown): IndexValidation {
   const r = new Report();
   if (!isObj(raw)) return { ok: false, errors: ['index: must be a JSON object'], warnings: [] };
   r.unknownKeys(raw, 'index', ['updated', 'packs']);
-  if (!nonEmpty(raw.updated) || !/^\d{4}-\d{2}-\d{2}/.test(raw.updated)) r.err('index', 'updated must be a date "YYYY-MM-DD"');
+  if (!isDayKey(raw.updated)) r.err('index', `updated must be a real date "YYYY-MM-DD", not ${JSON.stringify(raw.updated)}`);
   if (!Array.isArray(raw.packs)) {
     r.err('index', 'packs must be a list');
   } else {
@@ -518,7 +579,7 @@ export function validateIndex(raw: unknown): IndexValidation {
         if (ids.has(p.id as string)) r.err(pp, `pack ${q(p.id)} is listed twice (also index.packs[${ids.get(p.id as string)}])`);
         else ids.set(p.id as string, i);
       }
-      if (!nonEmpty(p.file) || !/^[a-z0-9_\-/]+\.json$/.test(p.file) || p.file.startsWith('/') || p.file.includes('..')) {
+      if (!nonEmpty(p.file) || !INDEX_FILE.test(p.file)) {
         r.err(pp, `file must be a relative path like "packs/${isStr(p.id) ? p.id : 'my-pack'}.json"`);
       } else if (files.has(p.file)) {
         r.err(pp, `file ${q(p.file)} is listed twice`);

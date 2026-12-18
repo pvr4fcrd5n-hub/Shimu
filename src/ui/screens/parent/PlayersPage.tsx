@@ -4,9 +4,16 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { profileList, type ProfileCard } from '../../../core/selectors';
+import type { ProfileStage } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Sheet, TextField, formatNumber, uiSound } from '../../kit';
-import { ChildAvatar, Note, notify } from './common';
+import { ChildAvatar, Choices, Note, notify } from './common';
+
+/** Estilo de juego (GAME_DESIGN §8): what changes for the player, one line each. */
+const STYLES: { value: ProfileStage; label: string; hint: string; icon: 'paw' | 'quests' }[] = [
+  { value: 'peque', label: 'Peque (7 a 9)', hint: 'Textos sencillos y se lee en voz alta.', icon: 'paw' },
+  { value: 'grande', label: 'Grande (10 o más)', hint: 'Más como una lista de tareas, sin lectura en voz alta y con «Mis metas».', icon: 'quests' },
+];
 
 /** Same limit as the creator's name step. */
 const NAME_MAX = 12;
@@ -16,8 +23,25 @@ export function PlayersPage() {
   const app = useApp();
   const list = useSave(save => profileList(save));
   const wallets = useSave(save => Object.fromEntries(save.order.filter(id => save.profiles[id]).map(id => [id, save.profiles[id].wallet])));
+  const goals = useSave(save => {
+    const n: Record<string, number> = {};
+    for (const t of Object.values(save.family.tasks)) {
+      if (t.source !== 'self' || t.assignees === 'all') continue;
+      for (const id of t.assignees) n[id] = (n[id] ?? 0) + 1;
+    }
+    return n;
+  });
   const [renaming, setRenaming] = useState<ProfileCard | null>(null);
   const [deleting, setDeleting] = useState<ProfileCard | null>(null);
+
+  const setStage = (p: ProfileCard, stage: ProfileStage): void => {
+    if (p.stage === stage) return;
+    if (app.ok(app.actions.setProfileStage(p.id, stage)) === null) return;
+    const n = goals[p.id] ?? 0;
+    notify(stage === 'grande'
+      ? { text: `${p.name} ahora juega en modo Grande. Ya puede poner sus metas en «Mi día».`, icon: 'flag', tone: 'lilac' }
+      : { text: n ? `${p.name} ahora juega en modo Peque. Sus metas siguen en «Tareas».` : `${p.name} ahora juega en modo Peque.`, icon: 'paw', tone: 'leaf' });
+  };
 
   if (!list.length) {
     return (
@@ -40,6 +64,14 @@ export function PlayersPage() {
                 <span><Icon name="star" size={22} />{formatNumber(wallets[p.id]?.stars ?? 0)}</span>
               </div>
             </div>
+            <Choices
+              class="s-parent__player-style"
+              label="Estilo de juego"
+              value={p.stage}
+              onChange={v => setStage(p, v)}
+              cols={1}
+              options={STYLES.map(o => ({ value: o.value, label: o.label, hint: o.hint, icon: o.icon, tone: o.value === 'grande' ? 'lilac' : 'leaf' }))}
+            />
             <div class="s-parent__player-actions">
               <Button variant="secondary" size="sm" icon="edit" onClick={() => setRenaming(p)}>Nombre</Button>
               <Button variant="secondary" size="sm" icon="outfits" onClick={() => app.ui.open('creator', { profile: p.id })}>Nuevo look</Button>

@@ -74,9 +74,9 @@ export function mergeDocs(base: FamilyDoc | null, mine: FamilyDoc, theirs: Famil
   const claimed: Record<string, string[]> = {};
   for (const src of [mine.team.claimed, theirs.team.claimed]) {
     for (const [pid, list] of Object.entries(src)) {
-      if (gone.has(pid)) continue;
-      const cur = claimed[pid] ?? [];
-      for (const m of list) if (!cur.includes(m)) cur.push(m);
+      if (gone.has(pid) || !Array.isArray(list)) continue;
+      const cur = has(claimed, pid) ? claimed[pid] : [];
+      for (const m of list) if (typeof m === 'string' && !cur.includes(m)) cur.push(m);
       claimed[pid] = cur;
     }
   }
@@ -112,7 +112,7 @@ export function applyDoc(save: SaveFile, doc: FamilyDoc): void {
  */
 export function docOrder(save: SaveFile): ProfileId[] {
   const cloud = save.cloud;
-  const pending = (cloud?.pending ?? []).filter(id => !save.profiles[id]);
+  const pending = (cloud?.pending ?? []).filter(id => !has(save.profiles, id));
   if (!cloud || !pending.length) return save.order.slice();
   let base: unknown[] = [];
   try {

@@ -86,4 +86,4 @@ export function parseIntStrict(s: string): number {
 }
 
 /** Invented names for tiny word problems (common, neutral). */
-export const NAMES = ['Ana', 'Leo', 'Mía', 'Tomás', 'Sofi', 'Beto', 'Lupe', 'Nico'];
+export const NAMES = ['Ana', 'Leo', 'Mía', 'Tomás', 'Dani', 'Beto', 'Lupe', 'Nico'];

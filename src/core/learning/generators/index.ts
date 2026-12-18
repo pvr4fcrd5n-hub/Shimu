@@ -22,7 +22,10 @@ const REGISTRY: { [K in GeneratorSpec['kind']]: Generator<Extract<GeneratorSpec,
 };
 
 function gen(spec: GeneratorSpec): Generator<GeneratorSpec> {
-  const g = REGISTRY[spec.kind] as Generator<GeneratorSpec> | undefined;
+  const kind = spec?.kind;
+  const g = typeof kind === 'string' && Object.prototype.hasOwnProperty.call(REGISTRY, kind)
+    ? (REGISTRY[kind] as Generator<GeneratorSpec>)
+    : undefined;
   if (!g) throw new Error(`unknown generator kind ${(spec as { kind: string }).kind}`);
   return g;
 }

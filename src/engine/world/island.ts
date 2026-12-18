@@ -13,6 +13,9 @@ import { buildModel, modelObject, type Model } from '../models';
 import { Nav, type Collider } from './nav';
 import { buildTerrain, type Terrain } from './terrain';
 
+/** Something tall enough to get between the camera and a conversation: a circle from `bottom` to `top`. */
+interface ViewBlocker { x: number; z: number; r: number; top: number; bottom: number }
+
 export interface PropInst {
   def: PropPlacement;
   x: number; y: number; z: number;
@@ -23,7 +26,7 @@ export interface PropInst {
   /** Hidden through setWorldState (`hidden: true`): not drawn, no collider, no view blocker, no label. */
   hidden: boolean;
   /** What this prop added to the colliders, view blockers and tap labels (taken out while hidden). */
-  own: { colliders: Collider[]; blockers: { x: number; z: number; r: number; top: number }[]; labels: LabelBox[] };
+  own: { colliders: Collider[]; blockers: ViewBlocker[]; labels: LabelBox[] };
 }
 
 export interface SpotInst { def: SpotDef; x: number; y: number; z: number; r: number; prop: PropInst | null; /** False for seasonal spots out of season. */ active: boolean }
@@ -73,8 +76,8 @@ export class Island {
   readonly colliders: Collider[] = [];
   private festColliders: Collider[] = [];
   /** Every placed prop as a rough upright cylinder: what can stand between a camera and a character. */
-  private blockers: { x: number; z: number; r: number; top: number }[] = [];
-  private festBlockers: { x: number; z: number; r: number; top: number }[] = [];
+  private blockers: ViewBlocker[] = [];
+  private festBlockers: ViewBlocker[] = [];
   private season: 'none' | 'fiesta' = 'none';
   private festive = new THREE.Group();
   private findGroup = new THREE.Group();
@@ -127,7 +130,21 @@ export class Island {
       }
       const wide = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z) * s;
       const own = inst.own;
-      if (inst.height > 0.45) { const b = { x: p.x, z: p.z, r: Math.max(0.2, wide), top: y + inst.height }; (festive ? this.festBlockers : this.blockers).push(b); own.blockers.push(b); }
+      if (inst.height > 0.45) {
+        // What can get between the camera and a conversation. A round thing is one circle; a long thin
+        // one (a string of lights, a fence) is a row of circles; a hanging one lets the view pass under.
+        const ex = ((bounds.max.x - bounds.min.x) / 2) * s, ez = ((bounds.max.z - bounds.min.z) / 2) * s;
+        const long = Math.max(ex, ez), thin = Math.max(0.3, Math.min(ex, ez));
+        const row = long > 1.2 && long > thin * 2.2 ? Math.min(24, Math.ceil(long / thin)) : 1;
+        const mx = ((bounds.max.x + bounds.min.x) / 2) * s, mz = ((bounds.max.z + bounds.min.z) / 2) * s;
+        const top = y + inst.height, bottom = y + Math.max(0, bounds.min.y) * s;
+        for (let i = 0; i < row; i++) {
+          const u = row === 1 ? 0 : (((i + 0.5) / row) * 2 - 1) * long;
+          const lx = row === 1 ? 0 : mx + (ex >= ez ? u : 0), lz = row === 1 ? 0 : mz + (ex >= ez ? 0 : u);
+          const b: ViewBlocker = { x: p.x + lx * cos + lz * sin, z: p.z - lx * sin + lz * cos, r: row === 1 ? Math.max(0.2, wide) : thin, top, bottom };
+          (festive ? this.festBlockers : this.blockers).push(b); own.blockers.push(b);
+        }
+      }
       const solid = p.solid ?? inst.radius;
       if (solid > 0) { const c = { x: p.x, z: p.z, r: solid }; list.push(c); own.colliders.push(c); }
       if (p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) {
@@ -221,18 +238,25 @@ export class Island {
   blockedView(cx: number, cy: number, cz: number, tx: number, ty: number, tz: number): number {
     const dx = tx - cx, dz = tz - cz, len2 = dx * dx + dz * dz || 1;
     let cost = 0;
-    const scan = (list: { x: number; z: number; r: number; top: number }[]): void => {
+    const scan = (list: ViewBlocker[]): void => {
       for (const b of list) {
         const t = ((b.x - cx) * dx + (b.z - cz) * dz) / len2;
         if (t < 0.02 || t > 0.96) continue;
+        // the character is about 0.45 to each side of the line where it stands, and a point at the camera
         const side = Math.hypot(cx + dx * t - b.x, cz + dz * t - b.z);
-        if (side > b.r * 0.85 + 0.35) continue;
-        if (b.top < cy + (ty - cy) * t - 0.25) continue; // the view passes over it
+        if (side > b.r * 0.85 + 0.15 + 0.4 * t) continue;
+        const h = cy + (ty - cy) * t;
+        if (b.top < h - 0.25) continue; // the view passes over it
+        if (b.bottom > h + 0.25 + 0.6 * t) continue; // it hangs above the view of the head
         cost += 1 + (1 - t) * 1.5;
       }
     };
-    scan(this.blockers);
-    if (this.season === 'fiesta') scan(this.festBlockers);
+    // a camera standing inside something (a house, the crown of a tree) sees nothing at all
+    const inside = (list: ViewBlocker[]): void => {
+      for (const b of list) if (cy < b.top + 0.2 && cy > b.bottom - 0.2 && Math.hypot(cx - b.x, cz - b.z) < b.r * 0.9 + 0.2) cost += 3;
+    };
+    scan(this.blockers); inside(this.blockers);
+    if (this.season === 'fiesta') { scan(this.festBlockers); inside(this.festBlockers); }
     return cost;
   }
 

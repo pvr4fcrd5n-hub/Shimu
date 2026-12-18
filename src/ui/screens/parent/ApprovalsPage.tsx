@@ -42,7 +42,7 @@ export function ApprovalsPage() {
       <EmptyState
         icon="check"
         title="Todo al día"
-        text="Cuando una tarea necesite tu OK, aparecerá aquí. Si no la apruebas, se aprueba sola en 3 días."
+        text={`Cuando una tarea necesite tu OK, aparecerá aquí. Si no la apruebas, se aprueba sola en ${CONFIG.approvalAutoDays} días. Las metas propias esperan hasta que contestes.`}
       />
     );
   }
@@ -57,7 +57,7 @@ export function ApprovalsPage() {
         <Button variant="good" size="md" icon="check" onClick={all}>Aprobar todo</Button>
       </div>
       <Note icon="info" tone="sky">
-        «Aún no» no quita nada: si es de hoy, la puede volver a hacer bien. Las que esperan más de {CONFIG.approvalAutoDays} días se aprueban solas.
+        «Aún no» no quita nada: si es de hoy, la puede volver a hacer bien. Las tareas que esperan más de {CONFIG.approvalAutoDays} días se aprueban solas. Las <b>metas propias</b> no: esperan hasta que tú contestes.
       </Note>
 
       {[...byKid.entries()].map(([pid, items]) => (
@@ -72,12 +72,14 @@ export function ApprovalsPage() {
               const q = a.quest;
               const key = `${a.profileId}/${q.id}`;
               const old = diffDays(q.day, today);
+              const own = q.kind === 'life' && !!q.self;
               return (
-                <li key={key} class={cx('s-parent__approval', leaving[key] && `is-leaving is-${leaving[key]}`)}>
-                  <span class="s-parent__task-medal tone-honey" aria-hidden="true"><Icon name={icon(q.icon)} size={34} /></span>
+                <li key={key} class={cx('s-parent__approval', own && 'is-own', leaving[key] && `is-leaving is-${leaving[key]}`)}>
+                  <span class={cx('s-parent__task-medal', own ? 'tone-lilac' : 'tone-honey')} aria-hidden="true"><Icon name={icon(q.icon)} size={34} /></span>
                   <div class="s-parent__approval-text">
                     <b>{q.title}</b>
                     <span class="s-parent__task-meta">
+                      {own && <span class="s-parent__tag tone-lilac"><Icon name="flag" size={18} />Meta propia</span>}
                       <span class={cx('s-parent__tag', old >= 1 && 'tone-peach')}><Icon name="clock" size={18} />{relativeDay(q.day, today)}</span>
                       <RewardLine pearls={q.reward.pearls} stars={q.reward.stars} />
                     </span>

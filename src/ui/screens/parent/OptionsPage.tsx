@@ -47,6 +47,17 @@ export function OptionsPage() {
         <p class="s-parent__muted">Con un pase pueden saltarse una tarea sin perder su racha.</p>
       </Section>
 
+      <Section title="Mis metas" icon="flag" tone="lilac">
+        <Toggle
+          icon="flag"
+          label="Las metas propias necesitan tu OK"
+          hint={o.selfTasksNeedApproval ? 'Esperan hasta que contestes: no se aprueban solas' : 'Ganan su premio al tocar «¡Ya lo hice!»'}
+          checked={o.selfTasksNeedApproval}
+          onChange={v => set({ selfTasksNeedApproval: v })}
+        />
+        <p class="s-parent__muted">Son las metas que ponen los jugadores en modo Grande. El cambio vale también para las que ya tienen.</p>
+      </Section>
+
       <Section title="El día" icon="sun" tone="honey">
         <Stepper
           label="El día nuevo empieza a las"

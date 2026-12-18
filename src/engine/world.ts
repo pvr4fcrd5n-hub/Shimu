@@ -12,7 +12,7 @@ import type {
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
 import { FX, MAT } from './kit/material';
-import { TAU, clamp, damp, smoothstep } from './kit/math';
+import { TAU, angleDelta, clamp, damp, smoothstep } from './kit/math';
 import { Stage, type Quality } from './render/stage';
 import { Actor, wearParts } from './world/actor';
 import { Ambient, Markers, Particles, Rings } from './world/fx';
@@ -51,6 +51,8 @@ export interface World extends WorldApi {
 const STUDIO = new THREE.Vector3(0, 300, 0);
 const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#FFF6E4', accent: '#FF9CC0', eyes: 'dot' };
 /** Modes shown on the studio pedestal. ('room' has its own scene: see src/engine/room/.) */
+/** Strength of the night lantern at full dark. */
+const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
 const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
@@ -104,6 +106,12 @@ class WorldImpl implements World {
   // camera
   private camT = new THREE.Vector3(); private camD = 18; private camP = 0.66; private camSnap = true;
   private camOff = new THREE.Vector2(); private shadowR = 0; private free = false; private camYaw = 0;
+  /** 0–1: how far the window through things that hide the player is open. */
+  private hole = 0;
+  private holeV = new THREE.Vector3();
+  private holeSize = new THREE.Vector2();
+  /** A warm pool of light that walks with the player after dark, so faces stay readable at night. */
+  private lantern = new THREE.PointLight('#FFD6A8', 0, 9, 1.4);
   // studio
   private studio = new THREE.Group(); private studioCritter: Critter | null = null; private studioYaw = 0; private studioKey = '';
   private playerLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
@@ -138,7 +146,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.studio);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -576,6 +584,30 @@ class WorldImpl implements World {
     }
     this.particles.update(dt);
     this.updateCamera(dt);
+    // a window through the house or tree the player has walked behind
+    const cam = stage.camera;
+    const hidden = !!isl && this.modeV === 'explore' && !this.free && isl.blockedView(cam.position.x, cam.position.y, cam.position.z, p.x, p.y + 0.55, p.z) > 0;
+    this.hole = this.modeV === 'explore' ? damp(this.hole, hidden ? 1 : 0, hidden ? 7 : 4, dt) : 0; // only while walking
+    if (this.hole > 0.02) {
+      cam.updateMatrixWorld();
+      const v = this.holeV.set(p.x, p.y + 0.55, p.z);
+      const depth = cam.position.distanceTo(v);
+      v.project(cam);
+      const size = stage.renderer.getDrawingBufferSize(this.holeSize);
+      const pxPerUnit = size.y / (2 * Math.tan((cam.fov * Math.PI) / 360) * depth);
+      FX.uHole.value.set((v.x * 0.5 + 0.5) * size.x, (v.y * 0.5 + 0.5) * size.y, this.hole * 1.25 * pxPerUnit, depth);
+    } else FX.uHole.value.z = 0;
+    // the lantern: off by day and indoors; at night it hangs a little in front of the player (camera
+    // side, so the faces we look at catch it), or between the two in a conversation
+    const lit = away || this.modeV === 'cinematic' || !isl ? 0 : FX.uGlow.value * LANTERN;
+    const lamp = this.lantern;
+    lamp.intensity = damp(lamp.intensity, lit, 3, dt); // stays in the scene at 0 by day: turning a light on recompiles every shader
+    if (lamp.intensity > 0.01) {
+      const talk = (this.modeV === 'dialogue' || this.modeV === 'lesson') && this.talk ? this.info(this.talk) : null;
+      const near = talk && Math.hypot(talk.x - p.x, talk.z - p.z) < 5 ? talk : null;
+      const lx = near ? (p.x + near.x) / 2 : p.x, lz = near ? (p.z + near.z) / 2 : p.z;
+      lamp.position.set(lx + Math.sin(this.camYaw) * 1.2, p.y + 2.1, lz + Math.cos(this.camYaw) * 1.2);
+    }
   }
 
   private applyInput(): void {
@@ -693,20 +725,29 @@ class WorldImpl implements World {
   }
 
   /**
-   * Side to film a conversation from: the one with nothing in the way (a lamp post, a tree), looking
-   * at the two of them side by side rather than one behind the other, and as frontal as possible.
+   * Side to film a conversation from. `a` is the player and `b` the friend, who face each other. The
+   * camera stands behind the player's shoulder, off to one side, so the friend's face shows and the
+   * two do not hide each other: `ideal` is the angle between the friend's nose and the camera. Of the
+   * candidate sides it takes the one with nothing in the way (a lamp post, a tree, a house), then the
+   * nearest to `ideal`, then the one the camera has to travel least to reach.
    */
-  private pickTalkYaw(a: { x: number; z: number }, b: { x: number; z: number }, tx: number, ty: number, tz: number, dist: number, pitch: number): number {
+  private pickTalkYaw(a: { x: number; z: number }, b: { x: number; z: number }, tx: number, ty: number, tz: number, dist: number, pitch: number, ideal: number): number {
     const isl = this.isl;
     if (!isl) return 0;
     const flat = Math.cos(pitch) * dist, cy = ty + Math.sin(pitch) * dist;
-    const ax = b.x - a.x, az = b.z - a.z, al = Math.hypot(ax, az) || 1;
+    const sep = Math.hypot(a.x - b.x, a.z - b.z);
+    // the way the friend looks: at the player (or at the usual camera when the player is right on top)
+    const front = sep > 0.05 ? Math.atan2(a.x - b.x, a.z - b.z) : 0;
     let best = 0, bestCost = Infinity;
-    for (const yaw of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
-      const cx = tx + Math.sin(yaw) * flat, cz = tz + Math.cos(yaw) * flat;
-      let cost = Math.abs(yaw) * 0.35 + Math.abs((Math.sin(yaw) * ax + Math.cos(yaw) * az) / al) * 0.9;
-      cost += isl.blockedView(cx, cy, cz, a.x, ty, a.z) + isl.blockedView(cx, cy, cz, b.x, ty, b.z);
-      if (cost < bestCost - 1e-6) { bestCost = cost; best = yaw; }
+    for (const off of [0, 0.22, -0.2, 0.45, 0.7, 0.95]) {
+      for (const side of [1, -1]) {
+        const delta = Math.max(0.5, ideal + off);
+        const yaw = angleDelta(0, front + side * delta);
+        const cx = tx + Math.sin(yaw) * flat, cz = tz + Math.cos(yaw) * flat;
+        let cost = Math.abs(off) * 0.7 + Math.max(0, delta - 1.45) * 1.6 + Math.abs(angleDelta(this.camYaw, yaw)) * 0.2;
+        cost += (isl.blockedView(cx, cy, cz, a.x, ty, a.z) + isl.blockedView(cx, cy, cz, b.x, ty, b.z)) * 1.2;
+        if (cost < bestCost - 1e-6) { bestCost = cost; best = yaw; }
+      }
     }
     return best;
   }
@@ -736,11 +777,19 @@ class WorldImpl implements World {
       dist = portrait ? 34 : 27; pitch = 0.5; range = 26;
       yaw = Math.sin(this.time * 0.07) * 0.5;
     } else if (talk) {
+      // A two-shot from behind the player's shoulder. A narrow (upright) screen looks more along the
+      // pair, so the two fit side by side and it can come in close; a wide one looks more from the side.
       const sep = Math.hypot(talk.x - p.x, talk.z - p.z);
-      tx = (p.x + talk.x) / 2; tz = (p.z + talk.z) / 2; ty = (p.y + talk.y) / 2 + 0.55;
-      dist = clamp(Math.max(((sep + 2.7) * (this.w / freeW)) / (2 * tanH * aspect), (2.7 * (this.h / freeH)) / (2 * tanH)), 5, 17);
-      pitch = 0.36; range = 9;
-      if (this.talkPick !== this.talk) { this.talkPick = this.talk; this.talkYaw = this.pickTalkYaw(p, talk, tx, ty, tz, dist, pitch); }
+      // a friend who is far away (a talk opened from a list) is filmed alone
+      const alone = smoothstep(3.2, 5, sep);
+      const ideal = (portrait ? 0.78 : 1.05) * (1 - alone) + 0.42 * alone;
+      const across = sep * Math.sin(ideal) * (1 - alone), deep = sep * Math.cos(ideal) * (1 - alone);
+      // aim a little past the middle, toward the friend: it is the friend the child came to see
+      const lean = 0.56 + 0.44 * alone;
+      tx = p.x + (talk.x - p.x) * lean; tz = p.z + (talk.z - p.z) * lean; ty = p.y + (talk.y - p.y) * lean + 0.58;
+      pitch = 0.3; range = 9;
+      dist = clamp(Math.max(((across + 1.2) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + deep * Math.sin(pitch)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
+      if (this.talkPick !== this.talk) { this.talkPick = this.talk; this.talkYaw = this.pickTalkYaw(p, talk, tx, ty, tz, dist, pitch, ideal); }
       yaw = this.talkYaw;
     } else {
       // how many world units fit across the screen: a phone held upright is narrow, so it comes in closer
@@ -752,7 +801,7 @@ class WorldImpl implements World {
     const k = this.camSnap ? 1 : 1 - Math.exp(-(mode === 'explore' ? 7 : 4.5) * dt);
     const ks = this.camSnap ? 1 : 1 - Math.exp(-3.6 * dt);
     this.camT.x += (tx - this.camT.x) * k; this.camT.z += (tz - this.camT.z) * k; this.camT.y += (ty - this.camT.y) * ks;
-    this.camD += (dist - this.camD) * ks; this.camP += (pitch - this.camP) * ks; this.camYaw += (yaw - this.camYaw) * ks;
+    this.camD += (dist - this.camD) * ks; this.camP += (pitch - this.camP) * ks; this.camYaw = angleDelta(0, this.camYaw + angleDelta(this.camYaw, yaw) * ks);
     const ox = (ins.left - ins.right) / 2, oy = (ins.top - ins.bottom) / 2 + offY * this.h;
     this.camOff.x += (ox - this.camOff.x) * ks; this.camOff.y += (oy - this.camOff.y) * ks;
     this.camSnap = false;

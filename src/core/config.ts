@@ -62,6 +62,14 @@ export const CONFIG = {
     /** Not in the design: defaults of a new profile's StudyPlan. */
     defaultSessionsPerDay: 3,
     defaultQuestionsPerSession: 8,
+    /** Parent pages (`setStudyPlan`): study sessions per day and questions per session are clamped to these. */
+    sessionsPerDayMin: 0,
+    sessionsPerDayMax: 5,
+    questionsMin: 4,
+    questionsMax: 20,
+    /** At most this many pack keys per `setStudyPlan` call, and unit ids per pack. */
+    planPacksMax: 40,
+    planUnitsMax: 40,
   },
 
   // ── §10 Día completo ──
@@ -320,8 +328,18 @@ export const CONFIG = {
     commandDays: 60,
     /** Command ids remembered per player (`Profile.received`, newest last). */
     receivedMax: 300,
+    /**
+     * Messages the server keeps waiting per family (its own limit). Ids still listed there are never
+     * forgotten from `received`, so a player may hold up to receivedMax + this many for a while.
+     */
+    serverWaitingMax: 400,
     /** Progress set aside by a move is offered to the parent this long. */
     parkedDays: 60,
+    /**
+     * Parked progress and queued messages only age while the device clock is within this of the
+     * server's (a date set months ahead must not make them expire).
+     */
+    clockSkewMaxMs: 86_400_000,
     /** Most quests in one approve message (approveAll on a busy day). */
     approveMax: 50,
     /** Client: sync rounds in a row at most (a round that changed nothing ends the chain). */
@@ -339,6 +357,12 @@ export const CONFIG = {
     acksPerPost: 30,
     /** The server's size limit of one command body (UTF-8 bytes); a longer message is never sent. */
     commandBodyMax: 4_000,
+    /** Client: one request gives up after this long (ms). */
+    timeoutMs: 20_000,
+    /** Client: the last quick round when the page is hidden gives up sooner (ms per request). */
+    quickTimeoutMs: 5_000,
+    /** Client: tries of "Traer aquí" / "Usar este avance" / joining when the server row changes meanwhile. */
+    claimTries: 3,
   },
 
   // ── Persistence (ARCHITECTURE "Persistence") ──

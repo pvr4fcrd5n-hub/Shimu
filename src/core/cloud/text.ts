@@ -15,6 +15,7 @@ import { migrate } from '../save/migrations';
 import { isObj } from '../save/validate';
 import { packText, unpackText } from '../util/codec';
 import { hashString } from '../util/rng';
+import { isCloudId } from './state';
 
 /** Why a text could not be used. */
 export type TextProblem = 'update' | 'invalid';
@@ -89,7 +90,8 @@ export function unpackDoc(text: unknown): TextResult<FamilyDoc | null> {
   const r = readVersioned(text);
   if (!r.ok) return r;
   const raw = r.value;
-  const order = Array.isArray(raw.order) ? raw.order.filter((x): x is string => typeof x === 'string') : [];
+  // player ids are cloud ids (never `constructor`, `toString`… that every object answers to)
+  const order = Array.isArray(raw.order) ? raw.order.filter(isCloudId) : [];
   // stand-in players for every id the document names, so validation keeps their tasks and claims
   const ids = new Set<string>(order);
   if (isObj(raw.tasks)) {
@@ -99,7 +101,7 @@ export function unpackDoc(text: unknown): TextResult<FamilyDoc | null> {
   }
   if (isObj(raw.team) && isObj(raw.team.claimed)) for (const k of Object.keys(raw.team.claimed)) ids.add(k);
   const profiles: Record<string, unknown> = {};
-  for (const id of ids) if (id && id !== '__proto__' && id !== 'constructor' && id !== 'prototype') profiles[id] = {};
+  for (const id of ids) if (isCloudId(id)) profiles[id] = {};
   const save = migrate({
     v: raw.v,
     family: {
@@ -110,7 +112,9 @@ export function unpackDoc(text: unknown): TextResult<FamilyDoc | null> {
     order,
   }, 0);
   if (!save) return bad('invalid');
-  return { ok: true, value: docOfFamily(save.family, [...new Set(order)]) };
+  const doc = docOfFamily(save.family, [...new Set(order)]);
+  for (const k of Object.keys(doc.team.claimed)) if (!isCloudId(k)) delete doc.team.claimed[k];
+  return { ok: true, value: doc };
 }
 
 /** The document part of a family (deep copy). */

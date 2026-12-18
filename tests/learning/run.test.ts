@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest';
+import type { SessionPlan } from '../../src/core/types';
+import {
+  correctAnswer, createLearning, createSessionRun, LEARNING_CONFIG, restoreSessionRun, type SessionRun,
+} from '../../src/core/learning';
+import { createRng } from '../../src/core/util/rng';
+import { makeProfile, testPack } from './fixtures';
+
+const DAY = '2027-01-10';
+const T0 = 1_800_000_000_000;
+const L = createLearning([testPack()]);
+
+function plan(mode: 'learn' | 'review' | 'exam' = 'learn', skills = ['tp/u2/s4', 'tp/u2/s5'], questions = 8, seed = 1): SessionPlan {
+  return L.buildSession(makeProfile(), { packId: 'tp', skills, mode, questions }, DAY, createRng(seed));
+}
+
+const RIGHT = 'right', WRONG = 'wrong';
+/** The question of the current step (fails the test when the step is not a question). */
+function questionOf(run: SessionRun) {
+  const step = run.current();
+  if (step.kind !== 'question') throw new Error(`expected a question, got ${step.kind}`);
+  return step.item.question;
+}
+const answerFor = (run: SessionRun, kind: string) => {
+  const s = run.current();
+  if (s.kind !== 'question') throw new Error('not a question');
+  return kind === RIGHT ? correctAnswer(s.item.question) : '__nope__';
+};
+
+/** Drive a run to the end with a policy; returns the presented item indices. */
+function drive(run: SessionRun, policy: (index: number, presentation: number) => string, start = T0) {
+  let t = start;
+  const shown: number[] = [];
+  const counts = new Map<number, number>();
+  let lastProgress = run.progress().done;
+  for (let guard = 0; guard < 1000; guard++) {
+    const s = run.current();
+    if (s.kind === 'done') break;
+    if (s.kind === 'teach') { run.next((t += 1000)); continue; }
+    const n = (counts.get(s.index) ?? 0) + 1;
+    counts.set(s.index, n);
+    shown.push(s.index);
+    run.answer(answerFor(run, policy(s.index, n)), (t += 3000));
+    expect(run.progress().done).toBeGreaterThanOrEqual(lastProgress);
+    lastProgress = run.progress().done;
+    run.next((t += 500));
+    expect(run.progress().done).toBeGreaterThanOrEqual(lastProgress);
+  }
+  return { shown, counts };
+}
+
+describe('session run: learn / review', () => {
+  it('always ends even if the child misses everything; comebacks are bounded', () => {
+    const p = plan();
+    const run = createSessionRun(p, { now: T0 });
+    const { shown, counts } = drive(run, () => WRONG);
+    expect(run.isDone()).toBe(true);
+    expect(shown.length).toBe(p.items.length * (1 + LEARNING_CONFIG.run.maxComebacks));
+    for (const c of counts.values()) expect(c).toBe(1 + LEARNING_CONFIG.run.maxComebacks);
+    const answers = run.answers();
+    expect(answers.length).toBe(p.items.length);
+    expect(answers.every(a => !a.ok && a.tries === 3)).toBe(true);
+    expect(run.progress()).toEqual({ done: p.items.length, total: p.items.length, ratio: 1 });
+    expect(run.missed().length).toBe(p.items.length);
+  });
+
+  it('a missed item comes back after 3 other steps, until right once', () => {
+    const p = plan();
+    const run = createSessionRun(p, { now: T0 });
+    const { shown } = drive(run, (i, n) => (i === 0 && n === 1 ? WRONG : RIGHT));
+    expect(shown.slice(0, 5)).toEqual([0, 1, 2, 3, 0]);
+    expect(shown.length).toBe(p.items.length + 1);
+    const a0 = run.answers().find(a => a.key === p.items[0].key)!;
+    expect(a0).toMatchObject({ ok: true, tries: 2, hint: false });
+  });
+
+  it('near the end a missed item comes back at the end', () => {
+    const p = plan();
+    const last = p.items.length - 1;
+    const run = createSessionRun(p, { now: T0 });
+    const { shown } = drive(run, (i, n) => (i === last - 1 && n === 1 ? WRONG : RIGHT));
+    expect(shown.slice(-3)).toEqual([last - 1, last, last - 1]);
+  });
+
+  it('outcomes: praise when right; the right answer and explain when wrong; record only on the first presentation', () => {
+    const pk = testPack();
+    pk.units[1].skills[0].items![0].explain = 'Porque sí.';
+    const L2 = createLearning([pk]);
+    const p = L2.buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u2/s4'], mode: 'learn', questions: 4 }, DAY, createRng(1));
+    const run = createSessionRun(p, { now: T0 });
+    const idx = p.items.findIndex(i => i.key === 'tp/c1');
+    let t = T0;
+    const outcomes: Record<string, unknown>[] = [];
+    for (let g = 0; g < 50 && !run.isDone(); g++) {
+      const s = run.current();
+      if (s.kind !== 'question') { run.next(t += 1); continue; }
+      const wrong = s.index === idx && s.comeback === 0;
+      const o = run.answer(wrong ? 2 : correctAnswer(s.item.question), (t += 1000));
+      if (s.index === idx) outcomes.push(o as never);
+      run.next((t += 1));
+    }
+    expect(outcomes[0]).toMatchObject({ reveal: true, ok: false, correct: 0, explain: 'Porque sí.', comesBack: true, record: { key: 'tp/c1', ok: false, firstTry: false } });
+    expect(outcomes[1]).toMatchObject({ reveal: true, ok: true, comesBack: false, record: null });
+    expect(typeof (outcomes[1] as { cheer: string }).cheer).toBe('string');
+  });
+
+  it('hints: only in learn/review; using one makes the answer not first-try', () => {
+    const pk = testPack();
+    for (const it of pk.units[1].skills[0].items!) it.hint = 'Piensa en el uno.';
+    const L2 = createLearning([pk]);
+    const p = L2.buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u2/s4'], mode: 'review', questions: 4 }, DAY, createRng(1));
+    const run = createSessionRun(p, { now: T0 });
+    const s = run.current();
+    expect(s.kind === 'question' && s.hintAvailable).toBe(true);
+    expect(run.useHint()).toBe('Piensa en el uno.');
+    const s2 = run.current();
+    expect(s2.kind === 'question' && s2.hintUsed && !s2.hintAvailable).toBe(true);
+    const o = run.answer(0, T0 + 5000);
+    expect(o.record).toEqual({ key: p.items[0].key, ok: true, firstTry: false });
+    run.next(T0 + 6000);
+    drive(run, () => RIGHT, T0 + 7000);
+    expect(run.answers()[0]).toMatchObject({ ok: true, tries: 1, hint: true });
+    const res = L2.summarize(p, run.answers(), T0, T0 + 60000);
+    expect(res.firstTry).toBe(p.items.length - 1);
+  });
+
+  it('ms comes from the timestamps passed in, across comebacks', () => {
+    const p = plan('learn', ['tp/u2/s4'], 4);
+    const run = createSessionRun(p, { now: T0 });
+    run.answer('__nope__', T0 + 2000);           // item 0: 2 s
+    run.next(T0 + 2500);
+    for (let i = 0; i < 3; i++) { run.answer(correctAnswer(questionOf(run)), T0 + 3000 + i * 1000); run.next(T0 + 3500 + i * 1000); }
+    // item 0 comes back at T0 + 5500 and is answered 1.5 s later
+    run.answer(correctAnswer(questionOf(run)), T0 + 7000);
+    run.next(T0 + 7100);
+    expect(run.isDone()).toBe(true);
+    const a0 = run.answers().find(a => a.key === p.items[0].key)!;
+    expect(a0.ms).toBe(2000 + 1500);
+    expect(a0.tries).toBe(2);
+  });
+
+  it('teach cards come first, one at a time; markTaught moments are reported', () => {
+    const p = plan('learn', ['tp/u1/s1', 'tp/u1/s2'], 8);
+    const run = L.startRun(p, { now: T0 });
+    const steps = [];
+    let s = run.current();
+    while (s.kind === 'teach') { steps.push({ skill: s.skill, last: s.lastOfSkill }); s = run.next(T0); }
+    expect(steps.length).toBe(p.teach.length);
+    expect(steps[0]).toEqual({ skill: 'tp/u1/s1', last: false });
+    expect(steps[1]).toEqual({ skill: 'tp/u1/s1', last: true });
+    expect(run.taughtSkills()).toEqual(L.teachSkillsOf(p).map(t => t.ref));
+    // answering during a teach card is ignored
+    const r2 = createSessionRun(p, { now: T0 });
+    expect(r2.answer(0, T0).ignored).toBe(true);
+  });
+
+  it('a question must be answered before moving on, and only once', () => {
+    const run = createSessionRun(plan(), { now: T0 });
+    const first = run.current();
+    expect(run.next(T0 + 1)).toEqual(first);
+    run.answer('__nope__', T0 + 2);
+    expect(run.answer(0, T0 + 3).ignored).toBe(true);
+  });
+});
+
+describe('session run: exam', () => {
+  it('reveals nothing, nothing comes back, the summary lists what was missed', () => {
+    const p = plan('exam', ['tp/u2/s4', 'tp/u2/s5'], 6);
+    const run = createSessionRun(p, { now: T0 });
+    let t = T0;
+    const outcomes = [];
+    let k = 0;
+    while (!run.isDone()) {
+      const s = run.current();
+      if (s.kind !== 'question') { run.next(t++); continue; }
+      expect(s.hintAvailable).toBe(false);
+      expect(run.useHint()).toBeNull();
+      const o = run.answer(k++ % 2 === 0 ? correctAnswer(s.item.question) : '__nope__', (t += 1000));
+      outcomes.push(o);
+      run.next(t++);
+    }
+    expect(outcomes.length).toBe(p.items.length);
+    for (const o of outcomes) {
+      expect(o.reveal).toBe(false);
+      expect(o.ok).toBeUndefined();
+      expect(o.correct).toBeUndefined();
+      expect(o.comesBack).toBe(false);
+      expect(o.record).not.toBeNull();
+    }
+    const missed = run.missed();
+    expect(missed.length).toBe(3);
+    expect(missed[0].given).toBe('__nope__');
+    const res = L.summarize(p, run.answers(), T0, t);
+    expect(res.grade).toBe(5);
+    expect(res.stars).toBe(1);
+  });
+});
+
+describe('session run: snapshot / restore', () => {
+  it('a restored run continues exactly like the original', () => {
+    const p = plan('learn', ['tp/u1/s1', 'tp/u1/s2'], 10, 3);
+    const policy = (i: number, n: number) => ((i * 7 + n) % 3 === 0 ? WRONG : RIGHT);
+    const a = L.startRun(p, { now: T0 });
+    // play part of it
+    let t = T0;
+    const counts = new Map<number, number>();
+    for (let g = 0; g < 9; g++) {
+      const s = a.current();
+      if (s.kind === 'teach') { a.next(t += 1000); continue; }
+      if (s.kind !== 'question') break;
+      const n = (counts.get(s.index) ?? 0) + 1; counts.set(s.index, n);
+      a.answer(answerFor(a, policy(s.index, n)), (t += 2000));
+      if (g === 8) break; // stop with an answered question still on screen
+      a.next(t += 100);
+    }
+    const snap = JSON.parse(JSON.stringify(a.snapshot()));
+    const b = restoreSessionRun(JSON.parse(JSON.stringify(p)), snap)!;
+    expect(b).not.toBeNull();
+    expect(b.current()).toEqual(a.current());
+    expect(b.progress()).toEqual(a.progress());
+    const countsB = new Map(counts);
+    const r1 = drive(a, (i, n) => policy(i, (counts.get(i) ?? 0) + n), t + 100);
+    // the restored run must first leave the answered step like the original
+    const r2 = drive(b, (i, n) => policy(i, (countsB.get(i) ?? 0) + n), t + 100);
+    expect(r2.shown).toEqual(r1.shown);
+    expect(b.answers()).toEqual(a.answers());
+    expect(b.missed()).toEqual(a.missed());
+  });
+
+  it('refuses a snapshot of another plan or a broken one', () => {
+    const p = plan();
+    const run = createSessionRun(p, { now: T0 });
+    const other = plan('learn', ['tp/u1/s1'], 5);
+    expect(restoreSessionRun(other, run.snapshot())).toBeNull();
+    expect(restoreSessionRun(p, null)).toBeNull();
+    expect(restoreSessionRun(p, { ...run.snapshot(), queue: [99] })).toBeNull();
+    expect(restoreSessionRun(p, { ...run.snapshot(), v: 2 })).toBeNull();
+  });
+
+  it('time away is not counted when restoring with now', () => {
+    const p = plan('learn', ['tp/u2/s4'], 4);
+    const run = createSessionRun(p, { now: T0 });
+    const b = restoreSessionRun(p, run.snapshot(), T0 + 3_600_000)!;
+    b.answer(correctAnswer(questionOf(b)), T0 + 3_602_000);
+    b.next(T0 + 3_602_100);
+    drive(b, () => RIGHT, T0 + 3_603_000);
+    expect(b.answers()[0].ms).toBe(2000);
+  });
+});

@@ -94,6 +94,7 @@
   .s-gdn__stage .s-gart { max-width: 220px; }
   /* choosing a seed: the bed shrinks so the seeds and "what it grows" fit without scrolling */
   .s-gdn.is-empty .s-gdn__stage .s-gart { max-width: 150px; }
+  .s-gdn.has-harvest .s-gdn__stage { display: none; }
   .s-gdn.is-empty .s-gdn__stage { padding-bottom: var(--sp-1); }
   .s-gdn__stage { padding-top: 0; }
   .s-gdn__bubble { top: 4px; right: 8px; }

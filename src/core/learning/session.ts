@@ -122,14 +122,12 @@ export function examQuotas(sizes: number[], n: number): number[] {
     if (bi < 0) break;
     q[bi]--; sum--;
   }
-  const byRemainder = raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  // fill: one at a time to the skill furthest below its fair share
   while (sum < target) {
-    let moved = false;
-    for (const [, i] of byRemainder) {
-      if (sum >= target) break;
-      if (q[i] < sizes[i]) { q[i]++; sum++; moved = true; }
-    }
-    if (!moved) break;
+    let bi = -1;
+    q.forEach((v, i) => { if (v < sizes[i] && (bi < 0 || raw[i] - v > raw[bi] - q[bi])) bi = i; });
+    if (bi < 0) break;
+    q[bi]++; sum++;
   }
   return q;
 }
@@ -190,13 +188,22 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
     const due = sortWithTies(groups.filter(g => g.status === 'due'), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     const fresh = groups.filter(g => g.status === 'new').sort((a, b) => a.order - b.order);
     const progress = sortWithTies(groups.filter(g => g.status === 'progress'), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-    for (const g of due) if (fits(g)) take(g);
+    const cap = LEARNING_CONFIG.session.maxNewPerSession;
+    // 'learn': keep room for the new skill so due reviews cannot crowd it out
+    let reserve = 0;
+    if (mode === 'learn' && fresh.length) {
+      const share = Math.min(cap, Math.ceil(n * LEARNING_CONFIG.session.learnNewShare));
+      reserve = Math.min(n, Math.max(share, fresh[0].keys.length <= n ? fresh[0].keys.length : 0));
+    }
+    const dueLeft: Group[] = [];
+    for (const g of due) { if (count + g.keys.length <= n - reserve) take(g); else dueLeft.push(g); }
     let newCount = chosen.reduce((a, g) => a + g.newCount, 0);
     const extraNew: Group[] = [];
     for (const g of fresh) {
-      if (fits(g) && newCount + g.newCount <= LEARNING_CONFIG.session.maxNewPerSession) { take(g); newCount += g.newCount; }
+      if (fits(g) && newCount + g.newCount <= cap) { take(g); newCount += g.newCount; }
       else extraNew.push(g);
     }
+    for (const g of dueLeft) if (fits(g)) take(g);
     for (const g of progress) if (fits(g)) take(g);
     // more new items only when nothing else is left
     for (const g of extraNew) if (fits(g)) take(g);

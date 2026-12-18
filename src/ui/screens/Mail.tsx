@@ -211,4 +211,4 @@ function CarinitoCard({ twin, canSend }: { twin: ProfileCard; canSend: boolean }
   );
 }
 
-defineScreen({ id: 'mail', layout: 'full', component: MailScreen });
+defineScreen({ id: 'mail', layout: 'full', ownsRewards: true, component: MailScreen });

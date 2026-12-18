@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import type { ContentPack, LearningState, SessionPlan } from '../../src/core/types';
+import { createLearning, examQuotas, isDue, LEARNING_CONFIG, masteryLevel, recordAnswer } from '../../src/core/learning';
+import { createRng } from '../../src/core/util/rng';
+import { addDays } from '../../src/core/util/time';
+import { makeProfile, mcq, testPack } from './fixtures';
+
+const empty = (): LearningState => ({ items: {}, taught: {}, sessions: [], bestGrade: {} });
+const NOW = 1_800_000_000_000;
+
+describe('SRS (Leitner)', () => {
+  it('a new item right at first try jumps to box 2', () => {
+    const l = empty();
+    recordAnswer(l, 'p/a', true, true, '2026-12-30', NOW);
+    expect(l.items['p/a']).toEqual({ box: 2, due: '2027-01-01', seen: 1, right: 1, wrong: 0, run: 1, last: NOW });
+  });
+  it('a new item missed goes to box 1, due tomorrow (across a year end)', () => {
+    const l = empty();
+    recordAnswer(l, 'p/a', false, false, '2026-12-31', NOW);
+    expect(l.items['p/a']).toMatchObject({ box: 1, due: '2027-01-01', wrong: 1, run: 0 });
+  });
+  it('right only after a hint or another try counts as a miss', () => {
+    const l = empty();
+    recordAnswer(l, 'p/a', true, true, '2027-01-01', NOW);
+    recordAnswer(l, 'p/a', true, false, '2027-01-03', NOW);
+    expect(l.items['p/a']).toMatchObject({ box: 1, due: '2027-01-04', right: 1, wrong: 1, run: 0 });
+  });
+  it('promotes one box per first-try answer up to 4; intervals 1, 2, 5, 12 days; month ends and leap day', () => {
+    const l = empty();
+    const k = 'p/a';
+    recordAnswer(l, k, false, false, '2028-02-27', NOW);            // box 1
+    expect(l.items[k]).toMatchObject({ box: 1, due: '2028-02-28' });
+    recordAnswer(l, k, true, true, '2028-02-28', NOW);              // box 2
+    expect(l.items[k]).toMatchObject({ box: 2, due: '2028-03-01' });
+    recordAnswer(l, k, true, true, '2028-03-01', NOW);              // box 3
+    expect(l.items[k]).toMatchObject({ box: 3, due: '2028-03-06' });
+    recordAnswer(l, k, true, true, '2028-03-06', NOW);              // box 4
+    expect(l.items[k]).toMatchObject({ box: 4, due: '2028-03-18', run: 3 });
+    recordAnswer(l, k, true, true, '2028-03-18', NOW);              // stays 4
+    expect(l.items[k]).toMatchObject({ box: 4, due: '2028-03-30', seen: 5, right: 4, wrong: 1 });
+    recordAnswer(l, k, false, false, '2028-03-31', NOW);            // back to 1
+    expect(l.items[k]).toMatchObject({ box: 1, due: '2028-04-01', run: 0 });
+  });
+  it('simulated month: an item answered right whenever due is seen on days 0, 2, 7, 19, 31', () => {
+    const l = empty();
+    const start = '2026-12-15';
+    const seenOn: number[] = [];
+    for (let d = 0; d < 40; d++) {
+      const day = addDays(start, d);
+      const m = l.items['p/a'];
+      if (!m || isDue(m, day)) { recordAnswer(l, 'p/a', true, true, day, NOW + d); seenOn.push(d); }
+    }
+    expect(seenOn).toEqual([0, 2, 7, 19, 31]);
+  });
+  it('due when due <= today; new items are not due', () => {
+    const l = empty();
+    recordAnswer(l, 'p/a', true, true, '2026-01-30', NOW);
+    expect(isDue(l.items['p/a'], '2026-01-31')).toBe(false);
+    expect(isDue(l.items['p/a'], '2026-02-01')).toBe(true);
+    expect(isDue(l.items['p/a'], '2026-03-01')).toBe(true);
+    expect(isDue(undefined, '2026-03-01')).toBe(false);
+  });
+  it('kid-facing level: box 0 → 0, 1-2 → 1, 3 → 2, 4 → 3', () => {
+    const m = (box: 0 | 1 | 2 | 3 | 4) => ({ box, due: '2026-01-01', seen: box ? 1 : 0, right: 0, wrong: 0, run: 0, last: 0 });
+    expect([0, 1, 2, 3, 4].map(b => masteryLevel(m(b as 0)))).toEqual([0, 1, 1, 2, 3]);
+    expect(masteryLevel(undefined)).toBe(0);
+    expect(LEARNING_CONFIG.srs.intervals).toEqual([0, 1, 2, 5, 12]);
+  });
+});
+
+// ───────────── buildSession ─────────────
+
+const DAY = '2027-01-10';
+function engine(pack: ContentPack = testPack()) { return createLearning([pack]); }
+function seenItem(l: LearningState, key: string, box: 1 | 2 | 3 | 4, due: string) {
+  l.items[key] = { box, due, seen: 1, right: 1, wrong: 0, run: 1, last: 0 };
+}
+const skillsOf = (plan: SessionPlan) => plan.items.map(i => i.skill);
+const keys = (plan: SessionPlan) => plan.items.map(i => i.key);
+
+describe('buildSession', () => {
+  it('due reviews come first (oldest due first when over capacity)', () => {
+    const L = engine();
+    const p = makeProfile();
+    seenItem(p.learning, 'tp/a5', 1, '2027-01-09');
+    seenItem(p.learning, 'tp/a6', 2, '2027-01-02');
+    seenItem(p.learning, 'tp/a7', 3, '2027-01-10');
+    seenItem(p.learning, 'tp/a1', 2, '2027-01-12'); // not due
+    const plan = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 2 }, DAY, createRng(1));
+    expect(keys(plan).sort()).toEqual(['tp/a5', 'tp/a6']);
+    expect(plan.items.every(i => i.review)).toBe(true);
+    const all = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 8 }, DAY, createRng(1));
+    expect(keys(all).slice(0, 0)).toEqual([]);
+    expect(new Set(keys(all))).toEqual(new Set(['tp/a1', 'tp/a2', 'tp/a3', 'tp/a4', 'tp/a5', 'tp/a6', 'tp/a7']));
+  });
+
+  it('at most 5 new items when there is something else; more only when nothing else is left', () => {
+    const L = engine();
+    const p = makeProfile();
+    for (const k of ['a1', 'a2', 'a3']) seenItem(p.learning, `tp/${k}`, 2, '2027-01-20');
+    const plan = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1', 'tp/u1/s2'], mode: 'learn', questions: 8 }, DAY, createRng(2));
+    expect(plan.items.length).toBe(8);
+    expect(plan.items.filter(i => !i.review).length).toBe(LEARNING_CONFIG.session.maxNewPerSession);
+    expect(new Set(keys(plan).filter(k => ['tp/a1', 'tp/a2', 'tp/a3'].includes(k))).size).toBe(3);
+    // a fresh learner: nothing else, so the session is all new
+    const fresh = L.buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s1', 'tp/u1/s2'], mode: 'learn', questions: 8 }, DAY, createRng(2));
+    expect(fresh.items.length).toBe(8);
+    expect(fresh.items.every(i => !i.review)).toBe(true);
+  });
+
+  it("'learn' keeps room for the new skill even when many reviews are due; 'review' fills with due first", () => {
+    const L = engine();
+    const p = makeProfile();
+    for (const k of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']) seenItem(p.learning, `tp/${k}`, 1, '2027-01-02');
+    const target = { packId: 'tp', skills: ['tp/u1/s1', 'tp/u1/s2'], questions: 6 };
+    const learn = L.buildSession(p, { ...target, mode: 'learn' }, DAY, createRng(4));
+    expect(learn.items.length).toBe(6);
+    expect(learn.items.filter(i => !i.review).length).toBe(Math.ceil(6 * LEARNING_CONFIG.session.learnNewShare));
+    const review = L.buildSession(p, { ...target, mode: 'review' }, DAY, createRng(4));
+    expect(review.items.every(i => i.review)).toBe(true);
+  });
+
+  it('new items are taken in pack order', () => {
+    const plan = engine().buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s2'], mode: 'learn', questions: 5 }, DAY, createRng(3));
+    expect(keys(plan).sort()).toEqual(['tp/t3:3x1', 'tp/t3:3x2', 'tp/t3:3x3', 'tp/t3:3x4', 'tp/t3:3x5'].sort());
+  });
+
+  it('questions sharing a passage stay together, in pack order, with the passage attached', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const plan = engine().buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s1', 'tp/u1/s3'], mode: 'learn', questions: 8 }, DAY, createRng(seed));
+      const k = keys(plan);
+      const i = k.indexOf('tp/r1');
+      if (i < 0) continue;
+      expect(k.slice(i, i + 3)).toEqual(['tp/r1', 'tp/r2', 'tp/r3']);
+      expect(plan.passages?.map(p => p.id)).toEqual(['story']);
+    }
+  });
+
+  it('a passage group is never cut, unless it alone is larger than the session', () => {
+    const plan = engine().buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 2 }, DAY, createRng(1));
+    expect(keys(plan).sort()).toEqual(['tp/b1', 'tp/b2']);
+    const only = testPack();
+    only.units[0].skills[2].items = only.units[0].skills[2].items!.slice(0, 3);
+    only.units[0].skills[2].items!.push(mcq('z1'));
+    const p2 = createLearning([only]).buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 2 }, DAY, createRng(1));
+    // z1 fits; the group of 3 does not
+    expect(keys(p2)).toEqual(['tp/z1']);
+    only.units[0].skills[2].items!.pop();
+    const p3 = createLearning([only]).buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 2 }, DAY, createRng(1));
+    expect(keys(p3)).toEqual(['tp/r1', 'tp/r2']);
+  });
+
+  it('interleaves skills: no two items of the same skill in a row when two skills share the session', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const plan = engine().buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u2/s4', 'tp/u2/s5'], mode: 'learn', questions: 8 }, DAY, createRng(seed));
+      const s = skillsOf(plan);
+      expect(s.length).toBe(8);
+      for (let i = 1; i < s.length; i++) expect(s[i]).not.toBe(s[i - 1]);
+      const k = keys(plan);
+      expect(new Set(k).size).toBe(k.length);
+    }
+  });
+
+  it('teach cards first when the skill was never taught and the session brings new items of it', () => {
+    const L = engine();
+    const p = makeProfile();
+    const plan = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1', 'tp/u1/s2'], mode: 'learn', questions: 8 }, DAY, createRng(4));
+    expect(plan.teach.map(t => t.text)).toEqual(['Así se hace.', 'Y así también.', 'El triple.'].slice(0, plan.items.some(i => i.skill === 'tp/u1/s2') ? 3 : 2));
+    expect(L.teachSkillsOf(plan).map(t => t.ref)).toEqual(plan.items.some(i => i.skill === 'tp/u1/s2') ? ['tp/u1/s1', 'tp/u1/s2'] : ['tp/u1/s1']);
+    L.markTaught(p.learning, 'tp/u1/s1');
+    L.markTaught(p.learning, 'tp/u1/s2');
+    const again = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1', 'tp/u1/s2'], mode: 'learn', questions: 8 }, DAY, createRng(4));
+    expect(again.teach).toEqual([]);
+    // no new items of the skill → no teach cards even if never taught
+    const q = makeProfile();
+    for (const k of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']) seenItem(q.learning, `tp/${k}`, 1, DAY);
+    expect(L.buildSession(q, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 8 }, DAY, createRng(4)).teach).toEqual([]);
+  });
+
+  it('exam: proportional, at least one per skill, no teach cards, hints off, passages together', () => {
+    const pack = testPack();
+    pack.units[0].skills[0].items![0].hint = 'Una pista';
+    const L = engine(pack);
+    const skills = ['tp/u1/s1', 'tp/u1/s2', 'tp/u2/s4', 'tp/u2/s5'];
+    for (let seed = 0; seed < 30; seed++) {
+      const plan = L.buildSession(makeProfile(), { packId: 'tp', skills, mode: 'exam', questions: 6 }, DAY, createRng(seed));
+      expect(plan.mode).toBe('exam');
+      expect(plan.teach).toEqual([]);
+      expect(plan.items.length).toBe(6);
+      for (const s of skills) expect(skillsOf(plan).filter(x => x === s).length, s).toBeGreaterThanOrEqual(1);
+      expect(plan.items.every(i => i.question.hint === undefined)).toBe(true);
+    }
+    const withPassage = L.buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3', 'tp/u2/s4'], mode: 'exam', questions: 6 }, DAY, createRng(9));
+    const k = keys(withPassage);
+    const i = k.indexOf('tp/r1');
+    if (i >= 0) expect(k.slice(i, i + 3)).toEqual(['tp/r1', 'tp/r2', 'tp/r3']);
+  });
+
+  it('exam quotas (largest remainder, one per skill)', () => {
+    expect(examQuotas([7, 10, 4, 4], 6)).toEqual([2, 2, 1, 1]);
+    expect(examQuotas([10, 10, 10], 9)).toEqual([3, 3, 3]);
+    expect(examQuotas([1, 30], 10)).toEqual([1, 9]);
+    expect(examQuotas([2, 2], 10)).toEqual([2, 2]);
+    expect(examQuotas([5, 5, 5], 2).reduce((a, b) => a + b, 0)).toBe(2);
+    expect(examQuotas([], 5)).toEqual([]);
+  });
+
+  it('deterministic for the same seed', () => {
+    const L = engine();
+    const t = { packId: 'tp', skills: ['tp/u1/s1', 'tp/u1/s2', 'tp/u1/s3'], mode: 'learn' as const, questions: 10 };
+    expect(L.buildSession(makeProfile(), t, DAY, createRng(42))).toEqual(L.buildSession(makeProfile(), t, DAY, createRng(42)));
+  });
+
+  it('generator facts are items: the same fact can look different on another seed', () => {
+    const L = engine();
+    const t = { packId: 'tp', skills: ['tp/u1/s2'], mode: 'learn' as const, questions: 5 };
+    const looks = new Set<string>();
+    for (let s = 0; s < 10; s++) {
+      const plan = L.buildSession(makeProfile(), t, DAY, createRng(s));
+      const item = plan.items.find(i => i.key === 'tp/t3:3x4')!;
+      looks.add(JSON.stringify(item.question));
+    }
+    expect(looks.size).toBeGreaterThan(1);
+  });
+
+  it('unknown packs and skills never throw', () => {
+    const L = engine();
+    const plan = L.buildSession(makeProfile(), { packId: 'nope', skills: ['nope/x/y'], mode: 'learn', questions: 8 }, DAY, createRng(1));
+    expect(plan.items).toEqual([]);
+    const plan2 = L.buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u9/zz', 'other/u1/s1'], mode: 'learn', questions: 8 }, DAY, createRng(1));
+    expect(plan2.items).toEqual([]);
+    expect(plan2.packTitle).toBe('Pack de prueba');
+    const plan3 = L.buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s1', 'tp/u9/zz'], mode: 'weird' as never, questions: NaN }, DAY, createRng(1));
+    expect(plan3.items.length).toBe(LEARNING_CONFIG.plan.defaultQuestions - 1); // s1 has 7 items
+    expect(plan3.mode).toBe('review');
+  });
+});

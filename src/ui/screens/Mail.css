@@ -1,17 +1,21 @@
 /* Buzón: envelopes on the left, the letter on lined paper on the right (phone: one at a time). */
 .s-mail.k-panel { max-width: none; height: 100%; }
 .s-mail .k-panel__body { display: flex; flex-direction: column; }
-.s-mail__cols { display: grid; grid-template-columns: 1fr; gap: var(--sp-5); flex: 1 1 auto; min-height: 0; }
+.s-mail__cols { display: grid; grid-template-columns: 1fr; gap: var(--sp-5); flex: 1 0 auto; }
 .s-mail__side { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; container: s-mail-side / inline-size; }
 .s-mail__main { display: none; min-width: 0; }
 .s-mail.is-reading .s-mail__side { display: none; }
 .s-mail.is-reading .s-mail__main { display: block; }
 @media (min-width: 900px) {
-  .s-mail__cols { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); align-items: start; }
-  .s-mail__main, .s-mail.is-reading .s-mail__main { display: block; position: sticky; top: 0; }
+  /* two columns, each scrolls on its own, so a long list never pushes a long letter (and its gift) out of reach */
+  .s-mail .k-panel__body { overflow: hidden; }
+  .s-mail__cols { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); align-items: stretch; flex: 1 1 0; min-height: 0; }
+  .s-mail__side, .s-mail__main { overflow-y: auto; overscroll-behavior: contain; min-height: 0; margin: -14px; padding: 14px; scrollbar-width: thin; }
+  .s-mail__main, .s-mail.is-reading .s-mail__main { display: block; }
   .s-mail.is-reading .s-mail__side { display: flex; }
   .s-mail__back { display: none !important; }
   .s-mail.is-empty .s-mail__cols { grid-template-columns: minmax(0, 640px); justify-content: center; }
+  .s-mail.is-empty .s-mail__side { overflow: visible; }
   .s-mail.is-empty .s-mail__main { display: none; }
 }
 

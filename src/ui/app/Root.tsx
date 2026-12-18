@@ -13,8 +13,9 @@
  *   - frames enter and leave with motion (the leaving frame stays mounted for its exit animation);
  *   - a modal keeps the screen right under it visible (dimmed) so it reads as "on top of" it;
  *   - tapping a modal's scrim closes it; Escape and the Android back button close the top screen
- *     (or dismiss the current moment, or a kit sheet inside the screen) — never the root title or
- *     the very first creator, so a kid can never back out of the game by accident.
+ *     (or dismiss the current moment, a kit sheet inside the screen, or Lumi's welcome) — never the
+ *     root title or the very first creator, so a kid can never back out of the game by accident;
+ *   - toasts are placed where they cover no header, tabs or main button (useToastAnchor).
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useReducer, useRef } from 'preact/hooks';
@@ -137,7 +138,9 @@ function toastSpot(app: App): ToastSpot {
   const layout = screenDef(top.id)?.layout ?? 'full';
   const box = document.querySelector('.app-frame.is-top .app-frame__box')?.getBoundingClientRect();
   const foot = document.querySelector('.app-frame.is-top .k-panel__foot')?.getBoundingClientRect();
-  const aboveFoot = (): ToastSpot => ({ bottom: `${Math.round(vh - (foot && foot.height ? foot.top : box ? box.bottom : vh) + 12)}px` });
+  const aboveFoot = (): ToastSpot => (foot && foot.height
+    ? { bottom: `${Math.round(vh - foot.top + 12)}px` }
+    : { bottom: `calc(${Math.round(vh - (box ? box.bottom : vh))}px + var(--safe-b) + 22px)` });
   if (!box || !box.height) return { top: 'calc(var(--edge-t) + 76px)' };
   switch (layout) {
     case 'full':

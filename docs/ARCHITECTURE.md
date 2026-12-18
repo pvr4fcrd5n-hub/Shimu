@@ -76,6 +76,47 @@ Touch targets >= 52 px, body text >= 17 px, safe-area padding, works at 390x844 
 No `alert/confirm/prompt`, no downloads, no external links, no network calls except
 same-origin relative `fetch` of `content/` and `remote/`.
 
+## Family cloud (optional sync between the family's devices)
+
+Rules and wire format: `docs/FAMILY_CLOUD.md`. Layers:
+
+```
+server/                  Cloudflare Worker: /api/v1/… (api.ts, store.ts on D1) + the built files (static.ts)
+src/core/cloud/          pure rules: merge, pull, moves, commands, selectors; client.ts = the client's
+                         contract (CloudClient, CloudClientStatus, CloudError) and cloudErrorText()
+src/app/cloud.ts         the network client: createCloudClient({ game, fetch, timers, online, visible, base })
+src/app/main.tsx         creates it with window.fetch/setTimeout/online/visibility, start(); app.cloud
+src/ui/…                 "Familia y dispositivos" and the title-screen join, through app.cloud + selectors
+```
+
+- The client only talks and decides WHEN: every change to the save goes through `game.actions.cloud*`,
+  everything it sends comes from `selectors.cloud*`. Every server answer is shape-checked first;
+  a request never throws (no network / timeout / HTTP error / garbage become a `CloudResult`).
+- A save without `cloud` makes no request at all, not even the ping, until the parent area calls
+  `cloud.available()`.
+- Rounds (§4): at start, 3 s after an important game event or a family/outbox/room/premio change
+  (`CONFIG.cloud.eventDelayMs`), every 2 min while visible (`intervalMs`), at once on `online` /
+  back to the foreground, a last quick round when the page is hidden (`quickTimeoutMs`,
+  `keepalive`), and `syncNow()`. One at a time, at most `roundsMax` chained; failures back off
+  (`backoffMs`). A family code the server does not know sets `problem: 'gone'` and stops the
+  automatic rounds (never unlinks by itself).
+- Flows for the UI: `available`, `create`, `join(code)`, `bringHere(id)`, `useParked(id)`,
+  `unlink({discardParked?})`, `deleteFamily({discardParked?})`; `status.get()/subscribe()`.
+  Word errors with `cloudErrorText(error, flow)` (core/cloud). Never log the family code.
+- Tests: `tests/app/cloud*.test.ts` run the client against the real Worker in-process
+  (`createWorker` + `memoryD1()` from `server/dev/d1-sqlite.ts`) through a fetch that can fail,
+  time out, lose answers or answer garbage (`tests/app/cloud_rig.ts`), plus a seeded soak.
+- Run it as deployed, two browsers = two devices of one family:
+
+  ```
+  npm run build && node tools/build-worker.mjs && node tools/serve-worker.mjs   # http://127.0.0.1:8787
+  # --db family.sqlite keeps the family between runs; --no-db = a site without the cloud
+  ```
+
+  The cloud only answers at the origin root (`/api/v1/…`): serve the game from the root of the
+  Worker's host (the relative `api/v1` base then resolves there). `npm run dev` has no API: the
+  client simply reports `available() → false` there.
+
 ## Debug API (`window.__shimu`, always present, used by automated playtests)
 
 ```ts
@@ -91,6 +132,10 @@ window.__shimu = {
     advanceDays(n: number): void,
     teleport(x: number, z: number): void,
     finishQuest(id: string): void,
+  },
+  cloud: {                             // the family-cloud client (src/app/cloud.ts)
+    status(), syncNow(), available(), create(), join(code), unlink(opts?), bringHere(id), useParked(id),
+    client,                            // the CloudClient itself
   }
 }
 ```

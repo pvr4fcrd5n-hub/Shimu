@@ -322,6 +322,19 @@ harvest gives 2–3 produce. Six plots.
 **New profile**: 30 pearls, one Cajita ("de bienvenida"), the three starter outfit pieces, and
 the five starter furniture pieces already placed in the room.
 
+**Family cloud** (`CONFIG.cloud`, docs/FAMILY_CLOUD.md): messages for a player on another
+device wait at most 60 days (`commandDays`) and the outbox holds at most 100 (`outboxMax`, oldest
+dropped); each player remembers the last 300 message ids it applied (`receivedMax`); progress set
+aside by a move is offered for 60 days (`parkedDays`); one approve message holds at most 50 quests
+(`approveMax`); a message body is at most 4,000 bytes (`commandBodyMax`). The client: at most 3
+rounds in a row (`roundsMax`), 3 tries of the family document after a conflict (`docTries`),
+back-off 15 s, 1 min, 5 min (`backoffMs`), a round every 2 min while visible (`intervalMs`) and 3 s
+after an important event (`eventDelayMs`), 20 commands per post and 30 ids per confirmation
+(`commandsPerPost`, `acksPerPost`), a request gives up after 20 s (`timeoutMs`; 5 s in the last
+quick round when the game is hidden, `quickTimeoutMs`), and claiming a player on the server is
+tried 3 times when its row changes meanwhile (`claimTries`). A family has at most 4 players (`limits.maxProfiles`), copies
+included.
+
 Pacing targets for a typical kid (4 life quests a day of mixed effort, 2 island quests, talks to
 friends, sells finds): about 9 stars, 150 pearls and 160 XP a day → Cayo Coral on day 2, Bosque
 Susurro around day 5, level 9 around day 7 and 15 around day 21, 55–65 box pieces in 21 days

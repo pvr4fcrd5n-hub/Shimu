@@ -27,7 +27,7 @@ Game = { store: Store<SaveFile>; bus: Bus; status: 'new'|'loaded'|'recovered'|'m
 - After the commit it emits the collected events on the bus.
 - `updatedAt` becomes a strictly increasing logical clock: `max(now, prev+1)`. That gives every change a fresh seed, so a game reloaded from storage continues exactly the same (tested).
 
-**Save version:** `SAVE_VERSION` 2. v1 → v2 adds `Profile.stage` ('peque'), `RoomState.size` (the starting size) and `FamilyOptions.selfTasksNeedApproval` (true); old saves load with all their progress.
+**Save version:** `SAVE_VERSION` 3. v1 → v2 adds `Profile.stage` ('peque'), `RoomState.size` (the starting size) and `FamilyOptions.selfTasksNeedApproval` (true); v2 → v3 adds `Profile.received` (`[]`) and the optional `SaveFile.cloud` (family cloud, see "Family cloud" below); old saves load with all their progress.
 
 **Saving:**
 - Small changes are saved after a 1.5 s debounce.
@@ -184,7 +184,7 @@ All are pure and never mutate.
 
 **Profiles and progress**
 - `activeProfile(save) → Profile | null`
-- `profileList(save) → ProfileCard[]` with `ProfileCard = {id, name, avatar, outfit, level, active, stage}` (`stage`: `'peque'` \| `'grande'`)
+- `profileList(save) → ProfileCard[]` with `ProfileCard = {id, name, avatar, outfit, level, active, stage, here, seenAt}` (`stage`: `'peque'` \| `'grande'`; `here`: played on this device, always true when not linked; `seenAt`: for a copy, when its device last uploaded it on this device's clock, else null)
 - `otherProfiles(save, pid) → ProfileCard[]`
 - `levelInfo(profile) → {level, xp, into, needed, pct, max}`
 - `streakInfo(save, env, pid) → {current, best, freezes, countedToday, next: {days, boxes, sticker?} | null} | null`
@@ -273,3 +273,88 @@ All are pure and never mutate.
 - `premiosToDeliver(save)`
 - `taskList(save, env) → {task, who, today}[]`
 - `parentOverview(save, env) → ChildOverview[]`, each `{id, name, level, pearls, stars, streak, today: {done, pending, passed, open, total, claimed}, last7: {day, summary|null}[], stars7, pendingApprovals, premiosToDeliver, bonusStarsLeft}`.
+
+## Family cloud
+
+Rules: `docs/FAMILY_CLOUD.md`. Code: `src/core/cloud/` (pure: `state`, `text`, `merge`,
+`commands`, `route`, `pull`, `select`), exposed as `game.actions.cloud*` and `selectors.cloud*`.
+A save without `cloud` is today's game: every `cloud*` action except `cloudLink`/`cloudJoin`
+returns `not_found` and changes nothing, the selectors return `null` / `[]`, and no other action
+behaves differently. All cloud actions save at once.
+
+**Words.** Linked = `save.cloud` exists. Local player = in `cloud.local` (played and uploaded
+here). Copy = any other player of a linked save: read-only, replaced by the server's version,
+rolled to today silently, never uploaded. `isLinked(save)`, `isLocal(save, pid)`,
+`isCopy(save, pid)` (from `core/cloud`).
+
+**What changes for today's actions on a linked save**
+- `selectProfile(copy)` → `not_allowed` ("Ese jugador juega en otro dispositivo.": `errorText('not_allowed', 'selectProfile')`, also `CLOUD_TEXT.playsElsewhere`).
+- `createProfile` makes a local player. `deleteProfile` also records the id in `cloud.removed` (the server is told in a round) and drops what the cloud kept for it.
+- Events about a copy are never emitted (the façade filters them; `cloud_moved`/`cloud_removed` pass). `tick` rolls copies silently. The game day ignores copies' days.
+- Parent and sibling actions aimed at a copy are applied to the copy at once (silently, so the parent sees "approved") and queue a command for the device that plays it: `approveQuest`, `approveAll` (one message per copy, at most `approveMax` quests each), `deliverCoupon`, `sendLetter`, `grantBonusStars`, `renameProfile`, `relookProfile`, `setProfileStage`, `sendCarinito`, `visitSibling`. Sender-side effects (Cariñito pair counter and XP, visit XP and counter) stay on the sender's device; the receiver only gets the letter exactly as the sender built it. Aimed at a local player they are exactly today's actions.
+- The receiving device applies each command at most once (`Profile.received`), with its normal events ("¡Te aprobaron…!"); unknown or malformed bodies are consumed and ignored; a bonus keeps the receiver's own daily cap.
+- `applyRemoteFeed` on a linked save: a feed task is added once per family (`feed` travels in the family document; the merge never brings back a feed task another device deleted); a feed letter goes only to local players, each remembering `feed:letter:<id>` in `received`, so it reaches every player once, on the device that plays them. Linking, joining and creating a player mark the family's earlier feed letters as received.
+- `exportCode` leaves `cloud` out; `importCode` and `resetGame` give an unlinked save (copies stay as ordinary players).
+
+**Saved data** (`src/core/types.ts`)
+```ts
+SaveFile.cloud?: CloudState
+CloudState = { code; local: ProfileId[]; device?: string /* this device's id for the family, fresh per link/join */;
+  docRev; docBase /* server text last merged, '' before the first */;
+  seen: Record<ProfileId, { rev; at /* device clock */; device; sum? /* fingerprint of our last upload */ }>;
+  outbox: CloudCommand[]; removed: ProfileId[]; parked: Record<ProfileId, { at; data /* packed player */ }>;
+  lastSyncAt: Ms|null; problem: null|'update'|'gone'; pending?: ProfileId[] /* listed, data not here yet */ }
+CloudCommand = { id; to; at; sent; body: CommandBody }
+CommandBody = {t:'approve'; quests; approve} | {t:'coupon'; instance} | {t:'letter'; letter} | {t:'bonus'; stars; note?}
+  | {t:'profile'; name?; avatar?; stage?}
+Profile.received: string[]   // command ids applied (newest last, at most 300), and feed:letter:<id>
+GameEvent += { type:'cloud_moved'; profile; name }    // now plays on another device; activeProfile became null if it was playing
+           | { type:'cloud_removed'; profile; name }  // deleted on another device; gone from this save
+```
+
+**Text formats** (`core/cloud/text`, all carry `v` = `SAVE_VERSION`; an older `v` is migrated with
+the save migrations, a newer one is refused with `'update'`, junk with `'invalid'`):
+`packDocText(FamilyDoc)` / `unpackDoc(text)` (`FamilyDoc = {pin, setupDone, options, tasks, coupons, team, feed, order}`, stable key order; `''` → null),
+`packPlayer(profile)` / `unpackPlayer(text, id)` (`packText(JSON.stringify({v, profile}))`),
+`packCard(profile)` / `unpackCard(text)` (`{v, name, stage, avatar, outfit, level}`),
+`profileSum(profile)` (fingerprint of the stable JSON: same player → same sum, whatever the key order or a reload).
+
+**Actions** (`game.actions`, all `Result`, never throw, atomic, safe to repeat)
+| Action | When the client calls it | Result / errors |
+| --- | --- | --- |
+| `cloudLink(code)` | after `POST /families` → `{code}`; also "upload the family again" when `problem === 'gone'` (copies leave, parked stays) | `{code}`; `invalid` (not a code), `already_done` (linked and not 'gone') |
+| `cloudJoin({code, snapshot})` | "Unirme con un código": snapshot = listing with `data` on every non-deleted row | `{local, copies, parked}`; `invalid`, `already_done`, `locked` (newer version), `limit_reached` (more than 4 players). Nothing changes on failure. The server document (if not empty) replaces the family settings except Mis metas of players that come along; a player on both sides: the server version becomes a copy, ours is parked unless identical (`cloud_moved`) |
+| `cloudUnlink({discardParked?})` | "Desconectar este dispositivo" | copies removed, local stay, `cloud` deleted; `not_allowed` while parked progress exists (unless `discardParked`) |
+| `cloudPull(snapshot)` | round step 3 | `CloudPullResult = {moved, removed, refreshed, applied, need, doc: 'merged'\|'same'\|'update'\|'invalid', problem, again}`; `invalid` (listing unreadable: nothing changed). Emits `cloud_moved`/`cloud_removed` and the normal events of applied commands. `need` = listed players whose data was needed and missing (fetch them; `again` is true) |
+| `cloudPushed(id, rev, sum)` | `PUT …/p/<id>` → `{rev}` (`sum` from `cloudUploads`) | `not_found` (not local any more), `already_done` (a late older answer) |
+| `cloudDocPushed(rev, body)` | `PUT …/doc` → `{rev}` with the `body` sent | |
+| `cloudMergeDoc({rev, body})` | `PUT …/doc` → 409: merge, then push `cloudDocPush` again (at most `docTries`) | `{doc}`; `locked` (newer: problem 'update') |
+| `cloudSent(ids)` | `POST …/commands` succeeded | number marked |
+| `cloudRemoved(id)` | `DELETE …/p/<id>` succeeded | |
+| `cloudProblem('gone'\|'update'\|null)` | 404 on the family code → 'gone' (never unlink by itself) | |
+| `cloudAdopt({id, rev, at?, data})` | after claiming a player on the server: "Traer aquí" (PUT the fetched `data` with `cloudRequest().device` and the fetched `rev`; 409 → fetch again) or "Usar este avance" (PUT `cloudParked().data` with `force: true`) | the player becomes local with `data`; parked progress equal to `data` is used up; our unsent messages for it are applied here; `locked`, `invalid` |
+| `cloudDropParked(id)` | "Descartar" | `not_found` |
+
+`snapshot` = the listing of `GET /f/<code>?…` as the server sent it, with `data` (and the fresh
+`rev`/`device`/`at`) filled in on the rows the client fetched:
+`{ now, doc: {rev, body?}, profiles: [{id, rev, at, device, deleted, card?, data?}], commands: [{id, to, at, body}] }`.
+Malformed rows and commands are skipped one by one; a listing without `doc.rev`, `profiles[]` or
+`commands[]` is refused. Server times are converted to the device clock with `now`.
+
+**Selectors**
+- `cloudRequest(save) → {code, docRev, have: Record<id, rev>, query, device} | null`: `GET /api/v1/f/<code>?<query>`; `device` goes in every player PUT.
+- `cloudNeeds(save, listing) → ProfileId[]`: rows to fetch with `GET …/p/<id>` before `cloudPull`.
+- `cloudUploads(save) → {id, rev, card, data, sum}[]`: `PUT …/p/<id>` `{rev, device, card, data}`; on 200 `cloudPushed(id, json.rev, sum)`; 409 or 410 → another round. Call `game.flush()` first.
+- `cloudDocPush(save) → {rev, body} | null` (null while `problem === 'update'`).
+- `cloudOutbox(save) → {id, to, body}[]`: unsent messages (`body` = JSON text of at most 4,000 bytes), post at most 20 at a time, then `cloudSent`.
+- `cloudAcks(save, listing.commands) → string[]`: ids to `POST …/ack` (at most 30 at a time): applied here AND the player's current data is uploaded.
+- `cloudParked(save, id) → {id, at, data, card: {name, stage, avatar, outfit, level} | null} | null`.
+- `cloudStatus(save)` and `cloudInfo(save, env?) → {linked, code, codeText /* "ABCDE-FGHJK" */, problem, lastSyncAt, waiting, removing, players: [{card: ProfileCard, here, seenAt, parkedAt}]}`. Never log `code`.
+- `errorText(code, action)` knows `selectProfile`, `cloudLink`, `cloudJoin`, `cloudUnlink`, `cloudAdopt`.
+
+**A round** (docs/FAMILY_CLOUD.md §4, as `tests/integration/cloud_sim.ts` does it): `cloudRequest` →
+GET listing (404 → `cloudProblem('gone')`) → `cloudNeeds` → GET each player, put `data` on its
+row → `cloudPull` → `flush()` → `cloudUploads` (PUT, `cloudPushed`) → `cloudDocPush` (PUT,
+`cloudDocPushed` / 409 `cloudMergeDoc`) → `cloudOutbox` (POST, `cloudSent`) → `cloudAcks` (POST
+ack) → `save.cloud.removed` (DELETE, `cloudRemoved`). Any step may fail or lose its answer: the
+next round repairs it (tested step by step, also with the app restarting between steps).

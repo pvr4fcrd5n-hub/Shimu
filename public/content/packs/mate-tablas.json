@@ -1,0 +1,395 @@
+{
+  "id": "mate-tablas",
+  "version": 1,
+  "title": "Las tablas de multiplicar",
+  "subject": "mate",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "2.º y 3.º de primaria",
+  "description": "Las tablas del 2 al 10, una por una, con trucos para recordarlas.",
+  "icon": "subject_mate",
+  "color": "#F2A541",
+  "audience": "peque",
+  "default": true,
+  "units": [
+    {
+      "id": "tabla-2",
+      "title": "La tabla del 2",
+      "skills": [
+        {
+          "id": "del-2",
+          "title": "La tabla del 2",
+          "goal": "Multiplicar por 2, del 2 × 1 al 2 × 10.",
+          "teach": [
+            {
+              "title": "La tabla del 2 es el doble",
+              "text": "Multiplicar por 2 es sumar el número dos veces.",
+              "example": "2 × 6 = 6 + 6 = 12",
+              "visual": {
+                "kind": "dots",
+                "rows": 2,
+                "cols": 6
+              }
+            },
+            {
+              "title": "Cuenta de 2 en 2",
+              "text": "Los resultados de la tabla del 2 son los números pares: 2, 4, 6, 8, 10…",
+              "example": "2 × 5 = 10"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t2",
+              "tables": [
+                2
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-5",
+      "title": "La tabla del 5",
+      "skills": [
+        {
+          "id": "del-5",
+          "title": "La tabla del 5",
+          "goal": "Multiplicar por 5, del 5 × 1 al 5 × 10.",
+          "teach": [
+            {
+              "title": "Termina en 0 o en 5",
+              "text": "Todos los resultados de la tabla del 5 terminan en 0 o en 5: 5, 10, 15, 20, 25…",
+              "example": "5 × 7 = 35"
+            },
+            {
+              "title": "Cuenta con la mano",
+              "text": "Cada mano tiene 5 dedos. 5 × 3 son tres manos: 5, 10, 15.",
+              "example": "5 × 3 = 15",
+              "visual": {
+                "kind": "emoji",
+                "value": "🖐️🖐️🖐️"
+              }
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t5",
+              "tables": [
+                5
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-10",
+      "title": "La tabla del 10",
+      "skills": [
+        {
+          "id": "del-10",
+          "title": "La tabla del 10",
+          "goal": "Multiplicar por 10, del 10 × 1 al 10 × 10.",
+          "teach": [
+            {
+              "title": "Agrega un cero",
+              "text": "Para multiplicar por 10, escribe el número y ponle un 0 al final.",
+              "example": "10 × 7 = 70"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t10",
+              "tables": [
+                10
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-3",
+      "title": "La tabla del 3",
+      "skills": [
+        {
+          "id": "del-3",
+          "title": "La tabla del 3",
+          "goal": "Multiplicar por 3, del 3 × 1 al 3 × 10.",
+          "teach": [
+            {
+              "title": "El triple",
+              "text": "Multiplicar por 3 es sumar el número tres veces.",
+              "example": "3 × 4 = 4 + 4 + 4 = 12",
+              "visual": {
+                "kind": "dots",
+                "rows": 3,
+                "cols": 4
+              }
+            },
+            {
+              "title": "La del 2 y una vez más",
+              "text": "Si ya sabes la del 2, suma el número otra vez.",
+              "example": "3 × 6 = 12 + 6 = 18"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t3",
+              "tables": [
+                3
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-4",
+      "title": "La tabla del 4",
+      "skills": [
+        {
+          "id": "del-4",
+          "title": "La tabla del 4",
+          "goal": "Multiplicar por 4, del 4 × 1 al 4 × 10.",
+          "teach": [
+            {
+              "title": "El doble del doble",
+              "text": "Para multiplicar por 4, saca el doble y luego el doble otra vez.",
+              "example": "4 × 6: el doble de 6 es 12, el doble de 12 es 24.",
+              "visual": {
+                "kind": "dots",
+                "rows": 4,
+                "cols": 6
+              }
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t4",
+              "tables": [
+                4
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-6",
+      "title": "La tabla del 6",
+      "skills": [
+        {
+          "id": "del-6",
+          "title": "La tabla del 6",
+          "goal": "Multiplicar por 6, del 6 × 1 al 6 × 10.",
+          "teach": [
+            {
+              "title": "El doble de la del 3",
+              "text": "6 × un número es el doble de 3 × ese número.",
+              "example": "6 × 4 = el doble de 12 = 24"
+            },
+            {
+              "title": "Un truco con pares",
+              "text": "Con un número par, el resultado termina igual que el número: 6 × 2 = 12, 6 × 4 = 24, 6 × 6 = 36, 6 × 8 = 48.",
+              "example": "6 × 8 = 48"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t6",
+              "tables": [
+                6
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-9",
+      "title": "La tabla del 9",
+      "skills": [
+        {
+          "id": "del-9",
+          "title": "La tabla del 9",
+          "goal": "Multiplicar por 9, del 9 × 1 al 9 × 10.",
+          "teach": [
+            {
+              "title": "Los dedos mágicos",
+              "text": "Abre tus 10 dedos. Para 9 × 3, dobla el tercer dedo. Antes quedan 2 dedos y después 7: ¡27!",
+              "example": "9 × 3 = 27",
+              "visual": {
+                "kind": "emoji",
+                "value": "🙌"
+              }
+            },
+            {
+              "title": "Las cifras suman 9",
+              "text": "En la tabla del 9, las dos cifras del resultado suman 9: 18 (1 + 8), 27 (2 + 7), 36 (3 + 6).",
+              "example": "9 × 4 = 36"
+            },
+            {
+              "title": "Diez veces menos una",
+              "text": "9 × un número es 10 × ese número, menos el número.",
+              "example": "9 × 6 = 60 − 6 = 54"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t9",
+              "tables": [
+                9
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-8",
+      "title": "La tabla del 8",
+      "skills": [
+        {
+          "id": "del-8",
+          "title": "La tabla del 8",
+          "goal": "Multiplicar por 8, del 8 × 1 al 8 × 10.",
+          "teach": [
+            {
+              "title": "Doble, doble y doble",
+              "text": "Para multiplicar por 8, saca el doble tres veces.",
+              "example": "8 × 3: 3 → 6 → 12 → 24"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t8",
+              "tables": [
+                8
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabla-7",
+      "title": "La tabla del 7",
+      "skills": [
+        {
+          "id": "del-7",
+          "title": "La tabla del 7",
+          "goal": "Multiplicar por 7, del 7 × 1 al 7 × 10.",
+          "teach": [
+            {
+              "title": "¡Ya sabes casi toda!",
+              "text": "7 × 2, 7 × 3, 7 × 4, 7 × 5, 7 × 6, 7 × 8, 7 × 9 y 7 × 10 ya los viste en otras tablas: es lo mismo al revés.",
+              "example": "7 × 4 = 4 × 7 = 28"
+            },
+            {
+              "title": "Cinco, seis, siete, ocho",
+              "text": "Para 7 × 8 di los números en orden: 5, 6, 7, 8. ¡56 = 7 × 8!",
+              "example": "7 × 8 = 56"
+            },
+            {
+              "title": "El 7 de 7 en 7",
+              "text": "Cuenta de 7 en 7: 7, 14, 21, 28, 35, 42, 49, 56, 63, 70.",
+              "example": "7 × 7 = 49"
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "t7",
+              "tables": [
+                7
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revueltas",
+      "title": "Tablas revueltas",
+      "description": "Las tablas mezcladas, para practicar como en un examen.",
+      "skills": [
+        {
+          "id": "mezcla-a",
+          "title": "Revueltas: 2, 5 y 10",
+          "goal": "Recordar las tablas aunque vengan mezcladas.",
+          "teach": [
+            {
+              "title": "¡A mezclar!",
+              "text": "Ahora las tablas vienen revueltas. Si no te acuerdas de una, usa tu truco favorito."
+            }
+          ],
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "mix0",
+              "tables": [
+                2,
+                5,
+                10
+              ],
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "mezcla-b",
+          "title": "Revueltas: 3, 4 y 6",
+          "goal": "Recordar las tablas aunque vengan mezcladas.",
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "mix1",
+              "tables": [
+                3,
+                4,
+                6
+              ],
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "mezcla-c",
+          "title": "Revueltas: 7, 8 y 9",
+          "goal": "Recordar las tablas aunque vengan mezcladas.",
+          "generators": [
+            {
+              "kind": "times_table",
+              "id": "mix2",
+              "tables": [
+                7,
+                8,
+                9
+              ],
+              "max": 10
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "updated": "2026-12-18",
+  "packs": [
+    {
+      "id": "mate-tablas",
+      "file": "packs/mate-tablas.json",
+      "version": 1,
+      "title": "Las tablas de multiplicar",
+      "subject": "mate",
+      "default": true,
+      "audience": "peque",
+      "grade": "2.º y 3.º de primaria"
+    },
+    {
+      "id": "ingles-inicio",
+      "file": "packs/ingles-inicio.json",
+      "version": 1,
+      "title": "Inglés para empezar",
+      "subject": "ingles",
+      "default": true,
+      "audience": "peque",
+      "grade": "1.º a 3.º de primaria"
+    },
+    {
+      "id": "mate-grande",
+      "file": "packs/mate-grande.json",
+      "version": 1,
+      "title": "Mate para grandes",
+      "subject": "mate",
+      "default": true,
+      "audience": "grande",
+      "grade": "4.º a 6.º de primaria"
+    },
+    {
+      "id": "lectura-grande",
+      "file": "packs/lectura-grande.json",
+      "version": 1,
+      "title": "Leer y escribir mejor",
+      "subject": "espanol",
+      "default": true,
+      "audience": "grande",
+      "grade": "4.º a 6.º de primaria"
+    },
+    {
+      "id": "ingles-grande",
+      "file": "packs/ingles-grande.json",
+      "version": 1,
+      "title": "English for big kids",
+      "subject": "ingles",
+      "default": true,
+      "audience": "grande",
+      "grade": "4.º a 6.º de primaria"
+    }
+  ]
+}

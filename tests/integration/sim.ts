@@ -292,7 +292,7 @@ export function report(name: string, log: KidLog): string {
 
 const AVATAR = { species: 'zorrito', fur: '#F2A65A', belly: '#FFF3E2', accent: '#7A4A2A', eyes: 'dot' } as const;
 
-export function simulate(a: Style, b: Style, catalogs: Catalogs = CATALOGS) {
+export function simulate(a: Style, b: Style, catalogs: Catalogs = CATALOGS, days = 21) {
   data = catalogs;
   SPAWNS = { shimu: islandSpawns(data, 'shimu'), coral: islandSpawns(data, 'coral'), bosque: islandSpawns(data, 'bosque') };
   HOME_NPCS = data.npcList.filter(n => n.island === 'shimu').map(n => n.id);
@@ -312,7 +312,7 @@ export function simulate(a: Style, b: Style, catalogs: Catalogs = CATALOGS) {
   const logs: Record<ProfileId, KidLog> = { [pa]: newLog(), [pb]: newLog() };
   track(t, logs);
   let minPearls = Infinity;
-  for (let d = 1; d <= 21; d++) {
+  for (let d = 1; d <= days; d++) {
     if (d > 1) moveDays(t.clock, 1, 9);
     expectOk(act.tick());
     playDay(t, a, pa, pb, d, logs[pa]);

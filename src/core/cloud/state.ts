@@ -29,10 +29,14 @@ export function formatCode(code: string): string {
   return code.length === CODE_LENGTH ? `${code.slice(0, 5)}-${code.slice(5)}` : code;
 }
 
-/** Player and command ids the server accepts (and that are safe as object keys here). */
+/**
+ * Player and command ids the server accepts, and that are safe as object keys here: never a name
+ * every object already answers to (`constructor`, `toString`, `__proto__`…), which would make
+ * `save.profiles[id]` look like a player that is not there.
+ */
 const ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
 export function isCloudId(v: unknown): v is string {
-  return typeof v === 'string' && ID_RE.test(v) && v !== '__proto__' && v !== 'constructor' && v !== 'prototype';
+  return typeof v === 'string' && ID_RE.test(v) && !(v in Object.prototype) && v !== 'prototype';
 }
 
 /** Words shown to the family about the cloud (Spanish, Mexico). */
@@ -109,25 +113,50 @@ export function ctxFor(save: SaveFile, ctx: Ctx, pid: ProfileId): Ctx {
 
 // ───────────── small upkeep ─────────────
 
-/** Remember a command id on a player (at most once; newest last; capped). Returns false if it was there. */
-export function addReceived(p: Profile, id: string): boolean {
+/**
+ * Remember a command id on a player (at most once; newest last; capped). Returns false if it was
+ * there. `keep`: ids the server still lists; they are never the ones forgotten to make room (a
+ * forgotten id that is listed again would be applied a second time), so with a long queue the list
+ * may hold more than CONFIG.cloud.receivedMax for a while (the server keeps at most 400 messages).
+ */
+export function addReceived(p: Profile, id: string, keep?: ReadonlySet<string>): boolean {
   if (!Array.isArray(p.received)) p.received = [];
   if (p.received.includes(id)) return false;
   p.received.push(id);
-  const extra = p.received.length - CONFIG.cloud.receivedMax;
-  if (extra > 0) p.received.splice(0, extra);
+  let extra = p.received.length - CONFIG.cloud.receivedMax;
+  if (extra <= 0) return true;
+  if (!keep) { p.received.splice(0, extra); return true; }
+  const out: string[] = [];
+  for (const x of p.received) {
+    if (extra > 0 && x !== id && !keep.has(x)) { extra--; continue; }
+    out.push(x);
+  }
+  // never more than the server could still list on top of the usual memory
+  p.received = out.slice(-(CONFIG.cloud.receivedMax + CONFIG.cloud.serverWaitingMax));
   return true;
 }
 
 const DAY_MS = 86_400_000;
 
-/** Drop outbox entries older than CONFIG.cloud.commandDays, then the oldest beyond outboxMax. */
-export function pruneOutbox(outbox: CloudCommand[], now: Ms): CloudCommand[] {
-  const fresh = outbox.filter(c => !(now - c.at > CONFIG.cloud.commandDays * DAY_MS));
+/**
+ * Drop outbox entries older than CONFIG.cloud.commandDays (only when `byAge`: the device clock is
+ * trusted, see `clockAgrees`), then the oldest beyond outboxMax.
+ */
+export function pruneOutbox(outbox: CloudCommand[], now: Ms, byAge = true): CloudCommand[] {
+  const fresh = byAge ? outbox.filter(c => !(now - c.at > CONFIG.cloud.commandDays * DAY_MS)) : outbox;
   return fresh.length > CONFIG.cloud.outboxMax ? fresh.slice(fresh.length - CONFIG.cloud.outboxMax) : fresh;
 }
 
-/** Drop parked progress older than CONFIG.cloud.parkedDays. */
+/**
+ * The device clock agrees with the server's (`now` of a listing) within CONFIG.cloud.clockSkewMaxMs.
+ * Ages that throw something away (parked progress, queued messages) are only counted then: a child
+ * who sets the tablet's date months ahead to grow plants must not make the parent's choices expire.
+ */
+export function clockAgrees(deviceNow: Ms, serverNow: Ms): boolean {
+  return Number.isFinite(serverNow) && Math.abs(deviceNow - serverNow) <= CONFIG.cloud.clockSkewMaxMs;
+}
+
+/** Drop parked progress older than CONFIG.cloud.parkedDays (call only when `clockAgrees`). */
 export function pruneParked(cloud: CloudState, now: Ms): void {
   for (const [id, p] of Object.entries(cloud.parked)) {
     if (now - p.at > CONFIG.cloud.parkedDays * DAY_MS) delete cloud.parked[id];

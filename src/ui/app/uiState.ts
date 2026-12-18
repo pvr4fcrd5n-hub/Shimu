@@ -44,8 +44,6 @@ export interface ScreenProps {
   visitor: { profile: ProfileId };
   /** One garden plot: plant / water / harvest. */
   garden: { plot: string };
-  /** Mi casita: door menu (Ropero, saved looks). */
-  home: Record<string, never>;
   /**
    * Inside a casita (bare, world mode 'room'). No `owner` = the active player's own room;
    * `owner` = visiting that sibling's room (read-only). `edit` opens straight into "Decorar".

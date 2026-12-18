@@ -14,6 +14,12 @@ export const FX = {
   uGlow: { value: 0 },
   uRimColor: { value: new THREE.Color(1, 1, 1) },
   uRim: { value: 0.55 },
+  /**
+   * A round window through whatever stands between the camera and the player (a house, a tree):
+   * xy = its centre in drawing-buffer pixels, z = its radius in pixels (0 = closed), w = how far the
+   * player is from the camera. Only things clearly nearer than the player are cut.
+   */
+  uHole: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
 const VERT_PARS = /* glsl */ `
@@ -46,6 +52,7 @@ uniform float uRim;
 uniform float uWrap;
 uniform float uRimMul;
 uniform float uSelfGlow;
+uniform vec4 uHole;
 `;
 
 const LAMBERT_PARS = /* glsl */ `
@@ -64,6 +71,14 @@ void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometr
 }
 #define RE_Direct				RE_Direct_Lambert
 #define RE_IndirectDiffuse		RE_IndirectDiffuse_Lambert
+`;
+
+const FRAG_HOLE = /* glsl */ `
+if ( uHole.z > 0.5 && vViewPosition.z < uHole.w - 1.3 ) {
+  float holeD = distance( gl_FragCoord.xy, uHole.xy ) / uHole.z;
+  float holeN = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  if ( holeD < 0.7 + 0.3 * holeN ) discard;
+}
 `;
 
 const FRAG_FINISH = /* glsl */ `
@@ -120,15 +135,17 @@ export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
     shader.uniforms.uWrap = uWrap;
     shader.uniforms.uRimMul = uRimMul;
     shader.uniforms.uSelfGlow = uSelfGlow;
+    shader.uniforms.uHole = FX.uHole;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_PARS)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_SWAY);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
       .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_HOLE)
       .replace('#include <opaque_fragment>', FRAG_FINISH + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'shimu-soft-1';
+  m.customProgramCacheKey = () => 'shimu-soft-2';
   return m;
 }
 

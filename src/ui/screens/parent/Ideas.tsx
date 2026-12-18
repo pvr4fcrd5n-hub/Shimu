@@ -4,6 +4,7 @@
  * marked so nothing is added twice by accident.
  */
 import { useState } from 'preact/hooks';
+import { profileList } from '../../../core/selectors';
 import type { TaskTemplate } from '../../../data/schema';
 import { useApp, useSave } from '../../app/context';
 import { Button, Icon, Segmented, Sheet, confetti, cx, uiSound } from '../../kit';
@@ -14,7 +15,10 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
   const data = app.game.data;
   const today = useSave((_, env) => env.day);
   const tasks = useSave(save => Object.values(save.family.tasks));
-  const kids = useSave(save => save.order.filter(id => save.profiles[id]).map(id => ({ id, name: save.profiles[id].name })));
+  const cards = useSave(save => profileList(save));
+  const kids = cards.map(k => ({ id: k.id, name: k.name, stage: k.stage }));
+  /** The routine "Hermana o hermano mayor" fits the players in play style 'grande'. */
+  const grandes = kids.filter(k => k.stage === 'grande');
   const [tab, setTab] = useState<'routines' | 'ideas'>(start);
   const [who, setWho] = useState<Target>('all');
   const target: Target = who === 'all' || kids.some(k => k.id === who) ? who : 'all';
@@ -22,11 +26,16 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
   const forName = target === 'all' ? '' : ` para ${kids.find(k => k.id === target)?.name ?? ''}`;
   const has = (t: TaskTemplate, withTime: boolean): boolean => hasFor(tasks, t, withTime, target, kidIds);
 
-  const addRoutine = (id: string, name: string, tpls: TaskTemplate[]): void => {
-    const n = addTemplatesFor(app, { routineId: id, tpls, target, withTime: true });
-    if (n === null) return;
+  const addRoutine = (id: string, name: string, tpls: TaskTemplate[], targets: Target[] = [target]): void => {
+    let n = 0;
+    for (const t of targets) {
+      const got = addTemplatesFor(app, { routineId: id, tpls, target: t, withTime: true });
+      if (got === null) return;
+      n += got;
+    }
+    const names = targets[0] === 'all' ? '' : ` para ${targets.map(t => kids.find(k => k.id === t)?.name ?? '').join(' y ')}`;
     if (n > 0) confetti({ count: 40 });
-    notify({ text: n ? `${name}${forName}: ${n === 1 ? '1 tarea' : `${n} tareas`}` : 'Ya tenías todas estas tareas', icon: n ? 'check' : 'info', tone: n ? 'leaf' : 'sky' });
+    notify({ text: n ? `${name}${names}: ${n === 1 ? '1 tarea' : `${n} tareas`}` : 'Ya tenías todas estas tareas', icon: n ? 'check' : 'info', tone: n ? 'leaf' : 'sky' });
   };
   const addOne = (tpl: TaskTemplate): void => {
     const n = addTemplatesFor(app, { tpls: [tpl], target, withTime: false });
@@ -47,7 +56,7 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
         />
         {kids.length > 1 && (
           <Choices
-            label="Para"
+            label="¿Para quién?"
             value={who}
             onChange={setWho}
             size="sm"
@@ -58,10 +67,16 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
 
       {tab === 'routines' && (
         <ul class="s-parent-ideas__routines">
-          {data.routines.map(r => {
+          {[...data.routines].sort((a, b) => Number(b.id === 'mayor' && grandes.length > 0) - Number(a.id === 'mayor' && grandes.length > 0)).map(r => {
             const missing = r.tasks.filter(t => !has(t, true)).length;
+            // suggested for the 'grande' players, and the adult has not picked a player yet
+            const sug = r.id === 'mayor' ? grandes : [];
+            const sugNames = sug.map(k => k.name).join(' y ');
+            const missingSug = sug.length ? r.tasks.filter(t => !sug.every(k => hasFor(tasks, t, true, k.id, kidIds))).length : 0;
+            const forSug = target === 'all' && missingSug > 0;
             return (
-              <li key={r.id} class="s-parent-ideas__routine">
+              <li key={r.id} class={cx('s-parent-ideas__routine', sug.length > 0 && 'is-suggested')}>
+                {sug.length > 0 && <span class="s-parent-ideas__suggest"><Icon name="sparkle" size={20} />Ideal para {sugNames} (modo Grande)</span>}
                 <div class="s-parent-ideas__rhead">
                   <b>{r.name}</b>
                   <span>{new Set(r.tasks.map(t => scheduleText(t.schedule, today))).size === 1 ? scheduleText(r.tasks[0].schedule, today) : 'Varios días'} · {r.tasks.length} tareas</span>
@@ -75,7 +90,19 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
                   ))}
                 </ul>
                 <div class="s-parent-ideas__ractions">
-                  {missing === 0
+                  {forSug ? (
+                    <>
+                      <Button variant="good" size="md" icon="plus" onClick={() => addRoutine(r.id, r.name, r.tasks, sug.map(k => k.id))}>Agregar para {sugNames}</Button>
+                      {kids.length > sug.length && <Button variant="ghost" size="md" onClick={() => addRoutine(r.id, r.name, r.tasks, ['all'])}>Para todos</Button>}
+                    </>
+                  ) : sug.length > 0 && target === 'all' && missingSug === 0
+                    ? (
+                      <>
+                        <span class="s-parent-ideas__have"><Icon name="check" size={22} />Ya las tiene {sugNames}</span>
+                        {missing > 0 && kids.length > sug.length && <Button variant="ghost" size="md" onClick={() => addRoutine(r.id, r.name, r.tasks, ['all'])}>Agregar para todos</Button>}
+                      </>
+                    )
+                  : missing === 0
                     ? <span class="s-parent-ideas__have"><Icon name="check" size={22} />Ya las tienes</span>
                     : <Button variant="good" size="md" icon="plus" onClick={() => addRoutine(r.id, r.name, r.tasks)}>
                         {missing === r.tasks.length ? 'Agregar' : `Agregar ${missing} que faltan`}

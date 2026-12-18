@@ -2,8 +2,10 @@
  * Tareas: the family's tasks (`taskList`) grouped by time of day, paused ones last. Tap a task to
  * edit it; pause / resume (`setTaskActive`) and delete (`deleteTask`, confirm) right on the row.
  * "Nueva tarea" opens the editor; "Rutinas e ideas" adds routines and suggestions in one tap.
+ * The older players' own goals (Mis metas, `source: 'self'`) are never mixed in: they have their own
+ * group at the end, with the player's name, read-only except delete.
  */
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { taskList, type TaskRow } from '../../../core/selectors';
 import type { TaskDef } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
@@ -21,8 +23,14 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
   const [ideas, setIdeas] = useState(!!intent.ideas);
   const [deleting, setDeleting] = useState<TaskDef | null>(null);
 
-  const active = rows.filter(r => r.task.active);
-  const paused = rows.filter(r => !r.task.active);
+  // what the confirm shows while it fades out, after `deleting` was cleared
+  const lastDeleting = useRef<TaskDef | null>(null);
+  if (deleting) lastDeleting.current = deleting;
+  const shown = deleting ?? lastDeleting.current;
+  const own = rows.filter(r => r.task.source === 'self');
+  const mine = rows.filter(r => r.task.source !== 'self');
+  const active = mine.filter(r => r.task.active);
+  const paused = mine.filter(r => !r.task.active);
 
   const togglePause = (t: TaskDef): void => {
     if (app.ok(app.actions.setTaskActive(t.id, !t.active)) === null) return;
@@ -32,7 +40,7 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
     const t = deleting;
     setDeleting(null);
     if (!t || app.ok(app.actions.deleteTask(t.id)) === null) return;
-    notify({ text: 'Tarea borrada', icon: 'trash', tone: 'coral' });
+    notify({ text: t.source === 'self' ? 'Meta borrada' : 'Tarea borrada', icon: 'trash', tone: 'coral' });
   };
   const addVacaciones = (): void => {
     const n = app.ok(app.actions.addRoutine('vacaciones'));
@@ -41,10 +49,51 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
     notify({ text: n ? `¡Listo! ${n} tareas nuevas` : 'Ya tenías estas tareas', icon: 'check', tone: 'leaf' });
   };
 
+  const deleteDialog = (
+    <ConfirmDialog
+      open={!!deleting}
+      title={shown?.source === 'self' ? '¿Borrar esta meta?' : '¿Borrar esta tarea?'}
+      message={shown?.source === 'self'
+        ? <>«{shown.title}» de {ownerName(rows, shown.id)} deja de salir en «Mi día». Lo que ya hizo no cambia.</>
+        : <>«{shown?.title}» deja de salir en «Mi día». Lo que ya hicieron no cambia.</>}
+      icon="trash"
+      iconTone="coral"
+      confirmLabel="Borrar"
+      confirmVariant="warn"
+      confirmIcon="trash"
+      onConfirm={remove}
+      onCancel={() => setDeleting(null)}
+    />
+  );
   const editor = <TaskEditor open={editing.open} task={editing.task} onClose={() => setEditing(e => ({ ...e, open: false }))} />;
   const ideasSheet = <Ideas open={ideas} onClose={() => setIdeas(false)} />;
 
-  if (!rows.length) {
+  const ownSection = own.length ? (
+    <Section key="own" title="Metas propias" icon="flag" tone="lilac" class="s-parent__own"
+      extra={<span class="s-parent__pill">{own.length}</span>}>
+      <p class="s-parent__muted">Las puso cada jugador en «Mis metas». Tú no las cambias, pero puedes borrarlas.</p>
+      <ul class="s-parent__tasks">
+        {own.map(r => <OwnGoalItem key={r.task.id} r={r} today={today} onDelete={() => setDeleting(r.task)} />)}
+      </ul>
+    </Section>
+  ) : null;
+
+  // only the players' own goals so far: keep the buttons close and the goals in view
+  if (!mine.length && own.length) {
+    return (
+      <div class="s-parent__stack">
+        <div class="s-parent__bar-actions">
+          <Button variant="primary" size="md" icon="plus" onClick={() => setEditing({ open: true, task: null })}>Nueva tarea</Button>
+          <Button variant="secondary" size="md" icon="sparkle" onClick={() => setIdeas(true)}>Rutinas e ideas</Button>
+        </div>
+        <p class="s-parent__count">Aún no hay tareas tuyas. Las que pongas salen en «Mi día» de cada jugador.</p>
+        {ownSection}
+        {editor}{ideasSheet}{deleteDialog}
+      </div>
+    );
+  }
+
+  if (!mine.length) {
     return (
       <div class="s-parent__stack">
         <EmptyState
@@ -59,7 +108,7 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
             </div>
           }
         />
-        {editor}{ideasSheet}
+        {editor}{ideasSheet}{deleteDialog}
       </div>
     );
   }
@@ -98,18 +147,8 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
       )}
 
       {editor}{ideasSheet}
-      <ConfirmDialog
-        open={!!deleting}
-        title="¿Borrar esta tarea?"
-        message={<>«{deleting?.title}» deja de salir en «Mi día». Lo que ya hicieron no cambia.</>}
-        icon="trash"
-        iconTone="coral"
-        confirmLabel="Borrar"
-        confirmVariant="warn"
-        confirmIcon="trash"
-        onConfirm={remove}
-        onCancel={() => setDeleting(null)}
-      />
+      {ownSection}
+      {deleteDialog}
     </div>
   );
 }
@@ -137,6 +176,33 @@ function TaskItem({ r, today, showWho, onEdit, onPause, onDelete }: {
       <div class="s-parent__task-actions">
         <IconButton icon={t.active ? 'pause' : 'play'} label={t.active ? `Pausar ${t.title}` : `Activar ${t.title}`} size="sm" tone={t.active ? undefined : 'leaf'} onClick={onPause} />
         <IconButton icon="trash" label={`Borrar ${t.title}`} size="sm" onClick={onDelete} />
+      </div>
+    </li>
+  );
+}
+
+const ownerName = (rows: TaskRow[], id: string): string => rows.find(r => r.task.id === id)?.who.join(', ') || 'su dueño';
+
+/** A player's own goal: who set it, what it is, read-only; the only button is delete. */
+function OwnGoalItem({ r, today, onDelete }: { r: TaskRow; today: string; onDelete: () => void }) {
+  const t = r.task;
+  const rw = lifeReward(t.effort);
+  return (
+    <li class="s-parent__task is-own">
+      <div class="s-parent__task-main is-static">
+        <span class="s-parent__task-medal tone-lilac" aria-hidden="true"><Icon name={icon(t.icon)} size={34} /></span>
+        <span class="s-parent__task-text">
+          <span class="s-parent__task-title">{t.title}</span>
+          <span class="s-parent__task-meta">
+            <span class="s-parent__tag tone-lilac"><Icon name="hug" size={18} />{r.who.join(', ')}</span>
+            <span class="s-parent__tag tone-sky"><Icon name="calendar" size={18} />{scheduleText(t.schedule, today)}</span>
+            {t.needsApproval && <span class="s-parent__tag tone-honey"><Icon name="check" size={18} />Con tu OK</span>}
+            <RewardLine pearls={rw.pearls} stars={rw.stars} />
+          </span>
+        </span>
+      </div>
+      <div class="s-parent__task-actions">
+        <IconButton icon="trash" label={`Borrar la meta ${t.title} de ${r.who.join(', ')}`} size="sm" onClick={onDelete} />
       </div>
     </li>
   );

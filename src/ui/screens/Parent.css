@@ -930,8 +930,20 @@
   border-radius: var(--r-md);
   text-align: left;
 }
-.s-parent__task-main:active {
+.s-parent__task-main:not(.is-static):active {
   transform: scale(0.99);
+}
+/* the older players' own goals (Mis metas): read-only rows, set apart in lilac */
+.s-parent__task.is-own,
+.s-parent__approval.is-own {
+  background: var(--c-lilac-soft);
+  box-shadow: inset 0 0 0 2px var(--c-lilac);
+}
+.s-parent__approval.is-own {
+  box-shadow: var(--shadow-paper), inset 0 0 0 3px var(--c-lilac);
+}
+.s-parent__own {
+  box-shadow: var(--shadow-paper-flat), inset 0 0 0 2px var(--c-lilac);
 }
 .s-parent__task-main:focus-visible {
   outline: none;
@@ -1278,6 +1290,29 @@
   background: var(--surface-raised);
   box-shadow: inset 0 0 0 2px var(--surface-line), 0 3px 0 var(--surface-lip);
 }
+.s-parent-ideas__routine.is-suggested {
+  background: var(--c-lilac-soft);
+  box-shadow: inset 0 0 0 3px var(--c-lilac), 0 3px 0 var(--c-lilac);
+}
+.s-parent-ideas__suggest {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 12px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semi);
+  color: var(--magic-ink);
+  background: var(--c-paper-hi);
+  box-shadow: inset 0 0 0 2px var(--c-lilac);
+}
+.s-parent-ideas__ractions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
 .s-parent-ideas__rhead {
   display: flex;
   flex-direction: column;
@@ -1587,7 +1622,7 @@
 .s-parent__player {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: 'pic info' 'actions actions';
+  grid-template-areas: 'pic info' 'style style' 'actions actions';
   align-items: center;
   gap: var(--sp-3) var(--sp-4);
   padding: var(--sp-4);
@@ -1609,6 +1644,13 @@
 }
 .s-parent__player-level {
   flex-basis: 100%;
+}
+.s-parent__player-style { grid-area: style; }
+.s-parent__player-style .s-parent__choice { align-items: flex-start; justify-content: flex-start; text-align: left; flex-direction: row; padding: 10px 14px; }
+.s-parent__player-style .s-parent__choice > .k-icon { margin-top: 2px; }
+.s-parent__player-style .s-parent__choice-label { font-size: var(--fs-md); }
+@media (max-width: 480px) {
+  .s-parent__player-style .s-parent__choice-row.is-grid .s-parent__choice { flex-direction: row; text-align: left; gap: 8px; padding: 10px 14px; }
 }
 .s-parent__player-actions {
   grid-area: actions;

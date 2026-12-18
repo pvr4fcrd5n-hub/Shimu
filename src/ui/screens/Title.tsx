@@ -22,7 +22,7 @@ function PlayerCard({ p, tone, onPick, delay }: { p: ProfileCard; tone: Tone; on
       <span class="t-card__pic" style={{ '--ring': p.avatar.accent } as Record<string, string>}>
         {thumb ? <img src={thumb} alt="" draggable={false} /> : <span class="t-card__initial">{p.name.slice(0, 1).toUpperCase()}</span>}
       </span>
-      <span class="t-card__name">{p.name}</span>
+      <span class={cx('t-card__name', p.name.length > 10 ? 't-card__name--xlong' : p.name.length > 7 && 't-card__name--long')}>{p.name}</span>
       <span class="t-card__lvl"><Icon name="xp" size={20} />Nivel {p.level}</span>
       {p.active && <span class="t-card__now u-washi">Jugando</span>}
     </button>

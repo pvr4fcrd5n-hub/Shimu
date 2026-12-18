@@ -9,7 +9,7 @@ import { exportCode, importCode } from '../../src/core/save/persist';
 import { addTask, createProfile, deleteProfile, setActiveProfile } from '../../src/core/family';
 import { completeLifeQuest, ensureDay } from '../../src/core/quests';
 import {
-  addReceived, applyCommand, cloudLink, cloudPull, cloudUnlink, docOfFamily, isCopy, isLinked, isLocal, mergeDocs,
+  addReceived, applyCommand, cloudLink, cloudPull, cloudUnlink, routeApproveAll, routeRelookProfile, routeRenameProfile, docOfFamily, isCopy, isLinked, isLocal, mergeDocs,
   packCard, packDocText, packPlayer, parseCommandBody, profileSum, pruneOutbox, queueCommand, routeApproveQuest, stableStringify,
   unpackCard, unpackDoc, unpackPlayer, type FamilyDoc,
 } from '../../src/core/cloud';
@@ -428,5 +428,62 @@ describe('unlink', () => {
     expect(h.save.order).toEqual([a, b]);
     expect(h.save.profiles[c]).toBeUndefined();
     expect(h.run((s, ctx) => cloudUnlink(s, ctx))).toEqual({ ok: false, error: 'not_found' });
+  });
+});
+
+describe('players whose data has not arrived yet', () => {
+  it('keep their place in the shared roster order until it does', () => {
+    const h = linked(1, 1);
+    const [a] = h.save.order;
+    const theirs = { ...docOfFamily(h.save.family, ['zz1', a]) };
+    const body = packDocText(theirs);
+    const r = h.run((s, ctx) => cloudPull(s, ctx, {
+      now: h.now, doc: { rev: 1, body }, profiles: [{ id: 'zz1', rev: 1, at: h.now, device: 'd2', deleted: false }], commands: [],
+    }));
+    expect(r.ok && r.value.need).toEqual(['zz1']);
+    expect(h.save.cloud!.pending).toEqual(['zz1']);
+    expect(h.save.order).toEqual([a]);
+    expect(sel.cloudDocPush(h.save)).toBeNull(); // our document is still theirs: zz1 keeps its place
+    // the data arrives
+    const other = createHarness({ profiles: 1 });
+    const data = packPlayer({ ...prof(other), id: 'zz1', name: 'Zoe' });
+    const r2 = h.run((s, ctx) => cloudPull(s, ctx, {
+      now: h.now, doc: { rev: 1 }, profiles: [{ id: 'zz1', rev: 1, at: h.now, device: 'd2', deleted: false, data }], commands: [],
+    }));
+    expect(r2.ok && r2.value.refreshed).toEqual(['zz1']);
+    expect(h.save.order).toEqual(['zz1', a]);
+    expect(h.save.cloud!.pending).toBeUndefined();
+    expect(isCopy(h.save, 'zz1')).toBe(true);
+    expect(sel.cloudDocPush(h.save)).toBeNull();
+  });
+});
+
+describe('routed parent actions', () => {
+  it('approveAll: local players as today, one message per copy', () => {
+    const h = linked(3, 1);
+    const [a, b, c] = h.save.order;
+    task(h, 'Uno', { needsApproval: true });
+    task(h, 'Dos', { needsApproval: true });
+    h.run((s, ctx) => { for (const pid of [a, b, c]) for (const q of life(h, s.order.indexOf(pid))) completeLifeQuest(s, ctx, pid, q.id); });
+    h.clearEvents();
+    expect(h.run((s, ctx) => routeApproveAll(s, ctx))).toBe(6);
+    expect(h.eventsOf('quest_done').every(e => e.profile === a)).toBe(true);
+    const out = h.save.cloud!.outbox;
+    expect(out.map(x => x.to).sort()).toEqual([b, c].sort());
+    expect(out.every(x => x.body.t === 'approve' && x.body.quests.length === 2)).toBe(true);
+    expect(sel.approvals(h.save)).toEqual([]);
+  });
+
+  it('a profile edit on a copy is shown here and applied on the owner device', () => {
+    const h = linked(2, 1);
+    const [, b] = h.save.order;
+    h.run((s, ctx) => routeRenameProfile(s, ctx, b, 'Bea'));
+    h.run((s, ctx) => routeRelookProfile(s, ctx, b, { ...AVATAR, species: 'panda' }));
+    expect(prof(h, 1).name).toBe('Bea');
+    const owner = createHarness({ profiles: 1 });
+    const pid = owner.pid();
+    for (const c of h.save.cloud!.outbox) owner.run((s, ctx) => applyCommand(s, ctx, pid, c.id, JSON.stringify(c.body)));
+    expect(prof(owner).name).toBe('Bea');
+    expect(prof(owner).avatar.species).toBe('panda');
   });
 });

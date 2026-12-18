@@ -7,6 +7,7 @@ import type { Ms, Profile, ProfileId, SaveFile } from '../types';
 import { parseCommandBody } from './commands';
 import { familyDoc } from './merge';
 import { parseSnapshot } from './pull';
+import { getProfile } from '../common';
 import { cloudDevice, formatCode, isCopy } from './state';
 import { packCard, packDocText, packPlayer, profileSum, unpackPlayer, type PlayerCard, unpackCard } from './text';
 
@@ -108,11 +109,21 @@ export function cloudOutbox(save: SaveFile): CloudOutgoing[] {
 /**
  * Ids to confirm (`POST …/ack`, §4 step 7): listed commands addressed to a local player that are in
  * that player's `received` AND whose player is uploaded (fingerprint = the last upload's). Never
- * confirm before the upload that contains the effect.
+ * confirm before the upload that contains the effect. With the listing's `profiles`, also messages
+ * for a deleted player (a tombstone: nobody can ever apply them; one posted in the instant after
+ * the deletion would otherwise wait on the server for 60 days).
  */
-export function cloudAcks(save: SaveFile, listed: unknown): string[] {
+export function cloudAcks(save: SaveFile, listed: unknown, profiles?: unknown): string[] {
   const cloud = save.cloud;
   if (!cloud || !Array.isArray(listed)) return [];
+  const deleted = new Set<string>();
+  if (Array.isArray(profiles)) {
+    for (const r of profiles) {
+      if (r && typeof r === 'object' && (r as { deleted?: unknown }).deleted === true && typeof (r as { id?: unknown }).id === 'string') {
+        deleted.add((r as { id: string }).id);
+      }
+    }
+  }
   const uploaded = new Map<ProfileId, boolean>();
   const isUploaded = (p: Profile): boolean => {
     let v = uploaded.get(p.id);
@@ -127,7 +138,9 @@ export function cloudAcks(save: SaveFile, listed: unknown): string[] {
   for (const c of listed) {
     if (!c || typeof c !== 'object') continue;
     const { id, to } = c as { id?: unknown; to?: unknown };
-    if (typeof id !== 'string' || typeof to !== 'string' || !cloud.local.includes(to)) continue;
+    if (typeof id !== 'string' || typeof to !== 'string') continue;
+    if (deleted.has(to) && !getProfile(save, to)) { if (!out.includes(id)) out.push(id); continue; }
+    if (!cloud.local.includes(to)) continue;
     const p = save.profiles[to];
     if (!p || !p.received.includes(id) || !isUploaded(p)) continue;
     if (!out.includes(id)) out.push(id);

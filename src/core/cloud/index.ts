@@ -6,3 +6,4 @@ export * from './commands';
 export * from './route';
 export * from './pull';
 export * from './select';
+export * from './client';
