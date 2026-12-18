@@ -102,7 +102,9 @@ export type CommandBody =
   | { t: 'coupon'; instance: string }
   | { t: 'letter'; letter: Letter }
   | { t: 'bonus'; stars: number; note?: string }
-  | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage };
+  | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage }
+  /** A parent changed the player's study plan (`setStudyPlan`): the same patch, applied where the player lives. */
+  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number };
 
 export interface DeviceSettings {
   sfxVolume: number;      // 0..1

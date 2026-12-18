@@ -56,6 +56,8 @@ const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
 const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
+/** Room view: how close two fingers can bring the camera, and how close two quick taps bring it. */
+const ROOM_ZOOM_MAX = 2.6, ROOM_ZOOM_TAP = 1.9;
 
 const localDay = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const realHour = (): number => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
@@ -117,7 +119,16 @@ class WorldImpl implements World {
   private playerLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
   private previewLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
   // input
-  private ptr: { id: number; x0: number; y0: number; x: number; y: number; t0: number; stick: boolean } | null = null;
+  private ptr: { id: number; x0: number; y0: number; x: number; y: number; t0: number; stick: boolean; grab?: 'critter' | 'drag' | 'piece' | 'none'; pan?: { x: number; y: number; px: number; py: number }; dead?: boolean } | null = null;
+  // room view: two fingers zoom and move the view; one finger on an empty place moves it when zoomed in
+  private roomZoom = 1; private roomZoomTo = 1;
+  /** How far the view is moved, in world units along the camera's right and up. */
+  private roomPan = new THREE.Vector2(); private roomPanTo = new THREE.Vector2();
+  private pinch: { id: number; x: number; y: number; d0: number; z0: number; cx: number; cy: number; px: number; py: number } | null = null;
+  private roomTap = { t: 0, x: 0, y: 0 };
+  /** Half the room's size as the camera sees it (world units on the plane it looks at). */
+  private roomHalf = new THREE.Vector2(3, 3);
+  private camLook = new THREE.Vector3();
   private keys = new Set<string>();
   private stickX = 0; private stickY = 0;
   private ray = new THREE.Raycaster();
@@ -153,6 +164,7 @@ class WorldImpl implements World {
     stage.scene.add(this.room.group);
     if (this.roomScene) this.room.setScene(this.roomScene);
     canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
     window.addEventListener('pointercancel', this.onUp);
@@ -167,6 +179,7 @@ class WorldImpl implements World {
     cancelAnimationFrame(this.raf);
     const c = this.canvas;
     c?.removeEventListener('pointerdown', this.onDown);
+    c?.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onUp);
@@ -360,6 +373,7 @@ class WorldImpl implements World {
       this.camSnap = true; this.clockT = 99; this.forceHour = true;
       if (prev === 'room') { this.room?.pointerUp(null, true); this.ptr = null; }
       if (mode === 'room') this.room?.enter();
+      this.pinch = null; this.roomZoom = this.roomZoomTo = 1; this.roomPan.set(0, 0); this.roomPanTo.set(0, 0);
     }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     this.syncStudio();
@@ -767,6 +781,7 @@ class WorldImpl implements World {
     if (mode === 'room' && this.room) {
       const rc = this.room.cameraFor(fov, aspect, this.w, this.h, ins);
       tx = rc.tx; ty = rc.ty; tz = rc.tz; dist = rc.dist; pitch = rc.pitch; yaw = rc.yaw; range = rc.range;
+      this.roomHalf.set(rc.halfW, rc.halfH);
     } else if (STUDIO_MODES.includes(mode)) {
       tx = STUDIO.x; ty = STUDIO.y + 0.56; tz = STUDIO.z;
       dist = Math.max((1.95 * (this.h / freeH)) / (2 * tanH), (1.9 * (this.w / freeW)) / (2 * tanH * aspect));
@@ -805,9 +820,25 @@ class WorldImpl implements World {
     const ox = (ins.left - ins.right) / 2, oy = (ins.top - ins.bottom) / 2 + offY * this.h;
     this.camOff.x += (ox - this.camOff.x) * ks; this.camOff.y += (oy - this.camOff.y) * ks;
     this.camSnap = false;
-    const flat = Math.cos(this.camP) * this.camD;
-    cam.position.set(this.camT.x + Math.sin(this.camYaw) * flat, this.camT.y + Math.sin(this.camP) * this.camD, this.camT.z + Math.cos(this.camYaw) * flat);
-    cam.lookAt(this.camT);
+    let D = this.camD;
+    const look = this.camLook.copy(this.camT);
+    if (mode === 'room') {
+      // the child's own zoom and move, on top of the framing (never eased while a finger holds it)
+      this.roomEdgePan(dt);
+      this.clampRoomPan();
+      const kz = 1 - Math.exp(-14 * dt);
+      this.roomZoom += (this.roomZoomTo - this.roomZoom) * kz; this.roomPan.lerp(this.roomPanTo, kz);
+      if (this.roomZoom > 1.0005 || this.roomPan.lengthSq() > 1e-7) {
+        D = this.camD / this.roomZoom;
+        const cy = Math.cos(this.camYaw), sy = Math.sin(this.camYaw), cp = Math.cos(this.camP), sp = Math.sin(this.camP);
+        look.x += cy * this.roomPan.x - sy * sp * this.roomPan.y;
+        look.y += cp * this.roomPan.y;
+        look.z += -sy * this.roomPan.x - cy * sp * this.roomPan.y;
+      }
+    }
+    const flat = Math.cos(this.camP) * D;
+    cam.position.set(look.x + Math.sin(this.camYaw) * flat, look.y + Math.sin(this.camP) * D, look.z + Math.cos(this.camYaw) * flat);
+    cam.lookAt(look);
     if (Math.abs(this.camOff.x) > 0.5 || Math.abs(this.camOff.y) > 0.5) cam.setViewOffset(this.w, this.h, -this.camOff.x, -this.camOff.y, this.w, this.h);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     if (Math.abs(range - this.shadowR) > 0.5) { this.shadowR = range; stage.setShadowRange(range); }
@@ -833,13 +864,25 @@ class WorldImpl implements World {
   }
 
   private onDown = (e: PointerEvent): void => {
+    if (this.modeV === 'room' && this.ptr && !this.pinch && e.pointerId !== this.ptr.id && this.inputOn && this.room) {
+      // a second finger: whatever the first one held goes back, and the two of them zoom and move the view
+      const q = this.ptr;
+      this.room.pointerUp(null, true);
+      q.dead = true; q.pan = undefined;
+      this.pinch = {
+        id: e.pointerId, x: e.clientX, y: e.clientY, d0: Math.max(24, Math.hypot(e.clientX - q.x, e.clientY - q.y)), z0: this.roomZoomTo,
+        cx: (e.clientX + q.x) / 2, cy: (e.clientY + q.y) / 2, px: this.roomPanTo.x, py: this.roomPanTo.y,
+      };
+      try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      return;
+    }
     if (this.ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (this.modeV === 'room') {
       if (!this.inputOn || !this.room) return;
       this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), stick: false };
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       const r = this.rayAt(e.clientX, e.clientY);
-      if (r) this.room.pointerDown(r, e.clientX, e.clientY);
+      this.ptr.grab = r ? this.room.pointerDown(r, e.clientX, e.clientY) : 'none';
       return;
     }
     const studio = STUDIO_MODES.includes(this.modeV);
@@ -850,11 +893,24 @@ class WorldImpl implements World {
 
   private onMove = (e: PointerEvent): void => {
     const q = this.ptr;
+    const pin = this.pinch;
+    if (pin && q && (e.pointerId === pin.id || e.pointerId === q.id)) {
+      if (e.pointerId === pin.id) { pin.x = e.clientX; pin.y = e.clientY; } else { q.x = e.clientX; q.y = e.clientY; }
+      const d = Math.hypot(pin.x - q.x, pin.y - q.y);
+      this.roomZoomAt(pin.z0 * (d / pin.d0), pin.z0, pin.px, pin.py, pin.cx, pin.cy, (pin.x + q.x) / 2, (pin.y + q.y) / 2, true);
+      return;
+    }
     if (!q || e.pointerId !== q.id) return;
     if (this.modeV === 'room') {
       q.x = e.clientX; q.y = e.clientY;
+      if (q.dead) return;
       const r = this.rayAt(e.clientX, e.clientY);
       if (r && this.room) this.room.pointerMove(r, e.clientX, e.clientY);
+      // zoomed in: a finger that did not pick up a piece moves the view
+      if (q.grab !== 'drag' && this.roomZoomTo > 1.02) {
+        if (!q.pan && Math.hypot(q.x - q.x0, q.y - q.y0) > 9) q.pan = { x: q.x, y: q.y, px: this.roomPanTo.x, py: this.roomPanTo.y };
+        if (q.pan) this.roomZoomAt(this.roomZoomTo, this.roomZoomTo, q.pan.px, q.pan.py, q.pan.x, q.pan.y, q.x, q.y, true);
+      }
       return;
     }
     if (STUDIO_MODES.includes(this.modeV)) { this.turn(e.clientX - q.x); q.x = e.clientX; q.stick = true; return; }
@@ -872,12 +928,99 @@ class WorldImpl implements World {
 
   private onUp = (e: PointerEvent): void => {
     const q = this.ptr;
+    const pin = this.pinch;
+    if (pin && q && (e.pointerId === pin.id || e.pointerId === q.id)) {
+      // one of the two fingers left: the other one stays down and does nothing more
+      if (e.pointerId === q.id) { q.id = pin.id; q.x = pin.x; q.y = pin.y; }
+      this.pinch = null;
+      return;
+    }
     if (!q || e.pointerId !== q.id) return;
     this.ptr = null;
-    if (this.modeV === 'room') { this.room?.pointerUp(this.rayAt(e.clientX, e.clientY), e.type === 'pointercancel'); return; }
+    if (this.modeV === 'room') {
+      if (q.dead) return;
+      const still = Math.hypot(e.clientX - q.x0, e.clientY - q.y0) <= 9 && !q.pan;
+      this.room?.pointerUp(this.rayAt(e.clientX, e.clientY), e.type === 'pointercancel' || !!q.pan);
+      // two quick taps on an empty place: come close there, or back to the whole room
+      if (still && e.type === 'pointerup' && q.grab === 'none') {
+        const now = performance.now(), tp = this.roomTap;
+        if (now - tp.t < 420 && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 40) {
+          tp.t = 0;
+          if (this.roomZoomTo > 1.05) { this.roomZoomTo = 1; this.roomPanTo.set(0, 0); }
+          else this.roomZoomAt(ROOM_ZOOM_TAP, this.roomZoomTo, this.roomPanTo.x, this.roomPanTo.y, e.clientX, e.clientY, e.clientX, e.clientY, false);
+        } else { tp.t = now; tp.x = e.clientX; tp.y = e.clientY; }
+      }
+      return;
+    }
     if (q.stick) { this.stickX = this.stickY = 0; if (!STUDIO_MODES.includes(this.modeV)) this.emit('stick', null); return; }
     if (e.type === 'pointerup' && performance.now() - q.t0 < 600 && this.inputOn && this.modeV === 'explore') this.tap(q.x, q.y);
   };
+
+  private onWheel = (e: WheelEvent): void => {
+    if (this.modeV !== 'room' || !this.inputOn || this.pinch) return;
+    e.preventDefault();
+    this.roomZoomAt(this.roomZoomTo * Math.exp(-e.deltaY * 0.0016), this.roomZoomTo, this.roomPanTo.x, this.roomPanTo.y, e.clientX, e.clientY, e.clientX, e.clientY, false);
+  };
+
+  /** Room view: where a screen point (client px) lies on the plane the camera looks at, per unit of camera distance. */
+  private roomPlane(cx: number, cy: number): { x: number; y: number } {
+    const cam = this.stage!.camera, rect = this.canvas!.getBoundingClientRect();
+    const tanH = Math.tan((cam.fov * Math.PI) / 360);
+    const sx = ((cx - rect.left - this.camOff.x) / this.w) * 2 - 1, sy = ((cy - rect.top - this.camOff.y) / this.h) * 2 - 1;
+    return { x: sx * tanH * cam.aspect, y: -sy * tanH };
+  }
+
+  /**
+   * Room view: zoom to `z` so that what was under the screen point (x0, y0) at zoom `z0` and pan
+   * (px, py) is now under (x1, y1). `now` = no easing (a finger is holding the view).
+   */
+  private roomZoomAt(z: number, z0: number, px: number, py: number, x0: number, y0: number, x1: number, y1: number, now: boolean): void {
+    if (!this.stage || !this.canvas) return;
+    z = clamp(z, 1, ROOM_ZOOM_MAX);
+    const a = this.roomPlane(x0, y0), b = this.roomPlane(x1, y1);
+    const d0 = this.camD / z0, d1 = this.camD / z;
+    this.roomZoomTo = z;
+    this.roomPanTo.set(px + a.x * d0 - b.x * d1, py + a.y * d0 - b.y * d1);
+    this.clampRoomPan();
+    if (now) { this.roomZoom = z; this.roomPan.copy(this.roomPanTo); }
+  }
+
+  /**
+   * Zoomed in and carrying a piece: a finger near the edge of the free screen area slides the view
+   * that way, and the piece keeps following the finger over the moving floor.
+   */
+  private roomEdgePan(dt: number): void {
+    const q = this.ptr, canvas = this.canvas;
+    if (!q || q.grab !== 'drag' || q.dead || this.pinch || this.roomZoomTo <= 1.02 || !this.room || !canvas) return;
+    if (Math.hypot(q.x - q.x0, q.y - q.y0) < 12) return;
+    const rect = canvas.getBoundingClientRect(), ins = this.insets, M = 46;
+    const l = rect.left + ins.left, r = rect.left + this.w - ins.right, t = rect.top + ins.top, b = rect.top + this.h - ins.bottom;
+    const fx = clamp(q.x < l + M ? (q.x - l) / M - 1 : q.x > r - M ? 1 - (r - q.x) / M : 0, -1, 1);
+    const fy = clamp(q.y < t + M ? (q.y - t) / M - 1 : q.y > b - M ? 1 - (b - q.y) / M : 0, -1, 1);
+    if (!fx && !fy) return;
+    const speed = (this.camD / this.roomZoomTo) * 0.22;
+    const px = this.roomPanTo.x, py = this.roomPanTo.y;
+    this.roomPanTo.set(px + fx * speed * dt, py - fy * speed * dt);
+    this.clampRoomPan();
+    if (this.roomPanTo.x === px && this.roomPanTo.y === py) return;
+    this.roomPan.copy(this.roomPanTo);
+    const ray = this.rayAt(q.x, q.y);
+    if (ray) this.room.pointerMove(ray, q.x, q.y);
+  }
+
+  /** The view never leaves the room: its edge can go a little past the room's edge, no further. */
+  private clampRoomPan(): void {
+    const stage = this.stage;
+    if (!stage || !this.w || !this.h) return;
+    const cam = stage.camera, ins = this.insets, z = this.roomZoomTo;
+    const tanH = Math.tan((cam.fov * Math.PI) / 360);
+    const freeW = Math.max(120, this.w - ins.left - ins.right), freeH = Math.max(120, this.h - ins.top - ins.bottom);
+    // half of what the free screen area shows at this zoom
+    const vx = (tanH * cam.aspect * (freeW / this.w) * this.camD) / z, vy = (tanH * (freeH / this.h) * this.camD) / z;
+    const keep = 0.8 + 0.2 / z;
+    const mx = Math.max(0, this.roomHalf.x - vx * keep), my = Math.max(0, this.roomHalf.y - vy * keep);
+    this.roomPanTo.set(clamp(this.roomPanTo.x, -mx, mx), clamp(this.roomPanTo.y, -my, my));
+  }
 
   private onKeyDown = (e: KeyboardEvent): void => {
     const el = document.activeElement;

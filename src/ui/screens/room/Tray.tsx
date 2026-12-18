@@ -89,6 +89,10 @@ export function Tray({ info, onAdded }: TrayProps) {
   const [tab, setTab] = useState<TabId>(first);
   const seen = useRef(new Set<string>());
   const scroller = useRef<HTMLDivElement>(null);
+  // Decorar sits where the first tiles slide in: the second tap of a double tap on Decorar must not
+  // drop a piece into the room
+  const born = useRef(Date.now());
+  const justOpened = (): boolean => Date.now() - born.current < 500;
 
   const items = tab === 'style' ? [] : info.tray.filter(t => t.kind === tab);
   const freshIn = (id: TabId): boolean => (id === 'style' ? info.walls.some(o => o.fresh) || info.floors.some(o => o.fresh) : info.tray.some(t => t.kind === id && t.fresh));
@@ -107,7 +111,7 @@ export function Tray({ info, onAdded }: TrayProps) {
   useEffect(() => () => flushSeen(), []);
 
   const pickTab = (id: TabId): void => {
-    if (id === tab) return;
+    if (id === tab || justOpened()) return;
     uiSound('tap');
     flushSeen();
     setTab(id);
@@ -115,6 +119,7 @@ export function Tray({ info, onAdded }: TrayProps) {
   };
 
   const add = (t: TrayItem): void => {
+    if (justOpened()) return;
     if (t.free <= 0) {
       // every copy already stands in the room: pick it there so the kid sees where it is
       const p = info.placed.find(q => q.item === t.item);

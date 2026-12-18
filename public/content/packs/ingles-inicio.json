@@ -6,7 +6,7 @@
   "promptLang": "es",
   "targetLang": "en",
   "grade": "1.º a 3.º de primaria",
-  "description": "Colores, números, saludos, familia, animales, el salón y la hora, con todo para escuchar.",
+  "description": "Colores, números, saludos, familia, animales, el salón y la hora, y todo se puede escuchar.",
   "icon": "subject_ingles",
   "color": "#6FB7E8",
   "audience": "peque",
@@ -331,7 +331,7 @@
               "prompt": "Completa: el cielo es azul.",
               "visual": {
                 "kind": "emoji",
-                "value": "☁️"
+                "value": "🌤️"
               },
               "text": "The sky is ___.",
               "answers": [
@@ -344,6 +344,47 @@
                 "red",
                 "green"
               ]
+            },
+            {
+              "id": "col-pink",
+              "type": "mcq",
+              "prompt": "¿De qué color es la flor? Elige en inglés.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌸"
+              },
+              "options": [
+                {
+                  "text": "pink",
+                  "say": {
+                    "text": "pink",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "purple",
+                  "say": {
+                    "text": "purple",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "red",
+                  "say": {
+                    "text": "red",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "white",
+                  "say": {
+                    "text": "white",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0,
+              "explain": "La flor es rosa: pink 🌸."
             }
           ]
         }
@@ -355,7 +396,7 @@
       "skills": [
         {
           "id": "del-1-al-10",
-          "title": "Del 1 al 10",
+          "title": "Los números del 1 al 10",
           "goal": "Decir, leer y escribir los números del 1 al 10.",
           "teach": [
             {
@@ -486,7 +527,7 @@
         },
         {
           "id": "del-11-al-20",
-          "title": "Del 11 al 20",
+          "title": "Los números del 11 al 20",
           "goal": "Decir, leer y escribir los números del 11 al 20.",
           "teach": [
             {
@@ -603,17 +644,16 @@
             {
               "id": "n20-twelve",
               "type": "spell",
-              "prompt": "Escribe 12 en inglés.",
-              "visual": {
-                "kind": "text",
-                "value": "12"
-              },
+              "prompt": "Escucha y escribe el número en inglés.",
               "say": {
                 "text": "twelve",
                 "lang": "en"
               },
+              "autoSay": true,
               "word": "twelve",
-              "extraLetters": 2
+              "extraLetters": 2,
+              "hint": "Es el número que va después de eleven.",
+              "explain": "Twelve es 12."
             }
           ],
           "generators": [
@@ -650,7 +690,7 @@
               }
             },
             {
-              "text": "Good morning = Buenos días · Good night = Buenas noches",
+              "text": "Good morning = Buenos días · Good night = Buenas noches (al despedirte en la noche o al ir a dormir)",
               "say": {
                 "text": "Good morning! Good night!",
                 "lang": "en"
@@ -665,6 +705,17 @@
               "say": {
                 "text": "How are you? I'm fine, thank you.",
                 "lang": "en"
+              }
+            },
+            {
+              "text": "Please = Por favor · Thank you = Gracias",
+              "say": {
+                "text": "Please. Thank you.",
+                "lang": "en"
+              },
+              "visual": {
+                "kind": "emoji",
+                "value": "🙏"
               }
             }
           ],
@@ -738,7 +789,7 @@
             {
               "id": "sal-match",
               "type": "match",
-              "prompt": "Une cada saludo con lo que significa.",
+              "prompt": "Une cada palabra con lo que significa.",
               "pairs": [
                 {
                   "left": {
@@ -922,7 +973,7 @@
             {
               "id": "fe-sad",
               "type": "mcq",
-              "prompt": "¿Cómo se siente?",
+              "prompt": "¿Cómo se siente esta carita?",
               "visual": {
                 "kind": "emoji",
                 "value": "😢"
@@ -1280,87 +1331,64 @@
               ]
             },
             {
-              "id": "fam-sort",
+              "id": "fam-sort-2",
               "type": "sort",
-              "prompt": "¿Es una persona adulta o una niña o niño?",
+              "prompt": "¿Es «ella» o «él»?",
               "groups": [
                 {
-                  "label": "Adultos",
+                  "label": "Ella",
                   "items": [
                     {
                       "text": "mom",
-                      "visual": {
-                        "kind": "emoji",
-                        "value": "👩"
-                      },
                       "say": {
                         "text": "mom",
                         "lang": "en"
                       }
                     },
                     {
-                      "text": "dad",
-                      "visual": {
-                        "kind": "emoji",
-                        "value": "👨"
-                      },
+                      "text": "grandma",
                       "say": {
-                        "text": "dad",
+                        "text": "grandma",
                         "lang": "en"
                       }
                     },
                     {
-                      "text": "grandma",
-                      "visual": {
-                        "kind": "emoji",
-                        "value": "👵"
-                      },
+                      "text": "sister",
                       "say": {
-                        "text": "grandma",
+                        "text": "sister",
                         "lang": "en"
                       }
                     }
                   ]
                 },
                 {
-                  "label": "Niñas y niños",
+                  "label": "Él",
                   "items": [
                     {
-                      "text": "sister",
-                      "visual": {
-                        "kind": "emoji",
-                        "value": "👧"
-                      },
+                      "text": "dad",
                       "say": {
-                        "text": "sister",
+                        "text": "dad",
+                        "lang": "en"
+                      }
+                    },
+                    {
+                      "text": "grandpa",
+                      "say": {
+                        "text": "grandpa",
                         "lang": "en"
                       }
                     },
                     {
                       "text": "brother",
-                      "visual": {
-                        "kind": "emoji",
-                        "value": "👦"
-                      },
                       "say": {
                         "text": "brother",
-                        "lang": "en"
-                      }
-                    },
-                    {
-                      "text": "baby",
-                      "visual": {
-                        "kind": "emoji",
-                        "value": "👶"
-                      },
-                      "say": {
-                        "text": "baby",
                         "lang": "en"
                       }
                     }
                   ]
                 }
-              ]
+              ],
+              "explain": "Mom, grandma y sister son ella. Dad, grandpa y brother son él."
             }
           ]
         }
@@ -1991,6 +2019,48 @@
               },
               "word": "pen",
               "extraLetters": 2
+            },
+            {
+              "id": "cls-notebook",
+              "type": "mcq",
+              "prompt": "¿Cómo se dice «cuaderno» en inglés?",
+              "visual": {
+                "kind": "emoji",
+                "value": "📓"
+              },
+              "options": [
+                {
+                  "text": "notebook",
+                  "say": {
+                    "text": "notebook",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "book",
+                  "say": {
+                    "text": "book",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "pencil",
+                  "say": {
+                    "text": "pencil",
+                    "lang": "en"
+                  }
+                },
+                {
+                  "text": "backpack",
+                  "say": {
+                    "text": "backpack",
+                    "lang": "en"
+                  }
+                }
+              ],
+              "answer": 0,
+              "hint": "Tiene la palabra book adentro.",
+              "explain": "Cuaderno es notebook 📓."
             }
           ]
         }
@@ -2002,7 +2072,7 @@
       "skills": [
         {
           "id": "en-punto-y-media",
-          "title": "En punto y y media",
+          "title": "La hora en punto y la media hora",
           "goal": "Decir la hora en punto (o'clock) y la media hora (half past).",
           "teach": [
             {
@@ -2106,7 +2176,7 @@
               ],
               "answer": 0,
               "hint": "La manecilla larga apunta al 6: es «half past».",
-              "explain": "Las seis y media es half past six."
+              "explain": "Las seis y media se dice half past six."
             }
           ],
           "generators": [

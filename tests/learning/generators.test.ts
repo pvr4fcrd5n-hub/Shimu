@@ -247,8 +247,10 @@ describe('compare', () => {
     const [a, b] = factId.split('-').map(Number);
     const t = (value as Choice).text;
     if (q.prompt.startsWith('¿Qué signo')) return t === (a < b ? '<' : a > b ? '>' : '=');
-    if (q.prompt.includes('mayor')) return Number(t) === Math.max(a, b);
-    return Number(t) === Math.min(a, b);
+    // numbers are written the Mexican way: "19,704"
+    if (t !== undefined && Number(t.replace(/,/g, '')) >= 1000) expect(t).toMatch(/^\d{1,3}(,\d{3})+$/);
+    if (q.prompt.includes('mayor')) return Number(t!.replace(/,/g, '')) === Math.max(a, b);
+    return Number(t!.replace(/,/g, '')) === Math.min(a, b);
   };
   it('a stable selection of pairs within max', () => {
     for (const max of [10, 100, 1000, 100000]) {

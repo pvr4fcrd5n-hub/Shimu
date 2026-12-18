@@ -1,20 +1,17 @@
 /**
- * The real game (createGame) with the real learning engine and the shipped packs:
- * offer packs → roll the day → study quests with the subject's teacher → run a lesson →
- * finishStudy pays the reward.
- *
- * There is no game action yet for offerPacks nor for finishStudy, so the test runs them inside
- * `game.store.update` with a Ctx built like the game's (see the report: two actions are needed).
+ * The real game (createGame) with the real learning engine and the shipped packs, through the
+ * game's study actions (docs/LEARNING.md §12):
+ * offer packs → roll the day → study quests with the subject's teacher → run a lesson (with a
+ * draft saved after every step, closed and resumed halfway) → finishStudy pays the reward.
  */
 import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../src/data';
 import { createGame, createManualClock } from '../../src/core/game';
-import type { Ctx } from '../../src/core/ctx';
 import type { GameEvent, ProfileId, SaveFile, StudyQuest } from '../../src/core/types';
-import { finishStudy, studyReward } from '../../src/core/quests';
+import { studyReward } from '../../src/core/quests';
 import { gameDay } from '../../src/core/selectors';
 import { createRng, seedFrom } from '../../src/core/util/rng';
-import { correctAnswer, createLearning } from '../../src/core/learning';
+import { correctAnswer, createLearning, type SessionRun } from '../../src/core/learning';
 import { localMs, MemoryStorage, moveDays, expectOk } from '../integration/helpers';
 import { shippedPacks } from './fixtures';
 
@@ -26,11 +23,7 @@ function setup() {
   const game = createGame({ storage: new MemoryStorage(), data: CATALOGS, clock, seed: 11, scheduler: null, strict: true, learning });
   const events: GameEvent[] = [];
   game.bus.on(e => { events.push(e); });
-  const ctxFor = (s: SaveFile): Ctx => ({
-    now: clock.now(), day: gameDay(s, clock.now()), data: CATALOGS, learning,
-    rng: createRng(seedFrom('test', clock.now())), emit: e => { events.push(e); },
-  });
-  return { learning, clock, game, events, ctxFor };
+  return { learning, clock, game, events };
 }
 
 const studyQuests = (s: SaveFile, pid: ProfileId) => s.profiles[pid].day.quests.filter((q): q is StudyQuest => q.kind === 'study');
@@ -38,18 +31,17 @@ const teacherOf = (subject: string) => CATALOGS.npcList.find(n => n.subject === 
 
 describe('the real game with the learning engine', () => {
   it('offers the right packs, plans study quests with the teacher of each subject, and pays a finished lesson', () => {
-    const { learning, clock, game, ctxFor } = setup();
+    const { learning, clock, game } = setup();
     const peque = expectOk(game.actions.createProfile({ name: 'Uno', avatar: AV, stage: 'peque' }));
     const grande = expectOk(game.actions.createProfile({ name: 'Tres', avatar: { ...AV, species: 'panda' }, stage: 'grande' }));
     expectOk(game.actions.selectProfile(peque));
 
-    // offer packs (inside a store update, like a game action would)
-    let added: Record<string, string[]> = {};
-    game.store.update(d => {
-      added = { [peque]: learning.offerPacks(d.profiles[peque]), [grande]: learning.offerPacks(d.profiles[grande]) };
-    });
-    expect(added[peque].sort()).toEqual(['ingles-inicio', 'mate-tablas']);
-    expect(added[grande].sort()).toEqual(['ingles-grande', 'lectura-grande', 'mate-grande']);
+    // createProfile already offers the default packs that fit; offerPacks (the content loader calls it
+    // after every load) adds nothing new and never re-adds a pack a parent turned off
+    const packsOf = (pid: ProfileId) => Object.keys(game.store.get().profiles[pid].study.packs).sort();
+    expect(packsOf(peque)).toEqual(['ingles-inicio', 'mate-tablas']);
+    expect(packsOf(grande)).toEqual(['ingles-grande', 'lectura-grande', 'mate-grande']);
+    expect(expectOk(game.actions.offerPacks()).added).toEqual({});
 
     // roll to the next day: study quests appear
     moveDays(clock, 1, 9);
@@ -76,31 +68,45 @@ describe('the real game with the learning engine', () => {
     const plan = learning.buildSession(s.profiles[peque], quest, day, createRng(seedFrom('session', quest.id)));
     expect(plan.items.length).toBeGreaterThan(0);
     const startedAt = clock.now();
-    const run = learning.startRun(plan, { now: startedAt });
+    // the screen keeps a draft (plan + snapshot) after every step; halfway the app "closes"
+    let draft = { plan, snapshot: null as unknown };
+    let run: SessionRun = learning.startRun(plan, { now: startedAt });
     let t = startedAt;
-    while (!run.isDone()) {
+    let answered = 0, resumed = false;
+    for (let guard = 0; guard < 500 && !run.isDone(); guard++) {
       const step = run.current();
       if (step.kind === 'teach') {
         run.next((t += 3000));
-        if (step.lastOfSkill && step.skill) game.store.update(d => learning.markTaught(d.profiles[peque].learning, step.skill!));
+        if (step.lastOfSkill && step.skill) expectOk(game.actions.markTaught(step.skill));
+        draft = { plan, snapshot: run.snapshot() };
         continue;
       }
       if (step.kind !== 'question') break;
-      const o = run.answer(correctAnswer(step.item.question), (t += 5000));
-      if (o.record) {
-        const r = o.record;
-        game.store.update(d => learning.recordAnswer(d.profiles[peque].learning, r.key, r.ok, r.firstTry, day, t));
+      clock.set((t += 5000));
+      const o = run.answer(correctAnswer(step.item.question), t);
+      if (o.record) expectOk(game.actions.recordStudyAnswer(o.record.key, o.record.ok, o.record.firstTry));
+      draft = { plan, snapshot: run.snapshot() }; // saved right after answer(), with the recorded answer
+      answered++;
+      if (answered === 2 && !resumed) {
+        // closed before "Seguir": the restored run shows the answered question and reports nothing twice
+        resumed = true;
+        const back = learning.restoreRun(draft.plan, JSON.parse(JSON.stringify(draft.snapshot)), t + 60_000, {
+          learning: game.store.get().profiles[peque].learning,
+        });
+        expect(back).not.toBeNull();
+        run = back!;
+        const again = run.current();
+        expect(again.kind === 'question' && again.answered?.record).toBe(null);
       }
       run.next((t += 500));
+      draft = { plan, snapshot: run.snapshot() };
     }
     clock.set(t);
     const result = learning.summarize(plan, run.answers(), startedAt, t);
     expect(result.stars).toBe(3);
 
     const before = game.store.get().profiles[peque].wallet;
-    let outcome: ReturnType<typeof finishStudy> | null = null;
-    game.store.update(d => { outcome = finishStudy(d, ctxFor(d), peque, quest.id, result); });
-    const value = expectOk(outcome!);
+    const value = expectOk(game.actions.finishStudy(quest.id, result));
     expect(value.extra).toBe(false);
     expect(value.reward).toEqual(studyReward(result));
     expect(value.reward).toEqual({ pearls: 24, stars: 2, xp: 22 });
@@ -113,10 +119,12 @@ describe('the real game with the learning engine', () => {
     expect(done.result?.stars).toBe(3);
     expect(after.learning.sessions.map(x => x.id)).toEqual([plan.id]);
     expect(Object.keys(after.learning.items).length).toBe(plan.items.length);
+    // every item was recorded exactly once, although the lesson was resumed halfway
+    for (const it of plan.items) expect(after.learning.items[it.key].seen).toBe(1);
     if (plan.teach.length) expect(Object.keys(after.learning.taught).length).toBeGreaterThan(0);
 
     // tomorrow's plan builds on today: the reviews come back as due items later
-    const report = learning.parentReport(after, day);
+    const report = learning.parentReport(after, day, game.store.get().family.options.dayStartHour);
     expect(report.sessionsLast7Days).toBe(1);
     expect(report.packs.map(p => p.packId).sort()).toEqual(['ingles-inicio', 'mate-tablas']);
   });

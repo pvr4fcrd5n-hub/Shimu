@@ -6,6 +6,7 @@ import { LEARNING_CONFIG } from './config';
 import { isDue, isNew, masteryLevel } from './srs';
 import { isFirstTry } from './results';
 import { dayKey, diffDays } from '../util/time';
+import { CONFIG } from '../config';
 
 const itemsOf = (p: Profile): Record<string, ItemMastery> => (p?.learning?.items && typeof p.learning.items === 'object' ? p.learning.items : {});
 
@@ -28,13 +29,24 @@ export function skillProgress(lib: Library, profile: Profile, ref: SkillRef, day
   return { ref, title: s.skill.title, total, byLevel, pct: total > 0 ? levels / (3 * total) : 0, due, seen };
 }
 
-/** Days from the session's end day to `day` (0 = today), or null when unreadable. */
-function ageOf(s: SessionResult, day: DayKey): number | null {
+/**
+ * Game days from the session's end to `day` (0 = today), or null when unreadable. The game day
+ * rolls over at `dayStartHour` (a session at 02:00 still belongs to the day before).
+ */
+function ageOf(s: SessionResult, day: DayKey, dayStartHour: number): number | null {
   if (!s || typeof s.endedAt !== 'number' || !Number.isFinite(s.endedAt)) return null;
-  try { return diffDays(dayKey(s.endedAt), day); } catch { return null; }
+  try { return diffDays(dayKey(s.endedAt, dayStartHour), day); } catch { return null; }
 }
 
-export function parentReport(lib: Library, profile: Profile, day: DayKey): ParentReport {
+/**
+ * The parent page's report. `day` is the game day; `dayStartHour` must be the family's
+ * `save.family.options.dayStartHour` (default: the game's default) so sessions played after
+ * midnight count for the right game day.
+ */
+export function parentReport(
+  lib: Library, profile: Profile, day: DayKey, dayStartHour: number = CONFIG.familyOptions.dayStartHour,
+): ParentReport {
+  const dsh = typeof dayStartHour === 'number' && Number.isFinite(dayStartHour) ? Math.max(0, Math.min(23, Math.floor(dayStartHour))) : 0;
   const items = itemsOf(profile);
   const plan = profile?.study?.packs ?? {};
   const seenPacks = new Set(Object.keys(items).filter(k => !isNew(items[k])).map(k => k.slice(0, k.indexOf('/'))));
@@ -65,7 +77,7 @@ export function parentReport(lib: Library, profile: Profile, day: DayKey): Paren
   const tally = new Map<ItemKey, { wrong: number; right: number }>();
   let ms = 0, count = 0;
   for (const s of sessions) {
-    const age = ageOf(s, day);
+    const age = ageOf(s, day, dsh);
     if (age === null || age < 0) continue;
     if (age < R.windowDays) {
       count++;

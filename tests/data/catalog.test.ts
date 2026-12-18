@@ -777,11 +777,11 @@ describe('parent defaults', () => {
     expect(v.name).toBe('Vacaciones');
     expect(v.tasks.map(t => [t.title, t.effort, t.timeOfDay])).toEqual([
       ['Tender la cama', 1, 'manana'],
-      ['Lavarme los dientes', 1, 'manana'],
+      ['Lavarme los dientes en la mañana', 1, 'manana'],
       ['Leer 20 minutos', 2, 'tarde'],
       ['Recoger mi cuarto', 2, 'tarde'],
       ['Ayudar a poner la mesa', 1, 'tarde'],
-      ['Lavarme los dientes', 1, 'noche'],
+      ['Lavarme los dientes en la noche', 1, 'noche'],
     ]);
     for (const t of v.tasks) expect(t.schedule).toEqual({ kind: 'daily' });
   });

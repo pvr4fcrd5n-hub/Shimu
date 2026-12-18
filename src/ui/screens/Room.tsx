@@ -15,6 +15,7 @@ import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useUi } from '../app/context';
 import type { RoomUi } from '../app/uiState';
 import { Badge, Button, ConfirmDialog, Icon, IconButton, cx, toast, uiSound } from '../kit';
+import { isMomentShowing } from '../hud/Moments';
 import { WordBubble } from '../hud/WordBubble';
 import { Tray } from './room/Tray';
 import { VisitPanel } from './room/VisitPanel';
@@ -108,6 +109,8 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
   const [askStoreAll, setAskStoreAll] = useState(false);
   const leaving = useRef(false);
   const turnedAt = useRef(0);
+  // ¡Listo! and Salir share the same corner: a double tap on ¡Listo! must not also leave the casita
+  const doneAt = useRef(0);
 
   const setRoomUi = (patch: Partial<RoomUi>): void => {
     const cur = app.ui.get().room;
@@ -130,10 +133,32 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
     return app.world.on('roomTap', e => { if (e.who === 'owner') { unfoldedAt.current = Date.now(); setFolded(false); } });
   }, [visiting]);
 
+  // the back key / Android back: ¡Listo! first, then Salir (with the clouds), like the buttons. Root's own
+  // back handling would close the screen without the curtain; this runs first (capture phase) and
+  // leaves overlays (sheets, dialogs), celebration cards and screens on top of the room to the shell.
+  const backRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const mine = (): boolean => app.ui.top()?.id === 'room' && !isMomentShowing() && !document.querySelector('.k-sheet-root, .k-coach-root, .h-welcome');
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !mine()) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      backRef.current();
+    };
+    const onPop = (e: PopStateEvent): void => {
+      if (!mine()) return;
+      e.stopImmediatePropagation();
+      try { history.pushState({ shimu: true }, ''); } catch { /* sandboxed */ }
+      backRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('popstate', onPop, true);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('popstate', onPop, true); };
+  }, []);
+
   if (!pid || !ownerId) return null;
 
-  const leave = (): void => {
-    if (leaving.current) return;
+  const leave = (fromBack = false): void => {
+    if (leaving.current || (!fromBack && Date.now() - doneAt.current < 800)) return;
     leaving.current = true;
     app.ui.set({ curtain: 'Volviendo a la isla…' });
     setTimeout(() => {
@@ -142,8 +167,11 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
     }, CURTAIN_CLOSE_MS);
   };
 
+  backRef.current = () => { if (edit) done(); else leave(true); };
+
   const startEdit = (): void => { app.audio.sfx('open'); setRoomUi({ edit: true, selected: null }); };
   const done = (): void => {
+    doneAt.current = Date.now();
     app.world.roomSelect(null);
     setRoomUi({ edit: false, selected: null });
     app.audio.sfx('success');
@@ -178,7 +206,7 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
       <header class="s-room__top" data-inset="top">
         {edit
           ? <Button variant="good" icon="check" hud class="s-room__exit" onClick={done}>¡Listo!</Button>
-          : <Button variant="secondary" icon="back" hud class="s-room__exit" onClick={leave}>Salir</Button>}
+          : <Button variant="secondary" icon="back" hud class="s-room__exit" onClick={() => leave()}>Salir</Button>}
         <h1 class="s-room__title k-hud">
           <Icon name={edit ? 'sofa' : 'home'} size={26} />
           {edit && info

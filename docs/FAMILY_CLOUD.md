@@ -10,8 +10,9 @@ family's devices so that
 
 Nothing here may ever lose a child's progress. When in doubt, keep both versions and ask a parent.
 
-Code: `server/` (the API), `src/core/cloud/` (pure rules), `src/app/cloud.ts` (network client),
-UI in the parent area ("Familia y dispositivos") and on the title screen.
+Code: `server/` (the API), `src/core/cloud/` (pure rules; `client.ts` holds the network client's
+contract, status and Spanish error texts so the UI can use them), `src/app/cloud.ts` (network
+client), UI in the parent area ("Familia y dispositivos") and on the title screen.
 
 ## 1. The server (already built: `server/api.ts`, `server/store.ts`)
 
@@ -67,6 +68,9 @@ interface SaveFile { …; cloud?: CloudState }   // absent = not linked
 interface CloudState {
   code: string;                 // the family code, normalized (10 characters)
   local: ProfileId[];           // players played here; every other profile is a copy
+  device?: string;              // this device's id for the family: fresh for every link and join, so a
+                                // save copied to another device (backup code) never passes for this one
+  pending?: ProfileId[];        // listed players whose data has not arrived (keeps their roster place)
   docRev: number;               // revision of the family document last merged
   docBase: string;              // its text (base of the next three-way merge; '' before the first)
   seen: Record<ProfileId, { rev: number; at: Ms; device: string; sum?: string }>;
@@ -80,7 +84,8 @@ interface CloudState {
 
 interface CloudCommand { id: string; to: ProfileId; at: Ms; sent: boolean; body: CommandBody }
 
-interface Profile { …; received: string[] }   // ids of commands already applied to this player (newest last, cap 300)
+interface Profile { …; received: string[] }   // ids of commands already applied to this player (newest last, cap 300;
+                                               // ids the server still lists are never dropped to make room: up to 300 + 400)
 ```
 
 `received` lives in the player on purpose: it travels with the uploaded data, so after a move the
@@ -114,10 +119,14 @@ One round at a time; failures back off (15 s, 1 min, 5 min) and never block play
 
 1. `GET /f/<code>?doc=<docRev>&have=…` with the revisions in `seen`.
 2. For every listed player that is not local and whose revision changed (or is unknown here):
-   `GET …/p/<id>`. Also for a local player whose row was written by another device (§5.4).
+   `GET …/p/<id>`. Also for a local player whose row was written by another device (§5.4). A player
+   answered with an OLDER revision than its listing row is an old answer served again by a cache:
+   never used (another round).
 3. **Pull** (one atomic game action, `cloudPull`): merge the document (§5.1), refresh copies
    (§5.2), handle deleted players (§5.3) and moves (§5.4), apply waiting commands addressed to
-   local players (§6), drop outbox entries the server no longer lists.
+   local players (§6), drop outbox entries the server no longer lists. A copy whose row carries this
+   device's id is our own claim whose answer never arrived (the app closed between the claim and
+   the adopt): it becomes local here, as the adopt would have made it.
 4. **Upload** every local player whose fingerprint differs from `seen[id].sum` (or who is not on
    the server yet): `PUT …/p/<id>` with `rev = seen[id].rev` (0 when new). `200` → record the new
    revision and fingerprint (`cloudPushed`). `409` → someone else wrote it: start another round.
@@ -126,7 +135,8 @@ One round at a time; failures back off (15 s, 1 min, 5 min) and never block play
 6. **Send** outbox entries not sent yet (`POST …/commands`), mark them sent.
 7. **Confirm** (`POST …/ack`) every listed command addressed to a local player that is in that
    player's `received` **and** whose player is uploaded (fingerprint equals `seen.sum`). Never
-   confirm before the upload that contains the effect.
+   confirm before the upload that contains the effect. Also every command addressed to a deleted
+   player (a tombstone: nobody can apply it; one posted just after the deletion would wait 60 days).
 8. Tell the server about `removed` players (`DELETE …/p/<id>`).
 
 At most 3 rounds in a row; a round that changed nothing ends the chain.
@@ -163,7 +173,10 @@ way, also when it is local there. The confirmation text says it is deleted on ev
 
 - **Bringing a player here** (parent, behind the PIN): fetch the newest data; claim it on the
   server first (`PUT` the same data with this device's id and the fetched revision); only when the
-  server said yes does the player become local here. `409` → fetch again and retry.
+  server said yes does the player become local here. `409` → fetch again and retry. A claim whose
+  answer was lost: the row read again carries this device's id and the same data → adopt (only
+  right after such a lost answer in the same flow; an old cached row is never trusted). If the app
+  closed in between, the next round adopts it (§4 step 3).
 - **Seeing that a local player was moved away** (their row has another `device` and a revision we
   did not write): if our player has changes that were never uploaded (fingerprint ≠ `seen.sum`),
   their packed data goes to `parked[id]` first; then the player becomes a copy. If that player was
@@ -181,18 +194,24 @@ way, also when it is local there. The confirmation text says it is deleted on ev
 - **Join with a code**: fetch the list and every player.
   - Server document not empty → it replaces this device's family settings (tasks, premios, options,
     PIN). Exception: "Mis metas" (`source: 'self'`) of players that come along are kept.
-  - Server players become copies. A player that exists on both sides with the same id stays local
-    only if the server row carries this device's id; otherwise the server version wins and ours is
-    parked.
+  - Server players become copies. A player that exists on both sides with the same id: the server
+    version wins and ours is parked, unless both are exactly the same (every join makes a fresh
+    device id, so no server row can carry this device's id).
   - Players only this device has stay local and are uploaded. More than the 4 players a family may
     have → refuse (`limit_reached`), change nothing.
+  - A player of ours whose id the family once deleted (a tombstone, e.g. this device was unlinked
+    and kept playing while a parent deleted the copy elsewhere) keeps playing here under a fresh id:
+    the old id can never be uploaded again and the first round would delete the player here. A
+    parent can still delete them from any device.
   - Then the parent picks who plays here: bring a player, create a new one, or nobody (a parents'
     device).
 - **Unlink this device**: copies are removed, local players stay and keep working offline, `cloud`
-  is deleted. The server is not told (another device can still bring those players over).
+  is deleted. The server is not told (another device can still bring those players over). Refused
+  while parked progress exists unless the parent chose to discard it (it lives only in `cloud`).
 - **Unknown code** (`404 not_found` on a linked device): never unlink by itself. `problem: 'gone'`;
   the parent can upload the family again under a new code or unlink.
-- **Delete the family from the cloud**: `DELETE /f/<code>` after a double confirmation, then unlink.
+- **Delete the family from the cloud**: `DELETE /f/<code>` after a double confirmation, then unlink
+  (the same parked-progress rule).
 
 ## 6. Commands: acting on a player who lives on another device
 
@@ -206,15 +225,24 @@ type CommandBody =
   | { t: 'coupon'; instance: string }                          // parent: premio delivered
   | { t: 'letter'; letter: Letter }                            // parent letter, Cariñito, visit note
   | { t: 'bonus'; stars: number; note?: string }               // parent: bonus stars
-  | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage };   // parent edits
+  | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage }    // parent edits
+  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number };
+                                                               // parent: study plan (the same patch `setStudyPlan` takes);
+                                                               // the player's device re-plans today's open study quests
 ```
 
 - Sender-side effects of sibling actions (the Cariñito daily pair counter, the visit XP and
   counter) always happen on the sender's device; the receiver's device only receives the letter and
   must not re-check the sender's limits.
 - Applying is at-most-once: the id is added to the player's `received` whether or not the action
-  succeeded (a quest already approved, a premio already delivered are fine).
-- Commands wait on the server up to 60 days; the outbox holds at most 100.
+  succeeded (a quest already approved, a premio already delivered are fine). An id the server still
+  lists is never forgotten to make room in `received` (else it would be applied again).
+- The text sent is the body plus `v` (the save version of the game that wrote it). A body with a
+  NEWER `v` may be a kind this build does not know: it is not applied, not confirmed, and sets
+  `problem: 'update'`; it waits on the server until this device updates.
+- Commands wait on the server up to 60 days; the outbox holds at most 100. Ages that throw something
+  away (outbox entries, parked progress) only count while the device clock is within a day of the
+  server's `now`: a child setting the date months ahead must not make them expire.
 
 The remote feed (`public/remote/tasks.json`): a task is added once per family (`feed` in the
 document); a letter must reach every player once, on whichever device plays them.
@@ -237,4 +265,11 @@ document); a letter must reach every player once, on whichever device plays them
 The server holds first names typed in the game, looks and progress, under a random code, in the
 family's own Cloudflare account. No e-mail, no location, no free text shared with strangers:
 everything stays inside one family. The code is only shown in the parent area and never logged.
-Requests are same-origin HTTPS (`connect-src 'self'`).
+Requests are same-origin HTTPS (`connect-src 'self'`). The code travels in the API path
+(`/api/v1/f/<code>…`), so it appears in the hosting provider's request logs.
+
+Known gap (not in the cloud files): `public/sw.js` answers every same-origin GET it does not
+recognise from Cache Storage (stale-while-revalidate) and stores it. API GETs (the listing, every
+player's data, with the code in the URL) must be skipped there (`if (/\/api\//.test(path)) return;`
+and drop stored `/api/` entries on 'activate'); `tests/app/sw_api.test.ts` is an expected failure
+until then. The client already refuses a player answer older than its listing row.

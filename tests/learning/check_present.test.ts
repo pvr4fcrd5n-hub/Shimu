@@ -153,9 +153,21 @@ describe('presentQuestion + the mapping back', () => {
     }
     expect((presentQuestion(Q.spell, createRng(1), { typing: true }) as { typing: boolean }).typing).toBe(true);
   });
-  it('spell: accented letters are tiles too', () => {
-    const p = presentQuestion(Q.spellAccent, createRng(4)) as Extract<Presentation, { type: 'spell' }>;
-    expect([...p.tiles].sort()).toEqual([...'canción'].sort());
+  it('spell: accented letters are tiles too, with their plain twin so the tiles do not give the accent away', () => {
+    for (const seed of seeds) {
+      const p = presentQuestion(Q.spellAccent, createRng(seed)) as Extract<Presentation, { type: 'spell' }>;
+      expect([...p.tiles].sort()).toEqual([...'canción', 'o'].sort());
+      // both spellings can be built; only the accented one is right (tagged "acentos")
+      const build = (word: string) => {
+        const used = new Set<number>();
+        return spellAnswer(p, [...word].map(ch => { const i = p.tiles.findIndex((t, k) => t === ch && !used.has(k)); used.add(i); return i; }));
+      };
+      expect(checkAnswer(Q.spellAccent, build('canción')).ok).toBe(true);
+      expect(checkAnswer(Q.spellAccent, build('cancion')).accentMiss).toBe(true);
+    }
+    // a word without accents gets no twins; extraLetters adds letters that are not in the word
+    const plain = presentQuestion({ id: 'x', type: 'spell', prompt: 'p', word: 'cat', extraLetters: 2 }, createRng(1)) as Extract<Presentation, { type: 'spell' }>;
+    expect(plain.tiles.length).toBe(5);
   });
   it('sort: items shuffled, mapping back by group', () => {
     for (const s of seeds) {
@@ -197,7 +209,7 @@ describe('normalizeChoice and speakOf', () => {
     expect(speakOf({ prompt: { ...q, lang: 'en', prompt: 'What time is it?', say: undefined } }, langs)).toEqual([{ text: 'What time is it?', lang: 'en' }]);
   });
   it('fill sentences are read in the target language', () => {
-    expect(speakOf({ prompt: Q.fillTyped }, langs)).toEqual([{ text: 'Escribe', lang: 'es' }, { text: 'It blank blue.', lang: 'en' }]);
+    expect(speakOf({ prompt: Q.fillTyped }, langs)).toEqual([{ text: 'Escribe', lang: 'es' }, { text: 'It … blue.', lang: 'en' }]);
   });
   it('options: their say, else their text in targetLang, pictures alone say nothing', () => {
     expect(speakOf({ option: 'blue' }, langs)).toEqual([{ text: 'blue', lang: 'en' }]);

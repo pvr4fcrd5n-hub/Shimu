@@ -66,19 +66,24 @@ active units gets a tier (lower is better):
 
 | tier | skill                                                                            |
 |------|----------------------------------------------------------------------------------|
-| 0    | at least `plan.minDueToLead` (3) items due (or any due item when the pack has no new skill to open) |
-| 1    | in progress: some items seen, none due, still has new items                       |
-| 2    | the next new skill of its unit (see "skills open in order")                       |
+| 0    | at least `plan.minDueToLead` (3) items due (or any due item when the pack has no skill left to open) |
+| 1    | the skill being opened, already started (see "skills open in order")              |
+| 2    | the skill being opened, nothing seen yet: the next new skill                      |
 | 3    | a few (1-2) items due                                                             |
+| 3.5  | opened, nothing due today, but it still has unseen items (a long skill's rest)    |
 | 4    | resting: everything seen and nothing due (practice only when nothing else)        |
 
-Skills open in order: the "next new skill" is the first skill, in pack order across the active
-units, that still has unseen items. If it is already started it is simply in progress (tier 1), and
-no later skill opens until every item of it has been seen once; a skill with nothing seen and not
-the next one is not offered at all. So units and skills are taught strictly in pack order, one new
-skill per pack at a time. The best-ranked skill gives the target its unit; up to two more skills of
-the same unit with tiers 0-3 join it (tier 4 skills only join other tier 4 skills). Within a tier:
-more due first (then oldest due), resting skills by soonest due, others in pack order.
+Skills open in order: the "skill being opened" is the first skill, in pack order across the active
+units, that is not opened yet. A skill is OPENED once `plan.openAfter` (12) of its items were seen,
+or all of them when it has fewer. Until then no later skill is offered: a skill with nothing seen
+that is not the one being opened is not offered at all. So units and skills are taught in pack
+order, one new skill per pack at a time, and a short skill is always seen whole before the next one
+starts. A LONG skill (a generator with a hundred facts) does not hold the pack back for weeks: after
+12 of its facts the next skill starts, and the rest of the long one keeps arriving a few at a time
+whenever it comes up (with its reviews, or beside another skill of its unit). The best-ranked skill
+gives the target its unit; up to two more skills of the same unit with tiers 0-3.5 join it (tier 4
+skills only join other tier 4 skills). Within a tier: more due first (then oldest due), resting
+skills by soonest due, others in pack order.
 
 `minDueToLead` is a deliberate refinement of "prefer skills with due reviews": with only one or two
 items due, the next new skill goes first and the stragglers join a later review, so a trickle of
@@ -91,7 +96,9 @@ A pack can give several targets only if it has several distinct units/skills to 
 - `mode`: `'learn'` when the target brings a skill with nothing seen yet, else `'review'`.
 - `questions`: `profile.study.questionsPerSession` clamped to 4-20 (default 8).
 - `title`: `"Aprende: <new skill title>"` or `"Repasa: <skill title>"` (several skills:
-  the unit title). `subtitle`: the pack title.
+  the unit title). `subtitle`: the pack title. So skill and unit titles are Spanish and read well
+  after "Aprende:" ("Aprende: Las tablas revueltas del 2, 5 y 10"); the validator warns about a
+  title with ":" or "y y".
 - Deterministic for the same (profile, day, rng seed).
 
 ## 4. One lesson: `buildSession(profile, target, day, rng)`
@@ -101,21 +108,46 @@ A pack can give several targets only if it has several distinct units/skills to 
 
 Items are first grouped: questions that share a `passage` form ONE group (in pack order); every
 other item or fact is a group of one. A group counts all its questions and is never cut, unless it
-alone is larger than the whole session and nothing else could be chosen.
+alone is larger than the whole session. Such a group is cut to the session size up front, keeping
+its most needed questions (due ones, oldest first; then new ones, in pack order; then the rest,
+soonest due first), and then competes like any other group. The questions it leaves out come first
+another day, so a 5-question reading with `questionsPerSession` 4 is fully asked over two days and
+the pack moves on.
 
 'learn' / 'review' selection, in this order, while groups fit:
 
 1. Due reviews, oldest due first. In a `'learn'` session a share of the session
-   (`session.learnNewShare` = 50 %, capped at `maxNewPerSession`, and at least the first new passage
+   (`session.learnNewShare` = 50 %, capped at the new-item cap, and at least the first new passage
    group) is kept for new items, so a pile of reviews cannot crowd out the skill the quest promised.
-2. New items in pack order, at most `session.maxNewPerSession` (5).
+   In a `'review'` session whose skills include one that is not opened yet, a smaller share
+   (`session.reviewNewShare` = 25 %) is kept for its new items, so the child moves forward a little
+   every day even with many reviews waiting. A session whose skills are all opened keeps nothing.
+2. Groups that bring new items: first those of a skill that is not opened yet, then the left-over
+   new items of opened (long) skills; in pack order within each; brand-new groups and passage groups
+   already begun count (a cut passage keeps its left-out questions here). At most
+   `session.maxNewPerSession` (5) new items, or `session.maxNewPerSessionGrande` (8) for a 'grande'
+   player, except that one group may pass the cap on its own when the session has no new item yet
+   (a passage group is never split to respect the cap).
 3. The due reviews that did not fit in step 1.
 4. Items in progress that are not due (fill only).
 5. More new items, only when nothing else is left (a first lesson is all new).
 
-`'exam'`: a fair sample. Per skill a quota proportional to its size (largest remainder, at least one
-per skill when the session is big enough: `examQuotas`), groups picked at random within each skill,
-passage groups intact, no teach cards, every `hint` removed.
+`'exam'`: a fair sample, no teach cards, every `hint` removed. Per skill a quota proportional to its
+material (largest remainder, at least one per skill when the session is big enough: `examQuotas`).
+Groups are picked at random within each skill, in three passes:
+
+1. One group for every skill, smallest groups first, so the most skills fit. A passage group that
+   is larger than the whole session (the only kind that may be cut) takes the room left, keeping
+   one place for each skill still waiting.
+2. Each skill is filled toward its quota (largest shortfall first) with groups that do not pass it.
+3. Whatever room is left takes any group that fits.
+
+So a reading skill (one 5-question passage) next to a skill of 20 loose items is in every exam of
+6 questions or more (whole passage) and of fewer than 5 (cut passage). Whole passage groups are
+the rule, so an exam smaller than the sum of each skill's smallest group cannot hold every skill:
+`ingles-grande` with [to-100, my-day, tomas-day] holds all three from 7 questions (1 + 1 + 5); with
+5 or 6 the 5-question reading would have to be cut although it fits the session, which the rule
+does not allow, so one skill is left out of that exam.
 
 Order: groups are interleaved greedily so skills and question types alternate and the same item never
 appears twice in a row (exam: shuffled first). Passage questions stay consecutive, in pack order,
@@ -145,8 +177,18 @@ A pure state machine; the screen drives it and the game stores what it reports.
   from the `now` values the caller passes, `hint`.
 - `progress()`: `done` = teach cards passed + items finished, `total` = teach cards + items; a
   comeback never makes it go backwards.
-- `snapshot()` → plain JSON; `restoreSessionRun(plan, snapshot)` resumes with the same continuation
-  (same shuffles, same comebacks). It returns `null` if the snapshot does not belong to the plan.
+- `snapshot()` → plain JSON; `restoreSessionRun(plan, snapshot, now?, { learning })` resumes with
+  the same continuation (same shuffles, same comebacks). It returns `null` if the snapshot does not
+  belong to the plan or is damaged (an item entry that is not an object, missing numbers…), never a
+  run that fails later.
+- Each item is reported (`AnswerOutcome.record`) once per session, even across a restore: the
+  snapshot remembers which items were reported, a restored answered step has `record: null` (it
+  was handed out before the snapshot was saved), and with `{ learning: profile.learning }` an item
+  whose mastery changed after the run started (`ItemMastery.last >= snapshot.startedAt`) is never
+  reported again, even when the draft was saved before that answer.
+- Whatever the screen passes to `answer()` is checked first and copied safely: a value that cannot
+  be stored as JSON (a function, a BigInt, a cycle) is simply a wrong answer and never corrupts
+  the item's state.
 
 ## 6. Checking answers: `checkAnswer(question, answer)`
 
@@ -164,13 +206,23 @@ Answer shapes (always in the question's ORIGINAL order; the presentation helpers
 | sort   | `number[]`: for each item (groups flattened in order), the chosen group  |
 | memory | `true` once every pair was found                                         |
 
-Choices are exact. Typed answers (fill without bank, spell typed, number) are forgiving: trimmed,
-case-insensitive, inner spaces collapsed, straight and typographic apostrophes equal, a trailing
-period ignored, Spanish accents optional, unless the question is tagged `"acentos"`: then they count
-and `feedback` says «¡Casi! Fíjate en los acentos: se escribe «…».». Numbers accept `1 000`,
-`1,000`, decimals and number words in Spanish or English (`"veintiuno"`, `"twenty-one"`,
-`"one hundred and one"`). A wrongly shaped answer returns `ok: false`; it never throws.
-`correct` is the canonical answer in the same shape (`correctAnswer(q)`).
+Choices are exact. Typed answers (fill without bank, spell typed, number) are forgiving
+(`typedMatches`): trimmed, case-insensitive, inner spaces collapsed, straight and typographic
+apostrophes equal, a trailing period ignored. Spanish accents (á é í ó ú ü) may be left out
+("cancion" for "canción"), but an accent that is not in the answer is not forgiven ("rábbit" is not
+"rabbit", "cáncion" is not "canción"), other marks (è, ï) are never stripped, and ñ is a letter of
+its own. On a question tagged `"acentos"` the accents must be exactly right, and when only they are
+wrong `feedback` says «¡Casi! Fíjate en los acentos: se escribe «…».».
+
+Numbers accept digits with thousands written `1,000` or `1 000` (groups of three only: `1 01` is
+not 101), decimals (`2.5`, `2,5`), a leading `-` or `−`, and number words in Spanish or English
+(`"veintiuno"`, `"dieciseis"`, `"twenty-one"`, `"one hundred and one"`; "and" counts only after
+"hundred"). A wrongly shaped answer returns `ok: false`; it never throws. `correct` is the canonical
+answer in the same shape (`correctAnswer(q)`).
+
+Spell with tiles (`presentQuestion`): the tiles are the word's letters, plus the plain twin of every
+accented letter (ó → o, so the tiles never give the accent away), plus `extraLetters` random
+letters that are not in the word.
 
 ## 7. Results
 
@@ -195,18 +247,24 @@ never touched.
 
 - `skillProgress(profile, ref, day)`: total, items per level, `pct` (weighted mastery
   0..1, level / 3), due today, seen.
-- `parentReport(profile, day)`: packs that are active in the plan or have items seen, with units and
-  skills; `trouble`: items with at least 2 misses AND more misses than first-try rights among the
-  answers of the sessions of the last 14 days (most missed first, at most 10, with a readable prompt);
-  `recent`: the last 10 sessions, newest first; `minutesLast7Days` and `sessionsLast7Days` from the
-  stored sessions whose end falls within the last 7 days (today included).
+- `parentReport(profile, day, dayStartHour?)`: packs that are active in the plan or have items seen,
+  with units and skills; `trouble`: items with at least 2 misses AND more misses than first-try
+  rights among the answers of the sessions of the last 14 days (most missed first, at most 10, with a
+  readable prompt: `describeItem` adds what a listening item says, e.g. "Escucha. ¿Qué número es?
+  (fourteen)"); `recent`: the last 10 sessions, newest first; `minutesLast7Days` and
+  `sessionsLast7Days` from the stored sessions whose end falls within the last 7 game days (today
+  included). Days are game days: pass the family's `save.family.options.dayStartHour` (default: the
+  game's default, 4), so a session finished at 02:00 counts for the day before, like the rest of the
+  game.
 
 ## 10. LEARNING_CONFIG
 
 ```ts
 srs:        { maxBox: 4, knownBox: 2, missBox: 1, intervals: [0, 1, 2, 5, 12], levelByBox: [0, 1, 1, 2, 3] }
-session:    { maxNewPerSession: 5, learnNewShare: 0.5, minQuestions: 1, maxQuestions: 40 }
-plan:       { minQuestions: 4, maxQuestions: 20, defaultQuestions: 8, maxSkillsPerTarget: 3, minDueToLead: 3 }
+session:    { maxNewPerSession: 5, maxNewPerSessionGrande: 8, learnNewShare: 0.5, reviewNewShare: 0.25,
+              minQuestions: 1, maxQuestions: 40 }
+plan:       { minQuestions: 4, maxQuestions: 20, defaultQuestions: 8, maxSkillsPerTarget: 3, minDueToLead: 3,
+              openAfter: 12 }
 run:        { comebackGap: 3, maxComebacks: 2 }
 stars:      { three: 0.9, two: 0.7 }
 gradeScale: 10
@@ -216,7 +274,7 @@ generators: { mcqOptions: 4, compareFacts: 30 }
 validation: { idMaxLength: 40, mcqMinOptions: 2, mcqMaxOptions: 6, minPairs: 2, maxPairs: 8,
               minGroups: 2, maxGroups: 4, maxExtraLetters: 8,
               peque: { promptMax: 140, optionMax: 60, passageWords: 120 }, grande: { passageWords: 350 },
-              minItemsPerSkill: 4, timesTable: { min: 1, max: 12 }, addSubMax: 100,
+              minItemsPerSkill: 4, minPassageQuestions: 3, timesTable: { min: 1, max: 12 }, addSubMax: 100,
               denominators: { min: 2, max: 12 }, numberWords: { min: 0, max: 1000 },
               compareMax: { min: 10, max: 100000 }, dotsMax: 12, fractionPartsMax: 12, numberlineMaxTicks: 20 }
 ```
@@ -233,7 +291,8 @@ interface LearningEngine extends LearningApi {          // LearningApi: src/core
   readonly lib: Library;
   checkAnswer(q: Question, answer: unknown): CheckResult;            // + accentMiss, feedback
   startRun(plan: SessionPlan, opts: { now: Ms; seed?: string; typing?: boolean }): SessionRun;
-  restoreRun(plan: SessionPlan, snapshot: unknown, now?: Ms): SessionRun | null;
+  restoreRun(plan: SessionPlan, snapshot: unknown, now?: Ms, opts?: { learning?: LearningState }): SessionRun | null;
+  parentReport(profile: Profile, day: DayKey, dayStartHour?: number): ParentReport;
   teachSkillsOf(plan: SessionPlan): { ref: SkillRef; from: number; count: number }[];
   describeItem(key: ItemKey): string;
 }
@@ -249,8 +308,8 @@ interface Library extends ContentLibrary {
   item(key): ItemEntry | undefined; question(key, rng): Question | undefined;
   describe(key): string; passage(packId, id): Passage | undefined; rejected(): { id; errors }[];
 }
-validatePack(raw: unknown): { ok: true; pack; warnings } | { ok: false; errors; warnings }
-validateIndex(raw: unknown): { ok: true; index; warnings } | { ok: false; errors; warnings }
+validatePack(raw: unknown): { ok: true; pack; warnings } | { ok: false; errors; warnings }    // never throws
+validateIndex(raw: unknown): { ok: true; index; warnings } | { ok: false; errors; warnings }  // never throws
 skillRefOf(packId, unitId, skillId): SkillRef;  packOfKey(key): string
 describeQuestion(q): string;  genContextOf(pack): GenContext
 ```
@@ -263,7 +322,8 @@ planStudyTargets(lib, profile, day, rng, count): StudyTarget[]
 teachSkillsOf(lib, plan); examQuotas(sizes: number[], n: number): number[]
 
 createSessionRun(plan: SessionPlan, opts: RunOptions): SessionRun
-restoreSessionRun(plan: SessionPlan, snapshot: unknown, now?: Ms): SessionRun | null
+restoreSessionRun(plan: SessionPlan, snapshot: unknown, now?: Ms, opts?: RestoreOptions): SessionRun | null
+interface RestoreOptions { learning?: LearningState }   // items already recorded are never reported again
 interface RunOptions { now: Ms; seed?: string; teachSkills?: {...}[]; typing?: boolean }
 interface SessionRun {
   readonly plan: SessionPlan; readonly startedAt: Ms;
@@ -306,8 +366,12 @@ speakOf(target: { prompt: Question } | { option: ChoiceLike } | { passage: Passa
 `speakOf` order and languages: prompt in `question.lang ?? promptLang` (fill: then the sentence in
 `targetLang`), then `question.say`; option: its `say`, else its text in `targetLang`; passage: title
 and text in `passage.lang ?? targetLang`; teach card: title and text in `card.lang ?? promptLang`,
-`say`, then `example` in `targetLang`. Texts are cleaned for speech (× → "por"/"times", blanks →
-"espacio"/"blank", emoji removed). Use `plan.promptLang` / `plan.targetLang` as `langs`.
+`say`, then `example` in `targetLang`. Texts are cleaned for speech (`speechText`): × ÷ + − (and a
+hyphen between numbers) = < > as words ("por", "más", "menos", "es igual a"… / "times", "plus",
+"minus", "equals"…), fractions as words ("3/4" → "tres cuartos" / "three quarters"; past 12ths
+"7 sobre 20"), thousands commas dropped ("19,704" → "19704", so no voice says "coma"), a blank as a
+short pause ("…"), "·" and "→" as a comma, emoji removed. Use `plan.promptLang` /
+`plan.targetLang` as `langs`.
 
 Checking, mastery, results, reports, offer
 
@@ -319,7 +383,7 @@ masteryLevel(m): 0 | 1 | 2 | 3;  nextBox(m, ok, firstTry);  isDue(m, day);  isNe
 summarize(plan, answers, startedAt, endedAt): SessionResult
 storeResult(learning, result): void;  markTaught(learning, ref): void
 starsFor(firstTry, total): 1 | 2 | 3;  gradeFor(firstTry, total): number;  isFirstTry(a: AnswerRecord)
-skillProgress(lib, profile, ref, day);  parentReport(lib, profile, day)
+skillProgress(lib, profile, ref, day);  parentReport(lib, profile, day, dayStartHour?)
 offerPacks(lib, profile): PackId[];  audienceFits(audience, stage);  stageOf(profile)
 ```
 
@@ -330,71 +394,88 @@ generatorFacts(spec): { id: string }[];  makeFactQuestion(spec, factId, rng, ctx
 factLabel(spec, factId): string;  clockMinutes(step): number[]
 numberWord(n, lang); parseNumberWords(s); parseNumberAnswer(x); clockPhrase(h, m, lang)
 digitalTime(h, m); normalizeText(s, keepAccents?); stripAccents(s); speechText(s, lang); esHour(h)
+typedMatches(input, accepted, keepAccents?): boolean;  plainTwin(ch): string | null
+fractionWords(n, d, lang): string;  formatNumber(n): string       // 19704 → "19,704"
 ```
 
-Constants: `LEARNING_CONFIG`, `ACCENT_TAG`, `ID_PATTERN`, `QUESTION_TYPES`, `GENERATOR_KINDS`,
-`SUBJECT_IDS`. Types: `LearningConfig`, `PackValidation`, `IndexValidation`, `Library`,
+Constants: `LEARNING_CONFIG`, `ACCENT_TAG`, `ID_PATTERN`, `RESERVED_IDS` (`__proto__`,
+`constructor`, `prototype`: refused as ids), `QUESTION_TYPES`, `GENERATOR_KINDS`, `SUBJECT_IDS`. Types: `LearningConfig`, `PackValidation`, `IndexValidation`, `Library`,
 `ItemEntry`, `CheckResult`, `Presentation`, `PresentOptions`, `SpeakTarget`, `Langs`, the run
-types, `SessionTargetInput`, `Fact`, `GenContext`, `Generator`, and the api.ts types.
+types (with `RestoreOptions`), `SessionTargetInput`, `Fact`, `GenContext`, `Generator`, and the
+api.ts types.
 
 ## 12. Calling sequence for a lesson screen
 
-The run calls nothing. The screen calls the engine and stores what it reports through game
-actions (every write to `profile.learning` happens inside a store update). Today the game has
-`createGame({ learning })` and the reward function `finishStudy` in `src/core/quests.ts`; the
-actions marked (*) below do not exist yet in `GameActions` (see the report to the lead).
+The run calls nothing. The screen calls the engine to build and drive the lesson, and writes to the
+player's learning state only through the game's study actions (`GameActions`: `offerPacks`,
+`recordStudyAnswer`, `markTaught`, `finishStudy`, `setStudyPlan`), which work on the active player.
+The draft (plan + snapshot) lives outside the save file (`app.drafts`, UI-local storage).
+
+The one rule that keeps mastery right: **save the draft in the same tick as every write**, right
+after `answer()` (with its `recordStudyAnswer`), after `next()`, and after `markTaught`; and restore
+with `{ learning: profile.learning }`. Then an item is never recorded twice, whenever the app closes.
 
 ```ts
-import { createLearning, speakOf, mcqAnswer, matchAnswer } from '../core/learning';
+import { createLearning, speakOf, mcqAnswer } from '../core/learning';
 
-const learning = createLearning(packs);        // and learning.setPacks(packs) when content updates
-// once per profile on launch / content update / profile creation:   (*) offerPacks action
-game.store.update(d => learning.offerPacks(d.profiles[pid]));
+const learning = createLearning(packs);        // learning.setPacks(packs) when the content updates,
+game.actions.offerPacks();                     // then offer the default packs to every local player
+                                               // (createProfile already offers the packs known then)
 
-// The child taps a study quest (StudyQuest has packId, skills, mode, questions):
-const plan = learning.buildSession(profile, quest, day, rng);       // rng: seeded, e.g. from quest.id
-const run = learning.startRun(plan, { now: Date.now(), typing: profile.stage === 'grande' });
-saveDraft(run.snapshot());                                           // keep it outside the save file
+// The child taps a study quest (StudyQuest has packId, skills, mode, questions), or resumes:
+const draft = app.drafts.loadDraft(pid, questKey);
+let plan = draft?.plan;
+let run = draft && learning.restoreRun(draft.plan, draft.snapshot, Date.now(), { learning: profile.learning });
+if (!run) {                                                         // no draft, or it does not fit
+  plan = learning.buildSession(profile, quest, day, rng);           // rng: seeded, e.g. from quest.id
+  run = learning.startRun(plan, { now: Date.now(), typing: profile.stage === 'grande' });
+}
+const save = () => app.drafts.saveDraft(pid, questKey, { plan, snapshot: run.snapshot() });
+save();
 
 function show(step = run.current()) {
   if (step.kind === 'teach') {
     render(step.card); read(speakOf({ teach: step.card }, plan));
-    // on "Siguiente":
-    //   run.next(now)
-    //   if (step.lastOfSkill && step.skill) game.store.update(d => learning.markTaught(d.profiles[pid].learning, step.skill));   (*)
   } else if (step.kind === 'question') {
     render(step.passage, step.item.question, step.presentation, progressBar(run.progress()));
-    read(speakOf({ prompt: step.item.question }, plan));
+    if (step.answered) showFeedback(step.answered);   // a restored step that was already answered
+    else read(speakOf({ prompt: step.item.question }, plan));
     // hint button only when step.hintAvailable: const hint = run.useHint();
   } else {
     finish();
   }
 }
 
+function onNextCard() {                             // "Siguiente" on a teach card
+  const step = run.current();
+  run.next(Date.now());
+  if (step.kind === 'teach' && step.lastOfSkill && step.skill) game.actions.markTaught(step.skill);
+  save();
+  show();
+}
+
 function onAnswer(displayAnswer) {
   const step = run.current();
-  if (step.kind !== 'question') return;
-  // convert the display answer to the original order, e.g. for mcq:
-  const answer = mcqAnswer(step.presentation as any, displayAnswer);
+  if (step.kind !== 'question' || step.answered) return;
+  const answer = mcqAnswer(step.presentation as any, displayAnswer);   // to the original order
   const o = run.answer(answer, Date.now());
-  if (o.record) {
-    const { key, ok, firstTry } = o.record;
-    game.store.update(d => learning.recordAnswer(d.profiles[pid].learning, key, ok, firstTry, day, Date.now()));   (*)
-  }
-  if (o.reveal) showFeedback(o.ok, o.correct, o.explain, o.feedback, o.cheer, o.comesBack);
-  // on "Seguir": run.next(Date.now()); saveDraft(run.snapshot()); show();
+  if (o.record) game.actions.recordStudyAnswer(o.record.key, o.record.ok, o.record.firstTry);
+  save();                                                              // same tick as the record
+  if (o.reveal) showFeedback(o);       // ok, correct, explain, feedback, cheer, comesBack
+}
+
+function onContinue() {                             // "Seguir" after the feedback
+  run.next(Date.now());
+  save();
+  show();
 }
 
 function finish() {
   const result = learning.summarize(plan, run.answers(), run.startedAt, Date.now());
-  // finishStudy stores the result (learning.storeResult) and pays the quest:     (*) finishStudy action
-  game.actions.finishStudy(quest.id, result);          // quest id, or null for extra practice
+  game.actions.finishStudy(quest.id, result);       // stores the result and pays; null = extra practice
+  app.drafts.clearDraft(pid, questKey);
   showSummary(result.stars, plan.mode === 'exam' ? run.missed() : [], result.grade);
-  clearDraft();
 }
-
-// Resume after the app was closed mid-lesson (keep the plan with the snapshot):
-const resumed = learning.restoreRun(savedPlan, savedSnapshot, Date.now());   // null → start again
 ```
 
 Notes for the screen:
@@ -408,6 +489,8 @@ Notes for the screen:
   or flips far too many cards; a plain "all found" is right.
 - Spell with tiles: `spellAnswer(p, tappedTiles)`; slots that are not null (spaces, apostrophes) are
   shown and skipped. With `typing`, pass the typed string.
-- The parent pages need only `learning.parentReport(profile, day)` and
-  `learning.skillProgress(profile, ref, day)`; `learning.describeItem(key)` gives a readable line for
-  any key.
+- Apply only the `record` that `answer()` returns. A restored step's `answered.record` is always
+  `null` (it was applied before the draft was saved).
+- The parent pages need only `learning.parentReport(profile, day, save.family.options.dayStartHour)`
+  and `learning.skillProgress(profile, ref, day)`; `learning.describeItem(key)` gives a readable line
+  for any key.

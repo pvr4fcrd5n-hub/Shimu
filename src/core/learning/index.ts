@@ -6,7 +6,7 @@
  */
 import type { ContentPack, DayKey, LearningState, Ms, Profile, Question, SessionPlan } from '../types';
 import type { Rng } from '../ctx';
-import type { ItemKey, LearningApi, SkillRef } from './api';
+import type { ItemKey, LearningApi, ParentReport, SkillRef } from './api';
 import { createLibrary, type Library } from './library';
 import { checkAnswer, type CheckResult } from './check';
 import { buildSession, planStudyTargets, teachSkillsOf, type SessionTargetInput } from './session';
@@ -14,14 +14,14 @@ import { masteryLevel, recordAnswer } from './srs';
 import { markTaught, storeResult, summarize } from './results';
 import { parentReport, skillProgress } from './report';
 import { offerPacks } from './offer';
-import { createSessionRun, restoreSessionRun, type RunOptions, type SessionRun } from './run';
+import { createSessionRun, restoreSessionRun, type RestoreOptions, type RunOptions, type SessionRun } from './run';
 
 export { createNullLearning } from './null';
 export type {
   ContentLibrary, ItemKey, SkillRef, StudyTarget, SkillProgress, ParentReport, Checked, LearningApi,
 } from './api';
 
-export { LEARNING_CONFIG, ACCENT_TAG, ID_PATTERN, QUESTION_TYPES, GENERATOR_KINDS, SUBJECT_IDS } from './config';
+export { LEARNING_CONFIG, ACCENT_TAG, ID_PATTERN, RESERVED_IDS, QUESTION_TYPES, GENERATOR_KINDS, SUBJECT_IDS } from './config';
 export type { LearningConfig } from './config';
 export { validatePack, validateIndex, choiceKey, audienceIncludesPeque, accentsCount } from './validate';
 export type { PackValidation, IndexValidation } from './validate';
@@ -34,7 +34,7 @@ export {
 } from './present';
 export type { Presentation, PresentOptions, SpeakTarget, Langs } from './present';
 export { createSessionRun, restoreSessionRun } from './run';
-export type { SessionRun, RunStep, RunOptions, RunSnapshot, RunProgress, AnswerOutcome, MissedItem } from './run';
+export type { SessionRun, RunStep, RunOptions, RestoreOptions, RunSnapshot, RunProgress, AnswerOutcome, MissedItem } from './run';
 export { buildSession, planStudyTargets, teachSkillsOf, examQuotas } from './session';
 export type { SessionTargetInput } from './session';
 export { recordAnswer, masteryLevel, nextBox, isDue, isNew, MASTERY_LABELS } from './srs';
@@ -45,6 +45,7 @@ export { generatorFacts, makeFactQuestion, factLabel, clockMinutes } from './gen
 export type { Fact, GenContext, Generator } from './generators';
 export {
   numberWord, parseNumberWords, parseNumberAnswer, clockPhrase, digitalTime, normalizeText, stripAccents, speechText, esHour,
+  typedMatches, plainTwin, fractionWords, formatNumber,
 } from './words';
 
 /** The real engine: `LearningApi` plus helpers bound to the current library. */
@@ -55,8 +56,16 @@ export interface LearningEngine extends LearningApi {
   checkAnswer(q: Question, answer: unknown): CheckResult;
   /** Start a lesson run for a plan, with the teach-card owners filled in (for markTaught). */
   startRun(plan: SessionPlan, opts: Omit<RunOptions, 'teachSkills'>): SessionRun;
-  /** Resume a saved run (null if the snapshot does not fit the plan). */
-  restoreRun(plan: SessionPlan, snapshot: unknown, now?: Ms): SessionRun | null;
+  /**
+   * Resume a saved run (null if the snapshot does not fit the plan). Pass
+   * `{ learning: profile.learning }` so an item already given to recordAnswer is never reported twice.
+   */
+  restoreRun(plan: SessionPlan, snapshot: unknown, now?: Ms, opts?: RestoreOptions): SessionRun | null;
+  /**
+   * LearningApi.parentReport, plus the family's `dayStartHour` (save.family.options.dayStartHour)
+   * so sessions played after midnight count for the right game day.
+   */
+  parentReport(profile: Profile, day: DayKey, dayStartHour?: number): ParentReport;
   /** Which skills the plan's teach cards belong to. */
   teachSkillsOf(plan: SessionPlan): { ref: SkillRef; from: number; count: number }[];
   /** One readable line for an item key (parents' pages). */
@@ -80,9 +89,9 @@ export function createLearning(packs: ContentPack[] = []): LearningEngine {
     storeResult,
     masteryLevel,
     skillProgress: (profile, ref, day) => skillProgress(lib, profile, ref, day),
-    parentReport: (profile, day) => parentReport(lib, profile, day),
+    parentReport: (profile: Profile, day: DayKey, dayStartHour?: number) => parentReport(lib, profile, day, dayStartHour),
     startRun: (plan, opts) => createSessionRun(plan, { ...opts, teachSkills: teachSkillsOf(lib, plan) }),
-    restoreRun: (plan, snapshot, now) => restoreSessionRun(plan, snapshot, now),
+    restoreRun: (plan, snapshot, now, opts) => restoreSessionRun(plan, snapshot, now, opts),
     teachSkillsOf: plan => teachSkillsOf(lib, plan),
     describeItem: key => lib.describe(key),
   };

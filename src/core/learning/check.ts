@@ -12,7 +12,7 @@
 import type { Question } from '../types';
 import type { Checked } from './api';
 import { accentsCount } from './validate';
-import { normalizeText, parseNumberAnswer } from './words';
+import { normalizeText, parseNumberAnswer, typedMatches } from './words';
 
 export interface CheckResult extends Checked {
   /** Right letters but missing or wrong Spanish accents on an item tagged "acentos". */
@@ -24,11 +24,15 @@ export interface CheckResult extends Checked {
 const isIntArray = (v: unknown, len: number): v is number[] =>
   Array.isArray(v) && v.length === len && v.every(x => Number.isInteger(x));
 
-/** Compare a typed text with accepted answers. */
+/**
+ * Compare a typed text with accepted answers (see words.typedMatches: case, spaces, apostrophes and
+ * a trailing period never matter; Spanish accents may be left out unless `keepAccents`).
+ */
 export function matchTyped(input: unknown, accepted: readonly string[], keepAccents: boolean): { ok: boolean; accentMiss: boolean } {
   if (typeof input !== 'string' && typeof input !== 'number') return { ok: false, accentMiss: false };
   const s = String(input);
-  if (accepted.some(a => normalizeText(a, keepAccents) === normalizeText(s, keepAccents))) return { ok: true, accentMiss: false };
+  if (accepted.some(a => typedMatches(s, a, keepAccents))) return { ok: true, accentMiss: false };
+  // the letters are right and only the accents differ (said only where accents count)
   const loose = keepAccents && accepted.some(a => normalizeText(a) === normalizeText(s));
   return { ok: false, accentMiss: loose };
 }

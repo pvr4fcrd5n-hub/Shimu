@@ -42,6 +42,8 @@ interface Group {
   /** due groups: oldest due day; progress groups: next due day. */
   day: DayKey;
   newCount: number;
+  /** A passage group cut to fit the session (only groups larger than the session are cut). */
+  cut?: boolean;
 }
 
 function buildGroups(lib: Library, refs: SkillRef[], items: Record<string, ItemMastery>, day: DayKey): Group[] {
@@ -132,6 +134,100 @@ export function examQuotas(sizes: number[], n: number): number[] {
   return q;
 }
 
+/** Status, day and newCount of a group, from its keys. */
+function statusOf(g: Group, items: Record<string, ItemMastery>, day: DayKey): Group {
+  let anyDue = false, allNew = true, dueDay = '9999-12-31', nextDay = '9999-12-31', newCount = 0;
+  for (const k of g.keys) {
+    const m = items[k];
+    if (isNew(m)) { newCount++; continue; }
+    allNew = false;
+    if (isDue(m, day)) { anyDue = true; if (m!.due < dueDay) dueDay = m!.due; }
+    else if (m!.due < nextDay) nextDay = m!.due;
+  }
+  return { ...g, newCount, status: anyDue ? 'due' : allNew ? 'new' : 'progress', day: anyDue ? dueDay : nextDay };
+}
+
+/**
+ * Cut a group that is larger than the session to `n` questions. Learn/review: the most needed
+ * first (due, oldest first; then new, in pack order; then the rest, soonest due first), so the
+ * questions left out today come first another day. Exam (`rng` given): a random sample.
+ */
+function cutGroup(lib: Library, g: Group, n: number, items: Record<string, ItemMastery>, day: DayKey, rng: Rng | null): Group {
+  const order = (k: ItemKey) => lib.item(k)?.order ?? 0;
+  let keys: ItemKey[];
+  if (rng) keys = rng.shuffle(g.keys).slice(0, n);
+  else {
+    const rank = (k: ItemKey): [number, string, number] => {
+      const m = items[k];
+      if (isNew(m)) return [1, '', order(k)];
+      return isDue(m, day) ? [0, m!.due, order(k)] : [2, m!.due, order(k)];
+    };
+    keys = g.keys.slice().sort((a, b) => {
+      const ra = rank(a), rb = rank(b);
+      return ra[0] - rb[0] || (ra[1] < rb[1] ? -1 : ra[1] > rb[1] ? 1 : 0) || ra[2] - rb[2];
+    }).slice(0, n);
+  }
+  keys.sort((a, b) => order(a) - order(b));
+  return { ...statusOf({ ...g, keys }, items, day), cut: true };
+}
+
+/**
+ * Exam sample: a fair share per skill (proportional to its material, `examQuotas`), at least one
+ * group per skill when whole groups allow it. 1) one group for every skill, smallest groups
+ * first so the most skills fit (a cut passage, the only kind that may be shortened, takes what
+ * room is left, keeping one place for each skill still waiting); 2) fill each skill toward its
+ * quota without passing it; 3) fill what room is left with any group that fits.
+ */
+function pickExam(
+  refs: SkillRef[], groups: Group[], pool: Group[], n: number, rng: Rng,
+  take: (g: Group) => void, count: () => number,
+  lib: Library, items: Record<string, ItemMastery>, day: DayKey,
+): void {
+  const bySkill = refs.map(ref => rng.shuffle(pool.filter(g => g.skill === ref)));
+  const sizes = refs.map(ref => groups.filter(g => g.skill === ref).reduce((a, g) => a + g.keys.length, 0));
+  const quotas = examQuotas(sizes, n);
+  const taken = refs.map(() => 0);
+  const room = () => n - count();
+  const grab = (si: number, gi: number, g?: Group) => {
+    const group = g ?? bySkill[si][gi];
+    bySkill[si].splice(gi, 1);
+    take(group);
+    taken[si] += group.keys.length;
+  };
+  const minSize = (si: number) => Math.min(...bySkill[si].map(g => g.keys.length));
+  // 1) one group per skill
+  const firstPick = refs.map((_, i) => i).filter(i => bySkill[i].length)
+    .sort((a, b) => minSize(a) - minSize(b) || a - b);
+  firstPick.forEach((si, pos) => {
+    const gs = bySkill[si];
+    const gi = gs.findIndex(g => g.keys.length === minSize(si));
+    const g = gs[gi];
+    if (g.keys.length <= room()) { grab(si, gi); return; }
+    if (g.cut) {
+      const left = room() - (firstPick.length - pos - 1);
+      if (left >= 1) grab(si, gi, cutGroup(lib, g, left, items, day, rng));
+    }
+  });
+  // 2) toward each skill's quota
+  for (let guard = 0; guard < 1000 && room() > 0; guard++) {
+    let best = -1, bestGi = -1;
+    refs.forEach((_, si) => {
+      const deficit = quotas[si] - taken[si];
+      if (deficit <= 0) return;
+      const gi = bySkill[si].findIndex(g => g.keys.length <= Math.min(deficit, room()));
+      if (gi < 0) return;
+      if (best < 0 || deficit > quotas[best] - taken[best]) { best = si; bestGi = gi; }
+    });
+    if (best < 0) break;
+    grab(best, bestGi);
+  }
+  // 3) any room left
+  const rest = rng.shuffle(bySkill.flatMap((gs, si) => gs.map(g => ({ g, si }))));
+  for (const { g, si } of rest) {
+    if (g.keys.length <= room()) { take(g); taken[si] += g.keys.length; }
+  }
+}
+
 export interface SessionTargetInput { packId: string; skills: SkillRef[]; mode: StudyMode; questions: number }
 
 function emptyPlan(target: SessionTargetInput, mode: StudyMode, pack?: ContentPack): SessionPlan {
@@ -161,46 +257,51 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
   const groups = buildGroups(lib, refs, items, day);
   const id = `s_${day}_${pack.id}_${rng.int(0, 2 ** 31 - 1).toString(36)}`;
 
+  // a passage group larger than the whole session is the one group that may be cut: it keeps its
+  // most needed questions (due, then new, then the rest), so every question gets its turn over the days
+  const pool = groups.map(g => (g.keys.length > n ? cutGroup(lib, g, n, items, day, mode === 'exam' ? rng : null) : g));
+
   const chosen: Group[] = [];
   let count = 0;
   const fits = (g: Group) => count + g.keys.length <= n;
   const take = (g: Group) => { chosen.push(g); count += g.keys.length; };
 
   if (mode === 'exam') {
-    const bySkill = refs.map(ref => rng.shuffle(groups.filter(g => g.skill === ref)));
-    const sizes = bySkill.map(gs => gs.reduce((a, g) => a + g.keys.length, 0));
-    const quotas = examQuotas(sizes, n);
-    const left: Group[] = [];
-    bySkill.forEach((gs, si) => {
-      let taken = 0;
-      for (const g of gs) {
-        if (taken < quotas[si] && taken + g.keys.length <= quotas[si] && fits(g)) { take(g); taken += g.keys.length; }
-        else left.push(g);
-      }
-      // a passage group bigger than the quota: still give the skill its share if the session has room
-      if (taken === 0 && quotas[si] > 0) {
-        const i = left.findIndex(g => g.skill === refs[si] && fits(g));
-        if (i >= 0) { take(left[i]); left.splice(i, 1); }
-      }
-    });
-    for (const g of rng.shuffle(left)) if (fits(g)) take(g);
+    pickExam(refs, groups, pool, n, rng, take, () => count, lib, items, day);
   } else {
-    const due = sortWithTies(groups.filter(g => g.status === 'due'), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-    const fresh = groups.filter(g => g.status === 'new').sort((a, b) => a.order - b.order);
-    const progress = sortWithTies(groups.filter(g => g.status === 'progress'), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-    const cap = LEARNING_CONFIG.session.maxNewPerSession;
+    const due = sortWithTies(pool.filter(g => g.status === 'due'), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    // groups that bring new questions, in pack order: brand-new ones and passages already begun
+    // (a cut passage keeps its left-out questions here, so they come first another day)
+    const bringsNew = (g: Group) => g.status === 'new' || (g.status === 'progress' && g.newCount > 0);
+    // a skill that is not opened yet (plan.openAfter) comes before the left-over new items of the
+    // long skills before it, so the skill being learned is never crowded out by them
+    const openAfter = LEARNING_CONFIG.plan.openAfter;
+    const opened = new Map<SkillRef, number>();
+    for (const ref of refs) {
+      const keys = lib.itemKeys(ref);
+      let seen = 0;
+      for (const k of keys) if (!isNew(items[k])) seen++;
+      opened.set(ref, seen >= Math.min(keys.length, openAfter) ? 1 : 0);
+    }
+    const fresh = pool.filter(bringsNew).sort((a, b) => ((opened.get(a.skill) ?? 0) - (opened.get(b.skill) ?? 0)) || a.order - b.order);
+    const progress = sortWithTies(pool.filter(g => g.status === 'progress' && !bringsNew(g)), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    const cap = profile?.stage === 'grande' ? LEARNING_CONFIG.session.maxNewPerSessionGrande : LEARNING_CONFIG.session.maxNewPerSession;
     // 'learn': keep room for the new skill so due reviews cannot crowd it out
     let reserve = 0;
     if (mode === 'learn' && fresh.length) {
       const share = Math.min(cap, Math.ceil(n * LEARNING_CONFIG.session.learnNewShare));
-      reserve = Math.min(n, Math.max(share, fresh[0].keys.length <= n ? fresh[0].keys.length : 0));
+      reserve = Math.min(n, Math.max(share, fresh[0].keys.length));
+    } else if (fresh.length && !opened.get(fresh[0].skill)) {
+      // 'review' with a skill still being opened: a few places stay free for its new items
+      reserve = Math.min(n, cap, Math.ceil(n * LEARNING_CONFIG.session.reviewNewShare));
     }
     const dueLeft: Group[] = [];
     for (const g of due) { if (count + g.keys.length <= n - reserve) take(g); else dueLeft.push(g); }
     let newCount = chosen.reduce((a, g) => a + g.newCount, 0);
     const extraNew: Group[] = [];
     for (const g of fresh) {
-      if (fits(g) && newCount + g.newCount <= cap) { take(g); newCount += g.newCount; }
+      // a passage group is never split, so one new group may pass the cap on its own
+      if (fits(g) && (newCount + g.newCount <= cap || newCount === 0)) { take(g); newCount += g.newCount; }
       else extraNew.push(g);
     }
     for (const g of dueLeft) if (fits(g)) take(g);
@@ -208,18 +309,15 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
     // more new items only when nothing else is left
     for (const g of extraNew) if (fits(g)) take(g);
   }
-  if (!chosen.length && groups.length) {
-    // the only material is a group larger than the session: cut it
-    const g = groups[0];
-    chosen.push({ ...g, keys: g.keys.slice(0, n) });
-  }
+  if (!chosen.length && pool.length) take(pool[0]);
 
   // concrete questions (generator facts get their look from the session rng)
   const units: Unit[] = [];
   for (const g of chosen) {
     const questions: Question[] = [];
     const keys: ItemKey[] = [];
-    for (const k of g.keys) {
+    // questions about one passage are asked in pack order
+    for (const k of g.keys.slice().sort((a, b) => (lib.item(a)?.order ?? 0) - (lib.item(b)?.order ?? 0))) {
       const qn = lib.question(k, rng);
       if (!qn) continue;
       if (mode === 'exam') delete qn.hint;
@@ -330,13 +428,15 @@ function skillStats(lib: Library, pack: ContentPack, units: 'all' | string[], it
       stats.push(s);
     }
   }
-  const nextNew = stats.find(s => s.fresh > 0);
+  // the frontier: the first skill, in pack order, that is not opened yet (see plan.openAfter)
+  const openAfter = LEARNING_CONFIG.plan.openAfter;
+  const nextNew = stats.find(s => s.fresh > 0 && s.seen < Math.min(s.total, openAfter));
   const lead = LEARNING_CONFIG.plan.minDueToLead;
   for (const s of stats) {
     if (s.due >= lead || (s.due > 0 && !nextNew)) s.tier = 0;
-    else if (s.seen > 0 && s.fresh > 0) s.tier = 1;
-    else if (s === nextNew) s.tier = 2;
+    else if (s === nextNew) s.tier = s.seen > 0 ? 1 : 2;
     else if (s.due > 0) s.tier = 3;
+    else if (s.seen > 0 && s.fresh > 0) s.tier = 3.5; // opened, nothing due today, more of it to discover
     else if (s.seen > 0) s.tier = 4;
   }
   return stats;

@@ -3,7 +3,7 @@
  * celebration "moments", and what the 3D world tells the HUD (nearby target, joystick, tapped word).
  * Screens never talk to each other: they open/close through this API.
  */
-import type { GameEvent, ItemId, NpcId, ProfileId } from '../../core/types';
+import type { GameEvent, ItemId, NpcId, PackId, ProfileId, QuestId, StudyMode } from '../../core/types';
 import type { InteractTarget, ViewInsets } from '../../engine/api';
 
 /** Every screen of the game and the props it takes. A screen module registers itself with `defineScreen`. */
@@ -54,6 +54,11 @@ export interface ScreenProps {
   rosca: Record<string, never>;
   /** Sound, voice, quality. */
   settings: Record<string, never>;
+  /**
+   * A study lesson (full screen). `quest` = one of today's study quests; `practice` = extra practice without a quest.
+   * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.
+   */
+  lesson: { quest?: QuestId; practice?: { packId: PackId; skills: string[]; mode: StudyMode; questions: number } };
   /** Zona de papás (PIN gate inside). */
   parent: { page?: 'home' | 'tasks' | 'approvals' | 'premios' | 'letters' | 'options' | 'backup' };
 }

@@ -4,9 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/core/config';
-import { cloudLink, cloudPull, cloudPushed, profileSum, queueCommand } from '../../src/core/cloud';
+import { cloudJoin, cloudLink, cloudPull, cloudPushed, profileSum, queueCommand, unpackDoc } from '../../src/core/cloud';
+import { addTask } from '../../src/core/family';
 import * as sel from '../../src/core/selectors';
 import { migrate } from '../../src/core/save/migrations';
+import { SAVE_VERSION } from '../../src/core/types';
 import { createHarness, prof, type Harness } from './fixtures';
 
 const CODE = 'ABCDEFGHJK';
@@ -40,7 +42,7 @@ describe('commands: at most once even with a long queue', () => {
     const pid = h.pid();
     // the tablet was away for weeks; the parents' phone kept sending (the server keeps up to 400)
     const n = CONFIG.cloud.receivedMax + 20;
-    const cmds = Array.from({ length: n }, (_, i) => ({ id: `cmd_${String(i).padStart(4, '0')}`, to: pid, body: { t: 'profile', stage: i % 2 ? 'peque' : 'grande' } }));
+    const cmds: { id: string; to: string; body: unknown }[] = Array.from({ length: n }, (_, i) => ({ id: `cmd_${String(i).padStart(4, '0')}`, to: pid, body: { t: 'profile', stage: i % 2 ? 'peque' : 'grande' } }));
     // one bonus among the oldest: it must be paid once
     cmds[3] = { id: cmds[3].id, to: pid, body: { t: 'bonus', stars: 2 } };
     const stars0 = prof(h).wallet.stars;
@@ -124,5 +126,67 @@ describe('a device clock moved by months (a child "travelling in time" to grow p
     h.now = serverNow + 61 * DAY;
     h.run((s, ctx) => cloudPull(s, ctx, { ...listing(h, []), now: h.now }));
     expect(h.save.cloud!.parked[b]).toBeUndefined();
+  });
+});
+
+describe('messages from a newer version of the game', () => {
+  it('are kept waiting (never consumed nor confirmed) and ask to update; ours carry our version', () => {
+    const h = linked(2);
+    const [a, b] = h.save.order;
+    const newer = { id: 'cmd_newer', to: a, body: JSON.stringify({ t: 'gift', v: SAVE_VERSION + 1, box: 'big' }) };
+    const known = { id: 'cmd_known', to: a, body: JSON.stringify({ t: 'bonus', stars: 1, v: SAVE_VERSION }) };
+    const r = h.run((s, ctx) => cloudPull(s, ctx, listing(h, [newer, known])));
+    expect(r.ok && r.value.applied).toBe(1);
+    expect(r.ok && r.value.problem).toBe('update');
+    expect(prof(h).received).toEqual(['cmd_known']);
+    uploadAll(h);
+    expect(sel.cloudAcks(h.save, listing(h, [newer, known]).commands)).toEqual(['cmd_known']);
+    // what this build sends says which version wrote it
+    h.run(s => { s.cloud!.local = [a]; });
+    h.run((s, ctx) => queueCommand(s, ctx, b, { t: 'bonus', stars: 2 }));
+    expect(JSON.parse(sel.cloudOutbox(h.save)[0]!.body)).toEqual({ t: 'bonus', stars: 2, v: SAVE_VERSION });
+  });
+});
+
+describe('joining a family that once deleted a player with the same id', () => {
+  it('our player is kept (under a fresh id), never deleted by the first round', () => {
+    const h = createHarness({ profiles: 2 });
+    const [a, b] = h.save.order;
+    // Ana (a) kept playing on this tablet after it was unlinked; meanwhile a parent deleted her copy
+    // from the family on the phone (a tombstone). Now the tablet joins again.
+    h.run((s, ctx) => addTask(s, ctx, { title: 'Leer', icon: 'star', category: 'hogar', effort: 1, schedule: { kind: 'daily' }, assignees: [a] }));
+    h.run(s => { s.activeProfile = a; s.profiles[a].wallet.pearls = 777; s.family.team.claimed[a] = ['m1']; });
+    const before = JSON.parse(JSON.stringify(h.save.profiles[a]));
+    const snap = { now: h.now, doc: { rev: 0, body: '' }, profiles: [{ id: a, rev: 5, at: h.now, device: 'dev_phone', deleted: true }], commands: [] };
+    const j = h.run((s, ctx) => cloudJoin(s, ctx, CODE, snap));
+    expect(j.ok).toBe(true);
+    const r = h.run((s, ctx) => cloudPull(s, ctx, snap));
+    expect(r.ok && r.value.removed).toEqual([]);
+    const ana = Object.values(h.save.profiles).find(p => p.name === before.name && p.id !== b)!;
+    expect(ana).toBeDefined();
+    expect(ana.id).not.toBe(a);
+    expect(ana.wallet.pearls).toBe(777);
+    expect({ ...ana, id: a }).toEqual({ ...before, received: ana.received });
+    expect(h.save.order).toEqual([ana.id, b]);
+    expect(h.save.activeProfile).toBe(ana.id);
+    expect([...h.save.cloud!.local].sort()).toEqual([ana.id, b].sort());
+    expect(Object.values(h.save.family.tasks).find(t => t.title === 'Leer')!.assignees).toEqual([ana.id]);
+    expect(h.save.family.team.claimed[ana.id]).toEqual(['m1']);
+    expect(sel.cloudUploads(h.save).map(u => u.id)).toContain(ana.id);
+    expect(j.ok && j.value.local).toContain(ana.id);
+  });
+});
+
+describe('a family document naming thousands of players', () => {
+  it('is read quickly (a broken or hostile text cannot freeze the game)', () => {
+    const ids = Array.from({ length: 18000 }, (_, i) => `p${i.toString(36)}`);
+    const body = JSON.stringify({
+      v: SAVE_VERSION, pin: null, setupDone: true, options: {}, coupons: {}, team: { claimed: {} }, feed: [], order: ids.slice(0, 5000),
+      tasks: { t1: { id: 't1', title: 'x', icon: 'star', category: 'hogar', effort: 1, schedule: { kind: 'daily' }, assignees: ids } },
+    });
+    const t = performance.now();
+    const r = unpackDoc(body);
+    expect(r.ok).toBe(true);
+    expect(performance.now() - t).toBeLessThan(150);
   });
 });

@@ -7,6 +7,7 @@
 import type { GeneratorSpec, Question } from '../../types';
 import { createRng, seedFrom } from '../../util/rng';
 import { LEARNING_CONFIG } from '../config';
+import { formatNumber } from '../words';
 import { mcqFrom, parseIntStrict, type Generator } from './common';
 
 export type CompareSpec = Extract<GeneratorSpec, { kind: 'compare' }>;
@@ -70,28 +71,31 @@ export const compare: Generator<CompareSpec> = {
 
   label(_spec, factId) {
     const [a, b] = parse(factId);
-    return `${a} y ${b}`;
+    return `${formatNumber(a)} y ${formatNumber(b)}`;
   },
 
   make(spec, factId, rng): Question {
     const [a, b] = parse(factId);
     const id = `${spec.id}:${factId}`;
     const sign = a < b ? '<' : a > b ? '>' : '=';
-    const explain = a === b ? `${a} = ${b}: son iguales.` : `${a} ${sign} ${b}: ${Math.max(a, b)} es mayor que ${Math.min(a, b)}.`;
+    // numbers are shown the Mexican way (19,704), like the authored items of the same skill
+    const A = formatNumber(a), B = formatNumber(b);
+    const hi = formatNumber(Math.max(a, b)), lo = formatNumber(Math.min(a, b));
+    const explain = a === b ? `${A} = ${B}: son iguales.` : `${A} ${sign} ${B}: ${hi} es mayor que ${lo}.`;
     const tags = ['comparar'];
     if (a === b || rng.chance(0.5)) {
       const signs = ['<', '>', '='];
       return mcqFrom({
         answer: sign, mistakes: signs.filter(s => s !== sign), fallback: () => null,
         key: String, toChoice: String, rng, count: 3,
-        base: { id, prompt: `¿Qué signo va? ${a} ___ ${b}`, lang: 'es', explain, tags },
+        base: { id, prompt: `¿Qué signo va en el espacio? ${A} ___ ${B}`, lang: 'es', explain, tags },
       });
     }
     const bigger = rng.chance(0.5);
     const answer = bigger ? Math.max(a, b) : Math.min(a, b);
     const other = bigger ? Math.min(a, b) : Math.max(a, b);
     return mcqFrom({
-      answer, mistakes: [other], fallback: () => null, key: String, toChoice: String, rng, count: 2,
+      answer, mistakes: [other], fallback: () => null, key: String, toChoice: (v: number) => formatNumber(v), rng, count: 2,
       base: { id, prompt: bigger ? '¿Cuál número es mayor?' : '¿Cuál número es menor?', lang: 'es', explain, tags },
     });
   },

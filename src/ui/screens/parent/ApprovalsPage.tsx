@@ -54,7 +54,7 @@ export function ApprovalsPage() {
     <div class="s-parent__stack">
       <div class="s-parent__approve-top">
         <p><b>{list.length === 1 ? '1 tarea espera tu OK' : `${list.length} tareas esperan tu OK`}</b></p>
-        <Button variant="good" size="md" icon="check" onClick={all}>Aprobar todo</Button>
+        <Button variant="good" size="md" icon="check" onClick={all} disabled={Object.keys(leaving).length > 0}>Aprobar todo</Button>
       </div>
       <Note icon="info" tone="sky">
         «Aún no» no quita nada: si es de hoy, la puede volver a hacer bien. Las tareas que esperan más de {CONFIG.approvalAutoDays} días se aprueban solas. Las <b>metas propias</b> no: esperan hasta que tú contestes.

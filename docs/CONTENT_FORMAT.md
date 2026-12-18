@@ -9,7 +9,10 @@ children's progress safe, and how to write good questions for 7-9 year-olds ('pe
 Packs are written from the family's school material (a worksheet, the unit of the English book, a
 spelling list). **Write our own questions about the same topics. Never copy textbook pages,
 exercises word for word, pictures or scans.** The repository is public: no real names of the
-children, teachers, schools or places. Invented first names (Ana, Leo, Mía, Tomás…) are fine.
+children, teachers or schools, and no private places (the family's town, street, school or
+classroom). Real cities and countries as general knowledge ("Mérida", "México") are fine, and so
+are invented first names (Ana, Leo, Mía, Tomás…) and the island's characters (Tula, Miss Robin,
+Castor, la Doctora Luna…).
 
 ## 1. The shape of a pack
 
@@ -65,6 +68,12 @@ children, teachers, schools or places. Invented first names (Ana, Leo, Mía, Tom
 A **skill** has `id`, `title`, an optional `goal` (one line the parent reads), optional `teach`
 cards, and `items` and/or `generators` (at least one item or one generator).
 
+**Titles become quest titles.** The child sees "Aprende: <skill title>" or "Repasa: <skill title>"
+(several skills of one unit: the unit title). So skill and unit titles are Spanish (also in an
+English pack), read well after "Aprende:", and have no colon of their own: "Las tablas revueltas
+del 2, 5 y 10", "La hora en punto y la media hora", "El día de Tomás". Not "Revueltas: 2, 5 y 10",
+"Reading: Tomás's day" or "En punto y y media" (the validator warns about ":" and "y y").
+
 Unknown fields produce a warning ("typo?"): they are ignored by the app.
 
 ## 2. Ids are forever
@@ -89,6 +98,8 @@ Good ids are short and readable: `col-red`, `fam-mom`, `faro-q1`, `acento-arbol`
 
 Every question has `id`, `type`, `prompt` and optionally:
 
+(`id`: never `__proto__`, `constructor` or `prototype`; the validator refuses them for every id.)
+
 | field     | meaning |
 |-----------|---------|
 | `lang`    | language of the prompt if it differs from the pack's `promptLang` (an English sentence in a Spanish-prompt pack). |
@@ -96,7 +107,7 @@ Every question has `id`, `type`, `prompt` and optionally:
 | `autoSay` | `true`: play `say` when the question appears (listening questions). Needs `say`. |
 | `visual`  | a picture built in code (§4). |
 | `hint`    | a nudge shown on request ('learn'/'review' only; a hinted answer does not count as first try). |
-| `explain` | shown after a miss: the why, in one kind sentence. |
+| `explain` | shown after a miss: the why, in one kind sentence, in the child's language (the pack's `promptLang`, usually Spanish), quoting the English when needed: «Ten to nine son las 8:50». |
 | `level`   | 1 easy … 3 hard. |
 | `tags`    | free labels; `"acentos"` makes Spanish accents count in typed answers. |
 | `passage` | id of a passage this question is about (§5). |
@@ -116,6 +127,10 @@ Options and pairs are written as a plain string (`"blue"`) or an object
 
 `answer` is the index of the right option in the list as written. Options are shuffled on screen
 unless `"shuffle": false` (use it for ordered scales such as "poco / algo / mucho").
+
+A spelling question ("Which one is spelled correctly?" with `forty / fourty / fortee`) has **no
+`say` on its options**: a voice reads the misspellings exactly like the right word, so the sound
+does not help and makes the misspellings sound like real words.
 
 ### tf: true or false
 
@@ -141,6 +156,8 @@ unless `"shuffle": false` (use it for ordered scales such as "poco / algo / much
 ```
 
 The right answer is `tokens` in the order written; distractors are mixed in and must not be used.
+A distractor may not equal a token, compared without caring about capitals or spaces (`"the"` next
+to the token `"The"` is refused: tapping either would look right).
 
 ### fill: complete the blanks
 
@@ -162,8 +179,19 @@ The right answer is `tokens` in the order written; distractors are mixed in and 
   "word": "red", "extraLetters": 2 }
 ```
 
-`word`: letters, spaces and apostrophes only. `extraLetters` (0-8) adds distractor tiles. Older
-players may type instead of using tiles.
+`word`: letters, spaces and apostrophes only. `extraLetters` (0-8) adds distractor tiles (letters
+that are not in the word). Older players may type instead of using tiles.
+
+Accents: every accented letter of the word brings its plain twin as an extra tile automatically
+(«canción» gives the tiles c a n c i ó n **and o**), so the tiles never give the accent away. Even
+so, do not show the accented word in the prompt of an accent question: say it instead.
+
+```json
+{ "id": "ac-cancion", "type": "spell", "tags": ["acentos"],
+  "prompt": "Escucha y escribe la palabra. Fíjate en el acento.",
+  "say": { "text": "canción", "lang": "es" }, "autoSay": true, "visual": { "kind": "emoji", "value": "🎵" },
+  "word": "canción", "extraLetters": 2, "explain": "Canción es aguda y termina en n: lleva acento." }
+```
 
 ### number: type a number
 
@@ -193,10 +221,12 @@ players may type instead of using tiles.
 ### How typed answers are checked
 
 Typed answers (fill without bank, spell typed, number) are forgiving: spaces at the ends, capitals,
-double spaces, `'` vs `’` and a final period do not matter. Spanish accents are optional, unless the
-question has `"tags": ["acentos"]`: then «arbol» is wrong for «árbol» and the child is told to look
-at the accents. Number questions accept `1000`, `1 000`, `1,000` and the number in words in Spanish
-or English. Choices (mcq, tf, match, sort, order, bank) are exact.
+double spaces, `'` vs `’` and a final period do not matter. Spanish accents may be left out
+(«arbol» for «árbol»), but an accent that is not in the answer is wrong («rábbit», «cáncion»).
+With `"tags": ["acentos"]` the accents must be exactly right: «arbol» is wrong for «árbol» and the
+child is told to look at the accents. Number questions accept `1000`, `1 000`, `1,000`, `−5` and the
+number in words in Spanish or English (not `1 01`). Choices (mcq, tf, match, sort, order, bank) are
+exact.
 
 ## 4. Visuals (pictures made in code)
 
@@ -217,14 +247,20 @@ Use them on questions (`visual`), options and pairs, teach cards and passages.
 ```json
 "passages": [
   { "id": "faro", "title": "La luz del faro", "lang": "es",
-    "text": "En la punta de la isla vive Tomás, el guardián del faro…" }
+    "text": "Tomás vive en el faro, en la punta de la isla. Cada tarde sube a encender la luz…" }
 ],
 …
 { "id": "faro-q1", "type": "mcq", "passage": "faro", "prompt": "¿Dónde vive Tomás?", "options": ["En el faro", "En el muelle", "En el bosque"], "answer": 0 }
 ```
 
 - Questions with the same `passage` always appear together, in pack order, with the text above
-  them. Keep them in one skill. 4-5 questions per passage is a good size.
+  them. Keep them in one skill. 3-5 questions per passage is a good size (the validator warns when a
+  passage has fewer than 3 questions, or when its questions are split across skills).
+- When a passage has more questions than the child's session (a parent can set 4), the engine asks
+  the most needed ones and the rest another day; still, 5 questions is a safe maximum.
+- Every question must be answerable from the text alone, in one way only: if the text says "the
+  wind put the light out" and later "he changed the burned bulb", "¿Por qué se apagó la luz?" has
+  two answers. Read the text once more with each question in mind.
 - Length: up to 120 words for 'peque', up to 350 for 'grande' (the validator warns over). For
   10+ a reading of 120-200 words works well in one session.
 - `lang` defaults to the pack's `targetLang` (an English story in an English pack needs nothing).
@@ -233,12 +269,20 @@ Use them on questions (`visual`), options and pairs, teach cards and passages.
 
 ```json
 { "title": "La tabla del 4", "text": "Multiplicar por 4 es sacar el doble del doble.",
-  "example": "4 × 6: el doble de 6 es 12, y el doble de 12 es 24.", "visual": { "kind": "dots", "rows": 4, "cols": 6 },
-  "say": { "text": "four times six is twenty-four", "lang": "en" } }
+  "example": "4 × 6: el doble de 6 es 12, y el doble de 12 es 24.", "visual": { "kind": "dots", "rows": 4, "cols": 6 } }
 ```
 
-Shown once, before the first questions of a skill. 1-3 cards per skill, one idea per card.
-`text` is read in `lang` (default `promptLang`), `example` in `targetLang`.
+Fields: `text` (required), `title`, `lang`, `example`, `say`, `visual`. Shown once, before the first
+questions of a skill. 1-3 cards per skill, one idea per card. `title` and `text` are read in `lang`
+(default `promptLang`), then `say` in its own language, then `example` in `targetLang`: in an
+English pack the example is the English model ("3:20 twenty past three"), in a Spanish pack it is
+Spanish. Use `"lang": "en"` on a card whose text is English (a word list), and `say` only for the
+English a Spanish card teaches.
+
+Math cards follow the engine's reading of a multiplication: **a × b = a groups of b** («3 × 5 son
+tres manos de 5»; the dots picture of 3 × 5 has 3 rows of 5). Say "y es lo mismo al revés" when a
+trick uses the other order. Write "=" only between equal amounts ("6 × 4: 3 × 4 = 12, y el doble de
+12 es 24", never "6 × 4 = el doble de 12").
 
 ## 7. Generators: endless practice from a few lines
 
@@ -255,6 +299,13 @@ Distractors come from common mistakes and are never equal to the answer.
 | `fraction` | `denominators` (2-12), `shapes` | `"3-4"` = 3/4, numerators 1…D-1 | name the picture, pick the picture, a story with food |
 | `number_words` | `lang`, `min`, `max` (0-1000, min ≤ max) | `"16"` | write (number → word), read (word → number), listen, type the number, spell short words |
 | `compare` | `max` (10-100000) | `"47-74"`: 30 fixed pairs chosen from `max` | pick `<`, `>`, `=`; pick the bigger / smaller number |
+
+**Generators and language.** `clock` and `number_words` are bilingual: their prompts follow the
+pack's `promptLang` (and the clock's explanation too: «1:00 se dice «one o'clock».»). The math
+generators (`times_table` word problems, `add_sub`, `fraction`, `compare`) write their prompts in
+Spanish only, which fits the current math packs; do not use them in a pack whose `promptLang` is
+`en` (the questions would mix languages). Numbers are shown the Mexican way (`19,704`) and minus as
+`−`; the voice reads them right.
 
 Phrases the clock uses:
 
@@ -279,10 +330,15 @@ Examples:
 ]
 ```
 
-Mind the size: a session brings at most 5 new items, and the next skill of a pack opens only
-when every item of the current one has been seen once. A generator with 144 facts keeps the child
-in one skill for weeks. Prefer several small skills (one table, one step of the clock) over one
-huge one.
+Do not also write an authored item that asks exactly what a generator asks (a "Spell 40." item
+next to a `number_words` generator that covers 40): vary it (listen and spell, with no numeral) or
+leave it out.
+
+Mind the size: a session brings at most 5 new items (8 for a 'grande' player), and the next skill
+of a pack opens once 12 items of the current one were seen (or all of them, when it has fewer). A
+generator with 144 facts no longer holds the pack back, but its facts still arrive a few at a time
+over many days. Prefer several small skills (one table, one step of the clock) over one huge one:
+each small skill gets its own "Aprende" lesson and its own progress bar.
 
 ## 8. Audience and default: reaching the right child without names
 
@@ -316,7 +372,12 @@ For 7-9 ('peque'):
   with `"lang": "es"` (otherwise they are read with an English voice).
 - Use emoji pictures; avoid options that are only long sentences (under 60 characters).
 - Distractors plausible but clearly wrong: the same category (colours with colours).
-- `explain` kind and concrete: «Red es rojo 🔴.», never «¡Mal!».
+- `explain` kind and concrete, in Spanish: «Red es rojo 🔴.», never «¡Mal!».
+- Ask only words the teach cards show (a word in a memory game or a bank counts too), and ask every
+  word they show at least once.
+- Sort by something that is always true: «¿Es «ella» o «él»?» for mom / dad, not «¿adulto o niño?»
+  for sister / brother (a sister can be grown up).
+- Pictures must show the answer: a blue sky (🌤️) for "blue", not a white cloud.
 
 For 10+ ('grande'):
 
@@ -325,8 +386,34 @@ For 10+ ('grande'):
 - Word problems with two steps, real numbers (pesos, minutes, kilometres).
 - Exams use the same items: write enough per skill for a fair sample.
 
-Always: correct Spanish of Mexico and natural school English; no brands, no real people, no scary or
-sad content; everyone can win (no trick questions).
+Always: correct Spanish of Mexico and natural school English, and **one variety of English: US**,
+as Mexican schools teach it (soccer, comic book, "one hundred one"; "quarter" and "a quarter" are
+both fine for the time). No brands, no real people, no scary or sad content, and nothing a parent
+would wince at (a child alone in danger, a child eating a whole cake). Everyone can win: no trick
+wording. Listening and spelling contrasts (thirteen / thirty, forty / fourty) are good practice once
+a card has taught them.
+
+## 10b. From a worksheet to a pack (worked example)
+
+The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of the week".
+
+1. One pack per school subject and topic; here the topic joins an existing pack, so add a **unit**
+   `la-hora` ("La hora") to `ingles-inicio` and bump its `version`.
+2. Split the unit into **skills**, one idea each: "La hora en punto y la media hora" (a `clock`
+   generator, `step: 30`) and "Los días de la semana" (written items).
+3. For each skill write 1-3 **teach cards** with the words, a `say` for the English and a picture.
+4. Write **6-15 items** per written skill, mixing types (listen and choose, match, memory, fill with
+   a bank, spell); every English word has `say`; `explain` after a miss in Spanish.
+5. Never copy the worksheet's sentences or pictures: write new ones about the same words.
+6. Give every item a new short id (`dia-lunes`, `dia-match`) and never reuse one.
+7. Update `index.json` (`version`, `updated`), run `node tools/validate-content.mjs` and `npm test`.
+
+An `index.json` entry (the fields must match the pack):
+
+```json
+{ "id": "ingles-inicio", "file": "packs/ingles-inicio.json", "version": 2, "title": "Inglés para empezar",
+  "subject": "ingles", "default": true, "audience": "peque", "grade": "1.º a 3.º de primaria" }
+```
 
 ## 11. The remote tasks feed (`public/remote/tasks.json`)
 

@@ -117,6 +117,28 @@ src/ui/…                 "Familia y dispositivos" and the title-screen join, t
   Worker's host (the relative `api/v1` base then resolves there). `npm run dev` has no API: the
   client simply reports `available() → false` there.
 
+## Study content (`src/app/content.ts`, engine in `src/core/learning`, docs/LEARNING.md)
+
+- `main.tsx` creates ONE engine (`createLearning([])`), passes it to `createGame({ learning })` and
+  exposes it as `app.learning`.
+- `createContentLoader({ game, learning, fetch, storage, now })` (`app.content`): GET
+  `content/index.json` (`cache: 'no-store'`, 6 s timeout), `validateIndex`; each listed pack comes
+  from local storage when its stored `version` equals the index's, else from `content/<file>`
+  (`validatePack`; a bad pack is dropped with `console.warn`, an older stored copy is kept). Last
+  good copies: `shimu.content.index`, `shimu.pack.<id>` (a full storage keeps them in memory).
+  Then `learning.setPacks(packs)` and `game.actions.offerPacks()`, then `remote/tasks.json` →
+  `applyRemoteFeed` (once per new text). Runs at launch, when the page is visible again after
+  30 min, and when the game day changes. Status: `{ state: 'loading'|'ready'|'offline'|'empty',
+  packs, updated }` ('offline' = stored copies after a failed request; 'empty' = no packs, no study
+  quests). Paths are relative; every failure is quiet.
+- `createLessonDrafts` (`app.drafts`): one lesson in progress per player in `shimu.lesson.<pid>`
+  (`saveDraft/loadDraft/clearDraft`, keyed by `StudyCard.key`), never in the save file; a draft of
+  another day or older than 3 days is dropped.
+- Writes to a player's learning state only through the actions `recordStudyAnswer`, `markTaught`,
+  `finishStudy`; parents change plans with `setStudyPlan` (routed to a copy's device).
+- Tests: `tests/core/study_actions.test.ts` (actions with the shipped packs),
+  `tests/app/content.test.ts` (loader with a fake fetch, drafts).
+
 ## Debug API (`window.__shimu`, always present, used by automated playtests)
 
 ```ts
@@ -125,8 +147,12 @@ window.__shimu = {
   actions, selectors, store,           // core façade
   world,                               // WorldApi
   ui: { open(panel: string): void; close(): void; state(): unknown },
+  learning,                            // the learning engine (app.learning)
+  content: { status(), get(), refresh() },   // study content (app.content)
   dev: {
-    newGame(opts?: { profiles?: number; skipIntro?: boolean }): void,
+    newGame(opts?: { profiles?: number; names?: string[]; stages?: ProfileStage[] }): Promise<void>,  // packs offered, study planned
+    lesson(opts?: { packId?, skills?, mode?, questions? }): boolean,   // opens the lesson screen (first open study quest, or practice)
+    study: { plan() },                 // today's study quests of the active player
     give(reward: Reward): void,        // to the active profile
     setTime(isoOrHour: string | number): void,   // freezes the clock
     advanceDays(n: number): void,

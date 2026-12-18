@@ -3,7 +3,12 @@
  * Scripted play session with real taps, for playtests.
  *
  *   node tools/play.mjs --port 5173 --scenario tools/scenarios/first-day.mjs --out shots/play
- *                       [--preset phone|tablet] [--time 11] [--dpr 1] [--keep-save]
+ *                       [--preset phone|tablet|phone-land] [--time 11] [--dpr 1] [--keep-save]
+ *                       [--stub] [--quality low|medium|high]
+ *
+ *   --stub       no 3D world (URL flag stub=1): the screens work the same and the page starts in
+ *                seconds; use it for scenarios that only test screens.
+ *   --keep-save  do not start from an empty save (for scenarios that reload the page).
  *
  * The scenario module default-exports `async ({ page, shot, tap, s, wait, log }) => {}`:
  *   shot(name)        numbered screenshot
@@ -37,7 +42,8 @@ const page = await ctx.newPage();
 const errors = [], consoleErrors = [];
 page.on('pageerror', e => errors.push(String(e).split('\n')[0]));
 page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().split('\n')[0]); });
-const flags = `debug=1&nosound=1${opt('keep-save') ? '' : '&fresh=1'}${time === 'real' ? '' : `&time=${time}`}`;
+const quality = opt('quality');
+const flags = `debug=1&nosound=1${opt('keep-save') ? '' : '&fresh=1'}${time === 'real' ? '' : `&time=${time}`}${opt('stub') ? '&stub=1' : ''}${quality && quality !== true ? `&q=${quality}` : ''}`;
 await page.goto(`http://127.0.0.1:${port}/?${flags}`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 90000 });
 

@@ -7,6 +7,7 @@ import { render } from 'preact';
 import '../ui/styles/index.css';
 import { audio } from '../audio';
 import { createGame, createManualClock, systemClock, type ManualClock } from '../core/game';
+import { createLearning } from '../core/learning';
 import { errorText } from '../core/selectors';
 import { CATALOGS } from '../data';
 import { createWorld } from '../engine/world';
@@ -19,6 +20,7 @@ import { loadScreens } from '../ui/screens';
 import { setUiSoundHandler, toast } from '../ui/kit';
 import { startBridge } from './bridge';
 import { createCloudClient } from './cloud';
+import { createContentLoader, createLessonDrafts } from './content';
 import { installDebug } from './debug';
 import { startOffline } from './offline';
 
@@ -46,10 +48,14 @@ if (manual) {
   window.setInterval(() => { const now = performance.now(); manual.advance(now - last); last = now; }, 1000);
 }
 
+// ONE learning engine for the whole app: the content loader feeds it the packs (src/app/content.ts)
+const learning = createLearning([]);
+
 const game = createGame({
   storage: flag('fresh') ? null : safeStorage(),
   data: CATALOGS,
   clock: manual ?? systemClock,
+  learning,
   scheduler: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
 });
 
@@ -69,8 +75,28 @@ audio.init({ sfxVolume: settings.sfxVolume, musicVolume: settings.musicVolume, v
 if (flag('nosound')) audio.suspend();
 setUiSoundHandler(name => audio.sfx(name));
 
+// the family cloud (docs/FAMILY_CLOUD.md): an unlinked game never makes a request
+const cloud = createCloudClient({
+  game,
+  fetch: (url, init) => window.fetch(url, init),
+  timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
+  online: () => navigator.onLine !== false,
+  visible: () => document.visibilityState !== 'hidden',
+});
+
+// study content and the parents' remote feed (relative paths; every failure is quiet)
+const contentStorage = safeStorage();
+const content = createContentLoader({
+  game, learning,
+  fetch: (url, init) => window.fetch(url, init),
+  storage: contentStorage,
+  now: () => Date.now(),
+  timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
+});
+const drafts = createLessonDrafts({ storage: contentStorage, now: () => game.clock.now(), today: () => game.env().day });
+
 const app: App = {
-  game, actions: game.actions, world, audio, ui,
+  game, actions: game.actions, world, audio, ui, learning, cloud, content, drafts,
   ok(result) {
     if (result.ok) return (result.value === undefined ? true : result.value) as never;
     audio.sfx('error');
@@ -89,23 +115,14 @@ game.store.subscribe(s => {
   if (s.settings.quality !== 'auto') world.setQuality(s.settings.quality);
 });
 
-// the family cloud (docs/FAMILY_CLOUD.md): an unlinked game never makes a request
-const cloud = createCloudClient({
-  game,
-  fetch: (url, init) => window.fetch(url, init),
-  timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
-  online: () => navigator.onLine !== false,
-  visible: () => document.visibilityState !== 'hidden',
-});
 window.addEventListener('online', () => cloud.wake('online'));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void cloud.hidden();
-  else cloud.wake('visible');
+  else { cloud.wake('visible'); content.wake(); }
 });
 window.addEventListener('pagehide', () => { void cloud.hidden(); });
 cloud.start();
-// the UI reads it as `app.cloud` once src/ui/app/context.ts declares the field
-(app as App & { cloud?: typeof cloud }).cloud = cloud;
+void content.start();
 
 const dbg = installDebug(app, manual, cloud);
 const time = params.get('time');

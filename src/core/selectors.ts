@@ -11,14 +11,14 @@ import type { Ctx, ErrorCode } from './ctx';
 import type { Catalogs } from '../data/schema';
 import type {
   BoxInstance, BoxTier, CouponInstance, DayKey, DaySummary, EquippedOutfit, FurnitureSpec, IslandId, IslandQuest, ItemDef,
-  ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, PlacedFurniture, Profile, ProfileId, ProfileStage, Quest, Rarity,
-  Reward, RoomState, SaveFile, StudyQuest, TaskDef, AvatarSpec, Hex,
+  ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, PackId, PlacedFurniture, Profile, ProfileId, ProfileStage, Quest,
+  QuestId, QuestStatus, Rarity, Reward, RoomState, SaveFile, StudyMode, StudyQuest, SubjectId, TaskDef, AvatarSpec, Hex,
 } from './types';
 import { OUTFIT_SLOTS } from './types';
 import { getProfile } from './common';
 import { levelProgress, type LevelProgress } from './economy';
 import {
-  DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, passesLeft, sortTasks, storedDayTrusted, type DayCompleteStatus,
+  DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, passesLeft, sortTasks, storedDayTrusted, studyQuestCount, type DayCompleteStatus,
 } from './quests';
 import { canHitPinata, fiestaActive, islandViews, plotView, roscaAvailable, spawnItem, type IslandView, type PlotView, type SpawnInput, type SpawnView } from './world';
 import { boutiqueStock, couponList, ownedOnce, pendingCoupons, sellPrice, tienditaStock, type CouponView, type StockEntry } from './shop';
@@ -294,6 +294,121 @@ export function nextStep(save: SaveFile, env: SelectorEnv, pid: ProfileId): Next
   const letter = p.mailbox.find(l => !l.claimed);
   if (letter) return { kind: 'claim', what: 'letter', id: letter.id };
   return { kind: 'done' };
+}
+
+// ───────────── Estudio ─────────────
+
+/**
+ * Identifies one study quest's lesson exactly (id + what it asks for). A study quest's id can be
+ * reused after a re-plan (`setStudyPlan`), so lesson drafts are keyed by this, never by the id alone.
+ */
+export function studyQuestKey(q: Pick<StudyQuest, 'id' | 'packId' | 'skills' | 'mode' | 'questions'>): string {
+  return `${q.id}|${q.packId}|${q.mode}|${q.questions}|${q.skills.join(',')}`;
+}
+
+/** One study quest card (Mi día → Estudio, the lesson screen's header). */
+export interface StudyCard {
+  id: QuestId;
+  /** `studyQuestKey(quest)`: the key for lesson drafts. */
+  key: string;
+  title: string;
+  /** The pack's title. */
+  subtitle?: string;
+  icon: string;
+  subject: SubjectId;
+  packId: PackId;
+  skills: string[];
+  mode: StudyMode;
+  questions: number;
+  /** Teacher friend who gives the lesson (empty when the catalog has none). */
+  npc: NpcId;
+  npcName: string;
+  status: QuestStatus;
+  /** Stars (1-3) and exam grade (0-10) of the finished lesson; null while open. */
+  stars: 1 | 2 | 3 | null;
+  grade: number | null;
+  /** What it pays when open; what it paid when done. */
+  reward: Reward;
+  /** The quest itself (for `finishStudy(quest.id, …)` and `learning.buildSession(profile, quest, …)`). */
+  quest: StudyQuest;
+}
+
+export interface StudyTodayInfo {
+  day: DayKey;
+  cards: StudyCard[];
+  open: number;
+  done: number;
+  /** How many study quests the plan gives a day (sessions per day, capped by the family rule). */
+  perDay: number;
+  /** Extra practice (a lesson without a quest) still pays pearls + XP today, and how many more times. */
+  extraPays: boolean;
+  extraLeft: number;
+  /** What one paid extra practice gives. */
+  extraReward: Reward;
+}
+
+/** The player's study quests of today, in order, with what a card needs. */
+export function studyToday(save: SaveFile, env: SelectorEnv, pid: ProfileId): StudyTodayInfo | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  const current = p.day.day === env.day;
+  const quests = current ? p.day.quests.filter((q): q is StudyQuest => q.kind === 'study' && q.day === env.day).sort(byOrder) : [];
+  const cards = quests.map((q): StudyCard => {
+    const npc = q.npc && Object.prototype.hasOwnProperty.call(env.data.npcs, q.npc) ? env.data.npcs[q.npc] : undefined;
+    return {
+      id: q.id, key: studyQuestKey(q), title: q.title, ...(q.subtitle ? { subtitle: q.subtitle } : {}), icon: q.icon,
+      subject: q.subject, packId: q.packId, skills: q.skills.slice(), mode: q.mode, questions: q.questions,
+      npc: q.npc, npcName: npc?.name ?? '', status: q.status,
+      stars: q.status === 'done' && q.result ? q.result.stars : null,
+      grade: q.status === 'done' && q.result && typeof q.result.grade === 'number' ? q.result.grade : null,
+      reward: q.reward, quest: q,
+    };
+  });
+  const used = current ? p.day.extraSessions : 0;
+  const extraLeft = Math.max(0, CONFIG.study.maxPaidExtraPerDay - used);
+  return {
+    day: env.day, cards,
+    open: cards.filter(c => c.status === 'open').length,
+    done: cards.filter(c => c.status === 'done').length,
+    perDay: studyQuestCount(save, p),
+    extraPays: extraLeft > 0, extraLeft,
+    extraReward: { pearls: CONFIG.study.extraPearls, xp: CONFIG.study.extraXp },
+  };
+}
+
+/** A player's study plan as the parent pages need it (pack titles and progress: `app.learning`). */
+export interface StudyPlanInfo {
+  /** packId → 'all', unit ids, or [] (known but turned off). */
+  packs: Record<PackId, 'all' | string[]>;
+  sessionsPerDay: number;
+  questionsPerSession: number;
+  /** The family rule (Opciones) that caps the study quests of a day. */
+  maxStudyQuestsPerDay: number;
+  /** Study quests a day after the cap: min(sessionsPerDay, maxStudyQuestsPerDay). */
+  perDay: number;
+  limits: { sessionsPerDay: { min: number; max: number }; questionsPerSession: { min: number; max: number } };
+  /** Played on this device (false = a copy: the change travels to its device). */
+  here: boolean;
+}
+
+export function studyPlanInfo(save: SaveFile, _env: SelectorEnv, pid: ProfileId): StudyPlanInfo | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  const c = CONFIG.study;
+  const packs: Record<PackId, 'all' | string[]> = {};
+  for (const [id, units] of Object.entries(p.study.packs ?? {})) packs[id] = units === 'all' ? 'all' : Array.isArray(units) ? units.slice() : [];
+  return {
+    packs,
+    sessionsPerDay: p.study.sessionsPerDay,
+    questionsPerSession: p.study.questionsPerSession,
+    maxStudyQuestsPerDay: save.family.options.maxStudyQuestsPerDay,
+    perDay: studyQuestCount(save, p),
+    limits: {
+      sessionsPerDay: { min: c.sessionsPerDayMin, max: c.sessionsPerDayMax },
+      questionsPerSession: { min: c.questionsMin, max: c.questionsMax },
+    },
+    here: !isCopy(save, pid),
+  };
 }
 
 // ───────────── HUD badges ─────────────
@@ -1033,6 +1148,14 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   },
   cloudUnlink: { not_allowed: 'Primero decide qué hacer con el avance guardado de este dispositivo.' },
   cloudAdopt: { locked: 'Primero hay que actualizar Shimu: ciérralo y vuelve a abrirlo.' },
+  recordStudyAnswer: { not_allowed: CLOUD_TEXT.playsElsewhere },
+  markTaught: { not_allowed: CLOUD_TEXT.playsElsewhere },
+  finishStudy: {
+    already_done: '¡Esta lección ya está hecha! Tus premios ya son tuyos.',
+    not_allowed: 'Esa lección ya no es de hoy.',
+    not_found: 'Esa lección ya no está en tu día.',
+  },
+  setStudyPlan: { invalid: 'Ese cambio no se pudo guardar. Revisa e intenta otra vez.', not_found: 'Ese jugador ya no está.' },
 };
 
 /** Kind Spanish for an error; pass the action's name (`'plantSeed'`…) for the specific wording. */

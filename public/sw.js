@@ -11,6 +11,9 @@
  *  - a new worker waits until the old page is closed, or until the page says 'activate' at a moment
  *    it can restart (see src/app/offline.ts). Only then are the old build's files removed.
  *
+ *  - the family cloud (`api/…`) is never touched: its answers always come from the network and are
+ *    never stored on the device.
+ *
  * Same origin only, GET only, no analytics, no third-party requests.
  */
 const BUILD = '__SHIMU_BUILD__';
@@ -53,6 +56,10 @@ self.addEventListener('activate', event => {
       for (const req of await cache.keys()) {
         if (req.url.startsWith(assets) && !keep.has(req.url)) await cache.delete(req);
       }
+    }
+    // answers of the family cloud that an earlier build stored by mistake: they hold a family's data
+    for (const req of await cache.keys()) {
+      if (/\/api\//.test(new URL(req.url).pathname)) await cache.delete(req);
     }
     for (const key of await caches.keys()) {
       // older builds of this game, and the caches of the study site that lived at this address before it
@@ -114,6 +121,7 @@ self.addEventListener('fetch', event => {
   const path = url.pathname;
   const plain = url.origin + path; // the stored copy does not depend on ?flags
   if (path.endsWith('/' + LIST) || path.endsWith('/sw.js')) return; // always straight from the network
+  if (/\/api\//.test(path)) return; // the family cloud: always the network, never stored
   if (request.mode === 'navigate') {
     const isShell = plain === SHELL || plain === SHELL + 'index.html';
     event.respondWith(networkFirst(event, isShell ? SHELL : plain, PAGE_WAIT_MS));

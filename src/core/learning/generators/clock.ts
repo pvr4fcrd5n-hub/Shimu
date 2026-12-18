@@ -60,7 +60,8 @@ export const clock: Generator<ClockSpec> = {
     const offset = rng.int(0, all.length - 1);
     const fallback = (i: number): Time | null => (i < all.length ? all[(offset + i) % all.length] : null);
     const key = ([hh, mm]: Time) => `${hh}:${mm}`;
-    const explain = lang === 'en'
+    // the explanation is for the child, so it is written in the pack's prompt language
+    const explain = ctx.promptLang === 'en'
       ? `${digitalTime(h, m)} is "${phrase}".`
       : `${digitalTime(h, m)} se dice «${phrase}».`;
 

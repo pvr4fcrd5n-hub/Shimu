@@ -8,7 +8,7 @@
 import type { Choice, ChoiceLike, Lang, Passage, Question, Speak, TeachCard } from '../types';
 import type { Rng } from '../ctx';
 import { BLANK } from './validate';
-import { speechText } from './words';
+import { plainTwin, speechText } from './words';
 
 export type Presentation =
   /** `options` in display order; `order[d]` = original index of the option shown at position d. */
@@ -22,7 +22,9 @@ export type Presentation =
   | { type: 'fill'; parts: string[]; bank?: string[] }
   /**
    * `slots`: one per character of the word; null = a letter to place, a string = shown as is
-   * (space, apostrophe). `tiles`: the word's letters plus distractor letters, shuffled.
+   * (space, apostrophe). `tiles`: the word's letters plus distractor letters, shuffled: the plain
+   * twin of every accented letter (ó → o, so the tiles do not give the accent away) and
+   * `extraLetters` random letters that are not in the word.
    * `typing`: the child types instead of using tiles.
    */
   | { type: 'spell'; slots: (string | null)[]; tiles: string[]; typing: boolean }
@@ -93,10 +95,12 @@ export function presentQuestion(q: Question, rng: Rng, opts: PresentOptions = {}
       const chars = [...q.word];
       const slots = chars.map(ch => (/\p{L}/u.test(ch) ? null : ch));
       const letters = chars.filter(ch => /\p{L}/u.test(ch));
-      const lowerSet = new Set(letters.map(l => l.toLowerCase()));
+      // an accented letter brings its plain twin (ó → o), so the tiles never give the accent away
+      const twins = [...new Set(letters.map(l => plainTwin(l)).filter((t): t is string => !!t))];
+      const lowerSet = new Set([...letters, ...twins].map(l => l.toLowerCase()));
       const pool = rng.shuffle(LETTERS.filter(l => !lowerSet.has(l)));
       const extra = pool.slice(0, Math.max(0, Math.min(q.extraLetters ?? 0, pool.length)));
-      const all = [...letters, ...extra];
+      const all = [...letters, ...twins, ...extra];
       let tiles = rng.shuffle(all);
       for (let i = 0; i < 8 && tiles.join('') === letters.join('') && new Set(letters).size > 1; i++) tiles = rng.shuffle(all);
       return { type: 'spell', slots, tiles, typing: !!opts.typing };

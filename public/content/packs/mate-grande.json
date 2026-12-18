@@ -23,7 +23,7 @@
           "teach": [
             {
               "title": "Hasta el 12",
-              "text": "Ahora llegamos hasta × 12. Un truco: 6 × 12 = 6 × 10 + 6 × 2 = 60 + 12 = 72.",
+              "text": "Ahora las tablas llegan hasta el 12. Un truco: 6 × 12 = 6 × 10 + 6 × 2 = 60 + 12 = 72.",
               "example": "7 × 12 = 70 + 14 = 84"
             },
             {
@@ -82,7 +82,7 @@
         },
         {
           "id": "revueltas",
-          "title": "Tablas revueltas del 6 al 12",
+          "title": "Tablas revueltas del 6, 7, 8, 9, 11 y 12",
           "goal": "Recordar las tablas mezcladas, rápido y sin contar.",
           "generators": [
             {
@@ -117,7 +117,7 @@
           "teach": [
             {
               "title": "¿Qué es una fracción?",
-              "text": "El número de abajo dice en cuántas partes iguales se divide. El de arriba, cuántas partes tomamos.",
+              "text": "El número de abajo (denominador) dice en cuántas partes iguales se divide el entero. El de arriba (numerador), cuántas partes tomamos.",
               "visual": {
                 "kind": "fraction",
                 "shape": "circle",
@@ -155,7 +155,7 @@
           "teach": [
             {
               "title": "La mitad y el cuarto",
-              "text": "La mitad de algo es dividirlo entre 2. Un cuarto es dividirlo entre 4.",
+              "text": "Para sacar la mitad, divide entre 2. Para sacar un cuarto, divide entre 4.",
               "example": "1/2 de 10 = 5 · 1/4 de 12 = 3"
             }
           ],
@@ -303,8 +303,8 @@
           "teach": [
             {
               "title": "Compara de izquierda a derecha",
-              "text": "Si dos números tienen las mismas cifras, mira la primera cifra de la izquierda. Si es igual, pasa a la siguiente.",
-              "example": "4,732 > 4,723 porque 3 decenas es más que 2."
+              "text": "Si un número tiene más cifras, es mayor. Si tienen la misma cantidad de cifras, compara la primera cifra de la izquierda; si es igual, pasa a la siguiente.",
+              "example": "4,732 > 4,723 porque 3 decenas son más que 2 decenas."
             },
             {
               "title": "Los signos",
@@ -323,12 +323,12 @@
                 "9,019",
                 "9,101"
               ],
-              "explain": "Primero compara los millares, luego las centenas."
+              "explain": "Primero compara los millares; si son iguales, compara las centenas."
             },
             {
               "id": "cmp-biggest",
               "type": "mcq",
-              "prompt": "¿Cuál es el número más grande?",
+              "prompt": "¿Cuál es el número mayor?",
               "options": [
                 "45,320",
                 "45,302",
@@ -381,11 +381,16 @@
         {
           "id": "problemas-cortos",
           "title": "Problemas cortos",
-          "goal": "Elegir la operación correcta y resolver problemas de un paso.",
+          "goal": "Elegir la operación correcta y resolver problemas de uno y de dos pasos.",
           "teach": [
             {
               "title": "Tres pasos",
-              "text": "1. Lee el problema dos veces. 2. Busca qué te preguntan. 3. Decide: ¿sumar, restar, multiplicar o repartir?"
+              "text": "1. Lee el problema dos veces. 2. Busca qué te preguntan. 3. Decide: ¿sumar, restar, multiplicar o dividir?"
+            },
+            {
+              "title": "Problemas de dos pasos",
+              "text": "Algunos problemas tienen dos preguntas escondidas. Resuelve primero una y usa ese resultado para la otra.",
+              "example": "3 nieves de 18 pesos: 3 × 18 = 54. Pagas con 100: 100 − 54 = 46."
             }
           ],
           "items": [
@@ -445,6 +450,36 @@
               "prompt": "Dani paga una nieve de 28 pesos con un billete de 50. ¿Cuánto le dan de cambio?",
               "answer": 22,
               "unit": "pesos"
+            },
+            {
+              "id": "pr-two-change",
+              "type": "number",
+              "prompt": "Dani compra 3 nieves de 18 pesos cada una y paga con un billete de 100. ¿Cuánto le dan de cambio?",
+              "answer": 46,
+              "unit": "pesos",
+              "hint": "Primero calcula cuánto cuestan las 3 nieves.",
+              "explain": "3 × 18 = 54 y 100 − 54 = 46.",
+              "level": 2
+            },
+            {
+              "id": "pr-two-shells",
+              "type": "number",
+              "prompt": "Leo junta 24 conchas y Mía junta 16. Las reparten en partes iguales en 5 cubetas. ¿Cuántas conchas van en cada cubeta?",
+              "answer": 8,
+              "unit": "conchas",
+              "hint": "Primero suma las conchas de los dos.",
+              "explain": "24 + 16 = 40 y 40 ÷ 5 = 8.",
+              "level": 2
+            },
+            {
+              "id": "pr-two-seats",
+              "type": "number",
+              "prompt": "En el globo caben 4 personas por viaje. Hoy hay 6 viajes y ya se subieron 15 personas. ¿Cuántos lugares quedan libres?",
+              "answer": 9,
+              "unit": "lugares",
+              "hint": "Primero calcula cuántos lugares hay en total.",
+              "explain": "6 × 4 = 24 y 24 − 15 = 9.",
+              "level": 2
             }
           ]
         }

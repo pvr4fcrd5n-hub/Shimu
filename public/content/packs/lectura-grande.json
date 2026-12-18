@@ -15,7 +15,7 @@
     {
       "id": "faro",
       "title": "La luz del faro",
-      "text": "En la punta norte de la isla hay un faro blanco con rayas rojas. Cada tarde, cuando el sol empieza a bajar, Nico sube los ochenta y dos escalones para encender la luz. Su abuela le enseñó a hacerlo cuando él tenía ocho años.\n\nUna noche de tormenta, el viento sopló tan fuerte que la luz se apagó. Nico escuchó a lo lejos la bocina de una lancha de pescadores que no encontraba el camino de regreso. Sin perder tiempo, tomó la linterna grande, subió corriendo y cambió el foco quemado por uno nuevo. La luz volvió a girar sobre el mar.\n\nMedia hora después, la lancha llegó al muelle. Los pescadores, empapados pero contentos, le regalaron a Nico el pescado más grande de la noche. Su abuela le dio un abrazo y le dijo: «Un faro no sirve de nada si nadie lo cuida».",
+      "text": "En la punta norte de la isla hay un faro blanco con rayas rojas. Cada tarde, cuando el sol empieza a bajar, Nico sube los ochenta y dos escalones para encender la luz. Su abuela le enseñó a hacerlo cuando él tenía ocho años.\n\nUna noche de tormenta, un rayo cayó cerca del faro, el foco se quemó y la luz se apagó. Nico escuchó a lo lejos la bocina de una lancha de pescadores que no encontraba el camino de regreso. Sin perder tiempo, tomó la linterna grande y subió con su abuela. Juntos cambiaron el foco quemado por uno nuevo. La luz volvió a girar sobre el mar.\n\nMedia hora después, la lancha llegó al muelle. Los pescadores, empapados pero contentos, le regalaron a Nico el pescado más grande de la noche. Su abuela le dio un abrazo y le dijo: «Un faro no sirve de nada si nadie lo cuida».",
       "visual": {
         "kind": "emoji",
         "value": "🗼"
@@ -24,7 +24,7 @@
     {
       "id": "huerto",
       "title": "El huerto de la escuela",
-      "text": "Los niños de la escuelita de la isla decidieron sembrar un huerto. Primero limpiaron un rincón del patio y quitaron las piedras. Después, la maestra Rosa repartió semillas de rábano, de frijol y de calabaza.\n\nDani quería ver crecer sus frijoles al día siguiente, pero no pasó nada. Al tercer día, tampoco. «Las semillas trabajan bajo la tierra, aunque no las veamos», le explicó la maestra.\n\nCada mañana, un equipo diferente regaba el huerto con la cubeta azul. A la semana aparecieron unas hojitas verdes. Los rábanos fueron los primeros en estar listos: tardaron menos de un mes. Las calabazas, en cambio, necesitaron casi tres meses.\n\nAl final, hicieron una sopa con todo lo que cosecharon y la compartieron con sus familias. Dani dijo que era la sopa más rica del mundo, porque la habían esperado mucho tiempo.",
+      "text": "Los niños de la escuelita de la isla decidieron sembrar un huerto. Primero limpiaron un rincón del patio y quitaron las piedras. Después, la maestra Rosa repartió semillas de rábano, de frijol y de calabaza.\n\nDani quería ver crecer sus frijoles al día siguiente, pero no pasó nada. Al tercer día, tampoco. «Las semillas trabajan bajo la tierra, aunque no las veamos», le explicó la maestra.\n\nCada mañana, un equipo diferente regaba el huerto con la cubeta azul. A la semana aparecieron unas hojitas verdes. Los rábanos fueron los primeros en estar listos: tardaron menos de un mes. Las calabazas, en cambio, necesitaron casi tres meses.\n\nAl final, hicieron una sopa de calabaza y frijol, con rábanos picados encima, y la compartieron con sus familias. Dani dijo que era la sopa más rica del mundo, porque la habían esperado mucho tiempo.",
       "visual": {
         "kind": "emoji",
         "value": "🌱"
@@ -33,7 +33,7 @@
     {
       "id": "tortugas",
       "title": "Las huellas en la arena",
-      "text": "Una mañana, Leo y su hermana Mía encontraron unas huellas raras en la arena de la playa. Parecían las marcas de un tractor pequeño que salían del mar y regresaban a él. Corrieron a contárselo a la doctora Luna, la científica de la isla.\n\n—Son huellas de una tortuga marina —les dijo—. Vino anoche a poner sus huevos.\n\nLa doctora les explicó que las tortugas marinas regresan a la misma playa donde nacieron, aunque hayan pasado muchos años. Entre todos pusieron una cerca de palitos alrededor del nido para que nadie lo pisara.\n\nCasi dos meses después, en una noche de luna llena, la arena empezó a moverse. Decenas de tortuguitas salieron del nido y caminaron hacia el mar, guiadas por el brillo del agua. Leo contó cuarenta y siete. Mía no contó ninguna: estaba demasiado ocupada despidiéndose de cada una.",
+      "text": "Una mañana, Leo y su hermana Mía encontraron unas huellas raras en la arena de la playa. Parecían las marcas de un tractor pequeño que salían del mar y regresaban a él. Corrieron a contárselo a la Doctora Luna, la científica de la isla.\n\n—Son huellas de una tortuga marina —les dijo—. Vino anoche a poner sus huevos.\n\nLa Doctora Luna les explicó que las tortugas hembra regresan a poner sus huevos a la misma playa donde nacieron, aunque hayan pasado muchos años. Entre todos pusieron una cerca de palitos alrededor del nido para que nadie lo pisara.\n\nCasi dos meses después, en una noche de luna llena, la arena empezó a moverse. Decenas de tortuguitas salieron del nido y caminaron hacia el mar, guiadas por el brillo del agua. Leo contó cuarenta y siete. Mía no contó ninguna: estaba demasiado ocupada despidiéndose de cada una.",
       "visual": {
         "kind": "emoji",
         "value": "🐢"
@@ -48,7 +48,7 @@
       "skills": [
         {
           "id": "el-faro",
-          "title": "Lectura: La luz del faro",
+          "title": "La luz del faro",
           "goal": "Encontrar datos y entender el mensaje de un cuento.",
           "items": [
             {
@@ -78,12 +78,13 @@
               "passage": "faro",
               "prompt": "¿Por qué se apagó la luz?",
               "options": [
-                "Por el viento de la tormenta",
+                "Porque el foco se quemó en la tormenta",
                 "Porque Nico se quedó dormido",
                 "Porque se acabó la gasolina",
                 "Porque ya era de día"
               ],
-              "answer": 0
+              "answer": 0,
+              "explain": "Un rayo cayó cerca del faro y el foco se quemó."
             },
             {
               "id": "faro-orden",
@@ -92,7 +93,7 @@
               "prompt": "Ordena lo que pasó en la historia.",
               "tokens": [
                 "La luz se apagó.",
-                "Nico cambió el foco.",
+                "Nico y su abuela cambiaron el foco.",
                 "La lancha llegó al muelle.",
                 "Los pescadores le regalaron un pescado."
               ]
@@ -114,7 +115,7 @@
         },
         {
           "id": "el-huerto",
-          "title": "Lectura: El huerto de la escuela",
+          "title": "El huerto de la escuela",
           "goal": "Comparar información y entender palabras de enlace.",
           "items": [
             {
@@ -156,14 +157,18 @@
               "id": "huerto-tiempos",
               "type": "match",
               "passage": "huerto",
-              "prompt": "Une cada verdura con lo que tardó en estar lista.",
+              "prompt": "Une cada cosa del huerto con el tiempo que tardó.",
               "pairs": [
                 {
-                  "left": "Rábanos",
+                  "left": "Las primeras hojitas",
+                  "right": "A la semana"
+                },
+                {
+                  "left": "Los rábanos",
                   "right": "Menos de un mes"
                 },
                 {
-                  "left": "Calabazas",
+                  "left": "Las calabazas",
                   "right": "Casi tres meses"
                 }
               ]
@@ -185,7 +190,7 @@
         },
         {
           "id": "las-tortugas",
-          "title": "Lectura: Las huellas en la arena",
+          "title": "Las huellas en la arena",
           "goal": "Entender causas y detalles de un texto.",
           "items": [
             {
@@ -205,7 +210,7 @@
               "id": "tort-regresan",
               "type": "tf",
               "passage": "tortugas",
-              "prompt": "Las tortugas marinas regresan a la playa donde nacieron.",
+              "prompt": "Las tortugas marinas hembra regresan a poner sus huevos a la playa donde nacieron.",
               "answer": true
             },
             {
@@ -312,12 +317,18 @@
               "tags": [
                 "acentos"
               ],
-              "prompt": "Escribe la palabra «canción».",
+              "prompt": "Escucha y escribe la palabra. Fíjate en el acento.",
               "say": {
                 "text": "canción",
                 "lang": "es"
               },
+              "autoSay": true,
+              "visual": {
+                "kind": "emoji",
+                "value": "🎵"
+              },
               "word": "canción",
+              "extraLetters": 2,
               "explain": "Canción es aguda y termina en n: lleva acento."
             },
             {
@@ -375,7 +386,10 @@
                 "pajáro"
               ],
               "answer": 0,
-              "explain": "Pájaro es esdrújula: siempre lleva acento en la antepenúltima sílaba."
+              "explain": "Pájaro es esdrújula: siempre lleva acento en la antepenúltima sílaba.",
+              "tags": [
+                "acentos"
+              ]
             },
             {
               "id": "ac-esdrujulas",
@@ -386,14 +400,20 @@
                 "nunca llevan acento",
                 "solo a veces llevan acento"
               ],
-              "answer": 0
+              "answer": 0,
+              "tags": [
+                "acentos"
+              ]
             },
             {
               "id": "ac-reloj",
               "type": "tf",
               "prompt": "La palabra «reloj» se escribe sin acento.",
               "answer": true,
-              "explain": "Reloj es aguda pero termina en j, no en n, s ni vocal: no lleva acento."
+              "explain": "Reloj es aguda pero termina en j, no en n, s ni vocal: no lleva acento.",
+              "tags": [
+                "acentos"
+              ]
             },
             {
               "id": "ac-sort",
@@ -424,6 +444,9 @@
                     "número"
                   ]
                 }
+              ],
+              "tags": [
+                "acentos"
               ]
             }
           ]

@@ -110,10 +110,18 @@ export function AddGoalSheet({ open, onClose, info, have, onAdded }: {
   const reward = rewardChips(CONFIG.lifeReward[d.effort]).filter(c => c.icon !== 'xp');
   const needsOk = info.needsApproval;
 
+  const dupe = step === 'write' && !!clean && taken(clean);
   const footer = step === 'write' ? (
-    <Button variant="primary" size="lg" iconRight="next" block disabled={!clean} onClick={toWhen}>Siguiente</Button>
+    <Button variant="primary" size="lg" iconRight="next" block disabled={!clean || dupe} onClick={toWhen}>Siguiente</Button>
   ) : step === 'when' ? (
-    <Button variant="good" size="lg" icon="check" block busy={busy} onClick={add} sound="success">¡Listo!</Button>
+    <div class="s-quests-goal__foot">
+      {/* what happens after ¡Listo! stays in sight: the child never has to scroll to find out */}
+      <p class={cx('s-quests-goal__next', needsOk && 'is-wait')}>
+        <Icon name={needsOk ? 'parent' : 'sparkle'} size={28} />
+        <span>{needsOk ? 'Tus papás la verán. Cuando la hagas, ellos dicen que sí y llega tu premio.' : 'Cuando la hagas, tu premio llega al momento.'}</span>
+      </p>
+      <Button variant="good" size="lg" icon="check" block busy={busy} onClick={add} sound="success">¡Listo!</Button>
+    </div>
   ) : undefined;
 
   return (
@@ -152,7 +160,8 @@ export function AddGoalSheet({ open, onClose, info, have, onAdded }: {
             showCount
             autoFocus
             icon="edit"
-            onEnter={toWhen}
+            onEnter={() => { if (!dupe) toWhen(); }}
+            error={dupe ? 'Ya tienes esa meta. ¡Prueba con otra!' : undefined}
           />
           <div class="s-quests-goal__group" role="radiogroup" aria-label="Un dibujo para tu meta">
             <span class="s-quests-goal__label">Un dibujo para tu meta</span>
@@ -174,7 +183,12 @@ export function AddGoalSheet({ open, onClose, info, have, onAdded }: {
         <div class="s-quests-goal__body">
           <div class={cx('s-quests-goal__mine', `tone-${CATEGORY_TONE[d.category] ?? 'sky'}`)}>
             <span class="s-quests-goal__mine-pic"><Icon name={d.icon} size={46} /></span>
-            <b>{clean}</b>
+            <span class="s-quests-goal__mine-text">
+              <b>{clean}</b>
+              <span class="s-quests-goal__reward" aria-label="Premio">
+                {reward.map(c => <i key={c.icon}><Icon name={c.icon} size={22} />{c.amount}</i>)}
+              </span>
+            </span>
             <button type="button" class="s-quests-goal__change" onClick={() => setStep(d.title && !GOAL_IDEAS.some(g => g.title === d.title) ? 'write' : 'pick')}>Cambiar</button>
           </div>
 
@@ -184,15 +198,6 @@ export function AddGoalSheet({ open, onClose, info, have, onAdded }: {
             options={PARTS.map(p => ({ value: p.value, label: p.label, icon: p.icon }))} cols={4} small />
           <Pick label="¿Qué tan grande es?" value={d.effort} onChange={v => setD(x => ({ ...x, effort: v }))}
             options={EFFORT_CHOICES.map(e => ({ value: e.value, label: e.label, hint: e.hint, dots: e.value }))} cols={3} />
-
-          <p class="s-quests-goal__reward" aria-label="Premio">
-            <span>Si la haces ganas</span>
-            {reward.map(c => <b key={c.icon}><Icon name={c.icon} size={24} />{c.amount}</b>)}
-          </p>
-          <p class={cx('s-quests-goal__next', needsOk && 'is-wait')}>
-            <Icon name={needsOk ? 'parent' : 'sparkle'} size={30} />
-            <span>{needsOk ? 'Tus papás la verán. Cuando la hagas, ellos dicen que sí y llega tu premio.' : 'Cuando la hagas, tu premio llega al momento.'}</span>
-          </p>
         </div>
       )}
     </Sheet>

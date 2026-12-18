@@ -168,6 +168,15 @@ export function parseNumberAnswer(input: unknown): number | null {
   return parseNumberWords(raw);
 }
 
+/** A whole number written the Mexican way, with thousands commas: 19704 → "19,704", 999 → "999". */
+export function formatNumber(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  const neg = n < 0;
+  const [int, dec] = String(Math.abs(n)).split('.');
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + grouped + (dec ? '.' + dec : '');
+}
+
 // ───────────── clock phrases ─────────────
 
 const nextHour = (h: number): number => (h % 12) + 1;
@@ -232,7 +241,7 @@ export function fractionWords(n: number, d: number, lang: Lang): string {
 /**
  * Text made friendlier for a speech voice: math signs as words (× ÷ + − = < >), fractions as
  * words ("3/4" → "tres cuartos"), thousands commas dropped ("19,704" → "19704", so the voice does
- * not say "coma"), blanks as a short pause, emoji removed.
+ * not say "coma"), blanks as a short pause, "·" and "→" as a comma, emoji removed.
  */
 export function speechText(text: string, lang: Lang): string {
   const en = lang === 'en';
@@ -240,6 +249,7 @@ export function speechText(text: string, lang: Lang): string {
   s = s.replace(/_{2,}/g, ' … ');
   for (let i = 0; i < 3; i++) s = s.replace(/(\d),(\d{3})(?!\d)/g, '$1$2');
   s = s.replace(/(\d+)\s*\/\s*(\d+)/g, (_, a: string, b: string) => fractionWords(Number(a), Number(b), lang));
+  s = s.replace(/…\s*\/\s*(\d+)/g, en ? '… over $1' : '… sobre $1');
   s = s.replace(/\s×\s|×/g, en ? ' times ' : ' por ');
   s = s.replace(/\s÷\s|÷/g, en ? ' divided by ' : ' entre ');
   // (no lookbehind: older Safari on tablets cannot parse it)
@@ -249,7 +259,7 @@ export function speechText(text: string, lang: Lang): string {
   s = s.replace(/\s=\s/g, en ? ' equals ' : ' es igual a ');
   s = s.replace(/(\d)\s*<\s*(\d)/g, en ? '$1 is less than $2' : '$1 es menor que $2');
   s = s.replace(/(\d)\s*>\s*(\d)/g, en ? '$1 is greater than $2' : '$1 es mayor que $2');
-  s = s.replace(/\s*·\s*/g, ', ');
+  s = s.replace(/\s*[·→]\s*/g, ', ');
   s = s.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]/gu, '');
   return s.replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
 }

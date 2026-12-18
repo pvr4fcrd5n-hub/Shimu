@@ -66,8 +66,8 @@
             },
             {
               "title": "Cuenta con la mano",
-              "text": "Cada mano tiene 5 dedos. 5 × 3 son tres manos: 5, 10, 15.",
-              "example": "5 × 3 = 15",
+              "text": "Cada mano tiene 5 dedos. 3 × 5 son tres manos: 5, 10, 15. Y 5 × 3 da lo mismo.",
+              "example": "3 × 5 = 5 × 3 = 15",
               "visual": {
                 "kind": "emoji",
                 "value": "🖐️🖐️🖐️"
@@ -198,7 +198,7 @@
             {
               "title": "El doble de la del 3",
               "text": "6 × un número es el doble de 3 × ese número.",
-              "example": "6 × 4 = el doble de 12 = 24"
+              "example": "6 × 4: 3 × 4 = 12, y el doble de 12 es 24."
             },
             {
               "title": "Un truco con pares",
@@ -230,7 +230,7 @@
           "teach": [
             {
               "title": "Los dedos mágicos",
-              "text": "Abre tus 10 dedos. Para 9 × 3, dobla el tercer dedo. Antes quedan 2 dedos y después 7: ¡27!",
+              "text": "Pon tus 10 dedos sobre la mesa. Para 9 × 3, dobla el tercer dedo contando desde la izquierda. A la izquierda quedan 2 dedos y a la derecha 7: ¡27!",
               "example": "9 × 3 = 27",
               "visual": {
                 "kind": "emoji",
@@ -239,11 +239,11 @@
             },
             {
               "title": "Las cifras suman 9",
-              "text": "En la tabla del 9, las dos cifras del resultado suman 9: 18 (1 + 8), 27 (2 + 7), 36 (3 + 6).",
+              "text": "Desde 9 × 2, las dos cifras del resultado suman 9: 18 (1 + 8), 27 (2 + 7), 36 (3 + 6).",
               "example": "9 × 4 = 36"
             },
             {
-              "title": "Diez veces menos una",
+              "title": "Diez veces, menos una vez",
               "text": "9 × un número es 10 × ese número, menos el número.",
               "example": "9 × 6 = 60 − 6 = 54"
             }
@@ -300,7 +300,7 @@
           "teach": [
             {
               "title": "¡Ya sabes casi toda!",
-              "text": "7 × 2, 7 × 3, 7 × 4, 7 × 5, 7 × 6, 7 × 8, 7 × 9 y 7 × 10 ya los viste en otras tablas: es lo mismo al revés.",
+              "text": "7 × 2, 7 × 3, 7 × 4, 7 × 5, 7 × 6, 7 × 8, 7 × 9 y 7 × 10 ya las viste en otras tablas: es lo mismo al revés.",
               "example": "7 × 4 = 4 × 7 = 28"
             },
             {
@@ -309,7 +309,7 @@
               "example": "7 × 8 = 56"
             },
             {
-              "title": "El 7 de 7 en 7",
+              "title": "De 7 en 7",
               "text": "Cuenta de 7 en 7: 7, 14, 21, 28, 35, 42, 49, 56, 63, 70.",
               "example": "7 × 7 = 49"
             }
@@ -334,7 +334,7 @@
       "skills": [
         {
           "id": "mezcla-a",
-          "title": "Revueltas: 2, 5 y 10",
+          "title": "Tablas revueltas del 2, 5 y 10",
           "goal": "Recordar las tablas aunque vengan mezcladas.",
           "teach": [
             {
@@ -357,7 +357,7 @@
         },
         {
           "id": "mezcla-b",
-          "title": "Revueltas: 3, 4 y 6",
+          "title": "Tablas revueltas del 3, 4 y 6",
           "goal": "Recordar las tablas aunque vengan mezcladas.",
           "generators": [
             {
@@ -374,7 +374,7 @@
         },
         {
           "id": "mezcla-c",
-          "title": "Revueltas: 7, 8 y 9",
+          "title": "Tablas revueltas del 7, 8 y 9",
           "goal": "Recordar las tablas aunque vengan mezcladas.",
           "generators": [
             {

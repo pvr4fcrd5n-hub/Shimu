@@ -21,11 +21,19 @@ export interface LearningConfig {
   session: {
     /** New items allowed in one 'learn'/'review' session (more only when nothing else is left). */
     maxNewPerSession: number;
+    /** The same for a 'grande' player (10 or older): they read faster and are mostly reviewing school work. */
+    maxNewPerSessionGrande: number;
     /**
      * In a 'learn' session (the target brings a new skill) this share of the questions is kept for
      * new items, so due reviews cannot crowd the new skill out (at least room for its first passage group).
      */
     learnNewShare: number;
+    /**
+     * In a 'review' session whose skills include one that is not opened yet (plan.openAfter), this
+     * share of the questions is kept for its new items, so a pile of due reviews never stops the
+     * child from moving forward a little every day.
+     */
+    reviewNewShare: number;
     /** Hard bounds of a session's question count (buildSession clamps the target to these). */
     minQuestions: number;
     maxQuestions: number;
@@ -44,6 +52,13 @@ export interface LearningConfig {
      * a trickle of reviews never stops new learning.
      */
     minDueToLead: number;
+    /**
+     * A skill counts as opened once this many of its items were seen (or all of them, when it has
+     * fewer): the next skill may start then. The rest of a big skill (a generator with a hundred
+     * facts) keeps arriving a few at a time with its reviews, so one long skill never holds the
+     * whole pack back for weeks.
+     */
+    openAfter: number;
   };
   run: {
     /** A missed item comes back after this many other steps (or at the end if fewer remain). */
@@ -117,7 +132,9 @@ export const LEARNING_CONFIG: LearningConfig = {
   },
   session: {
     maxNewPerSession: 5,
+    maxNewPerSessionGrande: 8,
     learnNewShare: 0.5,
+    reviewNewShare: 0.25,
     minQuestions: 1,
     maxQuestions: 40,
   },
@@ -127,6 +144,7 @@ export const LEARNING_CONFIG: LearningConfig = {
     defaultQuestions: 8,
     maxSkillsPerTarget: 3,
     minDueToLead: 3,
+    openAfter: 12,
   },
   run: {
     comebackGap: 3,

@@ -216,7 +216,10 @@ describe('session run: snapshot / restore', () => {
     const snap = JSON.parse(JSON.stringify(a.snapshot()));
     const b = restoreSessionRun(JSON.parse(JSON.stringify(p)), snap)!;
     expect(b).not.toBeNull();
-    expect(b.current()).toEqual(a.current());
+    // the same step, except that the answered question's record is not handed out a second time
+    const cur = a.current();
+    expect(cur.kind === 'question' && cur.answered?.record).toBeTruthy();
+    expect(b.current()).toEqual(cur.kind === 'question' && cur.answered ? { ...cur, answered: { ...cur.answered, record: null } } : cur);
     expect(b.progress()).toEqual(a.progress());
     const countsB = new Map(counts);
     const r1 = drive(a, (i, n) => policy(i, (counts.get(i) ?? 0) + n), t + 100);
@@ -245,5 +248,91 @@ describe('session run: snapshot / restore', () => {
     b.next(T0 + 3_602_100);
     drive(b, () => RIGHT, T0 + 3_603_000);
     expect(b.answers()[0].ms).toBe(2000);
+  });
+
+  it('an item answered before the app closed is never recorded twice (draft saved before the answer)', () => {
+    // reviewer scenario: draft D saved after next(), then answer() + recordAnswer, then the app closes
+    const profile = makeProfile();
+    const p = L.buildSession(profile, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 4 }, DAY, createRng(5));
+    const run = createSessionRun(p, { now: T0 });
+    while (run.current().kind === 'teach') run.next(T0 + 10);
+    const draft = JSON.parse(JSON.stringify(run.snapshot()));
+    const q = questionOf(run);
+    const o = run.answer(correctAnswer(q), T0 + 1000);
+    expect(o.record).not.toBeNull();
+    L.recordAnswer(profile.learning, o.record!.key, o.record!.ok, o.record!.firstTry, DAY, T0 + 1000);
+    expect(profile.learning.items[o.record!.key]).toMatchObject({ box: 2, seen: 1 });
+
+    // restored from the older draft, with the learning state: the same item comes again, but no second record
+    const back = restoreSessionRun(p, draft, T0 + 60_000, { learning: profile.learning })!;
+    const step = back.current();
+    expect(step.kind === 'question' && step.item.key).toBe(o.record!.key);
+    const again = back.answer(correctAnswer(questionOf(back)), T0 + 61_000);
+    expect(again.record).toBeNull();
+    expect(profile.learning.items[o.record!.key]).toMatchObject({ box: 2, seen: 1 });
+    // it still counts in the session's answers (once)
+    back.next(T0 + 61_100);
+    expect(back.answers().filter(a => a.key === o.record!.key)).toHaveLength(1);
+  });
+
+  it('a draft saved right after answer() restores the answered step without its record', () => {
+    const p = plan('review', ['tp/u2/s4'], 4);
+    const run = createSessionRun(p, { now: T0 });
+    const o = run.answer(correctAnswer(questionOf(run)), T0 + 1000);
+    expect(o.record).not.toBeNull();
+    const back = restoreSessionRun(p, JSON.parse(JSON.stringify(run.snapshot())), T0 + 5000)!;
+    const step = back.current();
+    expect(step.kind === 'question' && step.answered?.ok).toBe(true);
+    expect(step.kind === 'question' && step.answered?.record).toBeNull();
+    // answering again is ignored; next() moves on, and the item is never reported again
+    expect(back.answer(correctAnswer(questionOf(back)), T0 + 6000).ignored).toBe(true);
+    back.next(T0 + 6100);
+    const records: unknown[] = [];
+    for (let g = 0; g < 50 && !back.isDone(); g++) {
+      const s = back.current();
+      if (s.kind !== 'question') break;
+      const r = back.answer(correctAnswer(s.item.question), T0 + 7000 + g);
+      if (r.record) records.push(r.record.key);
+      back.next(T0 + 7100 + g);
+    }
+    expect(records).not.toContain(o.record!.key);
+    expect(records.length).toBe(p.items.length - 1);
+  });
+
+  it('an answer that cannot be copied (function, BigInt, cycle) is just wrong and does not break the item', () => {
+    const p = plan('review', ['tp/u2/s4'], 4);
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    for (const bad of [() => 1, BigInt(3), cyclic, Symbol('x'), undefined]) {
+      const run = createSessionRun(p, { now: T0 });
+      let o: ReturnType<SessionRun['answer']> | undefined;
+      expect(() => { o = run.answer(bad, T0 + 1000); }).not.toThrow();
+      expect(o!.ok).toBe(false);
+      expect(o!.record).toMatchObject({ ok: false, firstTry: false });
+      expect(() => run.snapshot()).not.toThrow();
+      expect(run.snapshot().items[0]).toMatchObject({ presentations: 1, recorded: true, given: null });
+      // the item comes back as a normal comeback (not a broken first presentation)
+      run.next(T0 + 1100);
+      expect(run.progress().done).toBe(0);
+    }
+  });
+
+  it('a damaged snapshot is refused, never a run that crashes later', () => {
+    const p = plan('review', ['tp/u2/s4'], 4);
+    const snap = createSessionRun(p, { now: T0 }).snapshot();
+    const broken = [
+      { ...snap, items: [null, ...snap.items.slice(1)] },
+      { ...snap, items: snap.items.map(() => ({})) },
+      { ...snap, items: snap.items.map(i => ({ ...i, presentations: 'x' })) },
+      { ...snap, startedAt: 'yesterday' },
+      { ...snap, seed: 7 },
+      'not a snapshot',
+      [],
+    ];
+    for (const b of broken) expect(restoreSessionRun(p, b)).toBeNull();
+    // a broken presentation or answered field is repaired, not fatal
+    const fixed = restoreSessionRun(p, { ...snap, presentation: { nope: 1 }, answered: 'x' })!;
+    expect(fixed.current().kind).toBe('question');
+    expect(() => fixed.answer(correctAnswer(questionOf(fixed)), T0 + 10)).not.toThrow();
   });
 });

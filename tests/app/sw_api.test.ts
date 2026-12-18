@@ -1,23 +1,23 @@
 /**
  * The service worker (public/sw.js) and the family cloud API. The worker serves every same-origin
  * GET in its scope that it does not recognise with stale-while-revalidate and stores the answer in
- * Cache Storage. The API lives in that scope (`api/v1/…`), so without a rule for it:
+ * Cache Storage. The API lives in that scope (`api/v1/…`), so it has its own rule: never answered,
+ * never stored. Without that rule:
  *  - the family listing and every player's full data, with the family code in the URL, are kept on
  *    the device in Cache Storage after "Desconectar" or "Borrar la familia de la nube";
  *  - a round gets the PREVIOUS round's listing (and an old player's data) back instead of the
  *    server's answer, so moves, deletions and messages arrive a round late, "Traer aquí" reads an
  *    old revision first, and `available()` answers what the server said last time.
- * The fix is one line in public/sw.js's fetch handler (not a file of the cloud work):
+ * The rule is one line in public/sw.js's fetch handler:
  *     if (/\/api\//.test(path)) return; // the family cloud: always the network, never stored
- * plus deleting stored `/api/` entries on 'activate'. Flip `it.fails` to `it` with that fix.
+ * plus deleting stored `/api/` entries on 'activate' (an earlier build may have stored some).
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 interface FakeEvent { request: { method: string; url: string; mode: string }; responded: boolean; respondWith(p: unknown): void; waitUntil(p: unknown): void }
 
 function loadWorker(scope: string) {
-  const src = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
+  const src = Object.values(import.meta.glob('../../public/sw.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)[0]!;
   const listeners: Record<string, (e: FakeEvent) => void> = {};
   const stored: string[] = [];
   const cache = {
@@ -54,7 +54,7 @@ describe('the service worker leaves the family cloud API alone', () => {
     expect(sw.get('https://shimu.test/assets/app-1234.js').responded).toBe(true);
   });
 
-  it.fails('never answers nor stores an API request (listing, player data, ping) [known gap: public/sw.js]', async () => {
+  it('never answers nor stores an API request (listing, player data, ping)', async () => {
     const sw = loadWorker('https://shimu.test/');
     for (const url of [
       'https://shimu.test/api/v1/f/ABCDEFGHJK?doc=3&have=p_a.4',

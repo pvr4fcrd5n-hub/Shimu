@@ -428,7 +428,8 @@
   animation: k-enter var(--dur-4) var(--ease-out) both;
 }
 .s-quests-goal__mine-pic { display: grid; place-items: center; flex: none; width: 64px; height: 62px; border-radius: 20px; background: radial-gradient(100% 90% at 35% 25%, #fff, var(--tone-soft) 80%); transform: rotate(-3deg); }
-.s-quests-goal__mine > b { flex: 1 1 auto; min-width: 0; font-family: var(--font-display); font-size: var(--fs-lg); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.s-quests-goal__mine-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.s-quests-goal__mine-text > b { font-family: var(--font-display); font-size: var(--fs-lg); line-height: var(--lh-snug); overflow-wrap: anywhere; }
 .s-quests-goal__change { flex: none; min-height: var(--tap); padding: 0 var(--sp-3); border-radius: var(--r-pill); font-size: var(--fs-md); font-weight: var(--fw-semi); color: var(--ink-soft); text-decoration: underline; }
 .s-quests-goal__picks { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: var(--sp-2); }
 .s-quests-goal__pick {
@@ -456,8 +457,9 @@
 .s-quests-goal__dots { display: inline-flex; gap: 4px; }
 .s-quests-goal__dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--c-paper-line); }
 .s-quests-goal__dots i.is-on { background: var(--c-honey); box-shadow: 0 0 0 2px var(--c-cream); }
-.s-quests-goal__reward { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); font-size: var(--fs-md); color: var(--ink-soft); }
-.s-quests-goal__reward b { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-display); font-size: var(--fs-lg); color: var(--ink); }
+.s-quests-goal__reward { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.s-quests-goal__reward i { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-family: var(--font-display); font-size: var(--fs-md); color: var(--ink); padding: 2px var(--sp-2) 2px 4px; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.7); }
+.s-quests-goal__foot { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
 .s-quests-goal__next {
   display: flex;
   align-items: center;
@@ -473,6 +475,16 @@
 @media (min-width: 700px) {
   .s-quests-goal__ideas { gap: var(--sp-3); }
   .s-quests-goal__idea { min-height: 140px; }
+}
+/* the tablet's dialog is short: keep every choice and the line about the prize in view */
+@media (min-width: 700px) and (max-height: 900px) {
+  .s-quests-goal__body { gap: var(--sp-3); }
+  .s-quests-goal__group { gap: var(--sp-1); }
+  .s-quests-goal__pick { min-height: 58px; padding: var(--sp-1) var(--sp-2); gap: 0; }
+  .s-quests-goal__pick.is-small { min-height: 54px; }
+  .s-quests-goal__mine { padding: var(--sp-2) var(--sp-3); }
+  .s-quests-goal__mine-pic { width: 54px; height: 52px; }
+  .s-quests-goal__next { padding: var(--sp-2) var(--sp-3); }
 }
 @media (prefers-reduced-motion: reduce) {
   .s-quests__addgoal, .s-quests-goal__idea, .s-quests-goal__mine { animation: none !important; }

@@ -61,7 +61,7 @@ export const numberWords: Generator<NumberWordsSpec> = {
           answer: n, mistakes, fallback, key: String, rng,
           toChoice: (v): Choice => { const t = numberWord(v, lang); return { text: t, say: { text: t, lang } }; },
           base: {
-            id, prompt: promptLang === 'en' ? `How do you write ${n}?` : `¿Cómo se escribe ${n} ${inLang}?`,
+            id, prompt: promptLang === 'en' ? `How do you write ${n} in words?` : `¿Cómo se escribe ${n} ${inLang}?`,
             lang: promptLang, explain, tags,
           },
         });
@@ -83,7 +83,7 @@ export const numberWords: Generator<NumberWordsSpec> = {
         });
       case 'type':
         return {
-          id, type: 'number', prompt: promptLang === 'en' ? 'Write the number.' : 'Escribe el número.', lang: promptLang,
+          id, type: 'number', prompt: promptLang === 'en' ? 'Write it in numbers.' : 'Escribe el número con cifras.', lang: promptLang,
           visual: { kind: 'text', value: word }, say, answer: n, explain, tags,
         };
       case 'spell':

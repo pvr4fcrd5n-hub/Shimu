@@ -19,7 +19,7 @@ import { ensureDay, refreshAllLifeQuests } from '../quests';
 import { forgetInFamily, removePlayer } from '../family';
 import { isObj } from '../save/validate';
 import { uid } from '../util/id';
-import { applyCommand, overlayOutbox } from './commands';
+import { applyCommand, isNewerCommand, overlayOutbox } from './commands';
 import { applyDoc, familyDoc, mergeDocs, mergeOrder } from './merge';
 import {
   clockAgrees, cloudDevice, emptyCloud, isCloudId, markFeedLettersReceived, normalizeCode, pruneOutbox, pruneParked,
@@ -199,6 +199,11 @@ export interface CloudJoinResult {
   copies: ProfileId[];
   /** Ours that the family already had from another device: the server's version won, ours is parked. */
   parked: ProfileId[];
+  /**
+   * Ours whose id the family once deleted (old id → new id): they keep playing here under a fresh
+   * id (else the first round would delete them). Only present when it happened.
+   */
+  renamed?: Record<ProfileId, ProfileId>;
 }
 
 /**
@@ -231,6 +236,20 @@ export function cloudJoin(save: SaveFile, ctx: Ctx, rawCode: unknown, raw: unkno
   if (!docR.ok) return fail(docR.why === 'update' ? 'locked' : 'invalid');
   const all = new Set<ProfileId>([...save.order.filter(id => save.profiles[id]), ...theirs.keys()]);
   if (all.size > CONFIG.limits.maxProfiles) return fail('limit_reached');
+
+  // a player of ours whose id the family once deleted (a tombstone: the id can never be uploaded,
+  // and the first round would delete the player here) keeps playing under a fresh id
+  const renamed: Record<ProfileId, ProfileId> = {};
+  const tombs = new Set(snap.profiles.filter(r => r.deleted).map(r => r.id));
+  const taken = new Set<string>([...Object.keys(save.profiles), ...snap.profiles.map(r => r.id)]);
+  for (const id of save.order.slice()) {
+    if (!tombs.has(id) || !getProfile(save, id)) continue;
+    let fresh = uid('p', ctx.rng);
+    while (taken.has(fresh) || !isCloudId(fresh)) fresh = uid('p', ctx.rng);
+    taken.add(fresh);
+    rekeyPlayer(save, id, fresh);
+    renamed[id] = fresh;
+  }
 
   const feedBefore = save.family.remote.applied.slice();
   const ours = save.order.filter(id => save.profiles[id]);
@@ -294,7 +313,34 @@ export function cloudJoin(save: SaveFile, ctx: Ctx, rawCode: unknown, raw: unkno
   for (const id of copies) { ensureDay(save, ctx, id); overlayOutbox(save, ctx, id); }
   refreshAllLifeQuests(save, ctx);
   cloud.lastSyncAt = ctx.now;
-  return ok({ local, copies, parked: parkedIds });
+  return ok({ local, copies, parked: parkedIds, ...(Object.keys(renamed).length ? { renamed } : {}) });
+}
+
+/**
+ * Give a player of this save another id everywhere the save names it (the profile, the roster, the
+ * active player, tasks, claims, other players' daily marks and letters). Only for `cloudJoin`, before
+ * the save is linked.
+ */
+function rekeyPlayer(save: SaveFile, from: ProfileId, to: ProfileId): void {
+  const p = save.profiles[from];
+  delete save.profiles[from];
+  p.id = to;
+  save.profiles[to] = p;
+  save.order = save.order.map(x => (x === from ? to : x));
+  if (save.activeProfile === from) save.activeProfile = to;
+  for (const t of Object.values(save.family.tasks)) {
+    if (t.assignees !== 'all') t.assignees = t.assignees.map(x => (x === from ? to : x));
+  }
+  const claimed = save.family.team.claimed;
+  if (Object.prototype.hasOwnProperty.call(claimed, from)) { claimed[to] = claimed[from]; delete claimed[from]; }
+  for (const q of Object.values(save.profiles)) {
+    for (const k of Object.keys(q.world.flags)) {
+      if (!k.includes(from)) continue;
+      q.world.flags[k.split(from).join(to)] = q.world.flags[k];
+      delete q.world.flags[k];
+    }
+    for (const l of q.mailbox) if (l.from.id === from) l.from = { ...l.from, id: to };
+  }
 }
 
 /**
@@ -437,6 +483,7 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
   // (ids still listed are never forgotten from `received` to make room: they would come back)
   for (const c of snap.commands) {
     if (!cloud.local.includes(c.to) || !save.profiles[c.to]) continue;
+    if (isNewerCommand(c.body)) { update = true; continue; } // from a newer version: it waits
     if (applyCommand(save, ctx, c.to, c.id, c.body, snap.listed)) res.applied++;
   }
 

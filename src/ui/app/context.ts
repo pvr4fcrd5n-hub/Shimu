@@ -8,7 +8,9 @@ import { useContext, useEffect, useMemo, useReducer, useRef, useState } from 'pr
 import type { EventOf } from '../../core/events';
 import type { Game, GameActions, Result } from '../../core/game';
 import type { SelectorEnv } from '../../core/selectors';
-import type { GameEvent, Profile, ProfileId, SaveFile } from '../../core/types';
+import type { GameEvent, Profile, ProfileId, SaveFile, SessionPlan } from '../../core/types';
+import type { LearningEngine } from '../../core/learning';
+import type { CloudClient } from '../../core/cloud';
 import type { ThumbRequest, WorldApi } from '../../engine/api';
 import type { audio } from '../../audio';
 import type { UiApi, UiState } from './uiState';
@@ -29,6 +31,60 @@ export interface App {
   ok<T>(result: Result<T>): (T extends void ? true : T) | null;
   /** Read a word or sentence aloud (respects the voice setting). */
   say(text: string, lang?: 'es' | 'en'): void;
+  /**
+   * The learning engine (one per app; `src/app/content.ts` feeds it the packs). Lessons:
+   * `buildSession`, `startRun`, `restoreRun`, `summarize`, `checkAnswer`; parent pages: `parentReport`,
+   * `skillProgress`, `describeItem`, `lib.packs()`. Writes to a player's learning state go through
+   * `app.actions.recordStudyAnswer / markTaught / finishStudy` (docs/LEARNING.md §12).
+   */
+  learning: LearningEngine;
+  /** The family cloud client (status for the parent pages; an unlinked game never makes a request). */
+  cloud: CloudClient;
+  /** Study content (packs from `content/index.json`): status for the UI and a manual refresh. */
+  content: ContentApi;
+  /** Lesson drafts (UI-local, never in the save file): resume a lesson after the app was closed. */
+  drafts: LessonDrafts;
+}
+
+/**
+ * Study content status. 'loading' = the first load is running; 'ready' = fresh from the network;
+ * 'offline' = showing stored copies after a failed request; 'empty' = no packs at all (the game
+ * simply has no study quests). `packs` = how many packs are loaded; `updated` = the index's date.
+ */
+export interface ContentStatus {
+  state: 'loading' | 'ready' | 'offline' | 'empty';
+  packs: number;
+  updated: string | null;
+}
+
+export interface ContentApi {
+  get(): ContentStatus;
+  /** Called after every status change. Returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
+  /** Load the index and packs again (quiet on failure; resolves when done). */
+  refresh(): Promise<void>;
+}
+
+/** A lesson in progress: the plan it was built from and the run's `snapshot()`. */
+export interface LessonDraft { plan: SessionPlan; snapshot: unknown }
+
+/**
+ * One draft per player, kept in local storage (never in the save file). `questKey`: the card's `key`
+ * (`studyQuestKey(quest)`) for a quest, or `practice:<packId>` for extra practice. A draft for another
+ * key, another game day, or older than 3 days is dropped on load.
+ * Save after EVERY `run.answer()`, `run.next()` and `markTaught` (not only after `next()`), and
+ * restore with the player's learning state, so an item answered just before the app closed is never
+ * counted twice:
+ *   const d = app.drafts.loadDraft(pid, card.key);
+ *   const run = d && app.learning.restoreRun(d.plan, d.snapshot, Date.now(), { learning: profile.learning });   // null → start again
+ */
+export interface LessonDrafts {
+  /** Keep (replace) the player's draft. Quiet when storage is full (kept in memory only). */
+  saveDraft(profileId: ProfileId, questKey: string, draft: LessonDraft): void;
+  /** The player's draft for this key, or null (none, another key, another day, older than 3 days). */
+  loadDraft(profileId: ProfileId, questKey: string): LessonDraft | null;
+  /** Forget the player's draft (after `finishStudy`). With `questKey`, only when it is that lesson's. */
+  clearDraft(profileId: ProfileId, questKey?: string): void;
 }
 
 export const AppContext = createContext<App>(null as unknown as App);

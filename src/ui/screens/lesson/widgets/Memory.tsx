@@ -1,0 +1,74 @@
+/**
+ * Memory: face-down cards with a pretty back. Tap flips (two at a time); a pair stays open with a soft
+ * glow, a miss flips back after a moment. Answers by itself (`true`) once every pair is found.
+ */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { memoryMatch } from '../../../../core/learning';
+import { useApp } from '../../../app/context';
+import { Icon, cx } from '../../../kit';
+import { ChoiceView } from '../shared';
+import type { WidgetProps } from './types';
+
+const FLIP_BACK_MS = 1000;
+
+export function MemoryWidget({ p, big, locked, result, onSubmit, speakChoice }: WidgetProps<'memory'>) {
+  const app = useApp();
+  const [open, setOpen] = useState<number[]>([]);
+  const [found, setFound] = useState<number[]>([]);
+  const [miss, setMiss] = useState<number[]>([]);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const sent = useRef(false);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const pairs = p.cards.length / 2;
+  const all = !!result || locked && found.length === pairs;
+
+  const flip = (d: number): void => {
+    if (locked || sent.current) return;
+    if (open.includes(d) || found.includes(p.cards[d].pair) || open.length >= 2) return;
+    app.audio.sfx('cardFlip');
+    const c = p.cards[d].choice;
+    if (c.say) speakChoice(c);
+    const next = [...open, d];
+    setOpen(next);
+    if (next.length < 2) return;
+    if (memoryMatch(p, next[0], next[1])) {
+      const f = [...found, p.cards[d].pair];
+      timers.current.push(setTimeout(() => {
+        app.audio.sfx('matchPair');
+        setFound(f);
+        setOpen([]);
+        if (f.length === pairs && !sent.current) {
+          sent.current = true;
+          timers.current.push(setTimeout(() => onSubmit(true), 450));
+        }
+      }, 280));
+    } else {
+      timers.current.push(setTimeout(() => setMiss(next), 520));
+      timers.current.push(setTimeout(() => { setOpen([]); setMiss([]); }, FLIP_BACK_MS));
+    }
+  };
+
+  const n = p.cards.length;
+  const cols = n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  return (
+    <div class={cx('s-lmem', big && 's-lmem--big')} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} aria-label="Memoria">
+      {p.cards.map((card, d) => {
+        const isFound = found.includes(card.pair) || all;
+        const up = isFound || open.includes(d);
+        return (
+          <button key={d} type="button" class={cx('s-lmem__card', up && 'is-up', isFound && 'is-found', miss.includes(d) && 'is-miss')}
+            onClick={() => flip(d)} aria-label={up ? card.choice.text ?? 'Carta' : `Carta ${d + 1}, boca abajo`} aria-pressed={up}>
+            <span class="s-lmem__inner">
+              <span class="s-lmem__back" aria-hidden="true">
+                <Icon name="shell" size={big ? 40 : 34} />
+              </span>
+              <span class="s-lmem__front">
+                <ChoiceView c={card.choice} size="sm" />
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

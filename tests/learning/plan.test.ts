@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LearningState } from '../../src/core/types';
-import { createLearning } from '../../src/core/learning';
+import { createLearning, LEARNING_CONFIG } from '../../src/core/learning';
 import { createRng } from '../../src/core/util/rng';
-import { englishPack, makeProfile, testPack } from './fixtures';
+import { englishPack, makeProfile, mcq, testPack } from './fixtures';
 
 const DAY = '2027-01-10';
 const rng = (s: number | string = 1) => createRng(s);
@@ -121,6 +121,86 @@ describe('planStudyTargets', () => {
     expect(L.planStudyTargets(makeProfile({ packs: { tp: ['nope'] } }), DAY, rng(), 3)).toEqual([]);
     expect(L.planStudyTargets(makeProfile({ packs: { tp: 'all' } }), DAY, rng(), 0)).toEqual([]);
     expect(createLearning().planStudyTargets(makeProfile({ packs: { tp: 'all' } }), DAY, rng(), 3)).toEqual([]);
+  });
+
+  describe('a long skill does not hold the pack back (plan.openAfter)', () => {
+    // one long generator skill (the tables of 2-5 up to 10: 40 facts), then a small skill
+    const longPack = testPack({
+      id: 'lp', title: 'Pack largo',
+      units: [{
+        id: 'u1', title: 'Unidad 1',
+        skills: [
+          { id: 'big', title: 'Muchas tablas', teach: [{ text: 'Mira.' }], generators: [{ kind: 'times_table', id: 'tt', tables: [2, 3, 4, 5], max: 10 }] },
+          { id: 'small', title: 'Lo que sigue', items: [mcq('n1'), mcq('n2'), mcq('n3'), mcq('n4')] },
+        ],
+      }],
+    });
+    const LL = createLearning([longPack]);
+    const big = LL.lib.itemKeys('lp/u1/big');
+    const after = LEARNING_CONFIG.plan.openAfter;
+
+    it('the fixture is long enough', () => { expect(big.length).toBeGreaterThan(after * 2); });
+
+    it('below the threshold the long skill is still the only one offered', () => {
+      const p = makeProfile({ packs: { lp: 'all' } });
+      seeAll(p.learning, big.slice(0, after - 1), '2027-01-20');
+      const t = LL.planStudyTargets(p, DAY, rng(), 3);
+      expect(t.map(x => x.skills)).toEqual([['lp/u1/big']]);
+      expect(t[0].mode).toBe('review');
+    });
+
+    it('once enough of it was seen, the next skill opens while the long one still has new items', () => {
+      const p = makeProfile({ packs: { lp: 'all' } });
+      seeAll(p.learning, big.slice(0, after), '2027-01-20');
+      const t = LL.planStudyTargets(p, DAY, rng(), 3);
+      expect(t[0]).toMatchObject({ mode: 'learn', title: 'Aprende: Lo que sigue' });
+      expect(t[0].skills).toContain('lp/u1/small');
+      // the long skill rides along in the same unit, so its new facts keep arriving
+      expect(t[0].skills).toContain('lp/u1/big');
+    });
+
+    it('a skill shorter than the threshold opens the next one only when all of it was seen', () => {
+      const p = makeProfile({ packs: { tp: 'all' } });
+      seeAll(p.learning, s1Keys.slice(0, s1Keys.length - 1), '2027-01-20');
+      expect(L.planStudyTargets(p, DAY, rng(), 1)[0].skills).toEqual(['tp/u1/s1']);
+    });
+
+    it('played day after day, every fact of the long skill is reached and the small skill is not kept waiting', () => {
+      const p = makeProfile({ packs: { lp: 'all' } });
+      let smallDay = -1, allDay = -1;
+      for (let d = 0; d < 40 && allDay < 0; d++) {
+        const day = `2027-02-${String(d + 1).padStart(2, '0')}`.replace(/2027-02-(29|3\d|4\d)/, (_m, n) => `2027-03-${String(+n - 28).padStart(2, '0')}`);
+        for (const t of LL.planStudyTargets(p, day, rng(d), 1)) {
+          const plan = LL.buildSession(p, t, day, rng(100 + d));
+          for (const it of plan.items) LL.recordAnswer(p.learning, it.key, true, true, day, 1000 + d);
+        }
+        if (smallDay < 0 && LL.lib.itemKeys('lp/u1/small').every(k => p.learning.items[k])) smallDay = d;
+        if (big.every(k => p.learning.items[k])) allDay = d;
+      }
+      // 5 new facts a session: the small skill starts in the first week instead of after all 40 facts
+      expect(smallDay).toBeGreaterThanOrEqual(0);
+      expect(smallDay).toBeLessThanOrEqual(5);
+      expect(allDay).toBeGreaterThan(smallDay);
+      expect(allDay).toBeLessThan(40);
+    });
+  });
+
+  it("a 'grande' player meets more new items in one session than a 'peque' one", () => {
+    const longPack = testPack({
+      id: 'lp', title: 'Pack largo',
+      units: [{ id: 'u1', title: 'Unidad 1', skills: [{ id: 'big', title: 'Muchas tablas', generators: [{ kind: 'times_table', id: 'tt', tables: [2, 3, 4, 5], max: 10 }] }] }],
+    });
+    const LL = createLearning([longPack]);
+    const newIn = (stage: 'peque' | 'grande') => {
+      const p = makeProfile({ stage, packs: { lp: 'all' }, questions: 12 });
+      // some reviews are waiting, so the session is not "new items only because nothing else is left"
+      seeAll(p.learning, LL.lib.itemKeys('lp/u1/big').slice(0, 20), '2027-01-01');
+      const [t] = LL.planStudyTargets(p, DAY, rng(), 1);
+      return LL.buildSession(p, t, DAY, rng(3)).items.filter(i => !i.review).length;
+    };
+    expect(LEARNING_CONFIG.session.maxNewPerSessionGrande).toBeGreaterThan(LEARNING_CONFIG.session.maxNewPerSession);
+    expect(newIn('peque')).toBeLessThanOrEqual(LEARNING_CONFIG.session.maxNewPerSession);
+    expect(newIn('grande')).toBeLessThanOrEqual(LEARNING_CONFIG.session.maxNewPerSessionGrande);
   });
 
   it('a plan target builds a session of the planned size', () => {

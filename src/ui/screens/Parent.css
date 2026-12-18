@@ -1645,7 +1645,7 @@
 .s-parent__player-level {
   flex-basis: 100%;
 }
-.s-parent__player-style { grid-area: style; }
+.s-parent__player-style { grid-area: style; margin-top: var(--sp-2); }
 .s-parent__player-style .s-parent__choice { align-items: flex-start; justify-content: flex-start; text-align: left; flex-direction: row; padding: 10px 14px; }
 .s-parent__player-style .s-parent__choice > .k-icon { margin-top: 2px; }
 .s-parent__player-style .s-parent__choice-label { font-size: var(--fs-md); }

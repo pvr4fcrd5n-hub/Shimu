@@ -23,8 +23,8 @@ import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
 import type { Catalogs, TaskTemplate } from '../data/schema';
 import type {
   AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, FamilyOptions, GameEvent, IslandId, ItemId,
-  Letter, Ms, NpcId, OutfitSlot, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile, TaskDef,
-  TaskId, Vec2,
+  Letter, Ms, NpcId, OutfitSlot, PackId, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile,
+  SessionResult, TaskDef, TaskId, Vec2,
 } from './types';
 import type { LearningApi } from './learning/api';
 import { createNullLearning } from './learning';
@@ -156,6 +156,33 @@ export interface GameActions {
   removeOwnTask(taskId: TaskId): Result;
   /** Lumi's Regalo del día (once a day, 7-step cycle). */
   claimDailyGift(): Result<Reward>;
+
+  // ── Estudio (docs/LEARNING.md §12: the lesson screen's calls) ──
+  /**
+   * Offer the loaded default packs to every LOCAL player (never a copy; never re-adding a pack a parent
+   * turned off), then plan today's study quests for each of them whose quests of today hold no study
+   * quest at all (the content arrived after the day was built). Never touches a study quest that
+   * exists. Safe to call often (the content loader calls it after every load).
+   */
+  offerPacks(): Result<{ added: Record<ProfileId, PackId[]>; planned: ProfileId[] }>;
+  /** One answered item of a lesson (`AnswerOutcome.record`): spaced repetition for the active player. `not_allowed` for a copy. */
+  recordStudyAnswer(key: string, ok: boolean, firstTry: boolean): Result;
+  /** The active player passed the last teach card of a skill (`step.lastOfSkill && step.skill`). */
+  markTaught(skillRef: string): Result;
+  /**
+   * A lesson ended (`learning.summarize(...)`): stores the result and pays. `questId` = one of today's
+   * study quests (`already_done` the second time), or null for extra practice (pearls + XP for the
+   * first few per day, `extra: true`).
+   */
+  finishStudy(questId: QuestId | null, result: SessionResult): Result<{ reward: Reward; extra: boolean }>;
+  /**
+   * Parent: change a player's study plan. `packs` is merged per pack id ('all', unit ids, or [] = known
+   * but off); `sessionsPerDay` is clamped to 0..5 and `questionsPerSession` to 4..20 (CONFIG.study).
+   * Today's study quests follow: finished ones stay, open ones are replaced by a fresh plan so that
+   * finished + open = the sessions per day (capped by the family's `maxStudyQuestsPerDay`).
+   * For a player who lives on another device the change travels as a command.
+   */
+  setStudyPlan(profileId: ProfileId, patch: quests.StudyPlanPatch): Result;
 
   // ── island (from world events) ──
   /** Picked up a find at a spawn (pass the island's FindSpawn). Feeds collect Aventuras. */
@@ -505,7 +532,12 @@ export function createGame(opts: GameOptions): Game {
     }),
 
     // profiles
-    createProfile: input => act('createProfile', (s, ctx) => family.createProfile(s, ctx, input), true),
+    createProfile: input => act('createProfile', (s, ctx) => {
+      const r = family.createProfile(s, ctx, input);
+      // the packs known right now, so the first day already has its study quests
+      if (r.ok) quests.offerAndPlan(s, ctx, r.value);
+      return r;
+    }, true),
     selectProfile: pid => act('selectProfile', (s, ctx) => family.setActiveProfile(s, ctx, pid), true),
     renameProfile: (pid, name) => act('renameProfile', (s, ctx) => cloud.routeRenameProfile(s, ctx, pid, name), true),
     relookProfile: (pid, avatar) => act('relookProfile', (s, ctx) => cloud.routeRelookProfile(s, ctx, pid, avatar), true),
@@ -522,6 +554,42 @@ export function createGame(opts: GameOptions): Game {
     claimDailyGift: () => mine('claimDailyGift', (s, ctx, pid) => quests.claimDailyGift(s, ctx, pid), true),
     addOwnTask: input => mine('addOwnTask', (s, ctx, pid) => siblings.addOwnTask(s, ctx, pid, input), true),
     removeOwnTask: taskId => mine('removeOwnTask', (s, ctx, pid) => siblings.removeOwnTask(s, ctx, pid, taskId), true),
+
+    // Estudio
+    offerPacks: () => act('offerPacks', (s, ctx) => {
+      const added: Record<ProfileId, PackId[]> = {};
+      const planned: ProfileId[] = [];
+      for (const pid of s.order) {
+        if (!getProfile(s, pid) || !cloud.isLocal(s, pid)) continue;
+        const r = quests.offerAndPlan(s, ctx, pid);
+        if (!r.ok) continue;
+        if (r.value.added.length) added[pid] = r.value.added;
+        if (r.value.planned) planned.push(pid);
+      }
+      return ok({ added, planned });
+    }),
+    recordStudyAnswer: (key, right, firstTry) => mine('recordStudyAnswer', (s, ctx, pid) => {
+      if (cloud.isCopy(s, pid)) return fail('not_allowed');
+      if (typeof key !== 'string' || !key || key.length > CONFIG.study.keyMax) return fail('invalid');
+      ctx.learning.recordAnswer(s.profiles[pid].learning, key, right === true, firstTry === true, ctx.day, ctx.now);
+      return okVoid();
+    }),
+    markTaught: skillRef => mine('markTaught', (s, ctx, pid) => {
+      if (cloud.isCopy(s, pid)) return fail('not_allowed');
+      if (typeof skillRef !== 'string' || !skillRef || skillRef.length > CONFIG.study.keyMax) return fail('invalid');
+      ctx.learning.markTaught(s.profiles[pid].learning, skillRef);
+      return okVoid();
+    }),
+    finishStudy: (questId, result) => mine('finishStudy', (s, ctx, pid) => {
+      if (cloud.isCopy(s, pid)) return fail('not_allowed');
+      if (questId !== null && (typeof questId !== 'string' || !questId)) return fail('invalid');
+      if (!isSessionResult(result)) return fail('invalid');
+      return quests.finishStudy(s, ctx, pid, questId, result);
+    }, true),
+    setStudyPlan: (profileId, patch) => act('setStudyPlan', (s, ctx) => {
+      const r = cloud.routeSetStudyPlan(s, ctx, profileId, patch);
+      return r.ok ? okVoid() : r;
+    }, true),
 
     // island
     collectFind: spawn => mine('collectFind', (s, ctx, pid) => {
@@ -705,6 +773,16 @@ export function createGame(opts: GameOptions): Game {
       if (timer !== null && scheduler) { scheduler.clear(timer); timer = null; }
     },
   };
+}
+
+/** A lesson result as `learning.summarize` builds it (enough of it to store and pay safely). */
+function isSessionResult(v: unknown): v is SessionResult {
+  if (!v || typeof v !== 'object') return false;
+  const r = v as Partial<SessionResult>;
+  return typeof r.id === 'string' && !!r.id && typeof r.packId === 'string' && Array.isArray(r.skills) &&
+    (r.mode === 'learn' || r.mode === 'review' || r.mode === 'exam') && (r.stars === 1 || r.stars === 2 || r.stars === 3) &&
+    Number.isFinite(r.startedAt) && Number.isFinite(r.endedAt) && Number.isFinite(r.total) && Number.isFinite(r.firstTry) &&
+    Array.isArray(r.answers);
 }
 
 /** Error codes a UI can map to kid-friendly Spanish. Re-exported for convenience. */

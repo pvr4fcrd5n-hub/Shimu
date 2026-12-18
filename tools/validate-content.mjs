@@ -4,9 +4,10 @@
  *
  *   node tools/validate-content.mjs                    # the index and all its packs
  *   node tools/validate-content.mjs --pack <file>      # one pack file (e.g. a new one not listed yet)
- *   node tools/validate-content.mjs --quiet            # errors only, no warnings
+ *   node tools/validate-content.mjs --quiet            # errors and the summary only (no warnings, no ✓ lines)
  *
- * Exit code 1 when there is any error. Warnings are advice and never fail.
+ * Exit code 1 when there is any error, 2 for a usage problem or a Node that is too old.
+ * Warnings are advice and never fail.
  *
  * How it runs without installing anything: it imports the real validator,
  * src/core/learning/validate.ts, with Node's built-in TypeScript type stripping (Node >= 22.18,
@@ -48,8 +49,19 @@ module.registerHooks({
 const { validatePack, validateIndex } = await import(pathToFileURL(join(ROOT, 'src/core/learning/validate.ts')).href);
 
 const args = process.argv.slice(2);
+const KNOWN = new Set(['--quiet', '--pack']);
 const quiet = args.includes('--quiet');
 const packArg = args.indexOf('--pack');
+const usage = () => {
+  console.error('usage: node tools/validate-content.mjs [--quiet] [--pack <file>]');
+  process.exit(2);
+};
+for (const [i, a] of args.entries()) {
+  if (a.startsWith('--') && !KNOWN.has(a)) { console.error(`validate-content: unknown option ${a}`); usage(); }
+  if (!a.startsWith('--') && args[i - 1] !== '--pack') { console.error(`validate-content: unexpected argument ${a}`); usage(); }
+}
+/** A ✓ line (hidden by --quiet). */
+const ok = line => { if (!quiet) console.log(line); };
 
 let errors = 0;
 let warnings = 0;
@@ -95,11 +107,11 @@ function countPack(pack) {
 
 if (packArg >= 0) {
   const file = args[packArg + 1];
-  if (!file) { console.error('usage: node tools/validate-content.mjs --pack <file>'); process.exit(2); }
+  if (!file || file.startsWith('--')) usage();
   const path = resolve(process.cwd(), file);
   console.log(`Pack ${rel(path)}`);
   const pack = checkPackFile(path, rel(path));
-  if (pack) console.log(`  ✓ ${pack.id} v${pack.version}: ${countPack(pack)}`);
+  if (pack) ok(`  ✓ ${pack.id} v${pack.version}: ${countPack(pack)}`);
 } else {
   const indexFile = join(CONTENT, 'index.json');
   console.log(`Index ${rel(indexFile)}`);
@@ -125,7 +137,7 @@ if (packArg >= 0) {
       same('default', entry.default ?? false, pack.default ?? false);
       if (entry.grade !== undefined || pack.grade !== undefined) same('grade', entry.grade, pack.grade);
       report(label, mismatches, 'error');
-      if (!mismatches.length) console.log(`  ✓ ${pack.id} v${pack.version}: ${countPack(pack)}`);
+      if (!mismatches.length) ok(`  ✓ ${pack.id} v${pack.version}: ${countPack(pack)}`);
     }
   }
 }

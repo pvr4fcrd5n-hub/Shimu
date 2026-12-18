@@ -70,6 +70,8 @@ export const CONFIG = {
     /** At most this many pack keys per `setStudyPlan` call, and unit ids per pack. */
     planPacksMax: 40,
     planUnitsMax: 40,
+    /** Longest item key / skill ref the lesson actions accept. */
+    keyMax: 160,
   },
 
   // ── §10 Día completo ──
@@ -340,6 +342,8 @@ export const CONFIG = {
      * server's (a date set months ahead must not make them expire).
      */
     clockSkewMaxMs: 86_400_000,
+    /** Player ids a family document may name (order, task assignees, claims: twice the server's 8 rows); more is a broken text. */
+    docIdsMax: 16,
     /** Most quests in one approve message (approveAll on a busy day). */
     approveMax: 50,
     /** Client: sync rounds in a row at most (a round that changed nothing ends the chain). */

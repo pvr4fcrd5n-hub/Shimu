@@ -4,7 +4,7 @@
  */
 import { CONFIG } from '../config';
 import type { Ms, Profile, ProfileId, SaveFile } from '../types';
-import { parseCommandBody } from './commands';
+import { commandText, parseCommandBody } from './commands';
 import { familyDoc } from './merge';
 import { parseSnapshot } from './pull';
 import { getProfile } from '../common';
@@ -99,7 +99,7 @@ export function cloudOutbox(save: SaveFile): CloudOutgoing[] {
   const out: CloudOutgoing[] = [];
   for (const c of cloud.outbox) {
     if (c.sent || !parseCommandBody(c.body)) continue;
-    const body = JSON.stringify(c.body);
+    const body = commandText(c.body);
     if (utf8Bytes(body) > CONFIG.cloud.commandBodyMax) continue;
     out.push({ id: c.id, to: c.to, body });
   }

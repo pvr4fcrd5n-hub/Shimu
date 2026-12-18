@@ -3,7 +3,7 @@ import type { ContentPack, LearningState, SessionPlan } from '../../src/core/typ
 import { createLearning, examQuotas, isDue, LEARNING_CONFIG, masteryLevel, recordAnswer } from '../../src/core/learning';
 import { createRng } from '../../src/core/util/rng';
 import { addDays } from '../../src/core/util/time';
-import { makeProfile, mcq, testPack } from './fixtures';
+import { makeProfile, mcq, shippedPacks, testPack } from './fixtures';
 
 const empty = (): LearningState => ({ items: {}, taught: {}, sessions: [], bestGrade: {} });
 const NOW = 1_800_000_000_000;
@@ -86,9 +86,23 @@ describe('buildSession', () => {
     seenItem(p.learning, 'tp/a6', 2, '2027-01-02');
     seenItem(p.learning, 'tp/a7', 3, '2027-01-10');
     seenItem(p.learning, 'tp/a1', 2, '2027-01-12'); // not due
+    // the skill is still being opened (4 of 7 seen): one place of a tiny session stays for a new item,
+    // the other goes to the oldest due review
     const plan = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 2 }, DAY, createRng(1));
-    expect(keys(plan).sort()).toEqual(['tp/a5', 'tp/a6']);
-    expect(plan.items.every(i => i.review)).toBe(true);
+    expect(keys(plan).sort()).toEqual(['tp/a2', 'tp/a6']);
+    // with room for all three due reviews plus the kept share, the due ones are all there, oldest first
+    const four = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 4 }, DAY, createRng(1));
+    expect(keys(four).filter(k => ['tp/a5', 'tp/a6', 'tp/a7'].includes(k)).sort()).toEqual(['tp/a5', 'tp/a6', 'tp/a7']);
+    expect(four.items.filter(i => !i.review).map(i => i.key)).toEqual(['tp/a2']);
+    // a skill with nothing new left: reviews only, oldest due first when over capacity
+    const done = makeProfile();
+    for (const k of ['a1', 'a2', 'a3', 'a4']) seenItem(done.learning, `tp/${k}`, 2, '2027-01-12');
+    seenItem(done.learning, 'tp/a5', 1, '2027-01-09');
+    seenItem(done.learning, 'tp/a6', 2, '2027-01-02');
+    seenItem(done.learning, 'tp/a7', 3, '2027-01-10');
+    const old = L.buildSession(done, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 2 }, DAY, createRng(1));
+    expect(keys(old).sort()).toEqual(['tp/a5', 'tp/a6']);
+    expect(old.items.every(i => i.review)).toBe(true);
     const all = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 8 }, DAY, createRng(1));
     expect(keys(all).slice(0, 0)).toEqual([]);
     expect(new Set(keys(all))).toEqual(new Set(['tp/a1', 'tp/a2', 'tp/a3', 'tp/a4', 'tp/a5', 'tp/a6', 'tp/a7']));
@@ -108,7 +122,7 @@ describe('buildSession', () => {
     expect(fresh.items.every(i => !i.review)).toBe(true);
   });
 
-  it("'learn' keeps room for the new skill even when many reviews are due; 'review' fills with due first", () => {
+  it("'learn' keeps half the room for the new skill even when many reviews are due; 'review' keeps a quarter", () => {
     const L = engine();
     const p = makeProfile();
     for (const k of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']) seenItem(p.learning, `tp/${k}`, 1, '2027-01-02');
@@ -116,8 +130,13 @@ describe('buildSession', () => {
     const learn = L.buildSession(p, { ...target, mode: 'learn' }, DAY, createRng(4));
     expect(learn.items.length).toBe(6);
     expect(learn.items.filter(i => !i.review).length).toBe(Math.ceil(6 * LEARNING_CONFIG.session.learnNewShare));
+    // 'review': due first, but a share stays for the skill that is not opened yet (session.reviewNewShare)
     const review = L.buildSession(p, { ...target, mode: 'review' }, DAY, createRng(4));
-    expect(review.items.every(i => i.review)).toBe(true);
+    expect(review.items.length).toBe(6);
+    expect(review.items.filter(i => !i.review).length).toBe(Math.ceil(6 * LEARNING_CONFIG.session.reviewNewShare));
+    // only reviews when every skill of the target is opened
+    const only = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], questions: 6, mode: 'review' }, DAY, createRng(4));
+    expect(only.items.every(i => i.review)).toBe(true);
   });
 
   it('new items are taken in pack order', () => {
@@ -136,18 +155,46 @@ describe('buildSession', () => {
     }
   });
 
-  it('a passage group is never cut, unless it alone is larger than the session', () => {
-    const plan = engine().buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 2 }, DAY, createRng(1));
-    expect(keys(plan).sort()).toEqual(['tp/b1', 'tp/b2']);
-    const only = testPack();
-    only.units[0].skills[2].items = only.units[0].skills[2].items!.slice(0, 3);
-    only.units[0].skills[2].items!.push(mcq('z1'));
-    const p2 = createLearning([only]).buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 2 }, DAY, createRng(1));
-    // z1 fits; the group of 3 does not
-    expect(keys(p2)).toEqual(['tp/z1']);
-    only.units[0].skills[2].items!.pop();
-    const p3 = createLearning([only]).buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 2 }, DAY, createRng(1));
-    expect(keys(p3)).toEqual(['tp/r1', 'tp/r2']);
+  it('a passage group is never cut when it fits; a group larger than the session is cut and rotates', () => {
+    // n = 3: the 3-question passage group stays whole, with its passage attached
+    const p0 = engine().buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 3 }, DAY, createRng(1));
+    expect(keys(p0)).toEqual(['tp/r1', 'tp/r2', 'tp/r3']);
+    expect(p0.passages?.map(x => x.id)).toEqual(['story']);
+    // n = 4: the group (3) + one loose item, never 2 of the group + 2 loose
+    for (let seed = 0; seed < 10; seed++) {
+      const p = engine().buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 4 }, DAY, createRng(seed));
+      expect(keys(p).filter(k => /tp\/r\d/.test(k)).length).toBe(3);
+    }
+    // n = 2: the group alone is larger than the session, so it is cut (pack order, then rotation)
+    const profile = makeProfile();
+    const L2 = engine();
+    const day1 = L2.buildSession(profile, { packId: 'tp', skills: ['tp/u1/s3'], mode: 'learn', questions: 2 }, DAY, createRng(1));
+    expect(keys(day1)).toEqual(['tp/r1', 'tp/r2']);
+    for (const k of keys(day1)) recordAnswer(profile.learning, k, true, true, DAY, NOW);
+    // the next day the question left out comes first
+    const day2 = L2.buildSession(profile, { packId: 'tp', skills: ['tp/u1/s3'], mode: 'review', questions: 2 }, addDays(DAY, 1), createRng(2));
+    expect(keys(day2)).toContain('tp/r3');
+  });
+
+  it('a long passage with few questions per session: every question is reached and the pack moves on (lectura-grande, 4 per session)', () => {
+    const L4 = createLearning(shippedPacks());
+    const profile = makeProfile({ stage: 'grande', packs: { 'lectura-grande': 'all' }, questions: 4 });
+    const asked = new Set<string>();
+    let day = '2027-01-04';
+    for (let d = 0; d < 30; d++, day = addDays(day, 1)) {
+      const targets = L4.planStudyTargets(profile, day, createRng(d), 3);
+      for (const t of targets) {
+        const plan = L4.buildSession(profile, t, day, createRng(100 + d));
+        // a passage group is asked together, in pack order
+        for (const it of plan.items) {
+          asked.add(it.key);
+          L4.recordAnswer(profile.learning, it.key, true, true, day, NOW + d);
+        }
+        for (const ref of plan.skills) L4.markTaught(profile.learning, ref);
+      }
+    }
+    const all = L4.lib.skillRefs('lectura-grande').flatMap(r => L4.lib.itemKeys(r));
+    expect([...all].filter(k => !asked.has(k))).toEqual([]);
   });
 
   it('interleaves skills: no two items of the same skill in a row when two skills share the session', () => {
@@ -194,6 +241,51 @@ describe('buildSession', () => {
     const k = keys(withPassage);
     const i = k.indexOf('tp/r1');
     if (i >= 0) expect(k.slice(i, i + 3)).toEqual(['tp/r1', 'tp/r2', 'tp/r3']);
+  });
+
+  it('exam: a skill whose only material is a passage still gets its place next to a big skill', () => {
+    // reviewer scenario: skill A = 20 plain mcq, skill B = one 5-question passage
+    const pack = testPack({
+      passages: [{ id: 'p5', text: 'Un texto corto con cinco preguntas sobre la isla y sus amigos.' }],
+      units: [{
+        id: 'u', title: 'Unidad',
+        skills: [
+          { id: 'a', title: 'Muchas', items: Array.from({ length: 20 }, (_, i) => mcq(`m${i}`)) },
+          { id: 'b', title: 'Lectura', items: Array.from({ length: 5 }, (_, i) => ({ ...mcq(`p${i}`), passage: 'p5' })) },
+        ],
+      }],
+    });
+    const L = createLearning([pack]);
+    expect(L.lib.rejected()).toEqual([]);
+    for (const n of [4, 6, 8, 10, 12, 15, 20]) {
+      for (let seed = 0; seed < 40; seed++) {
+        const plan = L.buildSession(makeProfile(), { packId: 'tp', skills: ['tp/u/a', 'tp/u/b'], mode: 'exam', questions: n }, DAY, createRng(seed));
+        const b = plan.items.filter(it => it.skill === 'tp/u/b').map(it => it.key);
+        const a = plan.items.filter(it => it.skill === 'tp/u/a');
+        expect(b.length, `n=${n} seed=${seed}`).toBeGreaterThan(0);
+        expect(a.length, `n=${n} seed=${seed}`).toBeGreaterThan(0);
+        expect(plan.items.length).toBe(n);
+        // whole passage when it fits (n >= 6), cut only when it alone is larger than the session (n = 4)
+        expect(b.length).toBe(n >= 6 ? 5 : 3);
+        // the passage questions stay together and in pack order
+        const at = plan.items.findIndex(it => it.skill === 'tp/u/b');
+        expect(plan.items.slice(at, at + b.length).every(it => it.skill === 'tp/u/b')).toBe(true);
+        expect(b).toEqual([...b].sort());
+        expect(plan.passages?.map(p => p.id)).toEqual(['p5']);
+      }
+    }
+  });
+
+  it('exam on the shipped ingles-grande: the reading skill is in every exam that has room for its whole passage', () => {
+    const L = createLearning(shippedPacks());
+    const skills = ['ingles-grande/numbers/to-100', 'ingles-grande/routines/my-day', 'ingles-grande/routines/tomas-day'];
+    for (const n of [7, 8, 10, 12]) {
+      for (let seed = 0; seed < 50; seed++) {
+        const plan = L.buildSession(makeProfile({ stage: 'grande' }), { packId: 'ingles-grande', skills: skills.slice(1).concat(skills[0]), mode: 'exam', questions: n }, DAY, createRng(seed));
+        const per = skills.map(ref => plan.items.filter(it => it.skill === ref).length);
+        expect(per.every(c => c > 0), `n=${n} seed=${seed} ${per}`).toBe(true);
+      }
+    }
   });
 
   it('exam quotas (largest remainder, one per skill)', () => {

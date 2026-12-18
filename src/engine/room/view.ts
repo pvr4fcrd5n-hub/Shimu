@@ -27,7 +27,8 @@ export const ROOM_YAW = Math.PI / 4;
 type Emit = <K extends keyof WorldEvents>(ev: K, payload: WorldEvents[K]) => void;
 type Burst = (kind: 'hearts' | 'sparkle', x: number, y: number, z: number, floor: number) => void;
 
-export interface RoomCam { tx: number; ty: number; tz: number; dist: number; pitch: number; yaw: number; range: number }
+/** `halfW`/`halfH`: half the room's size as seen, in world units on the plane the camera looks at. */
+export interface RoomCam { tx: number; ty: number; tz: number; dist: number; pitch: number; yaw: number; range: number; halfW: number; halfH: number }
 
 const BEDS = new Set(['fu_bed', 'fu_bed_cloud', 'fu_bed_canopy', 'fu_bed_shell', 'fu_hammock']);
 /** Seat height of each sittable shape (world units); others: half their height, at most 0.42. */
@@ -68,6 +69,8 @@ interface Drag {
   moved: boolean;
   /** Finger-to-piece offset on the grab plane (floor kinds) or along the wall. */
   ox: number; oz: number; ou: number; gy: number;
+  /** What was selected before this finger landed (a cancelled touch that never moved gives it back). */
+  before: string | null;
 }
 
 const _ray = new THREE.Ray(), _inv = new THREE.Matrix4(), _hit = new THREE.Vector3(), _box = new THREE.Box3(), _v = new THREE.Vector3();
@@ -105,7 +108,7 @@ export class RoomView {
   private camera: THREE.PerspectiveCamera | null = null;
   private view = { w: 1, h: 1, ins: { top: 0, right: 0, bottom: 0, left: 0 } as ViewInsets };
   private camKey = '';
-  private cam: RoomCam = { tx: 0, ty: 0, tz: 0, dist: 10, pitch: 0.6, yaw: ROOM_YAW, range: 6 };
+  private cam: RoomCam = { tx: 0, ty: 0, tz: 0, dist: 10, pitch: 0.6, yaw: ROOM_YAW, range: 6, halfW: 3, halfH: 3 };
   private raycaster = new THREE.Raycaster();
   private look = new THREE.Vector3();
   private time = 0;
@@ -528,18 +531,19 @@ export class RoomView {
     return r;
   }
 
-  pointerDown(world: THREE.Ray, px: number, py: number): void {
+  /** A finger lands. Says what it got: a critter, a piece it now drags (edit mode), a piece to tap, or nothing. */
+  pointerDown(world: THREE.Ray, px: number, py: number): 'critter' | 'drag' | 'piece' | 'none' {
     const scene = this.scene;
-    if (!scene) return;
+    if (!scene) return 'none';
     const ray = this.localRay(world);
     const hit = this.pick(ray);
-    if (hit?.who) { this.down = { kind: 'critter', who: hit.who, x0: px, y0: py, moved: false }; return; }
+    if (hit?.who) { this.down = { kind: 'critter', who: hit.who, x0: px, y0: py, moved: false }; return 'critter'; }
     if (hit?.piece && scene.edit && hit.piece !== this.pending?.piece) {
       const p = hit.piece;
-      const already = this.selected === p.uid;
+      const before = this.selected, already = before === p.uid;
       this.setSelected(p.uid);
       if (already) p.wiggle = 0.6;
-      const d: Drag = { uid: p.uid, piece: p, home: { ...p.place }, cand: { ...p.place }, ok: true, x0: px, y0: py, moved: false, ox: 0, oz: 0, ou: 0, gy: p.pose.y };
+      const d: Drag = { uid: p.uid, piece: p, home: { ...p.place }, cand: { ...p.place }, ok: true, x0: px, y0: py, moved: false, ox: 0, oz: 0, ou: 0, gy: p.pose.y, before };
       if (p.wall) {
         const u = this.wallHit(ray);
         if (u) d.ou = (p.place.wall === 1 ? p.pose.z : p.pose.x) - u.u;
@@ -549,9 +553,10 @@ export class RoomView {
       }
       this.drag = d;
       this.down = { kind: 'piece', x0: px, y0: py, moved: false };
-      return;
+      return 'drag';
     }
     this.down = { kind: hit?.piece ? 'piece' : 'none', piece: hit?.piece, x0: px, y0: py, moved: false };
+    return hit?.piece ? 'piece' : 'none';
   }
 
   pointerMove(world: THREE.Ray, px: number, py: number): void {
@@ -575,6 +580,8 @@ export class RoomView {
     const dn = this.down, d = this.drag, scene = this.scene;
     this.down = null; this.drag = null;
     if (!dn || !scene) return;
+    // a finger that only landed on its way to a two-finger zoom: nothing was chosen
+    if (cancelled && d && !d.moved && d.before !== d.uid) { this.setSelected(d.before && this.pieces.has(d.before) ? d.before : null); return; }
     if (d && d.moved) {
       d.piece.liftT = 0;
       if (!cancelled && d.ok && !samePlace(d.cand, d.home)) {
@@ -671,7 +678,12 @@ export class RoomView {
       ox += ((xl + xh) / 2) * dist; oy += ((yl + yh) / 2) * dist;
     }
     const tgt = C.clone().addScaledVector(r, ox).addScaledVector(u, oy).add(ROOM_ORIGIN);
-    this.cam = { tx: tgt.x, ty: tgt.y, tz: tgt.z, dist, pitch, yaw, range: S * 0.85 + 1.6 };
+    let halfW = 0, halfH = 0;
+    for (const [x, y, z] of rel) {
+      const k = dist / (dist - z);
+      halfW = Math.max(halfW, Math.abs(x - ox) * k); halfH = Math.max(halfH, Math.abs(y - oy) * k);
+    }
+    this.cam = { tx: tgt.x, ty: tgt.y, tz: tgt.z, dist, pitch, yaw, range: S * 0.85 + 1.6, halfW, halfH };
     return this.cam;
   }
 

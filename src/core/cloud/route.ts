@@ -10,7 +10,7 @@ import { CONFIG } from '../config';
 import { ok, type Ctx, type Result } from '../ctx';
 import type { AvatarSpec, Letter, ProfileId, ProfileStage, QuestId, QuestStatus, SaveFile } from '../types';
 import { getProfile } from '../common';
-import { approveQuest } from '../quests';
+import { approveQuest, setStudyPlan, type StudyPlanPatch } from '../quests';
 import { deliverCoupon } from '../shop';
 import {
   grantBonusStars, pendingApprovals, relookProfile, renameProfile, sendParentLetter, setProfileStage,
@@ -91,4 +91,11 @@ export function routeSendCarinito(save: SaveFile, ctx: Ctx, fromId: ProfileId, t
 export function routeVisitSibling(save: SaveFile, ctx: Ctx, visitorId: ProfileId, ownerId: ProfileId): Result<{ first: boolean }> {
   const r = visitSibling(save, ctx, visitorId, ownerId, note => { queueCommand(save, ctx, ownerId, { t: 'letter', letter: note }); });
   return r.ok ? ok(r.value) : r;
+}
+
+/** Parent: a player's study plan (a copy's changes travel as a 'study' command with the cleaned patch). */
+export function routeSetStudyPlan(save: SaveFile, ctx: Ctx, pid: ProfileId, patch: StudyPlanPatch): Result<StudyPlanPatch> {
+  const r = setStudyPlan(save, ctxFor(save, ctx, pid), pid, patch);
+  if (r.ok) queueCommand(save, ctx, pid, { t: 'study', ...r.value });
+  return r;
 }

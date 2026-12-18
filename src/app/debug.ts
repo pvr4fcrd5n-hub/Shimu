@@ -1,11 +1,12 @@
 /** `window.__shimu`: the debug API used by automated playtests and by hand in the console. */
 import * as selectors from '../core/selectors';
 import type { ManualClock } from '../core/game';
-import type { AvatarSpec, IslandId, ItemDef, ProfileStage, Reward } from '../core/types';
+import type { AvatarSpec, IslandId, ItemDef, PackId, ProfileStage, Reward, StudyMode } from '../core/types';
+import type { LearningEngine } from '../core/learning';
 import { CONFIG } from '../core/config';
 import type { CloudClientStatus, CloudJoinResult, CloudResult, CloudSyncReport } from '../core/cloud';
 import type { CloudClientImpl } from './cloud';
-import type { App } from '../ui/app/context';
+import type { App, ContentStatus } from '../ui/app/context';
 import type { MomentEvent, ScreenId, ScreenProps, UiState } from '../ui/app/uiState';
 
 const LOOKS: AvatarSpec[] = [
@@ -23,6 +24,10 @@ export interface DebugApi {
   selectors: typeof selectors;
   store: App['game']['store'];
   world: App['world'];
+  /** The learning engine (`app.learning`). */
+  learning: LearningEngine;
+  /** Study content: status and a refresh (resolves when the packs are loaded and offered). */
+  content: { status(): ContentStatus; get(): ContentStatus; refresh(): Promise<void> };
   ui: {
     open(panel: string, props?: unknown): void; close(): void; home(): void;
     /** The UI state (`state` and `get` are the same). */
@@ -36,7 +41,17 @@ export interface DebugApi {
      * Erase everything and create `profiles` players (default 1, or `stages.length`), past the intro.
      * `stages` = each player's play style, e.g. ['peque', 'peque', 'grande'].
      */
-    newGame(opts?: { profiles?: number; names?: string[]; stages?: ProfileStage[] }): void;
+    newGame(opts?: { profiles?: number; names?: string[]; stages?: ProfileStage[] }): Promise<void>;
+    /**
+     * Open the lesson screen: for the active player's first open study quest of today, or, with
+     * `packId`, extra practice of that pack (default: every skill, 'review', the player's questions per
+     * session). Returns false when there is nothing to open (no player, no open quest, unknown pack).
+     */
+    lesson(opts?: { packId?: PackId; skills?: string[]; mode?: StudyMode; questions?: number }): boolean;
+    study: {
+      /** Today's study quests of the active player (the card data of `selectors.studyToday`, without the quest objects). */
+      plan(): { id: string; key: string; title: string; subject: string; packId: string; skills: string[]; mode: StudyMode; questions: number; status: string; npc: string; npcName: string; stars: number | null }[];
+    };
     /**
      * Fill the active player's casita to look at it: gives `n` different furniture pieces (default 30,
      * mixed kinds and rarities), places every one that fits (nearest free spot), and puts on a
@@ -74,6 +89,8 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
   const api: DebugApi = {
     ready: false,
     app, actions, selectors, store: game.store, world,
+    learning: app.learning,
+    content: { status: () => app.content.get(), get: () => app.content.get(), refresh: () => app.content.refresh() },
     ui: {
       open: (panel, props) => ui.open(panel as ScreenId, (props ?? {}) as ScreenProps[ScreenId]),
       close: () => ui.close(),
@@ -85,7 +102,7 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
       nextMoment: () => ui.nextMoment(),
     },
     dev: {
-      newGame(opts = {}) {
+      async newGame(opts = {}) {
         actions.resetGame();
         const n = opts.profiles ?? opts.stages?.length ?? 1;
         const names = opts.names ?? ['Luna', 'Sol', 'Mar', 'Brisa'];
@@ -97,6 +114,36 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
         actions.completeSetup();
         if (ids[0]) { actions.selectProfile(ids[0]); actions.setBeat('intro'); }
         ui.home();
+        // packs offered and today's study quests planned (waits for the first content load if needed)
+        if (!app.learning.lib.packs().length) await app.content.refresh();
+        actions.offerPacks();
+      },
+      lesson(opts = {}) {
+        const save = game.store.get();
+        const pid = save.activeProfile;
+        const p = pid ? save.profiles[pid] : undefined;
+        if (!pid || !p) return false;
+        if (opts.packId) {
+          const skills = opts.skills?.length ? opts.skills : app.learning.lib.skillRefs(opts.packId);
+          if (!app.learning.lib.pack(opts.packId) || !skills.length) return false;
+          ui.open('lesson', { practice: { packId: opts.packId, skills, mode: opts.mode ?? 'review', questions: opts.questions ?? p.study.questionsPerSession } });
+          return true;
+        }
+        const card = selectors.studyToday(save, game.env(), pid)?.cards.find(c => c.status === 'open');
+        if (!card) return false;
+        ui.open('lesson', { quest: card.id });
+        return true;
+      },
+      study: {
+        plan() {
+          const save = game.store.get();
+          const pid = save.activeProfile;
+          const info = pid ? selectors.studyToday(save, game.env(), pid) : null;
+          return (info?.cards ?? []).map(c => ({
+            id: c.id, key: c.key, title: c.title, subject: c.subject, packId: c.packId, skills: c.skills, mode: c.mode,
+            questions: c.questions, status: c.status, npc: c.npc, npcName: c.npcName, stars: c.stars,
+          }));
+        },
       },
       give(reward) { actions.devGrant(reward); },
       furnish(n = 30, opts = {}) {

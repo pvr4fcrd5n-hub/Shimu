@@ -11,6 +11,7 @@ import type {
   TaskId, TeamState,
 } from '../types';
 import { SAVE_VERSION } from '../types';
+import { CONFIG } from '../config';
 import { migrate } from '../save/migrations';
 import { isObj } from '../save/validate';
 import { packText, unpackText } from '../util/codec';
@@ -91,7 +92,7 @@ export function unpackDoc(text: unknown): TextResult<FamilyDoc | null> {
   if (!r.ok) return r;
   const raw = r.value;
   // player ids are cloud ids (never `constructor`, `toString`… that every object answers to)
-  const order = Array.isArray(raw.order) ? raw.order.filter(isCloudId) : [];
+  const order = Array.isArray(raw.order) ? [...new Set(raw.order.filter(isCloudId))].slice(0, CONFIG.cloud.docIdsMax) : [];
   // stand-in players for every id the document names, so validation keeps their tasks and claims
   const ids = new Set<string>(order);
   if (isObj(raw.tasks)) {
@@ -100,12 +101,27 @@ export function unpackDoc(text: unknown): TextResult<FamilyDoc | null> {
     }
   }
   if (isObj(raw.team) && isObj(raw.team.claimed)) for (const k of Object.keys(raw.team.claimed)) ids.add(k);
+  // (a real family names a handful; a broken or hostile text naming thousands would freeze the game)
   const profiles: Record<string, unknown> = {};
-  for (const id of ids) if (isCloudId(id)) profiles[id] = {};
+  for (const id of ids) {
+    if (Object.keys(profiles).length >= CONFIG.cloud.docIdsMax) break;
+    if (isCloudId(id)) profiles[id] = {};
+  }
+  // tasks name only those players (validation of thousands of names would freeze the game)
+  let tasks: unknown = raw.tasks;
+  if (isObj(raw.tasks)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, t] of Object.entries(raw.tasks)) {
+      out[k] = isObj(t) && Array.isArray(t.assignees) && t.assignees.length > CONFIG.cloud.docIdsMax
+        ? { ...t, assignees: t.assignees.filter(a => typeof a === 'string' && Object.prototype.hasOwnProperty.call(profiles, a)) }
+        : t;
+    }
+    tasks = out;
+  }
   const save = migrate({
     v: raw.v,
     family: {
-      pin: raw.pin, setupDone: raw.setupDone, options: raw.options, tasks: raw.tasks, coupons: raw.coupons, team: raw.team,
+      pin: raw.pin, setupDone: raw.setupDone, options: raw.options, tasks, coupons: raw.coupons, team: raw.team,
       remote: { applied: raw.feed, lastFetchAt: null },
     },
     profiles,

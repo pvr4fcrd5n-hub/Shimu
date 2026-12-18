@@ -23,6 +23,13 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   await tap('¡Listo!');
   await wait(2500);
 
+  // Lumi's welcome (once per player): a look at it, then "Saltar"
+  if (await page.getByRole('button', { name: 'Saltar' }).count()) {
+    await shot('lumi-welcome');
+    await tap('Saltar');
+    await wait(600);
+  } else log('no welcome from Lumi');
+
   // the daily gift
   await tap('Abrir', { exact: true });
   await wait(700);

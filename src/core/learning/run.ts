@@ -11,7 +11,7 @@
  * produces the AnswerRecord list for summarize. It can be saved (`snapshot()`) and restored
  * (`restoreSessionRun`) with the same continuation. Time comes from the caller (`now`).
  */
-import type { AnswerRecord, Ms, Passage, SessionItem, SessionPlan, TeachCard } from '../types';
+import type { AnswerRecord, LearningState, Ms, Passage, SessionItem, SessionPlan, TeachCard } from '../types';
 import type { SkillRef } from './api';
 import { checkAnswer } from './check';
 import { LEARNING_CONFIG } from './config';
@@ -93,6 +93,8 @@ export interface MissedItem {
 
 interface ItemState {
   presentations: number;
+  /** The item's first presentation was already reported (`AnswerOutcome.record`): never report it twice. */
+  recorded: boolean;
   ms: number;
   hint: boolean;
   ok: boolean;
@@ -178,11 +180,23 @@ function freshState(plan: SessionPlan, opts: RunOptions): RunSnapshot {
     hintUsed: false,
     answered: null,
     pendingComeback: false,
-    items: plan.items.map(() => ({ presentations: 0, ms: 0, hint: false, ok: false, final: false, comebacks: 0, given: null, correct: null })),
+    items: plan.items.map(() => ({
+      presentations: 0, recorded: false, ms: 0, hint: false, ok: false, final: false, comebacks: 0, given: null, correct: null,
+    })),
   };
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v ?? null)) as T;
+
+/** A JSON copy of whatever the screen passed as an answer; null when it cannot be copied (function, BigInt, cycle…). */
+function safeCopy(v: unknown): unknown {
+  try {
+    const text = JSON.stringify(v);
+    return text === undefined ? null : JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
 
 function makeRun(plan: SessionPlan, s: RunSnapshot): SessionRun {
   const exam = plan.mode === 'exam';
@@ -256,13 +270,17 @@ function makeRun(plan: SessionPlan, s: RunSnapshot): SessionRun {
       const idx = s.queue[0];
       const item = plan.items[idx];
       const st = s.items[idx];
+      // everything that can fail happens before the state changes (checkAnswer never throws)
+      const given = safeCopy(answer);
       const res = checkAnswer(item.question, answer);
+      const t = typeof now === 'number' && Number.isFinite(now) ? now : s.stepStart;
       st.presentations += 1;
-      st.ms += Math.max(0, now - s.stepStart);
-      st.given = clone(answer);
+      st.ms += Math.max(0, t - s.stepStart);
+      st.given = given;
       st.correct = res.correct;
-      const first = st.presentations === 1;
-      const record = first ? { key: item.key, ok: res.ok, firstTry: res.ok && !s.hintUsed } : null;
+      // only the first presentation moves the Leitner box, and only once even across a restore
+      const record = st.recorded ? null : { key: item.key, ok: res.ok, firstTry: res.ok && !s.hintUsed && st.presentations === 1 };
+      st.recorded = true;
       let out: AnswerOutcome;
       if (exam) {
         st.ok = res.ok;
@@ -344,19 +362,85 @@ export function createSessionRun(plan: SessionPlan, opts: RunOptions): SessionRu
   return makeRun(plan, freshState(plan, opts));
 }
 
+export interface RestoreOptions {
+  /**
+   * The profile's learning state. Items whose mastery was updated after the run started
+   * (`ItemMastery.last >= snapshot.startedAt`) were already reported to recordAnswer, even if
+   * the snapshot was saved before that answer: their next presentation reports `record: null`.
+   */
+  learning?: LearningState;
+}
+
+const isObjLike = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** One saved ItemState, repaired to a safe shape; null when it is unusable. */
+function readItemState(v: unknown): ItemState | null {
+  if (!isObjLike(v)) return null;
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
+  const presentations = num(v.presentations), ms = num(v.ms), comebacks = num(v.comebacks);
+  if (presentations === null || ms === null || comebacks === null) return null;
+  return {
+    presentations: Math.floor(presentations),
+    // older snapshots (no flag): an item shown before was reported at its first presentation
+    recorded: typeof v.recorded === 'boolean' ? v.recorded : presentations > 0,
+    ms,
+    hint: v.hint === true,
+    ok: v.ok === true,
+    final: v.final === true,
+    comebacks: Math.floor(comebacks),
+    given: v.given ?? null,
+    correct: v.correct ?? null,
+  };
+}
+
 /**
  * Resume a run saved with `snapshot()`. Returns null when the snapshot does not belong to this
- * plan (then start again with createSessionRun). With `now`, the time the app was closed is not
- * counted in the current question's `ms`.
+ * plan or is damaged (then start again with createSessionRun). With `now`, the time the app was
+ * closed is not counted in the current question's `ms`. Pass `{ learning: profile.learning }` so
+ * an item already reported to recordAnswer is never reported twice (see RestoreOptions).
+ *
+ * A restored answered question (`current().answered`) has `record: null`: its record was handed
+ * out by `answer()` before the snapshot was saved and must not be applied again.
  */
-export function restoreSessionRun(plan: SessionPlan, snapshot: unknown, now?: Ms): SessionRun | null {
+export function restoreSessionRun(plan: SessionPlan, snapshot: unknown, now?: Ms, opts: RestoreOptions = {}): SessionRun | null {
+  try {
+    return restore(plan, snapshot, now, opts);
+  } catch {
+    return null;
+  }
+}
+
+function restore(plan: SessionPlan, snapshot: unknown, now: Ms | undefined, opts: RestoreOptions): SessionRun | null {
   const s = snapshot as RunSnapshot;
-  if (!s || typeof s !== 'object' || s.v !== 1 || s.planId !== plan.id) return null;
+  if (!plan || !Array.isArray(plan.items) || !Array.isArray(plan.teach)) return null;
+  if (!isObjLike(s) || s.v !== 1 || s.planId !== plan.id) return null;
   if (!Array.isArray(s.items) || s.items.length !== plan.items.length) return null;
   if (!Array.isArray(s.queue) || s.queue.some(i => !Number.isInteger(i) || i < 0 || i >= plan.items.length)) return null;
   if (!Number.isInteger(s.teachIndex) || s.teachIndex < 0 || s.teachIndex > plan.teach.length) return null;
+  if (typeof s.startedAt !== 'number' || typeof s.stepStart !== 'number' || typeof s.seed !== 'string') return null;
+  const items: ItemState[] = [];
+  for (const raw of s.items) {
+    const st = readItemState(raw);
+    if (!st) return null;
+    items.push(st);
+  }
   const copy = clone(s);
+  copy.items = items;
+  copy.counter = Number.isInteger(copy.counter) && copy.counter >= 0 ? copy.counter : 0;
+  copy.typing = copy.typing === true;
+  copy.hintUsed = copy.hintUsed === true;
+  copy.pendingComeback = copy.pendingComeback === true;
+  if (!isObjLike(copy.presentation) || typeof copy.presentation.type !== 'string') copy.presentation = null;
+  if (copy.presentation && s.queue.length && copy.presentation.type !== plan.items[s.queue[0]].question.type) copy.presentation = null;
+  copy.answered = isObjLike(copy.answered) ? { ...copy.answered, record: null } : null;
   if (!Array.isArray(copy.teachOwners) || copy.teachOwners.length !== plan.teach.length) copy.teachOwners = plan.teach.map(() => null);
-  if (now !== undefined) copy.stepStart = now;
+  const mastery = opts.learning?.items;
+  if (mastery && typeof mastery === 'object') {
+    copy.items.forEach((st, i) => {
+      const m = mastery[plan.items[i].key];
+      if (!st.recorded && m && typeof m.last === 'number' && m.last >= copy.startedAt) st.recorded = true;
+    });
+  }
+  if (now !== undefined && Number.isFinite(now)) copy.stepStart = now;
   return makeRun(plan, copy);
 }

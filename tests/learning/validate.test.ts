@@ -297,7 +297,11 @@ describe('validateIndex', () => {
       [i => { i.packs[0].version = 0; }, 'version must be'],
       [i => { i.packs[0].subject = 'art'; }, 'subject must be'],
       [i => { i.packs[0].audience = 'kids'; }, 'audience must be'],
-      [i => { i.updated = 'yesterday'; }, 'updated must be a date'],
+      [i => { i.updated = 'yesterday'; }, 'updated must be a real date'],
+      [i => { i.updated = '2026-13-45'; }, 'updated must be a real date'],
+      [i => { i.updated = '2026-01-01garbage'; }, 'updated must be a real date'],
+      [i => { i.packs[0].file = 'packs//a.json'; }, 'file must be a relative path'],
+      [i => { i.packs[0].file = 'packs/.hidden.json'; }, 'file must be a relative path'],
       [i => { i.packs = 'none'; }, 'packs must be a list'],
     ];
     for (const [mut, msg] of cases) {

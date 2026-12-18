@@ -17,11 +17,11 @@ export const ROUTINES: Routine[] = [
     desc: 'Un día tranquilo de vacaciones: cama, dientes, lectura y ayudar en casa.',
     tasks: [
       { title: 'Tender la cama', icon: 'bed', category: 'hogar', effort: 1, timeOfDay: 'manana', schedule: daily },
-      { title: 'Lavarme los dientes', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'manana', schedule: daily },
+      { title: 'Lavarme los dientes en la mañana', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'manana', schedule: daily },
       { title: 'Leer 20 minutos', icon: 'book', category: 'lectura', effort: 2, timeOfDay: 'tarde', schedule: daily },
       { title: 'Recoger mi cuarto', icon: 'broom', category: 'hogar', effort: 2, timeOfDay: 'tarde', schedule: daily },
       { title: 'Ayudar a poner la mesa', icon: 'plate', category: 'familia', effort: 1, timeOfDay: 'tarde', schedule: daily },
-      { title: 'Lavarme los dientes', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'noche', schedule: daily },
+      { title: 'Lavarme los dientes en la noche', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'noche', schedule: daily },
     ],
   },
   {
@@ -30,10 +30,10 @@ export const ROUTINES: Routine[] = [
     desc: 'De lunes a viernes: mañana sin prisas, tarea y mochila lista.',
     tasks: [
       { title: 'Vestirme sin ayuda', icon: 'clothes', category: 'habito', effort: 1, timeOfDay: 'manana', schedule: SCHOOL_DAYS },
-      { title: 'Lavarme los dientes', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'manana', schedule: SCHOOL_DAYS },
+      { title: 'Lavarme los dientes en la mañana', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'manana', schedule: SCHOOL_DAYS },
       { title: 'Hacer la tarea', icon: 'pencil', category: 'estudio', effort: 3, timeOfDay: 'tarde', schedule: SCHOOL_DAYS },
       { title: 'Preparar mi mochila', icon: 'backpack', category: 'habito', effort: 1, timeOfDay: 'noche', schedule: SCHOOL_DAYS },
-      { title: 'Lavarme los dientes', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'noche', schedule: SCHOOL_DAYS },
+      { title: 'Lavarme los dientes en la noche', icon: 'tooth', category: 'cuerpo', effort: 1, timeOfDay: 'noche', schedule: SCHOOL_DAYS },
     ],
   },
   {

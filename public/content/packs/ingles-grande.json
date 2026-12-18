@@ -1,7 +1,7 @@
 {
   "id": "ingles-grande",
   "version": 1,
-  "title": "English for big kids",
+  "title": "Inglés para grandes",
   "subject": "ingles",
   "promptLang": "es",
   "targetLang": "en",
@@ -15,7 +15,7 @@
     {
       "id": "tomas",
       "title": "Tomás's day",
-      "text": "Tomás lives on a small island. He wakes up at half past six every day. First, he takes a shower and gets dressed. Then he has breakfast with his family: fruit, bread and a glass of milk. At a quarter past seven, he walks to school with his friend Ana. School starts at eight o'clock and finishes at one.\n\nIn the afternoon, Tomás does his homework at the kitchen table. After that, he plays football on the beach or helps his dad at the fish market. On Saturdays, he goes swimming.\n\nThe family has dinner at half past seven. Tomás always brushes his teeth before bed. He reads a comic for twenty minutes and goes to sleep at nine o'clock. He says it is a busy day, but a happy one.",
+      "text": "Tomás lives on a small island. He wakes up at half past six every day. First, he takes a shower and gets dressed. Then he has breakfast with his family: fruit, bread and a glass of milk. At a quarter past seven, he walks to school with his friend Ana. School starts at eight o'clock and finishes at one.\n\nIn the afternoon, Tomás does his homework at the kitchen table. After that, he plays soccer on the beach or helps his dad at the fish market. On Saturdays, he goes swimming.\n\nThe family has dinner at half past seven. Tomás always brushes his teeth before bed. He reads a comic book for twenty minutes and goes to sleep at nine o'clock. He says it is a busy day, but a happy one.",
       "lang": "en",
       "visual": {
         "kind": "emoji",
@@ -26,16 +26,16 @@
   "units": [
     {
       "id": "the-time",
-      "title": "The time",
+      "title": "La hora en inglés",
       "skills": [
         {
           "id": "past-and-to",
-          "title": "Quarter past, half past, quarter to",
+          "title": "Los cuartos de hora en inglés",
           "goal": "Decir la hora en inglés en cuartos de hora.",
           "teach": [
             {
               "title": "Past y to",
-              "text": "Del minuto 1 al 30 decimos los minutos «past» la hora. Del 31 al 59 decimos los minutos que faltan, «to» la hora siguiente.",
+              "text": "Del minuto 1 al 30 decimos cuántos minutos pasaron, «past» y la hora. Del 31 al 59 decimos cuántos minutos faltan, «to» y la hora que sigue.",
               "visual": {
                 "kind": "clock",
                 "h": 3,
@@ -49,7 +49,7 @@
             },
             {
               "title": "Quarter y half",
-              "text": "15 minutos es «a quarter» y 30 minutos es «half».",
+              "text": "15 minutos es «quarter» (o «a quarter»): las dos formas están bien. 30 minutos es «half».",
               "visual": {
                 "kind": "clock",
                 "h": 3,
@@ -161,12 +161,12 @@
         },
         {
           "id": "five-minutes",
-          "title": "De cinco en cinco minutos",
+          "title": "La hora de cinco en cinco minutos",
           "goal": "Decir cualquier hora en inglés de 5 en 5 minutos.",
           "teach": [
             {
               "title": "De cinco en cinco",
-              "text": "Cada número del reloj son 5 minutos. Cuenta de 5 en 5 desde el 12.",
+              "text": "Para la manecilla larga, cada número del reloj vale 5 minutos. Cuenta de 5 en 5 desde el 12.",
               "visual": {
                 "kind": "clock",
                 "h": 10,
@@ -206,11 +206,11 @@
     },
     {
       "id": "numbers",
-      "title": "Numbers to 100",
+      "title": "Los números hasta el 100",
       "skills": [
         {
           "id": "teen-or-ty",
-          "title": "-teen o -ty",
+          "title": "Números con -teen y con -ty",
           "goal": "Distinguir al oído 14 y 40, 16 y 60…",
           "teach": [
             {
@@ -287,7 +287,7 @@
             {
               "id": "tt-match",
               "type": "match",
-              "prompt": "Match the numbers.",
+              "prompt": "Match the words and the numbers.",
               "lang": "en",
               "pairs": [
                 {
@@ -336,12 +336,12 @@
         },
         {
           "id": "to-100",
-          "title": "Del 21 al 100",
+          "title": "Los números del 21 al 100",
           "goal": "Leer y escribir en inglés los números hasta el 100.",
           "teach": [
             {
               "title": "Decenas con guion",
-              "text": "Del 21 al 99 se escriben las decenas, un guion y las unidades.",
+              "text": "Del 21 al 99 (menos 30, 40, 50…) se escribe la decena, un guion y la unidad.",
               "lang": "es",
               "say": {
                 "text": "twenty-one, fifty-six, ninety-nine",
@@ -380,25 +380,13 @@
               },
               "options": [
                 {
-                  "text": "forty",
-                  "say": {
-                    "text": "forty",
-                    "lang": "en"
-                  }
+                  "text": "forty"
                 },
                 {
-                  "text": "fourty",
-                  "say": {
-                    "text": "fourty",
-                    "lang": "en"
-                  }
+                  "text": "fourty"
                 },
                 {
-                  "text": "fortee",
-                  "say": {
-                    "text": "fortee",
-                    "lang": "en"
-                  }
+                  "text": "fortee"
                 }
               ],
               "answer": 0,
@@ -407,17 +395,17 @@
             {
               "id": "nm-spell-forty",
               "type": "spell",
-              "prompt": "Spell 40.",
+              "prompt": "Listen and spell the number.",
               "lang": "en",
-              "visual": {
-                "kind": "text",
-                "value": "40"
-              },
               "say": {
                 "text": "forty",
                 "lang": "en"
               },
-              "word": "forty"
+              "autoSay": true,
+              "word": "forty",
+              "extraLetters": 2,
+              "hint": "Forty no lleva u.",
+              "explain": "Forty se escribe sin u: f-o-r-t-y."
             },
             {
               "id": "nm-ninety-nine",
@@ -450,13 +438,15 @@
             {
               "id": "nm-hundred",
               "type": "number",
-              "prompt": "Write the number: one hundred",
+              "prompt": "Listen and write the number.",
               "lang": "en",
               "say": {
                 "text": "one hundred",
                 "lang": "en"
               },
-              "answer": 100
+              "autoSay": true,
+              "answer": 100,
+              "explain": "One hundred es 100."
             }
           ],
           "generators": [
@@ -473,11 +463,11 @@
     },
     {
       "id": "routines",
-      "title": "Daily routines",
+      "title": "Mi rutina diaria",
       "skills": [
         {
           "id": "my-day",
-          "title": "My day",
+          "title": "Las rutinas del día",
           "goal": "Vocabulario de la rutina diaria.",
           "teach": [
             {
@@ -490,18 +480,18 @@
               }
             },
             {
-              "text": "do homework · have dinner · brush my teeth · go to bed",
+              "text": "do homework · play soccer · go swimming · have dinner · brush my teeth · go to bed",
               "lang": "en",
               "say": {
-                "text": "do homework, have dinner, brush my teeth, go to bed",
+                "text": "do homework, play soccer, go swimming, have dinner, brush my teeth, go to bed",
                 "lang": "en"
               }
             },
             {
-              "title": "Con «he» o «she», agrega -s",
-              "text": "I wake up → He wakes up. I have breakfast → She has breakfast.",
+              "title": "Con «he» o «she», el verbo cambia",
+              "text": "Casi siempre se agrega -s: I wake up → He wakes up. A veces -es: brushes, does. Y have cambia a has: She has breakfast.",
               "say": {
-                "text": "He wakes up. She has breakfast.",
+                "text": "He wakes up. He brushes his teeth. She has breakfast.",
                 "lang": "en"
               },
               "example": "Tomás gets dressed."
@@ -756,9 +746,9 @@
                 },
                 {
                   "a": {
-                    "text": "play football",
+                    "text": "play soccer",
                     "say": {
-                      "text": "play football",
+                      "text": "play soccer",
                       "lang": "en"
                     }
                   },
@@ -790,7 +780,7 @@
         },
         {
           "id": "tomas-day",
-          "title": "Reading: Tomás's day",
+          "title": "El día de Tomás",
           "goal": "Entender un texto corto en inglés sobre una rutina.",
           "items": [
             {
@@ -838,7 +828,7 @@
               "prompt": "Tomás goes to school by bus.",
               "lang": "en",
               "answer": false,
-              "explain": "He walks to school with his friend Ana."
+              "explain": "No va en autobús: «he walks to school», camina a la escuela con su amiga Ana."
             },
             {
               "id": "rd-homework",
@@ -913,9 +903,9 @@
                   }
                 },
                 {
-                  "text": "He plays football.",
+                  "text": "He plays soccer.",
                   "say": {
-                    "text": "He plays football.",
+                    "text": "He plays soccer.",
                     "lang": "en"
                   }
                 },

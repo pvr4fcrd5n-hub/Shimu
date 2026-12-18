@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import * as sel from '../../src/core/selectors';
 import { unpackPlayer } from '../../src/core/cloud';
 import { createCloudClient, type FetchLike } from '../../src/app/cloud';
+import { importCode } from '../../src/core/save/persist';
 import { localMs } from '../integration/helpers';
 import { AV, Dev, Net, expectAgreement, expectOk, quest, questPayouts, settleAll, type Fault, type NetReq } from './cloud_rig';
 
@@ -331,4 +332,139 @@ describe('old answers served again (the service worker cache)', () => {
     expect(tab.save.cloud!.parked[A]).toBeUndefined();
     expectAgreement([tab, phone], net);
   });
+});
+
+describe('requests per round (measured)', () => {
+  it('an idle round is one request; a busy one stays small', async () => {
+    const { net, tab, phone, A } = await family();
+    const count = async (d: Dev) => { const n0 = net.requests(d.name); await d.client.syncNow(); return net.requests(d.name) - n0; };
+    const idleTab = await count(tab);
+    const idlePhone = await count(phone);
+    expect(idleTab).toBe(1);
+    expect(idlePhone).toBe(1);
+    // a busy moment: Ana plays, the parents approve, write and give stars
+    expectOk(tab.a.selectProfile(A));
+    expectOk(tab.a.devGrant({ pearls: 3 }, A));
+    expectOk(phone.a.sendLetter(A, { title: 'Hola', body: '¡Hola!' }));
+    expectOk(phone.a.grantBonusStars(A, 2));
+    expectOk(phone.a.addTask({ ...TASK, title: 'Regar' } as never));
+    const busyPhone = await count(phone); // listing, document, messages
+    const busyTab = await count(tab); // listing, upload, confirmations
+    const after = [await count(tab), await count(phone)];
+    console.log(`[cloud requests] idle round: ${idleTab}; busy round phone ${busyPhone}, tablet ${busyTab}; next rounds ${after.join(', ')}`);
+    expect(busyPhone).toBeLessThanOrEqual(6);
+    expect(busyTab).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('privacy: the family code', () => {
+  it('appears only in API paths: never in console output, events, errors, the backup code or another origin', async () => {
+    const urls: string[] = [];
+    class Spy extends Net {
+      override fetchFor(device: string, timers: Dev['timers']): FetchLike {
+        const inner = super.fetchFor(device, timers);
+        return (url, init) => { urls.push(url); return inner(url, init); };
+      }
+    }
+    const lines: string[] = [];
+    const saved = { log: console.log, warn: console.warn, error: console.error, info: console.info, debug: console.debug };
+    for (const k of Object.keys(saved) as (keyof typeof saved)[]) {
+      console[k] = (...args: unknown[]) => { lines.push(args.map(a => (a instanceof Error ? `${a.message} ${a.stack}` : typeof a === 'string' ? a : JSON.stringify(a))).join(' ')); };
+    }
+    try {
+      const net = new Spy();
+      const tab = new Dev('tablet', net, T0);
+      const A = expectOk(tab.a.createProfile({ name: 'Ana', avatar: AV }));
+      expectOk(tab.a.addTask(TASK as never));
+      const { code, codeText } = expectOk(await tab.client.create());
+      const phone = new Dev('phone', net, T0 + 60_000);
+      // a mistyped code first, then the right one
+      await phone.client.join('ZZZZZ-ZZZZZ');
+      expectOk(await phone.client.join(codeText.toLowerCase()));
+      // a rough day on the network: garbage, errors, a message the receiver cannot apply
+      let i = 0;
+      net.fault = () => (['garbage', { status: 500, body: { error: 'server' } }, undefined, 'lose', undefined][i++ % 5] as Fault | undefined);
+      expectOk(phone.a.sendLetter(A, { title: 'Hola', body: '¡Hola!' }));
+      expectOk(tab.a.selectProfile(A));
+      expectOk(tab.a.completeQuest(quest(tab, A, 'Tender la cama')!.id));
+      for (let k = 0; k < 6; k++) { await tab.client.syncNow(); await phone.client.syncNow(); }
+      net.fault = null;
+      await settleAll([tab, phone]);
+      expectOk(await phone.client.bringHere(A));
+      expectOk(await tab.client.deleteFamily({ discardParked: true }));
+      await phone.client.syncNow();
+      const forms = [code, codeText, code.toLowerCase(), codeText.toLowerCase()];
+      const leaks = (s: string) => forms.some(f => s.includes(f));
+      expect(lines.filter(leaks)).toEqual([]);
+      for (const d of [tab, phone]) {
+        expect(d.allEvents.map(e => JSON.stringify(e)).filter(leaks)).toEqual([]);
+        const backup = importCode(d.a.exportCode());
+        expect(backup.ok).toBe(true);
+        expect(leaks(JSON.stringify(backup.ok ? backup.value : null))).toBe(false);
+      }
+      // every request went to this site's API, relative to the page (never another origin)
+      for (const u of urls) {
+        expect(u.startsWith('api/v1/')).toBe(true);
+        if (leaks(u)) expect(u.startsWith(`api/v1/f/${code}`)).toBe(true);
+      }
+      expect(phone.save.cloud?.problem).toBe('gone');
+    } finally {
+      Object.assign(console, saved);
+    }
+  });
+});
+
+describe('a message for a player who moves to the sender', () => {
+  for (const sentFirst of [false, true]) {
+    it(`approve, then "Traer aquí" on the same phone (message ${sentFirst ? 'already sent' : 'not sent yet'}): paid exactly once`, async () => {
+      const { net, tab, phone, A } = await family();
+      expectOk(tab.a.selectProfile(A));
+      expectOk(tab.a.completeQuest(quest(tab, A, 'Tender la cama')!.id));
+      await settleAll([tab, phone]);
+      const q = quest(phone, A, 'Tender la cama')!;
+      const pearls0 = tab.save.profiles[A]!.wallet.pearls;
+      expectOk(phone.a.approveQuest(A, q.id, true));
+      if (sentFirst) await phone.client.syncNow();
+      expectOk(await phone.client.bringHere(A));
+      await settleAll([phone, tab], 3);
+      expect(phone.save.cloud!.local).toContain(A);
+      expect(quest(phone, A, 'Tender la cama')!.status).toBe('done');
+      expect(phone.save.profiles[A]!.wallet.pearls - pearls0).toBe(q.reward.pearls ?? 0);
+      expect(questPayouts([tab, phone]).get(`${A}:${q.id}`)).toBe(1);
+      expectAgreement([tab, phone], net);
+    });
+  }
+});
+
+describe('a move while the old device is uploading', () => {
+  for (const at of ['before', 'after'] as const) {
+    it(`"Traer aquí" starts ${at} the server takes the tablet's upload: nothing lost, played on one device`, async () => {
+      const { net, tab, phone, A } = await family();
+      expectOk(tab.a.selectProfile(A));
+      const base = tab.save.profiles[A]!.wallet.pearls;
+      expectOk(tab.a.devGrant({ pearls: 4 }, A));
+      let claim: Promise<unknown> | null = null;
+      const start = () => { if (!claim) claim = phone.client.bringHere(A); };
+      net.fault = r => {
+        if (at === 'before' && r.device === 'tablet' && r.method === 'PUT' && r.path.endsWith(`/p/${A}`)) start();
+        return undefined;
+      };
+      if (at === 'after') afterServer(net, (method, path) => { if (method === 'PUT' && path.endsWith(`/p/${A}`)) start(); });
+      await tab.client.syncNow();
+      expect(claim).not.toBeNull();
+      expectOk(await claim! as never);
+      net.fault = null;
+      // the child keeps playing on the tablet until it hears of the move
+      if (tab.save.cloud!.local.includes(A)) expectOk(tab.a.devGrant({ pearls: 2 }, A));
+      await settleAll([tab, phone], 3);
+      expect(phone.save.cloud!.local).toContain(A);
+      expect(tab.save.cloud!.local).not.toContain(A);
+      const final = phone.save.profiles[A]!.wallet.pearls;
+      const parked = sel.cloudParked(tab.save, A);
+      const p = parked ? unpackPlayer(parked.data, A) : null;
+      expect(Math.max(final, p && p.ok ? p.value.wallet.pearls : 0)).toBe(base + 6);
+      expect(final).toBeGreaterThanOrEqual(base);
+      expectAgreement([tab, phone], net);
+    });
+  }
 });

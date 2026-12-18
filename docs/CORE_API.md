@@ -71,6 +71,17 @@ Actions without a profile id act on the active profile and roll its day first. E
 | `addOwnTask({title, effort, repeat, icon?, note?, timeOfDay?, category?}): Result<TaskDef>` | **Mis metas**, `'grande'` players only (else `not_allowed`). `effort` 1–3 and `repeat` `'today'` ("solo hoy") \| `'daily'` ("todos los días"), else `invalid`. Makes a `TaskDef` with `source: 'self'`, `assignees: [me]`, `needsApproval` = `family.options.selfTasksNeedApproval`, `category` `'otro'` unless given, `schedule` once(today) or daily; today's list gains its quest at once. `limit_reached` at 6 active goals (paused and run-out "solo hoy" goals do not count) or 3 added today (removing one does not give it back). Run-out "solo hoy" goals of this player are tidied away when a new one is added. | `new_day` (possible) |
 | `removeOwnTask(taskId): Result` | Mis metas: only my own `'self'` goals, only `'grande'` (`not_allowed` otherwise; `not_found` for an unknown id). Today's open quest for it goes; a done one stays paid; a waiting one still waits. | none |
 
+**Estudio** (the lesson screen's calls: docs/LEARNING.md §12; the engine is `app.learning`)
+| Action | What it does | Events |
+| --- | --- | --- |
+| `offerPacks(): Result<{added: Record<ProfileId, PackId[]>, planned: ProfileId[]}>` | For every LOCAL player (never a copy): adds the loaded default packs that fit their play style (`learning.offerPacks`; a pack a parent turned off, `[]`, is never re-added), then plans today's study quests for each of them whose quests of today hold no study quest at all. Never touches an existing study quest. Safe to call often (the content loader calls it after every load); a second call changes nothing. | `new_day` (possible) |
+| `recordStudyAnswer(key, ok, firstTry): Result` | Active player: one answered item (`AnswerOutcome.record`), spaced repetition with the game day and the clock. `invalid` for an empty key, `not_allowed` for a copy. | none |
+| `markTaught(skillRef): Result` | Active player: the teach cards of a skill were seen (`step.lastOfSkill && step.skill`). | none |
+| `finishStudy(questId \| null, result: SessionResult): Result<{reward, extra}>` | Active player: stores the result (`learning.storeResult`) and pays. With one of today's study quests: done, `studyReward(result)` (`already_done` the second time, `not_allowed` for another day's quest); over the family's `maxStudyQuestsPerDay` or with `null`: extra practice, `{pearls: 6, xp: 8}` for the first 5 a day, then `{}` (`extra: true`). `invalid` for a malformed result. | `quest_done` + R; `streak` |
+| `setStudyPlan(pid, {packs?, sessionsPerDay?, questionsPerSession?}): Result` | Parent. `packs` merged per pack id (`'all'`, unit ids, or `[]` = known but off; ids `[a-z0-9_-]`); `sessionsPerDay` clamped to 0–5, `questionsPerSession` to 4–20 (`CONFIG.study`). Then today's study quests follow (`quests.replanStudyQuests`): finished ones stay, open ones are replaced by a fresh plan so that finished + open = min(sessionsPerDay, `maxStudyQuestsPerDay`); an open quest the new plan proposes again keeps its id. Deterministic for the same day and plan. `invalid` when nothing in the patch is usable. A copy: shown here, a `study` command goes to its device. | none |
+
+`createProfile` also offers the packs loaded at that moment and plans the new player's study quests.
+
 **Island**
 | Action | What it does | Events |
 | --- | --- | --- |
@@ -207,6 +218,12 @@ All are pure and never mutate.
 - `dayProgress(save, env, pid) → {settled, total, pct, ready, claimed, today: DaySummary|null} | null`
 - `dailyGift(save, env, pid) → {claimed, preview, step (0–6), cycle} | null`
 
+**Estudio**
+- `studyToday(save, env, pid) → {day, cards: StudyCard[], open, done, perDay, extraPays, extraLeft, extraReward} | null`
+  - `StudyCard = {id, key, title, subtitle?, icon, subject, packId, skills, mode, questions, npc, npcName, status, stars: 1|2|3|null, grade: number|null, reward, quest}`. `key = studyQuestKey(quest)` (id + pack + mode + questions + skills): key lesson drafts by it, a re-plan can give an id to a different lesson. `npc`/`npcName` = the subject's teacher. `stars`/`grade` once done. `extraPays` = a lesson without a quest still pays today (`extraLeft` more times, `extraReward` each).
+- `studyPlanInfo(save, env, pid) → {packs, sessionsPerDay, questionsPerSession, maxStudyQuestsPerDay, perDay, limits: {sessionsPerDay: {min, max}, questionsPerSession: {min, max}}, here} | null`. Pack titles, units and progress come from the engine (`app.learning.lib.packs()`, `parentReport`, `skillProgress`).
+- `studyQuestKey(quest) → string`.
+
 **World**
 - `islandList(save, env, pid) → (IslandView & {tagline, accent, starsMissing, current, visited, season?})[]`, where `state` is `'open'|'locked'|'soon'|'out_of_season'`.
 - `lighthouse(save, env, pid) → {familyStars, glow, milestones: TeamMilestoneView[], claimable, next: {id, stars, missing} | null}`
@@ -291,7 +308,7 @@ rolled to today silently, never uploaded. `isLinked(save)`, `isLocal(save, pid)`
 - `selectProfile(copy)` → `not_allowed` ("Ese jugador juega en otro dispositivo.": `errorText('not_allowed', 'selectProfile')`, also `CLOUD_TEXT.playsElsewhere`).
 - `createProfile` makes a local player. `deleteProfile` also records the id in `cloud.removed` (the server is told in a round) and drops what the cloud kept for it.
 - Events about a copy are never emitted (the façade filters them; `cloud_moved`/`cloud_removed` pass). `tick` rolls copies silently. The game day ignores copies' days.
-- Parent and sibling actions aimed at a copy are applied to the copy at once (silently, so the parent sees "approved") and queue a command for the device that plays it: `approveQuest`, `approveAll` (one message per copy, at most `approveMax` quests each), `deliverCoupon`, `sendLetter`, `grantBonusStars`, `renameProfile`, `relookProfile`, `setProfileStage`, `sendCarinito`, `visitSibling`. Sender-side effects (Cariñito pair counter and XP, visit XP and counter) stay on the sender's device; the receiver only gets the letter exactly as the sender built it. Aimed at a local player they are exactly today's actions.
+- Parent and sibling actions aimed at a copy are applied to the copy at once (silently, so the parent sees "approved") and queue a command for the device that plays it: `approveQuest`, `approveAll` (one message per copy, at most `approveMax` quests each), `deliverCoupon`, `sendLetter`, `grantBonusStars`, `renameProfile`, `relookProfile`, `setProfileStage`, `setStudyPlan` (body `{t: 'study', packs?, sessionsPerDay?, questionsPerSession?}`, cleaned like the action; the receiving device re-plans that player's study quests of its own day), `sendCarinito`, `visitSibling`. `recordStudyAnswer`, `markTaught` and `finishStudy` are refused for a copy (`not_allowed`): a lesson is only played where the player lives. Sender-side effects (Cariñito pair counter and XP, visit XP and counter) stay on the sender's device; the receiver only gets the letter exactly as the sender built it. Aimed at a local player they are exactly today's actions.
 - The receiving device applies each command at most once (`Profile.received`), with its normal events ("¡Te aprobaron…!"); unknown or malformed bodies are consumed and ignored; a bonus keeps the receiver's own daily cap.
 - `applyRemoteFeed` on a linked save: a feed task is added once per family (`feed` travels in the family document; the merge never brings back a feed task another device deleted); a feed letter goes only to local players, each remembering `feed:letter:<id>` in `received`, so it reaches every player once, on the device that plays them. Linking, joining and creating a player mark the family's earlier feed letters as received.
 - `exportCode` leaves `cloud` out; `importCode` and `resetGame` give an unlinked save (copies stay as ordinary players).
@@ -307,7 +324,8 @@ CloudState = { code; local: ProfileId[]; device?: string /* this device's id for
 CloudCommand = { id; to; at; sent; body: CommandBody }
 CommandBody = {t:'approve'; quests; approve} | {t:'coupon'; instance} | {t:'letter'; letter} | {t:'bonus'; stars; note?}
   | {t:'profile'; name?; avatar?; stage?}
-Profile.received: string[]   // command ids applied (newest last, at most 300), and feed:letter:<id>
+Profile.received: string[]   // command ids applied (newest last, at most 300; ids the server still lists are
+                             // never dropped to make room, so up to 300 + 400), and feed:letter:<id>
 GameEvent += { type:'cloud_moved'; profile; name }    // now plays on another device; activeProfile became null if it was playing
            | { type:'cloud_removed'; profile; name }  // deleted on another device; gone from this save
 ```
@@ -323,9 +341,9 @@ the save migrations, a newer one is refused with `'update'`, junk with `'invalid
 | Action | When the client calls it | Result / errors |
 | --- | --- | --- |
 | `cloudLink(code)` | after `POST /families` → `{code}`; also "upload the family again" when `problem === 'gone'` (copies leave, parked stays) | `{code}`; `invalid` (not a code), `already_done` (linked and not 'gone') |
-| `cloudJoin({code, snapshot})` | "Unirme con un código": snapshot = listing with `data` on every non-deleted row | `{local, copies, parked}`; `invalid`, `already_done`, `locked` (newer version), `limit_reached` (more than 4 players). Nothing changes on failure. The server document (if not empty) replaces the family settings except Mis metas of players that come along; a player on both sides: the server version becomes a copy, ours is parked unless identical (`cloud_moved`) |
+| `cloudJoin({code, snapshot})` | "Unirme con un código": snapshot = listing with `data` on every non-deleted row | `{local, copies, parked, renamed?}` (`renamed`: old id → new id of our players whose id the family once deleted; they keep playing under the new id); `invalid`, `already_done`, `locked` (newer version), `limit_reached` (more than 4 players). Nothing changes on failure. The server document (if not empty) replaces the family settings except Mis metas of players that come along; a player on both sides: the server version becomes a copy, ours is parked unless identical (`cloud_moved`) |
 | `cloudUnlink({discardParked?})` | "Desconectar este dispositivo" | copies removed, local stay, `cloud` deleted; `not_allowed` while parked progress exists (unless `discardParked`) |
-| `cloudPull(snapshot)` | round step 3 | `CloudPullResult = {moved, removed, refreshed, applied, need, doc: 'merged'\|'same'\|'update'\|'invalid', problem, again}`; `invalid` (listing unreadable: nothing changed). Emits `cloud_moved`/`cloud_removed` and the normal events of applied commands. `need` = listed players whose data was needed and missing (fetch them; `again` is true) |
+| `cloudPull(snapshot)` | round step 3 | `CloudPullResult = {moved, removed, refreshed, adopted, applied, need, doc: 'merged'\|'same'\|'update'\|'invalid', problem, again}`; `invalid` (listing unreadable: nothing changed). Emits `cloud_moved`/`cloud_removed` and the normal events of applied commands. `need` = listed players whose data was needed and missing (fetch them; `again` is true). `adopted` = copies whose row carries this device's id: a claim whose answer never arrived (the app closed between claim and `cloudAdopt`); they become local exactly as `cloudAdopt` makes them. A message from a newer game version (`body.v > SAVE_VERSION`) is left waiting (not applied, not confirmed) and sets problem 'update'. Parked progress and old outbox entries only age while the device clock is within a day of the server's `now` |
 | `cloudPushed(id, rev, sum)` | `PUT …/p/<id>` → `{rev}` (`sum` from `cloudUploads`) | `not_found` (not local any more), `already_done` (a late older answer) |
 | `cloudDocPushed(rev, body)` | `PUT …/doc` → `{rev}` with the `body` sent | |
 | `cloudMergeDoc({rev, body})` | `PUT …/doc` → 409: merge, then push `cloudDocPush` again (at most `docTries`) | `{doc}`; `locked` (newer: problem 'update') |
@@ -346,8 +364,8 @@ Malformed rows and commands are skipped one by one; a listing without `doc.rev`,
 - `cloudNeeds(save, listing) → ProfileId[]`: rows to fetch with `GET …/p/<id>` before `cloudPull`.
 - `cloudUploads(save) → {id, rev, card, data, sum}[]`: `PUT …/p/<id>` `{rev, device, card, data}`; on 200 `cloudPushed(id, json.rev, sum)`; 409 or 410 → another round. Call `game.flush()` first.
 - `cloudDocPush(save) → {rev, body} | null` (null while `problem === 'update'`).
-- `cloudOutbox(save) → {id, to, body}[]`: unsent messages (`body` = JSON text of at most 4,000 bytes), post at most 20 at a time, then `cloudSent`.
-- `cloudAcks(save, listing.commands) → string[]`: ids to `POST …/ack` (at most 30 at a time): applied here AND the player's current data is uploaded.
+- `cloudOutbox(save) → {id, to, body}[]`: unsent messages (`body` = JSON text with this build's `v`, at most 4,000 bytes), post at most 20 at a time, then `cloudSent`.
+- `cloudAcks(save, listing.commands, listing.profiles?) → string[]`: ids to `POST …/ack` (at most 30 at a time): applied here AND the player's current data is uploaded; with `profiles`, also messages for a deleted player (nobody can ever apply them).
 - `cloudParked(save, id) → {id, at, data, card: {name, stage, avatar, outfit, level} | null} | null`.
 - `cloudStatus(save)` and `cloudInfo(save, env?) → {linked, code, codeText /* "ABCDE-FGHJK" */, problem, lastSyncAt, waiting, removing, players: [{card: ProfileCard, here, seenAt, parkedAt}]}`. Never log `code`.
 - `errorText(code, action)` knows `selectProfile`, `cloudLink`, `cloudJoin`, `cloudUnlink`, `cloudAdopt`.
@@ -357,4 +375,6 @@ GET listing (404 → `cloudProblem('gone')`) → `cloudNeeds` → GET each playe
 row → `cloudPull` → `flush()` → `cloudUploads` (PUT, `cloudPushed`) → `cloudDocPush` (PUT,
 `cloudDocPushed` / 409 `cloudMergeDoc`) → `cloudOutbox` (POST, `cloudSent`) → `cloudAcks` (POST
 ack) → `save.cloud.removed` (DELETE, `cloudRemoved`). Any step may fail or lose its answer: the
-next round repairs it (tested step by step, also with the app restarting between steps).
+next round repairs it (tested step by step, also with the app restarting between steps, and with the
+storage copied at any instant of a round or a move: `tests/app/cloud_review.test.ts`). A fetched player
+older than its listing row (an old answer served again by a cache) must not be put on the row.

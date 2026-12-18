@@ -15,7 +15,8 @@ function parse(factId: string): { a: number; b: number; op: '+' | '-' } {
 }
 
 const THINGS = [
-  { pl: 'conchas', f: true }, { pl: 'mangos', f: false }, { pl: 'flores', f: true }, { pl: 'peces', f: false },
+  { sg: 'concha', pl: 'conchas', f: true }, { sg: 'mango', pl: 'mangos', f: false },
+  { sg: 'flor', pl: 'flores', f: true }, { sg: 'pez', pl: 'peces', f: false },
 ];
 
 export const addSub: Generator<AddSubSpec> = {
@@ -44,20 +45,22 @@ export const addSub: Generator<AddSubSpec> = {
 
   label(_spec, factId) {
     const { a, b, op } = parse(factId);
-    return `${a} ${op} ${b}`;
+    return `${a} ${op === '+' ? '+' : '−'} ${b}`;
   },
 
   make(spec, factId, rng): Question {
     const { a, b, op } = parse(factId);
     const r = op === '+' ? a + b : a - b;
     const id = `${spec.id}:${factId}`;
-    const expr = `${a} ${op} ${b}`;
+    // shown with the school minus sign "−" (speechText reads it "menos")
+    const sym = op === '+' ? '+' : '−';
+    const expr = `${a} ${sym} ${b}`;
     const explain = `${expr} = ${r}`;
     const base = { id, lang: 'es' as const, explain, tags: ['cuentas'] };
     const variant = rng.int(0, 3);
     if (variant === 3) {
       // missing number
-      const text = op === '+' ? `${a} + ___ = ${r}` : `${a} - ___ = ${r}`;
+      const text = `${a} ${sym} ___ = ${r}`;
       return { ...base, type: 'number', prompt: `¿Qué número falta? ${text}`, answer: b };
     }
     if (variant === 2 && a >= 2 && b >= 1) {
@@ -67,7 +70,8 @@ export const addSub: Generator<AddSubSpec> = {
       const prompt = op === '+'
         ? `${name} tiene ${a} ${t.pl} y encuentra ${b} más. ¿${cuantos} ${t.pl} tiene ahora?`
         : `${name} tiene ${a} ${t.pl} y regala ${b}. ¿${cuantos} ${t.pl} le quedan?`;
-      return { ...base, type: 'number', prompt, answer: r, unit: t.pl, tags: ['cuentas', 'problema'] };
+      // the unit next to the answer box agrees with the answer: "1 concha", "0 conchas", "5 conchas"
+      return { ...base, type: 'number', prompt, answer: r, unit: r === 1 ? t.sg : t.pl, tags: ['cuentas', 'problema'] };
     }
     const prompt = `¿Cuánto es ${expr}?`;
     if (variant === 1) return { ...base, type: 'number', prompt, answer: r };

@@ -9,8 +9,9 @@
 import { CONFIG } from '../config';
 import type { Ctx } from '../ctx';
 import type { CloudCommand, CommandBody, GameEvent, ProfileId, SaveFile } from '../types';
+import { SAVE_VERSION } from '../types';
 import { clone, cleanText, getProfile } from '../common';
-import { approveQuest } from '../quests';
+import { approveQuest, cleanStudyPlanPatch, setStudyPlan, type StudyPlanPatch } from '../quests';
 import { deliverCoupon } from '../shop';
 import { grantBonusStars, relookProfile, renameProfile, setProfileStage } from '../family';
 import { receiveLetter } from '../mail';
@@ -22,8 +23,34 @@ import { addReceived, isCopy, mutedCtx, pruneOutbox } from './state';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
 
+/**
+ * Parent: a player's study plan changed (`setStudyPlan`); the receiving device applies the same
+ * patch and re-plans that player's study quests of its own day.
+ */
+export type StudyCommandBody = Extract<CommandBody, { t: 'study' }>;
+/** Every body this build understands (the same as `CommandBody`; the name is kept for callers). */
+export type AnyCommandBody = CommandBody;
+
+/**
+ * Bodies carry the version of the game that wrote them (`v`, added when sent). One from a NEWER
+ * version may be a message this build does not know yet (a new kind of gift…): it is never consumed
+ * here (it would be confirmed and lost); it waits on the server until this device updates.
+ */
+export function isNewerCommand(raw: unknown): boolean {
+  let v: unknown = raw;
+  if (typeof v === 'string') {
+    try { v = JSON.parse(v); } catch { return false; }
+  }
+  return isObj(v) && typeof v.v === 'number' && v.v > SAVE_VERSION;
+}
+
+/** The text sent for a body (`POST …/commands`): the body with this build's version. */
+export function commandText(body: CommandBody): string {
+  return JSON.stringify({ ...body, v: SAVE_VERSION });
+}
+
 /** A command body made valid (a string is parsed as JSON), or null when it is not one we know. */
-export function parseCommandBody(raw: unknown): CommandBody | null {
+export function parseCommandBody(raw: unknown): AnyCommandBody | null {
   let v: unknown = raw;
   if (typeof v === 'string') {
     try { v = JSON.parse(v); } catch { return null; }
@@ -54,13 +81,17 @@ export function parseCommandBody(raw: unknown): CommandBody | null {
       if (isStage(v.stage)) out.stage = v.stage;
       return out.name !== undefined || out.avatar !== undefined || out.stage !== undefined ? out : null;
     }
+    case 'study': {
+      const patch = cleanStudyPlanPatch(v);
+      return patch ? { t: 'study', ...patch } : null;
+    }
     default:
       return null;
   }
 }
 
 /** Run a valid body on a player (the plain game functions: nothing is queued again). */
-function runBody(save: SaveFile, ctx: Ctx, pid: ProfileId, body: CommandBody): void {
+function runBody(save: SaveFile, ctx: Ctx, pid: ProfileId, body: AnyCommandBody): void {
   switch (body.t) {
     case 'approve':
       for (const q of body.quests) approveQuest(save, ctx, pid, q, body.approve);
@@ -80,6 +111,11 @@ function runBody(save: SaveFile, ctx: Ctx, pid: ProfileId, body: CommandBody): v
       if (body.avatar !== undefined) relookProfile(save, ctx, pid, body.avatar);
       if (body.stage !== undefined) setProfileStage(save, ctx, pid, body.stage);
       return;
+    case 'study': {
+      const { t: _t, ...patch } = body;
+      setStudyPlan(save, ctx, pid, patch);
+      return;
+    }
   }
 }
 
@@ -92,6 +128,7 @@ function runBody(save: SaveFile, ctx: Ctx, pid: ProfileId, body: CommandBody): v
 export function applyCommand(save: SaveFile, ctx: Ctx, pid: ProfileId, id: string, rawBody: unknown, keep?: ReadonlySet<string>): boolean {
   const p = getProfile(save, pid);
   if (!p || typeof id !== 'string' || !id) return false;
+  if (isNewerCommand(rawBody)) return false; // left waiting until this device updates
   if (!addReceived(p, id, keep)) return false;
   const body = parseCommandBody(rawBody);
   if (!body) return true;
@@ -112,7 +149,7 @@ export function applyCommand(save: SaveFile, ctx: Ctx, pid: ProfileId, id: strin
  * Queue a command for a copy (nothing for a local player or an unknown one). The action itself has
  * already been applied to the copy by the caller. Returns the command id, or null.
  */
-export function queueCommand(save: SaveFile, ctx: Ctx, to: ProfileId, body: CommandBody): string | null {
+export function queueCommand(save: SaveFile, ctx: Ctx, to: ProfileId, body: AnyCommandBody): string | null {
   const cloud = save.cloud;
   if (!cloud || !isCopy(save, to)) return null;
   let id = uid('cmd', ctx.rng, 12);

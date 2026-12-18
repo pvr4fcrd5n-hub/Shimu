@@ -99,7 +99,28 @@ describe('speechText', () => {
   it('reads math signs and blanks as words and drops emoji', () => {
     expect(speechText('¿Cuánto es 4 × 7?', 'es')).toBe('¿Cuánto es 4 por 7?');
     expect(speechText('What is 4 × 7?', 'en')).toBe('What is 4 times 7?');
-    expect(speechText('I ___ happy 😀', 'en')).toBe('I blank happy');
-    expect(speechText('47 ___ 74', 'es')).toBe('47 espacio 74');
+    // a blank is a short pause, not the word "espacio"
+    expect(speechText('I ___ happy 😀', 'en')).toBe('I … happy');
+    expect(speechText('47 ___ 74', 'es')).toBe('47 … 74');
+  });
+  it('reads +, - and − as words, but not the hyphen of a word', () => {
+    expect(speechText('¿Cuánto es 5 - 2?', 'es')).toBe('¿Cuánto es 5 menos 2?');
+    expect(speechText('¿Cuánto es 5 − 2?', 'es')).toBe('¿Cuánto es 5 menos 2?');
+    expect(speechText('¿Cuánto es 5 + 2?', 'es')).toBe('¿Cuánto es 5 más 2?');
+    expect(speechText('What is 5 + 2?', 'en')).toBe('What is 5 plus 2?');
+    expect(speechText('¿Qué número falta? 7 − ___ = 3', 'es')).toBe('¿Qué número falta? 7 menos … es igual a 3');
+    expect(speechText('9 × 6 = 60 − 6 = 54', 'es')).toBe('9 por 6 es igual a 60 menos 6 es igual a 54');
+    expect(speechText('twenty-one', 'en')).toBe('twenty-one');
+  });
+  it('reads fractions and big numbers the way a teacher says them', () => {
+    expect(speechText('¿Qué dibujo muestra 3/4?', 'es')).toBe('¿Qué dibujo muestra tres cuartos?');
+    expect(speechText('1/2 de 10 = 5 · 1/4 de 12 = 3', 'es')).toBe('un medio de 10 es igual a 5, un cuarto de 12 es igual a 3');
+    expect(speechText('2/3 and 5/2', 'en')).toBe('two thirds and five halves');
+    expect(speechText('1/12', 'es')).toBe('un doceavo');
+    expect(speechText('7/20', 'es')).toBe('7 sobre 20');
+    expect(speechText('¿Qué signo va en el espacio? 19,704 ___ 14,908', 'es')).toBe('¿Qué signo va en el espacio? 19704 … 14908');
+    expect(speechText('4,732 > 4,723', 'es')).toBe('4732 es mayor que 4723');
+    expect(speechText('1/2 = ___/8', 'es')).toBe('un medio es igual a … sobre 8');
+    expect(speechText('I wake up → He wakes up.', 'en')).toBe('I wake up, He wakes up.');
   });
 });

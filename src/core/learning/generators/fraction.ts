@@ -1,7 +1,7 @@
 /**
  * fraction: facts "N-D" (the fraction N/D, D from `denominators`, N = 1 … D-1), in teaching order
  * (by denominator, then numerator). Forms: a shape picture → pick the fraction; a fraction →
- * pick the picture; a tiny story ("una pizza en 8 partes") → pick the fraction.
+ * pick the picture; a tiny story ("una pizza en 8 partes; su familia se come 3") → pick the fraction.
  * Distractors come from typical mistakes (counting the white parts, part-to-part, upside-down)
  * and are never equal in value to the answer (2/4 is never offered against 1/2).
  */
@@ -18,8 +18,9 @@ function parse(factId: string): [number, number] {
 
 type Frac = [number, number];
 
+// things that are naturally cut into equal parts and shared
 const FOODS = [
-  { sg: 'pizza', f: true }, { sg: 'pastel', f: false }, { sg: 'sandía', f: true }, { sg: 'tortilla', f: true },
+  { sg: 'pizza', f: true }, { sg: 'pastel', f: false }, { sg: 'sandía', f: true }, { sg: 'barra de chocolate', f: true },
 ];
 
 export const fraction: Generator<FractionSpec> = {
@@ -65,7 +66,8 @@ export const fraction: Generator<FractionSpec> = {
       const food = rng.pick(FOODS);
       const name = rng.pick(NAMES);
       const una = food.f ? 'una' : 'un';
-      const prompt = `${name} parte ${una} ${food.sg} en ${d} partes iguales y se come ${n}. ¿Qué fracción se comió?`;
+      // the family shares it: nobody eats 11 of 12 pieces alone
+      const prompt = `${name} parte ${una} ${food.sg} en ${d} partes iguales. Su familia se come ${n} ${n === 1 ? 'parte' : 'partes'}. ¿Qué fracción se comieron?`;
       return mcqFrom<Frac>({
         answer: [n, d], mistakes, fallback, key, rng, toChoice: key,
         base: { id, prompt, lang: 'es', explain, tags: ['fracciones', 'problema'] },
