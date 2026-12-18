@@ -22,7 +22,8 @@ export default async function (api) {
   await s((x, npc) => x.ui.open('talk', { npc }), card.npc);
   await wait(700);
   let offered = false;
-  for (let i = 0; i < 12 && !offered; i++) {
+  // the teacher's lines are typed out, and slowly when the machine is busy: wait up to half a minute
+  for (let i = 0; i < 30 && !offered; i++) {
     await wait(600);
     if (await page.getByRole('button', { name: /^Estudiar/ }).count()) { offered = true; break; }
     if (await page.locator('.k-say__next').count()) await tap(page.locator('.k-say__next'), { after: 400, small: true });

@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { badges, room as roomOf } from '../../core/selectors';
 import type { ViewInsets } from '../../engine/api';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
+import { onBack } from '../app/back';
 import { useApp, useProfileId, useSave, useUi } from '../app/context';
 import type { RoomUi } from '../app/uiState';
 import { Badge, Button, ConfirmDialog, Icon, IconButton, cx, toast, uiSound } from '../kit';
@@ -134,8 +135,9 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
   }, [visiting]);
 
   // the back key / Android back: ¡Listo! first, then Salir (with the clouds), like the buttons. Root's own
-  // back handling would close the screen without the curtain; this runs first (capture phase) and
-  // leaves overlays (sheets, dialogs), celebration cards and screens on top of the room to the shell.
+  // back handling would close the screen without the curtain; this runs first (the key in the capture
+  // phase, Android back through app/back.ts) and leaves overlays (sheets, dialogs), celebration cards
+  // and screens on top of the room to the shell.
   const backRef = useRef<() => void>(() => {});
   useEffect(() => {
     const mine = (): boolean => app.ui.top()?.id === 'room' && !isMomentShowing() && !document.querySelector('.k-sheet-root, .k-coach-root, .h-welcome');
@@ -144,15 +146,9 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
       e.preventDefault(); e.stopImmediatePropagation();
       backRef.current();
     };
-    const onPop = (e: PopStateEvent): void => {
-      if (!mine()) return;
-      e.stopImmediatePropagation();
-      try { history.pushState({ shimu: true }, ''); } catch { /* sandboxed */ }
-      backRef.current();
-    };
     window.addEventListener('keydown', onKey, true);
-    window.addEventListener('popstate', onPop, true);
-    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('popstate', onPop, true); };
+    const off = onBack(() => { if (!mine()) return false; backRef.current(); return true; });
+    return () => { window.removeEventListener('keydown', onKey, true); off(); };
   }, []);
 
   if (!pid || !ownerId) return null;

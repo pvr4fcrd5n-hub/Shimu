@@ -22,6 +22,7 @@ import { studyToday } from '../../core/selectors';
 import type { ChoiceLike, NpcId, PackId, SessionPlan, StudyMode } from '../../core/types';
 import { createRng, seedFrom } from '../../core/util/rng';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
+import { onBack } from '../app/back';
 import { useApp, useProfile, useProfileId } from '../app/context';
 import { Button, ConfirmDialog, EmptyState, Icon, IconButton, Sheet, Spinner, confetti, cx } from '../kit';
 import { FeedbackPanel, Pips, ReadingPage, Teacher, TeachCardView, type PipMark } from './lesson/parts';
@@ -52,15 +53,6 @@ type Phase =
   | { kind: 'already'; title: string; stars: 1 | 2 | 3 | null; subject: string }
   | { kind: 'run' }
   | { kind: 'summary'; data: SummaryData };
-
-/**
- * Android back. The shell listens to `popstate` on window too, and on the window itself listeners run in the
- * order they were added whatever their capture flag, so a listener added when the screen opens would run
- * after the shell had already closed it. This one is added when the module loads (before the shell
- * mounts) and hands the event to the open lesson.
- */
-let popHook: ((e: PopStateEvent) => void) | null = null;
-if (typeof window !== 'undefined') window.addEventListener('popstate', e => popHook?.(e), true);
 
 /** Two columns (teacher + stimulus | answer) on wide landscape screens. */
 function useWide(): boolean {
@@ -368,15 +360,10 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       e.stopImmediatePropagation();
       leaveRef.current();
     };
-    const onPop = (e: PopStateEvent): void => {
-      if (!mine()) return;
-      e.stopImmediatePropagation(); // the shell would close the screen at once
-      try { history.pushState({ shimu: true }, ''); } catch { /* sandboxed */ }
-      leaveRef.current();
-    };
     window.addEventListener('keydown', onKey, true);
-    popHook = onPop;
-    return () => { window.removeEventListener('keydown', onKey, true); if (popHook === onPop) popHook = null; };
+    // Android back asks before leaving, like the X (see app/back.ts for why it is not a listener here)
+    const off = onBack(() => { if (!mine()) return false; leaveRef.current(); return true; });
+    return () => { window.removeEventListener('keydown', onKey, true); off(); };
   }, [app]);
 
   const speakChoice = (ch: ChoiceLike): void => speakAll(app, speakOf({ option: ch }, langs));

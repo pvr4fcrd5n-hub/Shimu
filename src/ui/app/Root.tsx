@@ -17,6 +17,7 @@
  *     root title or the very first creator, so a kid can never back out of the game by accident;
  *   - toasts are placed where they cover no header, tabs or main button (useToastAnchor).
  */
+import './back'; // first: its Android-back listener must be added before the shell's own
 import type { ComponentChildren } from 'preact';
 import { useEffect, useReducer, useRef } from 'preact/hooks';
 import { FxHost, ToastHost, cx } from '../kit';

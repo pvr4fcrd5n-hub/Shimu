@@ -58,6 +58,18 @@ family asked for one, and only from a tree that was checked as a whole. Cloudfla
    new version, `/api/v1/ping`, one old bookmark.
 7. If something is wrong on the live site, roll back first (§5), fix afterwards.
 
+Good to know (seen at the first release):
+
+- The tree that was checked is released as it is with an empty commit on top of it:
+  `git commit --allow-empty` with the `Release: …` first line. Nothing can slip in between the
+  checks and the release.
+- The build takes about a minute and a half. For about half a minute after its check turns green,
+  some requests are still answered by the previous version: look again before judging.
+- If the Cloudflare zone has *Web Analytics* switched on, Cloudflare adds its own script to every
+  page; the game's content-security policy refuses it (one error line in the browser console,
+  nothing breaks, and nothing about the children is measured). Switching Web Analytics off for the
+  zone removes the line.
+
 ## 2. Who serves what
 
 | Address | Served by | Notes |
