@@ -146,14 +146,15 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
   if (!log || !prog || !profile) return null;
 
   const study = log.study;
-  const activeTab: TabId = tab === 'study' && !study.length ? 'life' : tab;
+  const activeTab: TabId = tab;
   const openLife = log.life.filter(r => !r.carried && r.quest.status === 'open').length;
   const openIsland = log.island.filter(q => q.status === 'open').length;
   const openStudy = study.filter(q => q.status === 'open').length;
   const tabs: TabItem<TabId>[] = [
     { id: 'life', label: narrow ? 'Tareas' : 'Tareas de hoy', icon: 'check', count: openLife || undefined },
     { id: 'island', label: 'Aventuras', icon: 'map', count: openIsland || undefined },
-    ...(study.length ? [{ id: 'study' as const, label: 'Estudio', icon: 'book' as const, count: openStudy || undefined }] : []),
+    // always there, lessons or not: a day without lessons says so kindly instead of hiding where they live
+    { id: 'study', label: 'Estudio', icon: 'book', count: openStudy || undefined },
   ];
   const showGift = !!gift && !log.stale && (!gift.claimed || giftHold);
 

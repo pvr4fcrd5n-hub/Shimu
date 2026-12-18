@@ -46,7 +46,7 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | gift boxes | **Cajita** (small), **Caja** (medium), **Cajota** (big) | |
 | quest log | **Misiones** (panel), "Mi día" (title) | |
 | life quests | **Tareas de hoy** | |
-| study quests | **Estudio** | later |
+| study quests | **Estudio** | one short lesson each, given by a teacher friend |
 | island quests | **Aventuras** | |
 | done button | **¡Ya lo hice!** | |
 | pass | **Hoy no** | |
@@ -113,8 +113,13 @@ plants, shake trees, visit a spot, do an emote near an NPC, wear something new. 
 from world events; a quest completes and pays automatically when progress reaches the target.
 They pay pearls and XP, never stars.
 
-**Study quests (later).** Reward plumbing exists (`finishStudy`); sessions come with the
-learning layer.
+**Study quests (Estudio).** Each day a profile gets `study.sessionsPerDay` lessons (default 3,
+a parent can set 0–5), planned by the learning layer from the packs the profile may use
+(`docs/LEARNING.md`, `docs/CONTENT_FORMAT.md`): what is due for review first, then something new.
+A lesson is a handful of questions with a teacher friend; finishing it (`finishStudy`) pays the
+quest once, and a lesson left half-way is kept and resumed. More lessons after the day's quests
+are "práctica extra": a small reward, a few times a day. Study quests count for Día completo like
+life quests do; a family that wants chores only sets the lessons per day to 0.
 
 **Día completo.** Requires at least one life/study quest today, every life/study quest of today
 in `done`/`pending`/`passed`, and at least one of them `done` or `pending`. Claimed once per day.
@@ -258,7 +263,7 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
 **Other quest rewards**
 - Island quest: 10 pearls, 12 XP (+3 friendship with its NPC, if any). Per day: 2 (3 from
   level 5).
-- Study quest (later): 16 pearls, 2 stars, 22 XP; +4 pearls per session star above 1; exam mode
+- Study quest: 16 pearls, 2 stars, 22 XP; +4 pearls per session star above 1; exam mode
   +1 star. Star-paying study quests per day: `maxStudyQuestsPerDay` (default 3). Extra practice:
   6 pearls + 8 XP, at most 5 paid per day.
 - Día completo: 1 Cajita + 10 pearls + 1 star + 20 XP.

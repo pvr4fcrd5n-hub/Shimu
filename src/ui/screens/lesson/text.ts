@@ -41,7 +41,7 @@ export const TEXT = {
   leaveTitle: '¿Salir de la lección?',
   leaveText: 'Guardamos tu avance para después.',
   leaveYes: 'Salir',
-  leaveNo: 'Seguir estudiando',
+  leaveNo: 'Quedarme',
   resumed: 'Seguimos donde te quedaste',
   finished: '¡Lección terminada!',
   review: 'Para repasar',

@@ -41,7 +41,7 @@ export default async function (api) {
   // Escape → dialog → stay
   await page.keyboard.press('Escape'); await wait(400);
   await shot('escape-dialog');
-  h.check(await page.getByText('Seguir estudiando', { exact: false }).count() > 0 || await page.locator('.k-dialog, [role=dialog]').count() > 0, 'Escape asks');
+  h.check(await page.getByText('Quedarme', { exact: false }).count() > 0 || await page.locator('.k-dialog, [role=dialog]').count() > 0, 'Escape asks');
   log('dialog buttons', JSON.stringify(await page.locator('[role=dialog] button, .k-dialog button').allInnerTexts()));
   // tap on the cancel
   const btns = await page.locator('[role=dialog] button, .k-dialog button').allInnerTexts();

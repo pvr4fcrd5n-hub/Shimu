@@ -8,9 +8,9 @@ export default async function (api) {
   await s(x => x.dev.lesson({ packId: 'ingles-inicio', mode: 'learn', questions: 6 }));
   await wait(700);
   await page.goBack(); await wait(500);
-  h.check(await page.getByRole('button', { name: 'Seguir estudiando' }).count() === 1, 'back asks');
+  h.check(await page.getByRole('button', { name: 'Quedarme' }).count() === 1, 'back asks');
   await shot('back-dialog');
-  await tap('Seguir estudiando'); await wait(300);
+  await tap('Quedarme'); await wait(300);
   h.check((await h.stack()).at(-1) === 'lesson', 'stayed');
   await page.goBack(); await wait(500);
   await tap('Salir', { exact: true }); await wait(500);
