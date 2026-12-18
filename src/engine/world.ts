@@ -58,6 +58,8 @@ const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
 /** A conversation needs this much room between the two (the player hops back to it). */
 const TALK_ROOM = 1.2;
+/** How steeply a conversation is filmed: nearly level when the view is clear, from higher up to look over things. */
+const TALK_PITCH: readonly number[] = [0.3, 0.46, 0.62];
 /** Two taps this close in time are a double tap (measured by the events' own times). */
 const DOUBLE_TAP_MS = 500;
 /** Room view: how close two fingers can bring the camera, and how close two quick taps bring it. */
@@ -94,6 +96,7 @@ class WorldImpl implements World {
   private talkYaw = 0;
   /** How much closer than the full two-shot the conversation is filmed (1 = both fit side by side). */
   private talkZoom = 1;
+  private talkPitch: number = TALK_PITCH[0]!;
   /** Where the two stood when the side was picked (a step by either one picks again). */
   private talkAt = [0, 0, 0, 0];
   /** Seconds spent hopping back to make room in this conversation (it gives up against a wall). */
@@ -773,36 +776,43 @@ class WorldImpl implements World {
    * face shows and the two do not hide each other: `ideal` is the angle between the friend's nose and
    * the camera, `full` the distance from which both fit side by side.
    *
-   * Of the candidates it takes one with nothing in the way (a lamp post, a tree, a house) and where
-   * the player does not cover the friend; then the nearest to `ideal`; then the one the camera has
-   * to travel least to reach. When every side is blocked from that far, it comes closer and turns to
-   * the friend (the player is then partly out of the picture): a close friend beats a tree trunk.
+   * Of the candidates it takes one with as little as possible in the way (a lamp post, a tree, a
+   * house; something that only grazes a foot or the top of a head counts for little) and where the
+   * player does not cover the friend; then the nearest to `ideal`; then the one the camera has to
+   * travel least to reach. Something in the way from every side? It first looks from higher up, over
+   * a planter or a table, and only then comes closer and turns to the friend (the player is then
+   * partly out of the picture): a close friend beats a tree trunk.
    */
-  private pickTalkView(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, full: number, pitch: number, ideal: number, alone: number): { yaw: number; zoom: number } {
+  private pickTalkView(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, fullAt: (pitch: number) => number, ideal: number, alone: number): { yaw: number; zoom: number; pitch: number } {
     const isl = this.isl;
-    if (!isl) return { yaw: 0, zoom: 1 };
+    if (!isl) return { yaw: 0, zoom: 1, pitch: TALK_PITCH[0]! };
     const sep = Math.hypot(a.x - b.x, a.z - b.z);
     // the way the friend looks: at the player (or at the usual camera when the player is right on top)
     const front = sep > 0.05 ? Math.atan2(a.x - b.x, a.z - b.z) : 0;
-    let best = { yaw: 0, zoom: 1 }, bestCost = Infinity;
+    let best: { yaw: number; zoom: number; pitch: number } = { yaw: 0, zoom: 1, pitch: TALK_PITCH[0]! }, bestCost = Infinity;
+    // Something in the way? First another side, or a look from higher up (over a planter, a table, a
+    // bush) with both still in the picture; coming closer, which pushes the player out of it, is last.
     for (const zoom of [1, 0.82, 0.68]) {
       const t = this.talkTarget(a, b, alone, zoom);
-      const d = Math.max(3.4, full * zoom), flat = Math.cos(pitch) * d, cy = t.y + Math.sin(pitch) * d;
-      for (const off of [0, 0.18, -0.15, 0.36, 0.55, 0.75, 0.95]) {
-        const delta = clamp(ideal + off, 0.45, 1.6);
-        for (const side of [1, -1]) {
-          const yaw = angleDelta(0, front + side * delta);
-          const cx = t.x + Math.sin(yaw) * flat, cz = t.z + Math.cos(yaw) * flat;
-          let cost = Math.abs(delta - ideal) * 0.7 + (1 - zoom) * 2.2 + Math.abs(angleDelta(this.camYaw, yaw)) * 0.2;
-          cost += (isl.blockedView(cx, cy, cz, a.x, t.y, a.z) * (zoom < 1 ? 0.5 : 1) + isl.blockedView(cx, cy, cz, b.x, t.y, b.z)) * 1.2;
-          cost += isl.blockedView(cx, cy, cz, t.x, t.y, t.z) * 0.5;
-          // the one in front must not cover the other (least of all the friend's face)
-          const ax = a.x - cx, az = a.z - cz, bx = b.x - cx, bz = b.z - cz;
-          const da = Math.max(0.5, Math.hypot(ax, az)), db = Math.max(0.5, Math.hypot(bx, bz));
-          const between = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
-          const over = clamp((0.46 / da + 0.4 / db - between) / (0.8 / db), 0, 1);
-          cost += over * (da < db ? 2.5 : 0.8) * (1 - alone);
-          if (cost < bestCost - 1e-6) { bestCost = cost; best = { yaw, zoom }; }
+      for (const pitch of TALK_PITCH) {
+        const d = Math.max(3.4, fullAt(pitch) * zoom), flat = Math.cos(pitch) * d, cy = t.y + Math.sin(pitch) * d;
+        const fixed = (1 - zoom) * 5 + (pitch - TALK_PITCH[0]!) * 1.5;
+        for (const off of [0, 0.18, -0.15, 0.36, 0.55, 0.75, 0.95]) {
+          const delta = clamp(ideal + off, 0.45, 1.6);
+          for (const side of [1, -1]) {
+            const yaw = angleDelta(0, front + side * delta);
+            const cx = t.x + Math.sin(yaw) * flat, cz = t.z + Math.cos(yaw) * flat;
+            let cost = fixed + Math.abs(delta - ideal) * 0.7 + Math.abs(angleDelta(this.camYaw, yaw)) * 0.2;
+            cost += (isl.blockedView(cx, cy, cz, a.x, t.y, a.z, true) * (zoom < 1 ? 0.5 : 1) + isl.blockedView(cx, cy, cz, b.x, t.y, b.z, true)) * 1.2;
+            cost += isl.blockedView(cx, cy, cz, t.x, t.y, t.z, true) * 0.5;
+            // the one in front must not cover the other (least of all the friend's face); from higher up it covers less
+            const ax = a.x - cx, az = a.z - cz, bx = b.x - cx, bz = b.z - cz;
+            const da = Math.max(0.5, Math.hypot(ax, az)), db = Math.max(0.5, Math.hypot(bx, bz));
+            const between = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+            const over = clamp((0.46 / da + 0.4 / db - between) / (0.8 / db), 0, 1);
+            cost += over * (da < db ? 2.5 : 0.8) * (1 - alone) * (1 - (pitch - TALK_PITCH[0]!) * 1.2);
+            if (cost < bestCost - 1e-6) { bestCost = cost; best = { yaw, zoom, pitch }; }
+          }
         }
       }
     }
@@ -857,18 +867,20 @@ class WorldImpl implements World {
       const pair = clamp(Math.asin(Math.min(1, 0.92 / Math.max(sep, 0.3))), base, 1.5);
       const ideal = pair * (1 - alone) + 0.42 * alone;
       const across = sep * Math.sin(ideal) * (1 - alone), deep = sep * Math.cos(ideal) * (1 - alone);
-      pitch = 0.3; range = 9;
-      const full = clamp(Math.max(((across + (portrait ? 0.78 : 1.2)) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + deep * Math.sin(pitch)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
+      range = 9;
+      // from how far both fit: side by side across the screen, and (seen from above) one behind the other
+      const fullAt = (pt: number): number => clamp(Math.max(((across + (portrait ? 0.78 : 1.2)) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + deep * Math.sin(pt)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
       const at = this.talkAt;
-      const stepped = (me.x - at[0]) ** 2 + (me.z - at[1]) ** 2 + (talk.x - at[2]) ** 2 + (talk.z - at[3]) ** 2 > 0.2;
+      const stepped = (me.x - at[0]!) ** 2 + (me.z - at[1]!) ** 2 + (talk.x - at[2]!) ** 2 + (talk.z - at[3]!) ** 2 > 0.2;
       if (this.talkPick !== this.talk || stepped) {
         this.talkPick = this.talk; this.talkAt = [me.x, me.z, talk.x, talk.z];
-        const view = this.pickTalkView(me, talk, full, pitch, ideal, alone);
-        this.talkYaw = view.yaw; this.talkZoom = view.zoom;
+        const view = this.pickTalkView(me, talk, fullAt, ideal, alone);
+        this.talkYaw = view.yaw; this.talkZoom = view.zoom; this.talkPitch = view.pitch;
       }
       const t = this.talkTarget(me, talk, alone, this.talkZoom);
       tx = t.x; ty = t.y; tz = t.z;
-      dist = Math.max(3.4, full * this.talkZoom);
+      pitch = this.talkPitch;
+      dist = Math.max(3.4, fullAt(pitch) * this.talkZoom);
       yaw = this.talkYaw;
     } else {
       // how many world units fit across the screen: a phone held upright is narrow, so it comes in closer

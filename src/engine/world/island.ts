@@ -14,7 +14,8 @@ import { Nav, type Collider } from './nav';
 import { buildTerrain, type Terrain } from './terrain';
 
 /** Something tall enough to get between the camera and a conversation: a circle from `bottom` to `top`. */
-interface ViewBlocker { x: number; z: number; r: number; top: number; bottom: number }
+/** `of` = which prop it is a piece of (a tree is several rings, a string of flags a row of pieces). */
+interface ViewBlocker { x: number; z: number; r: number; top: number; bottom: number; of: number }
 
 export interface PropInst {
   def: PropPlacement;
@@ -62,6 +63,76 @@ function modelBounds(m: Model): THREE.Box3 {
   return b;
 }
 
+/**
+ * How wide a model is at each height, as a few stacked rings around its upright axis (model units):
+ * a tree is a thin trunk under a wide crown, a lamp a thin pole under its head. A camera can then
+ * look past the trunk or the pole instead of treating the whole thing as one fat column.
+ */
+function modelRings(m: Model, bounds: THREE.Box3): { bottom: number; top: number; r: number }[] {
+  const y0 = Math.max(0, bounds.min.y), y1 = bounds.max.y, n = 6, h = (y1 - y0) / n;
+  if (!(h > 0)) return [];
+  const wide = new Array<number>(n).fill(0);
+  for (const g of [m.hard, m.soft]) {
+    if (!g?.vertexCount) continue;
+    const P = g.pos, I = g.idx;
+    for (let i = 0; i + 2 < I.length; i += 3) {
+      let lo = Infinity, hi = -Infinity, rad = 0;
+      for (let k = 0; k < 3; k++) {
+        const o = I[i + k]! * 3, y = P[o + 1]!;
+        if (y < lo) lo = y;
+        if (y > hi) hi = y;
+        rad = Math.max(rad, Math.hypot(P[o]!, P[o + 2]!));
+      }
+      if (hi < y0) continue;
+      const a = Math.min(n - 1, Math.max(0, Math.floor((lo - y0) / h))), b = Math.min(n - 1, Math.max(0, Math.floor((hi - y0) / h - 1e-6)));
+      for (let j = a; j <= b; j++) if (rad > wide[j]!) wide[j] = rad;
+    }
+  }
+  // neighbours of about the same width become one ring
+  const rings: { bottom: number; top: number; r: number }[] = [];
+  for (let j = 0; j < n; j++) {
+    const r = wide[j]!;
+    if (r <= 0) continue;
+    const last = rings[rings.length - 1];
+    const bottom = y0 + j * h, top = y0 + (j + 1) * h;
+    if (last && Math.abs(last.top - bottom) < 1e-6 && Math.max(last.r, r) <= Math.min(last.r, r) * 1.35) { last.top = top; last.r = Math.max(last.r, r); }
+    else rings.push({ bottom, top, r });
+  }
+  return rings;
+}
+
+/**
+ * A long thin model cut into `n` pieces along its length: how low and how high each piece reaches
+ * (model units; null where it has nothing). A string of paper flags sags between its poles, so its
+ * middle hangs lower than its ends and nothing of it stands where the flags are not.
+ */
+function modelSpans(m: Model, bounds: THREE.Box3, alongX: boolean, n: number): ({ bottom: number; top: number } | null)[] {
+  const a0 = alongX ? bounds.min.x : bounds.min.z, len = (alongX ? bounds.max.x : bounds.max.z) - a0;
+  const out = new Array<{ bottom: number; top: number } | null>(n).fill(null);
+  if (!(len > 0)) return out;
+  const piece = (u: number): number => Math.min(n - 1, Math.max(0, Math.floor(((u - a0) / len) * n)));
+  for (const g of [m.hard, m.soft]) {
+    if (!g?.vertexCount) continue;
+    const P = g.pos, I = g.idx;
+    for (let i = 0; i + 2 < I.length; i += 3) {
+      let lo = Infinity, hi = -Infinity, u0 = Infinity, u1 = -Infinity;
+      for (let k = 0; k < 3; k++) {
+        const o = I[i + k]! * 3, y = P[o + 1]!, u = P[o + (alongX ? 0 : 2)]!;
+        if (y < lo) lo = y;
+        if (y > hi) hi = y;
+        if (u < u0) u0 = u;
+        if (u > u1) u1 = u;
+      }
+      for (let j = piece(u0), b = piece(u1 - 1e-6); j <= b; j++) {
+        const span = out[j];
+        if (!span) out[j] = { bottom: lo, top: hi };
+        else { if (lo < span.bottom) span.bottom = lo; if (hi > span.top) span.top = hi; }
+      }
+    }
+  }
+  return out;
+}
+
 export class Island {
   readonly group = new THREE.Group();
   readonly terrain: Terrain;
@@ -78,6 +149,7 @@ export class Island {
   /** Every placed prop as a rough upright cylinder: what can stand between a camera and a character. */
   private blockers: ViewBlocker[] = [];
   private festBlockers: ViewBlocker[] = [];
+  private blockerProps = 0;
   private season: 'none' | 'fiesta' = 'none';
   private festive = new THREE.Group();
   private findGroup = new THREE.Group();
@@ -138,11 +210,25 @@ export class Island {
         const row = long > 1.2 && long > thin * 2.2 ? Math.min(24, Math.ceil(long / thin)) : 1;
         const mx = ((bounds.max.x + bounds.min.x) / 2) * s, mz = ((bounds.max.z + bounds.min.z) / 2) * s;
         const top = y + inst.height, bottom = y + Math.max(0, bounds.min.y) * s;
-        for (let i = 0; i < row; i++) {
-          const u = row === 1 ? 0 : (((i + 0.5) / row) * 2 - 1) * long;
-          const lx = row === 1 ? 0 : mx + (ex >= ez ? u : 0), lz = row === 1 ? 0 : mz + (ex >= ez ? 0 : u);
-          const b: ViewBlocker = { x: p.x + lx * cos + lz * sin, z: p.z - lx * sin + lz * cos, r: row === 1 ? Math.max(0.2, wide) : thin, top, bottom };
-          (festive ? this.festBlockers : this.blockers).push(b); own.blockers.push(b);
+        const of = ++this.blockerProps;
+        const add = (q: Omit<ViewBlocker, 'of'>): void => { const b = { ...q, of }; (festive ? this.festBlockers : this.blockers).push(b); own.blockers.push(b); };
+        if (row === 1) {
+          // as wide as it really is at each height (a thin trunk or pole, a wide crown or head)
+          const rings = modelRings(m, bounds);
+          if (rings.length) for (const ring of rings) add({ x: p.x, z: p.z, r: Math.max(0.1, ring.r * s), top: y + ring.top * s, bottom: y + ring.bottom * s });
+          else add({ x: p.x, z: p.z, r: Math.max(0.2, wide), top, bottom });
+        } else {
+          // each piece of the row only as high and as low as the thing is there
+          const spans = modelSpans(m, bounds, ex >= ez, row);
+          const known = spans.some(Boolean);
+          for (let i = 0; i < row; i++) {
+            const span = spans[i];
+            if (known && !span) continue;
+            const u = (((i + 0.5) / row) * 2 - 1) * long;
+            const lx = mx + (ex >= ez ? u : 0), lz = mz + (ex >= ez ? 0 : u);
+            add({ x: p.x + lx * cos + lz * sin, z: p.z - lx * sin + lz * cos, r: thin,
+              top: span ? y + span.top * s : top, bottom: span ? y + Math.max(0, span.bottom) * s : bottom });
+          }
         }
       }
       const solid = p.solid ?? inst.radius;
@@ -230,36 +316,49 @@ export class Island {
     return null;
   }
 
-  /** Height of the surface a critter stands on: the ground, or a deck above it. */
   /**
    * How much stands in the way between a camera at (cx, cy, cz) and a point (tx, ty, tz): 0 = a clear
    * view. Props count more the closer they are to the camera (they look bigger there).
+   *
+   * `graded` (for choosing among camera spots): a thing that only grazes the character's side, feet or
+   * the top of the head counts for little, one that stands right in front counts in full. Without it
+   * every touch counts in full (is the player behind something at all?).
    */
-  blockedView(cx: number, cy: number, cz: number, tx: number, ty: number, tz: number): number {
+  blockedView(cx: number, cy: number, cz: number, tx: number, ty: number, tz: number, graded = false): number {
     const dx = tx - cx, dz = tz - cz, len2 = dx * dx + dz * dz || 1;
     let cost = 0;
     const scan = (list: ViewBlocker[]): void => {
+      // the pieces of one prop follow each other in the list: the worst of them counts, not their sum
+      let of = 0, most = 0;
       for (const b of list) {
         const t = ((b.x - cx) * dx + (b.z - cz) * dz) / len2;
         if (t < 0.02 || t > 0.96) continue;
         // the character is about 0.45 to each side of the line where it stands, and a point at the camera
         const side = Math.hypot(cx + dx * t - b.x, cz + dz * t - b.z);
-        if (side > b.r * 0.85 + 0.15 + 0.4 * t) continue;
+        const reach = b.r * 0.85 + 0.15 + 0.4 * t;
+        if (side > reach) continue;
         const h = cy + (ty - cy) * t;
-        if (b.top < h - 0.25) continue; // the view passes over it
-        if (b.bottom > h + 0.25 + 0.6 * t) continue; // it hangs above the view of the head
-        cost += 1 + (1 - t) * 1.5;
+        const under = h - 0.25, over = h + 0.25 + 0.6 * t;
+        if (b.top < under) continue; // the view passes over it
+        if (b.bottom > over) continue; // it hangs above the view of the head
+        // a thin pole hides a sliver, a trunk or a wall hides the friend
+        let c = (1 + (1 - t) * 1.5) * Math.min(1, Math.max(0.3, b.r / 0.35));
+        if (graded) c *= Math.min(1, (reach - side) / 0.35) * Math.min(1, (b.top - under) / 0.3) * Math.min(1, (over - b.bottom) / 0.4);
+        if (b.of === of) { if (c > most) { cost += c - most; most = c; } }
+        else { cost += c; of = b.of; most = c; }
       }
     };
     // a camera standing inside something (a house, the crown of a tree) sees nothing at all
     const inside = (list: ViewBlocker[]): void => {
-      for (const b of list) if (cy < b.top + 0.2 && cy > b.bottom - 0.2 && Math.hypot(cx - b.x, cz - b.z) < b.r * 0.9 + 0.2) cost += 3;
+      let of = 0;
+      for (const b of list) if (b.of !== of && cy < b.top + 0.2 && cy > b.bottom - 0.2 && Math.hypot(cx - b.x, cz - b.z) < b.r * 0.9 + 0.2) { cost += 3; of = b.of; }
     };
     scan(this.blockers); inside(this.blockers);
     if (this.season === 'fiesta') { scan(this.festBlockers); inside(this.festBlockers); }
     return cost;
   }
 
+  /** Height of the surface a critter stands on: the ground, or a deck above it. */
   heightAt(x: number, z: number): number {
     const y = this.terrain.heightAt(x, z);
     const d = this.decks.length ? this.deckAt(x, z) : null;
