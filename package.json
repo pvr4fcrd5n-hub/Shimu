@@ -11,9 +11,9 @@
     "test": "vitest run",
     "shot": "node tools/shot.mjs",
     "check:offline": "node tools/check-offline.mjs",
-    "build:worker": "node tools/build-worker.mjs",
-    "serve:worker": "node tools/serve-worker.mjs",
-    "deploy": "node tools/deploy.mjs",
+    "site:dev": "SHIMU_LOCAL=1 wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "site:check": "SHIMU_LOCAL=1 wrangler deploy --dry-run",
+    "release:check": "node tools/release-gate.mjs --check",
     "icons": "node tools/make-icons.mjs"
   },
   "dependencies": {
@@ -28,6 +28,7 @@
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.176.0"
   }
 }

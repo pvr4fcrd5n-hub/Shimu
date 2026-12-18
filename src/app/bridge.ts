@@ -39,6 +39,15 @@ function lotOfProp(propId: string, lots: SpotDef[]): string | null {
   return best;
 }
 
+/**
+ * The name over a sibling's door. The HUD's label pill fits ~14 characters on a phone, so a long
+ * name is shown alone ("Maríaluisa12") instead of "Casita de Marí…".
+ */
+function lotLabel(name: string): string {
+  const full = `Casita de ${name}`;
+  return full.length <= 14 ? full : name;
+}
+
 export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOptions = {}): { dispose(): void } {
   const { game, world, ui, audio, actions } = app;
   const off: (() => void)[] = [];
@@ -148,7 +157,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       const propId = spot.prop ?? spot.id;
       props[propId] = owner && h.roof ? { roof: h.roof, hidden: false } : { hidden: true };
       for (const q of layout!.props) if (q.id && q.id !== propId && lotOfProp(q.id, lots) === spot.id) props[q.id] = { hidden: !owner };
-      spots[spot.id] = owner ? { label: h.mine ? 'Mi casita' : `Casita de ${owner.name}` } : { off: true };
+      spots[spot.id] = owner ? { label: h.mine ? 'Mi casita' : lotLabel(owner.name) } : { off: true };
     });
     const spKey = JSON.stringify(spots);
     if (spKey !== keys.spots) { keys.spots = spKey; world.setSpots(spots); }
@@ -180,8 +189,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       if ((log?.life ?? []).some(r => r.quest.status === 'open')) { const b = layout.spots.find(s => s.service === 'questboard'); if (b) spot(b.id, 'life'); }
       const f = fiesta(save, env, p.id);
       if (f.active && f.canHitPinata) { const s = layout.spots.find(q => q.service === 'pinata'); if (s) spot(s.id, 'gift'); }
-      // a sibling's ¡Día completo!: a golden star over their casita
-      lots.forEach((s, i) => { const h = homes[i]; if (h?.profile && !h.mine && h.dayComplete) spot(s.id, 'new'); });
+      // a sibling's ¡Día completo!: a rosette over their casita
+      lots.forEach((s, i) => { const h = homes[i]; if (h?.profile && !h.mine && h.dayComplete) spot(s.id, 'party'); });
     }
     const mKey = JSON.stringify(marks);
     if (mKey !== keys.markers) { keys.markers = mKey; world.setMarkers(marks); }

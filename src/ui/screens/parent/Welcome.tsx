@@ -32,7 +32,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     if (n === null) return;
     setAdded(n);
     confetti({ count: 60 });
-    notify({ text: n ? `¡Listo! ${n} tareas para cada día` : 'Ya tenías estas tareas', icon: 'check', tone: 'leaf' });
+    // no toast here: it would sit over "Empezar" on the next page, which already says how many tasks there are
     setTimeout(() => setStep('done'), 700);
   };
 

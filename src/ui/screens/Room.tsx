@@ -211,7 +211,7 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
           <Icon name={edit ? 'sofa' : 'home'} size={26} />
           {edit && info
             ? <span class="s-room__count" aria-label={`Decorar: ${info.count} de ${info.max} muebles`}>{info.count}/{info.max}</span>
-            : <span class="s-room__title-t">{title}</span>}
+            : <span class={cx('s-room__title-t', title.length > 15 && 'is-long')}>{title}</span>}
         </h1>
         {edit && (info && info.count > 0
           ? <IconButton icon="broom" label="Guardar todo" size="md" hud class="s-room__all" onClick={() => setAskStoreAll(true)} />

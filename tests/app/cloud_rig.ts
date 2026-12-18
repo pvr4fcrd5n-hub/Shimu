@@ -1,12 +1,14 @@
 /**
- * Test rig for the family-cloud network client (src/app/cloud.ts): the REAL server (`createWorker`
- * from server/index.ts on an in-memory SQLite D1) reached through an injected fetch that can be
+ * Test rig for the family-cloud network client (src/app/cloud.ts): the REAL server, exactly as it
+ * goes online (the Worker of server/cloudflare.ts and its Durable Object, whose storage is an
+ * in-memory SQLite here: server/dev/do-sqlite.ts), reached through an injected fetch that can be
  * told to fail, time out, lose an answer after the server did the work, or answer garbage; manual
  * timers per device; devices that are a real `createGame` over their own memory storage plus a
  * client, and can be reloaded (new game + new client over the same storage) at any time.
  */
-import { createWorker } from '../../server/index';
-import { memoryD1, type TestD1 } from '../../server/dev/d1-sqlite';
+import site, { FamilyCloud } from '../../server/cloudflare';
+import type { TestD1 } from '../../server/dev/d1-sqlite';
+import { memoryNamespace, objectD1 } from '../../server/dev/do-sqlite';
 import { createCloudClient, type CloudClientImpl, type CloudTimers, type FetchLike } from '../../src/app/cloud';
 import { CONFIG } from '../../src/core/config';
 import { createGame, createManualClock, type Game, type ManualClock } from '../../src/core/game';
@@ -60,8 +62,11 @@ export type Fault = 'offline' | 'timeout' | 'lose' | 'lose_timeout' | 'garbage' 
 export interface NetReq { method: string; path: string; body?: any; device: string }
 
 export class Net {
-  db: TestD1 = memoryD1();
-  worker = createWorker(new Map());
+  /** The family cloud as it runs online: every family in the one object named 'families'. */
+  cloud = memoryNamespace(state => new FamilyCloud(state));
+  /** That object's tables, for assertions. */
+  db: TestD1 = objectD1(this.cloud.storageOf('families'));
+  worker = { fetch: (request: Request): Promise<Response> => site.fetch(request, this.noDb ? {} : { FAMILY_CLOUD: this.cloud }) };
   /** Decide a fault for a request (undefined = normal). */
   fault: ((r: NetReq) => Fault | undefined) | null = null;
   log: { device: string; method: string; path: string; status: number | string }[] = [];
@@ -73,7 +78,7 @@ export class Net {
     if (body !== undefined) headers.set('content-type', 'application/json');
     const res = await this.worker.fetch(new Request('https://shimu.test/api/v1/' + path, {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-    }), { DB: this.noDb ? undefined : this.db });
+    }));
     const text = await res.text();
     return { status: res.status, json: text ? JSON.parse(text) : null };
   }
@@ -100,7 +105,7 @@ export class Net {
       // the site may live under a sub-path; the Worker answers /api/v1/… at its root
       const res = await this.worker.fetch(new Request('https://shimu.test/api/v1/' + path, {
         method: init.method, headers: init.headers, body: init.body,
-      }), { DB: this.noDb ? undefined : this.db });
+      }));
       const text = await res.text();
       if (f === 'lose') { note('lost'); throw new TypeError('Network connection lost'); }
       if (f === 'lose_timeout') { note('lost'); return hang(); }

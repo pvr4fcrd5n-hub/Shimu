@@ -25,6 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # the Worker and its settings, bundled exactly as Cloudflare will (nothing is uploaded)
+      - run: npm run site:check
       - uses: actions/upload-artifact@v4
         with:
           name: dist

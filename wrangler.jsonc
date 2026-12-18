@@ -1,0 +1,32 @@
+{
+  // How this repository goes online: the Cloudflare Worker is connected to this repository, so a
+  // push to the main line runs `npx wrangler deploy`, which reads this file. See docs/DEPLOY.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Must be the name of the Worker in the Cloudflare dashboard.
+  "name": "club-de-estudio",
+  "main": "server/cloudflare.ts",
+  "compatibility_date": "2026-12-01",
+
+  // Runs before every deploy. The gate stops every commit that is not a release (its first line
+  // must start with "Release"), then the game is built into dist/.
+  "build": { "command": "node tools/release-gate.mjs && npm run build" },
+
+  // The built game, served by the platform itself (headers: public/_headers). Addresses that are
+  // not a built file go to the Worker (server/cloudflare.ts): /api/… and "not found".
+  "assets": { "directory": "./dist", "not_found_handling": "none" },
+
+  // The family cloud keeps its data in one Durable Object with its own SQLite database: nothing to
+  // create by hand, no id in this repository.
+  //
+  // NOT TURNED ON YET, on purpose. The platform cannot roll a site back across the moment a
+  // Durable Object class is created, so once these two lines go online the "Rollback" button can
+  // no longer return to any version from before (docs/DEPLOY.md, "Turning the family cloud on").
+  // Until then /api answers "no sync here" and the game simply plays on each device by itself.
+  // "durable_objects": { "bindings": [{ "name": "FAMILY_CLOUD", "class_name": "FamilyCloud" }] },
+  // "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyCloud"] }],
+
+  // Errors of the Worker are kept for a few days in the dashboard. Request lines are NOT logged:
+  // an address under /api carries a family's code.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

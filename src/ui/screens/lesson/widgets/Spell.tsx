@@ -66,9 +66,12 @@ export function SpellWidget({ p, big, locked, result, onChange }: WidgetProps<'s
           );
         })}
       </div>
-      <div class="s-lpool s-lpool--letters" aria-label="Letras">
-        {p.tiles.map((t, d) => <Tile key={d} onTap={() => put(d)} ghost={filled.includes(d) || !!right} disabled={locked} label={t} class="s-ltile--letter">{t}</Tile>)}
-      </div>
+      {/* once the word is shown, the empty places of the pool would look like more slots: hide it */}
+      {!right && (
+        <div class="s-lpool s-lpool--letters" aria-label="Letras">
+          {p.tiles.map((t, d) => <Tile key={d} onTap={() => put(d)} ghost={filled.includes(d)} disabled={locked} label={t} class="s-ltile--letter">{t}</Tile>)}
+        </div>
+      )}
     </div>
   );
 }

@@ -37,8 +37,8 @@ function afterServer(net: Net, hook: (method: string, path: string) => void): vo
   const inner = net.worker;
   net.worker = {
     ...inner,
-    async fetch(req: Request, env: never) {
-      const res = await inner.fetch(req, env);
+    async fetch(req: Request) {
+      const res = await inner.fetch(req);
       hook(req.method, new URL(req.url).pathname);
       return res;
     },

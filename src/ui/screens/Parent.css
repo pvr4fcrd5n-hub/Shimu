@@ -26,6 +26,19 @@
 .s-parent__tabs .k-tab {
   padding-inline: 14px;
 }
+/* the row scrolls sideways on phones: fade the edge where more tabs wait */
+.s-parent__tabs[data-more-r='1'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+.s-parent__tabs[data-more-l='1'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+}
+.s-parent__tabs[data-more-l='1'][data-more-r='1'] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
 .s-parent__layout {
   display: block;
 }

@@ -19,21 +19,25 @@ export function OrderWidget({ p, big, locked, result, onChange }: WidgetProps<'o
     ? (result!.correct as string[]).map((t, i) => ({ text: t, key: 'c' + i, k: i }))
     : placed.map((d, i) => ({ text: p.tokens[d], key: 'd' + d, k: i }));
   const empty = Math.max(0, p.needed - row.length);
+  // whole sentences (a story to put in order) stack as numbered lines instead of wrapping as words
+  const lines = p.tokens.some(t => [...t].length > 18);
 
   return (
-    <div class={cx('s-lorder', big && 's-lorder--big')}>
+    <div class={cx('s-lorder', big && 's-lorder--big', lines && 's-lorder--lines')}>
       <div class={cx('s-lrow', showRight && (result!.ok ? 'is-right' : 'is-fixed'))} aria-label="Tu respuesta">
         {row.map(r => (
           <Tile key={r.key} onTap={showRight ? undefined : () => remove(r.k)} state={showRight ? 'right' : null} label={`${r.text}: quitar`}>{r.text}</Tile>
         ))}
         {Array.from({ length: empty }, (_, i) => <span key={'e' + i} class={cx('s-lslot', i === 0 && !locked && 'is-next')} aria-hidden="true" />)}
       </div>
-      <div class="s-lpool" aria-label="Fichas">
-        {p.tokens.map((t, d) => (
-          <Tile key={d} onTap={() => add(d)} ghost={placed.includes(d) || !!showRight} disabled={locked} label={t}>{t}</Tile>
-        ))}
-      </div>
-      {showRight && !result!.ok && placed.length > 0 && (
+      {!showRight && (
+        <div class="s-lpool" aria-label="Fichas">
+          {p.tokens.map((t, d) => (
+            <Tile key={d} onTap={() => add(d)} ghost={placed.includes(d)} disabled={locked} label={t}>{t}</Tile>
+          ))}
+        </div>
+      )}
+      {showRight && !result!.ok && placed.length > 0 && !lines && (
         <p class="s-lwidget-note">Tú pusiste: <span>{placed.map(d => p.tokens[d]).join(' ')}</span></p>
       )}
     </div>

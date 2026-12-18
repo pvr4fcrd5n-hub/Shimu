@@ -139,6 +139,7 @@ export function FeedbackPanel({ outcome, answerLine, onNext, onSpeak, extraPrais
         {ok && extraPraise && <span class="s-lfeed__line">{extraPraise}</span>}
         {!ok && answerLine && <span class="s-lfeed__answer">{TEXT.rightWas} <b>{answerLine}</b></span>}
         {!ok && explain.map((t, i) => <span key={i} class="s-lfeed__line">{t}</span>)}
+        {!ok && !answerLine && !explain.length && <span class="s-lfeed__line">{TEXT.lookUp}</span>}
         {!ok && outcome.comesBack && <span class="s-lfeed__back"><Icon name="refresh" size={18} /> {TEXT.comesBack}</span>}
       </div>
       {!ok && onSpeak && explain.length > 0 && <SpeakerButton onSpeak={onSpeak} label="Escuchar" class="s-lfeed__say" />}

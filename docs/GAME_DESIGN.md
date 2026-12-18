@@ -349,8 +349,10 @@ Susurro around day 5, level 9 around day 7 and 15 around day 21, 55–65 box pie
 - Family options: approvalDefault off, dailyPasses 1, dayStartHour 4, quietHours off
   (21:00–07:00 when enabled), showGradeToChild on, maxStudyQuestsPerDay 3.
 - Starter routine "Vacaciones" (parent adds it in one tap, all daily, for everyone): Tender la
-  cama (1, mañana) · Lavarme los dientes (1, mañana) · Leer 20 minutos (2, tarde) · Recoger mi
-  cuarto (2, tarde) · Ayudar a poner la mesa (1, tarde) · Lavarme los dientes (1, noche).
+  cama (1, mañana) · Lavarme los dientes en la mañana (1, mañana) · Leer 20 minutos (2, tarde) ·
+  Recoger mi cuarto (2, tarde) · Ayudar a poner la mesa (1, tarde) · Lavarme los dientes en la
+  noche (1, noche). The two tooth tasks carry the moment in the title so a new reader can tell
+  them apart in the list.
   More one-tap suggestions by category live in `src/data/routines.ts`.
 - Suggested Premios (inactive until the parent turns them on, weekly limit 2): 30 minutos de
   videojuego 200 · Elegir la película 150 · Postre especial 120 · Dormir 30 minutos más tarde

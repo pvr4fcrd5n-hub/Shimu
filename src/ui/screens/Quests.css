@@ -539,4 +539,8 @@
 }
 @media (max-width: 480px) {
   .s-quests .k-tab > .k-icon { display: none; }
+  /* three tabs with counts must fit a 390 px phone without scrolling sideways */
+  .s-quests .k-tabs { gap: 4px; padding-inline: 2px; }
+  .s-quests .k-tab { padding: 0 8px; gap: 4px; font-size: var(--fs-sm); }
+  .s-quests .k-tab .k-badge--count { min-width: 20px; height: 20px; padding: 0 4px; }
 }

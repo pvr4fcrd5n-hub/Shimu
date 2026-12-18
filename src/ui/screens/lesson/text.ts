@@ -26,6 +26,7 @@ export const INVITE_LINES = [
 
 export const TEXT = {
   check: 'Comprobar',
+  lookUp: 'Mira arriba cómo va.',
   next: 'Seguir',
   understood: '¡Entendido!',
   readDone: 'Ya lo leí',

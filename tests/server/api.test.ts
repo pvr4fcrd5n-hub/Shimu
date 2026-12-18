@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CODE_ALPHABET, CODE_LENGTH, familyId, handleApi, newCode, normalizeCode } from '../../server/api';
 import { LIMITS } from '../../server/store';
 import { memoryD1, type TestD1 } from '../../server/dev/d1-sqlite';
+import { memoryDoD1 } from '../../server/dev/do-sqlite';
 
 const T0 = Date.UTC(2026, 11, 18, 15, 0, 0);
 const HOUR = 3_600_000;
@@ -28,7 +29,13 @@ async function family(ip = '10.0.0.1'): Promise<string> {
   return r.json.code as string;
 }
 
-beforeEach(() => { db = memoryD1(); now = T0; });
+// The whole file runs twice: on Node's SQLite directly, and through the Durable Object adapter
+// that carries the same store online (server/do-sql.ts). Both must behave the same.
+describe.each([
+  ['plain SQLite', memoryD1],
+  ['a Durable Object', memoryDoD1],
+] as const)('the family cloud API on %s', (_backend, makeDb) => {
+beforeEach(() => { db = makeDb(); now = T0; });
 
 describe('family codes', () => {
   it('uses only letters and digits that cannot be confused', () => {
@@ -310,4 +317,6 @@ describe('answers', () => {
     expect((await call('GET', '/api/v2/ping')).status).toBe(404);
     expect((await call('GET', '/api/v1/families')).status).toBe(405);
   });
+});
+
 });

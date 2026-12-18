@@ -81,7 +81,9 @@ same-origin relative `fetch` of `content/` and `remote/`.
 Rules and wire format: `docs/FAMILY_CLOUD.md`. Layers:
 
 ```
-server/                  Cloudflare Worker: /api/v1/… (api.ts, store.ts on D1) + the built files (static.ts)
+server/                  Cloudflare Worker (cloudflare.ts): /api/v1/… = api.ts + store.ts, kept by one
+                         Durable Object with SQLite (do-sql.ts). The built game is served by the
+                         platform as static files (public/_headers). How it goes online: docs/DEPLOY.md
 src/core/cloud/          pure rules: merge, pull, moves, commands, selectors; client.ts = the client's
                          contract (CloudClient, CloudClientStatus, CloudError) and cloudErrorText()
 src/app/cloud.ts         the network client: createCloudClient({ game, fetch, timers, online, visible, base })
@@ -103,19 +105,23 @@ src/ui/…                 "Familia y dispositivos" and the title-screen join, t
 - Flows for the UI: `available`, `create`, `join(code)`, `bringHere(id)`, `useParked(id)`,
   `unlink({discardParked?})`, `deleteFamily({discardParked?})`; `status.get()/subscribe()`.
   Word errors with `cloudErrorText(error, flow)` (core/cloud). Never log the family code.
-- Tests: `tests/app/cloud*.test.ts` run the client against the real Worker in-process
-  (`createWorker` + `memoryD1()` from `server/dev/d1-sqlite.ts`) through a fetch that can fail,
-  time out, lose answers or answer garbage (`tests/app/cloud_rig.ts`), plus a seeded soak.
-- Run it as deployed, two browsers = two devices of one family:
+- Tests: `tests/app/cloud*.test.ts` run the client against the code that really goes online,
+  in-process (the Worker of `server/cloudflare.ts` and its Durable Object over an in-memory SQLite,
+  `server/dev/do-sqlite.ts`) through a fetch that can fail, time out, lose answers or answer
+  garbage (`tests/app/cloud_rig.ts`), plus a seeded soak. `tests/server/api.test.ts` runs the API
+  on both databases (plain SQLite and the Durable Object adapter).
+- Run it as deployed (the real Workers runtime, on this machine), two browsers = two devices of
+  one family:
 
   ```
-  npm run build && node tools/build-worker.mjs && node tools/serve-worker.mjs   # http://127.0.0.1:8787
-  # --db family.sqlite keeps the family between runs; --no-db = a site without the cloud
+  npm run site:dev                                         # http://127.0.0.1:8787 (builds first)
+  node tools/cloud-http-check.mjs http://127.0.0.1:8787    # 30 checks of the API over real HTTP
   ```
 
-  The cloud only answers at the origin root (`/api/v1/…`): serve the game from the root of the
-  Worker's host (the relative `api/v1` base then resolves there). `npm run dev` has no API: the
-  client simply reports `available() → false` there.
+  The cloud only answers at the origin root (`/api/v1/…`): the game is served from the root of the
+  site (the relative `api/v1` base then resolves there). `npm run dev` has no API: the client
+  simply reports `available() → false` there. The same happens online while the family cloud is
+  not turned on in `wrangler.jsonc` (docs/DEPLOY.md).
 
 ## Study content (`src/app/content.ts`, engine in `src/core/learning`, docs/LEARNING.md)
 
@@ -177,6 +183,8 @@ npm run typecheck    # tsc --noEmit — must be clean
 npm test             # vitest (core logic, content validation)
 npm run build        # production build into dist/ (relative base, works on any sub-path)
 node tools/shot.mjs --url <url> --out <png> [--preset phone|tablet] [--eval "js"]   # screenshots
+npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md
+npm run site:check   # bundle the Worker and its settings as a deploy would; uploads nothing
 ```
 
 Several agents work in this repo at once: only edit files you own, never reformat others'

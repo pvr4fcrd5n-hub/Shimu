@@ -60,9 +60,9 @@ export function FillWidget({ p, big, locked, result, onChange }: WidgetProps<'fi
           </span>
         ))}
       </p>
-      {bank && (
+      {bank && !showRight && (
         <div class="s-lpool" aria-label="Palabras">
-          {bank.map((w, d) => <Tile key={d} onTap={() => put(d)} ghost={slots.includes(d) || !!showRight} disabled={locked} label={w}>{w}</Tile>)}
+          {bank.map((w, d) => <Tile key={d} onTap={() => put(d)} ghost={slots.includes(d)} disabled={locked} label={w}>{w}</Tile>)}
         </div>
       )}
       {showRight && !result!.ok && !bank && typed.some(t => t.trim()) && (

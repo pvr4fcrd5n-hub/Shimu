@@ -1,7 +1,8 @@
 /**
- * A stand-in for a Cloudflare D1 database, on Node's built-in SQLite — the same SQL dialect the
- * real thing runs, so the server's queries are really executed by the tests and by the local
- * server (`node tools/serve-worker.mjs`). Never part of the deployed Worker.
+ * The plainest database for the store's tests: Node's built-in SQLite behind the store's database
+ * interface — the same SQL dialect the real thing runs, so the server's queries are really
+ * executed. (dev/do-sqlite.ts is the stand-in for what runs online.) Never part of the deployed
+ * Worker.
  */
 import { DatabaseSync } from 'node:sqlite';
 import type { D1Like, D1Result, D1Stmt } from '../types';

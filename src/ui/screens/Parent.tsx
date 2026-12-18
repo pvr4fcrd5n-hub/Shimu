@@ -86,6 +86,20 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
     row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
   }, [page, unlocked, setupDone]);
 
+  // soft fade on the side where more tabs wait, so a child or parent sees the row scrolls
+  useEffect(() => {
+    const row = document.getElementById(`s-parent-tab-${page}`)?.closest('.k-tabs') as HTMLElement | null;
+    if (!row) return;
+    const mark = (): void => {
+      row.dataset.moreL = row.scrollLeft > 6 ? '1' : '0';
+      row.dataset.moreR = row.scrollLeft + row.clientWidth < row.scrollWidth - 6 ? '1' : '0';
+    };
+    mark();
+    row.addEventListener('scroll', mark, { passive: true });
+    window.addEventListener('resize', mark);
+    return () => { row.removeEventListener('scroll', mark); window.removeEventListener('resize', mark); };
+  }, [page, unlocked, setupDone]);
+
   const pending = useSave(save => approvals(save).length);
   const toDeliver = useSave(save => premiosToDeliver(save).length);
   const counts: Partial<Record<ParentPage, number>> = { approvals: pending, premios: toDeliver };

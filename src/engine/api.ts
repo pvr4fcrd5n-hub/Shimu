@@ -29,7 +29,8 @@ export type EmoteName = 'wave' | 'cheer' | 'dance' | 'sit' | 'think' | 'sad' | '
 
 export type CelebrateKind = 'confetti' | 'hearts' | 'sparkle' | 'levelup' | 'stars';
 
-export type MarkerKind = 'study' | 'island' | 'life' | 'mail' | 'gift' | 'new';
+/** 'party' is a rosette: somebody finished their whole day (shown over a sibling's casita). */
+export type MarkerKind = 'study' | 'island' | 'life' | 'mail' | 'gift' | 'new' | 'party';
 
 export interface WorldEvents {
   /** First frame of the current island/mode is on screen. */

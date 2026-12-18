@@ -126,7 +126,10 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
   `QuestCard` with ¡Ya lo hice! and Hoy no with the passes left; pending shows "Esperando a
   papás"), **Aventuras** (`questLog().island`, progress bars, a hint of where to go),
   **Estudio** only when there are study quests. When the day is ready the ¡Día completo! banner
-  claims it (`claimDayComplete`). No tasks yet → a kind empty state that sends to Zona de papás.
+  claims it (`claimDayComplete`). No tasks yet → a kind empty state that sends to Zona de papás; no
+  home tasks but study quests → "Hoy no hay tareas de casa" with "Ir a Estudio". On phones the first tab reads
+  "Tareas" and the three tabs (with counts) fit 390 px without scrolling sideways. Zona de papás has 8 tabs,
+  so its phone row scrolls and fades at the edge where more tabs wait. Día completo needs the study quests too.
   - **Mis metas** (only when `ownTasks(...).allowed`, i.e. play style 'grande'; a 'peque' sees nothing
     of it): inside Tareas de hoy, after the open parent tasks, its own group with the player's goals
     as quest cards (the quests with `self: true`): to do (¡Ya lo hice! and **Quitar**, which asks first
@@ -136,7 +139,10 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
     picture ideas (`quests/goalIdeas.ts`) + "Escribir la mía" (text capped at `taskTitleMax`, a
     picture), then Cuándo (solo hoy / todos los días), A qué hora, Qué tan grande, the prize, one line
     on what happens next ("Tus papás la verán…" or "…llega al momento", from `needsApproval`) and
-    ¡Listo! (`addOwnTask`). At the limit (`canAdd` false) the tile is locked and says why
+    ¡Listo! (`addOwnTask`). The prize chips sit in the goal's card at the top and the "what happens next"
+    line sits in the footer above ¡Listo!, so neither needs scrolling (tablet dialog included). A written
+    goal that is already on the list ("leer 📚" vs "Leer 📚", spaces ignored) is refused with "Ya tienes
+    esa meta" (Siguiente disabled, Enter too). At the limit (`canAdd` false) the tile is locked and says why
     (6 active / 3 added today; removing does not give the day's slot back). Ideas already on the list
     are marked "Ya la tienes". A goal whose player turned 'peque' later shows as a normal task.
 - **Lighthouse** `lighthouse` (`sheet`): the family's stars together (never per child), the
@@ -170,7 +176,8 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
 - **The lots** (bridge): lot i of Isla Shimu (spots and props `home`, `home_twin`, `home_3`,
   `home_4`) belongs to the i-th player (`houses()`): roof = the owner's colour, label "Mi casita" /
   "Casita de <name>"; an empty lot hides its casita and its `<lot>_*` garden props and its spot is
-  off (walkable). A sibling's ¡Día completo! puts the golden star marker (`new`) over their casita.
+  off (walkable). A sibling's ¡Día completo! puts the rosette marker (`party`) over their casita. A name longer than
+  14 characters with "Casita de" is shown alone over the door (`lotLabel`).
 - **Going in** (bridge): using a casita spot closes the cloud curtain ("Entrando a tu casita…" /
   "Visitando a Sol…"), opens `room` (`{}` mine, `{ owner }` a sibling's), lifts the curtain once the
   room is on screen. Leaving ("Salir") does the same the other way and the player stands at the
@@ -202,9 +209,18 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
     Islas, Ropa, Muebles, Días completos) and **Mandar un Cariñito** (a sheet with the messages, one
     tap sends; then "¡Cariñito enviado!"). Phones: a bottom card that folds to a small tab; tablets:
     a side card. Tapping the sibling in the room (`roomTap`) unfolds it.
+  - The back key / Android back (the screen listens first, in capture): ¡Listo! while decorating,
+    else "Salir" with the cloud curtain; overlays, dialogs and the celebration card keep their own back.
+  - The view (engine): a two-finger pinch zooms 1x to 2.6x, one finger on empty floor moves the view
+    when zoomed, a double tap on empty floor zooms in and out (two taps within 420 ms), the wheel
+    zooms, a carried piece at the edge of the free area slides the view. It resets when the room
+    is closed.
   - Works with `?stub=1` (no 3D): tray, Girar, Guardar, Estilo, the visit card.
   - Regression scenarios: `tools/scenarios/casita-own.mjs` (needs `--keep-save`), `casita-visit.mjs`,
-    `casita-full.mjs`, `casita-stub.mjs` (helpers in `casita-lib.mjs`).
+    `casita-full.mjs`, `casita-stub.mjs`, `casita-zoom.mjs` (the view), and the QA passes
+    `casita-qa.mjs` (no-op sequences, double taps, audit of small/clipped/covered controls),
+    `casita-qa2.mjs` (back key, midnight inside, leaving mid-drag, a 12-letter name; `--keep-save`),
+    `casita-qa3.mjs` (one player, four players, empty tray). Helpers in `casita-lib.mjs`.
 
 ### Friends and shops: screens `Talk`, `Visitor`, `Shop`, `Boutique`, `Mail`, `Garden`, `Fiesta`
 

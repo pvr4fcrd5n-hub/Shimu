@@ -1,8 +1,13 @@
 # Shimu
 
-Original cozy 3D island life-sim study game for two 7–9 year-old twins (Spanish UI, they learn
-English at school). The quest log is their real day: chores a parent adds plus short study
-sessions built from school material. Static web app, no server, everything generated in code.
+Original cozy 3D island life-sim study game for one family: two 7–9 year-old twins and an older
+sibling (Spanish UI, they learn English at school). The quest log is their real day: chores a
+parent adds plus short study sessions built from school material. Static web app, everything
+generated in code; the only server part is a small optional "family cloud" that lets the family's
+devices share progress (no accounts).
+
+**The children play on the live site, and pushing can publish to it. Read "Going online" below
+before you commit or push.**
 
 ## Read before working
 
@@ -11,6 +16,7 @@ sessions built from school material. Static web app, no server, everything gener
   game's characters, names, art or music).
 - `docs/ARCHITECTURE.md` — layers, import rules, engine/app contract, debug API, commands.
 - `docs/CONTENT_FORMAT.md` — how to write study packs and remote tasks (the usual follow-up job).
+- `docs/DEPLOY.md` — how a push becomes the live site, releases, rollback, the family cloud switch.
 
 ## Commands
 
@@ -21,6 +27,8 @@ npm test               # vitest: core logic, learning engine, catalogs, world ma
 npm run build          # dist/ (relative base: works from any sub-path)
 node tools/validate-content.mjs                         # validate public/content packs
 node tools/shot.mjs --url <url> --out <png> --preset phone|tablet   # look at the result
+npm run site:dev       # the site as it runs online (Workers runtime), http://127.0.0.1:8787
+npm run site:check     # bundle the Worker and its settings as a deploy would; uploads nothing
 ```
 
 Always look at screenshots after visual changes (headless Chromium renders WebGL in software).
@@ -38,10 +46,27 @@ Always look at screenshots after visual changes (headless Chromium renders WebGL
 - No ads, purchases, chat, external links or free-text sharing. No dark patterns.
 - UI text is Spanish (Mexico), warm, short, readable by a new reader; touch targets >= 52 px.
 
+## Going online (pushing can publish)
+
+Cloudflare builds every push to the main line. `tools/release-gate.mjs` lets a commit go online
+only if its **first line starts with `Release`**; everything else fails that build on purpose and
+the site keeps its last version (`docs/DEPLOY.md`).
+
+- Work in progress: start the first line with `[skip ci]` (`[skip ci] WIP: …`). Push it freely.
+- A release: only from a tree where `npm run typecheck`, `npm test`,
+  `node tools/validate-content.mjs` and `npm run site:check` are clean and the game was played
+  through in `npm run site:dev` (phone and tablet size). Then a commit whose first line starts with
+  `Release`. Afterwards look at the live site.
+- Never write `Release` at the start of a commit message for anything else. Never weaken the gate.
+- Never put the account's ids, tokens or the site's address in the repository.
+- The two commented family-cloud lines in `wrangler.jsonc` are a one-way switch (rollback cannot
+  cross it): turn them on only when the family said so (`docs/DEPLOY.md` §4).
+
 ## Adding study content (most common task)
 
 1. Write or update a pack in `public/content/packs/<id>.json` following `docs/CONTENT_FORMAT.md`.
 2. List it in `public/content/index.json` (bump `version` and `updated`).
 3. `node tools/validate-content.mjs` and `npm test`.
-4. Build and deploy; the app fetches `content/index.json` on launch, so new packs appear without
-   reinstalling. Tasks/letters can be pushed the same way through `public/remote/tasks.json`.
+4. Publish with a release commit (see "Going online"); the app fetches `content/index.json` on
+   launch, so new packs appear without reinstalling. Tasks/letters can be pushed the same way
+   through `public/remote/tasks.json`.

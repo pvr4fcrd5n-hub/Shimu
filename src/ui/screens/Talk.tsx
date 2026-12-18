@@ -10,17 +10,21 @@
  *             the thing an Aventura asks for flagged) → `giveGift` → the friend's reaction line;
  *             loved gifts make hearts fly and the friend cheers. Already gave today → a kind line.
  *   Saludar   `world.emote('wave')` + the friend waves back + `actions.emoteNear(npc)`.
+ *   Estudiar  a teacher with an open study quest of the active player says a short inviting line and
+ *             offers "Estudiar: <title>" as the first choice, which opens the lesson (`lesson`).
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { friendInfo, inventory, questLog, type BagItem } from '../../core/selectors';
+import { friendInfo, inventory, questLog, studyToday, type BagItem } from '../../core/selectors';
 import type { NpcId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
 import { Button, EmptyState, Hearts, Icon, IconButton, Sheet, SpeechBubble, confetti, cx, rewardBurst, type SpeechChoice } from '../kit';
 import { NpcPortrait, ThumbTile, centerOf, npcTone, useOnce } from './shop/parts';
+import { shortTitle, subjectIcon } from './lesson/shared';
+import { INVITE_LINES } from './lesson/text';
 import './Talk.css';
 
-type Choice = 'gift' | 'service' | 'wave' | 'bye';
+type Choice = 'study' | 'gift' | 'service' | 'wave' | 'bye';
 
 const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon'; open: 'shop' | 'map' | 'mail' | 'premios' }> = {
   shop: { label: 'Tiendita', icon: 'shop', open: 'shop' },
@@ -44,6 +48,12 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     if (!pid) return [] as string[];
     const log = questLog(s, env, pid);
     return (log?.island ?? []).filter(q => q.status === 'open' && q.goal.type === 'deliver' && q.goal.npc === npc).map(q => (q.goal as { item: string }).item);
+  }, [pid, npc]);
+  // this friend is a teacher with a lesson waiting for the active player today
+  const lesson = useSave((s, env) => {
+    if (!pid) return null;
+    const c = studyToday(s, env, pid)?.cards.find(cc => cc.npc === npc && cc.status === 'open');
+    return c ? { id: c.id, title: c.title, subject: c.subject } : null;
   }, [pid, npc]);
 
   const [queue, setQueue] = useState<string[]>([]);
@@ -74,6 +84,7 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     }
     const lines = r.value.lines.length ? r.value.lines.slice() : ['¡Hola! ¡Qué gusto verte!'];
     if (r.value.cheer) lines.push(r.value.cheer);
+    if (lesson) lines.push(INVITE_LINES[app.game.env().day.length % INVITE_LINES.length]);
     setQueue(lines);
     setI(0);
     app.world.npcEmote(npc, r.value.kind === 'first' ? 'wave' : r.value.kind === 'level' ? 'cheer' : 'talk');
@@ -89,15 +100,23 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     ? 'Ya le diste hoy'
     : !giftable.length ? 'Mochila vacía' : null;
   const choices = useMemo((): SpeechChoice<Choice>[] => {
-    const list: SpeechChoice<Choice>[] = [{ value: 'gift', label: 'Regalar', icon: 'gift', variant: 'primary', disabled: !!noGift, hint: noGift ?? undefined }];
+    const list: SpeechChoice<Choice>[] = [];
+    if (lesson) list.push({ value: 'study', label: `Estudiar: ${shortTitle(lesson.title)}`, icon: subjectIcon(lesson.subject), variant: 'good' });
+    list.push({ value: 'gift', label: 'Regalar', icon: 'gift', variant: lesson ? 'secondary' : 'primary', disabled: !!noGift, hint: noGift ?? undefined });
     const svc = def?.service ? SERVICE[def.service] : undefined;
     if (svc) list.push({ value: 'service', label: svc.label, icon: svc.icon, variant: 'good' });
     list.push({ value: 'wave', label: 'Saludar', icon: 'hand', variant: 'secondary' });
     list.push({ value: 'bye', label: 'Adiós', icon: 'close', variant: 'secondary' });
     return list;
-  }, [def?.service, noGift]);
+  }, [def?.service, noGift, lesson?.id, lesson?.title]);
 
   const choose = (c: Choice): void => {
+    if (c === 'study') {
+      if (!lesson) return;
+      app.world.npcEmote(npc, 'cheer');
+      app.ui.replace('lesson', { quest: lesson.id });
+      return;
+    }
     if (c === 'bye') { app.world.npcEmote(npc, 'wave'); close(); return; }
     if (c === 'wave') {
       app.world.emote('wave');
@@ -181,7 +200,7 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
             onDisabledChoice={giftOff}
             onNext={last ? undefined : () => setI(n => n + 1)}
             onSpeak={() => app.say(text)}
-            class="s-talk__say"
+            class={cx('s-talk__say', last && lesson && 'has-study')}
           />
         )}
       </div>

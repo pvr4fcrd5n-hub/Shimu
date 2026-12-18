@@ -162,6 +162,11 @@ function buildMarker(kind: MarkerKind): THREE.BufferGeometry {
     g.box(0.045, 0.24, 0.17, { at: [0, 0, z], c: '#FFE27A' }, 0.01);
     g.ball(0.04, { at: [-0.04, 0.12, z], s: [1.3, 0.8, 1], c: '#FFE27A' }, 8);
     g.ball(0.04, { at: [0.04, 0.12, z], s: [1.3, 0.8, 1], c: '#FFE27A' }, 8);
+  } else if (kind === 'party') {
+    for (const s of [-1, 1]) g.box(0.07, 0.16, 0.03, { at: [s * 0.05, -0.1, z - 0.004], rot: [0, 0, s * 0.34], c: s < 0 ? '#FF8FA8' : '#FFA9BD' }, 0.012);
+    g.cyl(0.118, 0.118, 0.05, { at: [0, 0.035, z + 0.006], rot: [Math.PI / 2, 0, 0], c: '#FFC94F' }, 18);
+    g.cyl(0.092, 0.092, 0.05, { at: [0, 0.035, z + 0.016], rot: [Math.PI / 2, 0, 0], c: '#FFE27A' }, 18);
+    g.star(0.07, 0.03, { at: [0, 0.035, z + 0.04], c: '#FFFFFF' });
   } else g.star(0.15, 0.06, { at: [0, 0, z + 0.01], c: '#FFC94F' });
   geo = g.build();
   markerGeo.set(kind, geo);

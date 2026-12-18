@@ -150,7 +150,7 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
   const openIsland = log.island.filter(q => q.status === 'open').length;
   const openStudy = study.filter(q => q.status === 'open').length;
   const tabs: TabItem<TabId>[] = [
-    { id: 'life', label: 'Tareas de hoy', icon: 'check', count: openLife || undefined },
+    { id: 'life', label: narrow ? 'Tareas' : 'Tareas de hoy', icon: 'check', count: openLife || undefined },
     { id: 'island', label: 'Aventuras', icon: 'map', count: openIsland || undefined },
     ...(study.length ? [{ id: 'study' as const, label: 'Estudio', icon: 'book' as const, count: openStudy || undefined }] : []),
   ];
@@ -262,7 +262,8 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
           <>
             {showGift && gift && <DailyGiftCard info={gift} onClaimed={() => setGiftHold(true)} />}
             <LifeList rows={log.life} lingering={lingering} passesLeft={log.passesLeft} claimed={prog.claimed} onDone={complete} onPass={setPassing}
-              own={own} newGoal={newGoal} onAddGoal={() => setAdding(true)} onRemoveGoal={setRemoving} />
+              own={own} newGoal={newGoal} onAddGoal={() => setAdding(true)} onRemoveGoal={setRemoving}
+              studyCount={study.length} onGoStudy={() => setTab('study')} />
           </>
         )}
         {activeTab === 'island' && <IslandList quests={log.island} here={profile.world.island} />}
@@ -346,13 +347,25 @@ function layoutLife(rows: LifeRow[], lingering: ReadonlySet<string>, own: OwnTas
   return out;
 }
 
-function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass, own, newGoal, onAddGoal, onRemoveGoal }: {
+function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass, own, newGoal, onAddGoal, onRemoveGoal, studyCount, onGoStudy }: {
+  studyCount: number; onGoStudy: () => void;
   rows: LifeRow[]; lingering: ReadonlySet<string>; passesLeft: number; claimed: boolean;
   onDone: (q: LifeQuest, el: Element | null) => void; onPass: (q: LifeQuest) => void;
   own: OwnTasksInfo | null; newGoal: TaskId | null; onAddGoal: () => void; onRemoveGoal: (g: { id: TaskId; title: string; repeat: OwnRow['repeat'] }) => void;
 }) {
   const app = useApp();
   if (!rows.length && !own?.allowed) {
+    if (studyCount) {
+      return (
+        <EmptyState
+          icon="book"
+          title="Hoy no hay tareas de casa"
+          text="¡Mira lo que puedes aprender hoy!"
+          action={<Button variant="primary" icon="book" onClick={onGoStudy}>Ir a Estudio</Button>}
+          class="s-quests__empty"
+        />
+      );
+    }
     return (
       <EmptyState
         icon="parent"

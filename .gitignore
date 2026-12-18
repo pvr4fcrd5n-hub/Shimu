@@ -6,4 +6,4 @@ dist/
 shots/
 coverage/
 lookdev/*/shots/
-dist-worker/
+.wrangler/

@@ -62,6 +62,15 @@
 }
 .s-room__title .k-icon { flex: none; }
 .s-room__title-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a long name ("Casita de Maríaluisa12"): two short lines instead of "Casita de Marí…" */
+.s-room__title-t.is-long {
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+  line-height: 1.05;
+}
 .s-room__count {
   flex: none;
   padding: 2px 10px 3px;
@@ -225,9 +234,13 @@
 .s-room__tile .k-item { --d: var(--tray-d); }
 .s-room__tile-cap {
   max-width: 100%;
+  min-height: 2.4em; /* two lines always, so the tray keeps its height when a long name ("Tapete Flor de Cerezo") wraps */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: center;
   font-size: var(--fs-sm);
   font-weight: var(--fw-semi);
   line-height: 1.2;
@@ -410,6 +423,8 @@
   line-height: 1.1;
   color: var(--ink);
 }
+.s-room__name.is-long { font-size: var(--fs-lg); }
+.s-room__name.is-longer { font-size: var(--fs-md); }
 .s-room__lvl {
   flex: none;
   display: flex;

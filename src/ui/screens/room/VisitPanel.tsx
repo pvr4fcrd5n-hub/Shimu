@@ -4,7 +4,7 @@
  * (one per sibling per day; the child picks the message with one tap). Not live: their last save.
  * Phones: a bottom sheet that folds down to a small tab; tablets: a card on the right.
  */
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { carinito, visitCard } from '../../../core/selectors';
 import type { ProfileId } from '../../../core/types';
 import { useApp, useProfileId, useSave, useThumb } from '../../app/context';
@@ -20,6 +20,8 @@ export function VisitPanel({ ownerId, folded, onFold }: { ownerId: ProfileId; fo
   const messages = useSave((s, env) => (pid ? carinito(s, env, pid).messages : []), [pid]);
   const face = useThumb(v ? { kind: 'avatar', avatar: v.avatar, outfit: v.outfit, pose: 'bust', size: 128 } : null);
   const [picking, setPicking] = useState(false);
+  // a double tap on a message must send one Cariñito, not a second one that the rules refuse
+  const sending = useRef(false);
   if (!v) return null;
 
   const st = v.stats;
@@ -34,6 +36,9 @@ export function VisitPanel({ ownerId, folded, onFold }: { ownerId: ProfileId; fo
   ];
 
   const send = (i: number): void => {
+    if (sending.current) return;
+    sending.current = true;
+    setTimeout(() => { sending.current = false; }, 1200);
     const r = app.ok(app.actions.sendCarinito(ownerId, i));
     setPicking(false);
     if (!r) return;
@@ -49,7 +54,7 @@ export function VisitPanel({ ownerId, folded, onFold }: { ownerId: ProfileId; fo
         <span class="s-room__face" aria-hidden="true">{face ? <img src={face} alt="" draggable={false} /> : <span class="s-room__wait" />}</span>
         <span class="s-room__who">
           <span class="s-room__kicker">Su avance</span>
-          <span class="s-room__name">{v.name}</span>
+          <span class={cx('s-room__name', v.name.length > 8 && 'is-long', v.name.length > 10 && 'is-longer')}>{v.name}</span>
         </span>
         <span class="s-room__lvl" aria-label={`Nivel ${v.level}`}><small>Nivel</small>{v.level}</span>
         <span class="s-room__fold" aria-hidden="true"><Icon name={folded ? 'up' : 'down'} size={24} mono /></span>
