@@ -5,7 +5,7 @@
 import { CONFIG } from './config';
 import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
 import type {
-  AvatarSpec, CouponDef, DeviceSettings, FamilyOptions, Letter, ProfileId, Quest, Reward, SaveFile,
+  AvatarSpec, CouponDef, DeviceSettings, FamilyOptions, Letter, ProfileId, ProfileStage, Quest, Reward, SaveFile,
   TaskDef, TaskId,
 } from './types';
 import type { TaskTemplate } from '../data/schema';
@@ -14,8 +14,10 @@ import { grantReward } from './economy';
 import { deliverLetter } from './mail';
 import { approveQuest, ensureDay, refreshAllLifeQuests } from './quests';
 import { newProfile } from './save/defaults';
+import { applySelfApproval, forgetProfileFlags, isStage, READ_ALOUD_FLAG } from './siblings';
 import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str } from './save/validate';
 import { uid } from './util/id';
+import { addReceived, ctxFor, isCopy, isLocal, markFeedLettersReceived } from './cloud/state';
 import { parseHm } from './util/time';
 
 // ───────────── PIN ─────────────
@@ -135,6 +137,11 @@ export function setOptions(save: SaveFile, ctx: Ctx, patch: Partial<FamilyOption
   if ('dayStartHour' in p) o.dayStartHour = clampInt(p.dayStartHour, 0, CONFIG.limits.dayStartHourMax, o.dayStartHour);
   if ('showGradeToChild' in p) o.showGradeToChild = bool(p.showGradeToChild, o.showGradeToChild);
   if ('maxStudyQuestsPerDay' in p) o.maxStudyQuestsPerDay = clampInt(p.maxStudyQuestsPerDay, 0, CONFIG.limits.maxStudyQuestsPerDayMax, o.maxStudyQuestsPerDay);
+  if ('selfTasksNeedApproval' in p) {
+    o.selfTasksNeedApproval = bool(p.selfTasksNeedApproval, o.selfTasksNeedApproval);
+    // every Mis metas goal follows the option (today's open quests too)
+    applySelfApproval(save, ctx);
+  }
   if ('quietHours' in p && isObj(p.quietHours)) {
     const q = p.quietHours as Partial<FamilyOptions['quietHours']>;
     o.quietHours = {
@@ -143,7 +150,6 @@ export function setOptions(save: SaveFile, ctx: Ctx, patch: Partial<FamilyOption
       to: typeof q.to === 'string' && parseHm(q.to) !== null ? q.to : o.quietHours.to,
     };
   }
-  void ctx;
   return ok(clone(o));
 }
 
@@ -230,7 +236,9 @@ export function parentGift(pearls?: number, box?: boolean): Reward | undefined {
 }
 
 /** A letter from the parents, optionally with a gift (up to 100 pearls and/or one Cajita). */
-export function sendParentLetter(save: SaveFile, ctx: Ctx, to: ProfileId | 'all', input: ParentLetterInput): Result<Letter[]> {
+export function sendParentLetter(
+  save: SaveFile, ctx: Ctx, to: ProfileId | 'all', input: ParentLetterInput, after?: (pid: ProfileId, letter: Letter) => void,
+): Result<Letter[]> {
   const title = cleanText(input?.title, CONFIG.limits.letterTitleMax);
   const body = typeof input?.body === 'string' ? input.body.trim() : '';
   if (!title || !body) return fail('invalid');
@@ -239,8 +247,9 @@ export function sendParentLetter(save: SaveFile, ctx: Ctx, to: ProfileId | 'all'
   const gift = parentGift(input.pearls, input.box);
   const out: Letter[] = [];
   for (const pid of targets) {
-    const r = deliverLetter(save, ctx, pid, { from: { kind: 'parent', name: cleanText(input.from, 24) || 'Papás' }, title, body, gift });
-    if (r.ok) out.push(r.value);
+    // a copy's letter is shown here silently (the caller queues it for that player's device)
+    const r = deliverLetter(save, ctxFor(save, ctx, pid), pid, { from: { kind: 'parent', name: cleanText(input.from, 24) || 'Papás' }, title, body, gift });
+    if (r.ok) { out.push(r.value); if (after) after(pid, r.value); }
   }
   return ok(out);
 }
@@ -292,14 +301,21 @@ export function approveAll(save: SaveFile, ctx: Ctx): number {
 
 // ───────────── profiles ─────────────
 
-export function createProfile(save: SaveFile, ctx: Ctx, input: { name: string; avatar: AvatarSpec }): Result<ProfileId> {
+/** A new player. `stage` is the play style ('peque' when left out); an unknown one is refused. */
+export function createProfile(save: SaveFile, ctx: Ctx, input: { name: string; avatar: AvatarSpec; stage?: ProfileStage }): Result<ProfileId> {
   if (save.order.length >= CONFIG.limits.maxProfiles) return fail('limit_reached');
   const name = cleanText(input?.name, CONFIG.limits.nameMax);
   if (!name) return fail('invalid');
+  if (input.stage !== undefined && !isStage(input.stage)) return fail('invalid');
   let id = uid('p', ctx.rng);
   while (save.profiles[id]) id = uid('p', ctx.rng);
-  save.profiles[id] = newProfile({ id, name, avatar: sanitizeAvatar(input.avatar) }, ctx);
+  save.profiles[id] = newProfile({ id, name, avatar: sanitizeAvatar(input.avatar), stage: input.stage ?? 'peque' }, ctx);
   save.order.push(id);
+  if (save.cloud) {
+    // linked: a new player is played here; feed letters the family already had are not theirs
+    save.cloud.local.push(id);
+    markFeedLettersReceived(save, save.profiles[id]);
+  }
   if (!save.activeProfile) save.activeProfile = id;
   ensureDay(save, ctx, id);
   return ok(id);
@@ -322,28 +338,83 @@ export function relookProfile(save: SaveFile, _ctx: Ctx, profileId: ProfileId, a
 }
 
 /**
+ * Parent: change a player's play style. Their own read-aloud choice is cleared, so the new style's
+ * default applies. Their Mis metas stay (a parent can edit or delete them in Tareas); a 'peque'
+ * player cannot add or remove goals.
+ */
+export function setProfileStage(save: SaveFile, _ctx: Ctx, profileId: ProfileId, stage: ProfileStage): Result {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  if (!isStage(stage)) return fail('invalid');
+  if (p.stage === stage) return okVoid;
+  p.stage = stage;
+  delete p.world.flags[READ_ALOUD_FLAG];
+  return okVoid;
+}
+
+/**
  * Delete a profile (the UI confirms first). A task assigned only to it is paused and falls back to
  * everyone ('all', the same thing a reload makes of an empty list), so if the parent turns it on
- * again it goes to every profile, before and after a reload alike.
+ * again it goes to every profile, before and after a reload alike. The player's own goals (Mis
+ * metas, `source: 'self'`) that were only theirs are deleted with them.
  */
 export function deleteProfile(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result {
   if (!getProfile(save, profileId)) return fail('not_found');
+  removePlayer(save, profileId);
+  const cloud = save.cloud;
+  if (cloud) {
+    // the server still has to hear it (the parent is told it is deleted on every device)
+    if (!cloud.removed.includes(profileId)) cloud.removed.push(profileId);
+  }
+  void ctx;
+  return okVoid;
+}
+
+/**
+ * A player leaves this save: their profile, their claims, tasks only for them (paused and set back
+ * to everyone; their own goals deleted), other players' daily marks for them and, on a linked save,
+ * everything the cloud kept about them (seen, messages for them, parked progress, local mark).
+ * Used by `deleteProfile`, by the sync when another device deleted the player, and to drop copies.
+ */
+export function removePlayer(save: SaveFile, profileId: ProfileId): void {
+  if (!getProfile(save, profileId)) return;
   delete save.profiles[profileId];
   save.order = save.order.filter(id => id !== profileId);
+  forgetInFamily(save, profileId);
+  forgetProfileFlags(save, profileId);
+  const cloud = save.cloud;
+  if (cloud) {
+    cloud.local = cloud.local.filter(id => id !== profileId);
+    delete cloud.seen[profileId];
+    delete cloud.parked[profileId];
+    cloud.outbox = cloud.outbox.filter(c => c.to !== profileId);
+  }
+  if (save.activeProfile === profileId) save.activeProfile = save.order.find(id => isLocal(save, id)) ?? null;
+}
+
+/**
+ * The family settings stop naming a player: their claims go; a task only for them is paused and set
+ * back to everyone; their own goals (Mis metas) are deleted. Also used by the family cloud for
+ * players another device deleted, after a merged family document still named them.
+ */
+export function forgetInFamily(save: SaveFile, profileId: ProfileId): void {
   delete save.family.team.claimed[profileId];
   for (const t of Object.values(save.family.tasks)) {
     if (t.assignees === 'all') continue;
     t.assignees = t.assignees.filter(id => id !== profileId);
-    if (t.assignees.length === 0) { t.assignees = 'all'; t.active = false; }
+    if (t.assignees.length === 0) {
+      if (t.source === 'self') { delete save.family.tasks[t.id]; continue; }
+      t.assignees = 'all';
+      t.active = false;
+    }
   }
-  if (save.activeProfile === profileId) save.activeProfile = save.order[0] ?? null;
-  void ctx;
-  return okVoid;
 }
 
 export function setActiveProfile(save: SaveFile, ctx: Ctx, profileId: ProfileId | null): Result {
   if (profileId === null) { save.activeProfile = null; return okVoid; }
   if (!getProfile(save, profileId)) return fail('not_found');
+  // a player of another device is only shown here ("Ese jugador juega en otro dispositivo.")
+  if (isCopy(save, profileId)) return fail('not_allowed');
   save.activeProfile = profileId;
   ensureDay(save, ctx, profileId);
   return okVoid;
@@ -396,6 +467,10 @@ export function applyRemoteFeed(save: SaveFile, ctx: Ctx, feed: unknown): Result
     for (const raw of feed.letters) {
       if (!isObj(raw) || typeof raw.id !== 'string' || !raw.id) continue;
       const key = `letter:${raw.id}`;
+      if (save.cloud) {
+        if (feedLetterLinked(save, ctx, raw, key)) letters++;
+        continue;
+      }
       if (applied.includes(key)) continue;
       const to = mapAssignees(save, raw.to);
       if (to === null) continue;
@@ -419,4 +494,34 @@ export function applyRemoteFeed(save: SaveFile, ctx: Ctx, feed: unknown): Result
   save.family.remote.lastFetchAt = ctx.now;
   if (tasks) refreshAllLifeQuests(save, ctx);
   return ok({ tasks, letters });
+}
+
+/**
+ * A feed letter on a linked device: it must reach every player once, on the device that plays them.
+ * So it goes only to the target players played here, each one remembering it in `received`
+ * (`feed:letter:<id>`, which travels with the player); copies get it on their own device. The family
+ * list (`remote.applied`, shared) also records it, so players created later do not get old letters.
+ * Returns true when at least one player here got it.
+ */
+function feedLetterLinked(save: SaveFile, ctx: Ctx, raw: Record<string, unknown>, key: string): boolean {
+  const to = mapAssignees(save, raw.to);
+  if (to === null) return false;
+  const targets = (to === 'all' ? save.order.slice() : to).filter(pid => getProfile(save, pid) && isLocal(save, pid));
+  const title = cleanText(raw.title, CONFIG.limits.letterTitleMax);
+  const body = str(raw.body, '').trim();
+  if (!save.family.remote.applied.includes(key)) save.family.remote.applied.push(key);
+  if (!title || !body) return false;
+  let any = false;
+  for (const pid of targets) {
+    const p = save.profiles[pid];
+    if (!addReceived(p, `feed:${key}`)) continue;
+    if (p.mailbox.some(l => l.id === `remote_${raw.id}`)) continue;
+    const r = deliverLetter(save, ctx, pid, {
+      id: `remote_${raw.id}`,
+      from: { kind: 'parent', name: cleanText(raw.from, 24) || 'Papás' },
+      title, body, gift: remoteGift(raw.gift),
+    });
+    if (r.ok) any = true;
+  }
+  return any;
 }

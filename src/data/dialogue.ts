@@ -154,6 +154,8 @@ const castor: NpcDialogue = {
     ['Mi herramienta favorita es el martillo. Tac, tac, tac. ¡Suena a música!'],
     ['Estoy planeando un puente nuevo.', 'Ya tengo el dibujo… y tres bellotas para la buena suerte.'],
     ['Un buen constructor mide dos veces. ¡Y luego corta una!'],
+    ['¿Tu casita ya te queda chiquita?', 'Junta perlas y yo te la amplío. ¡Tac, tac, tac!'],
+    ['Hoy traje papel tapiz nuevo. ¡Una pared bonita cambia todo el cuarto!'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! Hay que construirla bien, bloque por bloque.'],
@@ -343,6 +345,8 @@ const tito: NpcDialogue = {
     ['¿Vas a plantar semillas? Las de girasol crecen rapidito.'],
     ['Ayer intenté hacer malabares con tres naranjas.', 'Ahora tengo jugo de naranja.'],
     ['Juntar perlas para algo que de verdad quieres se siente bien bonito.'],
+    ['¡Ya vendo muebles! Mira la pestaña de Muebles.', 'Cada día traigo otros. ¡Hoy hay unos muy cómodos!'],
+    ['Una plantita junto a la ventana pone feliz a cualquier casita.'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! Te haré descuento… de sonrisas. Esas son gratis.'],

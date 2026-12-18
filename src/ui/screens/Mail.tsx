@@ -16,7 +16,7 @@ import type { Letter, ProfileId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { AvatarFrame, Badge, Button, Chip, ConfirmDialog, EmptyState, Icon, IconButton, Panel, confetti, cx, rewardBurst, toast } from '../kit';
-import { Host, NpcPortrait, RewardPills, centerOf } from './shop/parts';
+import { Host, NpcPortrait, RewardPills, centerOf, useOnce } from './shop/parts';
 import './Mail.css';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -152,7 +152,8 @@ function Reader({ l, now, onBack, onDelete }: { l: Letter; now: number; onBack: 
   const app = useApp();
   const giftBox = useRef<HTMLDivElement>(null);
   const [opened, setOpened] = useState(false);
-  const take = (): void => {
+  const once = useOnce();
+  const take = once((): void => {
     const from = centerOf(giftBox.current);
     const r = app.ok(app.actions.claimLetter(l.id));
     if (!r) return;
@@ -161,7 +162,7 @@ function Reader({ l, now, onBack, onDelete }: { l: Letter; now: number; onBack: 
     confetti({ origin: from, count: 70 });
     if (r.pearls && from) rewardBurst({ from, to: 'pearl', icon: 'pearl', amount: r.pearls });
     if (r.boxes?.length) toast({ text: '¡Una caja nueva en tu Mochila!', icon: 'boxSmall', tone: 'berry' });
-  };
+  });
   const hasGift = !!l.gift && (l.gift.pearls || l.gift.stars || l.gift.boxes?.length || l.gift.items?.length || l.gift.xp);
   return (
     <article class="s-mail__letter" aria-label={l.title}>

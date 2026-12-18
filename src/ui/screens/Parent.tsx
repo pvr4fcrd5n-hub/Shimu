@@ -10,8 +10,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { approvals, premiosToDeliver } from '../../core/selectors';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useSave } from '../app/context';
-import { Badge, Icon, IconButton, Panel, Tabs, cx, toast, uiSound, type IconName } from '../kit';
-import type { PageIntent, ParentPage } from './parent/common';
+import { Badge, Icon, IconButton, Panel, Tabs, cx, uiSound, type IconName } from '../kit';
+import { notify, type PageIntent, type ParentPage } from './parent/common';
 import { Gate } from './parent/Gate';
 import { Welcome } from './parent/Welcome';
 import { HomePage } from './parent/HomePage';
@@ -105,7 +105,7 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
   const lock = (): void => {
     uiSound('close');
     setUnlocked(false);
-    toast({ text: 'Zona de papás cerrada con llave', icon: 'lock', tone: 'honey' });
+    notify({ text: 'Zona de papás cerrada con llave', icon: 'lock', tone: 'honey' });
   };
 
   return (
@@ -159,4 +159,4 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
   );
 }
 
-defineScreen({ id: 'parent', layout: 'full', component: ParentScreen });
+defineScreen({ id: 'parent', layout: 'full', ownsRewards: true, component: ParentScreen });

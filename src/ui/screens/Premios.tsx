@@ -8,7 +8,7 @@ import type { CouponView } from '../../core/shop';
 import type { CouponInstance } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
-import { AvatarFrame, Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, Tabs, confetti, cx, formatNumber, toast, uiSound } from '../kit';
+import { AvatarFrame, Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, Tabs, confetti, cx, formatNumber, uiSound } from '../kit';
 import { centerOf, iconOr } from './quests/shared';
 import './Premios.css';
 
@@ -38,7 +38,6 @@ function PremiosScreen({ close }: ScreenComponentProps<'premios'>) {
     const inst = app.ok(app.actions.buyCoupon(c.id));
     if (!inst) return;
     confetti({ origin: fromRef.current, count: 90 });
-    toast({ text: '¡Es tuyo! Enséñaselo a tus papás.', icon: 'coupon', tone: 'peach' });
     setFresh(inst.id);
     setTab('mine');
   };
@@ -71,6 +70,7 @@ function PremiosScreen({ close }: ScreenComponentProps<'premios'>) {
           <b>Nana Coco</b>
           {tab === 'offers'
             ? 'Cambia tus perlas por premios de verdad, corazón.'
+            : fresh && waiting.some(c => c.id === fresh) ? '¡Es tuyo! Enséñaselo a tus papás.'
             : waiting.length ? 'Tus papás te los dan cuando puedan. ¡Ten paciencia!' : 'Aquí guardo los premios que cambies.'}
         </p>
       </div>
@@ -95,7 +95,7 @@ function PremiosScreen({ close }: ScreenComponentProps<'premios'>) {
           <div class="s-prem__mine">
             {waiting.length > 0 && (
               <section>
-                <h3 class="s-prem__h"><Icon name="clock" size={26} />Esperando a papás</h3>
+                <h3 class="s-prem__h"><Icon name="gift" size={26} />Para disfrutar</h3>
                 <div class="s-prem__grid">
                   {waiting.map((c, i) => <Mine key={c.id} c={c} icon={icons[c.couponId]?.icon} index={i} fresh={c.id === fresh} />)}
                 </div>
@@ -158,15 +158,15 @@ function Offer({ c, pearls, index, onAsk }: { c: CouponView; pearls: number; ind
       <div class="s-prem__body">
         <h3 class="s-prem__title">{c.title}</h3>
         <p class="s-prem__price"><Icon name="pearl" size={28} /><b>{formatNumber(c.price)}</b></p>
-        {c.weeklyLimit > 0 && !limited && (
+        {c.weeklyLimit > 0 && (
           <p class="s-prem__week">
             {Array.from({ length: c.weeklyLimit }, (_, i) => <i key={i} class={cx(i < c.boughtThisWeek && 'is-used')} />)}
-            {c.weeklyLimit - c.boughtThisWeek === 1 ? 'Queda 1 esta semana' : `Quedan ${c.weeklyLimit - c.boughtThisWeek} esta semana`}
+            {limited ? 'Ya los cambiaste esta semana' : c.weeklyLimit - c.boughtThisWeek === 1 ? 'Queda 1 esta semana' : `Quedan ${c.weeklyLimit - c.boughtThisWeek} esta semana`}
           </p>
         )}
         <div class={cx('s-prem__act', nope > 0 && 'is-nope')} key={nope}>
           {limited ? (
-            <span class="s-prem__note"><Icon name="calendar" size={22} />Vuelve la otra semana</span>
+            <span class="s-prem__note"><Icon name="calendar" size={22} />Otra vez la próxima semana</span>
           ) : short > 0 ? (
             <Button variant="secondary" size="md" icon="lock" onClick={tap} sound={false} class="s-prem__buy is-locked" block>
               Te faltan {formatNumber(short)}

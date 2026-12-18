@@ -34,6 +34,8 @@
 @media (max-width: 520px) {
   .s-talk__say .k-say__choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
   .s-talk__say .k-say__choices > .k-btn { flex: none; width: 100%; }
+  /* an odd last button takes the whole row so the grid is never lopsided */
+  .s-talk__say .k-say__choices > .k-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (min-width: 900px) {
   .s-talk__say .k-say__choices { justify-content: center; }

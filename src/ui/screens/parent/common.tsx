@@ -7,8 +7,9 @@ import { useId } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
 import type { DayKey, ProfileId, TaskCategory, TaskDef, TaskSchedule } from '../../../core/types';
 import { addDays, diffDays } from '../../../core/util/time';
-import { useSave, useThumb } from '../../app/context';
-import { AvatarFrame, Icon, cx, formatNumber, isIconName, uiSound, type IconName, type Tone } from '../../kit';
+import type { TaskTemplate } from '../../../data/schema';
+import { useSave, useThumb, type App } from '../../app/context';
+import { AvatarFrame, Icon, cx, formatNumber, isIconName, toast, uiSound, type IconName, type Tone } from '../../kit';
 
 /** The parent pages, in menu order. `players` has no deep-link id in the contract. */
 export type ParentPage = 'home' | 'tasks' | 'approvals' | 'premios' | 'letters' | 'players' | 'options' | 'backup';
@@ -20,6 +21,12 @@ export type Go = (page: ParentPage, intent?: Omit<PageIntent, 'key'>) => void;
 
 /** A safe icon name (unknown ids from old saves or the remote feed fall back to a star). */
 export const icon = (name: string | undefined, fallback: IconName = 'star'): IconName => (name && isIconName(name) ? name : fallback);
+
+/**
+ * The Zona de papás' own light feedback: one toast at a time (a new one replaces the last) and short,
+ * so it never sits for long over the section tabs.
+ */
+export const notify = (o: { text: string; icon?: IconName; tone?: Tone }): void => { toast({ duration: 2200, ...o, id: 'parent' }); };
 
 // ───────────── labels ─────────────
 
@@ -245,6 +252,62 @@ export function ChildAvatar({ pid, size = 64, level, class: cls }: { pid: Profil
       {!thumb && <span class="s-parent__initial" style={{ fontSize: `${Math.round(size * 0.42)}px` }}>{p.name.slice(0, 1).toUpperCase()}</span>}
     </AvatarFrame>
   );
+}
+
+// ───────────── adding templates for one child or everyone ─────────────
+
+/** Who an "add" button is for: everyone or one child. */
+export type Target = 'all' | ProfileId;
+
+const normTitle = (s: string): string => s.trim().toLowerCase();
+/** The family task that matches a template (same title; same time of day when `withTime`). */
+export const matchTask = (tasks: TaskDef[], tpl: TaskTemplate, withTime: boolean): TaskDef | undefined =>
+  tasks.find(t => normTitle(t.title) === normTitle(tpl.title) && (!withTime || (t.timeOfDay ?? null) === (tpl.timeOfDay ?? null)));
+
+/** Does this task already reach `target`? */
+export const reaches = (t: TaskDef, target: Target, kids: ProfileId[]): boolean =>
+  t.assignees === 'all' || (target === 'all' ? kids.every(k => (t.assignees as ProfileId[]).includes(k)) : t.assignees.includes(target));
+
+/** Is the template already on the list for `target`? */
+export const hasFor = (tasks: TaskDef[], tpl: TaskTemplate, withTime: boolean, target: Target, kids: ProfileId[]): boolean => {
+  const t = matchTask(tasks, tpl, withTime);
+  return !!t && reaches(t, target, kids);
+};
+
+/**
+ * Add templates for `target` without duplicates: a task that already exists for someone else gets
+ * `target` added to its "who" (`updateTask`); missing ones are created (`addRoutine` for a routine,
+ * `addSuggestion` for a loose idea). Returns how many tasks changed, or null on failure.
+ */
+export function addTemplatesFor(app: App, opts: { routineId?: string; tpls: TaskTemplate[]; target: Target; withTime: boolean }): number | null {
+  const save = app.game.store.get();
+  const kids = save.order.filter(id => save.profiles[id]);
+  const tasks = Object.values(save.family.tasks);
+  let changed = 0, missing = 0;
+  for (const tpl of opts.tpls) {
+    const t = matchTask(tasks, tpl, opts.withTime);
+    if (!t) { missing++; continue; }
+    if (reaches(t, opts.target, kids)) continue;
+    const merged = opts.target === 'all' ? kids : [...new Set([...(t.assignees as ProfileId[]), opts.target])];
+    const assignees: TaskDef['assignees'] = merged.length >= kids.length && kids.every(k => merged.includes(k)) ? 'all' : merged;
+    if (app.ok(app.actions.updateTask(t.id, { assignees })) === null) return null;
+    changed++;
+  }
+  if (missing) {
+    const who: TaskDef['assignees'] = opts.target === 'all' ? 'all' : [opts.target];
+    if (opts.routineId) {
+      const n = app.ok(app.actions.addRoutine(opts.routineId, who));
+      if (n === null) return null;
+      changed += n;
+    } else {
+      for (const tpl of opts.tpls) {
+        if (matchTask(tasks, tpl, opts.withTime)) continue;
+        if (app.ok(app.actions.addSuggestion(tpl, who)) === null) return null;
+        changed++;
+      }
+    }
+  }
+  return changed;
 }
 
 /** Tomorrow's day key (for "Solo mañana"). */

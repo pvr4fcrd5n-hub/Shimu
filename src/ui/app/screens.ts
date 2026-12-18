@@ -31,14 +31,28 @@ export interface ScreenDef<K extends ScreenId = ScreenId> {
    * Default: sheet = bottom 56% in portrait / right 440 px in landscape; others none.
    */
   insets?: (w: number, h: number) => Partial<ViewInsets>;
+  /**
+   * This screen celebrates rewards itself (its own burst, counter or reveal): while it is on top the
+   * shell shows no "¡Bien hecho! +N" toast for reward events. Moments still queue as usual.
+   */
+  ownsRewards?: boolean;
   component: ComponentType<ScreenComponentProps<K>>;
 }
 
 const registry = new Map<ScreenId, ScreenDef>();
+const watchers = new Set<() => void>();
+let notifyQueued = false;
 
 export function defineScreen<K extends ScreenId>(def: ScreenDef<K>): void {
   registry.set(def.id, def as unknown as ScreenDef);
+  // screen modules load lazily: tell whoever derives state from the registry (the bridge) once per batch
+  if (notifyQueued || !watchers.size) return;
+  notifyQueued = true;
+  queueMicrotask(() => { notifyQueued = false; for (const fn of [...watchers]) fn(); });
 }
+
+/** Called (batched) whenever screens were registered after the app started. Returns the unsubscribe. */
+export function onScreensDefined(fn: () => void): () => void { watchers.add(fn); return () => { watchers.delete(fn); }; }
 
 export function screenDef(id: ScreenId): ScreenDef | undefined { return registry.get(id); }
 

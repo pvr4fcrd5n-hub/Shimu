@@ -114,5 +114,14 @@ export function allSelectors(game: Game, pid: string, spawns: SpawnRef[] = []): 
     deliver: sel.premiosToDeliver(s),
     tasks: sel.taskList(s, env),
     parent: sel.parentOverview(s, env),
+    readAloud: sel.readAloud(s, pid),
+    ownTasks: sel.ownTasks(s, env, pid),
+    houses: sel.houses(s, env, pid),
+    visits: sel.otherProfiles(s, pid).map(c => sel.visitCard(s, env, c.id)),
+    room: sel.room(s, env, pid),
+    roomState: sel.roomState(s, env, pid),
+    furnitureStock: sel.furnitureStock(s, env, pid),
+    styleStock: sel.styleStock(s, env, pid),
+    services: env.data.npcList.map(n => sel.npcServices(s, env, pid, n.id)),
   };
 }

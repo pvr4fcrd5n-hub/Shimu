@@ -43,7 +43,7 @@
 /* name tag that pops over the studio when something is put on */
 .s-wr__tag {
   position: absolute;
-  top: calc(var(--safe-t) + 16px);
+  top: calc(var(--safe-t) + 72px);
   left: 50%;
   translate: -50% 0;
   z-index: 1;
@@ -51,7 +51,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  max-width: calc(100% - 160px);
+  max-width: calc(100% - 40px);
   pointer-events: none;
   animation: s-wr-tag 2.6s var(--ease-out) both;
 }
@@ -114,44 +114,41 @@
   background: var(--primary-soft);
 }
 
-/* body-part strip */
+/* body-part strip: every part is visible at once (4 x 2), nothing to scroll sideways */
 .s-wr__strip {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  padding: 4px 10px 8px;
-  margin: 0 -6px;
-  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  gap: 4px 2px;
+  padding: 4px 0 8px;
 }
 .s-wr__slot {
-  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  width: 70px;
+  width: 100%;
+  min-height: var(--tap);
   padding: 2px 0 0;
   border: 0;
   background: none;
   color: var(--ink-soft);
   cursor: pointer;
-  scroll-snap-align: center;
   -webkit-tap-highlight-color: transparent;
 }
 .s-wr__slot-disc {
   position: relative;
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
+  width: var(--slot-disc, 58px);
+  height: var(--slot-disc, 58px);
   border-radius: 50%;
   background: var(--surface-raised);
   box-shadow: inset 0 0 0 2px var(--c-paper-line), 0 4px 0 var(--surface-lip);
   transition: transform var(--dur-2) var(--ease-spring), box-shadow var(--dur-2);
 }
 .s-wr__slot-disc img { width: 84%; height: 84%; object-fit: contain; }
-.s-wr__slot-icon { opacity: 0.5; filter: saturate(0.4); }
+.s-wr__slot-icon { width: 60%; height: 60%; opacity: 0.5; filter: saturate(0.4); }
 .s-wr__slot.is-worn .s-wr__slot-disc { background: radial-gradient(circle at 50% 38%, #fff, var(--c-berry-soft) 80%); }
 .s-wr__slot-new {
   position: absolute;
@@ -234,13 +231,35 @@
 .s-wr__none:focus-visible { outline: none; }
 .s-wr__none:focus-visible .s-wr__none-frame { box-shadow: var(--ring-focus); }
 
-.s-wr__empty.k-empty { padding: var(--sp-2) var(--sp-3) var(--sp-3); gap: 4px; }
-@media (max-aspect-ratio: 9/10) {
-  .s-wr__empty .k-empty__medal { width: 76px; height: 72px; margin-bottom: 0; }
-  .s-wr__empty .k-empty__medal .k-icon { width: 44px; height: 44px; }
-  .s-wr__empty .k-empty__title { font-size: var(--fs-lg); }
-  .s-wr__empty .k-empty__action { margin-top: var(--sp-2); }
+.s-wr__empty {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'icon title' 'icon text' 'btn btn';
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: 4px;
+  padding: var(--sp-2) var(--sp-1) var(--sp-3);
 }
+.s-wr__empty-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line), 0 4px 0 var(--surface-lip);
+}
+.s-wr__empty-title {
+  grid-area: title;
+  align-self: end;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+}
+.s-wr__empty-text { grid-area: text; align-self: start; font-size: var(--fs-md); line-height: var(--lh-snug); color: var(--ink-soft); }
+.s-wr__empty > .k-btn { grid-area: btn; justify-self: center; margin-top: var(--sp-3); }
 
 /* looks */
 .s-wr__looks {
@@ -386,14 +405,13 @@
     max-width: calc(100% - var(--panel-w) - 60px);
   }
   .s-wr__dice { right: calc(var(--panel-w) + 16px); }
-  .s-wr__strip {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    justify-items: center;
-    overflow: visible;
-    mask-image: none;
-    gap: 8px 4px;
-    margin: 0;
-    padding: 4px 0 8px;
-  }
+}
+
+/* phone: slimmer discs so the pieces keep their room */
+@media (max-aspect-ratio: 9/10) {
+  .s-wr { --slot-disc: 48px; }
+  .s-wr__slot-label { font-size: var(--fs-sm); }
+}
+@media (max-aspect-ratio: 9/10) and (max-height: 740px) {
+  .s-wr { --slot-disc: 42px; }
 }

@@ -7,6 +7,7 @@ import { Geo, rng } from '../engine/kit/geo';
 import { MAT } from '../engine/kit/material';
 import { buildModel, modelObject, modelIds, type Params } from '../engine/models/types';
 import '../engine/models';
+import { FURNITURE_MODELS } from '../data/modelKit';
 
 export async function show(stage: Stage, view: string, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
   if (view === 'critters') { const m = await import('./galleryCritters'); return m.show(stage, params, extras); }
@@ -31,6 +32,23 @@ export async function show(stage: Stage, view: string, params: URLSearchParams, 
     obj.position.set(cx * gap, 0, cz * gap);
     obj.rotation.y = Number(params.get('yaw') ?? 0);
     stage.scene.add(obj);
+    // &fp=1: draw each furniture model's footprint (room cells of 0.5) so its fit can be judged
+    const fm2 = params.has('fp') ? FURNITURE_MODELS.find(m => m.id === id) : undefined;
+    if (fm2) {
+      const fp = new Geo();
+      const wall = fm2.kind === 'wallhang';
+      const fw = fm2.w * 0.5, fd = wall ? 0.06 : fm2.d * 0.5;
+      fp.box(fw, 0.012, fd, { at: [0, 0.006, wall ? -0.03 : 0], c: '#FFFFFF' });
+      for (let cx2 = 0; cx2 <= fm2.w; cx2++) fp.box(0.012, 0.016, fd, { at: [-fw / 2 + cx2 * 0.5, 0.008, wall ? -0.03 : 0], c: '#E86A9E' });
+      if (!wall) for (let cz2 = 0; cz2 <= fm2.d; cz2++) fp.box(fw, 0.016, 0.012, { at: [0, 0.008, -fd / 2 + cz2 * 0.5], c: '#E86A9E' });
+      const fpm = new THREE.Mesh(fp.build(), MAT.solid);
+      fpm.position.copy(obj.position);
+      fpm.rotation.y = obj.rotation.y;
+      fpm.receiveShadow = true;
+      stage.scene.add(fpm);
+      // wall pieces are modelled around y = 0 (their centre): lift them to hanging height for the picture
+      if (wall) obj.position.y = 1.0;
+    }
     if (obj.userData.update) extras.push(obj.userData.update as (dt: number, t: number) => void);
   });
   const w = cols * gap, d = rows * gap;

@@ -9,6 +9,9 @@ import { talk } from '../../src/core/friends';
 import type { IslandQuest, LifeQuest, Quest, SessionResult } from '../../src/core/types';
 import type { LearningApi } from '../../src/core/learning/api';
 import { createNullLearning } from '../../src/core/learning';
+import { addOwnTask } from '../../src/core/siblings';
+import { setProfileStage } from '../../src/core/family';
+import { migrate } from '../../src/core/save/migrations';
 import { createHarness, prof, type Harness } from './fixtures';
 
 const daily = (title: string, extra: Partial<TaskInput> = {}): TaskInput => ({ title, icon: 'star', category: 'hogar', effort: 1, schedule: { kind: 'daily' }, ...extra });
@@ -427,5 +430,50 @@ describe('study plumbing', () => {
     }
     expect(paid).toBe(5);
     expect(prof(h).streak.current).toBe(1);
+  });
+});
+
+describe('own goals never auto-approve', () => {
+  const ownGoal = () => {
+    const h = createHarness({ profiles: 1 });
+    expect(h.run((s, ctx) => setProfileStage(s, ctx, h.pid(), 'grande')).ok).toBe(true);
+    expect(h.run((s, ctx) => addOwnTask(s, ctx, h.pid(), { title: 'Leer', effort: 1, repeat: 'today' })).ok).toBe(true);
+    const q = life(h)[0]!;
+    expect(q.self).toBe(true);
+    complete(h, q);
+    expect(lifeAll(h).find(x => x.id === q.id)?.status).toBe('pending');
+    return { h, q };
+  };
+
+  it('a pending own goal is still pending after 10 days, then the parent approves it and it pays once', () => {
+    const { h, q } = ownGoal();
+    const pearls0 = prof(h).wallet.pearls;
+    for (let i = 0; i < 10; i++) { h.advanceDays(1); ensure(h); }
+    expect(lifeAll(h).find(x => x.id === q.id)?.status).toBe('pending');
+    expect(prof(h).wallet.pearls).toBe(pearls0);
+    h.clearEvents();
+    expect(h.run((s, ctx) => approveQuest(s, ctx, h.pid(), q.id, true)).ok).toBe(true);
+    expect(prof(h).wallet.pearls).toBe(pearls0 + 8);
+    expect(h.eventsOf('quest_done').map(e => e.quest.id)).toEqual([q.id]);
+    h.advanceDays(1);
+    ensure(h);
+    expect(prof(h).wallet.pearls).toBe(pearls0 + 8);
+  });
+
+  it('a parent-made pending quest still auto-approves and has no self flag', () => {
+    const h = createHarness({ profiles: 1 });
+    h.run((s, ctx) => addTask(s, ctx, daily('cuarto', { needsApproval: true })));
+    const q = life(h)[0]!;
+    expect(q.self).toBeUndefined();
+    complete(h, q);
+    h.advanceDays(3);
+    ensure(h);
+    expect(lifeAll(h).find(x => x.id === q.id)).toBeUndefined();
+  });
+
+  it('the self flag survives a save round trip', () => {
+    const { h, q } = ownGoal();
+    const m = migrate(JSON.parse(JSON.stringify(h.save)), h.now)!;
+    expect(m.profiles[h.pid()]!.day.quests.find(x => x.id === q.id)).toMatchObject({ kind: 'life', self: true });
   });
 });

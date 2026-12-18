@@ -1,15 +1,23 @@
 /**
- * Celebration moments (`ui.moments[0]`), one at a time, big and joyful: level up, día completo,
+ * Celebration moments (`ui.moments`), one at a time, big and joyful: level up, día completo,
  * a new island, a complete collection, a friend's new heart, a streak milestone, a team goal.
- * "¡Genial!" → `ui.nextMoment()`.
+ * "¡Genial!" → `dismissMoment(app)`.
+ *
+ * A moment waits for a calm screen: not while the travel curtain is up, not during Lumi's welcome,
+ * not while the Zona de papás (or the title / creator) is open, and not on top of a screen that is
+ * celebrating the same reward itself (`ScreenDef.ownsRewards`): there it starts a little later,
+ * when the screen's own burst is over. Only the active player's moments show; a sister's wait in
+ * the queue for her turn. Dots under the card say when more are waiting. Never shows a raw id.
  */
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../core/config';
 import type { BoxTier, ItemId, Reward } from '../../core/types';
 import { Button, Hearts, Icon, confetti, cx, formatNumber, type IconName, type Tone } from '../kit';
-import { useApp, useThumb, useUi } from '../app/context';
-import type { Moment } from '../app/uiState';
+import { useApp, useSave, useThumb, useUi, type App } from '../app/context';
+import { screenDef } from '../app/screens';
+import type { Moment, ScreenId } from '../app/uiState';
 import { Lumi } from './Lumi';
+import { useWelcomeOpen } from './util';
 import './moments.css';
 
 const BOX_ICON: Record<BoxTier, IconName> = { small: 'boxSmall', medium: 'boxMedium', big: 'boxBig' };
@@ -91,7 +99,7 @@ function useView(m: Moment): View {
   const app = useApp();
   const { data } = app.game;
   const e = m.event;
-  const after = (fn: () => void) => () => { app.ui.nextMoment(); fn(); };
+  const after = (fn: () => void) => () => { dismissMoment(app); fn(); };
   switch (e.type) {
     case 'level_up':
       return {
@@ -120,7 +128,7 @@ function useView(m: Moment): View {
     case 'collection_complete': {
       const col = data.collections.find(c => c.id === e.collection);
       return {
-        eyebrow: '¡Colección completa!', title: col?.name ?? 'Colección', text: 'Tu premio te espera en el Álbum.', tone: 'berry',
+        eyebrow: '¡Colección completa!', title: col?.name ?? '¡Lo juntaste todo!', text: 'Tu premio te espera en el Álbum.', tone: 'berry',
         art: col ? <span class="m-art__pieces">{col.pieces.slice(0, 4).map(p => <PieceThumb key={p} item={p} />)}</span> : medal('trophy', 'berry'),
         go: { label: 'Ir al Álbum', icon: 'book', run: after(() => app.ui.open('album', { tab: 'collections' })) },
       };
@@ -148,10 +156,13 @@ function useView(m: Moment): View {
         art: medal('lighthouse', 'honey'), reward: e.reward,
       };
     }
+    default:
+      // an event this card does not know yet: still a happy, wordless celebration (never an id)
+      return { eyebrow: '¡Sorpresa!', title: '¡Bien hecho!', tone: 'honey', art: medal('sparkle', 'honey') };
   }
 }
 
-function MomentCard({ m }: { m: Moment }) {
+function MomentCard({ m, more }: { m: Moment; more: number }) {
   const app = useApp();
   const v = useView(m);
   const card = useRef<HTMLDivElement>(null);
@@ -177,11 +188,20 @@ function MomentCard({ m }: { m: Moment }) {
         {v.extra}
         {v.text && <p class="m-card__text">{v.text}</p>}
         <RewardRow reward={v.reward} />
+        {more > 0 && (
+          <p class="m-more" aria-label={more === 1 ? 'Hay una sorpresa más' : `Hay ${more} sorpresas más`}>
+            <span class="m-more__dots" aria-hidden="true">
+              <i class="is-on" />
+              {Array.from({ length: Math.min(more, 4) }, (_, i) => <i key={i} />)}
+            </span>
+            {more === 1 ? '¡Hay una sorpresa más!' : `¡Hay ${more} sorpresas más!`}
+          </p>
+        )}
         <div class="m-card__actions">
           {v.go && <Button variant="primary" size="lg" icon={v.go.icon} onClick={v.go.run} block>{v.go.label}</Button>}
           <Button variant={v.go ? 'secondary' : 'primary'} size="lg" icon={v.go ? undefined : 'sparkle'} block class="m-card__ok"
-            onClick={() => app.ui.nextMoment()}>
-            {v.ok ?? '¡Genial!'}
+            onClick={() => dismissMoment(app)}>
+            {v.ok ?? (more > 0 ? '¡Genial! Ver más' : '¡Genial!')}
           </Button>
         </div>
       </div>
@@ -189,8 +209,58 @@ function MomentCard({ m }: { m: Moment }) {
   );
 }
 
+/** How long a moment waits when the screen on top celebrates the reward itself. */
+const AFTER_SCREEN_MS = 2400;
+/** Screens a celebration never covers: the grown-ups' zone and the "who plays" / creator screens. */
+const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator']);
+
+let showing: Moment | null = null;
+const showingSubs = new Set<(v: boolean) => void>();
+function setShowing(m: Moment | null): void {
+  if (showing === m) return;
+  const was = !!showing;
+  showing = m;
+  if (was !== !!m) for (const fn of [...showingSubs]) fn(!!m);
+}
+/** True while a celebration card is on screen (back / Escape dismiss it first). */
+export function isMomentShowing(): boolean { return !!showing; }
+export function useMomentShowing(): boolean {
+  const [v, setV] = useState(!!showing);
+  useEffect(() => { setV(!!showing); showingSubs.add(setV); return () => { showingSubs.delete(setV); }; }, []);
+  return v;
+}
+/**
+ * Dismiss the card on screen. Moments of the other players stay queued (they wait for their turn),
+ * so this removes exactly the one shown rather than the head of the queue.
+ */
+export function dismissMoment(app: App): void {
+  const m = showing;
+  if (!m) return;
+  app.ui.set({ moments: app.ui.get().moments.filter(x => x.key !== m.key) });
+}
+
 export function MomentHost() {
-  const moment = useUi(s => s.moments[0] ?? null);
-  if (!moment) return null;
-  return <MomentCard key={moment.key} m={moment} />;
+  const app = useApp();
+  const pid = useSave(save => save.activeProfile);
+  // the first moment of the player who is playing; the sisters' moments wait for their turn
+  const all = useUi(s => s.moments);
+  const mine = useMemo(() => all.filter(m => !!pid && m.event.profile === pid), [all, pid]);
+  const calm = useUi(s => s.curtain === null && s.worldReady && !s.stack.some(e => HOLD_UNDER.has(e.id)));
+  const topId = useUi(s => s.stack[s.stack.length - 1]?.id ?? null);
+  const welcome = useWelcomeOpen();
+  const [waited, setWaited] = useState<number | null>(null);
+  const head = mine[0] ?? null;
+
+  const owns = !!topId && !!screenDef(topId)?.ownsRewards;
+  useEffect(() => {
+    if (!head || !owns || waited === head.key) return;
+    const t = setTimeout(() => setWaited(head.key), AFTER_SCREEN_MS);
+    return () => clearTimeout(t);
+  }, [head?.key, owns, waited]);
+
+  const ready = !!head && calm && !welcome && (!owns || waited === head.key);
+  useEffect(() => { setShowing(ready ? head : null); }, [ready, head?.key]);
+  useEffect(() => () => setShowing(null), []);
+  if (!ready || !head) return null;
+  return <MomentCard key={head.key} m={head} more={mine.length - 1} />;
 }

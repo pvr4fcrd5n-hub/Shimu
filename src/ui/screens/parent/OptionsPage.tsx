@@ -6,8 +6,9 @@ import { useState } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
 import type { FamilyOptions } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
-import { Button, PinPad, Sheet, Stepper, Toggle, toast } from '../../kit';
-import { Section } from './common';
+import { Button, PinPad, Sheet, Stepper, Toggle } from '../../kit';
+import { Section, notify } from './common';
+import { tooEasy } from './Gate';
 
 /** "9:00 p. m." */
 export function hourText(h: number): string {
@@ -95,7 +96,7 @@ function ChangePin({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Sheet open={open} onClose={close} title="Cambiar PIN" icon="key" iconTone="sky" size="sm" class="s-parent-pinsheet">
       {step === 'new' ? (
         <PinPad key="new" title="PIN nuevo" hint="Elige 4 números" onComplete={pin => {
-          if (/^(\d)\1{3}$/.test(pin) || pin === '1234') return false;
+          if (tooEasy(pin)) return false;
           setFirst(pin);
           setTimeout(() => setStep('repeat'), 260);
           return true;
@@ -106,7 +107,7 @@ function ChangePin({ open, onClose }: { open: boolean; onClose: () => void }) {
           onComplete={pin => {
             if (pin !== first) return false;
             if (app.ok(app.actions.setPin(pin)) === null) return false;
-            toast({ text: 'PIN cambiado', icon: 'key', tone: 'leaf' });
+            notify({ text: 'PIN cambiado', icon: 'key', tone: 'leaf' });
             setTimeout(close, 400);
             return true;
           }} />

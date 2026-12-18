@@ -12,7 +12,7 @@ import { sellable, tiendita, type SellEntry, type ShopEntry } from '../../core/s
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
 import { Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, Sheet, Stepper, Tabs, cx, formatNumber, rewardBurst, toast } from '../kit';
-import { Host, ItemPic, Price, ThumbTile, centerOf, plural, pluralName, useNope } from './shop/parts';
+import { Host, ItemPic, Price, ThumbTile, centerOf, plural, pluralName, useNope, useOnce } from './shop/parts';
 import './Shop.css';
 
 type TabId = 'buy' | 'sell';
@@ -29,6 +29,7 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
   const [askAll, setAskAll] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const allBtn = useRef<HTMLDivElement>(null);
+  const once = useOnce();
 
   if (!profile) return null;
   const pearls = profile.wallet.pearls;
@@ -43,25 +44,25 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
 
   const switchTab = (t: TabId): void => { setTab(t); setSaid(null); };
 
-  const doBuy = (e: ShopEntry, qty: number): void => {
+  const doBuy = once((e: ShopEntry, qty: number): void => {
     setBuying(null);
     const r = app.ok(app.actions.buy(e.item, qty));
     if (!r) return;
     app.audio.sfx('buy');
     toast({ text: `¡Listo! ${qty > 1 ? `${qty} × ` : ''}${e.name} en tu Mochila.`, icon: 'bag', tone: 'leaf' });
     setSaid(e.kind === 'seed' ? '¡Buena elección! Riégalas diario y verás.' : '¡A tus amigos les va a encantar!');
-  };
+  });
 
-  const doSell = (e: SellEntry, qty: number, from?: { x: number; y: number }): void => {
+  const doSell = once((e: SellEntry, qty: number, from?: { x: number; y: number }): void => {
     setSelling(null);
     const r = app.ok(app.actions.sell(e.item, qty));
     if (!r) return;
     app.audio.sfx('sell');
     rewardBurst({ from: from ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }, to: 'pearl', icon: 'pearl', amount: r.pearls });
     setSaid('¡Trato hecho! Gracias por traérmelo.');
-  };
+  });
 
-  const doSellAll = (): void => {
+  const doSellAll = once((): void => {
     setAskAll(false);
     const from = centerOf(allBtn.current);
     const r = app.ok(app.actions.sellMany(sells.map(s => ({ item: s.item, qty: s.qty }))));
@@ -69,7 +70,7 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
     app.audio.sfx('sell');
     rewardBurst({ from: from ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 }, to: 'pearl', icon: 'pearl', amount: r.pearls, count: 8 });
     setSaid('¡Todo vendido! Mi repisa quedó llenita.');
-  };
+  });
 
   return (
     <Panel

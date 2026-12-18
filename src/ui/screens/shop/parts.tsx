@@ -4,7 +4,7 @@
  * with a speech line, reward pills, the gentle "no" shake, and each friend's colour.
  */
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { ItemId, NpcId, Rarity, Reward } from '../../../core/types';
 import { useApp, useThumb } from '../../app/context';
 import { AvatarFrame, Icon, ItemTile, cx, formatNumber, uiSound, type FxPoint, type IconName, type ItemTileProps, type Tone } from '../../kit';
@@ -23,6 +23,20 @@ export function centerOf(el: Element | null | undefined): FxPoint | undefined {
   const r = el.getBoundingClientRect();
   if (!r.width && !r.height) return undefined;
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/**
+ * Wraps a button action so a quick double tap runs it once (the second tap lands before the screen
+ * has re-rendered: it would buy twice, or answer with an error toast for something already done).
+ */
+export function useOnce(ms = 700): <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => void {
+  const last = useRef(0);
+  return fn => (...a) => {
+    const now = performance.now();
+    if (now - last.current < ms) return;
+    last.current = now;
+    fn(...a);
+  };
 }
 
 /** `[key, shake]`: put `key` on the element that should shake and add `s-ppl-nope` while key > 0. */
@@ -49,9 +63,12 @@ export function ThumbTile({ item, thumbSize, ...rest }: Omit<ItemTileProps, 'thu
 
 /** A big item picture on a soft round disc (cards, reveals). Empty disc while the thumb renders. */
 export function ItemPic({ item, size = 120, tone = 'paper', class: cls, children }: { item: ItemId; size?: number; tone?: Tone; class?: string; children?: ComponentChildren }) {
+  const app = useApp();
   const thumb = useThumb({ kind: 'item', item, size: Math.round(size * 1.5) });
+  // clothes are drawn on a doll framed tight: fill the disc and clip round so a cropped doll reads as a zoom
+  const worn = app.game.data.items[item]?.kind === 'outfit';
   return (
-    <span class={cx('s-ppl__pic', `tone-${tone}`, cls)} style={{ '--d': `${size}px` } as Record<string, string>} aria-hidden="true">
+    <span class={cx('s-ppl__pic', `tone-${tone}`, worn && 'is-worn', cls)} style={{ '--d': `${size}px` } as Record<string, string>} aria-hidden="true">
       {thumb ? <img src={thumb} alt="" draggable={false} /> : <span class="s-ppl__wait" />}
       {children}
     </span>

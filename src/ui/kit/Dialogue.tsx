@@ -12,6 +12,10 @@ export interface SpeechChoice<T extends string = string> {
   label: string;
   icon?: IconName;
   variant?: ButtonVariant;
+  /** Shown but not usable now (e.g. "Regalar" when there is nothing to give). */
+  disabled?: boolean;
+  /** Small second line under the label when disabled (e.g. "Ya le diste uno hoy"). */
+  hint?: string;
 }
 
 export interface SpeechBubbleProps<T extends string = string> {
@@ -27,6 +31,8 @@ export interface SpeechBubbleProps<T extends string = string> {
   /** Answer buttons, shown when the text has finished typing. */
   choices?: SpeechChoice<T>[];
   onChoice?: (value: T) => void;
+  /** A disabled choice was tapped (it shakes and plays the soft error sound; say why here). */
+  onDisabledChoice?: (value: T) => void;
   /** Tap after the text is complete (no choices). */
   onNext?: () => void;
   /** Read aloud button (TTS lives in the app). */
@@ -39,12 +45,15 @@ export interface SpeechBubbleProps<T extends string = string> {
 const PAUSE = /[.,!?¡¿:;…]/;
 
 /** NPC dialogue box: name tag, typewriter text (tap to skip), next arrow, optional choices. */
-export function SpeechBubble<T extends string>({ name, text, tone = 'lilac', avatar, speed = 40, choices, onChoice, onNext, onSpeak, onTyped, class: cls }: SpeechBubbleProps<T>) {
+export function SpeechBubble<T extends string>({ name, text, tone = 'lilac', avatar, speed = 40, choices, onChoice, onDisabledChoice, onNext, onSpeak, onTyped, class: cls }: SpeechBubbleProps<T>) {
   const [n, setN] = useState(() => (prefersReducedMotion() ? text.length : 0));
   const typedRef = useRef(onTyped);
   typedRef.current = onTyped;
   const done = n >= text.length;
+  const [shake, setShake] = useState<{ v: string; k: number } | null>(null);
 
+  // the typing timer lives in a ref so a skip can stop it for good (no re-typing, no flicker)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     if (prefersReducedMotion()) {
       setN(text.length);
@@ -52,14 +61,13 @@ export function SpeechBubble<T extends string>({ name, text, tone = 'lilac', ava
     }
     setN(0);
     let i = 0;
-    let t: ReturnType<typeof setTimeout>;
     const step = () => {
       i++;
       setN(i);
-      if (i < text.length) t = setTimeout(step, (1000 / speed) * (PAUSE.test(text[i - 1]) ? 6 : 1));
+      if (i < text.length) timer.current = setTimeout(step, (1000 / speed) * (PAUSE.test(text[i - 1]) ? 6 : 1));
     };
-    t = setTimeout(step, 120);
-    return () => clearTimeout(t);
+    timer.current = setTimeout(step, 120);
+    return () => clearTimeout(timer.current);
   }, [text, speed]);
 
   useEffect(() => {
@@ -68,6 +76,7 @@ export function SpeechBubble<T extends string>({ name, text, tone = 'lilac', ava
 
   const tapBody = () => {
     if (!done) {
+      clearTimeout(timer.current);
       setN(text.length);
       return;
     }
@@ -99,8 +108,25 @@ export function SpeechBubble<T extends string>({ name, text, tone = 'lilac', ava
       {done && choices?.length ? (
         <div class="k-say__choices">
           {choices.map((c, i) => (
-            <Button key={c.value} size="md" variant={c.variant ?? (i === 0 ? 'primary' : 'secondary')} icon={c.icon} onClick={() => onChoice?.(c.value)} hud>
+            <Button
+              size="md"
+              variant={c.disabled ? 'secondary' : (c.variant ?? (i === 0 ? 'primary' : 'secondary'))}
+              icon={c.icon}
+              aria-disabled={c.disabled ? 'true' : undefined}
+              class={cx('k-say__choice', c.disabled && 'is-disabled', shake?.v === c.value && 'is-shake')}
+              key={shake?.v === c.value ? `${c.value}${shake.k}` : c.value}
+              sound={c.disabled ? 'error' : undefined}
+              onClick={() => {
+                if (!c.disabled) onChoice?.(c.value);
+                else {
+                  setShake({ v: c.value, k: (shake?.k ?? 0) + 1 });
+                  onDisabledChoice?.(c.value);
+                }
+              }}
+              hud
+            >
               {c.label}
+              {c.disabled && c.hint ? <small class="k-say__hint">{c.hint}</small> : null}
             </Button>
           ))}
         </div>

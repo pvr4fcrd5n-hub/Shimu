@@ -13,7 +13,7 @@ import { grantReward } from '../../src/core/economy';
 import { goalsOverlap, hasUnwornPiece, pickIslandQuests, wornKey } from '../../src/core/quests';
 import { harvestPlot, plantSeed, shakeTree, waterPlot } from '../../src/core/world';
 import { equip, unequip, wearSavedOutfit, saveOutfit } from '../../src/core/wardrobe';
-import { canReceiveCarinito, sendCarinito } from '../../src/core/mail';
+import { canReceiveCarinito, canSendCarinito, sendCarinito } from '../../src/core/mail';
 import { addTask, deleteProfile, setTaskActive } from '../../src/core/family';
 import { ensureDay } from '../../src/core/quests';
 import { migrate } from '../../src/core/save/migrations';
@@ -179,17 +179,20 @@ describe("the day's Aventuras do not repeat a goal", () => {
 });
 
 describe('Cariñito', () => {
-  it('each profile receives at most one a day, however many profiles there are', () => {
+  it('one a day per sender and receiver pair, however many profiles there are', () => {
     const h = createHarness({ profiles: 4, now: localMs(2027, 3, 10, 10) });
     const [a, b, c, d] = h.save.order;
     expect(h.run((s, ctx) => sendCarinito(s, ctx, b, a)).ok).toBe(true);
-    expect(h.run((s, ctx) => sendCarinito(s, ctx, c, a))).toEqual({ ok: false, error: 'limit_reached' });
-    expect(h.run((s, ctx) => sendCarinito(s, ctx, d, a))).toEqual({ ok: false, error: 'limit_reached' });
-    expect(prof(h, 0).mailbox.filter(l => l.from.kind === 'twin')).toHaveLength(1);
-    // the refused senders can still send to someone else
-    expect(h.run((s, ctx) => sendCarinito(s, ctx, c, d)).ok).toBe(true);
+    expect(h.run((s, ctx) => sendCarinito(s, ctx, c, a)).ok).toBe(true);
+    expect(h.run((s, ctx) => sendCarinito(s, ctx, d, a)).ok).toBe(true);
+    expect(h.run((s, ctx) => sendCarinito(s, ctx, b, a))).toEqual({ ok: false, error: 'limit_reached' });
+    expect(prof(h, 0).mailbox.filter(l => l.from.kind === 'twin')).toHaveLength(3);
+    // nobody else can send `a` one today; `a` can still send to everyone
     expect(h.run((s, ctx) => canReceiveCarinito(s, ctx, a))).toBe(false);
+    expect(h.run((s, ctx) => canSendCarinito(s, ctx, a))).toBe(true);
+    expect(h.run((s, ctx) => sendCarinito(s, ctx, c, d)).ok).toBe(true);
     h.advanceDays(1);
+    expect(h.run((s, ctx) => canReceiveCarinito(s, ctx, a))).toBe(true);
     expect(h.run((s, ctx) => sendCarinito(s, ctx, c, a)).ok).toBe(true);
   });
 });

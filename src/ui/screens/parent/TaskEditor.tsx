@@ -8,9 +8,9 @@ import { CONFIG } from '../../../core/config';
 import type { TaskInput } from '../../../core/family';
 import type { DayKey, ProfileId, TaskCategory, TaskDef, TaskSchedule } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
-import { Button, ConfirmDialog, Icon, Select, Sheet, TextField, Toggle, cx, toast, uiSound, type IconName } from '../../kit';
+import { Button, ConfirmDialog, Icon, Select, Sheet, TextField, Toggle, cx, uiSound, type IconName } from '../../kit';
 import {
-  CATEGORIES, Choices, EFFORTS, RewardLine, TASK_ICONS, TIMES, WEEKDAYS, icon, lifeReward, relativeDay, tomorrow, type Tod,
+  CATEGORIES, Choices, EFFORTS, RewardLine, TASK_ICONS, TIMES, WEEKDAYS, icon, lifeReward, notify, relativeDay, tomorrow, type Tod,
 } from './common';
 
 type When = 'daily' | 'weekly' | 'once';
@@ -84,7 +84,7 @@ export function TaskEditor({ open, task, onClose }: { open: boolean; task: TaskD
   const save = (): void => {
     const title = f.title.trim();
     if (!title) { setError('Escribe qué hay que hacer'); uiSound('error'); return; }
-    if (f.when === 'weekly' && !f.weekdays.length) { uiSound('error'); toast({ text: 'Elige al menos un día', icon: 'calendar', tone: 'honey' }); return; }
+    if (f.when === 'weekly' && !f.weekdays.length) { uiSound('error'); notify({ text: 'Elige al menos un día', icon: 'calendar', tone: 'honey' }); return; }
     const schedule: TaskSchedule = f.when === 'daily' ? { kind: 'daily' }
       : f.when === 'weekly' ? { kind: 'weekly', weekdays: [...f.weekdays].sort() }
       : { kind: 'once', day: f.day };
@@ -97,7 +97,7 @@ export function TaskEditor({ open, task, onClose }: { open: boolean; task: TaskD
     setBusy(false);
     if (!r) return;
     uiSound('success');
-    toast({ text: task ? 'Tarea guardada' : `¡Lista! «${r.title}»`, icon: 'check', tone: 'leaf' });
+    notify({ text: task ? 'Tarea guardada' : `¡Lista! «${r.title}»`, icon: 'check', tone: 'leaf' });
     onClose();
   };
 
@@ -105,7 +105,7 @@ export function TaskEditor({ open, task, onClose }: { open: boolean; task: TaskD
     if (!task) return;
     setAsking(false);
     if (app.ok(app.actions.deleteTask(task.id)) === null) return;
-    toast({ text: 'Tarea borrada', icon: 'trash', tone: 'coral' });
+    notify({ text: 'Tarea borrada', icon: 'trash', tone: 'coral' });
     onClose();
   };
 

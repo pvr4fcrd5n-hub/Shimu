@@ -1,10 +1,16 @@
-/** Buzón: letters from parents, friends, the twin and the system; gifts; the daily Cariñito. */
+/**
+ * Buzón: letters from parents, friends, the other players and the system; gifts; the daily Cariñito.
+ * A letter from another player (Cariñito, a visit note) has `from.kind: 'twin'`: the persisted word
+ * for "another player on this device", whoever they are.
+ */
 import { CONFIG } from './config';
 import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
 import type { Letter, ProfileId, Reward, SaveFile } from './types';
 import { bumpDaily, clone, cleanText, dailyCount, getProfile } from './common';
 import { grantReward, isEmptyReward, normalizeReward } from './economy';
 import { uid } from './util/id';
+import { normalizeLetter } from './save/migrations';
+import { ctxFor } from './cloud/state';
 
 export interface LetterInput {
   from: Letter['from'];
@@ -32,6 +38,32 @@ export function deliverLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, in
     sentAt: ctx.now,
     read: false,
     claimed: !hasGift,
+  };
+  p.mailbox.push(letter);
+  pruneMailbox(p.mailbox);
+  ctx.emit({ type: 'letter', profile: p.id, letter: clone(letter) });
+  return ok(clone(letter));
+}
+
+/**
+ * Family cloud: a letter another device built for this player (a parent's letter, a Cariñito, a
+ * visit note), delivered exactly as it was built: same id, sender, words and gift. Only its shape
+ * is checked; the sender's limits were checked on the sender's device and are never checked again.
+ * Unread, and unclaimed when it has a gift. `already_done` when this letter is already here.
+ */
+export function receiveLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, raw: unknown): Result<Letter> {
+  const p = getProfile(save, profileId);
+  if (!p) return fail('not_found');
+  const valid = normalizeLetter(raw);
+  if (!valid || !valid.id) return fail('invalid');
+  if (p.mailbox.some(l => l.id === valid.id)) return fail('already_done');
+  const letter: Letter = {
+    ...valid,
+    from: { ...valid.from, name: cleanText(valid.from.name, CONFIG.limits.nameMax * 2) || 'Shimu' },
+    title: cleanText(valid.title, CONFIG.limits.letterTitleMax),
+    body: valid.body.trim().slice(0, CONFIG.limits.letterBodyMax),
+    read: false,
+    claimed: !valid.gift,
   };
   p.mailbox.push(letter);
   pruneMailbox(p.mailbox);
@@ -88,38 +120,53 @@ export const CARINITO_MESSAGES: readonly { title: string; body: string }[] = [
   { title: '¡Hagámoslo en equipo!', body: 'Hoy hacemos nuestras tareas y luego vamos a la playa, ¿va?' },
 ];
 
+/** Daily counter (on the sender) of Cariñitos sent today, to anyone. */
 export const CARINITO_KEY = 'carinito';
-/** Daily counter of Cariñitos received (one a day per receiver too: more profiles never mean more pearls). */
+/** Daily counter (on the receiver) of Cariñitos received today, from anyone. */
 export const CARINITO_IN_KEY = 'carinitoIn';
+/** Daily counter key (on the sender) of the Cariñito to one receiver: one per sender and receiver pair per day. */
+export const carinitoPairKey = (toId: ProfileId): string => `carinitoTo:${toId}`;
 
-/** Can `fromId` still send today's Cariñito? */
-export function canSendCarinito(save: SaveFile, ctx: Ctx, fromId: ProfileId): boolean {
+/** Has `fromId` already sent `toId` today's Cariñito? */
+export function sentCarinitoTo(save: SaveFile, ctx: Ctx, fromId: ProfileId, toId: ProfileId): boolean {
   const p = getProfile(save, fromId);
-  return !!p && dailyCount(p, CARINITO_KEY, ctx.day) === 0;
+  return !!p && dailyCount(p, carinitoPairKey(toId), ctx.day) > 0;
 }
 
-/** Can `toId` still receive a Cariñito today? */
+/** Can `fromId` send `toId` a Cariñito right now (both exist, not the same, not sent today)? */
+export function canSendCarinitoTo(save: SaveFile, ctx: Ctx, fromId: ProfileId, toId: ProfileId): boolean {
+  return fromId !== toId && !!getProfile(save, fromId) && !!getProfile(save, toId) && !sentCarinitoTo(save, ctx, fromId, toId);
+}
+
+/** Can `fromId` still send a Cariñito today: is there at least one sibling they have not sent one to? */
+export function canSendCarinito(save: SaveFile, ctx: Ctx, fromId: ProfileId): boolean {
+  if (!getProfile(save, fromId)) return false;
+  return save.order.some(id => canSendCarinitoTo(save, ctx, fromId, id));
+}
+
+/** Can `toId` still receive a Cariñito today: is there at least one sibling who has not sent them one? */
 export function canReceiveCarinito(save: SaveFile, ctx: Ctx, toId: ProfileId): boolean {
-  const p = getProfile(save, toId);
-  return !!p && dailyCount(p, CARINITO_IN_KEY, ctx.day) === 0;
+  if (!getProfile(save, toId)) return false;
+  return save.order.some(id => canSendCarinitoTo(save, ctx, id, toId));
 }
 
 /**
- * Send the twin a Cariñito: a system-made letter with pearls for the receiver. Nothing leaves the
- * sender's wallet; the sender gets a little XP. Once per day per sender and once per day per
- * receiver (with more than two profiles nobody can collect one from everybody).
+ * Send a sibling a Cariñito: a system-made letter with pearls for the receiver. Nothing leaves the
+ * sender's wallet; the sender gets a little XP. One per sender and receiver pair per day (with three
+ * players each one can send two and receive two a day).
  */
 export function sendCarinito(save: SaveFile, ctx: Ctx, fromId: ProfileId, toId: ProfileId, message = 0): Result<Letter> {
   const from = getProfile(save, fromId);
   const to = getProfile(save, toId);
   if (!from || !to) return fail('not_found');
   if (fromId === toId) return fail('not_allowed');
-  if (dailyCount(from, CARINITO_KEY, ctx.day) > 0) return fail('limit_reached');
-  if (dailyCount(to, CARINITO_IN_KEY, ctx.day) > 0) return fail('limit_reached');
-  const msg = CARINITO_MESSAGES[Math.abs(Math.floor(message)) % CARINITO_MESSAGES.length] ?? CARINITO_MESSAGES[0];
+  if (sentCarinitoTo(save, ctx, fromId, toId)) return fail('limit_reached');
+  const msg = CARINITO_MESSAGES[Math.abs(Math.floor(Number(message) || 0)) % CARINITO_MESSAGES.length] ?? CARINITO_MESSAGES[0];
+  bumpDaily(from, carinitoPairKey(to.id), ctx.day);
   bumpDaily(from, CARINITO_KEY, ctx.day);
   bumpDaily(to, CARINITO_IN_KEY, ctx.day);
-  const sent = deliverLetter(save, ctx, to.id, {
+  // a copy's letter is shown here silently; the sender's action queues it for the receiver's device
+  const sent = deliverLetter(save, ctxFor(save, ctx, to.id), to.id, {
     from: { kind: 'twin', id: from.id, name: from.name },
     title: msg.title,
     body: msg.body,

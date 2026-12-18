@@ -54,6 +54,11 @@ describe('options and settings', () => {
     const h = createHarness({ profiles: 1 });
     const r = h.run((s, ctx) => setOptions(s, ctx, { dailyPasses: 9, dayStartHour: 12, maxStudyQuestsPerDay: -2, quietHours: { enabled: true, from: '25:00', to: '06:30' } }));
     expect(r.ok && r.value).toMatchObject({ dailyPasses: 3, dayStartHour: 6, maxStudyQuestsPerDay: 0, quietHours: { enabled: true, from: '21:00', to: '06:30' } });
+    expect(r.ok && r.value.selfTasksNeedApproval).toBe(true);
+    const o = h.run((s, ctx) => setOptions(s, ctx, { selfTasksNeedApproval: 'no' as never }));
+    expect(o.ok && o.value.selfTasksNeedApproval).toBe(true);
+    const off = h.run((s, ctx) => setOptions(s, ctx, { selfTasksNeedApproval: false }));
+    expect(off.ok && off.value.selfTasksNeedApproval).toBe(false);
     const st = h.run(s => updateSettings(s, { sfxVolume: 4, voiceRate: 0.1, quality: 'ultra' as never }));
     expect(st).toMatchObject({ sfxVolume: 1, voiceRate: 0.7, quality: 'auto' });
   });

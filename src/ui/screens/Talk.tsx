@@ -17,7 +17,7 @@ import type { NpcId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
 import { Button, EmptyState, Hearts, Icon, IconButton, Sheet, SpeechBubble, confetti, cx, rewardBurst, type SpeechChoice } from '../kit';
-import { NpcPortrait, ThumbTile, centerOf, npcTone } from './shop/parts';
+import { NpcPortrait, ThumbTile, centerOf, npcTone, useOnce } from './shop/parts';
 import './Talk.css';
 
 type Choice = 'gift' | 'service' | 'wave' | 'bye';
@@ -56,6 +56,7 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (ms: number, fn: () => void): void => { timers.current.push(setTimeout(fn, ms)); };
+  const once = useOnce();
 
   const heartsFly = (amount: number, count?: number): void => {
     const from = centerOf(bubble.current?.querySelector('.k-say__card')) ?? { x: window.innerWidth / 2, y: window.innerHeight * 0.7 };
@@ -82,14 +83,19 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
 
   const say = (line: string): void => { setQueue([line]); setI(0); };
 
+  const giftable = useMemo(() => (bag ? [...bag.gifts, ...bag.finds, ...bag.seeds, ...bag.other.filter(o => GIFTABLE_OTHER.has(o.kind))] : []), [bag]);
+  // why "Regalar" cannot be used right now (null = it can)
+  const noGift: string | null = info && !info.canGift && !asked.length
+    ? 'Ya le diste hoy'
+    : !giftable.length ? 'Mochila vacía' : null;
   const choices = useMemo((): SpeechChoice<Choice>[] => {
-    const list: SpeechChoice<Choice>[] = [{ value: 'gift', label: 'Regalar', icon: 'gift', variant: 'primary' }];
+    const list: SpeechChoice<Choice>[] = [{ value: 'gift', label: 'Regalar', icon: 'gift', variant: 'primary', disabled: !!noGift, hint: noGift ?? undefined }];
     const svc = def?.service ? SERVICE[def.service] : undefined;
     if (svc) list.push({ value: 'service', label: svc.label, icon: svc.icon, variant: 'good' });
     list.push({ value: 'wave', label: 'Saludar', icon: 'hand', variant: 'secondary' });
     list.push({ value: 'bye', label: 'Adiós', icon: 'close', variant: 'secondary' });
     return list;
-  }, [def?.service]);
+  }, [def?.service, noGift]);
 
   const choose = (c: Choice): void => {
     if (c === 'bye') { app.world.npcEmote(npc, 'wave'); close(); return; }
@@ -106,16 +112,18 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
       if (svc) app.ui.open(svc.open, {});
       return;
     }
-    // gift
-    if (info && !info.canGift && !asked.length) {
-      app.world.npcEmote(npc, 'nod');
-      say('¡Hoy ya me diste un regalo! Gracias. Mañana con gusto recibo otro.');
-      return;
-    }
     setGiving(true);
   };
 
-  const give = (item: string): void => {
+  /** "Regalar" was tapped while it is off: the friend says why, kindly. */
+  const giftOff = (): void => {
+    app.world.npcEmote(npc, 'nod');
+    say(info && !info.canGift && !asked.length
+      ? '¡Hoy ya me diste un regalo! Gracias. Mañana con gusto recibo otro.'
+      : '¡Tu Mochila está vacía! Busca cosas por la isla o compra algo en la Tiendita de Tito.');
+  };
+
+  const give = once((item: string): void => {
     setGiving(false);
     const r = app.ok(app.actions.giveGift(npc, item));
     if (!r) return;
@@ -130,7 +138,7 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
       app.world.npcEmote(npc, 'nod');
       if (r.points) later(450, () => heartsFly(r.points, 3));
     }
-  };
+  });
 
   if (!def) {
     return (
@@ -170,6 +178,7 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
             avatar={<NpcPortrait npc={npc} size={84} />}
             choices={last ? choices : undefined}
             onChoice={choose}
+            onDisabledChoice={giftOff}
             onNext={last ? undefined : () => setI(n => n + 1)}
             onSpeak={() => app.say(text)}
             class="s-talk__say"
@@ -242,6 +251,7 @@ function GiftSheet({ open, name, bag, loves, asked, canGift, onGive, onShop, onC
 defineScreen({
   id: 'talk',
   layout: 'bare',
+  ownsRewards: true,
   world: 'dialogue',
   insets: (w, h) => (w > h ? { top: 96, bottom: Math.round(Math.min(300, h * 0.36)) } : { top: 110, bottom: Math.round(Math.min(380, h * 0.42)) }),
   component: TalkScreen,

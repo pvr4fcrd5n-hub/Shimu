@@ -8,8 +8,8 @@ import { CONFIG } from '../../../core/config';
 import { parentOverview } from '../../../core/selectors';
 import type { ProfileId } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
-import { Button, EmptyState, Icon, Stepper, TextField, Toggle, confetti, cx, toast, uiSound } from '../../kit';
-import { ChildAvatar, Choices, Section, TextArea, type PageIntent } from './common';
+import { Button, EmptyState, Icon, Stepper, TextField, Toggle, confetti, cx, uiSound } from '../../kit';
+import { ChildAvatar, Choices, Section, TextArea, type PageIntent, notify } from './common';
 
 const TEMPLATES = [
   { label: 'Gracias', title: '¡Gracias por ayudar!', body: 'Hoy nos ayudaste mucho en casa. ¡Gracias! Te queremos.' },
@@ -59,7 +59,7 @@ function LetterForm({ intent }: { intent: PageIntent }) {
     if (!r) return;
     confetti({ count: 60 });
     const who = to === 'all' ? 'todos' : kids.find(k => k.id === to)?.name ?? '';
-    toast({ text: `¡Carta enviada a ${who}! La verán en su Buzón.`, icon: 'mail', tone: 'leaf' });
+    notify({ text: `¡Carta enviada a ${who}! La verán en su Buzón.`, icon: 'mail', tone: 'leaf' });
     setTitle(''); setBody(''); setPearls(0); setBox(false); setSent(n => n + 1);
   };
 
@@ -109,7 +109,7 @@ function BonusRow({ pid, name, left }: { pid: ProfileId; name: string; left: num
     const r = app.ok(app.actions.grantBonusStars(pid, value, note.trim() || undefined));
     if (r === null) return;
     confetti({ count: 40 + r * 10 });
-    toast({ text: `${name} recibió ${r === 1 ? '1 estrella' : `${r} estrellas`}`, icon: 'star', tone: 'honey' });
+    notify({ text: `${name} recibió ${r === 1 ? '1 estrella' : `${r} estrellas`}`, icon: 'star', tone: 'honey' });
     setN(1); setNote('');
   };
 

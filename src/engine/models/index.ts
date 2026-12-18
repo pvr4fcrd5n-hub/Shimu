@@ -3,4 +3,5 @@ import './nature';
 import './buildings';
 import './items';
 import './props';
+import './furniture';
 export * from './types';

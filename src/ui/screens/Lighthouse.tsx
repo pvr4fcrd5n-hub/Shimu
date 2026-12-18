@@ -8,9 +8,9 @@ import type { Reward } from '../../core/types';
 import type { TeamMilestoneView } from '../../core/team';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
-import { Button, Icon, ItemTile, Panel, confetti, cx, formatNumber, useCountUp } from '../kit';
+import { Button, Icon, ItemTile, Panel, cx, formatNumber, useCountUp } from '../kit';
 import { LighthouseArt } from './lighthouse/LighthouseArt';
-import { BOX_ICON, BOX_NAME, centerOf } from './quests/shared';
+import { BOX_ICON, BOX_NAME } from './quests/shared';
 import './Lighthouse.css';
 
 function LighthouseScreen({ close }: ScreenComponentProps<'lighthouse'>) {
@@ -45,7 +45,7 @@ function LighthouseScreen({ close }: ScreenComponentProps<'lighthouse'>) {
           </div>
         </div>
       </div>
-      <p class="s-light__team"><Icon name="hug" size={26} /><span>Las juntan entre todos. ¡Cada quien recibe su premio!</span></p>
+      <p class="s-light__team"><Icon name="hug" size={26} /><span>¡Entre todos! Cada quien recibe su premio.</span></p>
       <ol class="s-light__track" ref={listRef} aria-label="Premios del faro">
         {info.milestones.map((m, i) => (
           <MilestoneRow key={m.id} m={m} total={info.familyStars} prev={i ? info.milestones[i - 1].stars : 0} isNext={info.next?.id === m.id} />
@@ -57,17 +57,14 @@ function LighthouseScreen({ close }: ScreenComponentProps<'lighthouse'>) {
 
 function MilestoneRow({ m, total, prev, isNext }: { m: TeamMilestoneView; total: number; prev: number; isNext: boolean }) {
   const app = useApp();
-  const btn = useRef<HTMLDivElement>(null);
   const [just, setJust] = useState(false);
   const claimable = m.reached && !m.claimed;
   // How much of the rope below this stop is lit (from the previous stop to this one).
   const fill = m.reached ? 1 : Math.max(0, Math.min(1, (total - prev) / Math.max(1, m.stars - prev)));
   const claim = (): void => {
-    const from = centerOf(btn.current);
-    const r = app.ok(app.actions.claimTeamMilestone(m.id));
-    if (!r) return;
+    // The shell shows its own "¡Lo lograron juntos!" moment (confetti, the prize): nothing else on top of it.
+    if (!app.ok(app.actions.claimTeamMilestone(m.id))) return;
     setJust(true);
-    confetti({ origin: from, count: 70 });
   };
   return (
     <li data-id={m.id} class={cx('s-light__row', m.reached && 'is-reached', claimable && 'is-claimable', m.claimed && 'is-claimed', isNext && 'is-next', just && 'is-just')}>
@@ -78,7 +75,7 @@ function MilestoneRow({ m, total, prev, isNext }: { m: TeamMilestoneView; total:
       </span>
       <div class="s-light__card">
         <RewardIcons reward={m.reward} />
-        <div class="s-light__state" ref={btn}>
+        <div class="s-light__state">
           {claimable ? (
             <Button variant="good" size="md" icon="gift" onClick={claim} sound="success" class="s-light__claim">Reclamar</Button>
           ) : m.claimed ? (

@@ -11,7 +11,7 @@ import { wardrobe as wardrobeOf, boxList } from '../../core/selectors';
 import { OUTFIT_SLOTS, type EquippedOutfit, type OutfitSlot, type Rarity, type SavedOutfit } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
-import { Button, ConfirmDialog, EmptyState, Icon, IconButton, Panel, cx, prefersReducedMotion, uiSound } from '../kit';
+import { Button, ConfirmDialog, Icon, IconButton, Panel, cx, uiSound } from '../kit';
 import { RarityTag, SLOT_INFO, ThingTile } from './bag/things';
 import './Wardrobe.css';
 
@@ -80,7 +80,7 @@ function LookCard({ look, index, current, onWear, onDelete }: { look: SavedOutfi
         {current && <span class="s-wr__look-on"><Icon name="check" size={16} mono /> Puesto</span>}
         <span class="s-wr__look-num">Look {index + 1}</span>
       </button>
-      <IconButton icon="trash" label={`Borrar el look ${index + 1}`} size="sm" class="s-wr__look-del" onClick={onDelete} />
+      <IconButton icon="trash" label={`Borrar el look ${index + 1}`} size="md" class="s-wr__look-del" onClick={onDelete} />
     </div>
   );
 }
@@ -104,7 +104,6 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
   const [askDelete, setAskDelete] = useState<number | null>(null);
   const tagSeq = useRef(0);
   const seen = useRef(new Set<string>());
-  const stripRef = useRef<HTMLDivElement>(null);
 
   const current = view === 'looks' ? null : slots.find(s => s.slot === view) ?? null;
   const anyPieces = slots.some(s => s.pieces.length > 0);
@@ -120,12 +119,6 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
     app.actions.markSeen(items);
   };
   useEffect(() => () => flushSeen(), []);
-
-  // keep the chosen part visible in the strip
-  useEffect(() => {
-    const el = stripRef.current?.querySelector<HTMLElement>(`[data-slot="${view}"]`);
-    el?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  }, [view]);
 
   // the name tag over the studio fades after a moment
   useEffect(() => {
@@ -168,12 +161,21 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
   /** ¡Sorpréndeme!: a random owned piece (or nothing) on every part. */
   const surprise = (): void => {
     if (!anyPieces) { uiSound('error'); showTag('Aún no tienes ropa'); return; }
-    for (const s of slots) {
-      if (!s.pieces.length) continue;
-      const roll = Math.floor(Math.random() * (s.pieces.length + (s.slot === 'body' || s.slot === 'head' ? 0 : 1)));
-      const piece = s.pieces[roll];
-      if (piece) { if (!piece.worn) app.actions.equip(piece.item); }
-      else if (s.equipped) app.actions.unequip(s.slot);
+    // a random owned piece (or nothing) on every part; roll again if it would look just like now
+    type Pick = { slot: OutfitSlot; item: string | null };
+    let picks: Pick[] = [];
+    for (let attempt = 0; attempt < 8; attempt++) {
+      picks = [];
+      for (const s of slots) {
+        if (!s.pieces.length) continue;
+        const roll = Math.floor(Math.random() * (s.pieces.length + (s.slot === 'body' || s.slot === 'head' ? 0 : 1)));
+        picks.push({ slot: s.slot, item: s.pieces[roll]?.item ?? null });
+      }
+      if (picks.some(p => (p.item ?? null) !== (slots.find(s => s.slot === p.slot)?.equipped ?? null))) break;
+    }
+    for (const p of picks) {
+      if (p.item) { if (p.item !== slots.find(s => s.slot === p.slot)?.equipped) app.actions.equip(p.item); }
+      else if (slots.find(s => s.slot === p.slot)?.equipped) app.actions.unequip(p.slot);
     }
     app.audio.sfx('equip');
     app.world.celebrate('sparkle');
@@ -202,7 +204,7 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
   const currentSaved = useMemo(() => looks.findIndex(l => sameOutfit(l.outfit, outfit)), [looks, outfit]);
 
   const strip = (
-    <div class="s-wr__strip u-no-scrollbar" role="tablist" aria-label="Partes del cuerpo" ref={stripRef}>
+    <div class="s-wr__strip" role="tablist" aria-label="Partes del cuerpo">
       {slots.map(s => (
         <SlotButton key={s.slot} slot={s.slot} worn={s.equipped} fresh={s.pieces.some(p => p.fresh)} on={view === s.slot} onPick={() => pick(s.slot)} />
       ))}
@@ -222,7 +224,7 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
           {tag.rarity && tag.rarity > 1 && <RarityTag rarity={tag.rarity} />}
         </div>
       )}
-      <IconButton icon="dice" label="¡Sorpréndeme!" tone="honey" hud class="s-wr__dice" onClick={surprise} />
+      <Button icon="dice" tone="honey" size="sm" hud class="s-wr__dice" onClick={surprise}>¡Sorpréndeme!</Button>
 
       <div class="s-wr__dock">
         <Panel title="Ropa" icon="outfits" iconTone="berry" onClose={close} enter={false} class="s-wr__panel" tabs={strip}
@@ -241,12 +243,14 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
                 ))}
               </div>
             ) : (
-              <EmptyState icon={SLOT_INFO[current.slot].icon} title={`Aún no tienes nada ${SLOT_INFO[current.slot].empty}`}
-                text={boxes ? '¡Tienes cajas por abrir! A lo mejor sale algo.' : 'Gana cajas en tu día o compra ropa en la Boutique.'}
-                action={boxes
+              <div class="s-wr__empty" role="tabpanel" aria-label={SLOT_INFO[current.slot].label}>
+                <span class="s-wr__empty-icon" aria-hidden="true"><Icon name={SLOT_INFO[current.slot].icon} size={40} /></span>
+                <p class="s-wr__empty-title">Aún no tienes nada {SLOT_INFO[current.slot].empty}</p>
+                <p class="s-wr__empty-text">{boxes ? '¡Tienes cajas por abrir! A lo mejor sale algo.' : 'Gana cajas en tu día o compra ropa en la Boutique.'}</p>
+                {boxes
                   ? <Button icon="gift" onClick={() => app.ui.open('box', {})}>Abrir caja</Button>
                   : <Button variant="secondary" icon="shop" onClick={() => app.ui.open('boutique', {})}>Ir a la Boutique</Button>}
-                class="s-wr__empty" />
+              </div>
             )
           )}
           {view === 'looks' && (

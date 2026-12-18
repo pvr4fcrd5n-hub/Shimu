@@ -90,7 +90,9 @@ describe('a scripted first day for two profiles', () => {
     expect(sel.badges(game.store.get(), game.env(), uno)!.boxes).toBe(3);
     while (game.store.get().profiles[uno].boxes.length) expectOk(a.openBox(game.store.get().profiles[uno].boxes[0].id));
     expect(types(events).filter(x => x === 'box_opened')).toHaveLength(3);
-    expect(sel.badges(game.store.get(), game.env(), uno)!.wardrobe).toBeGreaterThanOrEqual(2);
+    // box pieces are outfit pieces or furniture: new ones show in Ropa or in Decorar
+    const fresh = sel.badges(game.store.get(), game.env(), uno)!;
+    expect(fresh.wardrobe + fresh.room).toBeGreaterThanOrEqual(2);
     const firstTalk = expectOk(a.talk('tula'));
     expect(firstTalk.kind).toBe('first');
     expect(firstTalk.paid).toBe(true);

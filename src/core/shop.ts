@@ -1,12 +1,14 @@
 /**
  * Boutique (daily rotation of outfit pieces, same for every profile, filtered by level and season),
- * Tiendita de Tito (fixed seeds and treats; buys finds) and Premios (real-life coupons).
+ * Tiendita de Tito (fixed seeds and treats; buys finds; and the daily Muebles, see core/home.ts),
+ * Castor's wallpapers and floors (core/home.ts) and Premios (real-life coupons).
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
 import type { CouponInstance, ItemDef, ItemId, ProfileId, SaveFile } from './types';
 import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, spendPearls } from './common';
 import { grantReward } from './economy';
+import { furnitureShopStock, styleShopStock } from './home';
 import { uid } from './util/id';
 import { createRng, seedFrom } from './util/rng';
 import { dayKey, weekStart } from './util/time';
@@ -40,17 +42,25 @@ export function tienditaStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): S
     .map(d => ({ item: d.id, price: d.price!, owned: p?.inventory[d.id] ?? 0 }));
 }
 
-/** Buy from today's Boutique or the Tiendita. Outfit pieces can be owned only once. */
+/** Kinds that can be owned only once: outfit pieces, wallpapers and floors. */
+export const ownedOnce = (def: ItemDef): boolean => def.kind === 'outfit' || def.kind === 'wall' || def.kind === 'floor';
+
+/**
+ * Buy from today's Boutique, the Tiendita, Tito's Muebles or Castor's wallpapers and floors.
+ * Outfit pieces, wallpapers and floors can be owned only once; furniture any number of times.
+ */
 export function buyItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: ItemId, qty = 1): Result<{ spent: number }> {
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
   const n = Math.floor(qty);
   if (!(n >= 1)) return fail('invalid');
   const entry = boutiqueStock(save, ctx, profileId).find(e => e.item === item)
-    ?? tienditaStock(save, ctx, profileId).find(e => e.item === item);
+    ?? tienditaStock(save, ctx, profileId).find(e => e.item === item)
+    ?? furnitureShopStock(save, ctx, profileId).find(e => e.item === item)
+    ?? styleShopStock(save, ctx, profileId).find(e => e.item === item);
   if (!entry) return fail('not_found');
   const def = itemDef(ctx, item)!;
-  if (def.kind === 'outfit' && (n > 1 || (p.inventory[item] ?? 0) > 0)) return fail('already_done');
+  if (ownedOnce(def) && (n > 1 || (p.inventory[item] ?? 0) > 0)) return fail('already_done');
   const cost = entry.price * n;
   if (!spendPearls(p, cost)) return fail('not_enough_pearls');
   addItem(ctx, p, item, n);

@@ -127,7 +127,9 @@ const checksum = (s: string): string => hashString(s).toString(36).padStart(7, '
 
 /** "SHIMU1.<packed>.<checksum>" — whitespace and line breaks inside are ignored on import. */
 export function exportCode(save: SaveFile): string {
-  const payload = packText(JSON.stringify(save));
+  // the family-cloud link never leaves the device (docs/FAMILY_CLOUD.md §3)
+  const { cloud: _cloud, ...rest } = save;
+  const payload = packText(JSON.stringify(rest));
   return `${CONFIG.persist.codePrefix}.${payload}.${checksum(payload)}`;
 }
 
@@ -142,6 +144,7 @@ export function importCode(code: string, now: Ms = 0): Result<SaveFile> {
     const text = unpackText(payload);
     if (text === null) return fail('invalid');
     const save = migrate(text, now);
+    if (save) delete save.cloud; // a backup gives an unlinked save
     return save ? ok(save) : fail('invalid');
   } catch {
     return fail('invalid');

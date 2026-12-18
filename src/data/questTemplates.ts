@@ -4,6 +4,7 @@
  * Collect goals use find tags (concha, bicho, fruta, flor, tesoro). Visit goals use the spot ids
  * the lead creates on Isla Shimu (see SHIMU_SPOTS).
  */
+import type { IslandGoal } from '../core/types';
 import type { IslandQuestTemplate } from './schema';
 import { FIESTA_SEASON } from './items/outfits';
 
@@ -12,6 +13,12 @@ export const SHIMU_SPOTS = [
   'lighthouse', 'fountain', 'pier', 'quest_board', 'orchard', 'garden', 'balloon_deck', 'cafe',
   'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita',
 ] as const;
+
+/**
+ * Mi casita goals (core/quests.ts `RoomGoal`): 'decorate' = put any piece of furniture in your room;
+ * 'visit_home' = visit a sibling's casita (only offered when there is a sibling).
+ */
+const roomGoal = (type: 'decorate' | 'visit_home'): IslandGoal => ({ type });
 
 const FIESTA = FIESTA_SEASON;
 const REYES = { from: '01-01', to: '01-06' };
@@ -142,6 +149,12 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'deliver', item: 't_honey', npc: 'pino' }, npc: 'pino' },
   { id: 'q_bosque_dance', title: 'Despierta a Pino con un baile', icon: 'music', island: 'bosque',
     goal: { type: 'emote', npc: 'pino' }, npc: 'pino' },
+
+  // ───────── Mi casita ─────────
+  { id: 'q_home_decorate', title: 'Estrena un mueble en tu casita', subtitle: 'Entra a tu casita y pon un mueble.', icon: 'sofa', island: 'shimu',
+    goal: roomGoal('decorate') },
+  { id: 'q_home_visit', title: 'Visita una casita de tu familia', subtitle: 'Mira cómo quedó su cuarto.', icon: 'home', island: 'shimu',
+    goal: roomGoal('visit_home') },
 
   // ───────── Fiesta season (Dec 16 – Jan 6) ─────────
   { id: 'q_fiesta_invite', title: 'Invita a todos a la posada', subtitle: 'Nana Coco, Tito, Mimi y el Capitán.', icon: 'mail', island: 'shimu',

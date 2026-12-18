@@ -1,11 +1,12 @@
 /**
- * The island: daily finds (same for both twins), Álbum, fruit trees, the garden, island unlocks
+ * The island: daily finds (the same for every player), Álbum, fruit trees, the garden, island unlocks
  * and travel, position and flags, the fiesta piñata and the Rosca de Reyes.
  */
 import { CONFIG } from './config';
 import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
 import type { DayKey, IslandId, ItemId, PlantState, Profile, ProfileId, SaveFile, Vec2 } from './types';
 import { CLOCK_BEHIND_FLAG, dailyCount, bumpDaily, getProfile, itemDef, removeItem } from './common';
+import { ROOM_STARTER_FLAG } from './save/defaults';
 import { grantReward } from './economy';
 import { sendSystemLetter } from './mail';
 import { islandEvent } from './quests';
@@ -247,7 +248,7 @@ export function setPosition(save: SaveFile, _ctx: Ctx, profileId: ProfileId, pos
 }
 
 /** Flags the game logic keeps itself (daily counters use "<key>@day"/"<key>@n"); the app cannot set them. */
-const RESERVED_FLAGS = new Set(['pinataSeason', 'pinataHits', 'roscaDone', CLOCK_BEHIND_FLAG]);
+const RESERVED_FLAGS = new Set(['pinataSeason', 'pinataHits', 'roscaDone', CLOCK_BEHIND_FLAG, ROOM_STARTER_FLAG]);
 
 export function setFlag(save: SaveFile, _ctx: Ctx, profileId: ProfileId, key: string, value: number | string | boolean | null): Result {
   const p = getProfile(save, profileId);

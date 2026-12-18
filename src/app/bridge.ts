@@ -13,7 +13,7 @@ import type { GameEvent, IslandId, Profile, SaveFile } from '../core/types';
 import type { InteractTarget, MarkerKind, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
 import type { App } from '../ui/app/context';
-import { screenDef } from '../ui/app/screens';
+import { onScreensDefined, screenDef } from '../ui/app/screens';
 import type { MomentEvent, ScreenEntry } from '../ui/app/uiState';
 import { toast } from '../ui/kit';
 
@@ -287,6 +287,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   };
   off.push(game.store.subscribe(queueSync));
   off.push(ui.subscribe(() => { syncMode(); }));
+  // screens register lazily: the top screen's world mode and insets are only known once its module loaded
+  off.push(onScreensDefined(() => { keys.mode = ''; syncMode(); }));
 
   let lastPos = { x: 0, z: 0 };
   const savePos = (): void => {

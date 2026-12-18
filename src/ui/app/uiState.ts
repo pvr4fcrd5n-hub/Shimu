@@ -3,8 +3,8 @@
  * celebration "moments", and what the 3D world tells the HUD (nearby target, joystick, tapped word).
  * Screens never talk to each other: they open/close through this API.
  */
-import type { GameEvent, NpcId, ProfileId } from '../../core/types';
-import type { InteractTarget } from '../../engine/api';
+import type { GameEvent, ItemId, NpcId, ProfileId } from '../../core/types';
+import type { InteractTarget, ViewInsets } from '../../engine/api';
 
 /** Every screen of the game and the props it takes. A screen module registers itself with `defineScreen`. */
 export interface ScreenProps {
@@ -46,6 +46,11 @@ export interface ScreenProps {
   garden: { plot: string };
   /** Mi casita: door menu (Ropero, saved looks). */
   home: Record<string, never>;
+  /**
+   * Inside a casita (bare, world mode 'room'). No `owner` = the active player's own room;
+   * `owner` = visiting that sibling's room (read-only). `edit` opens straight into "Decorar".
+   */
+  room: { owner?: ProfileId; edit?: boolean };
   /** Fiesta: the piñata and the Rosca de Reyes. */
   pinata: Record<string, never>;
   rosca: Record<string, never>;
@@ -79,6 +84,18 @@ export interface UiState {
   curtain: string | null;
   /** False until the first island frame is on screen. */
   worldReady: boolean;
+  /**
+   * Inside a casita (the `room` screen is open; null = no room open). The screen writes `edit`
+   * (decorating or not) and `insets` (the screen area its controls cover, so the 3D room is framed
+   * in the free part); the bridge writes `selected` (the piece picked in the 3D room while decorating).
+   */
+  room: RoomUi | null;
+}
+
+export interface RoomUi {
+  edit: boolean;
+  selected: { uid: string; item: ItemId } | null;
+  insets: Partial<ViewInsets>;
 }
 
 export interface UiApi {
@@ -101,7 +118,7 @@ export interface UiApi {
 }
 
 export function createUi(): UiApi {
-  let state: UiState = { stack: [], moments: [], near: null, stick: null, word: null, moving: false, curtain: null, worldReady: false };
+  let state: UiState = { stack: [], moments: [], near: null, stick: null, word: null, moving: false, curtain: null, worldReady: false, room: null };
   let seq = 1;
   const subs = new Set<(s: UiState) => void>();
   const set = (patch: Partial<UiState>): void => {

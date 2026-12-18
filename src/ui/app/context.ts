@@ -22,10 +22,11 @@ export interface App {
   ui: UiApi;
   /**
    * Unwrap an action result. On failure it plays the soft error sound, shows the kind Spanish
-   * message for the error code as a toast and returns null.
+   * message for the error code as a toast and returns null. An action with nothing to return
+   * (`Result<void>`) gives `true`, so `if (!app.ok(...)) return;` is safe for every action.
    *   const loot = app.ok(app.actions.openBox(id)); if (!loot) return;
    */
-  ok<T>(result: Result<T>): T | null;
+  ok<T>(result: Result<T>): (T extends void ? true : T) | null;
   /** Read a word or sentence aloud (respects the voice setting). */
   say(text: string, lang?: 'es' | 'en'): void;
 }

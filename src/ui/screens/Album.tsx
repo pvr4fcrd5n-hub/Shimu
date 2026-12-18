@@ -10,7 +10,7 @@ import { album as albumOf, collections as collectionsOf, type CollectionInfo } f
 import type { IslandId, Reward } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
-import { Button, Chip, EmptyState, Icon, Panel, ProgressBar, Tabs, confetti, cx, formatNumber, rewardBurst, uiSound, type IconName, type TabItem } from '../kit';
+import { Button, Chip, EmptyState, Icon, Panel, ProgressBar, Tabs, confetti, cx, formatNumber, rewardBurst, toast, uiSound, type IconName, type TabItem } from '../kit';
 import { ThingTile } from './bag/things';
 import './Album.css';
 
@@ -31,6 +31,10 @@ function islandNames(app: ReturnType<typeof useApp>, ids: IslandId[]): string {
   return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
+function islandList(app: ReturnType<typeof useApp>, ids: IslandId[]): string[] {
+  return ids.map(id => app.game.data.islands.find(i => i.id === id)?.name).filter(Boolean) as string[];
+}
+
 /* ── Hallazgos ─────────────────────────────────────────────────────────── */
 
 function FindCard({ item, name, english, found, islands, index }: { item: string; name: string; english?: string; found: number; islands: IslandId[]; index: number }) {
@@ -42,7 +46,10 @@ function FindCard({ item, name, english, found, islands, index }: { item: string
       <div class="s-album__find is-missing" style={delay} aria-label={`Por encontrar. Vive en ${islandNames(app, islands)}`}>
         <ThingTile item={item} size="md" silhouette label="Por encontrar" />
         <span class="s-album__find-name">???</span>
-        <span class="s-album__find-where"><Icon name="pin" size={18} />{islandNames(app, islands)}</span>
+        <span class="s-album__find-where">
+          <Icon name="pin" size={18} />
+          <span class="s-album__where-list">{islandList(app, islands).map(n => <span key={n}>{n}</span>)}</span>
+        </span>
       </div>
     );
   }
@@ -108,6 +115,8 @@ function CollectionCard({ c, index }: { c: CollectionInfo; index: number }) {
     if (!got) return;
     const from = btn.current ?? undefined;
     if (got.pearls && from) rewardBurst({ from, to: 'pearl', icon: 'pearl', amount: got.pearls });
+    if (got.stars && from) rewardBurst({ from, to: 'star', icon: 'star', amount: got.stars });
+    if (got.boxes?.length) toast({ text: got.boxes.length === 1 ? '¡Ganaste una caja! Está en tu Mochila.' : `¡Ganaste ${got.boxes.length} cajas! Están en tu Mochila.`, icon: 'gift', tone: 'berry', id: 'col-box', duration: 3000 });
     confetti({ count: 90 });
   };
   return (
@@ -233,5 +242,5 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
   );
 }
 
-defineScreen({ id: 'album', layout: 'full', component: AlbumScreen });
+defineScreen({ id: 'album', layout: 'full', ownsRewards: true, component: AlbumScreen });
 

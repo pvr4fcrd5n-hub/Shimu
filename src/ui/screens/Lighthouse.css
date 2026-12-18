@@ -125,7 +125,7 @@
 .s-light__row.is-claimed .s-light__card { background: var(--c-paper-lo); }
 .s-light__row.is-just .s-light__stop { animation: k-bump var(--dur-5) var(--ease-spring); }
 .s-light__rewards { display: flex; flex-wrap: wrap; gap: var(--sp-2); flex: 1 1 auto; min-width: 0; }
-.s-light__reward { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
+.s-light__reward { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; }
 .s-light__box {
   display: grid;
   place-items: center;
@@ -136,7 +136,7 @@
   box-shadow: inset 0 0 0 2px var(--c-lilac);
 }
 .s-light__tile.k-item--sm { --d: 56px; }
-.s-light__rname { font-family: var(--font-display); font-size: var(--fs-xs); color: var(--ink-soft); text-align: center; line-height: 1.1; }
+.s-light__rname { font-family: var(--font-display); font-size: var(--fs-sm); color: var(--ink-soft); text-align: center; line-height: 1.1; }
 .s-light__row:not(.is-reached) .s-light__rewards { opacity: 0.8; }
 .s-light__state { flex: none; }
 .s-light__claim { animation: k-pulse 1.6s var(--ease-in-out) infinite; }

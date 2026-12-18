@@ -92,6 +92,9 @@
 @media (orientation: portrait) and (max-width: 700px) {
   .s-gdn .k-panel__body { gap: var(--sp-3); }
   .s-gdn__stage .s-gart { max-width: 220px; }
+  /* choosing a seed: the bed shrinks so the seeds and "what it grows" fit without scrolling */
+  .s-gdn.is-empty .s-gdn__stage .s-gart { max-width: 150px; }
+  .s-gdn.is-empty .s-gdn__stage { padding-bottom: var(--sp-1); }
   .s-gdn__stage { padding-top: 0; }
   .s-gdn__bubble { top: 4px; right: 8px; }
   .s-gdn__bubble .s-ppl__pic { --d: 52px !important; }

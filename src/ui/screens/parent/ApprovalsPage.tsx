@@ -9,8 +9,8 @@ import { approvals } from '../../../core/selectors';
 import type { ApprovalItem } from '../../../core/family';
 import { diffDays } from '../../../core/util/time';
 import { useApp, useSave } from '../../app/context';
-import { Button, EmptyState, Icon, confetti, cx, toast } from '../../kit';
-import { ChildAvatar, Note, RewardLine, icon, relativeDay } from './common';
+import { Button, EmptyState, Icon, confetti, cx } from '../../kit';
+import { ChildAvatar, Note, RewardLine, icon, relativeDay, notify } from './common';
 
 export function ApprovalsPage() {
   const app = useApp();
@@ -25,8 +25,8 @@ export function ApprovalsPage() {
       const r = app.ok(app.actions.approveQuest(a.profileId, a.quest.id, yes));
       setLeaving(l => { const n = { ...l }; delete n[key]; return n; });
       if (r === null) return;
-      if (yes) toast({ text: `¡Aprobada! ${a.profileName} ya recibió su premio.`, icon: 'check', tone: 'leaf' });
-      else toast({ text: a.quest.day === today ? `${a.profileName} puede intentarla otra vez hoy.` : 'Listo, esa no cuenta.', icon: 'refresh', tone: 'sky' });
+      if (yes) notify({ text: `¡Aprobada! ${a.profileName} ya recibió su premio.`, icon: 'check', tone: 'leaf' });
+      else notify({ text: a.quest.day === today ? `${a.profileName} puede intentarla otra vez hoy.` : 'Listo, esa no cuenta.', icon: 'refresh', tone: 'sky' });
     }, 260);
   };
 
@@ -34,7 +34,7 @@ export function ApprovalsPage() {
     const n = app.ok(app.actions.approveAll());
     if (n === null) return;
     confetti({ count: 70 });
-    toast({ text: n === 1 ? '¡Aprobada!' : `¡${n} aprobadas!`, icon: 'check', tone: 'leaf' });
+    notify({ text: n === 1 ? '¡Aprobada!' : `¡${n} aprobadas!`, icon: 'check', tone: 'leaf' });
   };
 
   if (!list.length) {

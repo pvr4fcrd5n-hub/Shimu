@@ -60,7 +60,8 @@ describe('migrate', () => {
     expect(p.streak.freezes).toBe(1);
     expect(p.islands.unlocked).toEqual(['shimu']);
     expect(p.day.day).toBe('');
-    expect(p.world.room).toEqual({ wall: null, floor: null, placed: [] });
+    expect(p.stage).toBe('peque');
+    expect(p.world.room).toEqual({ size: CONFIG.room.sizes[0], wall: null, floor: null, placed: [] });
     expect(m.settings).toEqual(CONFIG.settings);
   });
 
@@ -122,6 +123,108 @@ describe('migrate', () => {
   it('a stored level is never lowered; missing level comes from XP', () => {
     expect(migrate({ v: 1, profiles: { a: { xp: 130 } } }, NOW)!.profiles.a.level).toBe(3);
     expect(migrate({ v: 1, profiles: { a: { xp: 0, level: 7 } } }, NOW)!.profiles.a.level).toBe(7);
+  });
+});
+
+/** A version-1 save as the game wrote it before play styles, room sizes and Mis metas existed. */
+function v1Save(): Record<string, any> {
+  const s = JSON.parse(JSON.stringify(playedSave()));
+  s.v = 1;
+  delete s.family.options.selfTasksNeedApproval;
+  for (const p of Object.values<any>(s.profiles)) {
+    delete p.stage;
+    delete p.world.room.size;
+  }
+  return s;
+}
+
+describe('migrate v1 → v2', () => {
+  it('loads a version-1 save with progress: nothing is lost and the new fields are there', () => {
+    const old = v1Save();
+    const pid = old.order[0];
+    old.profiles[pid].world.room.placed = [{ uid: 'f1', item: 'bed_x', x: 1, z: 2, rot: 1 }];
+    old.profiles[pid].world.room.wall = 'wp_x';
+    const m = migrate(JSON.parse(JSON.stringify(old)), NOW)!;
+    expect(m.v).toBe(SAVE_VERSION);
+    expect(m.family.options.selfTasksNeedApproval).toBe(true);
+    for (const id of m.order) {
+      const before = old.profiles[id];
+      const after = m.profiles[id];
+      expect(after.stage).toBe('peque');
+      expect(after.world.room.size).toBe(CONFIG.room.sizes[0]);
+      expect(after.wallet).toEqual(before.wallet);
+      expect(after.xp).toBe(before.xp);
+      expect(after.level).toBe(before.level);
+      expect(after.inventory).toEqual(before.inventory);
+      expect(after.boxes).toEqual(before.boxes);
+      expect(after.streak).toEqual(before.streak);
+      expect(after.history).toEqual(before.history);
+      expect(after.day).toEqual(before.day);
+      expect(after.mailbox).toEqual(before.mailbox);
+    }
+    expect(m.profiles[pid].world.room).toEqual({ size: 8, wall: 'wp_x', floor: null, placed: [{ uid: 'f1', item: 'bed_x', x: 1, z: 2, rot: 1 }] });
+    expect(m.family.tasks).toEqual(old.family.tasks);
+    expect(m.order).toEqual(old.order);
+    // a migrated save migrates to itself
+    expect(migrate(JSON.parse(JSON.stringify(m)), NOW)).toEqual(m);
+  });
+
+  it('keeps a version-1 option the parent had already set', () => {
+    const old = v1Save();
+    old.family.options.selfTasksNeedApproval = false;
+    expect(migrate(old, NOW)!.family.options.selfTasksNeedApproval).toBe(false);
+  });
+
+  it('normalizes play style, room size and placed pieces', () => {
+    const s = JSON.parse(JSON.stringify(playedSave()));
+    const [a, b] = s.order;
+    s.profiles[a].stage = 'grande';
+    s.profiles[b].stage = 'adulto';
+    s.profiles[a].world.room = {
+      size: 12, wall: 7, floor: 'fl_x',
+      placed: [
+        { uid: 'w1', item: 'frame', x: 2, z: 0, rot: 0, wall: 1 },
+        { uid: 'w2', item: 'frame', x: 3.4, z: 1.6, rot: 9, wall: 2 },
+        { uid: 'w1', item: 'dupe', x: 0, z: 0, rot: 0 },
+        { item: 'no_uid', x: 0, z: 0, rot: 0 },
+        'junk',
+      ],
+    };
+    s.profiles[b].world.room = { size: 11, wall: null, floor: null, placed: [] };
+    const m = migrate(s, NOW)!;
+    expect(m.profiles[a].stage).toBe('grande');
+    expect(m.profiles[b].stage).toBe('peque');
+    expect(m.profiles[a].world.room).toEqual({
+      size: 12, wall: null, floor: 'fl_x',
+      placed: [{ uid: 'w1', item: 'frame', x: 2, z: 0, rot: 0, wall: 1 }, { uid: 'w2', item: 'frame', x: 3, z: 2, rot: 0 }],
+    });
+    // an unknown size is never made smaller than a size the game knows below it
+    expect(m.profiles[b].world.room.size).toBe(10);
+    const sizeOf = (room: unknown, v = 2) => migrate({ v, profiles: { p: { world: { room } } } }, NOW)!.profiles.p.world.room.size;
+    expect(sizeOf({ size: 'big' })).toBe(8);
+    expect(sizeOf({ size: 3 })).toBe(8);
+    expect(sizeOf({ size: 99 })).toBe(12);
+    expect(sizeOf({})).toBe(8);
+    // a missing or broken size grows to reach the pieces already standing there
+    expect(sizeOf({ placed: [{ uid: 'u', item: 'i', x: 9, z: 0, rot: 0 }] })).toBe(10);
+    expect(sizeOf({ size: 'x', placed: [{ uid: 'u', item: 'i', x: 0, z: 11, rot: 0 }] })).toBe(12);
+    // a version-1 room (nothing could be placed yet) starts at the starting size
+    expect(sizeOf({ wall: null }, 1)).toBe(8);
+    // a listed size is kept as it is
+    expect(sizeOf({ size: 10 })).toBe(10);
+  });
+
+  it("accepts the players' own goals and drops the ones whose player is gone", () => {
+    const s = JSON.parse(JSON.stringify(playedSave()));
+    const [a] = s.order;
+    const base = { icon: 'star', category: 'otro', schedule: { kind: 'daily' }, effort: 2, needsApproval: true, active: true, createdAt: 1 };
+    s.family.tasks.m1 = { ...base, id: 'm1', title: 'Leer un capítulo', assignees: [a], source: 'self' };
+    s.family.tasks.m2 = { ...base, id: 'm2', title: 'De alguien que ya no está', assignees: ['ghost'], source: 'self' };
+    s.family.tasks.m3 = { ...base, id: 'm3', title: 'De papás', assignees: ['ghost'], source: 'parent' };
+    const m = migrate(s, NOW)!;
+    expect(m.family.tasks.m1).toMatchObject({ source: 'self', assignees: [a] });
+    expect(m.family.tasks.m2).toBeUndefined();
+    expect(m.family.tasks.m3).toMatchObject({ source: 'parent', assignees: 'all' });
   });
 });
 
@@ -191,6 +294,24 @@ describe('backup codes', () => {
     // line breaks and spaces from copy/paste are fine
     const wrapped = code.replace(/(.{60})/g, '$1\n  ');
     expect(importCode(wrapped, NOW).ok).toBe(true);
+  });
+
+  it('round trip keeps play style, room size, wall pieces, the family option and own goals', () => {
+    const s = playedSave();
+    const [a, b] = s.order;
+    s.profiles[a].stage = 'grande';
+    s.profiles[a].world.room = { size: 10, wall: 'wp', floor: null, placed: [{ uid: 'u1', item: 'frame', x: 2, z: 0, rot: 0, wall: 1 }] };
+    s.profiles[a].world.flags.readAloud = true;
+    s.family.options.selfTasksNeedApproval = false;
+    s.family.tasks.m1 = {
+      id: 'm1', title: 'Practicar guitarra', icon: 'piano', category: 'creatividad', assignees: [a], schedule: { kind: 'daily' },
+      effort: 2, needsApproval: false, active: true, createdAt: 5, source: 'self',
+    };
+    const back = importCode(exportCode(s), NOW);
+    expect(back.ok && back.value).toEqual(s);
+    if (!back.ok) return;
+    expect(back.value.profiles[a]).toMatchObject({ stage: 'grande', world: { room: { size: 10 }, flags: { readAloud: true } } });
+    expect(back.value.profiles[b].stage).toBe('peque');
   });
 
   it('rejects garbage and tampered codes with an error, never throws', () => {

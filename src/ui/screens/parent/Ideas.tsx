@@ -4,15 +4,10 @@
  * marked so nothing is added twice by accident.
  */
 import { useState } from 'preact/hooks';
-import type { TaskDef } from '../../../core/types';
 import type { TaskTemplate } from '../../../data/schema';
 import { useApp, useSave } from '../../app/context';
-import { Button, Icon, Segmented, Sheet, confetti, cx, toast, uiSound } from '../../kit';
-import { CATEGORIES, Choices, icon, scheduleText } from './common';
-
-const norm = (s: string): string => s.trim().toLowerCase();
-const has = (tasks: TaskDef[], tpl: TaskTemplate, withTime: boolean): boolean =>
-  tasks.some(t => norm(t.title) === norm(tpl.title) && (!withTime || (t.timeOfDay ?? null) === (tpl.timeOfDay ?? null)));
+import { Button, Icon, Segmented, Sheet, confetti, cx, uiSound } from '../../kit';
+import { CATEGORIES, Choices, addTemplatesFor, hasFor, icon, scheduleText, type Target, notify } from './common';
 
 export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; onClose: () => void; start?: 'routines' | 'ideas' }) {
   const app = useApp();
@@ -21,20 +16,23 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
   const tasks = useSave(save => Object.values(save.family.tasks));
   const kids = useSave(save => save.order.filter(id => save.profiles[id]).map(id => ({ id, name: save.profiles[id].name })));
   const [tab, setTab] = useState<'routines' | 'ideas'>(start);
-  const [who, setWho] = useState<string>('all');
-  const assignees: TaskDef['assignees'] = who === 'all' ? 'all' : [who];
+  const [who, setWho] = useState<Target>('all');
+  const target: Target = who === 'all' || kids.some(k => k.id === who) ? who : 'all';
+  const kidIds = kids.map(k => k.id);
+  const forName = target === 'all' ? '' : ` para ${kids.find(k => k.id === target)?.name ?? ''}`;
+  const has = (t: TaskTemplate, withTime: boolean): boolean => hasFor(tasks, t, withTime, target, kidIds);
 
-  const addRoutine = (id: string, name: string): void => {
-    const n = app.ok(app.actions.addRoutine(id, assignees));
+  const addRoutine = (id: string, name: string, tpls: TaskTemplate[]): void => {
+    const n = addTemplatesFor(app, { routineId: id, tpls, target, withTime: true });
     if (n === null) return;
     if (n > 0) confetti({ count: 40 });
-    toast({ text: n ? `${name}: ${n === 1 ? '1 tarea nueva' : `${n} tareas nuevas`}` : 'Ya tenías todas estas tareas', icon: n ? 'check' : 'info', tone: n ? 'leaf' : 'sky' });
+    notify({ text: n ? `${name}${forName}: ${n === 1 ? '1 tarea' : `${n} tareas`}` : 'Ya tenías todas estas tareas', icon: n ? 'check' : 'info', tone: n ? 'leaf' : 'sky' });
   };
   const addOne = (tpl: TaskTemplate): void => {
-    const t = app.ok(app.actions.addSuggestion(tpl, assignees));
-    if (!t) return;
+    const n = addTemplatesFor(app, { tpls: [tpl], target, withTime: false });
+    if (!n) return;
     uiSound('success');
-    toast({ text: `Agregada: «${t.title}»`, icon: 'check', tone: 'leaf' });
+    notify({ text: `Agregada${forName}: «${tpl.title}»`, icon: 'check', tone: 'leaf' });
   };
 
   return (
@@ -61,7 +59,7 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
       {tab === 'routines' && (
         <ul class="s-parent-ideas__routines">
           {data.routines.map(r => {
-            const missing = r.tasks.filter(t => !has(tasks, t, true)).length;
+            const missing = r.tasks.filter(t => !has(t, true)).length;
             return (
               <li key={r.id} class="s-parent-ideas__routine">
                 <div class="s-parent-ideas__rhead">
@@ -71,7 +69,7 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
                 <p class="s-parent-ideas__desc">{r.desc}</p>
                 <ul class="s-parent-ideas__picons" aria-label="Tareas">
                   {r.tasks.map((t, i) => (
-                    <li key={i} class={cx(has(tasks, t, true) && 'is-have')}>
+                    <li key={i} class={cx(has(t, true) && 'is-have')}>
                       <Icon name={icon(t.icon)} size={26} /><span>{t.title}</span>
                     </li>
                   ))}
@@ -79,7 +77,7 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
                 <div class="s-parent-ideas__ractions">
                   {missing === 0
                     ? <span class="s-parent-ideas__have"><Icon name="check" size={22} />Ya las tienes</span>
-                    : <Button variant="good" size="md" icon="plus" onClick={() => addRoutine(r.id, r.name)}>
+                    : <Button variant="good" size="md" icon="plus" onClick={() => addRoutine(r.id, r.name, r.tasks)}>
                         {missing === r.tasks.length ? 'Agregar' : `Agregar ${missing} que faltan`}
                       </Button>}
                 </div>
@@ -99,7 +97,7 @@ export function Ideas({ open, onClose, start = 'routines' }: { open: boolean; on
                 <h4><Icon name={c.icon} size={26} />{c.label}</h4>
                 <div class="s-parent-ideas__chips">
                   {list.map(t => {
-                    const got = has(tasks, t, false);
+                    const got = has(t, false);
                     return (
                       <button key={t.title} type="button" class={cx('s-parent-ideas__chip', got && 'is-have')} disabled={got}
                         onClick={() => addOne(t)} aria-label={got ? `${t.title}: ya está` : `Agregar ${t.title}`}>

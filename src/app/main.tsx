@@ -71,7 +71,7 @@ setUiSoundHandler(name => audio.sfx(name));
 const app: App = {
   game, actions: game.actions, world, audio, ui,
   ok(result) {
-    if (result.ok) return result.value as never;
+    if (result.ok) return (result.value === undefined ? true : result.value) as never;
     audio.sfx('error');
     toast({ text: errorText(result.error), icon: 'info', id: 'err-' + result.error });
     return null;

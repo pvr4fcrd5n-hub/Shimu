@@ -3,8 +3,9 @@
  */
 import type { ComponentChildren } from 'preact';
 import type { NextStep } from '../../core/selectors';
-import type { Quest } from '../../core/types';
-import { Button, Card, Icon, ProgressBar, QuestCard, cx, isIconName, type IconName, type QuestReward, type Tone } from '../kit';
+import type { LifeQuest, Quest } from '../../core/types';
+import { useEffect, useState } from 'preact/hooks';
+import { Button, Card, Icon, ProgressBar, cx, isIconName, type IconName, type QuestReward, type Tone } from '../kit';
 import { useApp } from '../app/context';
 import { Lumi, type LumiMood } from './Lumi';
 import { plural } from './util';
@@ -21,7 +22,7 @@ export function questRewards(q: Quest): QuestReward[] {
   return out;
 }
 
-function Step({ icon, tone, title, sub, action, mood = 'happy', progress }: { icon: IconName; tone: Tone; title: string; sub?: string; action: ComponentChildren; mood?: LumiMood; progress?: { value: number; max: number } }) {
+function Step({ icon, tone, title, sub, action, mood = 'happy', progress, rewards }: { icon: IconName; tone: Tone; title: string; sub?: string; action: ComponentChildren; mood?: LumiMood; progress?: { value: number; max: number }; rewards?: QuestReward[] }) {
   return (
     <div class="h-next">
       <Lumi mood={mood} size={58} class="h-next__lumi" />
@@ -32,6 +33,11 @@ function Step({ icon, tone, title, sub, action, mood = 'happy', progress }: { ic
         <div class="h-step__text">
           <p class="h-step__title">{title}</p>
           {sub && <p class="h-step__sub">{sub}</p>}
+          {rewards && rewards.length > 0 && (
+            <span class="h-step__rewards" aria-label={rewards.map(r => `${r.amount} ${r.label ?? ''}`).join(', ')}>
+              {rewards.map(r => <span key={r.icon} class="h-step__reward"><Icon name={r.icon} size={20} />{r.amount}</span>)}
+            </span>
+          )}
           {progress && (
             <span class="h-step__prog">
               <ProgressBar value={progress.value} max={progress.max} tone="sky" size="sm" ariaLabel="Avance" />
@@ -42,6 +48,39 @@ function Step({ icon, tone, title, sub, action, mood = 'happy', progress }: { ic
         <div class="h-step__act">{action}</div>
       </Card>
     </div>
+  );
+}
+
+/** How long the "¡Bien hecho!" card stays before the next task shows (also stops a double tap). */
+const DONE_MS = 1400;
+
+/**
+ * The next task of the day, done right here. One compact row (the island keeps the screen): the
+ * task picture, its title and rewards, and ¡Ya lo hice!. After a tap the card says "¡Bien hecho!"
+ * for a moment, so a double tap never ticks off the next task too.
+ */
+function LifeStep({ q }: { q: LifeQuest }) {
+  const app = useApp();
+  const [done, setDone] = useState<{ title: string; pending: boolean } | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(null), DONE_MS);
+    return () => clearTimeout(t);
+  }, [done]);
+  if (done) {
+    return (
+      <Step icon="check" tone={done.pending ? 'lilac' : 'leaf'} mood="cheer" title={done.pending ? '¡Anotado!' : '¡Bien hecho!'}
+        sub={done.pending ? 'Papás lo van a revisar' : done.title} action={null} />
+    );
+  }
+  const complete = (): void => {
+    const r = app.ok(app.actions.completeQuest(q.id));
+    if (!r) return;
+    setDone({ title: q.title, pending: r.status === 'pending' });
+  };
+  return (
+    <Step icon={questIcon(q)} tone="leaf" title={q.title} sub={q.needsApproval ? 'Papás lo revisan' : undefined} rewards={questRewards(q)}
+      action={<Button variant="good" icon="check" sound="success" onClick={complete} class="h-step__done">¡Ya lo hice!</Button>} />
   );
 }
 
@@ -77,15 +116,7 @@ export function NextCard({ next }: { next: NextStep }) {
     }
     case 'quest': {
       const q = next.quest;
-      if (q.kind === 'life') {
-        return (
-          <div class="h-next">
-            <Lumi size={58} class="h-next__lumi" />
-            <QuestCard compact icon={questIcon(q)} tone="leaf" title={q.title} subtitle={q.needsApproval ? 'Papás lo revisan' : undefined}
-              rewards={questRewards(q)} onPrimary={() => app.ok(actions.completeQuest(q.id))} class="h-quest" />
-          </div>
-        );
-      }
+      if (q.kind === 'life') return <LifeStep q={q} />;
       if (q.kind === 'study') {
         return <Step icon={questIcon(q)} tone="sky" title={q.title} sub="Estudio"
           action={<Button variant="primary" icon="next" onClick={() => ui.open('quests', { tab: 'study' })}>Ir</Button>} />;

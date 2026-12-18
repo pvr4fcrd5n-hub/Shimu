@@ -8,11 +8,18 @@
  *   item_new       new clothes or stickers obtained on the island
  *   save_error     a calm note that progress is kept while the game stays open
  * Bigger news are moments (Moments.tsx); sounds and 3D celebrations are the bridge's.
+ *
+ * Quiet rules: nothing for the kids while the Zona de papás is open (a letter the parent is writing
+ * must not pop up "Te llegó una carta" under their fingers); no reward / "espera a papás" line over
+ * a screen that celebrates its own rewards (`ScreenDef.ownsRewards`) nor on the island, where the
+ * HUD card says it. Where toasts sit is the shell's job (Root sets --toast-* so they never cover a
+ * screen's header, tabs or main button).
  */
 import { useEffect } from 'preact/hooks';
 import type { GameEvent, Reward } from '../../core/types';
 import { formatNumber, isIconName, rewardBurst, toast, type FxPoint, type IconName, type Tone } from '../kit';
 import { useApp } from '../app/context';
+import { screenDef } from '../app/screens';
 import { recentTap, trackTaps } from './util';
 
 const TOAST_ICON: Record<string, IconName> = { comodin: 'freeze', faro: 'lighthouse' };
@@ -36,6 +43,8 @@ export function GameToasts() {
     let burstSlot = 0;
     let lastSlotAt = 0;
     const hudShown = (): boolean => ui.get().stack.length === 0 && ui.get().worldReady && !!game.store.get().activeProfile;
+    const grownUps = (): boolean => ui.isOpen('parent');
+    const topOwnsRewards = (): boolean => { const t = ui.top(); return !!t && !!screenDef(t.id)?.ownsRewards; };
     const fromPoint = (): FxPoint => {
       const tap = recentTap();
       if (tap) return tap;
@@ -56,11 +65,11 @@ export function GameToasts() {
         if (!r.pearls && !r.stars && r.xp && reason !== 'find') rewardBurst({ from, to: 'xp', icon: 'xp', amount: r.xp, count: 3 });
         return;
       }
-      // inside a screen the HUD chips are hidden: one quiet line instead, unless the screen shows
-      // its own wallet chips (then it flies the reward there itself) or a moment is celebrating it
+      // inside a screen the HUD chips are hidden: one quiet line instead, unless the screen
+      // celebrates it itself or a moment card will
       if (!r.pearls && !r.stars) return;
-      if (ui.get().moments.length || reason === 'day_complete' || reason === 'level_up') return;
-      if (document.querySelector('.app-frame.is-top [data-fx-target]')) return;
+      if (grownUps() || topOwnsRewards()) return;
+      if (reason === 'day_complete' || reason === 'level_up') return;
       toast({ text: `¡Bien hecho! ${rewardText(r)}`, icon: r.stars ? 'star' : 'pearl', tone: 'honey', id: 'reward', duration: 2200 });
     };
 
@@ -75,14 +84,15 @@ export function GameToasts() {
           toast({ text: e.text, icon: (e.icon && (TOAST_ICON[e.icon] ?? (isIconName(e.icon) ? e.icon : undefined))) || 'sparkle', tone: TOAST_TONE[e.tone ?? 'info'] ?? 'sky', duration: 3600 });
           break;
         case 'quest_pending':
+          if (grownUps() || topOwnsRewards() || hudShown()) break;
           toast({ text: `¡Anotado! “${e.quest.title}” espera a papás.`, icon: 'parent', tone: 'lilac', id: 'pending', duration: 3200 });
           break;
         case 'letter':
-          if (ui.isOpen('mail')) break;
+          if (ui.isOpen('mail') || grownUps()) break;
           toast({ text: `¡Te llegó una carta de ${e.letter.from.name}!`, icon: 'mail', tone: 'sky', id: 'letter', duration: 3600 });
           break;
         case 'item_new': {
-          if (!hudShown()) break; // screens show what they give
+          if (!hudShown() || grownUps()) break; // screens show what they give
           const def = game.data.items[e.item];
           if (!def || (def.kind !== 'outfit' && def.kind !== 'sticker')) break; // finds and fruit have their own line
           toast({ text: `¡Nuevo! ${def.name}`, icon: def.kind === 'outfit' ? 'outfits' : 'sparkle', tone: 'berry', duration: 3200 });

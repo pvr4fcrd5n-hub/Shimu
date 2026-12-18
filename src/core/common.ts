@@ -51,8 +51,10 @@ export function itemInSeason(def: ItemDef, day: DayKey): boolean {
   return !def.season || inSeason(day, def.season);
 }
 
+/** Copies owned (0 for an unknown id, also one like 'constructor' that names an Object prototype member). */
 export function owned(p: Profile, id: ItemId): number {
-  return p.inventory[id] ?? 0;
+  const n = Object.prototype.hasOwnProperty.call(p.inventory, id) ? p.inventory[id] : 0;
+  return typeof n === 'number' && Number.isFinite(n) ? n : 0;
 }
 
 /**

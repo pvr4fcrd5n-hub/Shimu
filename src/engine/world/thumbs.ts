@@ -11,6 +11,8 @@ import { FX } from '../kit/material';
 import { rng } from '../kit/geo';
 import { buildModel, modelObject } from '../models';
 import { wearParts } from './actor';
+import { pieceInfo, roomItem, styleOf } from '../room/catalog';
+import { patternMaterial, setPattern } from '../room/patterns';
 
 interface Job { req: ThumbRequest; resolve: (url: string) => void }
 
@@ -54,6 +56,57 @@ function partBoxes(root: THREE.Object3D): Map<number, THREE.Box3> {
     out.set(n++, box);
   });
   return out;
+}
+
+/** Rounded rectangle centred on the origin, in the xy plane. */
+function roundRect(w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+/**
+ * A little sample of a wallpaper (a standing panel with a baseboard on a floor ledge) or a floor
+ * (a thick rounded tile), drawn with the room's own pattern shader, so it looks just like the room.
+ */
+function swatch(surface: 'wall' | 'floor', style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
+  const g = new THREE.Group();
+  const mats: THREE.Material[] = [], geos: THREE.BufferGeometry[] = [];
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, f?: (m: THREE.Mesh) => void): THREE.Mesh => {
+    const m = new THREE.Mesh(geo, mat); f?.(m); g.add(m); geos.push(geo); if (!mats.includes(mat)) mats.push(mat); return m;
+  };
+  const pat = patternMaterial(surface);
+  setPattern(pat.userData.u, surface, style);
+  mats.push(pat);
+  const c0 = new THREE.Color(style.colors[0] ?? (surface === 'wall' ? '#FFF0DA' : '#F0CD9C'));
+  const side = new THREE.MeshLambertMaterial({ color: c0.clone().multiplyScalar(0.86).lerp(new THREE.Color('#B9A6D8'), 0.12) });
+  /** The pattern coordinates (in cells) are taken far from the room's corner, where its soft shade lives. */
+  const face = (w: number, h: number, r: number, cells: number, off: [number, number]): THREE.BufferGeometry => {
+    const geo = new THREE.ShapeGeometry(roundRect(w, h, r), 6);
+    const pos = geo.getAttribute('position');
+    const a = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) { a[i * 2] = off[0] + (pos.getX(i) / w + 0.5) * cells; a[i * 2 + 1] = off[1] + (pos.getY(i) / h + 0.5) * cells * (h / w); }
+    geo.setAttribute('aPat', new THREE.BufferAttribute(a, 2));
+    return geo;
+  };
+  const body = (w: number, h: number, r: number, depth: number): THREE.BufferGeometry =>
+    new THREE.ExtrudeGeometry(roundRect(w - 0.06, h - 0.06, Math.max(0.01, r - 0.03)), { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 6 });
+  if (surface === 'floor') {
+    const W = 1.5;
+    add(face(W, W, 0.2, 3, [2, 2]), pat, m => { m.rotation.x = -Math.PI / 2; m.position.y = 0.0015; });
+    add(body(W, W, 0.2, 0.14), side, m => { m.rotation.x = -Math.PI / 2; m.position.y = -0.17; });
+  } else {
+    const W = 1.3, H = 1.5;
+    add(face(W, H, 0.18, 2.0, [3, 0.7]), pat, m => { m.position.set(0, 0.72, 0.0015); });
+    add(body(W, H, 0.18, 0.1), side, m => { m.position.set(0, 0.72, -0.13); });
+    const white = new THREE.MeshLambertMaterial({ color: '#FFF8F1' });
+    add(new THREE.BoxGeometry(W - 0.1, 0.12, 0.05), white, m => { m.position.set(0, 0.03, 0.02); });
+  }
+  return { obj: g, dispose: () => { geos.forEach(x => x.dispose()); mats.forEach(x => x.dispose()); } };
 }
 
 export class Thumbs {
@@ -165,6 +218,44 @@ export class Thumbs {
       const d = (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.1;
       eye.copy(look).addScaledVector(fwd, d);
       dispose = () => critter.dispose();
+    } else if (req.kind === 'item' && pieceInfo(req.item)) {
+      // a piece of furniture: its own model and colours, in a friendly 3/4 view
+      const info = pieceInfo(req.item)!;
+      const params: Record<string, string> = {};
+      info.colors.forEach((c, i) => { params['c' + i] = c; });
+      const m = buildModel(info.shape, params, rng(3));
+      obj = modelObject(m, false);
+      const b = new THREE.Box3().setFromObject(obj);
+      const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+      const kind = info.spec.kind;
+      // wall pieces face the camera; rugs are seen from high up so their shape reads
+      const yaw = m.thumb?.yaw ?? (kind === 'wallhang' ? 0.32 : kind === 'rug' ? 0.4 : 0.55);
+      const pitch = kind === 'wallhang' ? 0.14 : kind === 'rug' ? 1.0 : 0.45;
+      const fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      // frame the box as the camera sees it
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const up = new THREE.Vector3().crossVectors(fwd, right);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      const corner = new THREE.Vector3();
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c);
+        const px = corner.dot(right), py = corner.dot(up);
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      const r = Math.max(x1 - x0, y1 - y0, 0.2) * 0.5;
+      look.copy(c).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+      if (m.thumb?.y !== undefined) look.y = m.thumb.y;
+      const d = (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.16 * (m.thumb?.zoom ?? 1) + Math.max(size.x, size.z) * 0.3;
+      eye.copy(look).addScaledVector(fwd, d);
+      dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+    } else if (req.kind === 'item' && styleOf(req.item)) {
+      // a wallpaper or a floor: a small rounded swatch of the pattern
+      const wall = roomItem(req.item)?.kind === 'wall';
+      const sw = swatch(wall ? 'wall' : 'floor', styleOf(req.item)!);
+      obj = sw.obj;
+      if (wall) { look.set(0, 0.72, 0); eye.set(Math.sin(0.36) * 5.4, 0.72 + 5.4 * Math.sin(0.12), Math.cos(0.36) * 5.4); }
+      else { look.set(0, 0.04, 0); eye.set(Math.sin(0.5) * 3.9, 3.9 * 1.05, Math.cos(0.5) * 3.9); }
+      dispose = sw.dispose;
     } else if (req.kind === 'item') {
       const colors = itemColors(req.item);
       const params: Record<string, string> = {};

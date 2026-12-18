@@ -3,11 +3,11 @@
  * It never touches the save: it reports what happened through events (see src/engine/api.ts).
  */
 import * as THREE from 'three';
-import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, NpcId, ProfileId, Vec2 } from '../core/types';
+import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, ProfileId, Vec2 } from '../core/types';
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  CelebrateKind, EmoteName, InteractTarget, MarkerKind, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode,
+  CelebrateKind, EmoteName, InteractTarget, MarkerKind, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -18,6 +18,7 @@ import { Actor, wearParts } from './world/actor';
 import { Ambient, Markers, Particles, Rings } from './world/fx';
 import { Island } from './world/island';
 import { Thumbs } from './world/thumbs';
+import { RoomView } from './room/view';
 
 interface Friend {
   kind: 'npc' | 'visitor';
@@ -42,12 +43,17 @@ export interface World extends WorldApi {
     /** Stop the game camera so a test can place the camera itself. */
     freeCam(on: boolean): void;
     friends(): { id: string; x: number; z: number }[];
+    /** The inside of a casita ('room' mode). */
+    room(): RoomView | null;
   };
 }
 
 const STUDIO = new THREE.Vector3(0, 300, 0);
 const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#FFF6E4', accent: '#FF9CC0', eyes: 'dot' };
-const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
+/** Modes shown on the studio pedestal. ('room' has its own scene: see src/engine/room/.) */
+const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
+/** Modes where the island is not shown. */
+const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
 
 const localDay = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const realHour = (): number => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
@@ -90,6 +96,9 @@ class WorldImpl implements World {
   private markerList: { target: InteractTarget; kind: MarkerKind }[] = [];
   private state: { lighthouse: number; season: 'none' | 'fiesta' } = { lighthouse: 0.3, season: 'none' };
   private propParams: Record<string, Record<string, string | number | boolean>> = {};
+  private spotOv: Record<string, { off?: boolean; label?: string }> = {};
+  private room: RoomView | null = null;
+  private roomScene: RoomScene | null = null;
   private inside = new Set<string>();
   private timers: { t: number; fn: () => void }[] = [];
   // camera
@@ -105,7 +114,7 @@ class WorldImpl implements World {
   private stickX = 0; private stickY = 0;
   private ray = new THREE.Raycaster();
   // misc
-  private fps = 60; private manualQuality = false; private slowT = 0;
+  private fps = 60; private manualQuality = false; private slowT = 0; private forceHour = false;
   private w = 0; private h = 0;
   private stepT = 0; private twinkleT = 0; private wasMoving = false;
 
@@ -117,6 +126,7 @@ class WorldImpl implements World {
     player: (): Actor => this.player,
     freeCam: (on: boolean): void => { this.free = on; if (on) this.stage?.camera.clearViewOffset(); },
     friends: (): { id: string; x: number; z: number }[] => this.friends.map(f => ({ id: f.id, x: f.actor.x, z: f.actor.z })),
+    room: (): RoomView | null => this.room,
   };
 
   // ───────────────────────── lifecycle ─────────────────────────
@@ -129,6 +139,11 @@ class WorldImpl implements World {
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
     stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.studio);
+    this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
+    this.room.attach(stage.camera);
+    this.room.group.visible = this.modeV === 'room';
+    stage.scene.add(this.room.group);
+    if (this.roomScene) this.room.setScene(this.roomScene);
     canvas.addEventListener('pointerdown', this.onDown);
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
@@ -155,6 +170,8 @@ class WorldImpl implements World {
     this.thumbs?.dispose();
     this.player.critter.dispose();
     this.studioCritter?.dispose();
+    this.room?.dispose();
+    this.room = null;
     this.stage?.dispose();
     this.stage = null;
   }
@@ -280,6 +297,18 @@ class WorldImpl implements World {
     this.spawnVisitors();
   }
 
+  // ── spot overrides (casita lots) and the inside of a casita ──
+  setSpots(overrides: Record<string, { off?: boolean; label?: string }>): void {
+    this.spotOv = { ...overrides };
+    this.nearKey = '#'; // re-announce `near` with the new labels
+  }
+  private spotOn(s: { def: { id: string }; active: boolean }): boolean { return s.active && !this.spotOv[s.def.id]?.off; }
+
+  setRoom(scene: RoomScene | null): void { this.roomScene = scene; this.room?.setScene(scene); }
+  roomAdd(item: ItemId): boolean { return this.room?.add(item) ?? false; }
+  roomSelect(uid: string | null): void { this.room?.select(uid); }
+  roomRotate(): boolean { return this.room?.rotate() ?? false; }
+
   setCollected(spawnIds: string[]): void {
     this.collected = spawnIds.slice();
     this.isl?.setFinds(this.day, this.collected);
@@ -319,6 +348,11 @@ class WorldImpl implements World {
     }
     const studio = STUDIO_MODES.includes(mode);
     if (studio !== STUDIO_MODES.includes(prev)) { this.camSnap = true; this.clockT = 99; if (studio) this.studioYaw = 0; }
+    if ((mode === 'room') !== (prev === 'room')) {
+      this.camSnap = true; this.clockT = 99; this.forceHour = true;
+      if (prev === 'room') { this.room?.pointerUp(null, true); this.ptr = null; }
+      if (mode === 'room') this.room?.enter();
+    }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     this.syncStudio();
     if (prev === 'paused') this.last = performance.now();
@@ -411,6 +445,11 @@ class WorldImpl implements World {
   npcEmote(id: NpcId, name: EmoteName): void { this.friends.find(f => f.kind === 'npc' && f.id === id)?.actor.critter.play(name); }
 
   celebrate(kind: CelebrateKind): void {
+    if (this.modeV === 'room') {
+      const at = this.room?.cheer(kind === 'hearts' ? 'hearts' : 'cheer');
+      if (at) this.particles.burst(kind, at.x, at.y, at.z, at.y);
+      return;
+    }
     if (STUDIO_MODES.includes(this.modeV)) {
       this.particles.burst(kind, STUDIO.x, STUDIO.y, STUDIO.z, STUDIO.y);
       this.studioCritter?.play(kind === 'hearts' ? 'wave' : 'cheer');
@@ -455,8 +494,9 @@ class WorldImpl implements World {
   private info(t: InteractTarget): TargetInfo | null {
     if (t.kind === 'spot') {
       const s = this.isl?.spots.find(q => q.def.id === t.id);
-      if (!s || !s.active) return null;
-      return { x: s.x, y: s.y, z: s.z, reach: s.r, label: s.def.label, top: s.y + (s.def.top ?? (s.prop ? s.prop.height : 1.15)), friend: null };
+      if (!s || !this.spotOn(s)) return null;
+      const label = this.spotOv[s.def.id]?.label ?? s.def.label;
+      return { x: s.x, y: s.y, z: s.z, reach: s.r, label, top: s.y + (s.def.top ?? (s.prop ? s.prop.height : 1.15)), friend: null };
     }
     const f = this.friends.find(q => q.kind === t.kind && q.id === t.id);
     if (!f) return null;
@@ -486,23 +526,31 @@ class WorldImpl implements World {
 
   private update(dt: number): void {
     const stage = this.stage!, isl = this.isl, t = this.time, p = this.player;
+    const inRoom = this.modeV === 'room';
     const studio = STUDIO_MODES.includes(this.modeV);
+    const away = studio || inRoom;
     this.clockT += dt;
     if (this.clockT > 4) {
       this.clockT = 0;
       const h = studio ? 11.5 : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
-      if (Math.abs(h - stage.hour) > 0.002) stage.setHour(h);
+      if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
+      // the room keeps its own key light and backdrop colours for the hour
+      if (inRoom) this.room?.light(h, stage);
     }
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
-    if (isl) isl.group.visible = !studio;
-    stage.sea.mesh.visible = !studio;
+    if (isl) isl.group.visible = !away;
+    stage.sea.mesh.visible = !away;
+    stage.sky.group.visible = !inRoom;
     this.studio.visible = studio;
-    p.critter.root.visible = !studio && this.modeV !== 'cinematic';
-    this.markers.group.visible = !studio && this.modeV === 'explore';
-    this.rings.group.visible = !studio;
-    if (this.ambient) this.ambient.group.visible = !studio;
-    for (const f of this.friends) if (studio) f.actor.critter.root.visible = false;
-    if (studio) {
+    if (this.room) this.room.group.visible = inRoom;
+    p.critter.root.visible = !away && this.modeV !== 'cinematic';
+    this.markers.group.visible = !away && this.modeV === 'explore';
+    this.rings.group.visible = !away;
+    if (this.ambient) this.ambient.group.visible = !away;
+    for (const f of this.friends) if (away) f.actor.critter.root.visible = false;
+    if (inRoom) {
+      this.room?.update(dt, t, stage.camera.aspect);
+    } else if (studio) {
       const c = this.studioCritter;
       if (c) { c.root.rotation.y = this.studioYaw; c.update(dt, t); }
       const deco = this.studio.userData.deco as THREE.Object3D | undefined;
@@ -618,7 +666,7 @@ class WorldImpl implements World {
         if (!best || score < best.score) { const target = { kind: f.kind, id: f.id } as InteractTarget; best = { target, info: this.info(target)!, score }; }
       }
       for (const s of isl.spots) {
-        if (!s.active) continue;
+        if (!this.spotOn(s)) continue;
         const d = Math.hypot(p.x - s.x, p.z - s.z);
         if (d >= s.r) { if (d > s.r + 0.6) this.inside.delete(s.def.id); continue; }
         if (!this.inside.has(s.def.id)) { this.inside.add(s.def.id); this.emit('visit', { spot: s.def.id }); }
@@ -675,7 +723,10 @@ class WorldImpl implements World {
     let tx: number, ty: number, tz: number, dist: number, pitch: number, offY = 0, range = 16, yaw = 0;
     const mode = this.modeV;
     const talk = (mode === 'dialogue' || mode === 'lesson') && this.talk ? this.info(this.talk) : null;
-    if (STUDIO_MODES.includes(mode)) {
+    if (mode === 'room' && this.room) {
+      const rc = this.room.cameraFor(fov, aspect, this.w, this.h, ins);
+      tx = rc.tx; ty = rc.ty; tz = rc.tz; dist = rc.dist; pitch = rc.pitch; yaw = rc.yaw; range = rc.range;
+    } else if (STUDIO_MODES.includes(mode)) {
       tx = STUDIO.x; ty = STUDIO.y + 0.56; tz = STUDIO.z;
       dist = Math.max((1.95 * (this.h / freeH)) / (2 * tanH), (1.9 * (this.w / freeW)) / (2 * tanH * aspect));
       pitch = 0.12; range = 5;
@@ -723,8 +774,25 @@ class WorldImpl implements World {
     this.keys.clear();
   }
 
+  /** World ray under a screen point (client px). */
+  private rayAt(cx: number, cy: number): THREE.Ray | null {
+    const stage = this.stage, canvas = this.canvas;
+    if (!stage || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1)), stage.camera);
+    return this.ray.ray;
+  }
+
   private onDown = (e: PointerEvent): void => {
     if (this.ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (this.modeV === 'room') {
+      if (!this.inputOn || !this.room) return;
+      this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), stick: false };
+      try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      const r = this.rayAt(e.clientX, e.clientY);
+      if (r) this.room.pointerDown(r, e.clientX, e.clientY);
+      return;
+    }
     const studio = STUDIO_MODES.includes(this.modeV);
     if (!studio && (!this.inputOn || this.modeV !== 'explore')) return;
     this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), stick: false };
@@ -734,6 +802,12 @@ class WorldImpl implements World {
   private onMove = (e: PointerEvent): void => {
     const q = this.ptr;
     if (!q || e.pointerId !== q.id) return;
+    if (this.modeV === 'room') {
+      q.x = e.clientX; q.y = e.clientY;
+      const r = this.rayAt(e.clientX, e.clientY);
+      if (r && this.room) this.room.pointerMove(r, e.clientX, e.clientY);
+      return;
+    }
     if (STUDIO_MODES.includes(this.modeV)) { this.turn(e.clientX - q.x); q.x = e.clientX; q.stick = true; return; }
     q.x = e.clientX; q.y = e.clientY;
     let dx = q.x - q.x0, dy = q.y - q.y0, d = Math.hypot(dx, dy);
@@ -751,6 +825,7 @@ class WorldImpl implements World {
     const q = this.ptr;
     if (!q || e.pointerId !== q.id) return;
     this.ptr = null;
+    if (this.modeV === 'room') { this.room?.pointerUp(this.rayAt(e.clientX, e.clientY), e.type === 'pointercancel'); return; }
     if (q.stick) { this.stickX = this.stickY = 0; if (!STUDIO_MODES.includes(this.modeV)) this.emit('stick', null); return; }
     if (e.type === 'pointerup' && performance.now() - q.t0 < 600 && this.inputOn && this.modeV === 'explore') this.tap(q.x, q.y);
   };
@@ -787,7 +862,7 @@ class WorldImpl implements World {
       test(a.x, a.y + (0.55 + (a.critter.def.hover ?? 0)) * sc, a.z, 0.62, { kind: f.kind, id: f.id } as InteractTarget);
     }
     for (const s of isl.spots) {
-      if (!s.active || s.def.service === 'none') continue;
+      if (!this.spotOn(s) || s.def.service === 'none') continue;
       const target: InteractTarget = { kind: 'spot', id: s.def.id, service: s.def.service };
       test(s.x, s.y + 0.5, s.z, 0.8, target);
       if (s.prop) test(s.prop.x, s.prop.y + s.prop.height * 0.5, s.prop.z, Math.max(0.5, Math.min(s.prop.height * 0.5, s.prop.radius + 0.4)), target);

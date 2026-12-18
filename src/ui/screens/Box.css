@@ -27,6 +27,7 @@
 .s-box__stage:focus-visible { outline: none; }
 .s-box__stage:focus-visible .s-box-art { filter: drop-shadow(0 0 0 var(--focus)) drop-shadow(0 0 6px var(--focus)); }
 .s-box:not(.is-ready) .s-box__stage { width: 200px; height: 150px; }
+.s-box__stage.is-gone { display: none; }
 
 .s-box__glow {
   position: absolute;
@@ -169,6 +170,26 @@
   background: var(--surface-sunken);
 }
 
+/* the player's animal once the box is open: "Ponérmelo" is seen working right here */
+.s-box__hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 140px;
+  margin-top: -4px;
+}
+.s-box__hero-glow {
+  position: absolute;
+  inset: 4% 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 0%, var(--bx-glow) 60%, transparent 100%);
+  opacity: 0.9;
+}
+.s-box__hero-pic { position: relative; display: block; width: 140px; height: 140px; animation: k-pop-in var(--dur-4) var(--ease-spring) both; }
+.s-box__hero-pic img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.4); transform-origin: 50% 60%; filter: drop-shadow(0 6px 6px rgb(var(--shadow-rgb) / 0.18)); }
+.s-box__hero-spark { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; }
+
 /* after opening */
 .s-box__loot {
   display: flex;
@@ -203,7 +224,7 @@
   box-shadow: inset 0 0 0 3px var(--rarity-4), 0 var(--lip) 0 var(--c-honey-lip), 0 0 24px var(--c-honey-soft);
 }
 .s-box__piece-tile { grid-area: tile; }
-.s-box__piece .k-item--lg { --d: 96px; }
+.s-box__piece .k-item--lg { --d: 84px; }
 @media (min-width: 600px) { .s-box__piece .k-item--lg { --d: 112px; } }
 .s-box__piece-text {
   grid-area: text;
@@ -266,9 +287,14 @@
   gap: 10px;
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--r-lg);
-  font-size: var(--fs-md);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
   background: var(--warn-soft);
+  animation: k-pop-in var(--dur-4) var(--ease-spring) both;
 }
+.s-box__dupes .k-icon { flex: none; }
 .s-box__pearls {
   display: flex;
   align-items: center;
@@ -290,30 +316,37 @@
 }
 .s-box__foot {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--sp-3);
+  width: 100%;
 }
-.s-box__foot > .k-btn { flex: 0 1 auto; }
+.s-box__foot > .k-btn { flex: 1 1 150px; min-width: 0; }
 .s-box__ok { min-width: 128px; }
+.s-box__more { position: relative; }
 .s-box__left {
-  display: inline-grid;
+  position: absolute;
+  top: -10px;
+  right: -4px;
+  display: grid;
   place-items: center;
   min-width: 28px;
   height: 28px;
-  margin-left: 6px;
   padding: 0 6px;
+  box-shadow: 0 0 0 3px var(--c-paper-hi);
   border-radius: var(--r-pill);
   font-size: var(--fs-sm);
   color: var(--c-paper-hi);
   background: var(--primary);
-  vertical-align: middle;
 }
 
 /* wide modal: the pieces stand side by side as cards */
 @media (min-width: 600px) {
   .s-box__pieces { flex-direction: row; justify-content: center; align-items: stretch; }
   .s-box__piece {
-    flex: 0 1 160px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 160px;
     display: flex;
     flex-direction: column;
     align-items: center;

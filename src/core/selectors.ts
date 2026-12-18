@@ -10,9 +10,9 @@ import { CONFIG } from './config';
 import type { Ctx, ErrorCode } from './ctx';
 import type { Catalogs } from '../data/schema';
 import type {
-  BoxInstance, BoxTier, CouponInstance, DayKey, DaySummary, EquippedOutfit, IslandId, IslandQuest, ItemDef,
-  ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, Profile, ProfileId, Quest, Rarity, Reward,
-  SaveFile, StudyQuest, TaskDef, AvatarSpec,
+  BoxInstance, BoxTier, CouponInstance, DayKey, DaySummary, EquippedOutfit, FurnitureSpec, IslandId, IslandQuest, ItemDef,
+  ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, PlacedFurniture, Profile, ProfileId, ProfileStage, Quest, Rarity,
+  Reward, RoomState, SaveFile, StudyQuest, TaskDef, AvatarSpec, Hex,
 } from './types';
 import { OUTFIT_SLOTS } from './types';
 import { getProfile } from './common';
@@ -21,9 +21,17 @@ import {
   DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, passesLeft, sortTasks, storedDayTrusted, type DayCompleteStatus,
 } from './quests';
 import { canHitPinata, fiestaActive, islandViews, plotView, roscaAvailable, spawnItem, type IslandView, type PlotView, type SpawnInput, type SpawnView } from './world';
-import { boutiqueStock, couponList, pendingCoupons, sellPrice, tienditaStock, type CouponView, type StockEntry } from './shop';
+import { boutiqueStock, couponList, ownedOnce, pendingCoupons, sellPrice, tienditaStock, type CouponView, type StockEntry } from './shop';
+import {
+  checkSpot, expansionInfo, freeCopies, furnitureShopStock, npcServices as npcServiceList, PLACE_ERROR_TEXT, roomView,
+  styleShopStock, type ExpansionInfo, type FurnitureSpot, type NpcService,
+} from './home';
+import { placedCount, roomFeatures, type PlaceError, type RoomFeatures } from './room';
 import { canGift, friendProgress, knownLoves, type FriendProgress } from './friends';
-import { CARINITO_MESSAGES, canReceiveCarinito, canSendCarinito, unreadCount } from './mail';
+import { CARINITO_MESSAGES, canSendCarinitoTo, sentCarinitoTo, unreadCount } from './mail';
+import {
+  buildVisitCard, dayCompleteToday, ownTasksInfo, readAloudFor, roofOf, stageOf, type OwnTasksInfo, type VisitCard,
+} from './siblings';
 import { familyStars, lighthouseGlow, teamMilestones, type TeamMilestoneView } from './team';
 import { collectionProgress, type CollectionProgress } from './wardrobe';
 import { scheduledTasks, streakMilestone } from './streak';
@@ -31,6 +39,11 @@ import { bonusStarsLeft, pendingApprovals, type ApprovalItem } from './family';
 import { createNullLearning } from './learning';
 import { createRng, seedFrom } from './util/rng';
 import { addDays, dayKey, isDayKey, isQuietHour } from './util/time';
+import { CLOUD_TEXT, isCopy } from './cloud/state';
+import { cloudStatus, type CloudStatus } from './cloud/select';
+
+export { cloudAcks, cloudDocPush, cloudNeeds, cloudOutbox, cloudParked, cloudRequest, cloudStatus, cloudUploads } from './cloud/select';
+export type { CloudOutgoing, CloudParkedInfo, CloudPlayerInfo, CloudRequest, CloudStatus, CloudUpload } from './cloud/select';
 
 // ───────────── environment ─────────────
 
@@ -47,6 +60,8 @@ export interface SelectorEnv { data: Catalogs; day: DayKey }
 export function gameDay(save: SaveFile, now: Ms): DayKey {
   let day = dayKey(now, save.family.options.dayStartHour);
   for (const pid of save.order) {
+    // a copy's day comes from its own device's clock: it never moves this device's day
+    if (isCopy(save, pid)) continue;
     const p = save.profiles[pid];
     const d = p?.day.day;
     if (d && isDayKey(d) && d > day && storedDayTrusted(save, p, now)) day = d;
@@ -89,17 +104,30 @@ export function activeProfile(save: SaveFile): Profile | null {
   return save.activeProfile ? getProfile(save, save.activeProfile) ?? null : null;
 }
 
-export interface ProfileCard { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; level: number; active: boolean }
+export interface ProfileCard {
+  id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; level: number; active: boolean;
+  /** Play style: 'peque' (new reader, read aloud) or 'grande' (to-do list, Mis metas). */
+  stage: ProfileStage;
+  /** Played on this device (always true when the family cloud is not linked); false = a copy of another device's player. */
+  here: boolean;
+  /** For a copy: when its device last uploaded it, on this device's clock (show "hace 2 h" with `now - seenAt`); null otherwise. */
+  seenAt: Ms | null;
+}
+
+function cardOf(save: SaveFile, p: Profile): ProfileCard {
+  const copy = isCopy(save, p.id);
+  return {
+    id: p.id, name: p.name, avatar: p.avatar, outfit: p.outfit, level: p.level, active: save.activeProfile === p.id, stage: stageOf(p),
+    here: !copy, seenAt: copy ? save.cloud?.seen[p.id]?.at ?? null : null,
+  };
+}
 
 /** Profiles in display order (profile picker). */
 export function profileList(save: SaveFile): ProfileCard[] {
-  return save.order.filter(id => save.profiles[id]).map(id => {
-    const p = save.profiles[id];
-    return { id, name: p.name, avatar: p.avatar, outfit: p.outfit, level: p.level, active: save.activeProfile === id };
-  });
+  return save.order.filter(id => save.profiles[id]).map(id => cardOf(save, save.profiles[id]));
 }
 
-/** The other profiles (the twin strolling on the island, Cariñito targets). */
+/** The other profiles (the siblings strolling on the island, Cariñito targets), in display order. */
 export function otherProfiles(save: SaveFile, pid: ProfileId | null): ProfileCard[] {
   return profileList(save).filter(c => c.id !== pid);
 }
@@ -279,8 +307,10 @@ export interface Badges {
   mail: number;
   /** New outfit pieces not looked at yet (Ropa). */
   wardrobe: number;
-  /** New non-outfit items (Mochila). */
+  /** New non-outfit items (Mochila; furniture, wallpapers and floors included). */
   bag: number;
+  /** New furniture, wallpapers and floors not looked at yet (Decorar; also counted in `bag`). */
+  room: number;
   /** Unopened gift boxes. */
   boxes: number;
   /** Team milestones this profile can claim (Faro). */
@@ -297,15 +327,17 @@ export function badges(save: SaveFile, env: SelectorEnv, pid: ProfileId): Badges
   const ctx = readCtx(env);
   const today = p.day.day === env.day;
   const open = (q: Quest) => today && q.day === env.day && q.status === 'open';
-  let wardrobe = 0, bag = 0;
+  let wardrobe = 0, bag = 0, room = 0;
   for (const id of p.fresh) {
-    if (itemOf(env, id)?.kind === 'outfit') wardrobe++; else bag++;
+    const kind = itemOf(env, id)?.kind;
+    if (kind === 'outfit') wardrobe++; else bag++;
+    if (kind === 'furniture' || kind === 'wall' || kind === 'floor') room++;
   }
   return {
     quests: p.day.quests.filter(q => q.kind !== 'island' && open(q)).length,
     adventures: p.day.quests.filter(q => q.kind === 'island' && open(q)).length,
     mail: unreadCount(save, pid),
-    wardrobe, bag,
+    wardrobe, bag, room,
     boxes: p.boxes.length,
     lighthouse: teamMilestones(save, ctx, pid).filter(m => m.reached && !m.claimed).length,
     collections: collectionProgress(save, ctx, pid).filter(c => c.complete && !c.claimed).length,
@@ -426,17 +458,30 @@ export function wardrobe(save: SaveFile, env: SelectorEnv, pid: ProfileId): Ward
   }));
 }
 
-export interface CollectionInfo extends CollectionProgress { claimable: boolean }
+export interface CollectionInfo extends CollectionProgress {
+  claimable: boolean;
+  /** 'furniture' = a furniture set (every piece is furniture), else an outfit collection. */
+  kind: 'outfit' | 'furniture';
+}
 
-/** Colecciones with progress; claimable ones first, then by progress. */
+/** Colecciones (outfit collections and furniture sets) with progress; claimable ones first, then by progress. */
 export function collections(save: SaveFile, env: SelectorEnv, pid: ProfileId): CollectionInfo[] {
   if (!getProfile(save, pid)) return [];
   return collectionProgress(save, readCtx(env), pid)
-    .map(c => ({ ...c, claimable: c.complete && !c.claimed }))
+    .map(c => ({
+      ...c, claimable: c.complete && !c.claimed,
+      kind: (c.pieces.length > 0 && c.pieces.every(x => itemOf(env, x.item)?.kind === 'furniture') ? 'furniture' : 'outfit') as CollectionInfo['kind'],
+    }))
     .sort((a, b) => Number(b.claimable) - Number(a.claimable) || Number(a.claimed) - Number(b.claimed) || b.owned - a.owned);
 }
 
 export interface BagItem { item: ItemId; name: string; kind: ItemKind; rarity: Rarity; qty: number; fresh: boolean; /** Tiendita buys it for this (0 = not sellable). */ sell: number }
+
+/** A furniture row of the Mochila: `qty` = copies owned, `placed` = standing in the room, `free` = the rest. */
+export interface FurnitureBagItem extends BagItem { placed: number; free: number }
+
+/** A wallpaper or floor row of the Mochila (owned once); `on` = it is the room's current one. */
+export interface StyleBagItem extends BagItem { on: boolean }
 
 export interface Inventory {
   finds: BagItem[];
@@ -444,28 +489,43 @@ export interface Inventory {
   gifts: BagItem[];
   seeds: BagItem[];
   stickers: BagItem[];
+  /** Anything else (furniture, wallpapers and floors have their own lists). */
   other: BagItem[];
   /** Outfit pieces owned (they live in Ropa). */
   outfits: number;
+  /** Muebles owned (standing in the room or not). */
+  furniture: FurnitureBagItem[];
+  /** Papel tapiz and Piso owned. */
+  styles: StyleBagItem[];
 }
 
 /** Mochila grouped by kind. */
 export function inventory(save: SaveFile, env: SelectorEnv, pid: ProfileId): Inventory {
-  const out: Inventory = { finds: [], gifts: [], seeds: [], stickers: [], other: [], outfits: 0 };
+  const out: Inventory = { finds: [], gifts: [], seeds: [], stickers: [], other: [], outfits: 0, furniture: [], styles: [] };
   const p = getProfile(save, pid);
   if (!p) return out;
+  const room = roomView(p, env);
   for (const [id, qty] of Object.entries(p.inventory)) {
     if (qty <= 0) continue;
     const def = itemOf(env, id);
     if (!def) continue;
     if (def.kind === 'outfit') { out.outfits++; continue; }
     const row: BagItem = { item: id, name: def.name, kind: def.kind, rarity: def.rarity, qty, fresh: p.fresh.includes(id), sell: sellPrice(def) };
+    if (def.kind === 'furniture') {
+      const placed = Math.min(qty, placedCount(room, id));
+      out.furniture.push({ ...row, placed, free: qty - placed });
+      continue;
+    }
+    if (def.kind === 'wall' || def.kind === 'floor') {
+      out.styles.push({ ...row, on: room[def.kind] === id });
+      continue;
+    }
     const list = def.kind === 'find' ? out.finds : def.kind === 'gift' ? out.gifts : def.kind === 'seed' ? out.seeds
       : def.kind === 'sticker' ? out.stickers : out.other;
     list.push(row);
   }
   const sort = (a: BagItem, b: BagItem) => Number(b.fresh) - Number(a.fresh) || a.name.localeCompare(b.name, 'es');
-  for (const k of ['finds', 'gifts', 'seeds', 'stickers', 'other'] as const) out[k].sort(sort);
+  for (const k of ['finds', 'gifts', 'seeds', 'stickers', 'other', 'furniture', 'styles'] as const) out[k].sort(sort);
   return out;
 }
 
@@ -483,7 +543,7 @@ export interface ShopEntry extends StockEntry {
   kind: ItemKind;
   rarity: Rarity;
   affordable: boolean;
-  /** Can be bought right now (affordable, and an outfit piece not owned yet). */
+  /** Can be bought right now (affordable, and not an outfit piece, wallpaper or floor already owned). */
   canBuy: boolean;
 }
 
@@ -491,11 +551,11 @@ function shopRows(p: Profile, env: SelectorEnv, stock: StockEntry[]): ShopEntry[
   return stock.map(e => {
     const def = itemOf(env, e.item)!;
     const affordable = p.wallet.pearls >= e.price;
-    return { ...e, name: def.name, kind: def.kind, rarity: def.rarity, affordable, canBuy: affordable && !(def.kind === 'outfit' && e.owned > 0) };
+    return { ...e, name: def.name, kind: def.kind, rarity: def.rarity, affordable, canBuy: affordable && !(ownedOnce(def) && e.owned > 0) };
   });
 }
 
-/** Today's Boutique (8 pieces, same rotation for both twins, filtered by level and season). */
+/** Today's Boutique (8 pieces, same rotation for every player, filtered by level and season). */
 export function boutique(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
   const p = getProfile(save, pid);
   return p ? shopRows(p, env, boutiqueStock(save, readCtx(env), pid)) : [];
@@ -505,6 +565,18 @@ export function boutique(save: SaveFile, env: SelectorEnv, pid: ProfileId): Shop
 export function tiendita(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
   const p = getProfile(save, pid);
   return p ? shopRows(p, env, tienditaStock(save, readCtx(env), pid)) : [];
+}
+
+/** Tito's Muebles today (CONFIG.room.shopSize pieces, the same rotation for every player, by level and season). Furniture can be bought again. */
+export function furnitureStock(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
+  const p = getProfile(save, pid);
+  return p ? shopRows(p, env, furnitureShopStock(save, readCtx(env), pid)) : [];
+}
+
+/** Castor's wallpapers and floors today (CONFIG.room.styleShopSize, by level); owned ones show `owned: 1`, `canBuy: false`. */
+export function styleStock(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
+  const p = getProfile(save, pid);
+  return p ? shopRows(p, env, styleShopStock(save, readCtx(env), pid)) : [];
 }
 
 export interface SellEntry { item: ItemId; name: string; rarity: Rarity; qty: number; price: number; total: number }
@@ -571,17 +643,237 @@ export function mailbox(save: SaveFile, pid: ProfileId): { letters: Letter[]; un
 }
 
 export interface CarinitoInfo {
+  /** There is at least one sibling this player has not sent today's Cariñito to. */
   canSend: boolean;
-  /** Other profiles that can still receive a Cariñito today (each gets at most one a day). */
+  /** The siblings this player can still send a Cariñito to today (one per sibling per day). */
   targets: ProfileCard[];
   messages: readonly { title: string; body: string }[];
+  /** Every sibling, in display order, with whether this player already sent them one today. */
+  all: (ProfileCard & { sentToday: boolean })[];
 }
 
 export function carinito(save: SaveFile, env: SelectorEnv, pid: ProfileId): CarinitoInfo {
   const ctx = readCtx(env);
-  const targets = otherProfiles(save, pid).filter(c => canReceiveCarinito(save, ctx, c.id));
-  return { canSend: targets.length > 0 && canSendCarinito(save, ctx, pid), targets, messages: CARINITO_MESSAGES };
+  const me = !!getProfile(save, pid);
+  const all = otherProfiles(save, pid).map(c => ({ ...c, sentToday: me && sentCarinitoTo(save, ctx, pid, c.id) }));
+  const targets = me ? otherProfiles(save, pid).filter(c => canSendCarinitoTo(save, ctx, pid, c.id)) : [];
+  return { canSend: targets.length > 0, targets, messages: CARINITO_MESSAGES, all };
 }
+
+// ───────────── brothers and sisters: play style, Mis metas, casitas, visits ─────────────
+
+/**
+ * Read text aloud to this player? The device `voice` setting must be on; then the player's own
+ * choice (`actions.setReadAloud`) if they made one, else on for 'peque' and off for 'grande'.
+ */
+export function readAloud(save: SaveFile, pid: ProfileId): boolean {
+  return readAloudFor(save, pid);
+}
+
+/** Mis metas of a player: their own goals, the limits and whether they can add one now. */
+export function ownTasks(save: SaveFile, env: SelectorEnv, pid: ProfileId): OwnTasksInfo {
+  return ownTasksInfo(save, readCtx(env), pid);
+}
+
+export interface HouseInfo {
+  /** House lot 0..3 on Isla Shimu (the player in that position of the list owns it). */
+  lot: number;
+  /** The owner, or null for an empty lot (show nothing there). */
+  profile: ProfileCard | null;
+  /** The owner is `pid` ("Mi casita"); otherwise "Casita de <name>". */
+  mine: boolean;
+  /** Roof colour: the owner's accent colour (null for an empty lot). */
+  roof: Hex | null;
+  /** The owner's day is ¡Día completo! today. */
+  dayComplete: boolean;
+}
+
+/** The four house lots, from `pid`'s point of view. */
+export function houses(save: SaveFile, env: SelectorEnv, pid: ProfileId | null): HouseInfo[] {
+  const ctx = readCtx(env);
+  const owners = save.order.filter(id => save.profiles[id]);
+  return Array.from({ length: CONFIG.limits.maxProfiles }, (_, lot) => {
+    const id = owners[lot];
+    const p = id ? save.profiles[id] : undefined;
+    if (!p) return { lot, profile: null, mine: false, roof: null, dayComplete: false };
+    return { lot, profile: cardOf(save, p), mine: p.id === pid, roof: roofOf(p), dayComplete: dayCompleteToday(save, ctx, p.id) };
+  });
+}
+
+/** What a visitor sees in a sibling's casita: look, room and the "Su avance" card (null = unknown profile). */
+export function visitCard(save: SaveFile, env: SelectorEnv, ownerId: ProfileId): VisitCard | null {
+  return buildVisitCard(save, readCtx(env), ownerId);
+}
+
+export type { OwnTasksInfo, OwnTaskRow, VisitCard } from './siblings';
+
+// ───────────── Mi casita (Decorar) ─────────────
+
+/** A piece standing in the room, with what the room screen and the 3D room need to show it. */
+export interface RoomPiece extends PlacedFurniture {
+  name: string;
+  /** How it stands: 'floor' | 'rug' | 'wallhang' | 'surface'. */
+  kind: FurnitureSpec['kind'];
+  rarity: Rarity;
+  /** Furniture shape (model kit id) and its colours. */
+  model: string;
+  colors: Hex[];
+  /** Footprint at rot 0 (cells). */
+  w: number;
+  d: number;
+  glow: boolean;
+  seat: boolean;
+  /** Height small things stand at on it (null = no top). */
+  top: number | null;
+}
+
+/** One furniture item in the Decorar tray. */
+export interface TrayItem {
+  item: ItemId;
+  name: string;
+  kind: FurnitureSpec['kind'];
+  rarity: Rarity;
+  /** Copies owned, standing in the room, and free to place (owned − placed). */
+  owned: number;
+  placed: number;
+  free: number;
+  /** "Nuevo": not looked at yet. */
+  fresh: boolean;
+  model: string;
+  colors: Hex[];
+  w: number;
+  d: number;
+  /** Furniture set (Colección) id, if any. */
+  collection?: string;
+}
+
+/** A wallpaper or floor choice (owned ones plus the plain default, item null). */
+export interface StyleOption {
+  item: ItemId | null;
+  name: string;
+  owned: boolean;
+  /** It is the room's current one. */
+  on: boolean;
+  fresh: boolean;
+  /** Procedural pattern and colours (null / [] = the plain default). */
+  pattern: string | null;
+  colors: Hex[];
+}
+
+export interface RoomInfo {
+  /** Cells per side. */
+  size: number;
+  wall: ItemId | null;
+  floor: ItemId | null;
+  /** Standing pieces, in saved order. */
+  placed: RoomPiece[];
+  /** Pieces standing, and the most a room can hold. */
+  count: number;
+  max: number;
+  /** Every furniture item owned, grouped by kind (floor, rug, surface, wallhang), then free ones, new ones, by name. */
+  tray: TrayItem[];
+  walls: StyleOption[];
+  floors: StyleOption[];
+  /** Ampliar mi casita: `can` = next size exists, level ok and affordable. */
+  expansion: ExpansionInfo & { can: boolean };
+  /** The window, the door and the doorway of this size. */
+  features: RoomFeatures;
+}
+
+const KIND_ORDER: Record<FurnitureSpec['kind'], number> = { floor: 0, rug: 1, surface: 2, wallhang: 3 };
+
+/** The plain default wallpaper / floor names. */
+export const PLAIN_STYLE_NAME = { wall: 'Pared sencilla', floor: 'Piso sencillo' } as const;
+
+/**
+ * Everything the Decorar screen needs for a player's room. Read through core/room.normalizeRoom, so
+ * a deleted item or a broken saved room can never break it (such pieces are simply not shown, and
+ * their copies count as free in the tray).
+ */
+export function room(save: SaveFile, env: SelectorEnv, pid: ProfileId): RoomInfo | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  const r = roomView(p, env);
+  const placed: RoomPiece[] = r.placed.map(o => {
+    const def = itemOf(env, o.item)!;
+    const f = def.furniture!;
+    return {
+      ...o, name: def.name, kind: f.kind, rarity: def.rarity, model: f.model, colors: (f.colors ?? []).slice(),
+      w: f.w, d: f.d, glow: !!f.glow, seat: !!f.seat, top: f.top ?? null,
+    };
+  });
+  const tray: TrayItem[] = [];
+  const walls: StyleOption[] = [{ item: null, name: PLAIN_STYLE_NAME.wall, owned: true, on: r.wall === null, fresh: false, pattern: null, colors: [] }];
+  const floors: StyleOption[] = [{ item: null, name: PLAIN_STYLE_NAME.floor, owned: true, on: r.floor === null, fresh: false, pattern: null, colors: [] }];
+  for (const [id, qty] of Object.entries(p.inventory)) {
+    if (qty <= 0) continue;
+    const def = itemOf(env, id);
+    if (!def) continue;
+    const fresh = p.fresh.includes(id);
+    if (def.kind === 'furniture' && def.furniture) {
+      const f = def.furniture;
+      const n = Math.min(qty, placedCount(r, id));
+      tray.push({
+        item: id, name: def.name, kind: f.kind, rarity: def.rarity, owned: qty, placed: n, free: qty - n, fresh,
+        model: f.model, colors: (f.colors ?? []).slice(), w: f.w, d: f.d, ...(f.collection ? { collection: f.collection } : {}),
+      });
+    } else if (def.kind === 'wall' || def.kind === 'floor') {
+      (def.kind === 'wall' ? walls : floors).push({
+        item: id, name: def.name, owned: true, on: r[def.kind] === id, fresh,
+        pattern: def.style?.pattern ?? null, colors: (def.style?.colors ?? []).slice(),
+      });
+    }
+  }
+  tray.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || Number(b.free > 0) - Number(a.free > 0) ||
+    Number(b.fresh) - Number(a.fresh) || a.name.localeCompare(b.name, 'es'));
+  const byName = (a: StyleOption, b: StyleOption) => Number(a.item !== null) - Number(b.item !== null) || a.name.localeCompare(b.name, 'es');
+  walls.sort(byName);
+  floors.sort(byName);
+  const exp = expansionInfo(p, env);
+  return {
+    size: r.size, wall: r.wall, floor: r.floor, placed, count: placed.length, max: CONFIG.room.maxPlaced, tray, walls, floors,
+    expansion: { ...exp, can: exp.next !== null && exp.levelOk && exp.canAfford },
+    features: roomFeatures(r.size),
+  };
+}
+
+/** A player's room as plain `RoomState`, made valid for the current catalog (for the 3D room). null = unknown player. */
+export function roomState(save: SaveFile, env: SelectorEnv, pid: ProfileId): RoomState | null {
+  const p = getProfile(save, pid);
+  return p ? roomView(p, env) : null;
+}
+
+export type PlaceCheckInfo = { ok: true } | { ok: false; error: PlaceError; text: string };
+
+/**
+ * Would `item` fit at `at` in the player's room (leave out `ignoreUid`, the piece being dragged)?
+ * For drag feedback: `text` says why not, kindly ("Deja libre la puerta para poder pasar.").
+ */
+export function placeCheck(save: SaveFile, env: SelectorEnv, pid: ProfileId, item: ItemId, at: FurnitureSpot, ignoreUid?: string): PlaceCheckInfo {
+  const p = getProfile(save, pid);
+  if (!p) return { ok: false, error: 'not_furniture', text: PLACE_ERROR_TEXT.not_furniture };
+  const c = checkSpot(p, env, item, at, ignoreUid);
+  return c.ok ? c : { ok: false, error: c.error, text: PLACE_ERROR_TEXT[c.error] };
+}
+
+/** Copies of a furniture item the player can still place (owned − standing). */
+export function freeFurniture(save: SaveFile, pid: ProfileId, item: ItemId): number {
+  const p = getProfile(save, pid);
+  return p ? freeCopies(p, item) : 0;
+}
+
+/**
+ * What a friend offers in the talk screen (`NpcService = {id, label, available}`), in order: their
+ * own service from `NpcDef.service` (Tito: 'shop' then 'furniture' = Muebles), and for the builder
+ * (Castor) 'expand' (Ampliar mi casita; `available: false` once the room is as big as it gets) and
+ * 'styles' (Papel tapiz y pisos). Empty for an unknown friend.
+ */
+export function npcServices(save: SaveFile, env: SelectorEnv, pid: ProfileId, npc: NpcId): NpcService[] {
+  return npcServiceList(save, readCtx(env), pid, npc);
+}
+
+export type { ExpansionInfo, FurnitureSpot, NpcService, NpcServiceId } from './home';
+export { PLACE_ERROR_TEXT } from './home';
 
 // ───────────── friends ─────────────
 
@@ -706,12 +998,41 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   saveOutfit: { limit_reached: 'Ya guardaste 6 atuendos. Borra uno para guardar otro.' },
   buyCoupon: { limit_reached: 'Ya lo canjeaste esta semana. ¡Pronto podrás otra vez!' },
   giveGift: { limit_reached: 'Hoy ya le diste un regalo. ¡Mañana puedes darle otro!' },
-  sendCarinito: { limit_reached: 'Hoy ya hubo Cariñito. ¡Mañana mandas otro!' },
+  sendCarinito: { limit_reached: 'Hoy ya le mandaste un Cariñito. ¡Mañana le mandas otro!' },
+  addOwnTask: { limit_reached: 'Por ahora ya no caben más metas. Quita una o espera a mañana.', not_allowed: 'Mis metas se abren en el modo grande.' },
+  removeOwnTask: { not_allowed: 'Esa meta no se puede quitar aquí.' },
+  visitSibling: { not_allowed: 'Esa es tu casita.' },
+  buy: { already_done: '¡Ya lo tienes! Escoge otra cosa.' },
+  placeFurniture: {
+    not_allowed: 'No cabe ahí. Prueba en otro lugar.',
+    not_owned: 'Ya no tienes más de ese mueble.',
+    limit_reached: 'Tu casita ya está llena. Guarda algo primero.',
+    invalid: 'Eso no se puede poner en tu casita.',
+  },
+  moveFurniture: { not_allowed: 'No cabe ahí. Prueba en otro lugar.', not_found: 'Ese mueble ya no está en tu casita.' },
+  turnFurniture: { not_allowed: 'Lo que cuelga en la pared no se puede girar.', not_found: 'Ese mueble ya no está en tu casita.' },
+  storeFurniture: { not_found: 'Ese mueble ya está guardado.' },
+  setRoomStyle: { not_owned: 'Todavía no tienes ese papel tapiz o ese piso.', invalid: 'Eso no va en la pared ni en el piso.' },
+  expandRoom: {
+    locked: 'Castor podrá ampliar tu casita cuando subas de nivel. ¡Sigue así!',
+    not_enough_pearls: 'Te faltan perlas para ampliar tu casita. ¡Sigue juntando!',
+    already_done: '¡Tu casita ya está en su tamaño más grande!',
+  },
   grantBonusStars: { limit_reached: 'Hoy ya diste todas las estrellas extra.' },
   createProfile: { limit_reached: 'Ya no caben más perfiles.' },
   claimDailyGift: { already_done: 'Ya abriste tu Regalo del día. ¡Mañana hay otro!' },
   hitPinata: { already_done: 'Hoy ya le pegaste a la piñata. ¡Mañana otra vez!' },
   shakeTree: { already_done: 'Este árbol ya dio su fruta hoy. ¡Mañana tendrá más!' },
+  selectProfile: { not_allowed: CLOUD_TEXT.playsElsewhere },
+  cloudLink: { invalid: 'Ese código no se ve bien. Revísalo, por favor.', already_done: 'Este dispositivo ya está en una familia.' },
+  cloudJoin: {
+    invalid: 'No pudimos leer esa familia. Intenta de nuevo en un ratito.',
+    already_done: 'Este dispositivo ya está en una familia.',
+    limit_reached: 'En esa familia ya no caben más jugadores.',
+    locked: 'Primero hay que actualizar Shimu: ciérralo y vuelve a abrirlo.',
+  },
+  cloudUnlink: { not_allowed: 'Primero decide qué hacer con el avance guardado de este dispositivo.' },
+  cloudAdopt: { locked: 'Primero hay que actualizar Shimu: ciérralo y vuelve a abrirlo.' },
 };
 
 /** Kind Spanish for an error; pass the action's name (`'plantSeed'`…) for the specific wording. */
@@ -795,4 +1116,23 @@ export function parentOverview(save: SaveFile, env: SelectorEnv): ChildOverview[
       bonusStarsLeft: bonusStarsLeft(save, ctx, id),
     };
   });
+}
+
+// ───────────── family cloud ─────────────
+
+/** "Familia y dispositivos": a player with their card, where they play and parked progress. */
+export interface CloudInfoPlayer { card: ProfileCard; here: boolean; seenAt: Ms | null; parkedAt: Ms | null }
+export interface CloudInfo extends Omit<CloudStatus, 'players'> { players: CloudInfoPlayer[] }
+
+/**
+ * Everything the parent area shows about the family cloud: `{ linked, code, codeText, problem,
+ * lastSyncAt, waiting, removing, players: [{ card, here, seenAt, parkedAt }] }`. Not linked: every
+ * player is `here`. The code is only for the parent area; never log it.
+ */
+export function cloudInfo(save: SaveFile, _env?: SelectorEnv): CloudInfo {
+  const st = cloudStatus(save);
+  return {
+    ...st,
+    players: st.players.map(pl => ({ card: cardOf(save, save.profiles[pl.id]), here: pl.here, seenAt: pl.seenAt, parkedAt: pl.parkedAt })),
+  };
 }

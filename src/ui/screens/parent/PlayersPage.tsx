@@ -5,8 +5,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { profileList, type ProfileCard } from '../../../core/selectors';
 import { useApp, useSave } from '../../app/context';
-import { Button, EmptyState, Icon, Sheet, TextField, formatNumber, toast, uiSound } from '../../kit';
-import { ChildAvatar, Note } from './common';
+import { Button, EmptyState, Icon, Sheet, TextField, formatNumber, uiSound } from '../../kit';
+import { ChildAvatar, Note, notify } from './common';
 
 /** Same limit as the creator's name step. */
 const NAME_MAX = 12;
@@ -20,7 +20,10 @@ export function PlayersPage() {
   const [deleting, setDeleting] = useState<ProfileCard | null>(null);
 
   if (!list.length) {
-    return <EmptyState icon="hug" title="Aún no hay jugadores" text="Los jugadores se crean en la pantalla de inicio con «Nuevo jugador»." />;
+    return (
+      <EmptyState icon="hug" title="Aún no hay jugadores" text="Cada quien crea su personaje: animalito, colores y nombre."
+        action={<Button variant="primary" size="lg" icon="plus" onClick={() => app.ui.open('creator', {})}>Crear un jugador</Button>} />
+    );
   }
 
   return (
@@ -62,7 +65,7 @@ function RenameSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
     const n = name.trim();
     if (!n) { setError('Escribe un nombre'); uiSound('error'); return; }
     if (app.ok(app.actions.renameProfile(p.id, n)) === null) return;
-    toast({ text: `Ahora se llama ${n}`, icon: 'check', tone: 'leaf' });
+    notify({ text: `Ahora se llama ${n}`, icon: 'check', tone: 'leaf' });
     onClose();
   };
   return (
@@ -81,7 +84,7 @@ function DeleteSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
   const remove = (): void => {
     if (!p || !ok) return;
     if (app.ok(app.actions.deleteProfile(p.id)) === null) return;
-    toast({ text: `Se borró a ${p.name}`, icon: 'trash', tone: 'coral' });
+    notify({ text: `Se borró a ${p.name}`, icon: 'trash', tone: 'coral' });
     onClose();
   };
   return (
@@ -89,7 +92,7 @@ function DeleteSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
       footer={
         <div class="s-parent-editor__foot">
           <Button variant="secondary" size="md" onClick={onClose}>No, volver</Button>
-          <Button variant="warn" size="md" icon="trash" disabled={!ok} onClick={remove}>Borrar para siempre</Button>
+          <Button variant="warn" size="md" icon="trash" disabled={!ok} onClick={remove} class="s-parent-editor__save">Sí, borrar</Button>
         </div>
       }>
       {p && (

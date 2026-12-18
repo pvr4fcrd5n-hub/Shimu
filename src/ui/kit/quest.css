@@ -220,29 +220,8 @@
     flex-direction: row;
     align-items: center;
   }
-  .k-quest--compact .k-quest {
-  container-type: inline-size;
-}
-/* Very narrow cards (360 px phones inside a panel): slimmer actions. */
-@container (max-width: 330px) {
-  .k-quest__actions {
-    gap: 0;
-  }
-  .k-quest__actions .k-btn--ghost {
-    padding: 0 10px;
-  }
-  .k-quest__primary {
-    padding: 0 16px;
-  }
-  .k-quest__primary .k-btn__icon {
-    display: none;
-  }
-  .k-quest__tile {
-    width: 54px;
-    height: 52px;
-  }
-}
-.k-quest__main {
+  /* (kept exactly as it has always rendered: every card's main row centres its tile and grows) */
+  .k-quest__main {
     flex: 1 1 auto;
     align-items: center;
   }

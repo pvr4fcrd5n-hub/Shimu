@@ -1,0 +1,173 @@
+/**
+ * Every number of the study layer (docs/LEARNING.md describes the rules that use them).
+ * Pure data: imported by the engine, the validator and the content CLI (tools/validate-content.mjs
+ * loads this file with Node's native type stripping, so keep it free of path aliases and of
+ * non-erasable TypeScript syntax such as enums).
+ */
+
+export interface LearningConfig {
+  /** Leitner boxes 0 (new) … 4 (mastered). */
+  srs: {
+    maxBox: 4;
+    /** A brand-new item answered right at first try was already known: it jumps to this box. */
+    knownBox: 2;
+    /** A miss (wrong, or right only after a hint or a second try) sends the item to this box. */
+    missBox: 1;
+    /** Days until an item is due again, by box (index = box). Box 0 is never stored after an answer. */
+    intervals: readonly [number, number, number, number, number];
+    /** Kid-facing mastery level by box: 0 nueva, 1 aprendiendo, 2 casi, 3 dominada. */
+    levelByBox: readonly [0, 1, 1, 2, 3];
+  };
+  session: {
+    /** New items allowed in one 'learn'/'review' session (more only when nothing else is left). */
+    maxNewPerSession: number;
+    /** Hard bounds of a session's question count (buildSession clamps the target to these). */
+    minQuestions: number;
+    maxQuestions: number;
+  };
+  plan: {
+    /** profile.study.questionsPerSession is clamped to this range for planned targets. */
+    minQuestions: number;
+    maxQuestions: number;
+    /** Used when the profile has no usable questionsPerSession. */
+    defaultQuestions: number;
+    /** Skills in one target (always from one unit). */
+    maxSkillsPerTarget: number;
+    /**
+     * A skill leads a target for its reviews only with at least this many items due; with fewer,
+     * the next new skill goes first (the few due items wait a day or join a later target), so
+     * a trickle of reviews never stops new learning.
+     */
+    minDueToLead: number;
+  };
+  run: {
+    /** A missed item comes back after this many other steps (or at the end if fewer remain). */
+    comebackGap: number;
+    /** At most this many comebacks per item, so a session always ends. */
+    maxComebacks: number;
+  };
+  stars: {
+    /** First-try ratio for 3 stars. */
+    three: number;
+    /** First-try ratio for 2 stars (below: 1 star; finishing always gives at least 1). */
+    two: number;
+  };
+  /** Exam grade = scale × first-try ratio, rounded to one decimal. */
+  gradeScale: number;
+  /** Sessions kept in LearningState.sessions (newest last). */
+  maxSessions: number;
+  report: {
+    /** Trouble list: answers from sessions of the last N days count as "the recent past". */
+    troubleDays: number;
+    /** Trouble list: at least this many misses in the recent past… (and more misses than first-try rights). */
+    troubleMinWrong: number;
+    troubleMax: number;
+    /** Sessions shown in ParentReport.recent (newest first). */
+    recentSessions: number;
+    /** Minutes / sessions are summed over this many days, today included. */
+    windowDays: number;
+  };
+  generators: {
+    /** Options of a generated multiple-choice question. */
+    mcqOptions: number;
+    /** Facts of a `compare` generator (a fixed, seeded selection of pairs). */
+    compareFacts: number;
+  };
+  /** Limits checked by validatePack (errors) and authoring advice (warnings). */
+  validation: {
+    idMaxLength: number;
+    mcqMinOptions: number;
+    mcqMaxOptions: number;
+    minPairs: number;
+    maxPairs: number;
+    minGroups: number;
+    maxGroups: number;
+    maxExtraLetters: number;
+    /** Warnings for packs whose audience includes 'peque' (new readers). */
+    peque: { promptMax: number; optionMax: number; passageWords: number };
+    grande: { passageWords: number };
+    /** Warn when a skill without a generator has fewer items than this. */
+    minItemsPerSkill: number;
+    timesTable: { min: number; max: number };
+    addSubMax: number;
+    denominators: { min: number; max: number };
+    numberWords: { min: number; max: number };
+    compareMax: { min: number; max: number };
+    dotsMax: number;
+    fractionPartsMax: number;
+    numberlineMaxTicks: number;
+  };
+}
+
+export const LEARNING_CONFIG: LearningConfig = {
+  srs: {
+    maxBox: 4,
+    knownBox: 2,
+    missBox: 1,
+    // short intervals: the children play daily during a 3-week school holiday
+    intervals: [0, 1, 2, 5, 12],
+    levelByBox: [0, 1, 1, 2, 3],
+  },
+  session: {
+    maxNewPerSession: 5,
+    minQuestions: 1,
+    maxQuestions: 40,
+  },
+  plan: {
+    minQuestions: 4,
+    maxQuestions: 20,
+    defaultQuestions: 8,
+    maxSkillsPerTarget: 3,
+    minDueToLead: 3,
+  },
+  run: {
+    comebackGap: 3,
+    maxComebacks: 2,
+  },
+  stars: { three: 0.9, two: 0.7 },
+  gradeScale: 10,
+  maxSessions: 60,
+  report: {
+    troubleDays: 14,
+    troubleMinWrong: 2,
+    troubleMax: 10,
+    recentSessions: 10,
+    windowDays: 7,
+  },
+  generators: {
+    mcqOptions: 4,
+    compareFacts: 30,
+  },
+  validation: {
+    idMaxLength: 40,
+    mcqMinOptions: 2,
+    mcqMaxOptions: 6,
+    minPairs: 2,
+    maxPairs: 8,
+    minGroups: 2,
+    maxGroups: 4,
+    maxExtraLetters: 8,
+    peque: { promptMax: 140, optionMax: 60, passageWords: 120 },
+    grande: { passageWords: 350 },
+    minItemsPerSkill: 4,
+    timesTable: { min: 1, max: 12 },
+    addSubMax: 100,
+    denominators: { min: 2, max: 12 },
+    numberWords: { min: 0, max: 1000 },
+    compareMax: { min: 10, max: 100000 },
+    dotsMax: 12,
+    fractionPartsMax: 12,
+    numberlineMaxTicks: 20,
+  },
+};
+
+/** Valid id: lowercase letters, digits, "_" and "-", 1-40 characters. */
+export const ID_PATTERN = /^[a-z0-9_-]+$/;
+
+export const SUBJECT_IDS = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'] as const;
+export const LANGS = ['es', 'en'] as const;
+export const AUDIENCES = ['peque', 'grande', 'all'] as const;
+export const QUESTION_TYPES = ['mcq', 'tf', 'match', 'order', 'fill', 'spell', 'number', 'sort', 'memory'] as const;
+export const GENERATOR_KINDS = ['times_table', 'add_sub', 'clock', 'fraction', 'number_words', 'compare'] as const;
+/** Tag that makes Spanish accents count when checking a typed answer. */
+export const ACCENT_TAG = 'acentos';

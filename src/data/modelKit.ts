@@ -167,10 +167,140 @@ export const MISC_MODELS: readonly ThingModel[] = [
   { id: 'sticker', es: 'calcomanía', en: 'sticker', colors: ['fondo', 'dibujo'] },
 ];
 
+/**
+ * Furniture for the inside of the casita. One shape recoloured makes several items.
+ * Sizes are in room cells (CONFIG.room.cell = 0.5 world units; a critter is about 1.1 units tall
+ * and 0.55 wide). `w`×`d` is the footprint at rot 0 with the piece's FRONT facing +z (toward the
+ * room); wall pieces are `w` cells wide along the wall. `h` is the rough height in world units,
+ * `top` the height of a flat top where small things can stand.
+ */
+export interface FurnitureModel {
+  id: string;
+  /** floor = blocks its cells; rug = flat on the floor; wallhang = on a wall; surface = small, stands on the floor or on a `top`. */
+  kind: 'floor' | 'rug' | 'wallhang' | 'surface';
+  w: number;
+  d: number;
+  h: number;
+  top?: number;
+  glow?: boolean;
+  seat?: boolean;
+  es: string;
+  /** English word shown when the piece is tapped (ambient English). */
+  en: string;
+  /** Meaning of each colour slot, in order. */
+  colors: string[];
+}
+
+const F = (
+  id: string, kind: FurnitureModel['kind'], w: number, d: number, h: number, es: string, en: string, colors: string[],
+  extra: Partial<Pick<FurnitureModel, 'top' | 'glow' | 'seat'>> = {},
+): FurnitureModel => ({ id, kind, w, d, h, es, en, colors, ...extra });
+
+export const FURNITURE_MODELS: readonly FurnitureModel[] = [
+  // ── beds (the pillow end is the back, at -z) ──
+  F('fu_bed', 'floor', 2, 3, 0.7, 'cama sencilla con cabecera redondeada, almohada y cobija', 'bed', ['madera', 'cobija', 'almohada'], { seat: true }),
+  F('fu_bed_cloud', 'floor', 2, 3, 0.85, 'cama con cabecera en forma de nube esponjosa', 'cloud bed', ['base', 'cobija', 'nube'], { seat: true }),
+  F('fu_bed_canopy', 'floor', 2, 3, 1.5, 'cama con dosel: cuatro postes y cortinas recogidas', 'canopy bed', ['madera', 'tela', 'cobija'], { seat: true }),
+  F('fu_bed_shell', 'floor', 3, 3, 0.95, 'cama dentro de una concha abierta, la tapa hace de cabecera', 'shell bed', ['concha', 'colchón', 'perla'], { seat: true }),
+  F('fu_hammock', 'floor', 2, 3, 0.9, 'hamaca tejida entre dos postes de madera', 'hammock', ['postes', 'tela', 'flecos'], { seat: true }),
+  // ── tables ──
+  F('fu_table', 'floor', 2, 2, 0.5, 'mesita cuadrada de cuatro patas', 'table', ['madera', 'cubierta'], { top: 0.5 }),
+  F('fu_table_round', 'floor', 2, 2, 0.5, 'mesa redonda con una pata central', 'round table', ['madera', 'cubierta'], { top: 0.5 }),
+  F('fu_desk', 'floor', 3, 2, 0.58, 'escritorio con cajones a un lado', 'desk', ['madera', 'cajones', 'jaladores'], { top: 0.58 }),
+  F('fu_tea_table', 'floor', 2, 2, 0.3, 'mesita baja de té con mantelito', 'tea table', ['madera', 'mantel'], { top: 0.3 }),
+  F('fu_nightstand', 'floor', 1, 1, 0.45, 'buró con un cajón', 'nightstand', ['madera', 'cajón'], { top: 0.45 }),
+  F('fu_log_table', 'floor', 2, 2, 0.42, 'mesa hecha de una rodaja de tronco', 'log table', ['corteza', 'madera'], { top: 0.42 }),
+  // ── seats (the backrest is at -z) ──
+  F('fu_chair', 'floor', 1, 1, 0.75, 'silla con respaldo y cojín', 'chair', ['madera', 'cojín'], { seat: true }),
+  F('fu_pouf', 'floor', 1, 1, 0.32, 'puf redondo con botón', 'pouf', ['tela', 'botón'], { seat: true }),
+  F('fu_armchair', 'floor', 2, 2, 0.8, 'sillón mullido con brazos redondos', 'armchair', ['tela', 'cojín', 'patas'], { seat: true }),
+  F('fu_sofa', 'floor', 3, 2, 0.8, 'sofá de dos plazas con cojines', 'sofa', ['tela', 'cojines', 'patas'], { seat: true }),
+  F('fu_beanbag', 'floor', 2, 2, 0.55, 'puf gigante tipo bolsa, hundido en medio', 'beanbag', ['tela'], { seat: true }),
+  F('fu_rocker', 'floor', 1, 2, 0.85, 'mecedora de madera con cojín', 'rocking chair', ['madera', 'cojín'], { seat: true }),
+  F('fu_mushroom_stool', 'floor', 1, 1, 0.38, 'banquito de hongo con lunares', 'mushroom stool', ['sombrerillo', 'lunares', 'tallo'], { seat: true }),
+  F('fu_cushion', 'floor', 1, 1, 0.14, 'cojín de piso', 'cushion', ['tela', 'orilla'], { seat: true }),
+  // ── storage ──
+  F('fu_bookshelf', 'floor', 2, 1, 1.3, 'librero alto lleno de libros de colores', 'bookshelf', ['madera', 'libros', 'libros 2']),
+  F('fu_dresser', 'floor', 2, 1, 0.6, 'cómoda de tres cajones', 'dresser', ['madera', 'cajones', 'jaladores'], { top: 0.6 }),
+  F('fu_wardrobe', 'floor', 2, 1, 1.4, 'ropero de dos puertas con corazoncitos calados', 'wardrobe', ['madera', 'puertas', 'jaladores']),
+  F('fu_toy_chest', 'floor', 2, 1, 0.45, 'baúl de juguetes con la tapa entreabierta', 'toy chest', ['baúl', 'tapa', 'herrajes']),
+  F('fu_cube_shelf', 'floor', 2, 1, 0.7, 'estante de cuatro cubos con cajas de tela', 'cube shelf', ['madera', 'cajas'], { top: 0.7 }),
+  F('fu_treasure_chest', 'floor', 2, 1, 0.5, 'cofre del tesoro abierto con monedas y perlas', 'treasure chest', ['madera', 'herrajes', 'tesoro']),
+  // ── lamps and lights ──
+  F('fu_lamp_floor', 'floor', 1, 1, 1.15, 'lámpara de pie con pantalla', 'floor lamp', ['pie', 'pantalla'], { glow: true }),
+  F('fu_lamp_table', 'surface', 1, 1, 0.4, 'lámpara de mesa con pantalla', 'lamp', ['base', 'pantalla'], { glow: true }),
+  F('fu_lamp_star', 'surface', 1, 1, 0.42, 'lámpara con una estrella que brilla', 'star lamp', ['base', 'estrella'], { glow: true }),
+  F('fu_lamp_moon', 'surface', 1, 1, 0.45, 'media luna brillante sobre su base', 'moon lamp', ['base', 'luna'], { glow: true }),
+  F('fu_lamp_mushroom', 'surface', 1, 1, 0.38, 'lámpara de honguito', 'mushroom lamp', ['sombrerillo', 'lunares', 'tallo'], { glow: true }),
+  F('fu_star_jar', 'surface', 1, 1, 0.3, 'frasco de vidrio con estrellitas brillantes', 'jar of stars', ['frasco', 'estrellas'], { glow: true }),
+  F('fu_lantern_paper', 'surface', 1, 1, 0.36, 'farolito de papel de posada', 'paper lantern', ['papel', 'borde'], { glow: true }),
+  // ── plants ──
+  F('fu_plant', 'surface', 1, 1, 0.4, 'plantita en maceta', 'plant', ['maceta', 'hojas']),
+  F('fu_plant_big', 'floor', 1, 1, 1.0, 'planta grande de hojas anchas en maceta', 'big plant', ['maceta', 'hojas']),
+  F('fu_cactus', 'surface', 1, 1, 0.42, 'cactus contento con una flor', 'cactus', ['maceta', 'cactus', 'flor']),
+  F('fu_vase', 'surface', 1, 1, 0.42, 'florero con flores', 'vase', ['florero', 'flores', 'flores 2']),
+  F('fu_tree_pot', 'floor', 1, 1, 1.15, 'arbolito redondo en maceta', 'little tree', ['maceta', 'copa', 'tronco']),
+  F('fu_plant_hang', 'wallhang', 1, 1, 0.6, 'planta colgante en la pared', 'hanging plant', ['maceta', 'hojas']),
+  // ── rugs (flat, about 0.02 high) ──
+  F('fu_rug_round', 'rug', 3, 3, 0.02, 'tapete redondo con orilla', 'round rug', ['tapete', 'orilla']),
+  F('fu_rug_rect', 'rug', 4, 3, 0.02, 'tapete rectangular de rayas con flecos', 'striped rug', ['tapete', 'rayas']),
+  F('fu_rug_star', 'rug', 3, 3, 0.02, 'tapete en forma de estrella', 'star rug', ['tapete', 'orilla']),
+  F('fu_rug_heart', 'rug', 3, 3, 0.02, 'tapete en forma de corazón', 'heart rug', ['tapete', 'orilla']),
+  F('fu_rug_cloud', 'rug', 4, 3, 0.02, 'tapete en forma de nube', 'cloud rug', ['tapete', 'orilla']),
+  F('fu_rug_flower', 'rug', 3, 3, 0.02, 'tapete en forma de flor', 'flower rug', ['pétalos', 'centro']),
+  F('fu_rug_wave', 'rug', 4, 2, 0.02, 'tapete de olas', 'wave rug', ['agua', 'espuma']),
+  F('fu_rug_leaf', 'rug', 3, 2, 0.02, 'tapete en forma de hoja', 'leaf rug', ['hoja', 'nervadura']),
+  F('fu_doormat', 'rug', 2, 1, 0.02, 'tapetito de entrada con un corazón', 'doormat', ['tapete', 'dibujo']),
+  // ── on the wall ──
+  F('fu_clock', 'wallhang', 1, 1, 0.45, 'reloj de pared redondo', 'clock', ['caja', 'carátula', 'manecillas']),
+  F('fu_poster_star', 'wallhang', 2, 1, 0.7, 'póster de una estrella sonriente', 'poster', ['fondo', 'dibujo', 'marco']),
+  F('fu_poster_boat', 'wallhang', 2, 1, 0.7, 'póster de un barquito en el mar', 'poster', ['fondo', 'dibujo', 'marco']),
+  F('fu_poster_rainbow', 'wallhang', 2, 1, 0.7, 'póster de un arcoíris con nubes', 'poster', ['fondo', 'nubes', 'marco']),
+  F('fu_frame', 'wallhang', 1, 1, 0.45, 'cuadro pequeño con un paisaje de cerros', 'picture', ['marco', 'cielo', 'cerro']),
+  F('fu_shelf_wall', 'wallhang', 2, 1, 0.4, 'repisa con una plantita y dos libros', 'shelf', ['madera', 'adorno', 'adorno 2']),
+  F('fu_flags', 'wallhang', 4, 1, 0.4, 'tira de banderines de papel picado', 'bunting', ['cuerda', 'banderín', 'banderín 2']),
+  F('fu_lights', 'wallhang', 4, 1, 0.35, 'serie de luces de colores', 'string lights', ['cable', 'focos', 'focos 2'], { glow: true }),
+  F('fu_mirror', 'wallhang', 1, 1, 0.75, 'espejo ovalado con marco', 'mirror', ['marco', 'espejo']),
+  F('fu_wall_stars', 'wallhang', 2, 1, 0.7, 'estrellas que brillan en la pared', 'glow stars', ['estrellas', 'estrellas 2'], { glow: true }),
+  F('fu_kite', 'wallhang', 2, 1, 0.8, 'papalote de rombo con su cola de moños', 'kite', ['papalote', 'cruz', 'cola']),
+  F('fu_mobile', 'wallhang', 1, 1, 0.7, 'móvil de nubes y estrellas', 'mobile', ['nubes', 'estrellas']),
+  F('fu_wreath', 'wallhang', 1, 1, 0.5, 'corona de fiesta con moño y esferas', 'wreath', ['corona', 'moño', 'esferas']),
+  // ── toys and little things ──
+  F('fu_teddy', 'surface', 1, 1, 0.4, 'osito de peluche sentado con moño', 'teddy bear', ['peluche', 'panza', 'moño']),
+  F('fu_plush_star', 'surface', 1, 1, 0.36, 'peluche de estrella con carita y mejillas', 'star plush', ['estrella', 'mejillas']),
+  F('fu_globe', 'surface', 1, 1, 0.42, 'globo terráqueo en su base', 'globe', ['mar', 'tierra', 'base']),
+  F('fu_books', 'surface', 1, 1, 0.22, 'tres libros apilados', 'books', ['libro', 'libro 2', 'libro 3']),
+  F('fu_tea_set', 'surface', 1, 1, 0.2, 'juego de té: tetera y dos tacitas', 'tea set', ['tetera', 'tazas']),
+  F('fu_radio', 'surface', 1, 1, 0.26, 'radio con bocina redonda y antena', 'radio', ['caja', 'bocina', 'perillas']),
+  F('fu_fishbowl', 'surface', 1, 1, 0.34, 'pecera redonda con un pececito', 'fishbowl', ['agua', 'pez', 'piedritas']),
+  F('fu_blocks', 'surface', 1, 1, 0.3, 'cubos de colores apilados', 'blocks', ['cubo', 'cubo 2', 'cubo 3']),
+  F('fu_ball', 'surface', 1, 1, 0.28, 'pelota con una franja', 'ball', ['pelota', 'franja']),
+  F('fu_music_box', 'surface', 1, 1, 0.3, 'cajita de música con una figurita que gira', 'music box', ['caja', 'figura']),
+  F('fu_piggy', 'surface', 1, 1, 0.28, 'alcancía en forma de concha con una perla', 'piggy bank', ['alcancía', 'perla']),
+  F('fu_trophy', 'surface', 1, 1, 0.38, 'trofeo con una estrella', 'trophy', ['copa', 'estrella']),
+  F('fu_snow_globe', 'surface', 1, 1, 0.32, 'esfera de nieve con un arbolito dentro', 'snow globe', ['base', 'escena']),
+  F('fu_train', 'floor', 2, 1, 0.35, 'trenecito de madera con un vagón', 'toy train', ['tren', 'ruedas', 'chimenea']),
+  F('fu_rocking_horse', 'floor', 2, 1, 0.7, 'caballito mecedor', 'rocking horse', ['caballito', 'crin', 'base'], { seat: true }),
+  F('fu_easel', 'floor', 1, 1, 1.0, 'caballete con una pintura a medio hacer', 'easel', ['madera', 'lienzo', 'pintura']),
+  F('fu_piano', 'floor', 2, 1, 0.7, 'pianito vertical con teclas', 'piano', ['piano', 'teclas']),
+  F('fu_telescope', 'floor', 1, 1, 0.95, 'telescopio en su tripié apuntando arriba', 'telescope', ['tubo', 'tripié', 'lente']),
+  F('fu_tent', 'floor', 3, 3, 1.25, 'casita de tela (fuerte de cobijas) con la entrada abierta', 'play tent', ['tela', 'tela 2', 'banderín'], { seat: true }),
+  // ── fiesta (Dec 16 – Jan 6) ──
+  F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
+  F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),
+  F('fu_nochebuena', 'surface', 1, 1, 0.4, 'flor de nochebuena en maceta', 'poinsettia', ['maceta', 'flor', 'hojas']),
+  F('fu_pinata', 'floor', 1, 1, 1.2, 'piñata de estrella colgada de un soporte', 'piñata', ['piñata', 'picos', 'flecos']),
+];
+
+/** Wallpaper and floor patterns the room shader can draw (ItemDef.style.pattern). */
+export const WALL_PATTERNS: readonly string[] = ['plain', 'stripes', 'dots', 'stars', 'clouds', 'waves', 'leaves', 'hearts', 'checks', 'rainbow'];
+export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'checks', 'carpet', 'petate', 'hex', 'clouds', 'sand'];
+
 export const ALL_ITEM_MODEL_IDS: readonly string[] = [
   ...OUTFIT_MODELS.map(m => m.id),
   ...FIND_MODELS.map(m => m.id),
   ...MISC_MODELS.map(m => m.id),
+  ...FURNITURE_MODELS.map(m => m.id),
 ];
 
 /** Plant growth models are derived: the engine shows sprout → the produce's own model. */

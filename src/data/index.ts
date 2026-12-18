@@ -10,6 +10,8 @@ import type { Catalogs, IslandQuestTemplate, NpcDialogue } from './schema';
 import { OUTFITS, STARTER, TEAM, FIESTA, REYES_CROWN, FRIEND_PIECES } from './items/outfits';
 import { FINDS, FIND_COLORS, TREE_TREASURES } from './items/finds';
 import { MISC, MISC_COLORS, CANDY, STICKERS, TIENDITA } from './items/misc';
+import { FURNITURE, ROOM_STYLES, STARTER_FURNITURE, STARTER_ROOM } from './items/furniture';
+import { FURNITURE_MODELS, MISC_MODELS, type FurnitureModel } from './modelKit';
 import { COLLECTIONS } from './collections';
 import { NPC_LIST, NPCS } from './npcs';
 import { DIALOGUE } from './dialogue';
@@ -18,7 +20,7 @@ import { QUEST_TEMPLATES } from './questTemplates';
 import { ROUTINES, TASK_SUGGESTIONS } from './routines';
 import { COUPONS } from './coupons';
 
-const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...MISC];
+const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...MISC, ...FURNITURE, ...ROOM_STYLES];
 
 const ITEMS: Record<ItemId, ItemDef> = {};
 for (const item of ITEM_LIST) {
@@ -42,6 +44,8 @@ export const CATALOGS: Catalogs = {
   fiestaPieces: FIESTA.map(p => p.id),
   reyesCrown: REYES_CROWN.id,
   starterOutfit: STARTER.map(p => p.id),
+  starterFurniture: [...STARTER_FURNITURE],
+  starterRoom: STARTER_ROOM.map(p => ({ ...p })),
   tiendita: TIENDITA,
   treeTreasures: TREE_TREASURES,
   candy: CANDY.id,
@@ -62,18 +66,52 @@ export const ITEM_COLORS: Record<ItemId, Hex[]> = { ...FIND_COLORS, ...MISC_COLO
 
 export const itemDef = (id: ItemId): ItemDef | undefined => ITEMS[id];
 
-/** The 3D model id that shows an item (outfit, find, seed bag, treat, sticker). */
+/**
+ * The 3D model id that shows an item (outfit, find, furniture shape, seed bag, treat, sticker).
+ * Wallpapers and floors have no model: they are drawn from `style` (see `itemColors`).
+ */
 export function itemModel(id: ItemId): string | undefined {
   const it = ITEMS[id];
   if (!it) return undefined;
-  return it.outfit?.model ?? it.find?.model ?? it.model;
+  return it.outfit?.model ?? it.find?.model ?? it.furniture?.model ?? it.model;
 }
 
-/** Colours to pass to the item's model factory (empty = the model's fixed colours). */
+/**
+ * Colours to pass to the item's model factory (empty = the model's fixed colours). Furniture gives
+ * `furniture.colors` (one per colour slot of its shape); wallpapers and floors give `style.colors`.
+ */
 export function itemColors(id: ItemId): Hex[] {
   const it = ITEMS[id];
-  return it?.outfit?.colors ?? ITEM_COLORS[id] ?? [];
+  return it?.outfit?.colors ?? it?.furniture?.colors ?? it?.style?.colors ?? ITEM_COLORS[id] ?? [];
 }
+
+const FURNITURE_MODEL = new Map<string, FurnitureModel>(FURNITURE_MODELS.map(m => [m.id, m]));
+
+/** The furniture shape (model kit entry: kind, footprint, height, colour slots, words) of a furniture item. */
+export function furnitureModel(id: ItemId): FurnitureModel | undefined {
+  const model = ITEMS[id]?.furniture?.model;
+  return model ? FURNITURE_MODEL.get(model) : undefined;
+}
+
+/** The English word shown when a furniture piece is tapped ("bed", "round rug"). */
+export const furnitureWord = (id: ItemId): string | undefined => furnitureModel(id)?.en;
+
+const MISC_WORDS = new Map<string, string>(MISC_MODELS.map(m => [m.id, m.en]));
+
+/** The English word of any item that has one: a find, a furniture piece, a treat or a sticker. */
+export function itemEnglish(id: ItemId): string | undefined {
+  const it = ITEMS[id];
+  if (!it) return undefined;
+  if (it.find?.english) return it.find.english;
+  if (it.furniture) return furnitureWord(id);
+  return it.model ? MISC_WORDS.get(it.model) : undefined;
+}
+
+/** Every furniture item (kind 'furniture'), in catalog order. */
+export const furnitureItems = (): ItemDef[] => FURNITURE.slice();
+
+/** Wallpapers (kind 'wall') or floors (kind 'floor'). */
+export const roomStyleItems = (kind: 'wall' | 'floor'): ItemDef[] => ROOM_STYLES.filter(i => i.kind === kind);
 
 export const npcDef = (id: NpcId): NpcDef | undefined => NPCS[id];
 

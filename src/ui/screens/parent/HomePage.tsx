@@ -5,8 +5,8 @@
 import { parentOverview, type ChildOverview } from '../../../core/selectors';
 import { weekdayOf } from '../../../core/util/time';
 import { useApp, useSave } from '../../app/context';
-import { Button, EmptyState, Icon, Ring, confetti, cx, formatNumber, toast } from '../../kit';
-import { ChildAvatar, Note, Section, WEEKDAYS, shortDate, type Go } from './common';
+import { Button, EmptyState, Icon, Ring, confetti, cx, formatNumber } from '../../kit';
+import { ChildAvatar, Note, Section, WEEKDAYS, shortDate, type Go, notify } from './common';
 
 const LONG_DAY = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
@@ -22,7 +22,7 @@ export function HomePage({ go }: { go: Go }) {
     const n = app.ok(app.actions.approveAll());
     if (n === null) return;
     confetti({ count: 50 });
-    toast({ text: n === 1 ? '¡Aprobada! Ya recibió su premio.' : `¡${n} aprobadas! Ya recibieron sus premios.`, icon: 'check', tone: 'leaf' });
+    notify({ text: n === 1 ? '¡Aprobada! Ya recibió su premio.' : `¡${n} aprobadas! Ya recibieron sus premios.`, icon: 'check', tone: 'leaf' });
   };
 
   if (!kids.length) {
@@ -30,7 +30,8 @@ export function HomePage({ go }: { go: Go }) {
       <EmptyState
         icon="parent"
         title="Aún no hay jugadores"
-        text="Creen a su personaje en la pantalla de inicio con «Nuevo jugador». Luego vuelve aquí."
+        text="Cada quien crea su personaje. Luego vuelve aquí para ponerles tareas."
+        action={<Button variant="primary" size="lg" icon="plus" onClick={() => app.ui.open('creator', {})}>Crear un jugador</Button>}
       />
     );
   }

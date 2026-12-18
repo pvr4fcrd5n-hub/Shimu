@@ -1,56 +1,90 @@
 /**
- * Placeholder learning engine for v1: an empty library. `planStudyTargets` returns [], so days
- * are made of life quests + island quests. The real engine (later layer) implements the same
- * `LearningApi` and replaces this one in the Ctx.
+ * The study layer: the learning engine (`createLearning`) plus everything a lesson screen and the
+ * parent pages need. docs/LEARNING.md documents the rules, the API and the calling sequence.
+ *
+ * Pure: no DOM, no clock, no Math.random (day, now and rng always come from the caller).
  */
-import type { ItemMastery, Profile, SessionPlan, SessionResult } from '../types';
-import type { LearningApi } from './api';
+import type { ContentPack, DayKey, LearningState, Ms, Profile, Question, SessionPlan } from '../types';
+import type { Rng } from '../ctx';
+import type { ItemKey, LearningApi, SkillRef } from './api';
+import { createLibrary, type Library } from './library';
+import { checkAnswer, type CheckResult } from './check';
+import { buildSession, planStudyTargets, teachSkillsOf, type SessionTargetInput } from './session';
+import { masteryLevel, recordAnswer } from './srs';
+import { markTaught, storeResult, summarize } from './results';
+import { parentReport, skillProgress } from './report';
+import { offerPacks } from './offer';
+import { createSessionRun, restoreSessionRun, type RunOptions, type SessionRun } from './run';
 
-export function createNullLearning(): LearningApi {
-  return {
-    lib: {
-      packs: () => [],
-      pack: () => undefined,
-      skillRefs: () => [],
-      skill: () => undefined,
-      itemKeys: () => [],
-    },
-    planStudyTargets: () => [],
-    buildSession(_profile, target): SessionPlan {
-      return {
-        id: `session_${target.packId}`,
-        packId: target.packId,
-        packTitle: '',
-        subject: 'otros',
-        mode: target.mode,
-        skills: target.skills.slice(),
-        teach: [],
-        items: [],
-        promptLang: 'es',
-        targetLang: 'es',
-      };
-    },
-    checkAnswer: () => ({ ok: false, correct: null }),
-    recordAnswer: () => {},
-    markTaught: () => {},
-    summarize(plan, answers, startedAt, endedAt): SessionResult {
-      const total = answers.length;
-      const firstTry = answers.filter(a => a.ok && a.tries <= 1).length;
-      const ratio = total > 0 ? firstTry / total : 0;
-      const stars: 1 | 2 | 3 = ratio >= 0.9 ? 3 : ratio >= 0.6 ? 2 : 1;
-      return {
-        id: plan.id, packId: plan.packId, skills: plan.skills.slice(), mode: plan.mode,
-        startedAt, endedAt, total, firstTry, stars,
-        ...(plan.mode === 'exam' ? { grade: Math.round(ratio * 100) / 10 } : {}),
-        answers: answers.slice(),
-      };
-    },
-    storeResult: () => {},
-    masteryLevel(m: ItemMastery | undefined) {
-      if (!m) return 0;
-      return m.box >= 4 ? 3 : m.box >= 2 ? 2 : m.box >= 1 ? 1 : 0;
-    },
-    skillProgress: () => undefined,
-    parentReport: (_p: Profile) => ({ packs: [], trouble: [], recent: [], minutesLast7Days: 0, sessionsLast7Days: 0 }),
+export { createNullLearning } from './null';
+export type {
+  ContentLibrary, ItemKey, SkillRef, StudyTarget, SkillProgress, ParentReport, Checked, LearningApi,
+} from './api';
+
+export { LEARNING_CONFIG, ACCENT_TAG, ID_PATTERN, QUESTION_TYPES, GENERATOR_KINDS, SUBJECT_IDS } from './config';
+export type { LearningConfig } from './config';
+export { validatePack, validateIndex, choiceKey, audienceIncludesPeque, accentsCount } from './validate';
+export type { PackValidation, IndexValidation } from './validate';
+export { createLibrary, describeQuestion, skillRefOf, packOfKey, genContextOf } from './library';
+export type { Library, ItemEntry } from './library';
+export { checkAnswer, correctAnswer, matchTyped } from './check';
+export type { CheckResult } from './check';
+export {
+  presentQuestion, normalizeChoice, speakOf, mcqAnswer, matchAnswer, sortAnswer, orderAnswer, spellAnswer, fillAnswer, memoryMatch,
+} from './present';
+export type { Presentation, PresentOptions, SpeakTarget, Langs } from './present';
+export { createSessionRun, restoreSessionRun } from './run';
+export type { SessionRun, RunStep, RunOptions, RunSnapshot, RunProgress, AnswerOutcome, MissedItem } from './run';
+export { buildSession, planStudyTargets, teachSkillsOf, examQuotas } from './session';
+export type { SessionTargetInput } from './session';
+export { recordAnswer, masteryLevel, nextBox, isDue, isNew, MASTERY_LABELS } from './srs';
+export { summarize, storeResult, markTaught, starsFor, gradeFor, isFirstTry } from './results';
+export { skillProgress, parentReport } from './report';
+export { offerPacks, audienceFits, stageOf } from './offer';
+export { generatorFacts, makeFactQuestion, factLabel, clockMinutes } from './generators';
+export type { Fact, GenContext, Generator } from './generators';
+export {
+  numberWord, parseNumberWords, parseNumberAnswer, clockPhrase, digitalTime, normalizeText, stripAccents, speechText, esHour,
+} from './words';
+
+/** The real engine: `LearningApi` plus helpers bound to the current library. */
+export interface LearningEngine extends LearningApi {
+  /** The current library (replaced by setPacks). */
+  readonly lib: Library;
+  /** Like LearningApi.checkAnswer, with accent feedback. */
+  checkAnswer(q: Question, answer: unknown): CheckResult;
+  /** Start a lesson run for a plan, with the teach-card owners filled in (for markTaught). */
+  startRun(plan: SessionPlan, opts: Omit<RunOptions, 'teachSkills'>): SessionRun;
+  /** Resume a saved run (null if the snapshot does not fit the plan). */
+  restoreRun(plan: SessionPlan, snapshot: unknown, now?: Ms): SessionRun | null;
+  /** Which skills the plan's teach cards belong to. */
+  teachSkillsOf(plan: SessionPlan): { ref: SkillRef; from: number; count: number }[];
+  /** One readable line for an item key (parents' pages). */
+  describeItem(key: ItemKey): string;
+}
+
+/** Create the learning engine over some packs (invalid packs are left out; see `lib.rejected()`). */
+export function createLearning(packs: ContentPack[] = []): LearningEngine {
+  let lib: Library = createLibrary(packs);
+  const engine: LearningEngine = {
+    get lib() { return lib; },
+    setPacks(next: ContentPack[]) { lib = createLibrary(Array.isArray(next) ? next : []); },
+    offerPacks: (profile: Profile) => offerPacks(lib, profile),
+    planStudyTargets: (profile: Profile, day: DayKey, rng: Rng, count: number) => planStudyTargets(lib, profile, day, rng, count),
+    buildSession: (profile: Profile, target: SessionTargetInput, day: DayKey, rng: Rng) => buildSession(lib, profile, target, day, rng),
+    checkAnswer,
+    recordAnswer: (learning: LearningState, key: ItemKey, ok: boolean, firstTry: boolean, day: DayKey, now: Ms) =>
+      recordAnswer(learning, key, ok, firstTry, day, now),
+    markTaught,
+    summarize,
+    storeResult,
+    masteryLevel,
+    skillProgress: (profile, ref, day) => skillProgress(lib, profile, ref, day),
+    parentReport: (profile, day) => parentReport(lib, profile, day),
+    startRun: (plan, opts) => createSessionRun(plan, { ...opts, teachSkills: teachSkillsOf(lib, plan) }),
+    restoreRun: (plan, snapshot, now) => restoreSessionRun(plan, snapshot, now),
+    teachSkillsOf: plan => teachSkillsOf(lib, plan),
+    describeItem: key => lib.describe(key),
   };
+  return engine;
 }

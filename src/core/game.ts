@@ -23,7 +23,8 @@ import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
 import type { Catalogs, TaskTemplate } from '../data/schema';
 import type {
   AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, FamilyOptions, GameEvent, IslandId, ItemId,
-  Letter, Ms, NpcId, OutfitSlot, ProfileId, QuestId, QuestStatus, Reward, SaveFile, TaskDef, TaskId, Vec2,
+  Letter, Ms, NpcId, OutfitSlot, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile, TaskDef,
+  TaskId, Vec2,
 } from './types';
 import type { LearningApi } from './learning/api';
 import { createNullLearning } from './learning';
@@ -40,6 +41,9 @@ import * as boxes from './boxes';
 import * as mail from './mail';
 import * as team from './team';
 import * as family from './family';
+import * as siblings from './siblings';
+import * as home from './home';
+import * as cloud from './cloud';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
 import { createRng, seedFrom } from './util/rng';
@@ -120,16 +124,20 @@ export interface GameActions {
   playTick(seconds: number): Result<{ minutesToday: number }>;
 
   // ── profiles ──
-  /** Create a profile (first one becomes active); its day is built at once. */
-  createProfile(input: { name: string; avatar: AvatarSpec }): Result<ProfileId>;
+  /** Create a profile (first one becomes active); its day is built at once. `stage` = play style (default 'peque'). */
+  createProfile(input: { name: string; avatar: AvatarSpec; stage?: ProfileStage }): Result<ProfileId>;
   /** Pick who plays (null = back to the profile picker). Builds that profile's day. */
   selectProfile(pid: ProfileId | null): Result;
   /** Parent: rename a profile. */
   renameProfile(pid: ProfileId, name: string): Result;
   /** Parent or creator: new look for a profile. */
   relookProfile(pid: ProfileId, avatar: AvatarSpec): Result;
-  /** Parent: delete a profile for good (confirm first). Tasks only for it are paused and set back to everyone. */
+  /** Parent: delete a profile for good (confirm first). Tasks only for it are paused and set back to everyone; its own goals (Mis metas) are deleted. */
   deleteProfile(pid: ProfileId): Result;
+  /** Parent: change a player's play style ('peque' | 'grande'). Clears their own read-aloud choice. */
+  setProfileStage(pid: ProfileId, stage: ProfileStage): Result;
+  /** The active player's own read-aloud choice (the device `voice` setting still rules). See `selectors.readAloud`. */
+  setReadAloud(on: boolean): Result;
   /** Mark a story / tutorial beat done for the active profile ('intro' also sets introDone). */
   setBeat(beat: string): Result;
   /** Store a small app flag on the active profile (null removes it). Reserved game keys are refused. */
@@ -142,6 +150,10 @@ export interface GameActions {
   passQuest(questId: QuestId): Result;
   /** Claim ¡Día completo! (Cajita + pearls + star + XP). Call when `completeQuest` says `dayCompleteReady`. */
   claimDayComplete(): Result<Reward>;
+  /** Mis metas ('grande' players only): add a goal for myself; today's list gains it at once. */
+  addOwnTask(input: siblings.OwnTaskInput): Result<TaskDef>;
+  /** Mis metas: remove one of my own goals (an open quest for it today goes; a done one stays paid). */
+  removeOwnTask(taskId: TaskId): Result;
   /** Lumi's Regalo del día (once a day, 7-step cycle). */
   claimDailyGift(): Result<Reward>;
 
@@ -174,7 +186,7 @@ export interface GameActions {
   savePosition(pos: Vec2): Result;
 
   // ── shops ──
-  /** Buy from today's Boutique or the Tiendita (outfit pieces once only). */
+  /** Buy from today's Boutique, the Tiendita, Tito's Muebles or Castor's wallpapers and floors (outfit pieces, wallpapers and floors once only). */
   buy(item: ItemId, qty?: number): Result<{ spent: number }>;
   /** Sell finds to Tito. */
   sell(item: ItemId, qty?: number): Result<{ pearls: number }>;
@@ -208,8 +220,32 @@ export interface GameActions {
   claimLetter(letterId: string): Result<Reward>;
   /** Throw away a letter (its gift must be claimed first). */
   deleteLetter(letterId: string): Result;
-  /** Send today's Cariñito to the twin (`to` may be omitted when there is exactly one other profile). `message` picks one of the fixed messages. */
+  /** Send a sibling today's Cariñito (one per sibling per day; `to` may be omitted when there is exactly one other profile). `message` picks one of the fixed messages. */
   sendCarinito(to?: ProfileId, message?: number): Result<Letter>;
+
+  // ── siblings ──
+  /** Walk into a sibling's casita. The first visit of the day to them pays a little XP and leaves them a note. Feeds "visit_home" Aventuras. */
+  visitSibling(ownerId: ProfileId): Result<{ first: boolean }>;
+
+  // ── Mi casita (Decorar); every change is saved at once ──
+  /**
+   * Put an owned piece in the room (needs a copy not standing yet: `not_owned`). Without `at` it goes
+   * to the free spot nearest the middle (a tap in the tray). `not_allowed` = it does not fit there
+   * (ask `selectors.placeCheck` why), `limit_reached` = the room holds CONFIG.room.maxPlaced pieces.
+   */
+  placeFurniture(item: ItemId, at?: home.FurnitureSpot): Result<PlacedFurniture>;
+  /** Drag a standing piece somewhere else (`z`, `rot` and `wall` default to its own). The piece stays put when it does not fit. */
+  moveFurniture(uid: string, to: Partial<home.FurnitureSpot> & { x: number }): Result<PlacedFurniture>;
+  /** The turn button: the next quarter turn that fits where it stands (wall pieces do not turn). */
+  turnFurniture(uid: string): Result<PlacedFurniture>;
+  /** Guardar: the piece goes back to the Mochila (it stays owned). */
+  storeFurniture(uid: string): Result<PlacedFurniture>;
+  /** Guardar todo: every piece goes back to the Mochila. */
+  storeAllFurniture(): Result<{ stored: number }>;
+  /** Papel tapiz / Piso: an owned 'wall' / 'floor' item, or null for the plain default; a key left out stays. */
+  setRoomStyle(patch: { wall?: ItemId | null; floor?: ItemId | null }): Result<{ wall: ItemId | null; floor: ItemId | null }>;
+  /** Ampliar mi casita (Castor): the next room size for its pearls, from its level. */
+  expandRoom(): Result<{ size: number; spent: number; moved: number; stored: number }>;
 
   // ── Faro ──
   /** Claim this profile's copy of a reached team milestone. */
@@ -271,6 +307,32 @@ export interface GameActions {
   /** Remember that a tutorial tip was shown on this device. */
   markTipSeen(tip: string): Result;
 
+  // ── family cloud (docs/FAMILY_CLOUD.md; the network client src/app/cloud.ts calls these) ──
+  /** "Crear código de familia": `POST /families` gave `code`; every player becomes local. Also "upload the family again" after `problem: 'gone'`. */
+  cloudLink(code: string): Result<{ code: string }>;
+  /** "Unirme con un código": `snapshot` = the listing with `data` for every non-deleted player. `limit_reached` / `locked` (newer version) / `invalid` change nothing. */
+  cloudJoin(input: { code: string; snapshot: unknown }): Result<cloud.CloudJoinResult>;
+  /** "Desconectar este dispositivo": copies go, local players stay. `not_allowed` while there is parked progress, unless `discardParked`. */
+  cloudUnlink(opts?: { discardParked?: boolean }): Result;
+  /** One round's step 3 (atomic): document merge, copies, deletes, moves, commands for local players, outbox upkeep. */
+  cloudPull(snapshot: unknown): Result<cloud.CloudPullResult>;
+  /** `PUT …/p/<id>` answered `{ rev }` for the upload whose fingerprint was `sum`. */
+  cloudPushed(id: ProfileId, rev: number, sum: string): Result;
+  /** `PUT …/doc` answered `{ rev }` for `body`. */
+  cloudDocPushed(rev: number, body: string): Result;
+  /** `PUT …/doc` answered 409 `{ rev, body }`: merge it, then push `selectors.cloudDocPush` again. */
+  cloudMergeDoc(conflict: { rev: number; body: string }): Result<{ doc: cloud.DocMerge }>;
+  /** `POST …/commands` succeeded for these ids. */
+  cloudSent(ids: string[]): Result<number>;
+  /** `DELETE …/p/<id>` succeeded. */
+  cloudRemoved(id: ProfileId): Result;
+  /** 'gone' (404 on the code), 'update', or null. */
+  cloudProblem(problem: 'update' | 'gone' | null): Result;
+  /** A player the client claimed on the server (bring here / use parked) becomes local with `data` at revision `rev`. */
+  cloudAdopt(input: cloud.AdoptInput): Result;
+  /** "Descartar" a player's parked progress. */
+  cloudDropParked(id: ProfileId): Result;
+
   // ── debug ──
   /** Debug API only (`__shimu.dev.give`): grant a reward to a profile (default: the active one). */
   devGrant(reward: Reward, pid?: ProfileId): Result<Reward>;
@@ -314,7 +376,7 @@ function createBootBus(): BootBus {
 /** Events after which the save is written at once instead of debounced. */
 const IMPORTANT = new Set<GameEvent['type']>([
   'quest_done', 'quest_pending', 'day_complete', 'level_up', 'box_opened', 'island_unlocked', 'team_goal',
-  'collection_complete', 'friend_level', 'letter', 'streak',
+  'collection_complete', 'friend_level', 'letter', 'streak', 'room_expanded',
 ]);
 
 // ───────────── createGame ─────────────
@@ -393,7 +455,8 @@ export function createGame(opts: GameOptions): Game {
       return fallback;
     }
     if (next !== prev) store.replace(next);
-    for (const e of events) bus.emit(e);
+    // a copy (a player of another device) is shown here silently: its own device celebrates
+    for (const e of events) if (!cloud.aboutCopy(next, e)) bus.emit(e);
     if (important || events.some(e => IMPORTANT.has(e.type))) writeNow();
     return result;
   }
@@ -444,9 +507,11 @@ export function createGame(opts: GameOptions): Game {
     // profiles
     createProfile: input => act('createProfile', (s, ctx) => family.createProfile(s, ctx, input), true),
     selectProfile: pid => act('selectProfile', (s, ctx) => family.setActiveProfile(s, ctx, pid), true),
-    renameProfile: (pid, name) => act('renameProfile', (s, ctx) => family.renameProfile(s, ctx, pid, name), true),
-    relookProfile: (pid, avatar) => act('relookProfile', (s, ctx) => family.relookProfile(s, ctx, pid, avatar), true),
+    renameProfile: (pid, name) => act('renameProfile', (s, ctx) => cloud.routeRenameProfile(s, ctx, pid, name), true),
+    relookProfile: (pid, avatar) => act('relookProfile', (s, ctx) => cloud.routeRelookProfile(s, ctx, pid, avatar), true),
     deleteProfile: pid => act('deleteProfile', (s, ctx) => family.deleteProfile(s, ctx, pid), true),
+    setProfileStage: (pid, stage) => act('setProfileStage', (s, ctx) => cloud.routeSetProfileStage(s, ctx, pid, stage), true),
+    setReadAloud: on => mine('setReadAloud', (s, ctx, pid) => siblings.setReadAloud(s, ctx, pid, on), true),
     setBeat: beat => mine('setBeat', (s, ctx, pid) => world.setBeat(s, ctx, pid, beat)),
     setFlag: (key, value) => mine('setFlag', (s, ctx, pid) => world.setFlag(s, ctx, pid, key, value)),
 
@@ -455,6 +520,8 @@ export function createGame(opts: GameOptions): Game {
     passQuest: questId => mine('passQuest', (s, ctx, pid) => quests.passQuest(s, ctx, pid, questId), true),
     claimDayComplete: () => mine('claimDayComplete', (s, ctx, pid) => quests.claimDayComplete(s, ctx, pid)),
     claimDailyGift: () => mine('claimDailyGift', (s, ctx, pid) => quests.claimDailyGift(s, ctx, pid), true),
+    addOwnTask: input => mine('addOwnTask', (s, ctx, pid) => siblings.addOwnTask(s, ctx, pid, input), true),
+    removeOwnTask: taskId => mine('removeOwnTask', (s, ctx, pid) => siblings.removeOwnTask(s, ctx, pid, taskId), true),
 
     // island
     collectFind: spawn => mine('collectFind', (s, ctx, pid) => {
@@ -509,8 +576,24 @@ export function createGame(opts: GameOptions): Game {
         if (others.length !== 1) return fail(others.length === 0 ? 'not_found' : 'invalid');
         target = others[0];
       }
-      return mail.sendCarinito(s, ctx, pid, target, message);
+      return cloud.routeSendCarinito(s, ctx, pid, target, message);
     }, true),
+
+    // siblings
+    visitSibling: ownerId => mine('visitSibling', (s, ctx, pid) => {
+      const r = cloud.routeVisitSibling(s, ctx, pid, ownerId);
+      if (r.ok) quests.islandEvent(s, ctx, pid, { type: 'visit_home', owner: ownerId });
+      return r;
+    }),
+
+    // Mi casita
+    placeFurniture: (item, at) => mine('placeFurniture', (s, ctx, pid) => home.placeFurniture(s, ctx, pid, item, at), true),
+    moveFurniture: (uid, to) => mine('moveFurniture', (s, ctx, pid) => home.moveFurniture(s, ctx, pid, uid, to), true),
+    turnFurniture: uid => mine('turnFurniture', (s, ctx, pid) => home.turnFurniture(s, ctx, pid, uid), true),
+    storeFurniture: uid => mine('storeFurniture', (s, ctx, pid) => home.storeFurniture(s, ctx, pid, uid), true),
+    storeAllFurniture: () => mine('storeAllFurniture', (s, ctx, pid) => home.storeAllFurniture(s, ctx, pid), true),
+    setRoomStyle: patch => mine('setRoomStyle', (s, ctx, pid) => home.setRoomStyle(s, ctx, pid, patch), true),
+    expandRoom: () => mine('expandRoom', (s, ctx, pid) => home.expandRoom(s, ctx, pid), true),
 
     // lighthouse
     claimTeamMilestone: id => mine('claimTeamMilestone', (s, ctx, pid) => team.claimTeamMilestone(s, ctx, pid, id)),
@@ -534,21 +617,22 @@ export function createGame(opts: GameOptions): Game {
     deleteTask: id => act('deleteTask', (s, ctx) => family.deleteTask(s, ctx, id), true),
     addRoutine: (routineId, assignees = 'all') => act('addRoutine', (s, ctx) => family.addRoutine(s, ctx, routineId, assignees), true),
     addSuggestion: (tpl, assignees = 'all') => act('addSuggestion', (s, ctx) => family.addSuggestion(s, ctx, tpl, assignees), true),
-    approveQuest: (pid, questId, approve) => act('approveQuest', (s, ctx) => quests.approveQuest(s, ctx, pid, questId, approve), true),
-    approveAll: () => act('approveAll', (s, ctx) => ok(family.approveAll(s, ctx)), true),
+    approveQuest: (pid, questId, approve) => act('approveQuest', (s, ctx) => cloud.routeApproveQuest(s, ctx, pid, questId, approve), true),
+    approveAll: () => act('approveAll', (s, ctx) => ok(cloud.routeApproveAll(s, ctx)), true),
     setOptions: patch => act('setOptions', (s, ctx) => family.setOptions(s, ctx, patch), true),
     addCoupon: input => act('addCoupon', (s, ctx) => family.addCoupon(s, ctx, input), true),
     updateCoupon: (id, patch) => act('updateCoupon', (s, ctx) => family.updateCoupon(s, ctx, id, patch), true),
     deleteCoupon: id => act('deleteCoupon', (s, ctx) => family.deleteCoupon(s, ctx, id), true),
-    deliverCoupon: (pid, instanceId) => act('deliverCoupon', (s, ctx) => shop.deliverCoupon(s, ctx, pid, instanceId), true),
-    sendLetter: (to, input) => act('sendLetter', (s, ctx) => family.sendParentLetter(s, ctx, to, input), true),
-    grantBonusStars: (pid, stars, note) => act('grantBonusStars', (s, ctx) => family.grantBonusStars(s, ctx, pid, stars, note), true),
+    deliverCoupon: (pid, instanceId) => act('deliverCoupon', (s, ctx) => cloud.routeDeliverCoupon(s, ctx, pid, instanceId), true),
+    sendLetter: (to, input) => act('sendLetter', (s, ctx) => cloud.routeSendLetter(s, ctx, to, input), true),
+    grantBonusStars: (pid, stars, note) => act('grantBonusStars', (s, ctx) => cloud.routeGrantBonusStars(s, ctx, pid, stars, note), true),
     applyRemoteFeed: feed => act('applyRemoteFeed', (s, ctx) => family.applyRemoteFeed(s, ctx, feed), true),
     exportCode: () => encodeSave(store.get()),
     importCode: code => {
       const r = decodeSave(code, clock.now());
       if (!r.ok) return fail(r.error);
       bus.endBoot();
+      // a backup never brings a family-cloud link (persist.importCode leaves it out)
       store.replace(r.value);
       dirty = true;
       replaceStored = true;
@@ -573,6 +657,20 @@ export function createGame(opts: GameOptions): Game {
       family.markTipSeen(s, tip);
       return okVoid();
     }),
+
+    // family cloud: every answer is written at once (a confirmation may follow right after)
+    cloudLink: code => act('cloudLink', (s, ctx) => cloud.cloudLink(s, ctx, code), true),
+    cloudJoin: input => act('cloudJoin', (s, ctx) => cloud.cloudJoin(s, ctx, input?.code, input?.snapshot), true),
+    cloudUnlink: opts => act('cloudUnlink', (s, ctx) => cloud.cloudUnlink(s, ctx, opts), true),
+    cloudPull: snapshot => act('cloudPull', (s, ctx) => cloud.cloudPull(s, ctx, snapshot), true),
+    cloudPushed: (id, rev, sum) => act('cloudPushed', (s, ctx) => cloud.cloudPushed(s, ctx, id, rev, sum), true),
+    cloudDocPushed: (rev, body) => act('cloudDocPushed', (s, ctx) => cloud.cloudDocPushed(s, ctx, rev, body), true),
+    cloudMergeDoc: conflict => act('cloudMergeDoc', (s, ctx) => cloud.cloudMergeDoc(s, ctx, conflict), true),
+    cloudSent: ids => act('cloudSent', (s, ctx) => cloud.cloudSent(s, ctx, ids), true),
+    cloudRemoved: id => act('cloudRemoved', (s, ctx) => cloud.cloudRemoved(s, ctx, id), true),
+    cloudProblem: problem => act('cloudProblem', (s, ctx) => cloud.cloudProblem(s, ctx, problem), true),
+    cloudAdopt: input => act('cloudAdopt', (s, ctx) => cloud.cloudAdopt(s, ctx, input), true),
+    cloudDropParked: id => act('cloudDropParked', (s, ctx) => cloud.cloudDropParked(s, ctx, id), true),
 
     // debug
     devGrant: (reward, pid) => act('devGrant', (s, ctx) => {

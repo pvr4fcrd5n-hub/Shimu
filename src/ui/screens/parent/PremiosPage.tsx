@@ -8,8 +8,8 @@ import { CONFIG } from '../../../core/config';
 import { premiosToDeliver } from '../../../core/selectors';
 import type { CouponDef } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
-import { Button, ConfirmDialog, EmptyState, Icon, Sheet, Stepper, TextField, Toggle, confetti, cx, formatNumber, toast, uiSound, type IconName } from '../../kit';
-import { COUPON_ICONS, ChildAvatar, Choices, Section, icon } from './common';
+import { Button, ConfirmDialog, EmptyState, Icon, Sheet, Stepper, TextField, Toggle, confetti, cx, formatNumber, uiSound, type IconName } from '../../kit';
+import { COUPON_ICONS, ChildAvatar, Choices, Section, icon, notify } from './common';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const when = (ms: number): string => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
@@ -27,11 +27,11 @@ export function PremiosPage() {
   const deliver = (pid: string, id: string, name: string, title: string): void => {
     if (app.ok(app.actions.deliverCoupon(pid, id)) === null) return;
     confetti({ count: 40 });
-    toast({ text: `¡Entregado! «${title}» para ${name}`, icon: 'gift', tone: 'leaf' });
+    notify({ text: `¡Entregado! «${title}» para ${name}`, icon: 'gift', tone: 'leaf' });
   };
   const setActive = (c: CouponDef, v: boolean): void => {
     if (app.ok(app.actions.updateCoupon(c.id, { active: v })) === null) return;
-    toast(v ? { text: `Ya lo ven en la isla: «${c.title}»`, icon: 'eye', tone: 'leaf' } : { text: `Escondido: «${c.title}»`, icon: 'pause', tone: 'sky' });
+    notify(v ? { text: `Ya lo ven en la isla: «${c.title}»`, icon: 'eye', tone: 'leaf' } : { text: `Escondido: «${c.title}»`, icon: 'pause', tone: 'sky' });
   };
 
   return (
@@ -126,13 +126,13 @@ function CouponEditor({ open, c, onClose }: { open: boolean; c: CouponDef | null
     const r = c ? app.ok(app.actions.updateCoupon(c.id, input)) : app.ok(app.actions.addCoupon(input));
     if (!r) return;
     uiSound('success');
-    toast({ text: c ? 'Premio guardado' : `¡Nuevo premio! «${r.title}»`, icon: 'coupon', tone: 'leaf' });
+    notify({ text: c ? 'Premio guardado' : `¡Nuevo premio! «${r.title}»`, icon: 'coupon', tone: 'leaf' });
     onClose();
   };
   const remove = (): void => {
     setAsking(false);
     if (!c || app.ok(app.actions.deleteCoupon(c.id)) === null) return;
-    toast({ text: 'Premio borrado', icon: 'trash', tone: 'coral' });
+    notify({ text: 'Premio borrado', icon: 'trash', tone: 'coral' });
     onClose();
   };
 

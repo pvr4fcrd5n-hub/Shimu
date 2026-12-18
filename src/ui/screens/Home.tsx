@@ -72,7 +72,7 @@ function HomeScreen({ close }: ScreenComponentProps<'home'>) {
       <section class="s-home__looks" aria-label="Mis looks">
         <h3 class="s-home__h"><Icon name="heart" size={26} />Mis looks</h3>
         {looks.length ? (
-          <div class="s-home__look-row u-no-scrollbar">
+          <div class="s-home__look-row">
             {looks.map((l, i) => <LookButton key={i} look={l} index={i} on={sameOutfit(l.outfit, profile.outfit)} onWear={() => wear(i)} />)}
           </div>
         ) : (

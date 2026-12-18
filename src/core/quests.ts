@@ -12,6 +12,8 @@ import type { IslandQuestTemplate } from '../data/schema';
 import { bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, summaryFor, syncDaySummary, wornKey } from './common';
 import { grantReward } from './economy';
 import { emptyDay } from './save/defaults';
+import { ensureStarterRoom } from './home';
+import { ctxFor } from './cloud/state';
 import { scheduledTasks, settleMissedDays, touchStreak } from './streak';
 import { createRng, seedFrom } from './util/rng';
 import { addDays, dayKey, diffDays, inSeason, isDayKey } from './util/time';
@@ -47,6 +49,7 @@ export function lifeQuestFromTask(t: TaskDef, day: DayKey, order: number): LifeQ
     category: t.category,
     effort: t.effort,
     needsApproval: t.needsApproval,
+    ...(t.source === 'self' ? { self: true as const } : {}),
   };
 }
 
@@ -59,6 +62,14 @@ export function islandQuestReward(npc?: NpcId): Reward {
   const c = CONFIG.islandQuest;
   return { pearls: c.pearls, xp: c.xp, ...(npc ? { friendship: { npc, points: c.friendship } } : {}) };
 }
+
+/**
+ * Aventuras about Mi casita (docs/GAME_DESIGN.md §8b): the goals `decorate` (put any piece of
+ * furniture in your room, placeFurniture) and `visit_home` (visit a sibling's casita, visitSibling;
+ * only offered when there is a sibling) are part of `IslandGoal`. The aliases stay for old imports.
+ */
+export type RoomGoal = Extract<IslandGoal, { type: 'decorate' | 'visit_home' }>;
+export type AnyIslandGoal = IslandGoal;
 
 function goalTarget(t: IslandQuestTemplate): number {
   const g = t.goal;
@@ -101,6 +112,14 @@ export function hasUnwornPiece(ctx: Ctx, p: Profile, slot?: OutfitSlot): boolean
   return false;
 }
 
+/** The player owns at least one furniture piece (a "decorate" Aventura makes sense). */
+function hasFurniture(ctx: Ctx, p: Profile): boolean {
+  for (const [id, qty] of Object.entries(p.inventory)) {
+    if (qty > 0 && Object.prototype.hasOwnProperty.call(ctx.data.items, id) && ctx.data.items[id].kind === 'furniture') return true;
+  }
+  return false;
+}
+
 /**
  * Two goals that one action could advance together ("visit the fountain" twice, a talk round that
  * includes the same friend, two wear goals…): the day's Aventuras should not repeat themselves.
@@ -124,9 +143,16 @@ export function goalsOverlap(a: IslandGoal, b: IslandGoal): boolean {
  * finish together (unless there are not enough others). "Wear" ones only when the profile owns a
  * piece it has not worn yet.
  */
-export function pickIslandQuests(ctx: Ctx, p: Profile, day: DayKey, avoid: readonly string[], startOrder = 0): IslandQuest[] {
+export function pickIslandQuests(
+  ctx: Ctx, p: Profile, day: DayKey, avoid: readonly string[], startOrder = 0, opts: { siblings?: boolean } = {},
+): IslandQuest[] {
+  const roomOk = (g: AnyIslandGoal): boolean =>
+    g.type === 'visit_home' ? !!opts.siblings
+    : g.type === 'decorate' ? hasFurniture(ctx, p)
+    : true;
   const eligible = ctx.data.questTemplates.filter(t =>
     islandOpenFor(ctx, p, t.island, day) &&
+    roomOk(t.goal) &&
     (t.minLevel ?? 1) <= p.level &&
     (!t.season || inSeason(day, t.season)) &&
     (t.goal.type !== 'talk' || t.goal.npcs.length > 0) &&
@@ -260,10 +286,14 @@ function undoFutureDay(p: Profile, today: DayKey): void {
  * streak (Comodín), carry pending approvals over (auto-approving old ones), build today's life,
  * study and island quests. Idempotent. If the clock went backwards the existing day is kept.
  */
-export function ensureDay(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result<{ rolled: boolean }> {
+export function ensureDay(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Result<{ rolled: boolean }> {
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
+  // a copy (a player of another device) is rolled silently: its own device celebrates for real
+  const ctx = ctxFor(save, ctxIn, profileId);
   const today = ctx.day;
+  // a player from an older save gets the starter furniture once (cheap no-op after that)
+  ensureStarterRoom(save, ctx, profileId);
   trackClockBehind(save, p, ctx.now);
   if (p.day.day === today) return ok({ rolled: false });
   let clockError = false;
@@ -289,14 +319,16 @@ export function ensureDay(save: SaveFile, ctx: Ctx, profileId: ProfileId): Resul
   p.day = emptyDay(today);
   p.day.quests = carried;
   for (const q of carried) {
-    if (diffDays(q.day, today) >= CONFIG.approvalAutoDays) settleApproval(save, ctx, p, q.id, true);
+    // a player's own goal (Mis metas) keeps waiting until a parent answers
+    if (!(q.kind === 'life' && q.self) && diffDays(q.day, today) >= CONFIG.approvalAutoDays) settleApproval(save, ctx, p, q.id, true);
   }
   // auto-approved quests belong to old days: they leave today's list
   p.day.quests = p.day.quests.filter(q => q.status === 'pending');
 
   const life = sortTasks(scheduledTasks(save, p.id, today)).map((t, i) => lifeQuestFromTask(t, today, i));
   const study = studyQuests(ctx, save, p, today, life.length);
-  const island = pickIslandQuests(ctx, p, today, yesterdayTemplates, life.length + study.length);
+  const siblings = save.order.some(id => id !== p.id && !!getProfile(save, id));
+  const island = pickIslandQuests(ctx, p, today, yesterdayTemplates, life.length + study.length, { siblings });
   p.day.quests.push(...life, ...study, ...island);
   syncDaySummary(p);
   ctx.emit({ type: 'new_day', profile: p.id, day: today });
@@ -453,7 +485,11 @@ export type IslandWorldEvent =
   | { type: 'shake' }
   | { type: 'visit'; spot: string }
   | { type: 'emote'; npc: NpcId }
-  | { type: 'wear'; slot: OutfitSlot; item: ItemId };
+  | { type: 'wear'; slot: OutfitSlot; item: ItemId }
+  /** A piece of furniture was put in the room. */
+  | { type: 'decorate'; item: ItemId }
+  /** The player walked into a sibling's casita. */
+  | { type: 'visit_home'; owner: ProfileId };
 
 /**
  * Feed a world event to today's open Aventuras. Quests that reach their target complete and pay.
@@ -484,6 +520,8 @@ export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: 
       case 'visit': if (ev.type === 'visit' && ev.spot === g.spot) progress = q.target; break;
       case 'emote': if (ev.type === 'emote' && ev.npc === g.npc) progress = q.target; break;
       case 'wear': if (ev.type === 'wear' && (!g.slot || g.slot === ev.slot)) progress = q.target; break;
+      case 'decorate': if (ev.type === 'decorate') progress = q.target; break;
+      case 'visit_home': if (ev.type === 'visit_home') progress = q.target; break;
     }
     if (progress === q.progress) continue;
     q.progress = Math.min(progress, q.target);

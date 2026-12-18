@@ -22,6 +22,7 @@
 }
 .s-ppl__pic.tone-paper { --tone-soft: var(--c-sand); --tone-lip: var(--c-paper-lip); }
 .s-ppl__pic img { width: 86%; height: 86%; object-fit: contain; -webkit-user-drag: none; }
+.s-ppl__pic.is-worn img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .s-ppl__pic .s-ppl__wait { width: 60%; }
 
 /* the friend who hosts a screen */

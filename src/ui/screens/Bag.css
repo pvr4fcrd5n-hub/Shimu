@@ -28,6 +28,10 @@
 }
 .s-bag__cell { animation: k-pop-in var(--dur-3) var(--ease-spring) both; }
 .s-bag__grid .k-item { --d: 96px; }
+@media (min-width: 700px) {
+  .s-bag__grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 22px 10px; }
+  .s-bag__grid .k-item { --d: 120px; }
+}
 .s-bag__grid .k-item__label {
   font-size: var(--fs-sm);
   line-height: 1.15;

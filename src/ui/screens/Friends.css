@@ -25,6 +25,17 @@
 }
 .s-friends__intro .k-icon { flex: none; }
 
+.s-friends .k-panel__body { gap: var(--sp-5); }
+.s-friends__section { display: flex; flex-direction: column; gap: var(--sp-3); }
+.s-friends__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  color: var(--magic-ink);
+}
 .s-friends__grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -33,13 +44,15 @@
 }
 @media (min-width: 720px) { .s-friends__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* a friend: picture + name/hearts on top, today's news and what they love below (about 200 px on a phone) */
 .s-friends__card {
   display: grid;
   grid-template-columns: auto 1fr;
-  grid-template-areas: 'pic info' 'loves loves';
+  grid-template-areas: 'pic info' 'foot foot';
   align-content: start;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
   border-radius: var(--r-xl);
   background: linear-gradient(160deg, var(--c-paper-hi), var(--tone-soft) 90%);
   box-shadow: inset 0 0 0 2px var(--c-paper-line), 0 var(--lip) 0 var(--surface-lip), 0 10px 22px rgb(var(--shadow-rgb) / 0.16);
@@ -47,7 +60,6 @@
 }
 .s-friends__pic {
   grid-area: pic;
-  align-self: start;
   padding: 0;
   border: 0;
   background: none;
@@ -57,37 +69,35 @@
 }
 .s-friends__pic:active { transform: scale(0.94) rotate(-3deg); }
 .s-friends__pic:focus-visible { outline: none; box-shadow: var(--ring-focus); }
-.s-friends__info { grid-area: info; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.s-friends__info { grid-area: info; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .s-friends__name { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-xl); line-height: var(--lh-tight); }
 .s-friends__role { font-size: var(--fs-md); color: var(--ink-soft); line-height: var(--lh-snug); }
 .s-friends__hearts { margin-top: 2px; }
-.s-friends__today { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.s-friends__today li {
+.s-friends__info .s-friends__today { align-self: flex-start; margin-top: var(--sp-1); }
+.s-friends__foot { grid-area: foot; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.s-friends__today {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 10px 3px 6px;
+  padding: 3px 12px 3px 8px;
   border-radius: var(--r-pill);
   font-family: var(--font-display);
   font-weight: var(--fw-medium);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   background: var(--surface-raised);
   box-shadow: inset 0 0 0 2px var(--c-paper-line);
 }
-.s-friends__today .is-done { color: var(--good-ink); }
-.s-friends__today .is-done .k-icon { color: var(--good-ink); }
-.s-friends__today .is-gift { color: var(--primary-ink); background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--c-rose); }
+.s-friends__today.is-done { color: var(--good-ink); }
+.s-friends__today.is-done .k-icon { color: var(--good-ink); }
+.s-friends__today.is-gift { color: var(--primary-ink); background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--c-rose); }
 
+/* what they love: heart label, the pictures found so far, and "?" for the rest */
 .s-friends__loves {
-  grid-area: loves;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2) var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-lg);
-  background: var(--surface-raised);
-  border: var(--seam);
+  gap: var(--sp-2);
+  width: 100%;
 }
 .s-friends__loves-title {
   display: inline-flex;
@@ -95,18 +105,49 @@
   gap: 4px;
   font-family: var(--font-display);
   font-weight: var(--fw-semi);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   color: var(--primary-ink);
 }
-.s-friends__loves-none { font-size: var(--fs-md); color: var(--ink-soft); }
-.s-friends__loves-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.s-friends__love { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
-.s-friends__love > span { font-family: var(--font-display); font-size: var(--fs-xs); color: var(--ink-soft); text-align: center; line-height: 1.1; }
-.s-friends__love-tile.k-item--sm { --d: 56px; }
+.s-friends__love {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 3px;
+  border-radius: var(--r-pill);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+  font-size: var(--fs-sm);
+  line-height: 1.15;
+}
+.s-friends__love-tile.k-item--sm { --d: 40px; }
+/* phones: the heart alone says "le encanta", so the pictures get the room */
+@media (max-width: 719.98px) {
+  .s-friends__loves-title span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.s-friends__guess {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-lg);
+  color: var(--magic);
+  background: var(--magic-soft);
+  border: 2px dashed var(--c-lilac);
+}
 
-/* not met yet */
+/* not met yet: small mystery cards, two per row on a phone */
+.s-friends__grid.is-unknown { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+@media (min-width: 720px) { .s-friends__grid.is-unknown { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .s-friends__card.is-unknown {
-  grid-template-areas: 'pic info';
+  grid-template-columns: 1fr;
+  grid-template-areas: 'pic' 'info';
+  justify-items: center;
+  text-align: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
   background: var(--c-paper-lo);
   box-shadow: inset 0 0 0 2px var(--c-paper-lip);
   border: 2px dashed var(--c-lilac);
@@ -115,32 +156,32 @@
   grid-area: pic;
   display: grid;
   place-items: center;
-  width: 92px;
-  height: 92px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   font-family: var(--font-display);
   font-weight: var(--fw-bold);
-  font-size: 52px;
+  font-size: 42px;
   color: var(--magic);
   background: var(--magic-soft);
   box-shadow: inset 0 0 0 3px var(--c-lilac);
   animation: k-bob 2.6s var(--ease-in-out) infinite;
 }
-.s-friends__card.is-unknown .s-friends__name { color: var(--magic-ink); }
+.s-friends__card.is-unknown .s-friends__info { align-items: center; }
+.s-friends__card.is-unknown .s-friends__name { color: var(--magic-ink); font-size: var(--fs-lg); }
 .s-friends__where {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  margin-top: 4px;
-  font-size: var(--fs-md);
+  justify-content: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
   line-height: var(--lh-snug);
+  text-align: left;
 }
 .s-friends__where .k-icon { flex: none; margin-top: 1px; }
 .s-friends__where.is-far { color: var(--ink-soft); }
 
-@media (max-width: 420px) {
-  .s-friends__card { padding: var(--sp-3); }
-}
 @media (prefers-reduced-motion: reduce) {
   .s-friends__card, .s-friends__mystery { animation: none !important; }
 }

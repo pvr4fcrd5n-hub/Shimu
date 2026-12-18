@@ -20,6 +20,10 @@ export interface PropInst {
   /** Own object for props that have an id (they can wobble / be highlighted); null when merged. */
   obj: THREE.Object3D | null;
   wobble: number;
+  /** Hidden through setWorldState (`hidden: true`): not drawn, no collider, no view blocker, no label. */
+  hidden: boolean;
+  /** What this prop added to the colliders, view blockers and tap labels (taken out while hidden). */
+  own: { colliders: Collider[]; blockers: { x: number; z: number; r: number; top: number }[]; labels: LabelBox[] };
 }
 
 export interface SpotInst { def: SpotDef; x: number; y: number; z: number; r: number; prop: PropInst | null; /** False for seasonal spots out of season. */ active: boolean }
@@ -79,6 +83,7 @@ export class Island {
   private beam: { cone: THREE.Mesh; halo: THREE.Mesh; level: number } | null = null;
   private owned: THREE.BufferGeometry[] = [];
   private day = '';
+  private hiddenColliders = new Set<Collider>();
 
   constructor(readonly def: IslandDef, opts: { texSize?: number } = {}) {
     const terrain = (this.terrain = buildTerrain(def, opts.texSize ?? 2048));
@@ -102,7 +107,7 @@ export class Island {
       const rot = p.rot ?? 0, cos = Math.cos(rot), sin = Math.sin(rot);
       const xf = { at: [p.x, y, p.z] as [number, number, number], rot: [0, rot, 0] as [number, number, number], s };
       const bounds = modelBounds(m);
-      const inst: PropInst = { def: p, x: p.x, y, z: p.z, radius: (m.radius ?? 0) * s, height: bounds.max.y * s, obj: null, wobble: 0 };
+      const inst: PropInst = { def: p, x: p.x, y, z: p.z, radius: (m.radius ?? 0) * s, height: bounds.max.y * s, obj: null, wobble: 0, hidden: false, own: { colliders: [], blockers: [], labels: [] } };
       if (p.id) {
         const obj = modelObject(m);
         obj.position.set(p.x, y, p.z); obj.rotation.y = p.rot ?? 0; obj.scale.setScalar(s);
@@ -121,15 +126,18 @@ export class Island {
         }
       }
       const wide = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z) * s;
-      if (inst.height > 0.45) (festive ? this.festBlockers : this.blockers).push({ x: p.x, z: p.z, r: Math.max(0.2, wide), top: y + inst.height });
+      const own = inst.own;
+      if (inst.height > 0.45) { const b = { x: p.x, z: p.z, r: Math.max(0.2, wide), top: y + inst.height }; (festive ? this.festBlockers : this.blockers).push(b); own.blockers.push(b); }
       const solid = p.solid ?? inst.radius;
-      if (solid > 0) list.push({ x: p.x, z: p.z, r: solid });
+      if (solid > 0) { const c = { x: p.x, z: p.z, r: solid }; list.push(c); own.colliders.push(c); }
       if (p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) {
-        list.push({ x: p.x + (cx * cos + cz * sin) * s, z: p.z + (-cx * sin + cz * cos) * s, r: cr * s });
+        const c = { x: p.x + (cx * cos + cz * sin) * s, z: p.z + (-cx * sin + cz * cos) * s, r: cr * s };
+        list.push(c); own.colliders.push(c);
       }
       if (p.label) {
         const r = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z, 0.35) * s;
-        this.labels.push({ box: new THREE.Box3(new THREE.Vector3(p.x - r, y, p.z - r), new THREE.Vector3(p.x + r, y + Math.max(0.5, inst.height), p.z + r)), label: p.label });
+        const l = { box: new THREE.Box3(new THREE.Vector3(p.x - r, y, p.z - r), new THREE.Vector3(p.x + r, y + Math.max(0.5, inst.height), p.z + r)), label: p.label };
+        this.labels.push(l); own.labels.push(l);
       }
       if (/flower|tulip|meadow/.test(p.model)) this.meadows.push({ x: p.x, y, z: p.z });
     };
@@ -181,7 +189,8 @@ export class Island {
   private buildNav(): void {
     const { def, terrain } = this;
     const ponds = def.ponds ?? [];
-    const all = this.season === 'fiesta' ? [...this.colliders, ...this.festColliders] : this.colliders;
+    const both = this.season === 'fiesta' ? [...this.colliders, ...this.festColliders] : this.colliders;
+    const all = this.hiddenColliders.size ? both.filter(c => !this.hiddenColliders.has(c)) : both;
     this.nav = new Nav({
       half: def.half,
       ground: (x, z) => {
@@ -233,10 +242,15 @@ export class Island {
     return d && d.y > y ? d.y : y;
   }
 
-  /** Rebuild a prop that has an id with new model parameters (garden plots grow, signs change). */
-  setPropParams(id: string, params: Record<string, string | number | boolean>): void {
+  /**
+   * Rebuild a prop that has an id with new model parameters (garden plots grow, signs change).
+   * `hidden: true` takes the prop away (drawn, collider, view blocker, tap label); `hidden: false` brings it back.
+   */
+  setPropParams(id: string, all: Record<string, string | number | boolean>): void {
     const inst = this.props.find(p => p.def.id === id);
     if (!inst || !inst.obj) return;
+    const { hidden, ...params } = all;
+    this.setHidden(inst, hidden === true);
     const key = JSON.stringify(params);
     if (inst.obj.userData.paramsKey === key) return;
     const m = buildModel(inst.def.model, { ...(inst.def.params ?? {}), ...params }, this.rnd);
@@ -252,8 +266,32 @@ export class Island {
     parent.add(next);
     if (next.userData.update) this.dyn.push(next.userData.update as (dt: number, t: number) => void);
     inst.obj = next;
+    next.visible = !inst.hidden;
     inst.height = modelBounds(m).max.y * (inst.def.s ?? 1);
   }
+
+  private setHidden(inst: PropInst, hidden: boolean): void {
+    if (inst.hidden === hidden) return;
+    inst.hidden = hidden;
+    if (inst.obj) inst.obj.visible = !hidden;
+    const own = inst.own;
+    const blockers = this.festBlockers.includes(own.blockers[0]) ? this.festBlockers : this.blockers;
+    for (const b of own.blockers) {
+      const i = blockers.indexOf(b);
+      if (hidden && i >= 0) blockers.splice(i, 1);
+      else if (!hidden && i < 0) blockers.push(b);
+    }
+    for (const l of own.labels) {
+      const i = this.labels.indexOf(l);
+      if (hidden && i >= 0) this.labels.splice(i, 1);
+      else if (!hidden && i < 0) this.labels.push(l);
+    }
+    for (const c of own.colliders) { if (hidden) this.hiddenColliders.add(c); else this.hiddenColliders.delete(c); }
+    if (own.colliders.length) this.buildNav();
+  }
+
+  /** Is the prop with this id hidden? */
+  isHidden(id: string): boolean { return !!this.props.find(p => p.def.id === id)?.hidden; }
 
   private scatter(sd: ScatterDef, reserved: Collider[], place: (p: PropPlacement) => void): void {
     const { terrain, def } = this;

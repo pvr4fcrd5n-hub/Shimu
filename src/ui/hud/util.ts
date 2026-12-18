@@ -39,3 +39,25 @@ export function recentTap(ms = 1500): FxPoint | null {
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+// ── Lumi's first welcome on the island: other shell layers (moments, the daily gift) wait for it ──
+let welcomeOpen = false;
+const welcomeSubs = new Set<(v: boolean) => void>();
+
+/** Set by the welcome itself while its bubbles are on screen. */
+export function setWelcomeOpen(v: boolean): void {
+  if (welcomeOpen === v) return;
+  welcomeOpen = v;
+  for (const fn of [...welcomeSubs]) fn(v);
+}
+
+/** True while Lumi's welcome is on screen (re-renders on change). */
+export function useWelcomeOpen(): boolean {
+  const [v, setV] = useState(welcomeOpen);
+  useEffect(() => {
+    setV(welcomeOpen);
+    welcomeSubs.add(setV);
+    return () => { welcomeSubs.delete(setV); };
+  }, []);
+  return v;
+}

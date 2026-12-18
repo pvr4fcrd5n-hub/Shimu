@@ -7,7 +7,8 @@
  *   E   the Nest (Miss Robin's school)
  *   SE  Boutique, Tiendita, and the balloon deck at the far east
  *   S   the big beach, a boardwalk and the pier
- *   SW  the two casitas, the mailbox and the garden
+ *   SW  the casita neighbourhood: casas 1 and 2 by the garden and the mailbox, casas 3 and 4 in the
+ *       meadow south of them, fronts to the beach (see LOTS)
  *   W   Nana Coco's teapot café with its terrace
  *   NW  Tula's library and the orchard hill
  * Buildings stand north of their path so their doors face the camera; nothing tall stands just
@@ -52,6 +53,23 @@ const PLOTS: { id: string; x: number; z: number }[] = [
   { id: 'plot_1', x: -12.6, z: -0.2 }, { id: 'plot_2', x: -10.8, z: -0.2 }, { id: 'plot_3', x: -9.0, z: -0.2 },
   { id: 'plot_4', x: -12.6, z: 1.5 }, { id: 'plot_5', x: -10.8, z: 1.5 }, { id: 'plot_6', x: -9.0, z: 1.5 },
 ];
+
+/**
+ * The four casita lots (one per sibling, docs/GAME_DESIGN.md §8). Lot 0 is "Mi casita" for whoever
+ * owns it; the app relabels the spots, hides the prop of an empty lot and everything whose id
+ * starts with `<lot id>_` (the little garden of that lot). Fronts face south; the spot stands in
+ * front of the door. Variant 1 mirrors the house (door on the right), so the two lots of the
+ * southern row face their doors toward the lane between them.
+ */
+const LOTS: { id: string; x: number; z: number; params?: PropPlacement['params'] }[] = [
+  { id: 'home', x: -11.6, z: 5.4 },
+  { id: 'home_twin', x: -6.6, z: 5.1, params: { variant: 1, roof: '#8FD6DA', door: '#FF9CC0' } },
+  { id: 'home_3', x: -15.2, z: 12.2, params: { variant: 1, roof: '#FFD76A', door: '#B7A5F2' } },
+  { id: 'home_4', x: -5.4, z: 12.5, params: { variant: 0, roof: '#C9B4F4', door: '#FFB27A' } },
+];
+/** Where the front door is: the spot stands 2.2 south of the house, on the door's side (variant 1 mirrors). */
+const doorSpot = (l: (typeof LOTS)[number]): { x: number; z: number } =>
+  ({ x: Math.round((l.x + (l.params?.variant ? 0.62 : -0.62)) * 10) / 10, z: Math.round((l.z + 2.2) * 10) / 10 });
 
 export const SHIMU: IslandDef = {
   id: 'shimu',
@@ -102,6 +120,9 @@ export const SHIMU: IslandDef = {
     { kind: 'sand', w: 2.5, pts: [[0, 3], [0.3, 6.5], [0, 10], [0, 13.5]] },                       // south → beach
     { kind: 'sand', w: 2.1, pts: [[0, 8], [-4, 8.6], [-8, 8], [-12, 8.8]] },                       // → casitas
     { kind: 'sand', w: 2.1, pts: [[0, 8], [4, 8.6], [8, 8], [12, 8.6], [16, 7.5], [20, 6]] },       // → shops, balloon
+    // the southern casita lots: a stepping-stone lane between them and a walk along their doors
+    { kind: 'stone', w: 1.4, pts: [[-10.6, 9.2], [-10.4, 12.0], [-10.5, 15.0]] },
+    { kind: 'stone', w: 1.3, pts: [[-14.6, 15.4], [-10.5, 15.2], [-6.0, 15.7]] },
     { kind: 'plank', w: 1.7, pts: [[0, 13.5], [0.2, 17], [0, 20], [0, 22.6]] },                    // boardwalk → pier
     // outer loop
     { kind: 'stone', w: 1.5, pts: [[-17.6, -2.4], [-17.6, 2], [-15, 6], [-12, 8.8]] },
@@ -127,8 +148,7 @@ export const SHIMU: IslandDef = {
     { model: 'observatory', x: 14.4, z: -16.4, rot: -0.3, label: L('observatorio', 'observatory') },
     { model: 'nest_school', x: 19.0, z: -5.0, label: L('escuela', 'school') },
     { model: 'cafe_teapot', x: -19.4, z: -5.4, label: L('café', 'café') },
-    { id: 'home', model: 'casita', x: -11.6, z: 5.4, label: L('casa', 'house') },
-    { id: 'home_twin', model: 'casita', x: -6.6, z: 5.1, params: { variant: 1, roof: '#8FD6DA', door: '#FF9CC0' }, label: L('casa', 'house') },
+    ...LOTS.map((l): PropPlacement => ({ id: l.id, model: 'casita', x: l.x, z: l.z, ...(l.params ? { params: l.params } : {}), label: L('casa', 'house') })),
     { model: 'boutique', x: 8.4, z: 5.0, label: L('tienda de ropa', 'clothes shop') },
     { model: 'market_stall', x: 13.4, z: 5.3, label: L('tienda', 'shop') },
     { model: 'balloon', x: 22.5, z: 4.3, label: L('globo', 'balloon') },
@@ -148,6 +168,12 @@ export const SHIMU: IslandDef = {
     { model: 'scarecrow_friend', x: -14.2, z: 0.7, rot: 0.5, label: L('espantapájaros', 'scarecrow') },
     { model: 'watering_can', x: -7.8, z: 1.4, rot: -0.7, label: L('regadera', 'watering can') },
     { model: 'bush', x: -9.1, z: 4.4 },
+
+    // ── the little gardens of the southern lots (the app hides `<lot id>_*` with an empty lot) ──
+    { id: 'home_3_planter', model: 'planter', x: -18.0, z: 14.2, params: { c0: '#FFE27A' } },
+    { id: 'home_3_flowers', model: 'flower_patch', x: -12.2, z: 14.0, rot: 1.3, solid: 0 },
+    { id: 'home_4_planter', model: 'planter', x: -9.0, z: 14.6, params: { c0: '#FF9CC0' } },
+    { id: 'home_4_flowers', model: 'flower_patch', x: -3.2, z: 14.4, rot: 0.4, solid: 0 },
 
     // ── café terrace ──
     { model: 'cafe_table', x: -22.0, z: 0.4, label: L('mesa', 'table') },
@@ -180,16 +206,16 @@ export const SHIMU: IslandDef = {
     tree('tree_pine', 3.4, -16.0), tree('tree_round', 11.4, -18.0), tree('tree_pine', 17.5, -17.1, 0.95), tree('tree_round', 3.9, -12.2),
     tree('tree_puff', -7.6, -5.3), tree('tree_round', 7.6, -5.3, 0.95), tree('tree_round', -11.6, -6.2),
     tree('tree_puff', 20.9, -10.7), tree('tree_round', 22.3, -6.6, 0.9),
-    tree('tree_round', -16.0, 10.4), tree('tree_puff', -19.4, 8.6, 0.95), tree('tree_puff', 10.9, 3.1), tree('tree_round', 18.6, 10.9, 0.95),
-    tree('tree_round', 3.5, 12.0, 0.9), tree('tree_round', -3.6, 12.2, 0.9),
+    tree('tree_round', -19.4, 11.2, 0.95), tree('tree_puff', -19.4, 8.6, 0.95), tree('tree_puff', 10.9, 3.1), tree('tree_round', 18.6, 10.9, 0.95),
+    tree('tree_round', 3.5, 12.0, 0.9), tree('tree_round', -2.7, 10.6, 0.85),
     { model: 'log', x: 5.2, z: -14.4, rot: 0.6, label: L('tronco', 'log') },
     { model: 'stump', x: 7.4, z: -17.9 },
     { model: 'mushrooms', x: 6.4, z: -16.6, label: L('hongos', 'mushrooms') },
 
     // ── beach ──
-    { model: 'palm', x: -9.4, z: 15.4, label: L('palmera', 'palm tree') }, { model: 'palm', x: -12.6, z: 18.0, s: 1.1 },
+    { model: 'palm', x: -9.2, z: 20.8, label: L('palmera', 'palm tree') }, { model: 'palm', x: -16.2, z: 18.6, s: 1.1 },
     { model: 'palm', x: 9.0, z: 15.2, s: 1.05, label: L('palmera', 'palm tree') }, { model: 'palm', x: 12.4, z: 17.8 },
-    { model: 'palm', x: -4.6, z: 21.2 }, { model: 'palm', x: 5.4, z: 21.4, s: 1.1 }, { model: 'palm', x: 17.2, z: 13.9, s: 0.95 }, { model: 'palm', x: -17.6, z: 13.2 },
+    { model: 'palm', x: -4.6, z: 21.2 }, { model: 'palm', x: 5.4, z: 21.4, s: 1.1 }, { model: 'palm', x: 17.2, z: 13.9, s: 0.95 }, { model: 'palm', x: -18.8, z: 14.8 },
     { model: 'parasol', x: -6.6, z: 17.6, rot: 0.4, label: L('sombrilla', 'umbrella') },
     { model: 'parasol', x: 7.4, z: 18.4, rot: -0.5, params: { c0: '#FF9CC0', c1: '#FFE27A' }, label: L('sombrilla', 'umbrella') },
     { model: 'sandcastle', x: 3.6, z: 17.0, label: L('castillo de arena', 'sandcastle') },
@@ -225,7 +251,7 @@ export const SHIMU: IslandDef = {
     // places with something to do
     { id: 'quest_board', service: 'questboard', x: 3.8, z: 1.7, r: 1.7, label: 'Tablón de misiones', prop: 'quest_board' },
     { id: 'lighthouse', service: 'lighthouse', x: 0, z: -17.9, r: 2.3, label: 'Faro', top: 2.6 },
-    { id: 'home', service: 'home', x: -12.2, z: 7.6, r: 1.7, label: 'Mi casita', prop: 'home', top: 2.5 },
+    ...LOTS.map(l => ({ id: l.id, service: 'home' as const, ...doorSpot(l), r: 1.7, label: 'Mi casita', prop: l.id, top: 2.5 })),
     { id: 'mailbox', service: 'mailbox', x: -9.1, z: 7.8, r: 1.4, label: 'Buzón', prop: 'mailbox' },
     { id: 'boutique', service: 'boutique', x: 7.6, z: 7.5, r: 1.7, label: 'Boutique', top: 2.5 },
     { id: 'tiendita', service: 'shop', x: 13.4, z: 7.7, r: 1.7, label: 'Tiendita', top: 2.5 },
@@ -271,8 +297,8 @@ export const SHIMU: IslandDef = {
     { id: 's8', x: -16.8, z: 14.4, tag: 'concha', items: ['f_starfish', 'f_sand_dollar'], chance: 0.7 },
     { id: 's9', x: -9.8, z: 22.2, tag: 'concha', items: ['f_shell_fan_lilac', 'f_sand_dollar', 'f_shell_fan'], chance: 0.6 },
     // bugs in the meadows, the garden, the pond and the woods
-    { id: 'b1', x: -13.8, z: 11.4, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_pink'] },
-    { id: 'b2', x: -7.6, z: 11.8, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_blue'] },
+    { id: 'b1', x: -17.6, z: 9.8, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_pink'] },
+    { id: 'b2', x: -9.6, z: 10.8, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_blue'] },
     { id: 'b3', x: 9.2, z: 11.6, tag: 'bicho', kind: 'air', items: ['f_butterfly_pink', 'f_bee', 'f_butterfly_blue'] },
     { id: 'b4', x: -14.0, z: 2.2, tag: 'bicho', items: ['f_ladybug', 'f_snail'] },
     { id: 'b5', x: 14.9, z: -6.9, tag: 'bicho', kind: 'air', items: ['f_dragonfly', 'f_butterfly_blue'] },
@@ -280,8 +306,8 @@ export const SHIMU: IslandDef = {
     { id: 'b7', x: -17.2, z: -14.6, tag: 'bicho', items: ['f_ladybug', 'f_ladybug', 'f_beetle'] },
     { id: 'b8', x: -8.0, z: -3.9, tag: 'bicho', kind: 'air', items: ['f_bee', 'f_butterfly'], chance: 0.8 },
     // flowers
-    { id: 'fl1', x: -11.2, z: 12.2, tag: 'flor', items: ['f_daisy_lemon', 'f_daisy'] },
-    { id: 'fl2', x: -5.6, z: 11.2, tag: 'flor', items: ['f_tulip', 'f_daisy_lemon'] },
+    { id: 'fl1', x: -12.2, z: 11.8, tag: 'flor', items: ['f_daisy_lemon', 'f_daisy'] },
+    { id: 'fl2', x: -8.6, z: 13.2, tag: 'flor', items: ['f_tulip', 'f_daisy_lemon'] },
     { id: 'fl3', x: 10.6, z: 12.0, tag: 'flor', items: ['f_daisy', 'f_rose'] },
     { id: 'fl4', x: 2.7, z: -13.9, tag: 'flor', items: ['f_rose', 'f_tulip'] },
     { id: 'fl5', x: 21.6, z: -0.9, tag: 'flor', items: ['f_tulip', 'f_daisy'] },

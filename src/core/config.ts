@@ -150,6 +150,10 @@ export const CONFIG = {
   prices: {
     /** Outfit buy price ranges by rarity 1–3 (Legendario is never sold). */
     outfit: { 1: [30, 60], 2: [80, 140], 3: [180, 260] } as Record<number, [number, number]>,
+    /** Furniture buy price ranges by rarity 1–3 (Legendario is never sold). */
+    furniture: { 1: [20, 70], 2: [80, 160], 3: [180, 320] } as Record<number, [number, number]>,
+    /** Wallpaper and floor prices. */
+    roomStyle: [60, 180],
     seeds: [10, 20],
     treats: [12, 30],
     /** Find sell price by rarity 1–4 (used when the item has no `sell`). */
@@ -193,6 +197,38 @@ export const CONFIG = {
     plots: 6,
   },
 
+  // ── §7 / §10 Mi casita por dentro (the room) ──
+  room: {
+    /** World units per room cell (the engine draws with the same number). */
+    cell: 0.5,
+    /** Cells per side: the starting room and its two "Ampliar mi casita" upgrades. */
+    sizes: [8, 10, 12] as number[],
+    /** Price and level of each upgrade at Castor's: expansions[i] takes the room to sizes[i + 1]. */
+    expansions: [{ pearls: 400, level: 4 }, { pearls: 1200, level: 9 }] as { pearls: number; level: number }[],
+    /** Most pieces standing in one room. */
+    maxPlaced: 70,
+    /** Furniture pieces in Tito's daily "Muebles" stock. */
+    shopSize: 6,
+    /** Wallpapers and floors Castor shows every day. */
+    styleShopSize: 4,
+    /**
+     * While a season is on, Tito sells every in-season seasonal piece the player's level allows (at
+     * most this many, listed first) on top of the usual daily rotation of `shopSize` pieces.
+     */
+    shopSeasonMax: 8,
+    /** The friend who sells "Ampliar mi casita" and the wallpapers/floors (not a number: a catalog NPC id). */
+    builderNpc: 'castor',
+  },
+
+  // ── §8 Brothers and sisters ──
+  siblings: {
+    /** XP for the first visit of the day to each sibling's casita. */
+    visitXp: 2,
+    /** Goals a 'grande' player may keep active at once, and add per day ("Mis metas"). */
+    selfTasksMaxActive: 6,
+    selfTasksMaxNewPerDay: 3,
+  },
+
   // ── §7 / §10 Piñata and Rosca ──
   fiesta: {
     season: { from: '12-16', to: '01-06' },
@@ -230,6 +266,7 @@ export const CONFIG = {
     quietHours: { enabled: false, from: '21:00', to: '07:00' },
     showGradeToChild: true,
     maxStudyQuestsPerDay: 3,
+    selfTasksNeedApproval: true,
   } as FamilyOptions,
   couponWeeklyLimit: 2,
   settings: {
@@ -273,6 +310,35 @@ export const CONFIG = {
      * boots with a wrong date and fixes it from the network) change nothing.
      */
     clockBackGraceMs: 30 * 60 * 1000,
+  },
+
+  // ── §10 Family cloud (docs/FAMILY_CLOUD.md). The client numbers are read by src/app/cloud.ts. ──
+  cloud: {
+    /** Messages for players on other devices kept in the outbox until confirmed (oldest dropped beyond). */
+    outboxMax: 100,
+    /** A message older than this is dropped (the server drops it too). */
+    commandDays: 60,
+    /** Command ids remembered per player (`Profile.received`, newest last). */
+    receivedMax: 300,
+    /** Progress set aside by a move is offered to the parent this long. */
+    parkedDays: 60,
+    /** Most quests in one approve message (approveAll on a busy day). */
+    approveMax: 50,
+    /** Client: sync rounds in a row at most (a round that changed nothing ends the chain). */
+    roundsMax: 3,
+    /** Client: tries of the family document upload after a conflict. */
+    docTries: 3,
+    /** Client: wait after a failed round, then the next ones (ms). */
+    backoffMs: [15_000, 60_000, 300_000] as readonly number[],
+    /** Client: a round every this long while the game is visible (ms). */
+    intervalMs: 120_000,
+    /** Client: a round this long after an important event (ms). */
+    eventDelayMs: 3_000,
+    /** Client: commands per POST and ids per ack (the server's limits). */
+    commandsPerPost: 20,
+    acksPerPost: 30,
+    /** The server's size limit of one command body (UTF-8 bytes); a longer message is never sent. */
+    commandBodyMax: 4_000,
   },
 
   // ── Persistence (ARCHITECTURE "Persistence") ──

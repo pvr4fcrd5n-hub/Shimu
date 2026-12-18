@@ -27,7 +27,8 @@ colours rose + mint + lemon. Layout (north at top):
             orchard        ( PLAZA )         [Nido de Miss Robin]
    [Café de Nana Coco]    fountain+board   [Boutique] [Tiendita de Tito]
       garden plots                              [Observatorio de Luna]
-   [Mi casita][Casita gemela] buzón      balloon deck (Capitán Brisa)
+   [Casa 1][Casa 2] buzón (main path)    balloon deck (Capitán Brisa)
+   [Casa 3] ·lane· [Casa 4]  (fronts to the beach, stepping-stone lane between them)
    ~~~~~~~~~~~~~~~~~~~~~~  beach, pier, shells  ~~~~~~~~~~~~~~~~~~~~~~
 ```
 
@@ -53,9 +54,19 @@ colours rose + mint + lemon. Layout (north at top):
 - **Boutique** (east-south-east): round shop with a giant bow-less ribbon spool sign and a
   mannequin stand outside (service `boutique`). **Tiendita de Tito** next to it: market stall
   with crates and a parasol (service `shop`). Tito (raccoon).
-- **Mi casita** (south-west): the player's cozy round cottage (colour follows the profile),
-  with the **twin's casita** next door in the twin's colour, a shared **buzón** (mailbox) between
-  them, and 6 **garden plots** to the north of the houses. Services `home`, `mailbox`, `plot`.
+- **Casitas** (south-west): four cozy round cottages, one lot per sibling (docs/GAME_DESIGN.md §8
+  "Casitas"; the first player's is "Mi casita", the others "Casita de <name>", empty lots show
+  nothing). Casas 1 and 2 (`home`, `home_twin`) stand side by side north of the main path, with a
+  shared **buzón** (mailbox) between them and 6 **garden plots** to the north. Casas 3 and 4
+  (`home_3`, `home_4`) stand south of that path in the meadow by the beach, doors facing the sea,
+  with a stepping-stone lane running between them from the main path to a walk along their doors
+  (doors turned toward the lane: variant 1 mirrors the house). Each lot has its own default roof
+  and door colours, a `home` spot in front of the door, and its little garden in props whose id
+  starts with the lot id plus `_` (`home_3_planter`, `home_3_flowers`, `home_4_planter`,
+  `home_4_flowers`) so the app can hide an empty lot together with its garden. Never hang shared
+  decoration on a lot. A kid walking the main path right behind casas 3 and 4 is partly hidden by
+  their roofs (the camera looks north): the lots keep clear of the mailbox and the doors of casas 1
+  and 2 for that reason. Services `home`, `mailbox`, `plot`.
 - **Balloon deck** (south-east coast): wooden deck with Capitán Brisa's patchwork hot-air
   balloon tethered (service `balloon`). Capitán Brisa (pelican).
 - **Orchard** (west-north-west): 5 fruit trees (service `tree`, shake once a day).

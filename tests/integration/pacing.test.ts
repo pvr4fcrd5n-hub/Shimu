@@ -58,6 +58,22 @@ describe('21-day pacing: typical + light twins (real catalogs)', () => {
     expect(T.converted + L.converted).toBe(0);
   });
 
+  it('box pieces are outfit pieces and furniture (both in the pool); still mostly outfit pieces', () => {
+    for (const log of [T, L]) {
+      expect(log.boxOutfits + log.boxFurniture).toBe(log.boxPieces);
+      expect(log.boxFurniture).toBeGreaterThan(0);
+      expect(log.boxOutfits).toBeGreaterThan(0);
+    }
+    expect(T.boxOutfits).toBeGreaterThan(T.boxFurniture);
+  });
+
+  it('the typical kid can furnish: owns more than the starter furniture by the end', () => {
+    const p = t.game.store.get().profiles[pa];
+    const furniture = Object.keys(p.inventory).filter(id => data.items[id]?.kind === 'furniture');
+    expect(furniture.length).toBeGreaterThan(data.starterFurniture!.length + 10);
+    for (const id of data.starterFurniture!) expect(p.inventory[id]).toBeGreaterThanOrEqual(1);
+  });
+
   it('pearls never negative, no duplicate outfit pieces, nothing left unopened', () => {
     expect(minPearls).toBeGreaterThanOrEqual(0);
     const s = t.game.store.get();

@@ -64,10 +64,11 @@
   font-family: var(--font-display);
   font-weight: var(--fw-semi);
   font-size: var(--fs-lg);
+  line-height: 1.15;
   color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .c-dice {
   position: absolute;
@@ -132,7 +133,7 @@
     animation-name: app-sheet-side;
   }
   .c-badge {
-    left: calc((100% - var(--panel-w)) / 2);
+    left: calc((100% - var(--panel-w) - 16px) / 2);
     max-width: calc(100% - var(--panel-w) - 40px);
   }
   .c-dice {
@@ -416,57 +417,7 @@
   }
 }
 @media (max-width: 400px) {
-  .c-parts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 6px;
-  border-radius: var(--r-xl);
-  background: var(--c-paper-lo);
-  box-shadow: var(--shadow-inset);
-}
-.c-part {
-  appearance: none;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-height: 64px;
-  padding: 7px 2px 5px;
-  border-radius: var(--r-lg);
-  background: transparent;
-  color: var(--ink-soft);
-  cursor: pointer;
-  transition: background var(--dur-2), transform var(--dur-2) var(--ease-spring);
-}
-.c-part.is-on {
-  background: var(--c-cloud);
-  color: var(--ink);
-  box-shadow: 0 3px 0 var(--surface-lip), 0 0 0 2px var(--c-rose);
-}
-.c-part:active {
-  transform: translateY(2px);
-}
-.c-part__dot {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: radial-gradient(90% 80% at 35% 25%, rgb(255 255 255 / 0.55), transparent 55%), var(--sw);
-  box-shadow: 0 0 0 2px #fff, 0 2px 0 2px var(--surface-lip);
-}
-.c-part__eye {
-  display: grid;
-  place-items: center;
-  height: 26px;
-}
-.c-part__label {
-  font-family: var(--font-display);
-  font-weight: var(--fw-semi);
-  font-size: var(--fs-sm);
-  line-height: 1.1;
-}
-.c-grid--swatches {
+  .c-grid--swatches {
     gap: 10px 6px;
   }
   .c-next {
@@ -477,4 +428,15 @@
 @media (min-width: 700px) {
   .c-plate { margin-top: 36px; padding: 22px 46px 24px; }
   .c-plate__name { font-size: 46px; }
+}
+
+/* landscape: the name step fills its tall column (the name tag sits in the middle of the free space) */
+@media (min-aspect-ratio: 9/10) {
+  .c-name {
+    min-height: min(560px, calc(100vh - 290px));
+  }
+  .c-name .c-plate {
+    margin-top: auto;
+    margin-bottom: auto;
+  }
 }

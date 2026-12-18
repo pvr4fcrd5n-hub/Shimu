@@ -8,17 +8,18 @@
  */
 import { CONFIG } from '../config';
 import type {
-  BoxInstance, BoxTier, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter,
-  Ms, OutfitSlot, PlantState, Profile, Quest, QuestKind, QuestStatus, SaveFile, StudyMode, SubjectId,
-  TaskDef, TaskCategory,
+  BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter,
+  Ms, OutfitSlot, PlacedFurniture, PlantState, Profile, ProfileStage, Quest, QuestKind, QuestStatus, RoomState, SaveFile,
+  StudyMode, SubjectId, TaskDef, TaskCategory,
 } from '../types';
-import { OUTFIT_SLOTS, SAVE_VERSION } from '../types';
+import { OUTFIT_SLOTS, PROFILE_STAGES, SAVE_VERSION } from '../types';
 import { levelForXp, normalizeReward } from '../economy';
 import { wornKey } from '../common';
 import { isDayKey } from '../util/time';
 import { blankProfile, defaultFamily, defaultSettings, emptyDay, HOME_ISLAND } from './defaults';
 import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str, TASK_CATEGORIES } from './validate';
 import { parseHm } from '../util/time';
+import { normalizeCode } from '../cloud/state';
 
 type Raw = Record<string, unknown>;
 
@@ -26,7 +27,45 @@ type Raw = Record<string, unknown>;
 const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
   // v0 (unversioned prototypes) → v1: same shape; normalization fills the gaps.
   { to: 1, up: raw => raw },
+  // v1 → v2: players get a play style (`stage`, every existing player is 'peque'), rooms get a
+  // `size` (the starting size), the family gets `selfTasksNeedApproval` (Mis metas wait for a
+  // parent's OK). Normalization then validates these like every other field.
+  { to: 2, up: upToV2 },
+  // v2 → v3 (family cloud): players get `received` (ids of cloud commands already applied, empty);
+  // `SaveFile.cloud` is optional (absent = not linked). Normalization validates both.
+  { to: 3, up: upToV3 },
 ];
+
+function upToV3(raw: Raw): Raw {
+  if (!isObj(raw.profiles)) return raw;
+  const profiles: Raw = {};
+  for (const [id, p] of Object.entries(raw.profiles)) {
+    profiles[id] = isObj(p) && !('received' in p) ? { ...p, received: [] } : p;
+  }
+  return { ...raw, profiles };
+}
+
+function upToV2(raw: Raw): Raw {
+  const out: Raw = { ...raw };
+  if (isObj(raw.profiles)) {
+    const profiles: Raw = {};
+    for (const [id, p] of Object.entries(raw.profiles)) {
+      if (!isObj(p)) { profiles[id] = p; continue; }
+      const world = isObj(p.world) ? p.world : null;
+      const room = world && isObj(world.room) ? world.room : null;
+      profiles[id] = {
+        ...p,
+        stage: 'stage' in p ? p.stage : 'peque',
+        ...(world ? { world: { ...world, ...(room ? { room: { ...room, size: 'size' in room ? room.size : CONFIG.room.sizes[0] } } : {}) } } : {}),
+      };
+    }
+    out.profiles = profiles;
+  }
+  if (isObj(raw.family) && isObj(raw.family.options) && !('selfTasksNeedApproval' in raw.family.options)) {
+    out.family = { ...raw.family, options: { ...raw.family.options, selfTasksNeedApproval: CONFIG.familyOptions.selfTasksNeedApproval } };
+  }
+  return out;
+}
 
 export function migrate(raw: unknown, now: Ms): SaveFile | null {
   try {
@@ -80,15 +119,25 @@ function normalizeSave(raw: Raw, now: Ms): SaveFile {
   const profiles = recordOf(raw.profiles, (val, key) => normalizeProfile(val, key, now));
   const order = strArr(raw.order).filter(id => profiles[id]);
   for (const id of Object.keys(profiles)) if (!order.includes(id)) order.push(id);
-  // tasks may only name existing profiles
-  for (const t of Object.values(family.tasks)) {
+  const cloud = normalizeCloud(raw.cloud, profiles);
+  // tasks may only name existing profiles; a player's own goal (Mis metas) whose player is gone goes
+  // too. Not on a linked device: the family settings are shared, and a task may name a player whose
+  // copy has not arrived here yet (deleted players are tidied by the sync itself).
+  if (!cloud) for (const t of Object.values(family.tasks)) {
     if (t.assignees !== 'all') {
       t.assignees = t.assignees.filter(id => profiles[id]);
-      if (!t.assignees.length) t.assignees = 'all';
+      if (!t.assignees.length) {
+        if (t.source === 'self') delete family.tasks[t.id];
+        else t.assignees = 'all';
+      }
     }
   }
-  const active = typeof raw.activeProfile === 'string' && profiles[raw.activeProfile] ? raw.activeProfile : order[0] ?? null;
-  return {
+  const isLocal = (id: string): boolean => !cloud || cloud.local.includes(id);
+  // a copy (a player of another device) never plays here
+  const active = typeof raw.activeProfile === 'string' && profiles[raw.activeProfile] && isLocal(raw.activeProfile)
+    ? raw.activeProfile
+    : cloud ? (raw.activeProfile === null ? null : order.find(isLocal) ?? null) : order[0] ?? null;
+  const out = {
     ...raw,
     v: SAVE_VERSION,
     createdAt,
@@ -100,7 +149,51 @@ function normalizeSave(raw: Raw, now: Ms): SaveFile {
     activeProfile: active,
     settings: normalizeSettings(raw.settings),
   } as SaveFile;
+  if (cloud) out.cloud = cloud; else delete out.cloud;
+  return out;
 }
+
+// ───────────── family cloud ─────────────
+
+/**
+ * `SaveFile.cloud` as stored, or undefined when it is missing or cannot be trusted (no valid code,
+ * or no list of local players: guessing which players are played here could turn a child's player
+ * into a read-only copy). The device is then simply not linked; nothing is deleted. Other fields
+ * are repaired one by one (bad entries dropped).
+ */
+export function normalizeCloud(v: unknown, profiles: Record<string, Profile>): CloudState | undefined {
+  if (!isObj(v) || typeof v.code !== 'string' || normalizeCode(v.code) !== v.code || !Array.isArray(v.local)) return undefined;
+  if (!v.local.every(x => typeof x === 'string')) return undefined;
+  const local = strArr(v.local).filter(id => profiles[id]);
+  const seen = recordOf(v.seen, (val): CloudSeen | null => {
+    if (!isObj(val) || !isRev(val.rev) || typeof val.device !== 'string') return null;
+    return { rev: val.rev, at: num(val.at, 0), device: val.device, ...(typeof val.sum === 'string' ? { sum: val.sum } : {}) };
+  });
+  const outbox = arrOf(v.outbox, (val): CloudCommand | null => {
+    if (!isObj(val) || typeof val.id !== 'string' || !val.id || typeof val.to !== 'string' || !isObj(val.body) || typeof val.body.t !== 'string') return null;
+    return { id: val.id, to: val.to, at: num(val.at, 0), sent: bool(val.sent, false), body: val.body as unknown as CommandBody };
+  });
+  const parked = recordOf(v.parked, val => (isObj(val) && typeof val.data === 'string' && val.data ? { at: num(val.at, 0), data: val.data } : null));
+  const out = {
+    ...v,
+    code: v.code,
+    local,
+    docRev: isRev(v.docRev) ? v.docRev : 0,
+    docBase: typeof v.docBase === 'string' ? v.docBase : '',
+    seen,
+    outbox,
+    removed: strArr(v.removed).filter(id => !profiles[id]),
+    parked,
+    lastSyncAt: typeof v.lastSyncAt === 'number' && Number.isFinite(v.lastSyncAt) ? v.lastSyncAt : null,
+    problem: v.problem === 'update' || v.problem === 'gone' ? v.problem : null,
+  } as CloudState;
+  if (typeof v.device === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(v.device)) out.device = v.device; else delete out.device;
+  const pending = strArr(v.pending).filter(id => !profiles[id]);
+  if (pending.length) out.pending = pending; else delete out.pending;
+  return out;
+}
+
+const isRev = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
 function normalizeSettings(v: unknown): SaveFile['settings'] {
   const d = defaultSettings();
@@ -137,10 +230,11 @@ function normalizeFamily(v: unknown): SaveFile['family'] {
     },
     showGradeToChild: bool(o.showGradeToChild, d.options.showGradeToChild),
     maxStudyQuestsPerDay: Math.min(CONFIG.limits.maxStudyQuestsPerDayMax, Math.max(0, Math.round(num(o.maxStudyQuestsPerDay, d.options.maxStudyQuestsPerDay)))),
+    selfTasksNeedApproval: bool(o.selfTasksNeedApproval, d.options.selfTasksNeedApproval),
   };
   const tasks = recordOf(r.tasks, (val, key) => {
     if (!isObj(val)) return null;
-    const source = (['parent', 'template', 'remote'] as const).includes(val.source as never) ? val.source as TaskDef['source'] : 'parent';
+    const source = TASK_SOURCES.includes(val.source as never) ? val.source as TaskDef['source'] : 'parent';
     // keep assignee ids as-is here; normalizeSave filters them once profiles are known
     const ids = Array.isArray(val.assignees) ? strArr(val.assignees) : [];
     const t = sanitizeTask(val, { id: key, createdAt: num(val.createdAt, 0), source }, ids, options.approvalDefault);
@@ -160,6 +254,8 @@ function normalizeFamily(v: unknown): SaveFile['family'] {
     remote: { ...remote, applied: strArr(remote.applied), lastFetchAt: typeof remote.lastFetchAt === 'number' ? remote.lastFetchAt : null },
   } as SaveFile['family'];
 }
+
+const TASK_SOURCES: readonly TaskDef['source'][] = ['parent', 'template', 'remote', 'self'];
 
 // ───────────── profile ─────────────
 
@@ -192,7 +288,6 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
   const unlocked = strArr(islands.unlocked);
   if (!unlocked.length) unlocked.push(HOME_ISLAND);
   const world = isObj(v.world) ? v.world : {};
-  const room = isObj(world.room) ? world.room : {};
   const pos = isObj(world.pos) ? world.pos : {};
   const album = isObj(v.album) ? v.album : {};
   const story = isObj(v.story) ? v.story : {};
@@ -205,6 +300,7 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
     id,
     name,
     createdAt,
+    stage: PROFILE_STAGES.includes(v.stage as ProfileStage) ? v.stage as ProfileStage : 'peque',
     avatar: b.avatar,
     outfit: normalizeOutfit(v.outfit),
     savedOutfits: arrOf(v.savedOutfits, s => isObj(s) ? { name: str(s.name, 'Atuendo').slice(0, CONFIG.limits.outfitNameMax), outfit: normalizeOutfit(s.outfit) } : null)
@@ -247,14 +343,7 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
       pos: { x: num(pos.x, 0), z: num(pos.z, 0) },
       collected: recordOf(world.collected, val => dayOrNull(val)),
       plants: recordOf(world.plants, normalizePlant),
-      room: {
-        ...room,
-        wall: typeof room.wall === 'string' ? room.wall : null,
-        floor: typeof room.floor === 'string' ? room.floor : null,
-        placed: arrOf(room.placed, val => (isObj(val) && typeof val.uid === 'string' && typeof val.item === 'string'
-          ? { uid: val.uid, item: val.item, x: num(val.x, 0), z: num(val.z, 0), rot: ([0, 1, 2, 3].includes(val.rot as number) ? val.rot : 0) as 0 | 1 | 2 | 3 }
-          : null)),
-      },
+      room: normalizeStoredRoom(world.room),
       flags: recordOf(world.flags, val => (typeof val === 'number' || typeof val === 'string' || typeof val === 'boolean' ? val : null)),
     },
     album: {
@@ -264,7 +353,48 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
     collectionsClaimed: strArr(v.collectionsClaimed),
     story: { introDone: bool(story.introDone, false), beats: recordOf(story.beats, val => (val === true ? true : null)) },
     stats: recordOf(v.stats, val => (typeof val === 'number' && Number.isFinite(val) ? val : null)),
+    received: strArr(v.received).slice(-CONFIG.cloud.receivedMax),
   } as unknown as Profile;
+}
+
+/**
+ * A room as stored (catalog checks such as "does this piece still exist / fit" happen in
+ * core/room.normalizeRoom). `size` must be one of CONFIG.room.sizes: a listed size is kept as it
+ * is; a missing or unknown one becomes the starting size, or the largest listed size not above it
+ * (a room that was paid for is never made smaller than a size the game knows), grown if needed to
+ * the smallest listed size whose cells reach every stored piece's corner cell.
+ */
+export function normalizeStoredRoom(v: unknown): RoomState {
+  const room = isObj(v) ? v : {};
+  const sizes = CONFIG.room.sizes.slice().sort((a, b) => a - b);
+  const raw = num(room.size, NaN);
+  const seen = new Set<string>();
+  const placed = arrOf(room.placed, (val): PlacedFurniture | null => {
+    if (!isObj(val) || typeof val.uid !== 'string' || !val.uid || typeof val.item !== 'string' || seen.has(val.uid)) return null;
+    seen.add(val.uid);
+    const piece: PlacedFurniture = {
+      uid: val.uid,
+      item: val.item,
+      x: Math.round(num(val.x, 0)),
+      z: Math.round(num(val.z, 0)),
+      rot: ([0, 1, 2, 3].includes(val.rot as number) ? val.rot : 0) as 0 | 1 | 2 | 3,
+    };
+    if (val.wall === 0 || val.wall === 1) piece.wall = val.wall;
+    return piece;
+  });
+  let size = raw;
+  if (!sizes.includes(raw)) {
+    const reach = placed.reduce((n, pc) => Math.max(n, pc.x + 1, pc.wall === undefined ? pc.z + 1 : 0), 0);
+    const notAbove = [...sizes].reverse().find(x => x <= raw) ?? sizes[0];
+    size = Math.max(notAbove, sizes.find(x => x >= reach) ?? sizes[sizes.length - 1]);
+  }
+  return {
+    ...room,
+    size,
+    wall: typeof room.wall === 'string' ? room.wall : null,
+    floor: typeof room.floor === 'string' ? room.floor : null,
+    placed,
+  };
 }
 
 function normalizeOutfit(v: unknown): Profile['outfit'] {
@@ -302,7 +432,8 @@ function normalizeFriend(v: unknown): FriendState | null {
   };
 }
 
-function normalizeLetter(v: unknown): Letter | null {
+/** A stored (or received) letter made valid, or null when it has no id. */
+export function normalizeLetter(v: unknown): Letter | null {
   if (!isObj(v) || typeof v.id !== 'string') return null;
   const from = isObj(v.from) ? v.from : {};
   const kind = (['parent', 'npc', 'twin', 'system'] as const).includes(from.kind as never) ? from.kind as Letter['from']['kind'] : 'system';
@@ -351,7 +482,9 @@ function normalizeDay(v: unknown): DayState {
 
 const KINDS: readonly QuestKind[] = ['life', 'study', 'island'];
 const STATUSES: readonly QuestStatus[] = ['open', 'pending', 'done', 'passed', 'rejected'];
-const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear'];
+// 'decorate' and 'visit_home' are the Mi casita Aventuras (core/quests.RoomGoal): without them a
+// reload dropped today's room Aventura, done or not.
+const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home'];
 const MODES: readonly StudyMode[] = ['learn', 'review', 'exam'];
 const SUBJECTS: readonly SubjectId[] = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'];
 
@@ -376,6 +509,7 @@ function normalizeQuest(v: unknown): Quest | null {
       ...base, kind: 'life', taskId: v.taskId,
       category: TASK_CATEGORIES.includes(v.category as TaskCategory) ? v.category as TaskCategory : 'otro',
       effort, needsApproval: bool(v.needsApproval, false),
+      ...(v.self === true ? { self: true as const } : {}),
     };
   }
   if (v.kind === 'island') {

@@ -23,7 +23,7 @@ import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
 import { Button, Chip, Icon, Panel, confetti, cx, prefersReducedMotion, rewardBurst } from '../kit';
 import { PinataArt, RoscaArt } from './fiesta/FiestaArt';
-import { ItemPic } from './shop/parts';
+import { ItemPic, useOnce } from './shop/parts';
 import './Fiesta.css';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -77,6 +77,7 @@ function PinataScreen({ close }: ScreenComponentProps<'pinata'>) {
   const stage = useRef<HTMLButtonElement>(null);
   const loot = useRef<HTMLDivElement>(null);
   const later = useLater();
+  const broke = useRef(false); // a fast extra tap must not hit the piñata twice
   const { isOn, wear } = useWear();
   useEffect(() => { if (!haul) setWallet(pearls); }, [pearls, haul]);
   if (!info || !profile) return null;
@@ -86,13 +87,14 @@ function PinataScreen({ close }: ScreenComponentProps<'pinata'>) {
   const state: 'ready' | 'broken' | 'rested' | 'off' = haul ? 'broken' : !info.active ? 'off' : info.canHitPinata ? 'ready' : 'rested';
 
   const tap = (): void => {
-    if (state !== 'ready') return;
+    if (state !== 'ready' || haul || broke.current) return;
     const n = taps + 1;
     app.audio.sfx('pinataHit', { pitch: 1 + n * 0.1 });
     setTaps(n);
     if (n < TAPS) return;
+    broke.current = true;
     const r = app.ok(app.actions.hitPinata());
-    if (!r) { setTaps(0); return; }
+    if (!r) { broke.current = false; setTaps(0); return; }
     setHaul(r);
     app.audio.sfx('pinataBreak');
     if (!prefersReducedMotion()) confetti({ origin: stage.current ?? undefined, count: 90 });
@@ -252,6 +254,7 @@ function RoscaScreen({ close }: ScreenComponentProps<'rosca'>) {
   const [shown, setShown] = useState(false);
   const pic = useRef<HTMLDivElement>(null);
   const later = useLater();
+  const once = useOnce();
   const { isOn, wear } = useWear();
   if (!info) return null;
 
@@ -259,7 +262,7 @@ function RoscaScreen({ close }: ScreenComponentProps<'rosca'>) {
   const crownName = app.game.data.items[crown]?.name ?? 'Corona de Reyes';
   const state: 'ready' | 'cut' | 'done' | 'off' = got ? 'cut' : info.rosca ? 'ready' : info.window ? 'done' : 'off';
 
-  const cut = (): void => {
+  const cut = once((): void => {
     const r = app.ok(app.actions.cutRosca());
     if (!r) return;
     setGot(r);
@@ -269,7 +272,7 @@ function RoscaScreen({ close }: ScreenComponentProps<'rosca'>) {
       app.audio.sfx('rare');
       if (!prefersReducedMotion()) confetti({ origin: pic.current ?? undefined, count: 100 });
     });
-  };
+  });
 
   const crownBlock = (title: string) => (
     <div class="s-fst__crown" ref={pic}>

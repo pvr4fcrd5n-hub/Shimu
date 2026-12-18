@@ -12,7 +12,7 @@ import type { OutfitSlot, Rarity } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Chip, EmptyState, Icon, Panel, RARITY_NAMES, Sheet, confetti, cx, formatNumber, type IconName } from '../kit';
-import { ItemPic, Price, centerOf, useNope } from './shop/parts';
+import { ItemPic, Price, centerOf, useNope, useOnce } from './shop/parts';
 import './Boutique.css';
 
 const SLOT: Record<OutfitSlot, { label: string; icon: IconName }> = {
@@ -34,6 +34,7 @@ function BoutiqueScreen({ close }: ScreenComponentProps<'boutique'>) {
   if (!profile) return null;
   const pearls = profile.wallet.pearls;
   const entry = picked ? stock.find(e => e.item === picked) ?? null : null;
+  const allMine = stock.length > 0 && stock.every(e => e.owned > 0);
 
   return (
     <Panel
@@ -44,9 +45,11 @@ function BoutiqueScreen({ close }: ScreenComponentProps<'boutique'>) {
       class="s-btq"
       headerExtra={<Chip icon="pearl" value={pearls} label="Perlas" size="sm" fxTarget="pearl" />}
     >
-      <div class="s-btq__ribbon">
-        <Icon name="sparkle" size={28} />
-        <span><b>Ropa de hoy</b> Mañana llegan cosas nuevas.</span>
+      <div class={cx('s-btq__ribbon', allMine && 'is-all')}>
+        <Icon name={allMine ? 'trophy' : 'sparkle'} size={28} />
+        {allMine
+          ? <span><b>¡Ya tienes toda la ropa de hoy!</b> Mañana llegan cosas nuevas.</span>
+          : <span><b>Ropa de hoy</b> Mañana llegan cosas nuevas.</span>}
       </div>
       {stock.length ? (
         <div class="s-btq__grid">
@@ -97,6 +100,7 @@ function PieceSheet({ entry, onClose }: { entry: ShopEntry | null; onClose: () =
   const [bought, setBought] = useState(false);
   const [worn, setWorn] = useState(false);
   const pic = useRef<HTMLDivElement>(null);
+  const once = useOnce();
   useEffect(() => { if (entry) { setBought(false); setWorn(false); } }, [entry?.item]);
   const def = e ? app.game.data.items[e.item] : undefined;
   const slot = def?.outfit?.slot;
@@ -106,18 +110,18 @@ function PieceSheet({ entry, onClose }: { entry: ShopEntry | null; onClose: () =
   const owned = e.owned > 0;
   const wearing = !!slot && profile.outfit[slot] === e.item;
 
-  const buy = (): void => {
+  const buy = once((): void => {
     const res = app.ok(app.actions.buy(e.item, 1));
     if (!res) return;
     app.audio.sfx(r >= 3 ? 'rare' : 'buy');
     confetti({ origin: centerOf(pic.current), count: r >= 3 ? 110 : 60 });
     setBought(true);
-  };
-  const wear = (): void => {
+  });
+  const wear = once((): void => {
     if (!app.ok(app.actions.equip(e.item))) return;
     app.audio.sfx('equip');
     setWorn(true);
-  };
+  });
 
   const footer = owned ? (
     wearing || worn ? (

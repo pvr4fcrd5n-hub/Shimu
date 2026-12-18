@@ -1,18 +1,22 @@
 /* Toasts */
 .k-toasts {
   position: fixed;
-  left: 50%;
+  /* the app shell may move toasts out of the way of what is on screen (--toast-* on an ancestor) */
+  left: var(--toast-left, 50%);
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--sp-2);
-  width: min(calc(100% - var(--edge-l) - var(--edge-r)), 440px);
+  width: var(--toast-w, min(calc(100% - var(--edge-l) - var(--edge-r)), 440px));
   translate: -50% 0;
   pointer-events: none;
 }
 .k-toasts--top {
-  top: calc(var(--edge-t) + var(--hud-chip-h) + 16px);
+  /* the app shell sets --toast-top (or --toast-bottom) so toasts never cover a screen's header,
+     tabs or main button, nor the HUD's top row */
+  top: var(--toast-top, calc(var(--edge-t) + var(--hud-chip-h) + 16px));
+  bottom: var(--toast-bottom, auto);
 }
 .k-toasts--bottom {
   bottom: calc(var(--edge-b) + 120px);

@@ -1,9 +1,10 @@
 /** `window.__shimu`: the debug API used by automated playtests and by hand in the console. */
 import * as selectors from '../core/selectors';
 import type { ManualClock } from '../core/game';
-import type { AvatarSpec, IslandId, Reward } from '../core/types';
+import type { AvatarSpec, IslandId, ItemDef, ProfileStage, Reward } from '../core/types';
+import { CONFIG } from '../core/config';
 import type { App } from '../ui/app/context';
-import type { ScreenId, ScreenProps } from '../ui/app/uiState';
+import type { MomentEvent, ScreenId, ScreenProps, UiState } from '../ui/app/uiState';
 
 const LOOKS: AvatarSpec[] = [
   { species: 'gatito', fur: '#FFD9A8', belly: '#FFF6E4', accent: '#FF9CC0', eyes: 'dot' },
@@ -17,10 +18,27 @@ export interface DebugApi {
   selectors: typeof selectors;
   store: App['game']['store'];
   world: App['world'];
-  ui: { open(panel: string, props?: unknown): void; close(): void; home(): void; state(): unknown };
+  ui: {
+    open(panel: string, props?: unknown): void; close(): void; home(): void;
+    /** The UI state (`state` and `get` are the same). */
+    state(): UiState; get(): UiState;
+    set(patch: Partial<UiState>): void;
+    pushMoment(event: MomentEvent): void;
+    nextMoment(): void;
+  };
   dev: {
-    /** Erase everything and create `profiles` players (default 1), past the intro. */
-    newGame(opts?: { profiles?: number; names?: string[] }): void;
+    /**
+     * Erase everything and create `profiles` players (default 1, or `stages.length`), past the intro.
+     * `stages` = each player's play style, e.g. ['peque', 'peque', 'grande'].
+     */
+    newGame(opts?: { profiles?: number; names?: string[]; stages?: ProfileStage[] }): void;
+    /**
+     * Fill the active player's casita to look at it: gives `n` different furniture pieces (default 30,
+     * mixed kinds and rarities), places every one that fits (nearest free spot), and puts on a
+     * wallpaper and a floor. `size` (10 or 12) also grants the level and pearls and expands the room
+     * first. Returns how many pieces stand in the room.
+     */
+    furnish(n?: number, opts?: { size?: number }): number;
     give(reward: Reward): void;
     /** Freeze the clock at an ISO date-time, or move today to a decimal hour. */
     setTime(isoOrHour: string | number): void;
@@ -42,19 +60,53 @@ export function installDebug(app: App, clock: ManualClock | null): DebugApi {
       close: () => ui.close(),
       home: () => ui.home(),
       state: () => ui.get(),
+      get: () => ui.get(),
+      set: patch => ui.set(patch),
+      pushMoment: event => ui.pushMoment(event),
+      nextMoment: () => ui.nextMoment(),
     },
     dev: {
       newGame(opts = {}) {
         actions.resetGame();
-        const n = opts.profiles ?? 1;
-        const names = opts.names ?? ['Luna', 'Sol'];
+        const n = opts.profiles ?? opts.stages?.length ?? 1;
+        const names = opts.names ?? ['Luna', 'Sol', 'Mar', 'Brisa'];
         const ids: string[] = [];
-        for (let i = 0; i < n; i++) { const r = actions.createProfile({ name: names[i] ?? `Jugador ${i + 1}`, avatar: LOOKS[i % LOOKS.length] }); if (r.ok) ids.push(r.value); }
+        for (let i = 0; i < n; i++) {
+          const r = actions.createProfile({ name: names[i] ?? `Jugador ${i + 1}`, avatar: LOOKS[i % LOOKS.length], stage: opts.stages?.[i] ?? 'peque' });
+          if (r.ok) ids.push(r.value);
+        }
         actions.completeSetup();
         if (ids[0]) { actions.selectProfile(ids[0]); actions.setBeat('intro'); }
         ui.home();
       },
       give(reward) { actions.devGrant(reward); },
+      furnish(n = 30, opts = {}) {
+        const save = game.store.get();
+        const pid = save.activeProfile;
+        const p = pid ? save.profiles[pid] : undefined;
+        if (!p) { console.warn('[shimu] furnish needs an active player'); return 0; }
+        const sizes = CONFIG.room.sizes;
+        const want = opts.size && sizes.includes(opts.size) ? opts.size : null;
+        if (want) {
+          for (let i = 0; i < sizes.length - 1 && game.store.get().profiles[p.id].world.room.size < want; i++) {
+            const exp = CONFIG.room.expansions[i]!;
+            actions.devGrant({ xp: 30000, pearls: exp.pearls });
+            actions.expandRoom();
+          }
+        }
+        // a varied pick: round-robin over the kinds (floor, rug, surface, wallhang), rarest first in each
+        const all = game.data.itemList.filter((d: ItemDef) => d.kind === 'furniture' && d.furniture);
+        const byKind = ['floor', 'rug', 'surface', 'wallhang'].map(k => all.filter(d => d.furniture!.kind === k).sort((a, b) => b.rarity - a.rarity || a.id.localeCompare(b.id)));
+        const pick: ItemDef[] = [];
+        for (let i = 0; pick.length < n && byKind.some(l => l.length > i); i++) for (const l of byKind) if (l[i] && pick.length < n) pick.push(l[i]!);
+        const styles = (kind: 'wall' | 'floor') => game.data.itemList.filter((d: ItemDef) => d.kind === kind);
+        const wall = styles('wall')[Math.floor(Math.random() * styles('wall').length)];
+        const floor = styles('floor')[Math.floor(Math.random() * styles('floor').length)];
+        actions.devGrant({ items: [...pick, ...(wall ? [wall] : []), ...(floor ? [floor] : [])].map(d => ({ item: d.id, qty: 1 })) });
+        for (const d of pick) actions.placeFurniture(d.id);
+        actions.setRoomStyle({ ...(wall ? { wall: wall.id } : {}), ...(floor ? { floor: floor.id } : {}) });
+        return game.store.get().profiles[p.id].world.room.placed.length;
+      },
       setTime(v) {
         if (!clock) { console.warn('[shimu] setTime needs ?debug=1 (manual clock)'); return; }
         if (typeof v === 'number') { const d = new Date(clock.now()); d.setHours(Math.floor(v), Math.round((v % 1) * 60), 0, 0); clock.set(d.getTime()); }

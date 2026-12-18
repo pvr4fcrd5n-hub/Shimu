@@ -3,10 +3,10 @@
  * (`exportCode`) with a copy button, restoring from a code (`importCode`, confirm first) and
  * erasing everything (`resetGame`, two confirmations).
  */
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { useApp } from '../../app/context';
-import { Button, ConfirmDialog, Icon, confetti, formatNumber, toast, uiSound } from '../../kit';
-import { Note, Section, TextArea } from './common';
+import { Button, ConfirmDialog, Icon, confetti, formatNumber, uiSound } from '../../kit';
+import { Note, Section, TextArea, notify } from './common';
 
 async function copyText(text: string, el: HTMLTextAreaElement | null): Promise<boolean> {
   try {
@@ -28,19 +28,19 @@ export function BackupPage({ status }: { status: string }) {
   const [importError, setImportError] = useState('');
   const [askImport, setAskImport] = useState(false);
   const [askReset, setAskReset] = useState<0 | 1 | 2>(0);
-  const [area, setArea] = useState<HTMLTextAreaElement | null>(null);
+  const codeBox = useRef<HTMLDivElement>(null);
 
   const show = (): void => { setCode(app.actions.exportCode()); setCopied(false); };
   const copy = async (): Promise<void> => {
     if (!code) return;
-    const ok = await copyText(code, area);
+    const ok = await copyText(code, codeBox.current?.querySelector('textarea') ?? null);
     if (ok) {
       setCopied(true);
       uiSound('success');
-      toast({ text: 'Código copiado. Pégalo en tus notas o mándatelo por correo.', icon: 'check', tone: 'leaf' });
+      notify({ text: 'Código copiado. Pégalo en tus notas o mándatelo por correo.', icon: 'check', tone: 'leaf' });
     } else {
       uiSound('error');
-      toast({ text: 'No se pudo copiar. Mantén presionado el código para copiarlo.', icon: 'info', tone: 'honey' });
+      notify({ text: 'No se pudo copiar. Mantén presionado el código para copiarlo.', icon: 'info', tone: 'honey' });
     }
   };
 
@@ -53,7 +53,7 @@ export function BackupPage({ status }: { status: string }) {
       return;
     }
     confetti({ count: 80 });
-    toast({ text: '¡Listo! Se recuperó el respaldo.', icon: 'check', tone: 'leaf' });
+    notify({ text: '¡Listo! Se recuperó el respaldo.', icon: 'check', tone: 'leaf' });
     const save = app.game.store.get();
     app.ui.home();
     if (!save.activeProfile) app.ui.open(save.order.length ? 'title' : 'creator', {});
@@ -62,7 +62,7 @@ export function BackupPage({ status }: { status: string }) {
   const reset = (): void => {
     setAskReset(0);
     if (app.ok(app.actions.resetGame()) === null) return;
-    toast({ text: 'Se borró todo. ¡A empezar de nuevo!', icon: 'refresh', tone: 'sky' });
+    notify({ text: 'Se borró todo. ¡A empezar de nuevo!', icon: 'refresh', tone: 'sky' });
     app.ui.home();
     app.ui.open('creator', {});
   };
@@ -86,15 +86,15 @@ export function BackupPage({ status }: { status: string }) {
           <Button variant="good" size="md" icon="eye" onClick={show}>Mostrar código</Button>
         ) : (
           <>
-            <TextArea
+            <div ref={codeBox}><TextArea
               label="Código de respaldo"
               value={code}
               readOnly
               mono
               rows={5}
               hint={`${formatNumber(code.length)} letras · guárdalo completo`}
-              onFocus={el => { setArea(el); el.select(); }}
-            />
+              onFocus={el => el.select()}
+            /></div>
             <div class="s-parent__quick">
               <Button variant={copied ? 'good' : 'primary'} size="md" icon={copied ? 'check' : 'note'} onClick={() => { void copy(); }}>{copied ? '¡Copiado!' : 'Copiar código'}</Button>
               <Button variant="secondary" size="md" icon="refresh" onClick={show}>Actualizar</Button>
@@ -151,7 +151,7 @@ export function BackupPage({ status }: { status: string }) {
         message={<><Icon name="info" size={20} /> Si no tienes un código de respaldo, todo se pierde para siempre.</>}
         icon="trash"
         iconTone="coral"
-        confirmLabel="Borrar todo"
+        confirmLabel="Sí, borrar"
         confirmVariant="warn"
         confirmIcon="trash"
         onConfirm={reset}

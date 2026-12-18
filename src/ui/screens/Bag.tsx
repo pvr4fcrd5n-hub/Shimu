@@ -155,7 +155,7 @@ function BagScreen({ props, close }: ScreenComponentProps<'bag'>) {
             <div class="s-bag__grid">
               {list.map((it, i) => (
                 <div class="s-bag__cell" key={it.item} style={{ animationDelay: `${Math.min(i, 16) * 25}ms` }}>
-                  <ThingTile item={it.item} label={it.name} showLabel count={it.qty} isNew={it.fresh} onClick={() => setOpen(it)} />
+                  <ThingTile item={it.item} thumbSize={128} label={it.name} showLabel count={it.qty} isNew={it.fresh} onClick={() => setOpen(it)} />
                 </div>
               ))}
             </div>

@@ -12,7 +12,7 @@ type Step = 'enter' | 'create' | 'repeat' | 'forgot';
 
 /** PINs a kid would guess first. */
 const TOO_EASY = new Set(['1234', '4321', '0123', '3210', '9876', '6789', '1212', '2580', '1122']);
-const tooEasy = (pin: string): boolean => /^(\d)\1{3}$/.test(pin) || TOO_EASY.has(pin);
+export const tooEasy = (pin: string): boolean => /^(\d)\1{3}$/.test(pin) || TOO_EASY.has(pin);
 
 export function Gate({ hasPin, setupDone, onUnlock, onClose }: {
   hasPin: boolean; setupDone: boolean; onUnlock: () => void; onClose: () => void;
@@ -40,7 +40,7 @@ export function Gate({ hasPin, setupDone, onUnlock, onClose }: {
       : setupDone ? { title: 'Crea tu PIN', text: 'Elige 4 números que solo sepan los adultos de la casa.' }
       : { title: '¡Hola! Te damos la bienvenida', text: 'Esta zona es para los adultos. Primero, elige un PIN de 4 números que solo sepan ustedes.' })
     : step === 'forgot'
-      ? { title: '¿Olvidaste el PIN?', text: 'Resuelve la multiplicación y podrás crear uno nuevo. Usa una calculadora si quieres.' }
+      ? { title: '¿Olvidaste el PIN?', text: 'Resuelve esta multiplicación y podrás crear un PIN nuevo.' }
       : { title: 'Solo para adultos', text: 'Aquí se agregan las tareas, se aprueba lo que hicieron y se guarda el respaldo.' };
 
   return (

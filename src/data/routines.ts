@@ -69,6 +69,21 @@ export const ROUTINES: Routine[] = [
       { title: 'Leer antes de dormir', icon: 'sleep', category: 'lectura', effort: 1, timeOfDay: 'noche', schedule: daily },
     ],
   },
+  {
+    id: 'mayor',
+    name: 'Hermana o hermano mayor',
+    desc: 'Para quien ya tiene 10 años o más: su cuarto, lectura larga, ayudar en casa y con los peques.',
+    tasks: [
+      { title: 'Tender mi cama', icon: 'bed', category: 'hogar', effort: 1, timeOfDay: 'manana', schedule: daily },
+      { title: 'Leer 30 minutos', icon: 'book', category: 'lectura', effort: 2, timeOfDay: 'tarde', schedule: daily },
+      { title: 'Ordenar mi cuarto', icon: 'broom', category: 'hogar', effort: 2, timeOfDay: 'tarde', schedule: daily },
+      { title: 'Ayudar a preparar la comida', icon: 'dish', category: 'familia', effort: 2, timeOfDay: 'tarde', schedule: daily },
+      { title: 'Cuidar a los peques un rato', icon: 'hug', category: 'familia', effort: 3, timeOfDay: 'tarde', schedule: daily },
+      { title: 'Lavar los trastes', icon: 'dish', category: 'hogar', effort: 2, timeOfDay: 'noche', schedule: daily },
+      { title: 'Sacar la basura', icon: 'trashbin', category: 'hogar', effort: 1, timeOfDay: 'noche', schedule: daily },
+      { title: 'Dejar todo listo para mañana', icon: 'backpack', category: 'habito', effort: 1, timeOfDay: 'noche', schedule: daily },
+    ],
+  },
 ];
 
 const t = (title: string, icon: string, category: TaskTemplate['category'], effort: 1 | 2 | 3,
@@ -128,4 +143,20 @@ export const TASK_SUGGESTIONS: TaskTemplate[] = [
   t('Cuidar una planta', 'tree', 'otro', 1),
   t('Ayudar a un vecino', 'hand', 'otro', 2),
   t('Ordenar mis juguetes para regalar', 'gift', 'otro', 3),
+  // para hermanas y hermanos mayores (10 años o más)
+  t('Leer un capítulo de mi libro', 'book', 'lectura', 2, 'tarde'),
+  t('Ensayar mi instrumento 20 minutos', 'piano', 'creatividad', 2, 'tarde'),
+  t('Hacer 20 minutos de ejercicio', 'ball', 'cuerpo', 2),
+  t('Ayudar a un peque con su tarea', 'pencil', 'familia', 2, 'tarde'),
+  t('Doblar y guardar la ropa limpia', 'clothes', 'hogar', 2),
+  t('Regar las plantas', 'water', 'hogar', 1, 'manana'),
+  t('Sacar a pasear a la mascota', 'paw', 'cuerpo', 2),
+  t('Ordenar mi escritorio', 'broom', 'hogar', 1),
+  t('Escribir en mi diario', 'note', 'creatividad', 1, 'noche'),
+  t('Repasar mis apuntes 20 minutos', 'estudio', 'estudio', 2, 'tarde'),
+  t('Estudiar para mi próximo examen', 'pencil', 'estudio', 3, 'tarde'),
+  t('Aprender 5 palabras en inglés', 'ingles', 'estudio', 1),
+  t('Preparar mi ropa de mañana', 'clothes', 'habito', 1, 'noche'),
+  t('Un rato sin celular', 'phone', 'habito', 2),
+  t('Cocinar algo sencillo con ayuda', 'dish', 'familia', 3),
 ];

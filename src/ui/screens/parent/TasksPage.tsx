@@ -7,10 +7,10 @@ import { useState } from 'preact/hooks';
 import { taskList, type TaskRow } from '../../../core/selectors';
 import type { TaskDef } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
-import { Button, ConfirmDialog, EmptyState, Icon, IconButton, confetti, cx, toast } from '../../kit';
+import { Button, ConfirmDialog, EmptyState, Icon, IconButton, confetti, cx } from '../../kit';
 import { TaskEditor } from './TaskEditor';
 import { Ideas } from './Ideas';
-import { RewardLine, Section, TIMES, icon, lifeReward, scheduleText, type PageIntent } from './common';
+import { RewardLine, Section, TIMES, icon, lifeReward, scheduleText, type PageIntent, notify } from './common';
 
 export function TasksPage({ intent }: { intent: PageIntent }) {
   const app = useApp();
@@ -26,19 +26,19 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
 
   const togglePause = (t: TaskDef): void => {
     if (app.ok(app.actions.setTaskActive(t.id, !t.active)) === null) return;
-    toast(t.active ? { text: `En pausa: «${t.title}»`, icon: 'pause', tone: 'sky' } : { text: `De vuelta: «${t.title}»`, icon: 'play', tone: 'leaf' });
+    notify(t.active ? { text: `En pausa: «${t.title}»`, icon: 'pause', tone: 'sky' } : { text: `De vuelta: «${t.title}»`, icon: 'play', tone: 'leaf' });
   };
   const remove = (): void => {
     const t = deleting;
     setDeleting(null);
     if (!t || app.ok(app.actions.deleteTask(t.id)) === null) return;
-    toast({ text: 'Tarea borrada', icon: 'trash', tone: 'coral' });
+    notify({ text: 'Tarea borrada', icon: 'trash', tone: 'coral' });
   };
   const addVacaciones = (): void => {
     const n = app.ok(app.actions.addRoutine('vacaciones'));
     if (n === null) return;
     confetti({ count: 50 });
-    toast({ text: n ? `¡Listo! ${n} tareas nuevas` : 'Ya tenías estas tareas', icon: 'check', tone: 'leaf' });
+    notify({ text: n ? `¡Listo! ${n} tareas nuevas` : 'Ya tenías estas tareas', icon: 'check', tone: 'leaf' });
   };
 
   const editor = <TaskEditor open={editing.open} task={editing.task} onClose={() => setEditing(e => ({ ...e, open: false }))} />;
@@ -75,7 +75,7 @@ export function TasksPage({ intent }: { intent: PageIntent }) {
       <p class="s-parent__count">
         {active.length === 1 ? '1 tarea activa' : `${active.length} tareas activas`}
         {paused.length ? ` · ${paused.length} en pausa` : ''}
-        {kidCount > 1 ? ' · Diarias y para todos, salvo lo que diga cada una' : ' · Diarias, salvo lo que diga cada una'}
+        {' · Toca una para cambiarla'}
       </p>
 
       {groups.map(g => (

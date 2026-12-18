@@ -1,5 +1,7 @@
 /** Small helpers shared by the Mi día screens (Quests, Lighthouse, Map, Friends, Premios). */
+import type { Result } from '../../../core/game';
 import type { Reward } from '../../../core/types';
+import type { App } from '../../app/context';
 import { isIconName, rewardBurst, type FxPoint, type IconName, type QuestReward, type Tone } from '../../kit';
 
 /** A catalogue icon id, or the fallback when the id is not one of ours. */
@@ -50,4 +52,15 @@ export function monthDay(mmdd: string): string {
   const [m, d] = mmdd.split('-').map(Number);
   if (!m || !d) return mmdd;
   return `${d} de ${MONTHS[m - 1] ?? ''}`;
+}
+
+/**
+ * For actions that return `Result<void>` (travel, passQuest…): `app.ok()` hands back `undefined` on
+ * success, so a truthiness check would read it as a failure. True when the action worked; on failure
+ * the kind error toast is shown and false comes back.
+ */
+export function worked(app: App, result: Result<unknown>): boolean {
+  if (result.ok) return true;
+  app.ok(result);
+  return false;
 }

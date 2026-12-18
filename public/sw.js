@@ -55,7 +55,8 @@ self.addEventListener('activate', event => {
       }
     }
     for (const key of await caches.keys()) {
-      if (key.startsWith('shimu-') && key !== CACHE) await caches.delete(key);
+      // older builds of this game, and the caches of the study site that lived at this address before it
+      if ((key.startsWith('shimu-') && key !== CACHE) || key.startsWith('club-')) await caches.delete(key);
     }
     await self.clients.claim();
     for (const client of await self.clients.matchAll({ type: 'window' })) {

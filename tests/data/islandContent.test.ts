@@ -10,6 +10,8 @@ import { BOSQUE } from '../../src/data/islands/bosque';
 import { CORAL } from '../../src/data/islands/coral';
 import { SHIMU } from '../../src/data/islands/shimu';
 import type { IslandDef } from '../../src/data/islandDef';
+import { Nav, type Collider } from '../../src/engine/world/nav';
+import { heightFromField, landField } from '../../src/engine/world/terrain';
 import type { IslandQuestTemplate } from '../../src/data/schema';
 
 const data = CATALOGS;
@@ -118,5 +120,97 @@ describe('Aventura templates against the island layouts', () => {
       for (const n of d.npcs) if (data.npcs[n.npc]?.island !== d.id) wrong.push(`${d.id}: ${n.npc} lives on ${data.npcs[n.npc]?.island}`);
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+/** The four casita lots of Isla Shimu (docs/GAME_DESIGN.md §8 "Casitas"). */
+describe('Isla Shimu: the four casita lots', () => {
+  const LOT_IDS = ['home', 'home_twin', 'home_3', 'home_4'];
+  /** Collision radii of the props that matter for walking (the engine takes them from the models). */
+  const RADIUS: Record<string, number> = { casita: 2.2, mailbox: 0.4, planter: 0.5, tree_round: 0.6, tree_puff: 0.6, tree_pine: 0.6, tree_fruit: 0.6, palm: 0.5, rock_big: 1.0, bush: 0.7, lamp_post: 0.3 };
+  const colliders = (def: IslandDef, skip: string[] = []): Collider[] =>
+    def.props.filter(p => !skip.includes(p.id ?? '') && (p.solid ?? RADIUS[p.model] ?? 0) > 0).map(p => ({ x: p.x, z: p.z, r: p.solid ?? RADIUS[p.model] }));
+  const navFor = (def: IslandDef, skip: string[] = []): Nav => new Nav({
+    half: def.half,
+    ground: (x, z) => heightFromField(def, landField(def, x, z), x, z) >= 0.15 && !(def.ponds ?? []).some(p => Math.hypot(x - p.x, z - p.z) < p.r + 0.3),
+  }, colliders(def, skip), 0.3);
+
+  it('has one casita prop and one "home" spot per lot, with unique ids, in front (south) of the door', () => {
+    const casitas = SHIMU.props.filter(p => p.model === 'casita');
+    expect(casitas.map(p => p.id)).toEqual(LOT_IDS);
+    const homes = SHIMU.spots.filter(s => s.service === 'home');
+    expect(homes.map(s => s.id)).toEqual(LOT_IDS);
+    for (const id of LOT_IDS) {
+      const prop = casitas.find(p => p.id === id)!, spot = homes.find(s => s.id === id)!;
+      expect(spot.prop).toBe(id);
+      expect(spot.label).toBe('Mi casita');
+      expect(spot.z - prop.z).toBeGreaterThan(1.8);   // south of the house
+      expect(spot.z - prop.z).toBeLessThan(2.6);
+      expect(Math.abs(spot.x - prop.x)).toBeLessThan(1);   // on the door's side
+      expect(spot.r ?? 1.6).toBeGreaterThanOrEqual(1.6);
+    }
+    const spotIds = SHIMU.spots.map(s => s.id), propIds = SHIMU.props.map(p => p.id).filter(Boolean);
+    expect(new Set(spotIds).size).toBe(spotIds.length);
+    expect(new Set(propIds).size).toBe(propIds.length);
+  });
+
+  it('every lot looks different and the casitas keep a lane between them', () => {
+    const casitas = SHIMU.props.filter(p => p.model === 'casita');
+    const looks = casitas.map(p => JSON.stringify([p.params?.roof ?? 'default', p.params?.door ?? 'default']));
+    expect(new Set(looks).size).toBe(4);
+    for (const p of casitas) expect([undefined, 0, 1]).toContain(p.params?.variant);
+    for (let i = 0; i < casitas.length; i++) for (let j = i + 1; j < casitas.length; j++) {
+      const d = Math.hypot(casitas[i].x - casitas[j].x, casitas[i].z - casitas[j].z);
+      // two collision circles (the first two casitas, 5.0 apart, were there first) and room for a kid between the new ones
+      expect(d, `${casitas[i].id} / ${casitas[j].id}`).toBeGreaterThan(j < 2 ? 4.4 : 4.4 + 0.7);
+    }
+  });
+
+  it('the garden of a lot lives in props whose id starts with the lot id, near the lot', () => {
+    for (const id of ['home_3', 'home_4']) {
+      const lot = SHIMU.props.find(p => p.id === id)!;
+      const mine = SHIMU.props.filter(p => p.id?.startsWith(id + '_'));
+      expect(mine.length).toBeGreaterThan(0);
+      for (const p of mine) expect(Math.hypot(p.x - lot.x, p.z - lot.z), p.id).toBeLessThan(6.5);
+    }
+    // nothing else hangs on a lot that may be hidden: no prop of another lot sits inside its collision circle
+    for (const lot of SHIMU.props.filter(p => p.model === 'casita')) {
+      const inside = SHIMU.props.filter(p => p !== lot && !p.id?.startsWith(lot.id + '_') && (p.solid ?? 1) > 0 && Math.hypot(p.x - lot.x, p.z - lot.z) < 2.2 && !['grass_tuft'].includes(p.model));
+      expect(inside.map(p => p.id ?? p.model), lot.id).toEqual([]);
+    }
+  });
+
+  it('nothing solid, no find and no friend inside a casita, and no solid prop within 1.6 of a home spot', () => {
+    const casitas = SHIMU.props.filter(p => p.model === 'casita');
+    for (const c of casitas) {
+      for (const f of SHIMU.finds) expect(Math.hypot(f.x - c.x, f.z - c.z), `find ${f.id} vs ${c.id}`).toBeGreaterThan(2.4);
+      for (const n of SHIMU.npcs) expect(Math.hypot(n.x - c.x, n.z - c.z), `${n.npc} vs ${c.id}`).toBeGreaterThan(3);
+    }
+    for (const s of SHIMU.spots.filter(x => x.service === 'home')) {
+      const near = colliders(SHIMU).filter(c => !casitas.some(k => k.x === c.x && k.z === c.z) && Math.hypot(c.x - s.x, c.z - s.z) < c.r + 1.6);
+      expect(near, s.id).toEqual([]);
+    }
+  });
+
+  it('every home spot can be reached on foot from the spawn, with any one lot taken away or all present', () => {
+    for (const hidden of [[], ...LOT_IDS.map(id => [id])]) {
+      const nav = navFor(SHIMU, hidden);
+      for (const s of SHIMU.spots.filter(x => x.service === 'home' && !hidden.includes(x.id))) {
+        const p = nav.path(SHIMU.spawn.x, SHIMU.spawn.z, s.x, s.z);
+        expect(p, `${s.id} (without ${hidden.join(',') || 'nothing'})`).not.toBeNull();
+        const end = p![p!.length - 1];
+        expect(Math.hypot(end[0] - s.x, end[1] - s.z), s.id).toBeLessThan(s.r ?? 1.6);
+      }
+    }
+  });
+
+  it('the old finds and the mailbox are still reachable', () => {
+    const nav = navFor(SHIMU);
+    for (const f of SHIMU.finds) {
+      const p = nav.path(SHIMU.spawn.x, SHIMU.spawn.z, f.x, f.z);
+      expect(p, f.id).not.toBeNull();
+    }
+    const mail = SHIMU.spots.find(s => s.id === 'mailbox')!;
+    expect(nav.path(SHIMU.spawn.x, SHIMU.spawn.z, mail.x, mail.z)).not.toBeNull();
   });
 });

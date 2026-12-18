@@ -3,7 +3,9 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { InteractTarget, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { InteractTarget, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import { canPlace, firstFreeSpot } from '../core/room';
+import { CATALOGS } from '../data';
 
 type Handlers = { [K in keyof WorldEvents]?: Set<(p: WorldEvents[K]) => void> };
 
@@ -34,6 +36,15 @@ export function createStubWorld(): StubWorld {
   let mode: WorldMode = 'explore';
   let island: string | null = null;
   let pos: Vec2 = { x: 0, z: 0 };
+  // room: the same rules as the 3D room, so the decorating UI can be tested without WebGL
+  let room: RoomScene | null = null;
+  let selected: string | null = null;
+  const select = (uid: string | null) => {
+    if (uid === selected) return;
+    selected = uid;
+    const p = uid ? room?.room.placed.find(q => q.uid === uid) : undefined;
+    fire('roomSelect', p ? { uid: p.uid, item: p.item } : null);
+  };
   const note = (s: string) => { log.push(s); if (log.length > 200) log.shift(); };
   const fire = <K extends keyof WorldEvents>(ev: K, payload: WorldEvents[K]) => {
     handlers[ev]?.forEach(fn => fn(payload));
@@ -49,6 +60,33 @@ export function createStubWorld(): StubWorld {
     setPlayer() { note('setPlayer'); },
     setPreview() { note('setPreview'); },
     setVisitors(list) { note('setVisitors ' + list.length); },
+    setSpots(o) { note('setSpots ' + Object.keys(o).length); },
+    setRoom(scene) {
+      note('setRoom ' + (scene ? scene.room.placed.length : 'null'));
+      room = scene;
+      if (selected && !scene?.room.placed.some(p => p.uid === selected)) select(null);
+    },
+    roomAdd(item) {
+      note('roomAdd ' + item);
+      if (!room) return false;
+      const n = room.room.size;
+      const spot = firstFreeSpot(room.room, CATALOGS.items, item, { x: Math.floor(n / 2), z: Math.floor(n / 2) });
+      if (!spot) return false;
+      fire('roomPlace', { uid: null, ...spot });
+      return true;
+    },
+    roomSelect(uid) { note('roomSelect ' + uid); select(uid && room?.room.placed.some(p => p.uid === uid) ? uid : null); },
+    roomRotate() {
+      note('roomRotate');
+      const p = room?.room.placed.find(q => q.uid === selected);
+      if (!room || !p || p.wall !== undefined) return false;
+      for (let k = 1; k < 4; k++) {
+        const rot = ((p.rot + k) % 4) as 0 | 1 | 2 | 3;
+        const to = { item: p.item, x: p.x, z: p.z, rot };
+        if (canPlace(room.room, CATALOGS.items, to, p.uid).ok) { fire('roomPlace', { uid: p.uid, ...to }); return true; }
+      }
+      return false;
+    },
     setCollected(ids) { note('setCollected ' + ids.length); },
     setMarkers(list) { note('setMarkers ' + list.length); },
     setWorldState() { note('setWorldState'); },

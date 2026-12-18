@@ -5,14 +5,14 @@ This document is the contract for game rules. Every number in section 10 is mirr
 
 ## 1. Pitch
 
-**Shimu** is an original cozy 3D island life-sim for two twins (7–9, Spanish-speaking, learning
-English at school). The quest log is their **real** day: chores and habits a parent adds (and,
+**Shimu** is an original cozy 3D island life-sim for three siblings: two twins (7–9) and an
+older one (10+), Spanish-speaking, learning English at school. The quest log is their **real** day: chores and habits a parent adds (and,
 in a later layer, short study sessions built from their school material). Doing things in real
 life makes the island bloom: pearls for outfits, stars that relight the Star Lighthouse and open
 new islands, gift boxes, friends. A star mascot, **Lumi**, floats along as companion and guide.
 
 Play pattern: 10–25 minutes a day during a 3-week winter break (Dec 19 – Jan 8) and after, on a
-phone or tablet (touch first), shared device, two profiles. Must also be fun to just wander in.
+phone or tablet (touch first), up to four profiles on a device. Must also be fun to just wander in.
 
 Pillars: (1) real effort is the only way forward, (2) always kind, never punishing, (3) a toy
 world worth showing to a sibling, (4) the parent stays in control with almost no work.
@@ -23,11 +23,14 @@ world worth showing to a sibling, (4) the parent stays in control with almost no
 garden, shops, mailbox, quest board, lighthouse, balloon; real-life quests with optional parent
 approval; island quests; pearls, stars, XP/levels, streak, gift boxes, outfits and collections,
 friendship, letters; a second and third island unlocked by stars; seasonal fiesta dressing with
-a daily piñata; parent area (tasks, approvals, real-life coupons, letters, bonus stars, backup).
+a daily piñata; parent area (tasks, approvals, real-life coupons, letters, bonus stars, backup);
+the inside of the casita, decorated with furniture; visiting a sibling's casita; an older-sibling
+play style with their own goals.
 
 **Later layers (contracts already exist in `core/types.ts`, do not build yet):** study sessions
 (`StudyQuest`, `LearningApi`, content packs) given by the teacher NPCs, the lesson player and the
-parent's learning dashboard; room decorating with furniture; fishing; more islands.
+parent's learning dashboard; fishing; more islands; a family code so siblings on different devices
+see each other and the parent manages tasks from their own phone.
 Until study packs exist, `ctx.learning.planStudyTargets` returns nothing and the day is made of
 life quests + island quests. A parent can still add study as a normal task ("Repasar inglés").
 
@@ -58,7 +61,14 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | balloon travel | **Volar** | |
 | real-life coupons | **Premios** | |
 | parent area | **Zona de papás** | |
-| twin's daily greeting | **Cariñito** | |
+| sibling's daily greeting | **Cariñito** | |
+| the inside of the house | **Mi casita** ("Casita de Sol" for a sibling's) | |
+| decorate mode | **Decorar** | |
+| furniture | **Muebles** | wallpaper "Papel tapiz", floor "Piso" |
+| put a piece away | **Guardar** | back to the Mochila, never lost |
+| room upgrade | **Ampliar mi casita** | at Castor's |
+| visiting | **Visitar** | |
+| an older player's own goals | **Mis metas** | |
 | rarity 1–4 | Común, Especial, Raro, Legendario | |
 
 Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
@@ -90,7 +100,8 @@ task creation time.
   says "aún no" → no reward; if it is still the quest's day the quest goes back to `open` so the
   kid can do it properly, otherwise it becomes `rejected`. Pending quests survive day rollover
   (kept in the new day's list with their own `day`) and auto-approve after
-  `approvalAutoDays`. No clawbacks, ever.
+  `approvalAutoDays`, except a player's own goals (Mis metas, `LifeQuest.self`), which keep waiting
+  until a parent answers (they still count for ¡Día completo!). No clawbacks, ever.
 - **Hoy no** (pass) → `passed`: no reward, not required for the day. Limited per day.
 - When the parent edits tasks mid-day: missing quests are added, still-open quests are updated or
   removed to match; `done`/`pending`/`passed` quests are never touched or duplicated.
@@ -122,7 +133,7 @@ in `done`/`pending`/`passed`, and at least one of them `done` or `pending`. Clai
 - **Racha**: a day counts when at least one life/study quest was done (or is pending). A missed
   day uses a **Comodín** if there is one, otherwise the streak restarts silently. Days on which
   the profile had no life/study quests at all neither count nor break it. Milestones pay boxes.
-- **Cajas**: three tiers; contain outfit pieces by rarity plus pearls. Duplicate protection:
+- **Cajas**: three tiers; contain outfit pieces and furniture by rarity plus pearls. Duplicate protection:
   roll a rarity, pick uniformly among pieces of that rarity the profile does not own (in season,
   source `box`); if none, try lower then higher rarities; if the profile owns everything, pay
   pearls instead. Pity: after `pityBoxes` boxes without a Raro or better, the next box's first
@@ -166,12 +177,59 @@ Islands: `shimu` Isla Shimu (home), `coral` Cayo Coral (sandbars, tide pools, gi
 `bosque` Bosque Susurro (giant mushrooms, storybook forest), and two marked `soon`:
 `cumbre` Cumbre Estelar, `numeros` Laguna Cristal.
 
-## 8. Twins
+## 8. Brothers and sisters
 
-Separate profiles and economies on one device. The other twin's avatar strolls on your island
-wearing their current outfit. Once a day you can send your twin a **Cariñito**: a system-made
-letter with a few pearls for them (nothing leaves the sender's wallet, so there is nothing to
-exploit). Shared team milestones at the lighthouse. No comparisons, rankings or "who has more".
+Up to four profiles, separate economies. Text never assumes how many siblings there are or their
+gender: always the sibling's name.
+
+- **Casitas.** Isla Shimu has four house lots. Each profile owns the lot of its position in the
+  player list (the first player the first lot, and so on), so a casita is the same house no matter
+  who is playing: mine says "Mi casita", the others "Casita de <name>", empty lots show nothing.
+  Roof colour = the owner's accent colour.
+- **Strolling.** The other players' animals stroll on your island wearing their current outfit.
+  Tapping one: "Saludar" (Cariñito) and "Visitar su casita".
+- **Visitar.** Walking into a sibling's casita shows their room exactly as they left it, with
+  their animal inside (it waves; yours stands by the door), and a small "Su avance" card: level,
+  stars, racha, friends' hearts, Álbum finds, collections, islands, and whether today is already
+  ¡Día completo!. Nothing can be moved or taken. Not live: it is the sibling's last saved state.
+  The first visit of the day to each sibling pays the visitor 2 XP and leaves the owner a short
+  note in their Buzón ("Luna visitó tu casita"), at most one per visitor per day. No rankings and
+  no side-by-side comparisons anywhere: you look at their world, not at a scoreboard.
+- **Cariñito.** Once a day you can send each sibling a Cariñito: a system-made letter with a few
+  pearls for them (nothing leaves the sender's wallet). One per sender and receiver pair per day.
+- Shared team milestones at the lighthouse count everyone's stars.
+
+**Play style** (`Profile.stage`, asked in the creator as an age, only the band is stored; a parent
+can change it in Zona de papás):
+- `peque` (about 5–9): the default. New-reader text, read-aloud on.
+- `grande` (10+): more of a to-do list. Read-aloud is off unless they turn it on. They can add
+  their own goals, **Mis metas**, from Mi día: a title, an effort (1–3) and "solo hoy" or "todos
+  los días". A goal is a normal life quest for that player only; by default it waits for a parent's
+  OK before paying (family option), and at most 6 are active and 3 are added per day. Parents see
+  and can edit or remove them in Tareas. Starter routine "Hermana o hermano mayor" in
+  `src/data/routines.ts`.
+
+## 8b. Mi casita (the inside)
+
+A cozy cut-away room seen from a corner: a square of 8×8 cells (0.5 units each) that grows to
+10×10 and 12×12 with **Ampliar mi casita** at Castor's (400 pearls from level 4; 1200 pearls from
+level 9). Two walls show (a window on one, the door on the other); the light follows the time of
+day and lamps glow at night. The owner's animal lives there: it wanders, sits and naps.
+
+- **Muebles** are items (`kind: 'furniture'`, `ItemDef.furniture`): floor pieces block their cells,
+  rugs lie under everything, wall pieces hang on the two walls, small things stand on the floor or
+  on top of tables and dressers. A piece can be owned several times. **Papel tapiz** and **Piso**
+  are items too (`kind: 'wall'` / `'floor'`), owned once and swapped freely.
+- **Decorar**: tap a piece in the tray to put it in the room, drag pieces with a finger, a button
+  turns the selected piece, **Guardar** puts it back in the Mochila. Every move is saved at once;
+  nothing is ever lost. Tapping a piece outside Decorar shows its English word.
+- Every new player starts with a bed, a round rug, a little table, a floor lamp and a plant,
+  already placed.
+- Where furniture comes from: Tito's Tiendita sells 6 pieces a day (**Muebles** tab, same rotation
+  for everyone, filtered by level) and, while a season is on, every in-season seasonal piece the
+  level allows (up to `room.shopSeasonMax` = 8) on top of those 6, so no fiesta piece can be missed; Castor sells the upgrades and 4 wallpapers/floors a day; gift
+  boxes can hold furniture (a piece not owned yet); furniture sets are **Colecciones** with a
+  bonus; fiesta pieces are sold only in season.
 
 ## 9. Parent area (Zona de papás, 4-digit PIN)
 
@@ -181,7 +239,8 @@ exploit). Shared team milestones at the lighthouse. No comparisons, rankings or 
 - Premios: real-life coupons kids buy with pearls; the parent marks them delivered.
 - Letters to a child (optional gift), bonus stars with a note (capped per day).
 - Options: approval default, passes per day, day start hour, quiet hours, sound.
-- Profiles: rename, new look, delete (with confirmation). Backup: export/import a text code.
+- Profiles: rename, new look, play style (peque / grande), delete (with confirmation). Backup:
+  export/import a text code.
 - Remote channel: the app reads `remote/tasks.json` from the site at launch, so tasks and
   letters can also be published as a file. Idempotent by id.
 - Forgot the PIN: solve a two-digit × two-digit multiplication to reset it.
@@ -204,11 +263,15 @@ exploit). Shared team milestones at the lighthouse. No comparisons, rankings or 
   6 pearls + 8 XP, at most 5 paid per day.
 - Día completo: 1 Cajita + 10 pearls + 1 star + 20 XP.
 - Regalo del día, cycle by number of claims: 8, 10, 12 pearls, Cajita, 12, 15 pearls, Caja.
-- Cariñito: receiver 5 pearls + 2 XP by letter; sender 2 XP. Once per day per sender.
+- Cariñito: receiver 5 pearls + 2 XP by letter; sender 2 XP. Once per day per sender and
+  receiver pair (with three siblings each can send two and receive two a day).
+- Visiting a sibling's casita: 2 XP for the first visit of the day to each sibling.
+- Mis metas (grande players): at most 6 active, at most 3 added per day; rewards by effort like
+  any life quest.
 - Parent bonus stars: 1–5 per grant, at most 10 per profile per day; each star also pays 5 XP.
 - Parent letter gift: up to 100 pearls and/or one Cajita.
 - Passes ("Hoy no"): `dailyPasses` default 1 (parent can set 0–3).
-- Pending approvals auto-approve after 3 days (`approvalAutoDays`).
+- Pending approvals auto-approve after 3 days (`approvalAutoDays`); own goals (Mis metas) never do.
 
 **Levels**: XP needed from level L to L+1 = 50 + 25·(L−1). Max level 30.
 Level-up reward: Cajita + 15 pearls; levels 5, 10, 15, 20, 25, 30: Cajota + 40 pearls instead.
@@ -238,6 +301,12 @@ Everything owned → pearls instead: 10 / 20 / 40 / 80 by rarity. `pityBoxes` = 
 **Prices** (pearls): outfit Común 30–60, Especial 80–140, Raro 180–260; Legendario is never
 sold. Seeds 10–20. Treats 12–30. Finds sell for 3 / 6 / 12 / 25 by rarity. Outfits cannot be
 sold. Boutique shows 8 pieces a day.
+Furniture Común 20–70, Especial 80–160, Raro 180–320 (Legendario only from boxes or sets);
+wallpapers and floors 60–180; furniture cannot be sold. Tito shows 6 furniture pieces a day
+(while a season is on, every in-season seasonal piece the level allows is also on sale, up to 8: `shopSeasonMax`), Castor 4 wallpapers/floors a day.
+
+**Mi casita**: room 8×8 cells; "Ampliar mi casita" → 10×10 for 400 pearls from level 4, →
+12×12 for 1200 pearls from level 9. At most 70 pieces standing in a room.
 
 **Friendship**: first talk of the day +2 (and 4 XP); gift +3, loved gift +6 (one gift per NPC
 per day); island quest with the NPC +3. Heart levels at 4, 12, 26, 46, 72 points. Level rewards:
@@ -250,7 +319,8 @@ harvest gives 2–3 produce. Six plots.
 
 **Piñata**: 15 pearls + 1 candy per day; fiesta collection pieces on hit days 1, 4, 8 and 12.
 
-**New profile**: 30 pearls, one Cajita ("de bienvenida"), the three starter outfit pieces.
+**New profile**: 30 pearls, one Cajita ("de bienvenida"), the three starter outfit pieces, and
+the five starter furniture pieces already placed in the room.
 
 Pacing targets for a typical kid (4 life quests a day of mixed effort, 2 island quests, talks to
 friends, sells finds): about 9 stars, 150 pearls and 160 XP a day → Cayo Coral on day 2, Bosque
@@ -273,5 +343,7 @@ Susurro around day 5, level 9 around day 7 and 15 around day 21, 55–65 box pie
 ## 12. Safety and tone
 
 No ads, no purchases, no chat, no links out, no free text shared anywhere, no AI chat for kids.
+An older player's own goal titles are free text that stays inside the family (they appear only in
+that player's Mi día and in Zona de papás).
 No dark patterns: no loss aversion, no timers pressuring play, a clear "ya terminaste por hoy"
 state. The island stays playable after the day is complete. Everything stays on the device.

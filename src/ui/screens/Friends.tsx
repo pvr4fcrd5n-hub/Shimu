@@ -27,10 +27,21 @@ function FriendsScreen({ close }: ScreenComponentProps<'friends'>) {
       {!met.length && (
         <p class="s-friends__intro"><Icon name="hand" size={30} /><span>¡Ve a saludar a quien veas en la isla! Así se hacen amigos.</span></p>
       )}
-      <div class="s-friends__grid">
-        {met.map((f, i) => <FriendCard key={f.npc} f={f} index={i} />)}
-        {unmet.map((f, i) => <UnknownCard key={f.npc} f={f} index={met.length + i} />)}
-      </div>
+      {met.length > 0 && (
+        <section class="s-friends__section" aria-label="Tus amigos">
+          <div class="s-friends__grid">
+            {met.map((f, i) => <FriendCard key={f.npc} f={f} index={i} />)}
+          </div>
+        </section>
+      )}
+      {unmet.length > 0 && (
+        <section class="s-friends__section" aria-label="Amigos por conocer">
+          {met.length > 0 && <h3 class="s-friends__head"><Icon name="sparkle" size={24} />Por conocer</h3>}
+          <div class="s-friends__grid is-unknown">
+            {unmet.map((f, i) => <UnknownCard key={f.npc} f={f} index={met.length + i} />)}
+          </div>
+        </section>
+      )}
     </Panel>
   );
 }
@@ -41,31 +52,33 @@ function FriendCard({ f, index }: { f: FriendInfo; index: number }) {
   const tone = TONES[index % TONES.length];
   const value = f.progress.max ? 5 : f.hearts + f.progress.pct;
   const islandName = app.game.data.islands.find(i => i.id === f.island)?.name;
+  const total = app.game.data.npcs[f.npc]?.loves.length ?? 0;
+  const hidden = Math.max(0, total - f.knownLoves.length);
+  // one line about today: the gift is the best news, then saying hello, then "done"
+  const today = f.canGift
+    ? <span class="s-friends__today is-gift"><Icon name="gift" size={20} />¡Regálale algo!</span>
+    : f.talkedToday
+      ? <span class="s-friends__today is-done"><Icon name="check" size={20} mono />Ya platicaron hoy</span>
+      : <span class="s-friends__today is-todo"><Icon name="hand" size={20} />Ve a saludar</span>;
   return (
     <article class={cx('s-friends__card', `tone-${tone}`)} style={{ animationDelay: `${Math.min(index, 10) * 50}ms` }} aria-label={f.name}>
       <button type="button" class="s-friends__pic" onClick={() => app.say(f.name)} aria-label={`${f.name}. Escuchar su nombre`}>
-        <AvatarFrame src={thumb} size={92} tone={tone} />
+        <AvatarFrame src={thumb} size={84} tone={tone} />
       </button>
       <div class="s-friends__info">
         <h3 class="s-friends__name">{f.name}</h3>
         <p class="s-friends__role">{f.role}{islandName && f.island !== 'shimu' ? ` · ${islandName}` : ''}</p>
-        <Hearts value={value} size={28} label={`Amistad con ${f.name}`} class="s-friends__hearts" />
-        <ul class="s-friends__today">
-          {f.talkedToday
-            ? <li class="is-done"><Icon name="check" size={20} mono />Hoy ya platicaron</li>
-            : <li class="is-todo"><Icon name="hand" size={20} />¡Ve a saludar!</li>}
-          {f.canGift && <li class="is-gift"><Icon name="gift" size={20} />Puedes regalarle algo</li>}
-        </ul>
+        <Hearts value={value} size={26} label={`Amistad con ${f.name}`} class="s-friends__hearts" />
+        {today}
       </div>
-      <div class="s-friends__loves">
-        <span class="s-friends__loves-title"><Icon name="heart" size={20} />Le encanta</span>
-        {f.knownLoves.length ? (
-          <ul class="s-friends__loves-list">
-            {f.knownLoves.map(item => <LoveTile key={item} item={item} />)}
-          </ul>
-        ) : (
-          <span class="s-friends__loves-none">Regálale cosas para descubrirlo.</span>
-        )}
+      <div class="s-friends__foot">
+        <ul class="s-friends__loves" aria-label={`Le encanta a ${f.name}`}>
+          <li class="s-friends__loves-title"><Icon name="heart" size={24} /><span>Le encanta</span></li>
+          {f.knownLoves.map(item => <LoveTile key={item} item={item} />)}
+          {Array.from({ length: hidden }, (_, i) => (
+            <li key={`?${i}`} class="s-friends__guess" aria-label="Aún no lo sabes"><span aria-hidden="true">?</span></li>
+          ))}
+        </ul>
       </div>
     </article>
   );
@@ -94,7 +107,7 @@ function UnknownCard({ f, index }: { f: FriendInfo; index: number }) {
         <p class="s-friends__role">{f.role}</p>
         <p class={cx('s-friends__where', !f.reachable && 'is-far')}>
           <Icon name={f.reachable ? 'pin' : 'balloon'} size={22} />
-          {f.reachable ? `Vive en ${islandName}. ¡Búscale y saluda!` : `Vive en ${islandName}. Junta estrellas para volar ahí.`}
+          <span>{f.reachable ? `Está en ${islandName}. ¡Búscale!` : `Vive en ${islandName}. ¡A volar!`}</span>
         </p>
       </div>
     </article>

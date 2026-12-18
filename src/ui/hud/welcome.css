@@ -1,0 +1,90 @@
+/* Lumi's first welcome on the island (Welcome.tsx). A light veil, Lumi big, one bubble at a time. */
+.h-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-hud) + 2);
+  pointer-events: auto;
+  background: linear-gradient(180deg, rgb(74 59 92 / 0.06) 0%, rgb(74 59 92 / 0.12) 45%, rgb(74 59 92 / 0.32) 100%);
+  animation: app-fade-in var(--dur-4) var(--ease-out) both;
+  -webkit-tap-highlight-color: transparent;
+}
+.h-welcome__talk {
+  position: absolute;
+  left: var(--edge-l);
+  right: var(--edge-r);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+.h-welcome__lumi {
+  margin-bottom: -10px;
+  filter: drop-shadow(0 4px 0 rgb(255 255 255 / 0.9)) drop-shadow(0 8px 12px rgb(var(--shadow-rgb) / 0.25));
+  animation: k-pop-in var(--dur-4) var(--ease-bounce) both;
+}
+.h-welcome__say {
+  width: 100%;
+}
+.h-welcome__say .k-say__text {
+  font-size: var(--fs-lg);
+}
+.h-welcome__foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-height: 52px;
+  margin-top: 2px;
+}
+.h-welcome__skip {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+}
+.h-welcome__dots {
+  display: flex;
+  gap: 8px;
+}
+.h-welcome__dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.7);
+  box-shadow: 0 1px 0 rgb(var(--shadow-rgb) / 0.25);
+  transition: width var(--dur-3) var(--ease-out), background var(--dur-3);
+}
+.h-welcome__dots i.is-on {
+  width: 26px;
+  border-radius: var(--r-pill);
+  background: var(--c-lemon);
+}
+/* Lumi points at Mi día: a pulsing ring that is itself the button. */
+.h-welcome__ring {
+  position: fixed;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: var(--r-xl);
+  box-shadow: 0 0 0 4px var(--c-lemon), 0 0 0 10px rgb(255 226 122 / 0.45);
+  cursor: pointer;
+  animation: h-welcome-ring 1.3s var(--ease-in-out) infinite;
+}
+.h-welcome__ring:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 6px;
+}
+@keyframes h-welcome-ring {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.07; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-welcome, .h-welcome__lumi, .h-welcome__ring { animation: none; }
+}
+:root[data-motion='reduced'] .h-welcome,
+:root[data-motion='reduced'] .h-welcome__lumi,
+:root[data-motion='reduced'] .h-welcome__ring { animation: none; }

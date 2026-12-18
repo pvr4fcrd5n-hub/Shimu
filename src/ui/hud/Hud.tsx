@@ -14,7 +14,8 @@ import type { ScreenId } from '../app/uiState';
 import { Joystick } from './Joystick';
 import { NextCard } from './NextCard';
 import { WordBubble } from './WordBubble';
-import { WIDE, useMedia } from './util';
+import { Welcome } from './Welcome';
+import { WIDE, useMedia, useWelcomeOpen } from './util';
 import './hud.css';
 
 const WALK_TIP = 'walk';
@@ -79,6 +80,7 @@ export function Hud() {
   const near = useUi(s => s.near);
   const moving = useUi(s => s.moving);
   const wide = useMedia(WIDE);
+  const welcome = useWelcomeOpen();
 
   // the first time the kid walks, the "how to walk" hint goes away for good
   useEffect(() => { if (moving && !tipSeen) app.actions.markTipSeen(WALK_TIP); }, [moving, tipSeen]);
@@ -123,7 +125,7 @@ export function Hud() {
             <ActionButton icon={act.icon} label={act.verb} tone={act.tone} pulse onClick={() => app.world.useNearest()} />
           </div>
         ) : undefined}
-        bottomCard={<NextCard next={info.next} />}
+        bottomCard={welcome ? undefined : <NextCard next={info.next} />}
         dock={
           <Dock>
             {DOCK.map(d => <NavButton key={d.id} icon={d.icon} label={d.label} tone={d.tone} {...dockCount(d.id)} onClick={() => ui.open(d.id, {})} />)}
@@ -131,7 +133,7 @@ export function Hud() {
         }
       >
         <WordBubble />
-        {!tipSeen && (
+        {!tipSeen && !welcome && (
           <div class="h-tip k-hud" role="note">
             <span class="h-tip__hand" aria-hidden="true">
               <Icon name="hand" size={34} />
@@ -141,6 +143,7 @@ export function Hud() {
         )}
       </HudLayer>
       <Joystick />
+      <Welcome />
     </>
   );
 }

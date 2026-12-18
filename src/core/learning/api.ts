@@ -69,6 +69,17 @@ export interface Checked { ok: boolean; correct: unknown }
 export interface LearningApi {
   lib: ContentLibrary;
   /**
+   * Replace the content (packs arrive from the network after launch, and again when they are
+   * updated). Mastery is keyed by item ids, so nothing a child learned is lost.
+   */
+  setPacks(packs: ContentPack[]): void;
+  /**
+   * Offer new packs to a player: every pack marked `default` whose `audience` fits the player's play
+   * style and that their study plan has never seen is added to `profile.study.packs` as 'all'
+   * (mutates the profile, call it inside a game action). Returns the ids it added.
+   */
+  offerPacks(profile: Profile): PackId[];
+  /**
    * Choose up to `count` study quests for today from the profile's study plan: prefers skills with
    * due reviews, then skills in progress, then the next new skill; spreads across subjects.
    * Returns [] when the plan has no usable pack.

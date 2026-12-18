@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIES, OUTFIT_SLOTS, type ItemDef, type Rarity } from '../../src/core/types';
-import { FIND_MODELS, MISC_MODELS, OUTFIT_MODELS, PRODUCE_FOR_GARDEN } from '../../src/data/modelKit';
 import {
-  CATALOGS, ITEM_COLORS, boxPool, collectionOfItem, itemColors, itemDef, itemModel, rarityName, shopPool,
+  FIND_MODELS, FLOOR_PATTERNS, FURNITURE_MODELS, MISC_MODELS, OUTFIT_MODELS, PRODUCE_FOR_GARDEN, WALL_PATTERNS,
+} from '../../src/data/modelKit';
+import {
+  CATALOGS, ITEM_COLORS, boxPool, collectionOfItem, furnitureItems, furnitureModel, furnitureWord, itemColors, itemDef,
+  itemEnglish, itemModel, rarityName, roomStyleItems, shopPool,
 } from '../../src/data/index';
+import { isFurnitureCollection } from '../../src/data/collections';
+import { canPlace, normalizeRoom } from '../../src/core/room';
+import type { RoomState } from '../../src/core/types';
 import { SHIMU_SPOTS } from '../../src/data/questTemplates';
+import { CONFIG } from '../../src/core/config';
 
 // ── Design numbers (docs/GAME_DESIGN.md §10, §11). Repeated here on purpose: the test is the check. ──
 const OUTFIT_PRICE: Record<1 | 2 | 3, [number, number]> = { 1: [30, 60], 2: [80, 140], 3: [180, 260] };
@@ -12,6 +19,8 @@ const FIND_SELL: Record<Rarity, number> = { 1: 3, 2: 6, 3: 12, 4: 25 };
 const SEED_PRICE: [number, number] = [10, 20];
 const TREAT_PRICE: [number, number] = [12, 30];
 const SHOP_TIERS = [1, 3, 6, 9, 12];
+const FURNITURE_PRICE: Record<1 | 2 | 3, [number, number]> = { 1: [20, 70], 2: [80, 160], 3: [180, 320] };
+const ROOM_STYLE_PRICE: [number, number] = [60, 180];
 const ISLAND_STARS: Record<string, number> = { shimu: 0, coral: 12, bosque: 40, cumbre: 90, numeros: 150 };
 const SOON = ['cumbre', 'numeros'];
 const FIESTA = { from: '12-16', to: '01-06' };
@@ -33,6 +42,10 @@ const ICONS = new Set(('explore quests boxes bag outfits fly map home shop pearl
 const C = CATALOGS;
 const outfits = C.itemList.filter(i => i.kind === 'outfit');
 const finds = C.itemList.filter(i => i.kind === 'find');
+const furniture = C.itemList.filter(i => i.kind === 'furniture');
+const styles = C.itemList.filter(i => i.kind === 'wall' || i.kind === 'floor');
+const outfitCollections = C.collections.filter(c => !isFurnitureCollection(c));
+const furnitureCollections = C.collections.filter(c => isFurnitureCollection(c));
 const outfitModel = new Map(OUTFIT_MODELS.map(m => [m.id, m]));
 const findModel = new Map(FIND_MODELS.map(m => [m.id, m]));
 const miscModel = new Map(MISC_MODELS.map(m => [m.id, m]));
@@ -80,6 +93,8 @@ describe('items', () => {
   it('colours are soft #RRGGBB hexes (never pure black, white or grey)', () => {
     for (const i of outfits) for (const h of i.outfit!.colors ?? []) expect(isSoftHex(h), `${i.id} ${h}`).toBe(true);
     for (const [id, cs] of Object.entries(ITEM_COLORS)) for (const h of cs) expect(isSoftHex(h), `${id} ${h}`).toBe(true);
+    for (const i of furniture) for (const h of i.furniture!.colors ?? []) expect(isSoftHex(h), `${i.id} ${h}`).toBe(true);
+    for (const i of styles) for (const h of i.style!.colors) expect(isSoftHex(h), `${i.id} ${h}`).toBe(true);
     for (const n of C.npcList) {
       for (const h of [n.avatar.fur, n.avatar.belly, n.avatar.accent]) expect(isSoftHex(h), `${n.id} ${h}`).toBe(true);
     }
@@ -224,8 +239,8 @@ describe('collections', () => {
     expect(new Set(C.collections.map(c => c.name)).size).toBe(C.collections.length);
   });
 
-  it('each holds exactly 4 existing outfit pieces in different slots, tagged with the collection', () => {
-    for (const c of C.collections) {
+  it('outfit sets hold exactly 4 existing outfit pieces in different slots, tagged with the collection', () => {
+    for (const c of outfitCollections) {
       expect(c.pieces, c.id).toHaveLength(4);
       const defs = c.pieces.map(id => itemDef(id));
       for (const d of defs) {
@@ -244,6 +259,7 @@ describe('collections', () => {
     for (const o of outfits) {
       if (o.outfit!.collection) expect(collectionOfItem(o.id)?.id, o.id).toBe(o.outfit!.collection);
     }
+    for (const f of furniture) expect(collectionOfItem(f.id)?.id, f.id).toBe(f.furniture!.collection);
   });
 
   it('has a themed collection for coral and for bosque', () => {
@@ -251,8 +267,8 @@ describe('collections', () => {
     expect(C.collections.some(c => c.theme === 'island:bosque')).toBe(true);
   });
 
-  it('regular collections can actually be completed from boxes', () => {
-    for (const c of C.collections.filter(c => c.id !== 'col_team' && c.id !== 'col_fiesta')) {
+  it('regular outfit collections can actually be completed from boxes', () => {
+    for (const c of outfitCollections.filter(c => c.id !== 'col_team' && c.id !== 'col_fiesta')) {
       for (const id of c.pieces) expect(itemDef(id)!.sources, `${c.id} ${id}`).toContain('box');
     }
   });
@@ -299,8 +315,9 @@ describe('finds and other things', () => {
     }
   });
 
-  it('non-outfit, non-find items use misc models from the kit', () => {
-    for (const i of C.itemList.filter(i => i.kind !== 'outfit' && i.kind !== 'find')) {
+  it('non-outfit, non-find, non-room items use misc models from the kit', () => {
+    const room = new Set(['furniture', 'wall', 'floor']);
+    for (const i of C.itemList.filter(i => i.kind !== 'outfit' && i.kind !== 'find' && !room.has(i.kind))) {
       expect(miscModel.has(i.model ?? ''), `${i.id} ${i.model}`).toBe(true);
     }
   });
@@ -352,6 +369,222 @@ describe('finds and other things', () => {
     const keys = ['streak14', 'faro', ...[...npcIds].map(n => `friend:${n}`)];
     expect(Object.keys(C.stickers).sort()).toEqual(keys.sort());
     for (const id of Object.values(C.stickers)) expect(itemDef(id)?.kind, id).toBe('sticker');
+  });
+});
+
+describe('furniture (Muebles)', () => {
+  const shape = new Map(FURNITURE_MODELS.map(m => [m.id, m]));
+  const fiestaShapes = ['fu_fiesta_tree', 'fu_gifts', 'fu_nochebuena', 'fu_pinata', 'fu_wreath', 'fu_lantern_paper', 'fu_snow_globe'];
+
+  it('about 115 pieces with fu_ ids, each copying its shape from the model kit', () => {
+    expect(furniture.length).toBeGreaterThanOrEqual(100);
+    expect(furniture.length).toBeLessThanOrEqual(140);
+    expect(furnitureItems().map(i => i.id)).toEqual(furniture.map(i => i.id));
+    for (const f of furniture) {
+      expect(f.id, f.id).toMatch(/^fu_[a-z0-9_]+$/);
+      const spec = f.furniture!;
+      const m = shape.get(spec.model);
+      expect(m, `${f.id} shape ${spec.model}`).toBeDefined();
+      expect(f.model, f.id).toBe(spec.model);
+      expect(itemModel(f.id), f.id).toBe(spec.model);
+      expect({ kind: spec.kind, w: spec.w, d: spec.d, top: spec.top, glow: !!spec.glow, seat: !!spec.seat }, f.id)
+        .toEqual({ kind: m!.kind, w: m!.w, d: m!.d, top: m!.top, glow: !!m!.glow, seat: !!m!.seat });
+      expect(spec.colors?.length, f.id).toBe(m!.colors.length);
+      for (const h of spec.colors!) expect(h, f.id).toMatch(HEX);
+      expect(itemColors(f.id), f.id).toEqual(spec.colors);
+      expect(f.sell, f.id).toBeUndefined(); // furniture cannot be sold
+    }
+  });
+
+  it('uses every furniture shape at least once', () => {
+    const used = new Set(furniture.map(f => f.furniture!.model));
+    expect(FURNITURE_MODELS.filter(m => !used.has(m.id)).map(m => m.id)).toEqual([]);
+  });
+
+  it('two pieces never look identical (same shape and colours)', () => {
+    const seen = new Map<string, string>();
+    for (const f of furniture) {
+      const key = `${f.furniture!.model}|${f.furniture!.colors!.join(',').toUpperCase()}`;
+      expect(seen.get(key), `${f.id} looks like ${seen.get(key)}`).toBeUndefined();
+      seen.set(key, f.id);
+    }
+  });
+
+  it('prices inside the rarity band and a shop tier when sold; Legendario only from boxes', () => {
+    for (const f of furniture) {
+      if (f.rarity === 4) {
+        expect(f.price, f.id).toBeUndefined();
+        expect(f.minLevel, f.id).toBeUndefined();
+        expect(f.sources, f.id).toEqual(['box']);
+        continue;
+      }
+      expect(f.price !== undefined, f.id).toBe(f.sources.includes('shop'));
+      if (f.price !== undefined) {
+        expect(inBand(f.price, FURNITURE_PRICE[f.rarity as 1 | 2 | 3]), `${f.id} ${f.price}`).toBe(true);
+        expect(SHOP_TIERS, f.id).toContain(f.minLevel);
+      }
+    }
+  });
+
+  it('rarity mix within 10 points of 45 / 33 / 17 / 5 %', () => {
+    const target: Record<Rarity, number> = { 1: 45, 2: 33, 3: 17, 4: 5 };
+    for (const r of [1, 2, 3, 4] as Rarity[]) {
+      const pct = (100 * furniture.filter(f => f.rarity === r).length) / furniture.length;
+      expect(Math.abs(pct - target[r]), `${rarityName(r)} ${pct.toFixed(1)}%`).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it('most pieces are sold by Tito and in the boxes; every tier has pieces, plenty at level 1', () => {
+    const sold = furniture.filter(f => f.price !== undefined);
+    const boxed = furniture.filter(f => f.sources.includes('box'));
+    expect(sold.length / furniture.length).toBeGreaterThan(0.8);
+    expect(boxed.length / furniture.length).toBeGreaterThan(0.8);
+    for (const t of SHOP_TIERS) expect(sold.some(f => f.minLevel === t), `tier ${t}`).toBe(true);
+    expect(sold.filter(f => f.minLevel === 1 && !f.season).length).toBeGreaterThanOrEqual(CONFIG.room.shopSize * 2);
+    for (const r of [1, 2, 3, 4] as Rarity[]) expect(boxed.some(f => f.rarity === r), `box rarity ${r}`).toBe(true);
+    // box pieces are never seasonal or starter pieces
+    for (const f of boxed) {
+      expect(f.season, f.id).toBeUndefined();
+      expect(f.sources, f.id).not.toContain('starter');
+    }
+  });
+
+  it('fiesta shapes: fiesta season, sold only by Tito', () => {
+    for (const f of furniture.filter(f => fiestaShapes.includes(f.furniture!.model))) {
+      expect(f.season, f.id).toEqual(FIESTA);
+      expect(f.sources, f.id).toEqual(['shop']);
+    }
+    for (const f of furniture.filter(f => f.season)) expect(fiestaShapes, f.id).toContain(f.furniture!.model);
+  });
+
+  it('five starter pieces: owned from the start, also sold for a second copy', () => {
+    expect(C.starterFurniture).toEqual(['fu_bed', 'fu_rug_round', 'fu_table', 'fu_lamp_floor', 'fu_plant']);
+    for (const id of C.starterFurniture!) {
+      const d = itemDef(id)!;
+      expect(d.kind, id).toBe('furniture');
+      expect(d.rarity, id).toBe(1);
+      expect(d.sources, id).toEqual(['starter', 'shop']);
+      expect(d.price, id).toBeDefined();
+      expect(d.furniture!.collection, id).toBeUndefined();
+    }
+  });
+
+  it('the starter room places the five starter pieces, each one valid after the ones before it', () => {
+    const room: RoomState = { size: CONFIG.room.sizes[0]!, wall: null, floor: null, placed: [] };
+    expect(C.starterRoom!.map(p => p.item).sort()).toEqual([...C.starterFurniture!].sort());
+    C.starterRoom!.forEach((p, i) => {
+      expect(canPlace(room, C.items, p), p.item).toEqual({ ok: true });
+      room.placed.push({ uid: `s${i}`, ...p });
+    });
+    expect(normalizeRoom(room, C.items).removed).toEqual([]);
+    // the plant stands on the table; the bed is in the back corner
+    const table = C.starterRoom!.find(p => p.item === 'fu_table')!;
+    const plant = C.starterRoom!.find(p => p.item === 'fu_plant')!;
+    expect(plant.x - table.x).toBeGreaterThanOrEqual(0);
+    expect(plant.x - table.x).toBeLessThan(2);
+    expect(plant.z - table.z).toBeGreaterThanOrEqual(0);
+    expect(plant.z - table.z).toBeLessThan(2);
+    expect(C.starterRoom!.find(p => p.item === 'fu_bed')).toMatchObject({ x: 0, z: 0 });
+  });
+
+  it('lookups: the shape, the English word, the colours', () => {
+    expect(furnitureModel('fu_bed_rosa')?.id).toBe('fu_bed');
+    expect(furnitureWord('fu_bed_rosa')).toBe('bed');
+    expect(furnitureWord('fu_rug_round')).toBe('round rug');
+    expect(itemEnglish('fu_lamp_floor')).toBe('floor lamp');
+    expect(itemEnglish(finds[0]!.id)).toBe(finds[0]!.find!.english);
+    expect(furnitureModel(outfits[0]!.id)).toBeUndefined();
+    expect(furnitureWord('nope')).toBeUndefined();
+  });
+});
+
+describe('wallpapers and floors (Papel tapiz, Piso)', () => {
+  const walls = roomStyleItems('wall');
+  const floors = roomStyleItems('floor');
+
+  it('about 12 wallpapers (rw_) and 9 floors (rf_) with known patterns and 2–3 colours', () => {
+    expect(walls.length).toBeGreaterThanOrEqual(10);
+    expect(floors.length).toBeGreaterThanOrEqual(8);
+    expect([...walls, ...floors].map(i => i.id).sort()).toEqual(styles.map(i => i.id).sort());
+    for (const w of walls) {
+      expect(w.id).toMatch(/^rw_[a-z0-9_]+$/);
+      expect(WALL_PATTERNS, w.id).toContain(w.style!.pattern);
+    }
+    for (const f of floors) {
+      expect(f.id).toMatch(/^rf_[a-z0-9_]+$/);
+      expect(FLOOR_PATTERNS, f.id).toContain(f.style!.pattern);
+    }
+    for (const s of styles) {
+      expect(s.style!.colors.length, s.id).toBeGreaterThanOrEqual(2);
+      expect(s.style!.colors.length, s.id).toBeLessThanOrEqual(3);
+      expect(itemColors(s.id), s.id).toEqual(s.style!.colors);
+      expect(itemModel(s.id), s.id).toBeUndefined();
+    }
+    expect(new Set(walls.map(w => w.style!.pattern)).size).toBeGreaterThanOrEqual(8);
+  });
+
+  it('sold by Castor at the room-style price, rarity 1–2, on shop tiers', () => {
+    for (const s of styles) {
+      expect(s.sources, s.id).toEqual(['shop']);
+      expect(inBand(s.price, ROOM_STYLE_PRICE), `${s.id} ${s.price}`).toBe(true);
+      expect([1, 2], s.id).toContain(s.rarity);
+      expect(SHOP_TIERS, s.id).toContain(s.minLevel);
+      expect(s.season, s.id).toBeUndefined();
+    }
+    expect(styles.filter(s => s.minLevel === 1).length).toBeGreaterThanOrEqual(CONFIG.room.styleShopSize);
+  });
+});
+
+describe('furniture sets (Colecciones)', () => {
+  it('six sets of 5–6 existing furniture pieces, tagged, no piece in two sets', () => {
+    expect(furnitureCollections.map(c => c.name)).toEqual([
+      'Cuarto de Nubes', 'Cuarto Marino', 'Cuarto del Bosque', 'Cuarto Estelar', 'Cuarto de Juegos', 'Cuarto de Posada',
+    ]);
+    const all = furnitureCollections.flatMap(c => c.pieces);
+    expect(new Set(all).size).toBe(all.length);
+    for (const c of furnitureCollections) {
+      expect(c.pieces.length, c.id).toBeGreaterThanOrEqual(5);
+      expect(c.pieces.length, c.id).toBeLessThanOrEqual(6);
+      const defs = c.pieces.map(id => itemDef(id)!);
+      for (const d of defs) {
+        expect(d?.kind, `${c.id} ${d?.id}`).toBe('furniture');
+        expect(d.furniture!.collection, d.id).toBe(c.id);
+      }
+      expect(new Set(defs.map(d => d.furniture!.kind)).size, `${c.id} mixes kinds`).toBeGreaterThanOrEqual(2);
+      const sum = defs.reduce((n, d) => n + d.rarity, 0);
+      expect(c.bonus, c.id).toEqual({ pearls: 20 + 10 * sum, xp: 25 });
+    }
+  });
+
+  it('every set can be completed: from boxes or Tito, the posada set in the fiesta season', () => {
+    for (const c of furnitureCollections) {
+      for (const id of c.pieces) {
+        const d = itemDef(id)!;
+        expect(d.sources.includes('box') || d.price !== undefined, `${c.id} ${id}`).toBe(true);
+      }
+    }
+    const posada = furnitureCollections.find(c => c.name === 'Cuarto de Posada')!;
+    for (const id of posada.pieces) expect(itemDef(id)!.season, id).toEqual(FIESTA);
+  });
+
+  it('the set pieces of the design', () => {
+    const models = (name: string) => furnitureCollections.find(c => c.name === name)!.pieces.map(id => itemDef(id)!.furniture!.model).sort();
+    expect(models('Cuarto de Nubes')).toEqual(['fu_armchair', 'fu_bed_cloud', 'fu_lamp_moon', 'fu_mobile', 'fu_rug_cloud']);
+    expect(models('Cuarto Marino')).toEqual(['fu_bed_shell', 'fu_fishbowl', 'fu_hammock', 'fu_poster_boat', 'fu_rug_wave', 'fu_treasure_chest']);
+    expect(models('Cuarto del Bosque')).toEqual(['fu_lamp_mushroom', 'fu_log_table', 'fu_mushroom_stool', 'fu_plant_big', 'fu_rug_leaf', 'fu_tree_pot']);
+    expect(models('Cuarto Estelar')).toEqual(['fu_lamp_star', 'fu_poster_star', 'fu_rug_star', 'fu_star_jar', 'fu_telescope', 'fu_wall_stars']);
+    expect(models('Cuarto de Juegos')).toEqual(['fu_blocks', 'fu_rocking_horse', 'fu_teddy', 'fu_tent', 'fu_toy_chest', 'fu_train']);
+    expect(models('Cuarto de Posada')).toEqual(['fu_fiesta_tree', 'fu_gifts', 'fu_lantern_paper', 'fu_nochebuena', 'fu_pinata', 'fu_wreath']);
+  });
+});
+
+describe('the whole catalog', () => {
+  it('ids and names are unique across every kind of item', () => {
+    const names = C.itemList.map(i => i.name.trim().toLowerCase());
+    const dup = names.filter((n, i) => names.indexOf(n) !== i);
+    expect(dup).toEqual([]);
+    const ids = C.itemList.map(i => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 

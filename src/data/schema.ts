@@ -77,6 +77,16 @@ export interface Catalogs {
   reyesCrown: ItemId;
   /** The three outfit pieces every new profile owns. */
   starterOutfit: ItemId[];
+  /**
+   * The five furniture pieces every new profile owns (docs/GAME_DESIGN.md §8b). Optional only so
+   * older fixture catalogs keep compiling; the real catalog always has it.
+   */
+  starterFurniture?: ItemId[];
+  /**
+   * Where those pieces stand in a new profile's 8×8 room, in placing order (each passes
+   * core/room.canPlace after the ones before it). Optional for the same reason.
+   */
+  starterRoom?: { item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3; wall?: 0 | 1 }[];
   /** Fixed stock of the Tiendita (seeds and treats). */
   tiendita: ItemId[];
   /** Small treasures a shaken tree may drop. */

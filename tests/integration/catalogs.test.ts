@@ -9,7 +9,8 @@ import { CONFIG } from '../../src/core/config';
 import { createGame, createManualClock, type Game, type ManualClock } from '../../src/core/game';
 import { xpForLevel } from '../../src/core/economy';
 import * as sel from '../../src/core/selectors';
-import type { BoxTier, ProfileId, SaveFile } from '../../src/core/types';
+import type { BoxTier, ProfileId, RoomState, SaveFile } from '../../src/core/types';
+import { canPlace, firstFreeSpot, freeCells, normalizeRoom, placePiece, roomFeatures, seats, surfaceHeight } from '../../src/core/room';
 import { allSelectors, expectOk, islandSpawns, localMs, moveDays, PLOTS } from './helpers';
 
 const data = CATALOGS;
@@ -308,3 +309,48 @@ describe('real catalogs at volume', () => {
     noBrokenInvariants(game);
   });
 });
+
+describe('real furniture catalog in the room rules', () => {
+  const furniture = data.itemList.filter(d => d.kind === 'furniture');
+  const empty = (size: number): RoomState => ({ size, wall: null, floor: null, placed: [] });
+
+  it('every piece finds a valid spot in an empty room of every size', () => {
+    for (const size of CONFIG.room.sizes) {
+      for (const f of furniture) {
+        const spot = firstFreeSpot(empty(size), data.items, f.id);
+        expect(spot, `${f.id} in ${size}`).not.toBeNull();
+        expect(canPlace(empty(size), data.items, spot!), `${f.id} in ${size}`).toEqual({ ok: true });
+      }
+    }
+  });
+
+  it('filling rooms with the whole catalog: always valid, the doorway stays free, nothing lost on reload', () => {
+    for (const size of CONFIG.room.sizes) {
+      const room = empty(size);
+      let n = 0, skipped = 0;
+      for (let round = 0; round < 3 && room.placed.length < CONFIG.room.maxPlaced; round++) {
+        for (const f of furniture) {
+          const spot = firstFreeSpot(room, data.items, f.id, { x: n % size, z: (n * 3) % size });
+          if (!spot) { skipped++; continue; }
+          expect(placePiece(room, data.items, spot, `p${n++}`), f.id).toEqual({ ok: true });
+        }
+      }
+      expect(room.placed.length, `size ${size}`).toBeGreaterThan(20);
+      expect(room.placed.length).toBeLessThanOrEqual(CONFIG.room.maxPlaced);
+      const free = freeCells(room, data.items);
+      for (const c of roomFeatures(size).entry) expect(free, `doorway in ${size}`).toContainEqual(c);
+      for (const s of seats(room, data.items)) expect(data.items[s.piece.item].furniture!.seat).toBe(true);
+      for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) expect(surfaceHeight(room, data.items, x, z)).toBeLessThan(1);
+      const again = normalizeRoom(JSON.parse(JSON.stringify(room)), data.items);
+      expect(again.removed).toEqual([]);
+      expect(again.room).toEqual(room);
+      void skipped;
+    }
+  });
+
+  it('the starter room normalizes to itself', () => {
+    const room: RoomState = { ...empty(CONFIG.room.sizes[0]!), placed: data.starterRoom!.map((p, i) => ({ uid: `s${i}`, ...p })) };
+    expect(normalizeRoom(room, data.items)).toEqual({ room, removed: [] });
+  });
+});
+

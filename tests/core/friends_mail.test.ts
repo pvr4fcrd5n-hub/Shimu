@@ -114,7 +114,7 @@ describe('mail', () => {
     expect(h.run((s, ctx) => readLetter(s, ctx, h.pid(), plain.value.id)).ok).toBe(true);
   });
 
-  it('Cariñito: once per day per sender, cannot be farmed, takes nothing from the sender', () => {
+  it('Cariñito: once per day per sender and receiver pair, cannot be farmed, takes nothing from the sender', () => {
     const h = createHarness({ profiles: 2 });
     const [a, b] = [h.pid(0), h.pid(1)];
     const pa = prof(h, 0).wallet.pearls;

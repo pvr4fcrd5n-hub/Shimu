@@ -31,7 +31,7 @@ export interface Vec2 { x: number; z: number }
 
 // ───────────────────────────── save root ─────────────────────────────
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 3;
 
 export interface SaveFile {
   v: number;
@@ -44,7 +44,65 @@ export interface SaveFile {
   order: ProfileId[];
   activeProfile: ProfileId | null;
   settings: DeviceSettings;
+  /** The family cloud (docs/FAMILY_CLOUD.md §3). Absent = not linked: today's game, no network. Never leaves the device. */
+  cloud?: CloudState;
 }
+
+// ───────────────────────────── family cloud (docs/FAMILY_CLOUD.md) ─────────────────────────────
+
+/** What the server had for one player, as last seen by this device. */
+export interface CloudSeen {
+  /** Server revision of the player's row. */
+  rev: number;
+  /** When that revision was written, converted to this device's clock (server `at` + (device now − server now)). */
+  at: Ms;
+  /** Device id that wrote that revision. */
+  device: string;
+  /** Fingerprint of our last upload of this player (local players only). */
+  sum?: string;
+}
+
+export interface CloudState {
+  /** The family code, normalized (10 characters). Shown only in the parent area; never logged. */
+  code: string;
+  /** Players played here; every other profile is a copy (read-only, replaced by the server's version). */
+  local: ProfileId[];
+  /**
+   * This device's id for the family (`device` of every upload), made fresh by each link or join, so
+   * a save copied to another device with a backup code never passes for this one. Optional: absent
+   * = `SaveFile.deviceId`.
+   */
+  device?: string;
+  /** Revision of the family document last merged. */
+  docRev: number;
+  /** Its text (base of the next three-way merge; '' before the first). */
+  docBase: string;
+  seen: Record<ProfileId, CloudSeen>;
+  /** Messages for copies, until their device confirms them. */
+  outbox: CloudCommand[];
+  /** Players a parent deleted here; the server still has to hear it. */
+  removed: ProfileId[];
+  /** Local progress set aside by a move (§5.4): `data` = the packed player text. */
+  parked: Record<ProfileId, { at: Ms; data: string }>;
+  lastSyncAt: Ms | null;
+  /** 'update': the family uses a newer save version; 'gone': the code is unknown to the server. */
+  problem: null | 'update' | 'gone';
+  /**
+   * Players the last pull saw listed (not deleted) whose data has not arrived yet. Their place in
+   * the family document's roster order is kept until it does. Optional: absent = none.
+   */
+  pending?: ProfileId[];
+}
+
+export interface CloudCommand { id: string; to: ProfileId; at: Ms; sent: boolean; body: CommandBody }
+
+/** A message for a player who lives on another device (§6). Sent as `JSON.stringify(body)`. */
+export type CommandBody =
+  | { t: 'approve'; quests: QuestId[]; approve: boolean }
+  | { t: 'coupon'; instance: string }
+  | { t: 'letter'; letter: Letter }
+  | { t: 'bonus'; stars: number; note?: string }
+  | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage };
 
 export interface DeviceSettings {
   sfxVolume: number;      // 0..1
@@ -83,6 +141,8 @@ export interface FamilyOptions {
   showGradeToChild: boolean;
   /** Daily cap of study quests that pay stars (extra practice still allowed, pays pearls only). */
   maxStudyQuestsPerDay: number;
+  /** Goals a 'grande' player adds for themself ("Mis metas") wait for a parent's OK before paying. */
+  selfTasksNeedApproval: boolean;
 }
 
 export type TaskCategory = 'hogar' | 'estudio' | 'lectura' | 'cuerpo' | 'familia' | 'creatividad' | 'habito' | 'otro';
@@ -109,7 +169,8 @@ export interface TaskDef {
   startDay?: DayKey;
   endDay?: DayKey;
   createdAt: Ms;
-  source: 'parent' | 'template' | 'remote';
+  /** 'self' = a goal a 'grande' player added for themself (always assigned to that one player). */
+  source: 'parent' | 'template' | 'remote' | 'self';
 }
 
 /** A real-life treat the parent offers; kids buy it with pearls, the parent delivers it. */
@@ -145,10 +206,20 @@ export interface RemoteState {
 
 // ───────────────────────────── profile (one child) ─────────────────────────────
 
+/**
+ * How a player plays. 'peque' (about 5–9): a new reader, things are read aloud and kept very simple.
+ * 'grande' (10 and up): more of a to-do list; may add their own goals ("Mis metas").
+ * Only the band is stored, never an age.
+ */
+export type ProfileStage = 'peque' | 'grande';
+
+export const PROFILE_STAGES: readonly ProfileStage[] = ['peque', 'grande'];
+
 export interface Profile {
   id: ProfileId;
   name: string;
   createdAt: Ms;
+  stage: ProfileStage;
   avatar: AvatarSpec;
   outfit: EquippedOutfit;
   savedOutfits: SavedOutfit[];
@@ -173,6 +244,12 @@ export interface Profile {
   collectionsClaimed: string[];
   story: StoryState;
   stats: Record<string, number>;
+  /**
+   * Ids of family-cloud commands already applied to this player (newest last, capped at
+   * CONFIG.cloud.receivedMax); also `feed:letter:<id>` for remote-feed letters received on a linked
+   * device. Travels with the uploaded data, so a new device knows what the data already contains.
+   */
+  received: string[];
 }
 
 export type SpeciesId = 'gatito' | 'conejito' | 'osito' | 'zorrito' | 'ajolote' | 'perrito' | 'panda' | 'unicornio';
@@ -269,13 +346,31 @@ export interface WorldState {
 
 export interface PlantState { seed: ItemId; plantedDay: DayKey; wateredDay: DayKey | null; stage: number }
 
+/**
+ * The inside of a player's casita: a square room of `size` × `size` cells (CONFIG.room.cell world
+ * units each). Cell (0,0) is the back corner where the two visible walls meet; +x runs along wall 0,
+ * +z along wall 1 (toward the camera on each side).
+ */
 export interface RoomState {
+  /** Cells per side: one of CONFIG.room.sizes (grows with "Ampliar mi casita"). */
+  size: number;
+  /** Wallpaper item (kind 'wall'); null = the plain default wall. */
   wall: ItemId | null;
+  /** Floor item (kind 'floor'); null = the plain default floor. */
   floor: ItemId | null;
   placed: PlacedFurniture[];
 }
 
-export interface PlacedFurniture { uid: string; item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3 }
+/**
+ * A piece standing in the room.
+ *  - On the floor (furniture kinds 'floor', 'rug', 'surface'): `x`,`z` = the cell of the footprint's
+ *    corner nearest (0,0); the footprint is `w`×`d` cells, swapped when `rot` is odd; the model is
+ *    turned `rot` quarter turns about the footprint's centre. A 'surface' piece standing on a piece
+ *    with a `top` uses the cell it stands over.
+ *  - On a wall (kind 'wallhang'): `wall` 0 = the wall along +x (at z = 0), 1 = the wall along +z
+ *    (at x = 0); `x` = the first cell it covers along that wall; `z` and `rot` are 0.
+ */
+export interface PlacedFurniture { uid: string; item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3; wall?: 0 | 1 }
 
 // ───────────────────────────── rewards / economy ─────────────────────────────
 
@@ -327,6 +422,8 @@ export interface LifeQuest extends QuestBase {
   category: TaskCategory;
   effort: 1 | 2 | 3;
   needsApproval: boolean;
+  /** Came from the player's own goal (task source 'self'): never auto-approved, a parent must answer. */
+  self?: true;
 }
 
 export interface StudyQuest extends QuestBase {
@@ -350,7 +447,9 @@ export type IslandGoal =
   | { type: 'shake'; count: number }
   | { type: 'visit'; spot: string }
   | { type: 'emote'; npc: NpcId }
-  | { type: 'wear'; slot?: OutfitSlot };
+  | { type: 'wear'; slot?: OutfitSlot }
+  | { type: 'decorate' }                                    // put any piece of furniture in your room
+  | { type: 'visit_home' };                                 // visit a sibling's casita
 
 export interface IslandQuest extends QuestBase {
   kind: 'island';
@@ -422,7 +521,12 @@ interface QuestionBase {
   /** 1 easy … 3 hard. */
   level?: 1 | 2 | 3;
   tags?: string[];
+  /** Id of a text in `ContentPack.passages` this question is about (shown above the question). */
+  passage?: string;
 }
+
+/** A short text several questions are about: a reading, a dialogue, a word problem's story. */
+export interface Passage { id: string; title?: string; text: string; lang?: Lang; visual?: Visual }
 
 export interface McqQuestion extends QuestionBase { type: 'mcq'; options: ChoiceLike[]; answer: number; shuffle?: boolean }
 export interface TrueFalseQuestion extends QuestionBase { type: 'tf'; answer: boolean }
@@ -486,13 +590,25 @@ export interface ContentPack {
   description?: string;
   icon?: string;
   color?: Hex;
+  /** Who it is written for: a play style, or everyone (default 'all'). */
+  audience?: ProfileStage | 'all';
+  /**
+   * Offered automatically: the first time a player it fits meets this pack, it is added to their
+   * study plan. A parent can turn it off (the plan then keeps it as `[]`, so it is not offered again).
+   */
+  default?: boolean;
+  /** Texts that questions point at with `passage`. */
+  passages?: Passage[];
   units: Unit[];
 }
 
 /** `public/content/index.json` */
 export interface ContentIndex {
   updated: string;
-  packs: { id: PackId; file: string; version: number; title: string; subject: SubjectId; default?: boolean }[];
+  packs: {
+    id: PackId; file: string; version: number; title: string; subject: SubjectId;
+    default?: boolean; audience?: ProfileStage | 'all'; grade?: string;
+  }[];
 }
 
 /** `public/remote/tasks.json` — tasks and letters published by the parent without touching the device. */
@@ -517,7 +633,7 @@ export interface ItemMastery {
 }
 
 export interface StudyPlan {
-  /** packId → which units are active ("all" or unit ids). */
+  /** packId → which units are active ("all" or unit ids; `[]` = the pack is known but turned off). */
   packs: Record<PackId, 'all' | string[]>;
   sessionsPerDay: number;
   questionsPerSession: number;
@@ -566,6 +682,8 @@ export interface SessionPlan {
   items: SessionItem[];
   promptLang: Lang;
   targetLang: Lang;
+  /** The texts its questions point at (`Question.passage`). */
+  passages?: Passage[];
 }
 
 // ───────────────────────────── catalogs (static game data, not saved) ─────────────────────────────
@@ -590,11 +708,38 @@ export interface ItemDef {
   /** Only obtainable/visible between these days (MM-DD, inclusive), e.g. seasonal items. */
   season?: { from: string; to: string };
   outfit?: { slot: OutfitSlot; collection?: string; model: string; colors?: Hex[] };
-  furniture?: { model: string; w: number; d: number; kind: 'floor' | 'rug' | 'wallhang' | 'surface' };
+  furniture?: FurnitureSpec;
+  /** Wallpaper / floor look (kinds 'wall' and 'floor'): a procedural pattern and its colours. */
+  style?: { pattern: string; colors: Hex[] };
   find?: { tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro'; model: string; islands: IslandId[]; english?: string };
   seed?: { grows: ItemId; days: number; model: string };
   /** 3D model id used for thumbnails / world display when not covered above. */
   model?: string;
+}
+
+/**
+ * How a furniture item stands in a room.
+ *  floor     stands on the floor and blocks its cells (beds, tables, shelves, plants, lamps)
+ *  rug       lies flat on the floor under everything; other pieces and characters can be on it
+ *  wallhang  hangs on one of the two walls (`w` cells wide; `d` is ignored)
+ *  surface   a small thing: stands on a free floor cell, or on top of a 'floor' piece that has `top`
+ */
+export interface FurnitureSpec {
+  model: string;
+  /** Footprint in room cells at rot 0. */
+  w: number;
+  d: number;
+  kind: 'floor' | 'rug' | 'wallhang' | 'surface';
+  /** Height in world units of the flat top where 'surface' pieces can stand (tables, dressers, shelves). */
+  top?: number;
+  /** Colours for the model's colour slots (like `outfit.colors`). */
+  colors?: Hex[];
+  /** Furniture set this piece belongs to (a Colección). */
+  collection?: string;
+  /** Glows warm at night (lamps, garlands, the little tree). */
+  glow?: boolean;
+  /** A character can sit or lie on it (chairs, sofas, poufs, beds). */
+  seat?: boolean;
 }
 
 export interface CollectionDef { id: string; name: string; pieces: ItemId[]; bonus: Reward; theme?: string }
@@ -644,7 +789,12 @@ export type GameEvent =
   | { type: 'letter'; profile: ProfileId; letter: Letter }
   | { type: 'team_goal'; profile: ProfileId; milestone: string; reward: Reward }
   | { type: 'box_opened'; profile: ProfileId; loot: BoxLoot }
+  | { type: 'room_expanded'; profile: ProfileId; size: number }
   | { type: 'item_new'; profile: ProfileId; item: ItemId }
   | { type: 'new_day'; profile: ProfileId; day: DayKey }
   | { type: 'save_error'; message: string }
+  /** Family cloud: this player now plays on another device (it became a copy here). If it was playing, `activeProfile` is now null. */
+  | { type: 'cloud_moved'; profile: ProfileId; name: string }
+  /** Family cloud: a parent deleted this player on another device; it left this save. */
+  | { type: 'cloud_removed'; profile: ProfileId; name: string }
   | { type: 'toast'; text: string; icon?: string; tone?: 'info' | 'good' | 'warn' };

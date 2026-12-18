@@ -14,7 +14,7 @@ import type { ItemId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
 import { Button, Icon, Panel, ProgressBar, confetti, cx } from '../kit';
-import { ItemPic, ThumbTile, centerOf, plural, pluralName } from './shop/parts';
+import { ItemPic, ThumbTile, centerOf, plural, pluralName, useOnce } from './shop/parts';
 import { GardenArt } from './garden/GardenArt';
 import './Garden.css';
 
@@ -28,6 +28,7 @@ function GardenScreen({ props, close }: ScreenComponentProps<'garden'>) {
   const [splash, setSplash] = useState(0);
   const [justPlanted, setJustPlanted] = useState(false);
   const art = useRef<HTMLDivElement>(null);
+  const once = useOnce();
 
   const plot = info?.plots[0];
   const seeds = info?.seeds ?? [];
@@ -46,28 +47,28 @@ function GardenScreen({ props, close }: ScreenComponentProps<'garden'>) {
   const num = plotId.match(/\d+/)?.[0];
   const title = num ? `Huerto ${num}` : 'Huerto';
 
-  const plantIt = (): void => {
+  const plantIt = once((): void => {
     if (!seed) return;
     if (!app.ok(app.actions.plantSeed(plotId, seed))) return;
     app.audio.sfx('collect', { pitch: 0.8 });
     setHarvest(null);
     setJustPlanted(true);
-  };
-  const water = (): void => {
+  });
+  const water = once((): void => {
     const r = app.ok(app.actions.waterPlot(plotId));
     if (!r) return;
     app.audio.sfx('water');
     setJustPlanted(false);
     setSplash(n => n + 1);
     if (r.ripe) setTimeout(() => { app.audio.sfx('chime'); confetti({ origin: centerOf(art.current), count: 40 }); }, 700);
-  };
-  const reap = (): void => {
+  });
+  const reap = once((): void => {
     const r = app.ok(app.actions.harvestPlot(plotId));
     if (!r) return;
     app.audio.sfx('fruitDrop');
     confetti({ origin: centerOf(art.current), count: 80 });
     setHarvest(r);
-  };
+  });
 
   let state: 'empty' | 'growing' | 'ripe' = 'empty';
   if (plant) state = plot.ripe ? 'ripe' : 'growing';

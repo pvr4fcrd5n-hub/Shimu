@@ -80,6 +80,8 @@
 }
 .k-panel__close {
   flex: none;
+  /* a full 52 x 52 target (the small round button is 52 x 48 on its own) */
+  min-height: 52px;
 }
 .k-panel__tabs {
   padding: var(--sp-3) var(--sp-4) 0;

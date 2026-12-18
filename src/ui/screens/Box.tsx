@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { boxList } from '../../core/selectors';
 import type { BoxInstance, BoxLoot, Rarity } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
-import { useApp, useProfile, useProfileId, useSave } from '../app/context';
+import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Chip, EmptyState, Icon, Panel, confetti, cx, prefersReducedMotion, rewardBurst, uiSound } from '../kit';
 import { BoxArt } from './box/BoxArt';
 import { RarityTag, TIER_INFO, ThingTile } from './bag/things';
@@ -41,7 +41,13 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
   const [worn, setWorn] = useState<Record<string, boolean>>({});
   const [wallet, setWallet] = useState(pearls); // what the chip shows (lags until the pearls land)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // the player's own animal, shown once the box is open so "Ponérmelo" can be seen working
+  const meThumb = useThumb(profile && phase === 'done' ? { kind: 'avatar', avatar: profile.avatar, outfit: profile.outfit, pose: 'full', size: 224 } : null);
+  const lastMe = useRef<string | undefined>(undefined);
+  if (meThumb) lastMe.current = meThumb;
   const pearlRow = useRef<HTMLDivElement>(null);
+  const opening = useRef(false); // a fast double tap must not open (or pay) twice
+  const flown = useRef(false);
   const reduced = prefersReducedMotion();
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -53,7 +59,8 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
   const left = boxes.filter(b => b.id !== box?.id).length;
 
   const flyPearls = (): void => {
-    if (!loot) return;
+    if (!loot || flown.current) return;
+    flown.current = true;
     setPearlsOut(true);
     later(60, () => pearlRow.current?.scrollIntoView?.({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }));
     app.audio.sfx('pearl');
@@ -90,15 +97,16 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
       flyPearls();
       return;
     }
-    if (phase !== 'ready') return;
+    if (phase !== 'ready' || opening.current) return;
     const n = taps + 1;
     if (n < TAPS) {
       app.audio.sfx('boxShake', { pitch: 1 + n * 0.18 });
       setTaps(n);
       return;
     }
+    opening.current = true;
     const result = app.ok(app.actions.openBox(box.id));
-    if (!result) { setTaps(0); return; }
+    if (!result) { opening.current = false; setTaps(0); return; }
     setTaps(TAPS);
     setLoot(result);
     setPhase('burst');
@@ -124,6 +132,8 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
     setLoot(null);
     setShown(0);
     setPearlsOut(false);
+    opening.current = false;
+    flown.current = false;
     setWorn({});
     setPhase('ready');
   };
@@ -153,13 +163,13 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
       headerExtra={<Chip icon="pearl" value={wallet} label="Perlas" fxTarget="pearl" size="sm" />}
       footer={phase === 'done' ? (
         <div class="s-box__foot">
-          {left > 0 && <Button variant="secondary" icon="gift" onClick={another} aria-label={`Abrir otra caja. Te quedan ${left}`}>Otra caja <span class="s-box__left">{left}</span></Button>}
+          {left > 0 && <Button variant="secondary" icon="gift" onClick={another} class="s-box__more" aria-label={`Abrir otra caja. Te quedan ${left}`}>Otra caja <span class="s-box__left">{left}</span></Button>}
           <Button variant="good" icon="check" onClick={close} class="s-box__ok">¡Listo!</Button>
         </div>
       ) : undefined}
     >
       <div class="s-box__show">
-        <button type="button" class={cx('s-box__stage', `tap-${taps}`)} onClick={tap} disabled={phase === 'done' || phase === 'burst'}
+        <button type="button" class={cx('s-box__stage', `tap-${taps}`, phase === 'done' && 'is-gone')} onClick={tap} disabled={phase === 'done' || phase === 'burst'}
           aria-label={phase === 'ready' ? `Tocar la ${tier.name} (${taps} de ${TAPS})` : 'Ver todo'}>
           <span class="s-box__rays" aria-hidden="true" />
           <span class="s-box__glow" aria-hidden="true" />
@@ -172,6 +182,16 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
             </span>
           )}
         </button>
+
+        {phase === 'done' && (
+          <div class="s-box__hero" aria-live="polite">
+            <span class="s-box__hero-glow" aria-hidden="true" />
+            <span class="s-box__hero-pic" key={JSON.stringify(profile?.outfit ?? {})}>
+              {lastMe.current ? <img src={lastMe.current} alt="" draggable={false} /> : <span class="t-thumb-wait" />}
+            </span>
+            <span class="u-sparkle s-box__hero-spark" aria-hidden="true" />
+          </div>
+        )}
 
         {phase === 'ready' && (
           <div class="s-box__prompt">
@@ -208,8 +228,11 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
                 })}
               </ul>
             )}
-            {!pieces.length && loot.duplicatesConverted.length > 0 && phase !== 'reveal' && (
-              <p class="s-box__dupes"><Icon name="sparkle" size={26} />¡Ya tienes toda esa ropa! Te tocan más perlas.</p>
+            {loot.duplicatesConverted.length > 0 && phase === 'done' && (
+              <p class="s-box__dupes">
+                <Icon name="sparkle" size={30} />
+                {pieces.length ? 'Una pieza ya la tenías, ¡así que te tocan más perlas!' : '¡Ya tienes toda esa ropa! Te tocan más perlas.'}
+              </p>
             )}
             <div class={cx('s-box__pearls', pearlsOut && 'is-out')} ref={pearlRow} aria-live="polite">
               {pearlsOut && <><Icon name="pearl" size={40} /><span>+{loot.pearls}</span><span class="s-box__pearls-word">{loot.pearls === 1 ? 'perla' : 'perlas'}</span></>}
@@ -222,4 +245,4 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
   );
 }
 
-defineScreen({ id: 'box', layout: 'modal', component: BoxScreen });
+defineScreen({ id: 'box', layout: 'modal', ownsRewards: true, component: BoxScreen });

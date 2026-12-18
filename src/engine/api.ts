@@ -3,7 +3,7 @@
  * The engine never mutates the save: it emits events; src/app/bridge.ts turns them into core actions.
  * A no-3D implementation lives in src/engine/stub.ts so UI can be built and tested without WebGL.
  */
-import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, ProfileId, Vec2 } from '../core/types';
+import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
 
 export type { SpotService };
@@ -15,7 +15,7 @@ export type { SpotService };
  * creator   studio backdrop with the preview avatar set by setPreview (profile creation)
  * lesson    small stage with the teacher NPC (`opts.npc`) and the player reacting to answers
  * cinematic input off, wide slow camera over the island, the player hidden (title screen)
- * room      inside the player's room (decorating)
+ * room      inside a casita: the room given by `setRoom` (the player's own, or a sibling's on a visit)
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
 export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'paused';
@@ -52,6 +52,30 @@ export interface WorldEvents {
   stick: { x: number; y: number; dx: number; dy: number } | null;
   /** Player started/stopped moving (HUD can fade while walking). */
   moving: { moving: boolean };
+  /**
+   * Room, edit mode: a piece was put down in a valid place (dragged there, turned, or added from the
+   * tray: then `uid` is null). The engine does not keep it: the bridge saves it through the rules and
+   * calls `setRoom` again with the new room.
+   */
+  roomPlace: { uid: string | null; item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3; wall?: 0 | 1 };
+  /** Room, edit mode: the selected piece changed (null = nothing selected). */
+  roomSelect: { uid: string; item: ItemId } | null;
+  /** Room: a character was tapped (the engine already plays a little reaction). */
+  roomTap: { who: 'owner' | 'guest' };
+}
+
+/** A character shown inside a room. */
+export interface RoomActor { name: string; avatar: AvatarSpec; outfit: EquippedOutfit }
+
+/** Everything 'room' mode shows. Plain data: the same shape for my own room and for a visit. */
+export interface RoomScene {
+  room: RoomState;
+  /** Who lives here: idles, wanders between free cells, sits on seats. */
+  owner: RoomActor;
+  /** The visiting player, standing near the door (visits only). */
+  guest?: RoomActor;
+  /** The player may move things (their own room while decorating). */
+  edit: boolean;
 }
 
 export type ThumbRequest =
@@ -90,6 +114,26 @@ export interface WorldApi {
     lighthouse?: number; season?: 'none' | 'fiesta'; day?: string;
     props?: Record<string, Record<string, string | number | boolean>>;
   }): void;
+
+  /**
+   * Per-spot overrides by spot id: `off` hides the spot from `near`/`interact` (an empty casita lot),
+   * `label` replaces its kid-facing label ("Casita de Sol"). Replaces the previous overrides.
+   * (A prop is hidden, with its collider, through `setWorldState({ props: { id: { hidden: true } } })`.)
+   */
+  setSpots(overrides: Record<string, { off?: boolean; label?: string }>): void;
+
+  /** What 'room' mode shows; call again whenever the room or the characters change. null = nothing. */
+  setRoom(scene: RoomScene | null): void;
+  /**
+   * Room, edit mode: put a new piece from the tray in the free place nearest the middle of the view
+   * (wall pieces: nearest free stretch of wall) and emit `roomPlace` with `uid: null`. False = it does
+   * not fit anywhere.
+   */
+  roomAdd(item: ItemId): boolean;
+  /** Room, edit mode: select a piece (null = none). Emits `roomSelect`. */
+  roomSelect(uid: string | null): void;
+  /** Room, edit mode: turn the selected piece a quarter turn. False = it cannot turn where it stands. */
+  roomRotate(): boolean;
 
   setMode(mode: WorldMode, opts?: { target?: InteractTarget; npc?: NpcId }): void;
   mode(): WorldMode;

@@ -61,25 +61,34 @@
 
 /* ── body and groups ── */
 .s-quests__body {
+  position: relative; /* offsetParent of the cards (the reorder animation measures from here) */
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
   padding-top: var(--sp-2);
 }
-.s-quests__group {
-  display: flex;
-  flex-direction: column;
+.s-quests__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: stretch;
   gap: var(--sp-4);
 }
+@media (min-width: 760px) {
+  .s-quests__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
+}
+/* section headings sit in the same grid so the cards can glide between sections */
 .s-quests__group-title {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  margin-top: var(--sp-3);
   font-family: var(--font-display);
   font-weight: var(--fw-semi);
   font-size: var(--fs-lg);
   color: var(--ink);
 }
+.s-quests__grid > .s-quests__group-title:first-child { margin-top: 0; }
 .s-quests__group-ico {
   display: grid;
   place-items: center;
@@ -98,26 +107,47 @@
   color: var(--ink-soft);
   background: var(--c-paper-lo);
 }
-.s-quests__grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  align-items: start;
-  gap: var(--sp-5) var(--sp-4);
-}
-@media (min-width: 760px) {
-  .s-quests__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 .s-quests__card {
   display: flex;
   animation: k-enter-up var(--dur-4) var(--ease-out) both;
 }
+.s-quests__card.is-settled { animation: none; }
 .s-quests__card > .k-quest { flex: 1 1 auto; }
-.s-quests__card.is-done > .k-quest { animation: s-quests-done var(--dur-5) var(--ease-spring); }
+.s-quests__card > .k-quest .k-quest__actions { margin-top: auto; }
+.k-quest.s-quests__pop { animation: s-quests-done var(--dur-5) var(--ease-spring); }
 @keyframes s-quests-done {
   0% { transform: scale(1); }
   30% { transform: scale(1.035) rotate(-0.6deg); }
   100% { transform: scale(1); }
 }
+/* "Hoy no" is a quiet button but still a full-size finger target */
+.s-quests__card .k-quest__actions .k-btn--ghost { min-height: var(--tap); }
+
+/* ── settled cards (waiting for the parents, done, passed): one calm line each ── */
+.k-quest.s-quests__settled {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  box-shadow: var(--shadow-paper-flat);
+  animation: none;
+}
+.k-quest.s-quests__settled .k-quest__main { flex: 1 1 auto; align-items: center; }
+.k-quest.s-quests__settled .k-quest__tile { width: 46px; height: 46px; border-radius: 16px; }
+.k-quest.s-quests__settled .k-quest__tile .k-icon { width: 30px; height: 30px; }
+.k-quest.s-quests__settled .k-quest__title { font-size: var(--fs-md); }
+.k-quest.s-quests__settled .k-quest__stamp {
+  position: static;
+  flex: none;
+  transform: none;
+  max-width: none;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.k-quest.s-quests__settled.is-done .k-quest__stamp { color: var(--good-ink); }
+.k-quest.s-quests__settled.is-done .k-quest__rewards,
+.k-quest.s-quests__settled.is-done .k-quest__sub,
+.k-quest.s-quests__settled.is-passed .k-quest__rewards,
+.k-quest.s-quests__settled.is-passed .k-quest__sub { display: none; }
 .s-quests__empty { margin: var(--sp-6) auto; max-width: 460px; }
 
 /* ── "ya terminaste" ribbon ── */
@@ -291,7 +321,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .s-quests__card, .s-quests__gift, .s-quests__gift-medal, .s-quests__gift-step.is-now,
-  .s-quests__dayready, .s-quests__dayready-medal, .s-quests__dayready-btn, .s-quests__card.is-done > .k-quest {
+  .s-quests__dayready, .s-quests__dayready-medal, .s-quests__dayready-btn, .k-quest.s-quests__pop {
     animation: none !important;
   }
 }

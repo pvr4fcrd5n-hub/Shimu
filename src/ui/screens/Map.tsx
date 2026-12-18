@@ -6,9 +6,9 @@ import { useRef } from 'preact/hooks';
 import { islandList, type IslandInfo } from '../../core/selectors';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
-import { AvatarFrame, Button, Chip, Icon, Panel, ProgressBar, cx, formatNumber } from '../kit';
+import { AvatarFrame, Button, Chip, Icon, Panel, ProgressBar, cx, formatNumber, uiSound } from '../kit';
 import { IslandArt } from './map/IslandArt';
-import { monthDay } from './quests/shared';
+import { monthDay, worked } from './quests/shared';
 import './Map.css';
 
 function MapScreen({ close }: ScreenComponentProps<'map'>) {
@@ -45,12 +45,13 @@ function IslandCard({ isl, index }: { isl: IslandInfo; index: number }) {
   const app = useApp();
   const ref = useRef<HTMLElement>(null);
   const fly = (): void => {
-    if (!app.ok(app.actions.travel(isl.id))) return;
+    if (!worked(app, app.actions.travel(isl.id))) return;
     app.ui.home();
   };
   const shake = (): void => {
     const el = ref.current;
     if (!el) return;
+    uiSound('error');
     el.classList.remove('is-shake');
     void el.offsetWidth;
     el.classList.add('is-shake');

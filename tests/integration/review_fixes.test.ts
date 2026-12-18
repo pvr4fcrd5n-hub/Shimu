@@ -181,16 +181,18 @@ describe('"ya terminaste por hoy"', () => {
 });
 
 describe('Cariñito with more than two profiles', () => {
-  it('only one Cariñito a day reaches a profile, and the picker only lists who can still get one', () => {
+  it('one a day per pair; the picker lists who this player can still send to', () => {
     const t = makeGame({ start: localMs(2026, 12, 20, 10), data });
     const ids = ['A', 'B', 'C', 'D'].map(name => expectOk(t.game.actions.createProfile({ name, avatar: AV })));
     const [a, b, c] = ids;
     expectOk(t.game.actions.selectProfile(b));
     expectOk(t.game.actions.sendCarinito(a));
-    expectOk(t.game.actions.selectProfile(c));
     expect(t.game.actions.sendCarinito(a)).toEqual({ ok: false, error: 'limit_reached' });
+    expectOk(t.game.actions.selectProfile(c));
+    expectOk(t.game.actions.sendCarinito(a));
     const info = sel.carinito(t.game.store.get(), t.game.env(), c);
-    expect(info.targets.map(x => x.id)).not.toContain(a);
+    expect(info.targets.map(x => x.id)).toEqual(ids.filter(id => id !== a && id !== c));
+    expect(info.all.map(x => [x.id, x.sentToday])).toEqual([[a, true], [b, false], [ids[3], false]]);
     expect(info.canSend).toBe(true);
   });
 });

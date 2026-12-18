@@ -5,9 +5,9 @@
  */
 import { useState } from 'preact/hooks';
 import { useApp, useSave } from '../../app/context';
-import { Button, Icon, confetti, cx, toast, type IconName, type Tone } from '../../kit';
+import { Button, Icon, confetti, cx, type IconName, type Tone } from '../../kit';
 import { Lumi } from '../../hud/Lumi';
-import { icon, TIMES } from './common';
+import { icon, TIMES, notify } from './common';
 
 const STEPS = ['what', 'routine', 'done'] as const;
 type WStep = typeof STEPS[number];
@@ -32,7 +32,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     if (n === null) return;
     setAdded(n);
     confetti({ count: 60 });
-    toast({ text: n ? `¡Listo! ${n} tareas para cada día` : 'Ya tenías estas tareas', icon: 'check', tone: 'leaf' });
+    notify({ text: n ? `¡Listo! ${n} tareas para cada día` : 'Ya tenías estas tareas', icon: 'check', tone: 'leaf' });
     setTimeout(() => setStep('done'), 700);
   };
 

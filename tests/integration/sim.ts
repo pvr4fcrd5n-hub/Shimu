@@ -67,11 +67,15 @@ export interface Row {
 
 export interface KidLog {
   rows: Row[]; boxPieces: number; converted: number; aventuras: number; unlockDay: Record<string, number>;
+  /** Box pieces that were outfit pieces / furniture (the pool holds both). */
+  boxOutfits: number; boxFurniture: number;
   /** Pearls / XP by source and box pieces by box source, over the whole run. */
   pearlsBy: Record<string, number>; xpBy: Record<string, number>; piecesBy: Record<string, number>;
 }
 
-const newLog = (): KidLog => ({ rows: [], boxPieces: 0, converted: 0, aventuras: 0, unlockDay: {}, pearlsBy: {}, xpBy: {}, piecesBy: {} });
+const newLog = (): KidLog => ({
+  rows: [], boxPieces: 0, converted: 0, aventuras: 0, unlockDay: {}, boxOutfits: 0, boxFurniture: 0, pearlsBy: {}, xpBy: {}, piecesBy: {},
+});
 const bump = (r: Record<string, number>, k: string, n = 1) => { if (n) r[k] = (r[k] ?? 0) + n; };
 
 function track(t: TestGame, logs: Record<ProfileId, KidLog>): void {
@@ -86,6 +90,9 @@ function track(t: TestGame, logs: Record<ProfileId, KidLog>): void {
         break;
       case 'box_opened':
         log.boxPieces += e.loot.items.length;
+        for (const g of e.loot.items) {
+          if (data.items[g.item]?.kind === 'furniture') log.boxFurniture++; else log.boxOutfits++;
+        }
         log.converted += e.loot.duplicatesConverted.length;
         bump(log.pearlsBy, 'box', e.loot.pearls);
         break;
@@ -279,7 +286,8 @@ export function report(name: string, log: KidLog): string {
   return [`── ${name} ──`, head, ...lines,
     `pearls by source (21 days): ${fmt(log.pearlsBy)}`,
     `XP by source (21 days, level-ups excluded): ${fmt(log.xpBy)}`,
-    `box pieces by box source: ${fmt(log.piecesBy)}`].join('\n');
+    `box pieces by box source: ${fmt(log.piecesBy)}`,
+    `box pieces by kind: outfit ${log.boxOutfits}, furniture ${log.boxFurniture}`].join('\n');
 }
 
 const AVATAR = { species: 'zorrito', fur: '#F2A65A', belly: '#FFF3E2', accent: '#7A4A2A', eyes: 'dot' } as const;
@@ -324,6 +332,7 @@ export function summary(name: string, log: KidLog): string {
   const r = log.rows;
   return `${name}: ${avg(r, x => x.income).toFixed(1)} pearls/day, ${avg(r, x => x.dayXp).toFixed(1)} XP/day, ` +
     `${avg(r, x => x.dayStars).toFixed(2)} stars/day, level ${r[6].level} on day 7 and ${r[20].level} on day 21, ` +
-    `coral day ${log.unlockDay.coral}, bosque day ${log.unlockDay.bosque ?? '—'}, ${log.boxPieces} box pieces (pool ${POOL_SIZE})`;
+    `coral day ${log.unlockDay.coral}, bosque day ${log.unlockDay.bosque ?? '—'}, ${log.boxPieces} box pieces ` +
+    `(${log.boxOutfits} outfit, ${log.boxFurniture} furniture; pool ${POOL_SIZE})`;
 }
 

@@ -1,7 +1,7 @@
 /**
  * Look-dev gallery (not shipped to players): renders the stage, an island, models and critters
  * with URL parameters so screenshots can be compared.
- *   ?view=island|top|models|critters   &hour=12.5   &cam=x,y,z,tx,ty,tz   &q=high|medium|low
+ *   ?view=island|top|models|critters|room   &hour=12.5   &cam=x,y,z,tx,ty,tz   &q=high|medium|low
  */
 import * as THREE from 'three';
 import { Stage } from '../engine/render/stage';
@@ -46,6 +46,10 @@ async function main(): Promise<void> {
       stage.focusShadow(new THREE.Vector3(c[3], 0, c[5]));
     }
     stage.camera.updateProjectionMatrix();
+  } else if (view === 'room') {
+    // the inside of a casita (see galleryRoom.ts for its parameters)
+    const mod = await import('./galleryRoom');
+    await mod.show(stage, params, extras);
   } else {
     const mod = await import('./galleryModels');
     await mod.show(stage, view, params, extras);

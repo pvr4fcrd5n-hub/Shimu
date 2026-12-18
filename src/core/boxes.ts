@@ -3,6 +3,8 @@
  * box pieces of that rarity the profile does not own (in season); if none, try lower then higher
  * rarities; if the profile owns everything, pay pearls instead. Pity: after `pityBoxes` boxes
  * without a Raro or better, the next box's first piece is Raro or better.
+ * Box pieces are outfit pieces and furniture (docs/GAME_DESIGN.md §8b: "a piece not owned yet"):
+ * a furniture piece counts as owned once the player has at least one copy, standing or not.
  */
 import { CONFIG, type RarityOdds } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
@@ -19,9 +21,12 @@ export function rollRarity(rng: Rng, odds: RarityOdds): Rarity {
   return rng.weighted(RARITIES, r => odds[r - 1]);
 }
 
-/** Outfit pieces that boxes can give today. */
-export function boxPool(ctx: Ctx, day: DayKey): ItemDef[] {
-  return ctx.data.itemList.filter(d => d.kind === 'outfit' && d.sources.includes('box') && itemInSeason(d, day));
+/** Kinds of items a gift box can hold. */
+export const BOX_KINDS: readonly ItemDef['kind'][] = ['outfit', 'furniture'];
+
+/** Outfit pieces and furniture that boxes can give today. */
+export function boxPool(ctx: Pick<Ctx, 'data'>, day: DayKey): ItemDef[] {
+  return ctx.data.itemList.filter(d => BOX_KINDS.includes(d.kind) && d.sources.includes('box') && itemInSeason(d, day));
 }
 
 /** Rarity search order after rolling `r`: the roll, then lower, then higher (pity keeps Raro+ first). */

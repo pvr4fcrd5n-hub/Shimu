@@ -1,10 +1,10 @@
 /**
- * Visita (`visitor`, modal): the twin. Send today's Cariñito (`carinito`, `sendCarinito`).
+ * Visita (`visitor`, modal): a sibling. Send today's Cariñito (`carinito`, `sendCarinito`).
  *   pick     the twin's picture, four little postcards to choose from, "+5 perlas para Sol",
  *            "Mandar Cariñito" (and Saludar, which waves in the world)
  *   sent     the postcard flies into an envelope, hearts, "¡Listo! Sol lo verá en su Buzón."
- *   done     already sent today → "¡Mañana mandas otro!"; the twin already got one today (3+
- *            profiles) → says so kindly.
+ *   done     already sent to this sibling today → says so kindly, and with three players offers
+ *            the other sibling (one Cariñito per sender → receiver pair per day).
  * Nothing leaves the sender's wallet: the pearls are a present from the island.
  */
 import { useRef, useState } from 'preact/hooks';
@@ -13,7 +13,7 @@ import { carinito, otherProfiles, type ProfileCard } from '../../core/selectors'
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, EmptyState, Icon, Panel, confetti, cx, prefersReducedMotion, uiSound, type IconName, type Tone } from '../kit';
-import { centerOf } from './shop/parts';
+import { centerOf, useOnce } from './shop/parts';
 import './Visitor.css';
 
 /** Each postcard's picture and colour (same order as the core's CARINITO_MESSAGES). */
@@ -36,6 +36,7 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
   const [wave, setWave] = useState<string | null>(null);
   const waves = useRef(0);
   const btn = useRef<HTMLDivElement>(null);
+  const once = useOnce();
 
   if (!twin || !car) {
     return (
@@ -47,13 +48,12 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
   }
 
   const name = twin.name;
+  // one Cariñito per sender → receiver pair per day: this twin is either open or already got mine
   const canReceive = car.targets.some(t => t.id === twin.id);
-  // `canSend` is false both when I already sent and when nobody can receive. Twin can't receive
-  // but I still could send → someone else sent it; otherwise (two players) it was me.
-  const state: 'pick' | 'sent' | 'mine' | 'theirs' =
-    sent !== null ? 'sent' : canReceive ? (car.canSend ? 'pick' : 'mine') : car.canSend ? 'theirs' : 'mine';
+  const other = car.targets.find(t => t.id !== twin.id);
+  const state: 'pick' | 'sent' | 'mine' = sent !== null ? 'sent' : canReceive ? 'pick' : 'mine';
 
-  const send = (): void => {
+  const send = once((): void => {
     const r = app.ok(app.actions.sendCarinito(twin.id, pick));
     if (!r) return;
     app.audio.sfx('letter');
@@ -61,7 +61,7 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
     if (!prefersReducedMotion()) confetti({ origin: at, count: 70 });
     app.world.emote('wave');
     setSent(pick);
-  };
+  });
 
   const sayHi = (): void => {
     app.world.emote('wave');
@@ -143,11 +143,14 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
           </section>
         )}
 
-        {(state === 'mine' || state === 'theirs') && (
+        {state === 'mine' && (
           <section class="s-vis__done">
             <span class="s-vis__doneIcon"><Icon name="check" size={44} mono /></span>
-            <h3 class="s-vis__big">{state === 'mine' ? 'Ya mandaste tu Cariñito de hoy' : `${name} ya recibió un Cariñito hoy`}</h3>
-            <p class="s-vis__line">{state === 'mine' ? '¡Mañana mandas otro! Por ahora, ¡salúdense!' : '¡Mañana le mandas uno! Por ahora, ¡salúdense!'}</p>
+            <h3 class="s-vis__big">Ya le mandaste un Cariñito a {name} hoy</h3>
+            <p class="s-vis__line">
+              {other ? <>¡Mañana le mandas otro! A {other.name} todavía le puedes mandar uno hoy.</> : '¡Mañana le mandas otro! Por ahora, ¡salúdense!'}
+            </p>
+            {other && <Button variant="primary" size="md" icon="heart" onClick={() => app.ui.replace('visitor', { profile: other.id })}>Mandar a {other.name}</Button>}
           </section>
         )}
       </div>

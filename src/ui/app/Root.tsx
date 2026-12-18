@@ -23,7 +23,7 @@ import { useApp, useSave, useUi, type App } from './context';
 import { screenDef } from './screens';
 import type { ScreenEntry } from './uiState';
 import { Hud } from '../hud/Hud';
-import { MomentHost } from '../hud/Moments';
+import { MomentHost, dismissMoment, isMomentShowing, useMomentShowing } from '../hud/Moments';
 import { Curtain } from '../hud/Curtain';
 import { GameToasts } from '../hud/GameToasts';
 import './root.css';
@@ -74,34 +74,117 @@ function closable(app: App, entry: ScreenEntry | null): boolean {
   return true;
 }
 
-function handleBack(app: App): void {
-  if (document.querySelector('.k-sheet-root')) {
-    // a kit sheet / confirm inside the screen: let the kit close it (it listens for Escape)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    return;
-  }
-  if (app.ui.get().moments.length) { app.ui.nextMoment(); return; }
+/** A kit sheet / confirm / coachmark or Lumi's welcome is open: it closes itself on Escape. */
+function overlayOpen(): boolean {
+  return !!document.querySelector('.k-sheet-root, .k-coach-root, .h-welcome');
+}
+
+/**
+ * One step "back": the celebration card on screen, else the top screen (if it may close).
+ * Overlays are left to their own Escape listener. Returns true when something was closed.
+ */
+function backStep(app: App): boolean {
+  if (isMomentShowing()) { dismissMoment(app); return true; }
+  if (overlayOpen()) return false;
   const top = app.ui.top();
-  if (closable(app, top)) app.ui.close();
+  if (closable(app, top)) { app.ui.close(); return true; }
+  return false;
 }
 
 function useBackKeys(app: App): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('.k-sheet-root')) return; // the kit handles its own sheets
-      if (app.ui.get().moments.length) { app.ui.nextMoment(); return; }
-      const top = app.ui.top();
-      if (closable(app, top)) { e.preventDefault(); app.ui.close(); }
+      if (e.key !== 'Escape' || e.defaultPrevented || !e.isTrusted) return;
+      if (backStep(app)) e.preventDefault();
     };
     // Android back: keep one guard entry in the history and turn "back" into "close the top".
+    // The app is never left: every "back" pushes the guard again.
     const guard = (): void => { try { history.pushState({ shimu: true }, ''); } catch { /* sandboxed */ } };
-    const onPop = (): void => { handleBack(app); guard(); };
+    const onPop = (): void => {
+      if (!isMomentShowing() && overlayOpen()) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      else backStep(app);
+      guard();
+    };
     guard();
     window.addEventListener('keydown', onKey);
     window.addEventListener('popstate', onPop);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('popstate', onPop); };
   }, [app]);
+}
+
+/**
+ * Where light toasts appear (sets `--toast-top`, `--toast-bottom`, `--toast-left`, `--toast-w` on the
+ * root; the kit ToastHost reads them). They never cover what the kid needs right now:
+ *   island         under the HUD's top row (the wallet chips the rewards fly into)
+ *   moment         at the very top, over the dimmed world
+ *   full screen    near the bottom, just above the panel footer (its main button): never over the
+ *                  header, the tabs or the first button
+ *   sheet          in the free world area (above it in portrait, left of it in landscape)
+ *   modal          above the card when there is room, else under it, else above its footer
+ *   bare           under the screen's own top bar
+ */
+type ToastSpot = { top?: string; bottom?: string; left?: string; w?: string };
+
+function toastSpot(app: App): ToastSpot {
+  const vh = window.innerHeight, vw = window.innerWidth;
+  const TOAST = 64; // one toast and its gap
+  if (isMomentShowing()) return { top: 'calc(var(--safe-t) + 8px)' };
+  const top = app.ui.top();
+  if (!top) {
+    const hud = document.querySelector('.k-hudlayer__top')?.getBoundingClientRect();
+    return hud && hud.height ? { top: `${Math.round(hud.bottom + 10)}px` } : {};
+  }
+  const layout = screenDef(top.id)?.layout ?? 'full';
+  const box = document.querySelector('.app-frame.is-top .app-frame__box')?.getBoundingClientRect();
+  const foot = document.querySelector('.app-frame.is-top .k-panel__foot')?.getBoundingClientRect();
+  const aboveFoot = (): ToastSpot => ({ bottom: `${Math.round(vh - (foot && foot.height ? foot.top : box ? box.bottom : vh) + 12)}px` });
+  if (!box || !box.height) return { top: 'calc(var(--edge-t) + 76px)' };
+  switch (layout) {
+    case 'full':
+      return aboveFoot();
+    case 'sheet':
+      if (box.left > 200) {
+        // landscape side panel: centred in the free world area on its left
+        return { top: 'calc(var(--edge-t) + 4px)', left: `${Math.round(box.left / 2)}px`, w: `${Math.round(Math.min(440, box.left - 32))}px` };
+      }
+      return box.top >= TOAST + 16 ? { top: 'calc(var(--edge-t) + 4px)' } : aboveFoot();
+    case 'modal':
+      if (box.top >= TOAST + 12) return { bottom: `${Math.round(vh - box.top + 8)}px` };
+      if (vh - box.bottom >= TOAST + 12) return { top: `${Math.round(box.bottom + 8)}px` };
+      return aboveFoot();
+    case 'bare':
+    default:
+      return { top: vw >= 700 ? 'calc(var(--edge-t) + 84px)' : 'calc(var(--edge-t) + 76px)' };
+  }
+}
+
+function useToastAnchor(app: App, root: { current: HTMLDivElement | null }, deps: unknown[]): void {
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const place = (): void => {
+      const spot = toastSpot(app);
+      const set = (name: string, v: string | undefined): void => {
+        if ((el.style.getPropertyValue(name) || undefined) === v) return;
+        if (v) el.style.setProperty(name, v);
+        else el.style.removeProperty(name);
+      };
+      // anchored by its bottom: the top is released (and the other way round)
+      set('--toast-top', spot.top ?? (spot.bottom ? 'auto' : undefined));
+      set('--toast-bottom', spot.bottom);
+      set('--toast-left', spot.left);
+      set('--toast-w', spot.w);
+    };
+    // frames rise into place: measure now, once they settled, and whenever a toast appears
+    place();
+    const t1 = setTimeout(place, 160), t2 = setTimeout(place, 520);
+    const host = el.querySelector('.k-toasts');
+    const mo = host ? new MutationObserver(place) : null;
+    if (host && mo) mo.observe(host, { childList: true });
+    window.addEventListener('resize', place);
+    return () => { clearTimeout(t1); clearTimeout(t2); mo?.disconnect(); window.removeEventListener('resize', place); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
 }
 
 function Frame({ r, top, under }: { r: Rendered; top: boolean; under: boolean }) {
@@ -131,13 +214,10 @@ export function Root() {
   const hasProfile = useSave(save => !!save.activeProfile && !!save.profiles[save.activeProfile]);
   const reduced = useSave(save => save.settings.reducedMotion);
   const frames = useFrames(stack);
+  const momentUp = useMomentShowing();
+  const rootRef = useRef<HTMLDivElement>(null);
   useBackKeys(app);
-
-  // The bridge picks the world mode from the top screen's definition. If the 3D world finished
-  // mounting before the screen modules loaded, it chose a mode without them (e.g. the first
-  // creator showed the island instead of the studio). Root renders after the screens are loaded:
-  // nudge the bridge once (it re-syncs the mode and insets on resize).
-  useEffect(() => { window.dispatchEvent(new Event('resize')); }, []);
+  useToastAnchor(app, rootRef, [stack, momentUp, ready, hasProfile]);
 
   // the in-game "Menos movimiento" switch (otherwise the kit follows the OS setting)
   useEffect(() => {
@@ -152,7 +232,7 @@ export function Root() {
   const underIdx = topDef?.layout === 'modal' ? liveIdx[liveIdx.length - 2] ?? -1 : -1;
 
   return (
-    <div class="app-root">
+    <div class="app-root" ref={rootRef}>
       {stack.length === 0 && ready && hasProfile && <Hud />}
       {frames.map((r, i) => <Frame key={r.entry.key} r={r} top={i === topIdx} under={i === underIdx} />)}
       <MomentHost />
