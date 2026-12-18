@@ -42,6 +42,8 @@ interface LessonCtx {
   npc: NpcId;
   npcName: string;
   title: string;
+  /** The player this lesson belongs to: another active player (switched while it is open) never inherits it. */
+  pid: string;
 }
 
 type Phase =
@@ -50,6 +52,15 @@ type Phase =
   | { kind: 'already'; title: string; stars: 1 | 2 | 3 | null; subject: string }
   | { kind: 'run' }
   | { kind: 'summary'; data: SummaryData };
+
+/**
+ * Android back. The shell listens to `popstate` on window too, and on the window itself listeners run in the
+ * order they were added whatever their capture flag, so a listener added when the screen opens would run
+ * after the shell had already closed it. This one is added when the module loads (before the shell
+ * mounts) and hands the event to the open lesson.
+ */
+let popHook: ((e: PopStateEvent) => void) | null = null;
+if (typeof window !== 'undefined') window.addEventListener('popstate', e => popHook?.(e), true);
 
 /** Two columns (teacher + stimulus | answer) on wide landscape screens. */
 function useWide(): boolean {
@@ -117,7 +128,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       key = `practice:${props.practice.packId}`; questId = null;
       const pack = app.learning.lib.pack(props.practice.packId);
       npc = app.game.data.npcList.find(n => n.subject === pack?.subject)?.id ?? '';
-      title = pack ? `Práctica extra: ${pack.title}` : 'Práctica extra';
+      title = 'Práctica extra';
     } else {
       setPhase({ kind: 'gone', title: 'No encontramos esa lección', text: 'Mira tus lecciones de hoy en Mi día.' });
       return;
@@ -149,7 +160,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       run = app.learning.startRun(plan, { now, typing: profile.stage === 'grande' });
     }
     const npcName = app.game.data.npcs[npc]?.name ?? '';
-    ctx.current = { plan, run, key, questId, npc, npcName, title };
+    ctx.current = { plan, run, key, questId, npc, npcName, title, pid };
     app.drafts.saveDraft(pid, key, { plan, snapshot: run.snapshot() });
     setMarks(marksOf(run));
     if (resumed) setResumedNote(true);
@@ -160,6 +171,16 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   useEffect(() => () => stopSpeaking(app), [app]);
 
+  // another player became active while a lesson is open (a parent switching, a cloud change): the
+  // place is kept for the owner and the screen closes, so nothing is saved or paid to the wrong player
+  useEffect(() => {
+    const x = ctx.current;
+    if (!x || pid === x.pid || finished.current) return;
+    if (phase.kind === 'run') app.drafts.saveDraft(x.pid, x.key, { plan: x.plan, snapshot: x.run.snapshot() });
+    stopSpeaking(app);
+    close();
+  }, [pid]);
+
   const c = ctx.current;
   const run = c?.run ?? null;
   const step = phase.kind === 'run' && run ? run.current() : null;
@@ -169,8 +190,8 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   const save = (): void => {
     const x = ctx.current;
-    if (!x || !pid) return;
-    app.drafts.saveDraft(pid, x.key, { plan: x.plan, snapshot: x.run.snapshot() });
+    if (!x) return;
+    app.drafts.saveDraft(x.pid, x.key, { plan: x.plan, snapshot: x.run.snapshot() });
   };
 
   /** A quick double tap on the big button runs once (the second tap would land on the next step's button). */
@@ -266,7 +287,8 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   const finish = (): void => {
     const x = ctx.current;
-    if (!x || !pid || finished.current) return;
+    if (!x || finished.current) return;
+    const pid = x.pid;
     finished.current = true;
     stopSpeaking(app);
     const save0 = app.game.store.get();
@@ -353,8 +375,8 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       leaveRef.current();
     };
     window.addEventListener('keydown', onKey, true);
-    window.addEventListener('popstate', onPop, true);
-    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('popstate', onPop, true); };
+    popHook = onPop;
+    return () => { window.removeEventListener('keydown', onKey, true); if (popHook === onPop) popHook = null; };
   }, [app]);
 
   const speakChoice = (ch: ChoiceLike): void => speakAll(app, speakOf({ option: ch }, langs));

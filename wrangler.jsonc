@@ -9,8 +9,14 @@
   "compatibility_date": "2026-12-01",
 
   // Runs before every deploy. The gate stops every commit that is not a release (its first line
-  // must start with "Release"), then the game is built into dist/.
+  // must start with "Release: "), checks a release once more, then the game is built into dist/.
   "build": { "command": "node tools/release-gate.mjs && npm run build" },
+
+  // One address only: the site's own, attached to the Worker in the dashboard (a deploy never
+  // touches it). Written out because the tool's default would switch the Worker's technical
+  // *.workers.dev address ON at every release, as a second public copy of the game.
+  "workers_dev": false,
+  "preview_urls": false,
 
   // The built game, served by the platform itself (headers: public/_headers). Addresses that are
   // not a built file go to the Worker (server/cloudflare.ts): /api/… and "not found".

@@ -1,7 +1,7 @@
 # Headers for the built game on Cloudflare (static files are served by the platform, see
-# wrangler.jsonc). The Content-Security-Policy line must stay the same as CONTENT_SECURITY_POLICY
-# in server/static.ts (tests/server/cloudflare.test.ts checks it): the page may only talk to its
-# own site — no ads, no trackers, no outside anything.
+# wrangler.jsonc). This file is the only place they are written; tests/server/cloudflare.test.ts
+# checks the rules that matter: the page may only talk to its own site (no ads, no trackers, no
+# outside anything), and search engines are asked to stay away (a family's game, not a public one).
 
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -10,6 +10,7 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
 
 # hashed files never change: browsers keep them for a year
 /assets/*

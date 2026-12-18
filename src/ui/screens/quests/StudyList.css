@@ -1,0 +1,44 @@
+/* Mi día → Estudio (quests/StudyList.tsx). The cards are kit QuestCards in the quest grid. */
+.s-study { display: flex; flex-direction: column; gap: var(--sp-3); }
+.s-study__card { position: relative; }
+.s-study__empty { margin: var(--sp-6) auto; max-width: 420px; }
+
+/* "Examen" washi tag on the card's corner */
+.s-study__tag {
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  right: 18px;
+  padding: 2px 12px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  color: var(--c-violet-ink);
+  background: var(--c-lilac-soft);
+  box-shadow: 0 2px 0 rgb(var(--shadow-rgb) / 0.12);
+  transform: rotate(2deg);
+}
+
+/* the stars a finished lesson earned */
+/* a done lesson: its stars take the place of the "¡Hecho!" stamp */
+.s-study__card.has-stars .k-quest__stamp { display: none; }
+.s-study__card.has-stars .k-quest__text { padding-right: 96px; }
+.s-study__stars {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-cloud);
+  box-shadow: 0 2px 0 var(--surface-lip);
+}
+.s-study__star { color: var(--c-paper-lo); opacity: 0.55; }
+.s-study__star.is-on { color: var(--c-honey); opacity: 1; filter: drop-shadow(0 1px 0 rgb(var(--shadow-rgb) / 0.25)); }
+
+.s-study__extra .k-quest { background: linear-gradient(180deg, var(--c-cloud), var(--c-honey-soft, var(--c-cream))); }
+/* a calm one-line done card never stretches to the height of a big card beside it */
+.s-study__card.is-settled { align-self: start; }

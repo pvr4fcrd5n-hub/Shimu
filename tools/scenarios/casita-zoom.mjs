@@ -34,7 +34,9 @@ export default async function (api) {
   /** Two quick taps on the same place; the software renderer stalls the page, so a pair that was too slow is repeated once (logged). */
   const dbl = async (p, want) => {
     for (let k = 0; k < 5; k++) {
-      await R.fingerTap(p); await R.fingerTap(p);
+      // two real taps, sent back to back: the software renderer stalls the page for 300-600 ms
+      // between round trips, which a real phone does not
+      await Promise.all([pts('touchStart', [p]), pts('touchEnd', []), pts('touchStart', [p]), pts('touchEnd', [])]);
       await wait(1000);
       const z = await zoomOf();
       if (want(z.d)) { if (k) log(`(the double tap needed ${k + 1} tries: slow frames)`); return z; }
@@ -108,9 +110,9 @@ export default async function (api) {
   await pinch({ x: onPiece.x - 10, y: onPiece.y }, { x: onPiece.x + 70, y: onPiece.y }, { x: onPiece.x - 50, y: onPiece.y }, { x: onPiece.x + 110, y: onPiece.y });
   st = await R.state();
   ok('a pinch that lands on a piece does not move it or leave it selected', st.placed === placed.length && !st.room.selected, JSON.stringify(st.room.selected));
-  const pAfter = await R.placedPiece(placed[0].uid);
-  const pBefore = (await s(x => 1)) && pAfter;
-  void pBefore;
+  // that pinch left the room zoomed: pinch back in
+  await pinch({ x: cx - 140, y: cy }, { x: cx + 140, y: cy }, { x: cx - 20, y: cy }, { x: cx + 20, y: cy });
+  ok('pinched back to the whole room', (await zoomOf()).d < z0.d * 1.1, (await zoomOf()).d.toFixed(0));
 
   // ── one finger on empty floor moves the view while zoomed ──
   const zz = await dbl(empty, d => d > z0.d * 1.5);

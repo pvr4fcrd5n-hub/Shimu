@@ -7,3 +7,6 @@ shots/
 coverage/
 lookdev/*/shots/
 .wrangler/
+# never committed: the publishing tool loads these into its environment (docs/DEPLOY.md)
+.env*
+.dev.vars*

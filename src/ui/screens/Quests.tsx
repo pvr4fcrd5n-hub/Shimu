@@ -13,6 +13,7 @@ import {
 import { DailyGiftCard } from './quests/DailyGift';
 import { CATEGORY_TONE, burstReward, centerOf, iconOr, rewardChips, worked } from './quests/shared';
 import { AddGoalSheet, AddGoalTile } from './quests/OwnGoals';
+import { StudyList } from './quests/StudyList';
 import { repeatText } from './quests/goalIdeas';
 import './Quests.css';
 
@@ -495,35 +496,6 @@ function IslandList({ quests, here }: { quests: IslandQuest[]; here: string }) {
   );
 }
 
-// ───────────── Estudio ─────────────
-
-function StudyList({ quests }: { quests: StudyQuest[] }) {
-  const app = useApp();
-  const sorted = [...quests.filter(q => q.status === 'open'), ...quests.filter(q => q.status !== 'open')];
-  return (
-    <div class="s-quests__grid">
-      {sorted.map((q, i) => {
-        const teacher = app.game.data.npcs[q.npc]?.name;
-        const status = kitStatus(q.status);
-        return (
-          <div key={q.id} class={cx('s-quests__card', `is-${status}`, status !== 'open' && 'is-settled')} style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
-            <QuestCard
-              icon={iconOr(q.icon, iconOr(q.subject, 'book'))}
-              tone="sky"
-              title={q.title}
-              subtitle={q.subtitle ?? (teacher ? `Con ${teacher}` : undefined)}
-              rewards={rewardChips(q.reward)}
-              status={status}
-              primaryLabel="¡Vamos!"
-              primaryIcon="explore"
-              onPrimary={() => app.ui.home()}
-              class={status !== 'open' ? 's-quests__settled' : undefined}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+// ───────────── Estudio: quests/StudyList.tsx ─────────────
 
 defineScreen({ id: 'quests', layout: 'full', ownsRewards: true, component: QuestsScreen });

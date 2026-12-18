@@ -474,7 +474,9 @@ No free text from children ever leaves the device; the feed only flows from pare
    error; read every warning (a warning you can fix is a weak question).
 4. `npm test` (includes "every shipped pack validates") and `npm run typecheck`.
 5. Play it: `npm run dev`, a profile of the right play style, the parent pages to turn the pack on.
-6. Publish with a release commit (`docs/DEPLOY.md`). The app picks up the new index at the next launch.
+6. Commit as work in progress (`[skip ci] …`). It goes online with the next release, cut as
+   `docs/DEPLOY.md` §1 says when the family asks for one; the app then picks up the new index at
+   the next launch.
 
 Errors name the exact place, for example
 `units[0].skills[1].items[3] (id "cow-mcq"): answer must be the index of the right option, 0-3 (0 = first), not 4`.

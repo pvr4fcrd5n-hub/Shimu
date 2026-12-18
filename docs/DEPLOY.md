@@ -21,30 +21,42 @@ the commit being built is a release:
 
 | Commit message | Goes online? |
 | --- | --- |
-| first line starts with `Release` (`Release: the island with lessons`) | yes, after a type check and the study-pack validator pass |
-| anything else (`Add the lesson screen`, `Merge …`, `Revert …`) | no |
-| carries a skip mark anywhere (`[skip ci]`, `[no deploy]`, `[wip]` …) | no, even if it starts with `Release` |
+| first line starts with `Release: ` — exactly: capital R, colon, space, a name (`Release: the island with lessons`) | yes, after the type check, every test and the study-pack validator pass in the builder |
+| anything else (`Add the lesson screen`, `Merge …`, `Revert …`, `release: x`, `Release 4`, `Release gate: …`, `Release notes …`) | no |
+| says `WIP` in its first line, or carries a skip mark anywhere (`[skip ci]`, `[no deploy]`, `[wip]` …) | no, even if it starts with `Release: ` |
 | cannot be read | no |
 
-The gate is closed unless told otherwise; it never guesses where it runs. Local commands open it
-with `SHIMU_LOCAL=1` (the `site:*` scripts do).
+The mark is exact on purpose: a commit *about* releases or about the gate itself must never
+publish. The gate is closed unless told otherwise. Local commands open it with `SHIMU_LOCAL=1` (the
+`site:*` scripts do); inside Cloudflare's builder that variable is ignored. **Never put
+`SHIMU_LOCAL` in a `.env` file or in the dashboard's build variables** — the publishing tool loads
+`.env` files into its environment, which is why `.env*` and `.dev.vars*` are in `.gitignore`.
 
 **Work in progress** is pushed often so nothing is lost. Start its first line with `[skip ci]`
-(`[skip ci] WIP: half of the lesson screen`): the gate refuses it, and a builder that honours the
-mark does not even start. A red "Workers Builds" mark on such a commit is the gate doing its job.
+(`[skip ci] WIP: half of the lesson screen`): Cloudflare then skips the build altogether (the
+commit's "Workers Builds" check says *skipped*), and the gate would refuse it anyway. A commit with
+neither that mark nor `Release: ` gets a failed check: that red mark is the gate doing its job.
 
-**Cutting a release** — the children play on the live site, so a release is only made from a tree
-that was checked as a whole:
+**Cutting a release** — the children play on the live site, so a release is made only when the
+family asked for one, and only from a tree that was checked as a whole. Cloudflare builds the
+*commit*, not the folder on your machine, so check with nothing left uncommitted:
 
-1. `npm run typecheck`, `npm test`, `node tools/validate-content.mjs` — all clean.
-2. `npm run site:check` — the Worker and its settings bundle as Cloudflare will bundle them.
-3. `npm run site:dev`, then play it in a phone-sized and a tablet-sized window
+1. Everything that belongs to the release is committed (`git status` shows nothing; work in
+   progress of someone else is not in the tree).
+2. `npm run typecheck`, `npm test`, `node tools/validate-content.mjs` — all clean. (The builder
+   runs the same three again and stops the release if one fails.)
+3. `npm run site:check` — the Worker and its settings bundle as Cloudflare will bundle them.
+4. `npm run site:dev`, then play it in a phone-sized and a tablet-sized window
    (`node tools/play.mjs --port 8787 …`): first run, a day of quests, a lesson, the parent area.
    With the family cloud on, also `node tools/cloud-http-check.mjs http://127.0.0.1:8787`.
-4. Commit with a first line that starts with `Release`, push, and wait for the "Workers Builds"
-   check on the commit. Then open the site and look: the new version, `/api/v1/ping`, one old
-   bookmark.
-5. If something is wrong on the live site, roll back first (§5), fix afterwards.
+5. Make the release commit — first line `Release: <what is new>` — as the **last commit of its
+   push** (Cloudflare builds only the newest commit of a push; a `[skip ci]` commit on top of it
+   means no build at all). `npm run release:check` says whether that commit would go online and
+   warns if the folder holds more than the commit.
+6. Push and wait for the "Workers Builds" check on the commit (if none appears within a few
+   minutes, look at the Worker's build list in the dashboard). Then open the site and look: the
+   new version, `/api/v1/ping`, one old bookmark.
+7. If something is wrong on the live site, roll back first (§5), fix afterwards.
 
 ## 2. Who serves what
 
@@ -52,10 +64,15 @@ that was checked as a whole:
 | --- | --- | --- |
 | a built file (`/`, `/assets/…`, `/sw.js`, `/content/…`, `/remote/…`) | the platform's static files | headers from `public/_headers`: the page may only talk to its own site; hashed `/assets/` files are kept for a year; everything else is checked on every visit, so a release shows up at the next launch |
 | `/api/…` | the Worker → one Durable Object | the family cloud (`docs/FAMILY_CLOUD.md`); never cached, never read by the service worker |
-| anything else without an extension (`/old-page`) | the Worker | 302 back to `/` — old bookmarks keep working |
-| a missing file (`/x.png`) | the Worker | 404 as plain text; a missing file never becomes a page |
+| anything else a person opens as a page (`/old-page`, `/old-page.html`, any missing address typed into the browser) | the Worker | 302 back to `/` — bookmarks of the site that was here before keep working |
+| a missing file a page asks for (`/x.png`) | the Worker | 404 as plain text; a missing file never becomes a page |
 
-`public/_headers` is the only place where the Content-Security-Policy is written.
+If the family cloud cannot be reached (it restarts at every release), the Worker answers
+`503 {"error":"unavailable"}` and the devices simply try again later.
+
+`public/_headers` is the only place where the Content-Security-Policy is written. It also asks
+search engines to stay away (`X-Robots-Tag`, and the Worker's own answers say the same): this is
+a family's game, not a public site.
 `tests/server/cloudflare.test.ts` checks it, the Worker's routing, `wrangler.jsonc`, and the
 family-cloud lines of §4; `tests/server/release-gate.test.ts` checks the gate.
 
@@ -70,8 +87,13 @@ Set once by the account owner; none of it is in the repository.
   (Worker → Settings → Builds).
 - Production branch: the repository's main line. Deploy command: `npx wrangler deploy` (the
   default). Build command: empty (an `npm run build` there is harmless). Root directory: `/`.
-- The site's address is attached to the Worker in the dashboard. `wrangler.jsonc` lists no routes
-  on purpose, so a deploy never touches it.
+- The site's address is attached to the Worker in the dashboard (Settings → Domains & Routes).
+  `wrangler.jsonc` lists no routes on purpose, so a deploy never touches it.
+- That address is the only one. `wrangler.jsonc` says `"workers_dev": false` and
+  `"preview_urls": false`, so every release keeps the Worker's technical `*.workers.dev` address
+  and its preview addresses switched off (the tool's default would switch them on, as a second
+  public copy of the game with its own, empty saves).
+- Builds for other branches ("preview builds") stay off, and there are no build variables.
 - The build token created by "Connect to Git" is enough as it is: static files and a Durable
   Object need no extra permission and no id.
 - Node is pinned by `.nvmrc`, the publishing tool by `wrangler` in `package.json`.
@@ -89,9 +111,16 @@ before it can be restored with one click (they could only be deployed again from
 So:
 
 1. The family agrees that nothing from before needs to come back.
-2. Uncomment both lines together. `npm run site:dev`, then
+2. Everything else is already online: the code that will run with the cloud was released the
+   ordinary way (cloud off) and played on the live site. Write down that version's id (dashboard →
+   Deployments) — it is the last one the Rollback button can ever return to… until step 4.
+3. Uncomment both lines together. `npm run site:dev`, then
    `node tools/cloud-http-check.mjs http://127.0.0.1:8787` must pass all its checks.
-3. Release. Then `/api/v1/ping` on the site must answer `sync: true`.
+4. Release **a commit that changes nothing but `wrangler.jsonc`**. A new screen in the same
+   release could no longer be rolled back. Then `/api/v1/ping` on the site must answer
+   `sync: true`; look at it once more from a second network.
+
+The same rule holds for any later step in `migrations`: alone in its release.
 
 Never rename or delete the class, or add another step to `migrations`, without reading the
 platform's Durable Object migration rules first: deleting a class deletes every family's data.
@@ -114,7 +143,7 @@ visit).
 ```
 npm run site:dev          # the real Workers runtime on http://127.0.0.1:8787 (builds the game first)
 npm run site:check        # bundle the Worker and read the settings exactly as a deploy would; uploads nothing
-npm run release:check     # would the last commit go online?
+npm run release:check     # would the last commit go online? (also warns when the folder holds more than the commit)
 node tools/cloud-http-check.mjs http://127.0.0.1:8787    # the family cloud over real HTTP (30 checks)
 ```
 
@@ -128,3 +157,5 @@ working copy only.
   and never a code.
 - No account id, token, database id or address of the site belongs in this repository
   (`tests/server/cloudflare.test.ts` looks for the obvious ones).
+- Search engines are asked not to list the site (`X-Robots-Tag: noindex, nofollow` on every
+  answer, and the page says the same).

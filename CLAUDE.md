@@ -49,15 +49,18 @@ Always look at screenshots after visual changes (headless Chromium renders WebGL
 ## Going online (pushing can publish)
 
 Cloudflare builds every push to the main line. `tools/release-gate.mjs` lets a commit go online
-only if its **first line starts with `Release`**; everything else fails that build on purpose and
-the site keeps its last version (`docs/DEPLOY.md`).
+only if its **first line starts with `Release: `** (exactly: capital R, colon, space); everything
+else fails that build on purpose and the site keeps its last version (`docs/DEPLOY.md`).
 
 - Work in progress: start the first line with `[skip ci]` (`[skip ci] WIP: …`). Push it freely.
-- A release: only from a tree where `npm run typecheck`, `npm test`,
-  `node tools/validate-content.mjs` and `npm run site:check` are clean and the game was played
-  through in `npm run site:dev` (phone and tablet size). Then a commit whose first line starts with
-  `Release`. Afterwards look at the live site.
-- Never write `Release` at the start of a commit message for anything else. Never weaken the gate.
+- A release: only when the family asked for one in this session, and only from a clean tree
+  (nothing uncommitted, nobody else's half-finished work in it) where `npm run typecheck`,
+  `npm test`, `node tools/validate-content.mjs` and `npm run site:check` are clean and the game
+  was played through in `npm run site:dev` (phone and tablet size). Then a commit whose first line
+  is `Release: <what is new>`, as the last commit of the push. Afterwards look at the live site.
+- Never start a commit message with `Release: ` for anything else — a commit about the gate, the
+  release notes or a "release candidate" is not a release. Never weaken the gate, and never put
+  `SHIMU_LOCAL` in a `.env` file.
 - Never put the account's ids, tokens or the site's address in the repository.
 - The two commented family-cloud lines in `wrangler.jsonc` are a one-way switch (rollback cannot
   cross it): turn them on only when the family said so (`docs/DEPLOY.md` §4).
@@ -67,6 +70,7 @@ the site keeps its last version (`docs/DEPLOY.md`).
 1. Write or update a pack in `public/content/packs/<id>.json` following `docs/CONTENT_FORMAT.md`.
 2. List it in `public/content/index.json` (bump `version` and `updated`).
 3. `node tools/validate-content.mjs` and `npm test`.
-4. Publish with a release commit (see "Going online"); the app fetches `content/index.json` on
-   launch, so new packs appear without reinstalling. Tasks/letters can be pushed the same way
-   through `public/remote/tasks.json`.
+4. Commit as work in progress (`[skip ci] …`). Putting it online is a release like any other —
+   every step of "Going online", not only the validator — when the family asks for it. The app
+   fetches `content/index.json` on launch, so new packs then appear without reinstalling.
+   Tasks/letters travel the same way through `public/remote/tasks.json`.

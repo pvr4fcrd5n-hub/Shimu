@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import headersText from '../../public/_headers?raw';
 import nvmrcText from '../../.nvmrc?raw';
+import ignoreText from '../../.gitignore?raw';
 import pkg from '../../package.json';
 import wranglerText from '../../wrangler.jsonc?raw';
 import * as entry from '../../server/cloudflare';
@@ -128,13 +129,51 @@ describe('the Worker', () => {
     expect((await get('/vieja', {}, { method: 'HEAD' })).status).toBe(302);
   });
 
+  it('sends a page of the site that was here before back to the game too', async () => {
+    for (const path of ['/ingles.html', '/juegos/memoria.HTML', '/vieja.htm']) {
+      const res = await get(path);
+      expect(res.status, path).toBe(302);
+      expect(res.headers.get('location')).toBe('/');
+    }
+    // whatever the address, when a person opens it as a page
+    const opened = await get('/foto.png', {}, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } });
+    expect(opened.status).toBe(302);
+    // never in circles: the game's own page is a built file, and if even that is missing the Worker says so
+    for (const path of ['/', '/index.html']) {
+      const res = await get(path, {}, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } });
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get('location')).toBeNull();
+    }
+  });
+
   it('says "not found" for a missing file, and never answers one with a page', async () => {
     for (const path of ['/foto.png', '/assets/main-abc.js', '/content/packs/nada.json', '/sw.old.js']) {
-      const res = await get(path);
+      // as a page's own requests ask for them (a script, a picture, a fetch)
+      const res = await get(path, {}, { headers: { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'script' } });
       expect(res.status, path).toBe(404);
       expect(res.headers.get('content-type')).toContain('text/plain');
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect((await get(path)).status, path).toBe(404);
     }
+  });
+
+  it('asks search engines to stay away from its own answers', async () => {
+    for (const path of ['/vieja', '/foto.png', '/ingles.html']) {
+      expect((await get(path)).headers.get('x-robots-tag'), path).toBe('noindex, nofollow');
+    }
+  });
+
+  it('answers in the cloud\'s own words when the family cloud cannot be reached', async () => {
+    const broken = { FAMILY_CLOUD: { idFromName: (name: string) => name, get: () => ({ fetch: () => Promise.reject(new Error('Network connection lost.')) }) } };
+    const res = await get('/api/v1/ping', broken);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: 'unavailable' });
+    // also when the object throws before it answers
+    const thrown = { FAMILY_CLOUD: { idFromName: (name: string) => name, get: () => ({ fetch: (): Promise<Response> => { throw new Error('code was updated'); } }) } };
+    expect((await get('/api/v1/ping', thrown)).status).toBe(503);
   });
 
   it('refuses to be written to outside the family cloud', async () => {
@@ -187,6 +226,15 @@ describe('the deploy settings', () => {
     // no fixed addresses here: the site's own address is set in the dashboard and stays there
     expect(json.routes).toBeUndefined();
     expect(json.route).toBeUndefined();
+    // …and it is the only one: without these two lines every release would switch the Worker's
+    // technical address (and preview addresses) on, as a second public copy of the game
+    expect(json.workers_dev).toBe(false);
+    expect(json.preview_urls).toBe(false);
+  });
+
+  it('keep the files the publishing tool loads into its environment out of the repository', () => {
+    const ignored = (ignoreText as string).split('\n').map(l => l.trim());
+    for (const line of ['.env*', '.dev.vars*', 'dist/', 'node_modules/']) expect(ignored, line).toContain(line);
   });
 
   it('carry no account ids, database ids or keys', () => {
@@ -239,6 +287,8 @@ describe('the deploy settings', () => {
     expect(all!.get('x-frame-options')).toBe('DENY');
     expect(all!.get('referrer-policy')).toBe('no-referrer');
     expect(all!.get('cross-origin-opener-policy')).toBe('same-origin');
+    // a family's game, not a public one
+    expect(all!.get('x-robots-tag')).toBe('noindex, nofollow');
     for (const off of ['camera=()', 'microphone=()', 'geolocation=()', 'payment=()']) expect(all!.get('permissions-policy')).toContain(off);
   });
 

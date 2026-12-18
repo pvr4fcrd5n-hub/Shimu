@@ -30,8 +30,11 @@ export class FamilyCloud {
   fetch(request: Request): Promise<Response> { return handleApi(request, this.db); }
 }
 
+/** Every answer of the Worker itself: never kept, never guessed at, never listed by a search engine. */
+const OWN = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' };
 const text = (status: number, body: string, extra: Record<string, string> = {}): Response =>
-  new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra } });
+  new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8', ...OWN, ...extra } });
+const home = (): Response => new Response(null, { status: 302, headers: { location: '/', ...OWN } });
 
 export default {
   async fetch(request: Request, env: CloudflareEnv): Promise<Response> {
@@ -39,12 +42,21 @@ export default {
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       const cloud = env.FAMILY_CLOUD;
       if (!cloud) return handleApi(request, undefined);
-      return cloud.get(cloud.idFromName(CLOUD_OBJECT)).fetch(request);
+      try {
+        return await cloud.get(cloud.idFromName(CLOUD_OBJECT)).fetch(request);
+      } catch (err) {
+        // the object restarts at every release, and can be busy: the device simply tries again later
+        console.error('[cloud] the family cloud did not answer:', (err as { name?: string } | null)?.name ?? 'error');
+        return new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'content-type': 'application/json; charset=utf-8', ...OWN } });
+      }
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') return text(405, 'Method not allowed', { allow: 'GET, HEAD' });
-    // an old bookmark or a mistyped address without an extension: back to the game
+    // the game's own page is a built file: if even that is missing, say so instead of sending the browser in circles
+    if (pathname === '/' || pathname === '/index.html') return text(503, 'The game is not here right now');
+    // an old bookmark, a page of the site that was here before, or a mistyped address: back to the game
     const last = pathname.slice(pathname.lastIndexOf('/') + 1);
-    if (!last.includes('.')) return new Response(null, { status: 302, headers: { location: '/', 'cache-control': 'no-store' } });
+    if (!last.includes('.') || /\.html?$/i.test(last)) return home();
+    if (request.headers.get('sec-fetch-mode') === 'navigate' && request.headers.get('sec-fetch-dest') === 'document') return home();
     return text(404, 'Not found');
   },
 };

@@ -57,6 +57,8 @@ export function startOffline(): void {
       };
       watch(reg.installing);
       reg.addEventListener('updatefound', () => watch(reg.installing));
+      // ask for a new build at every launch (a browser does not always look by itself)
+      void reg.update().catch(() => undefined);
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }

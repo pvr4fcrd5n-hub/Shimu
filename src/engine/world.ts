@@ -56,6 +56,10 @@ const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
 const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
+/** A conversation needs this much room between the two (the player hops back to it). */
+const TALK_ROOM = 1.2;
+/** Two taps this close in time are a double tap (measured by the events' own times). */
+const DOUBLE_TAP_MS = 500;
 /** Room view: how close two fingers can bring the camera, and how close two quick taps bring it. */
 const ROOM_ZOOM_MAX = 2.6, ROOM_ZOOM_TAP = 1.9;
 
@@ -88,6 +92,12 @@ class WorldImpl implements World {
   /** The conversation the camera angle was last chosen for, and that angle. */
   private talkPick: InteractTarget | null = null;
   private talkYaw = 0;
+  /** How much closer than the full two-shot the conversation is filmed (1 = both fit side by side). */
+  private talkZoom = 1;
+  /** Where the two stood when the side was picked (a step by either one picks again). */
+  private talkAt = [0, 0, 0, 0];
+  /** Seconds spent hopping back to make room in this conversation (it gives up against a wall). */
+  private roomT = 0;
   private insets: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   private inputOn = true;
   private clock: { mode: 'real' } | { mode: 'fixed'; hour: number } = { mode: 'real' };
@@ -580,6 +590,7 @@ class WorldImpl implements World {
     } else if (isl) {
       this.applyInput();
       p.update(dt, t, isl);
+      this.makeRoom(dt);
       this.playerHead.set(p.x, p.y + 0.66 * p.critter.def.scale, p.z);
       this.updateFriends(dt);
       this.updateFinds(dt);
@@ -622,6 +633,24 @@ class WorldImpl implements World {
       const lx = near ? (p.x + near.x) / 2 : p.x, lz = near ? (p.z + near.z) / 2 : p.z;
       lamp.position.set(lx + Math.sin(this.camYaw) * 1.2, p.y + 2.1, lz + Math.cos(this.camYaw) * 1.2);
     }
+  }
+
+  /**
+   * A conversation needs a little room: when it starts with the two almost touching, the player
+   * hops a small step back (still facing the friend), so both fit in the picture side by side.
+   */
+  private makeRoom(dt: number): void {
+    const p = this.player, isl = this.isl;
+    if (!isl || (this.modeV !== 'dialogue' && this.modeV !== 'lesson') || !this.talk) { this.roomT = 0; return; }
+    const f = this.info(this.talk);
+    if (!f || !f.friend || p.walking || this.roomT > 0.7) return;
+    const dx = p.x - f.x, dz = p.z - f.z, sep = Math.hypot(dx, dz);
+    if (sep >= TALK_ROOM - 0.02 || sep < 0.05) return;
+    if (this.roomT === 0) p.critter.play('hop');
+    this.roomT += dt;
+    const step = Math.min(TALK_ROOM - sep, 2.6 * dt);
+    isl.nav.move(p, (dx / sep) * step, (dz / sep) * step);
+    p.face(f.x, f.z);
   }
 
   private applyInput(): void {
@@ -739,31 +768,52 @@ class WorldImpl implements World {
   }
 
   /**
-   * Side to film a conversation from. `a` is the player and `b` the friend, who face each other. The
-   * camera stands behind the player's shoulder, off to one side, so the friend's face shows and the
-   * two do not hide each other: `ideal` is the angle between the friend's nose and the camera. Of the
-   * candidate sides it takes the one with nothing in the way (a lamp post, a tree, a house), then the
-   * nearest to `ideal`, then the one the camera has to travel least to reach.
+   * How to film a conversation: the side, and how close. `a` is the player and `b` the friend, who
+   * face each other. The camera stands behind the player's shoulder, off to one side, so the friend's
+   * face shows and the two do not hide each other: `ideal` is the angle between the friend's nose and
+   * the camera, `full` the distance from which both fit side by side.
+   *
+   * Of the candidates it takes one with nothing in the way (a lamp post, a tree, a house) and where
+   * the player does not cover the friend; then the nearest to `ideal`; then the one the camera has
+   * to travel least to reach. When every side is blocked from that far, it comes closer and turns to
+   * the friend (the player is then partly out of the picture): a close friend beats a tree trunk.
    */
-  private pickTalkYaw(a: { x: number; z: number }, b: { x: number; z: number }, tx: number, ty: number, tz: number, dist: number, pitch: number, ideal: number): number {
+  private pickTalkView(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, full: number, pitch: number, ideal: number, alone: number): { yaw: number; zoom: number } {
     const isl = this.isl;
-    if (!isl) return 0;
-    const flat = Math.cos(pitch) * dist, cy = ty + Math.sin(pitch) * dist;
+    if (!isl) return { yaw: 0, zoom: 1 };
     const sep = Math.hypot(a.x - b.x, a.z - b.z);
     // the way the friend looks: at the player (or at the usual camera when the player is right on top)
     const front = sep > 0.05 ? Math.atan2(a.x - b.x, a.z - b.z) : 0;
-    let best = 0, bestCost = Infinity;
-    for (const off of [0, 0.22, -0.2, 0.45, 0.7, 0.95]) {
-      for (const side of [1, -1]) {
-        const delta = Math.max(0.5, ideal + off);
-        const yaw = angleDelta(0, front + side * delta);
-        const cx = tx + Math.sin(yaw) * flat, cz = tz + Math.cos(yaw) * flat;
-        let cost = Math.abs(off) * 0.7 + Math.max(0, delta - 1.45) * 1.6 + Math.abs(angleDelta(this.camYaw, yaw)) * 0.2;
-        cost += (isl.blockedView(cx, cy, cz, a.x, ty, a.z) + isl.blockedView(cx, cy, cz, b.x, ty, b.z)) * 1.2;
-        if (cost < bestCost - 1e-6) { bestCost = cost; best = yaw; }
+    let best = { yaw: 0, zoom: 1 }, bestCost = Infinity;
+    for (const zoom of [1, 0.82, 0.68]) {
+      const t = this.talkTarget(a, b, alone, zoom);
+      const d = Math.max(3.4, full * zoom), flat = Math.cos(pitch) * d, cy = t.y + Math.sin(pitch) * d;
+      for (const off of [0, 0.18, -0.15, 0.36, 0.55, 0.75, 0.95]) {
+        const delta = clamp(ideal + off, 0.45, 1.6);
+        for (const side of [1, -1]) {
+          const yaw = angleDelta(0, front + side * delta);
+          const cx = t.x + Math.sin(yaw) * flat, cz = t.z + Math.cos(yaw) * flat;
+          let cost = Math.abs(delta - ideal) * 0.7 + (1 - zoom) * 2.2 + Math.abs(angleDelta(this.camYaw, yaw)) * 0.2;
+          cost += (isl.blockedView(cx, cy, cz, a.x, t.y, a.z) * (zoom < 1 ? 0.5 : 1) + isl.blockedView(cx, cy, cz, b.x, t.y, b.z)) * 1.2;
+          cost += isl.blockedView(cx, cy, cz, t.x, t.y, t.z) * 0.5;
+          // the one in front must not cover the other (least of all the friend's face)
+          const ax = a.x - cx, az = a.z - cz, bx = b.x - cx, bz = b.z - cz;
+          const da = Math.max(0.5, Math.hypot(ax, az)), db = Math.max(0.5, Math.hypot(bx, bz));
+          const between = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+          const over = clamp((0.46 / da + 0.4 / db - between) / (0.8 / db), 0, 1);
+          cost += over * (da < db ? 2.5 : 0.8) * (1 - alone);
+          if (cost < bestCost - 1e-6) { bestCost = cost; best = { yaw, zoom }; }
+        }
       }
     }
     return best;
+  }
+
+  /** Where a conversation's camera looks: between the two, nearer the friend the closer it films. */
+  private talkTarget(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, alone: number, zoom: number): { x: number; y: number; z: number } {
+    // a little past the middle, toward the friend: it is the friend the child came to see
+    const lean = Math.min(0.94, 0.56 + 0.44 * alone + (1 - zoom) * 1.1);
+    return { x: a.x + (b.x - a.x) * lean, y: a.y + (b.y - a.y) * lean + 0.58, z: a.z + (b.z - a.z) * lean };
   }
 
   private updateCamera(dt: number): void {
@@ -792,19 +842,33 @@ class WorldImpl implements World {
       dist = portrait ? 34 : 27; pitch = 0.5; range = 26;
       yaw = Math.sin(this.time * 0.07) * 0.5;
     } else if (talk) {
-      // A two-shot from behind the player's shoulder. A narrow (upright) screen looks more along the
-      // pair, so the two fit side by side and it can come in close; a wide one looks more from the side.
-      const sep = Math.hypot(talk.x - p.x, talk.z - p.z);
+      // A two-shot from behind the player's shoulder: the two side by side on the screen, the friend's
+      // face toward us. A narrow (upright) screen looks more along the pair so it can come in close; a
+      // wide one looks more from the side. The closer the two stand, the more from the side.
+      const real = Math.hypot(talk.x - p.x, talk.z - p.z);
+      // two who stand almost touching: the player is about to hop back (makeRoom), so the picture is
+      // planned for where they will stand
+      const hop = talk.friend && real > 0.05 && real < TALK_ROOM && this.roomT <= 0.7 ? TALK_ROOM / real : 1;
+      const me = hop === 1 ? p : { x: talk.x + (p.x - talk.x) * hop, y: p.y, z: talk.z + (p.z - talk.z) * hop };
+      const sep = real * hop;
       // a friend who is far away (a talk opened from a list) is filmed alone
       const alone = smoothstep(3.2, 5, sep);
-      const ideal = (portrait ? 0.78 : 1.05) * (1 - alone) + 0.42 * alone;
+      const base = portrait ? 0.62 : 1.05;
+      const pair = clamp(Math.asin(Math.min(1, 0.92 / Math.max(sep, 0.3))), base, 1.5);
+      const ideal = pair * (1 - alone) + 0.42 * alone;
       const across = sep * Math.sin(ideal) * (1 - alone), deep = sep * Math.cos(ideal) * (1 - alone);
-      // aim a little past the middle, toward the friend: it is the friend the child came to see
-      const lean = 0.56 + 0.44 * alone;
-      tx = p.x + (talk.x - p.x) * lean; tz = p.z + (talk.z - p.z) * lean; ty = p.y + (talk.y - p.y) * lean + 0.58;
       pitch = 0.3; range = 9;
-      dist = clamp(Math.max(((across + 1.2) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + deep * Math.sin(pitch)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
-      if (this.talkPick !== this.talk) { this.talkPick = this.talk; this.talkYaw = this.pickTalkYaw(p, talk, tx, ty, tz, dist, pitch, ideal); }
+      const full = clamp(Math.max(((across + (portrait ? 0.78 : 1.2)) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + deep * Math.sin(pitch)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
+      const at = this.talkAt;
+      const stepped = (me.x - at[0]) ** 2 + (me.z - at[1]) ** 2 + (talk.x - at[2]) ** 2 + (talk.z - at[3]) ** 2 > 0.2;
+      if (this.talkPick !== this.talk || stepped) {
+        this.talkPick = this.talk; this.talkAt = [me.x, me.z, talk.x, talk.z];
+        const view = this.pickTalkView(me, talk, full, pitch, ideal, alone);
+        this.talkYaw = view.yaw; this.talkZoom = view.zoom;
+      }
+      const t = this.talkTarget(me, talk, alone, this.talkZoom);
+      tx = t.x; ty = t.y; tz = t.z;
+      dist = Math.max(3.4, full * this.talkZoom);
       yaw = this.talkYaw;
     } else {
       // how many world units fit across the screen: a phone held upright is narrow, so it comes in closer
@@ -879,7 +943,7 @@ class WorldImpl implements World {
     if (this.ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (this.modeV === 'room') {
       if (!this.inputOn || !this.room) return;
-      this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), stick: false };
+      this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: e.timeStamp, stick: false };
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       const r = this.rayAt(e.clientX, e.clientY);
       this.ptr.grab = r ? this.room.pointerDown(r, e.clientX, e.clientY) : 'none';
@@ -887,7 +951,7 @@ class WorldImpl implements World {
     }
     const studio = STUDIO_MODES.includes(this.modeV);
     if (!studio && (!this.inputOn || this.modeV !== 'explore')) return;
-    this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), stick: false };
+    this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: e.timeStamp, stick: false };
     try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
   };
 
@@ -943,8 +1007,9 @@ class WorldImpl implements World {
       this.room?.pointerUp(this.rayAt(e.clientX, e.clientY), e.type === 'pointercancel' || !!q.pan);
       // two quick taps on an empty place: come close there, or back to the whole room
       if (still && e.type === 'pointerup' && q.grab === 'none') {
-        const now = performance.now(), tp = this.roomTap;
-        if (now - tp.t < 420 && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 40) {
+        // the events' own times: a slow frame between two taps must not count against the child
+        const now = e.timeStamp, tp = this.roomTap;
+        if (now - tp.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 40) {
           tp.t = 0;
           if (this.roomZoomTo > 1.05) { this.roomZoomTo = 1; this.roomPanTo.set(0, 0); }
           else this.roomZoomAt(ROOM_ZOOM_TAP, this.roomZoomTo, this.roomPanTo.x, this.roomPanTo.y, e.clientX, e.clientY, e.clientX, e.clientY, false);
@@ -953,7 +1018,7 @@ class WorldImpl implements World {
       return;
     }
     if (q.stick) { this.stickX = this.stickY = 0; if (!STUDIO_MODES.includes(this.modeV)) this.emit('stick', null); return; }
-    if (e.type === 'pointerup' && performance.now() - q.t0 < 600 && this.inputOn && this.modeV === 'explore') this.tap(q.x, q.y);
+    if (e.type === 'pointerup' && e.timeStamp - q.t0 < 600 && this.inputOn && this.modeV === 'explore') this.tap(q.x, q.y);
   };
 
   private onWheel = (e: WheelEvent): void => {

@@ -495,13 +495,17 @@ export class RoomView {
 
   // ───────────────────────── pointer ─────────────────────────
 
-  /** Nearest piece or critter under a room-local ray. */
-  private pick(ray: THREE.Ray): { piece?: Piece; who?: Dweller; d: number } | null {
+  /**
+   * Nearest piece or critter under a room-local ray. While decorating (`piecesFirst`) a piece under the finger
+   * always wins: the critter watches from a corner, often right in front of the piece a child reaches for.
+   */
+  private pick(ray: THREE.Ray, piecesFirst = false): { piece?: Piece; who?: Dweller; d: number } | null {
     let best: { piece?: Piece; who?: Dweller; d: number } | null = null;
+    let critter: { who: Dweller; d: number } | null = null;
     for (const d of [this.owner, this.guest]) {
       if (!d) continue;
       _sph.center.set(d.x, d.y + (d.sitting ? 0.35 : 0.5), d.z); _sph.radius = 0.4;
-      if (ray.intersectSphere(_sph, _hit)) { const dist = _hit.distanceTo(ray.origin); if (!best || dist < best.d) best = { who: d, d: dist }; }
+      if (ray.intersectSphere(_sph, _hit)) { const dist = _hit.distanceTo(ray.origin); if (!critter || dist < critter.d) critter = { who: d, d: dist }; }
     }
     const pieces = [...this.pieces.values()];
     if (this.pending) pieces.push(this.pending.piece);
@@ -522,6 +526,7 @@ export class RoomView {
       const adj = p.info.spec.kind === 'rug' ? dist + 0.3 : dist;
       if (!best || adj < best.d) best = { piece: p, d: adj };
     }
+    if (critter && (!best || (!piecesFirst && critter.d < best.d))) return critter;
     return best;
   }
 
@@ -536,7 +541,7 @@ export class RoomView {
     const scene = this.scene;
     if (!scene) return 'none';
     const ray = this.localRay(world);
-    const hit = this.pick(ray);
+    const hit = this.pick(ray, scene.edit);
     if (hit?.who) { this.down = { kind: 'critter', who: hit.who, x0: px, y0: py, moved: false }; return 'critter'; }
     if (hit?.piece && scene.edit && hit.piece !== this.pending?.piece) {
       const p = hit.piece;

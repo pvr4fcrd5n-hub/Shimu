@@ -274,3 +274,55 @@ For the adult, same kit, calmer and denser, still touch-first. `full` layout.
 - Respaldo: show the backup code (`exportCode`) with a copy button, restore from a code
   (`importCode`), erase everything (`resetGame`, double confirm). The save status when it is
   `memory` or `recovered` (`app.game.status`).
+
+### Estudio: screen `Lesson` (+ `src/ui/screens/lesson/*`), `quests/StudyList.tsx`, Talk "Estudiar"
+
+"El cuaderno de la isla": a calm `full` page (`ownsRewards`), cream paper with a dot grid, a top band
+in the subject's tone (mate sky, espanol coral, ingles lilac, ciencias leaf, else honey). It drives
+the learning engine exactly as docs/LEARNING.md §12 says and never checks an answer itself.
+- **Open** `lesson` with `{ quest }` (one of today's study quests: `studyToday` card; its `key` is
+  the draft key) or `{ practice: { packId, skills, mode, questions } }` (draft key
+  `practice:<packId>`, resumed only for the same skills). A quest that is gone (re-planned, another
+  day) or already done shows a kind page instead. Packs still loading: a spinner until they arrive.
+- **Drafts**: `app.drafts.saveDraft` in the same tick as every `answer()` (+ `recordStudyAnswer`),
+  `next()` and `markTaught`; on open `restoreRun(plan, snapshot, now, { learning })`; the teacher's
+  bubble then says "Seguimos donde te quedaste" (never a toast: it would cover the button). The
+  draft is cleared when the lesson ends.
+- **Top bar**: X (asks "¿Salir de la lección? Guardamos tu avance para después."; Escape and Android
+  back do the same), the pips (a book per teach card, a dot per item, a star for right at the first
+  try without a hint; never back), the lightbulb when `hintAvailable` (`useHint()` shows in the
+  bubble; that answer is not a star).
+- **The teacher** (`useThumb` npc portrait) with a bubble that holds the prompt (peque bigger);
+  speaker reads `speakOf(...)` in the right languages; peque prompts and `autoSay` stimuli are read
+  when shown if the voice setting is on. Stimulus visuals are inline SVG
+  (`lesson/visuals/*`: emoji, text, clock, fraction, dots, numberline, icon).
+- **Readings**: the first question of a passage group shows the book page ("Lee con calma", "Ya lo
+  leí"); then "Ver la lectura" opens it in a sheet; on wide landscape it stays in the left column.
+- **Widgets** (`lesson/widgets/*`, one per presentation type; the engine's `mcqAnswer`,
+  `matchAnswer`, `sortAnswer`, `orderAnswer`, `spellAnswer`, `fillAnswer`, `memoryMatch` convert):
+  every one has an undo by tapping again (selected option, a pair, a tile in the row or a slot, an
+  item in a basket, the erase key); the number pad is the game's own (never the device keyboard);
+  typing fields only where the presentation says (grande). After a revealed answer the widget shows
+  the right answer itself (pool hidden, tiles in place, right option glowing).
+- **Feedback** slides up: right = mint + cheer + confetti; wrong = peach "Casi…", the right answer
+  (a line for mcq/tf/fill/spell/number; match/sort/order show it in the widget), `feedback` /
+  `explain`, "La vemos otra vez al ratito." when it comes back. Exam: a neutral "¡Anotado!".
+  The big button ignores a second tap within 650 ms (a double tap never skips the feedback).
+- **End**: `summarize` → `finishStudy` once (a re-planned quest pays as practice) → summary: stars,
+  "N de M a la primera", the grade for exams when `showGradeToChild`, rewards flying to counters,
+  the teacher's closing line (three kind tones), "Para repasar" from `run.missed()`, "¡Listo!".
+- **Layout**: phone portrait one column with the button fixed above the safe area; wide screens
+  (min-width 700 px, landscape) two columns: teacher, prompt, stimulus or reading | widget and
+  button. Phones held sideways: number pad in two rows of six, feedback one row.
+- **Mi día → Estudio** (`quests/StudyList.tsx`): a card per study quest (subject icon and tone,
+  "Con <maestro> · N preguntas", rewards; "Empezar", or "Seguir" when a draft exists; "Examen"
+  tag); done cards show their stars instead of the stamp; when all are done a "Práctica extra"
+  card (says whether it still pays today) opens a practice of today's skills; no lessons → "Hoy no
+  hay lecciones. ¡A jugar!".
+- **Talk**: a teacher with an open study quest of the active player adds an inviting line and the
+  first choice "Estudiar: <title>" (`ui.replace('lesson', { quest })`). The bridge puts the 'study'
+  marker over that teacher.
+- Scenarios (real taps): `tools/scenarios/lesson-smoke.mjs` (one pack, env PACK/WHO/N/WRONG/MODE),
+  `lesson-flow.mjs` (Talk → lesson → leave → reload → resume → double taps → paid once; needs
+  `--keep-save`), `lesson-widgets.mjs` (every widget with undo, hint, exam), `lesson-long.mjs`
+  (12-letter name, longest prompt and option per pack), `lesson-studylist.mjs` (Mi día; `--keep-save`).

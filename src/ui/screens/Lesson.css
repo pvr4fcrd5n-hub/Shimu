@@ -99,8 +99,10 @@
 .s-lpip.is-done { background: var(--tone-solid, var(--c-violet)); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.12); }
 .s-lpip.is-now { background: var(--c-cloud); box-shadow: 0 0 0 2px var(--tone-lip); animation: k-pulse 1.6s var(--ease-in-out) infinite; }
 .s-lpip--book { flex: 0 0 18px; background: transparent; box-shadow: none; max-width: 22px; color: var(--ink-faint); }
-.s-lpips--dense .s-lpip--book { flex-basis: 14px; }
-.s-lpips--dense .s-lpip--book .k-icon { width: 14px; height: 14px; }
+@media (max-width: 899px) {
+  .s-lpips--dense .s-lpip--book { flex-basis: 14px; }
+  .s-lpips--dense .s-lpip--book .k-icon { width: 14px; height: 14px; }
+}
 .s-lpip--book .k-icon { opacity: 0.45; }
 .s-lpip--book.is-done .k-icon, .s-lpip--book.is-now .k-icon { opacity: 1; }
 .s-lpip--book.is-done, .s-lpip--book.is-now { background: transparent; box-shadow: none; animation: none; }
@@ -114,9 +116,11 @@
   .s-lpip--book .k-icon { width: 20px; height: 20px; }
   .s-lpip--star .k-icon { width: 24px; height: 24px; }
 }
-.s-lpips--dense { gap: 3px; padding: 9px 10px; }
-.s-lpips--dense .s-lpip { height: 12px; }
-.s-lpips--dense .s-lpip--star .k-icon { width: 16px; height: 16px; }
+@media (max-width: 899px) {
+  .s-lpips--dense { gap: 3px; padding: 9px 10px; }
+  .s-lpips--dense .s-lpip { height: 12px; }
+  .s-lpips--dense .s-lpip--star .k-icon { width: 16px; height: 16px; }
+}
 @keyframes s-lesson-pop { from { transform: scale(0.2) rotate(-40deg); } to { transform: none; } }
 
 /* ───────────── page ───────────── */
