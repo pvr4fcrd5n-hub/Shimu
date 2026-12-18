@@ -13,6 +13,8 @@ import type { Hex, IslandId, ItemId, NpcId } from '../core/types';
 export type SpotService =
   | 'questboard' | 'shop' | 'boutique' | 'mailbox' | 'balloon' | 'home' | 'lighthouse'
   | 'tree' | 'plot' | 'flower' | 'bench' | 'sign' | 'pinata' | 'rosca' | 'cafe'
+  /** The Gran Telescopio on Cumbre Estelar: opens the constellation of the day. */
+  | 'telescope'
   /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
   | 'none';
 
