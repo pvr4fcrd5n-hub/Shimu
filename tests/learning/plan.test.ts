@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LearningState } from '../../src/core/types';
+import type { LearningState, SessionResult } from '../../src/core/types';
 import { createLearning, LEARNING_CONFIG } from '../../src/core/learning';
 import { createRng } from '../../src/core/util/rng';
 import { englishPack, makeProfile, mcq, testPack } from './fixtures';
@@ -9,6 +9,11 @@ const rng = (s: number | string = 1) => createRng(s);
 
 function seeAll(l: LearningState, keys: string[], due: string, box: 1 | 2 | 3 | 4 = 2) {
   for (const k of keys) l.items[k] = { box, due, seen: 1, right: 1, wrong: 0, run: 1, last: 0 };
+}
+
+/** A finished "Aprende" lesson of a pack, as the history keeps it. */
+function learnSession(packId: string, day: string): SessionResult {
+  return { id: `s_${day}_${packId}_1`, packId, skills: [], mode: 'learn', startedAt: 0, endedAt: 0, total: 0, firstTry: 0, stars: 1, answers: [] };
 }
 
 describe('planStudyTargets', () => {
@@ -27,9 +32,14 @@ describe('planStudyTargets', () => {
   it('skills are opened in order: the next skill only when the earlier one has nothing new', () => {
     const p = makeProfile({ packs: { tp: 'all' } });
     seeAll(p.learning, s1Keys.slice(0, 4), '2027-01-20');
-    // s1 still has new items: it is in progress, s2 does not open
+    // s1 still has new items: it is in progress, s2 does not open (the last tp lesson was an
+    // "Aprende", so s1 comes back as a review; see plan_fair.test.ts for the other case)
+    p.learning.sessions.push(learnSession('tp', '2027-01-09'));
     let t = L.planStudyTargets(p, DAY, rng(), 1);
     expect(t[0]).toMatchObject({ skills: ['tp/u1/s1'], mode: 'review', title: 'Repasa: Habilidad uno' });
+    // with no lesson of the pack kept and nothing due, s1 leads with its new items
+    p.learning.sessions = [];
+    expect(L.planStudyTargets(p, DAY, rng(), 1)[0]).toMatchObject({ skills: ['tp/u1/s1'], mode: 'learn', title: 'Aprende: Habilidad uno' });
     seeAll(p.learning, s1Keys, '2027-01-20');
     t = L.planStudyTargets(p, DAY, rng(), 1);
     expect(t[0]).toMatchObject({ skills: ['tp/u1/s2'], mode: 'learn', title: 'Aprende: La tabla del 3' });
@@ -144,6 +154,7 @@ describe('planStudyTargets', () => {
     it('below the threshold the long skill is still the only one offered', () => {
       const p = makeProfile({ packs: { lp: 'all' } });
       seeAll(p.learning, big.slice(0, after - 1), '2027-01-20');
+      p.learning.sessions.push(learnSession('lp', '2027-01-09'));
       const t = LL.planStudyTargets(p, DAY, rng(), 3);
       expect(t.map(x => x.skills)).toEqual([['lp/u1/big']]);
       expect(t[0].mode).toBe('review');

@@ -34,7 +34,42 @@ const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
   // v2 → v3 (family cloud): players get `received` (ids of cloud commands already applied, empty);
   // `SaveFile.cloud` is optional (absent = not linked). Normalization validates both.
   { to: 3, up: upToV3 },
+  // v3 → v4 (variety): friends get `heard` (lines heard in the current round, empty) and `heardDay`
+  // (null); players get `questSeen` (Aventura template → last day offered, empty). Nothing else
+  // changes; normalization validates the three fields.
+  { to: 4, up: upToV4 },
+  // v4 → v5 (Tito's daily basket): each player's day gets `soldPearls` (pearls earned by selling
+  // today; 0, so a loaded day starts with an empty basket). Normalization validates it.
+  { to: 5, up: upToV5 },
 ];
+
+function upToV5(raw: Raw): Raw {
+  if (!isObj(raw.profiles)) return raw;
+  const profiles: Raw = {};
+  for (const [id, p] of Object.entries(raw.profiles)) {
+    if (!isObj(p) || !isObj(p.day)) { profiles[id] = p; continue; }
+    profiles[id] = { ...p, day: { ...p.day, soldPearls: 'soldPearls' in p.day ? p.day.soldPearls : 0 } };
+  }
+  return { ...raw, profiles };
+}
+
+function upToV4(raw: Raw): Raw {
+  if (!isObj(raw.profiles)) return raw;
+  const profiles: Raw = {};
+  for (const [id, p] of Object.entries(raw.profiles)) {
+    if (!isObj(p)) { profiles[id] = p; continue; }
+    let friends = p.friends;
+    if (isObj(p.friends)) {
+      const next: Raw = {};
+      for (const [npc, f] of Object.entries(p.friends)) {
+        next[npc] = isObj(f) ? { ...f, heard: 'heard' in f ? f.heard : [], heardDay: 'heardDay' in f ? f.heardDay : null } : f;
+      }
+      friends = next;
+    }
+    profiles[id] = { ...p, friends, questSeen: 'questSeen' in p ? p.questSeen : {} };
+  }
+  return { ...raw, profiles };
+}
 
 function upToV3(raw: Raw): Raw {
   if (!isObj(raw.profiles)) return raw;
@@ -353,6 +388,7 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
     collectionsClaimed: strArr(v.collectionsClaimed),
     story: { introDone: bool(story.introDone, false), beats: recordOf(story.beats, val => (val === true ? true : null)) },
     stats: recordOf(v.stats, val => (typeof val === 'number' && Number.isFinite(val) ? val : null)),
+    questSeen: recordOf(v.questSeen, val => (isDayKey(val) ? val : null)),
     received: strArr(v.received).slice(-(CONFIG.cloud.receivedMax + CONFIG.cloud.serverWaitingMax)),
   } as unknown as Profile;
 }
@@ -429,6 +465,8 @@ function normalizeFriend(v: unknown): FriendState | null {
     lastTalkDay: dayOrNull(v.lastTalkDay),
     lastGiftDay: dayOrNull(v.lastGiftDay),
     seen: strArr(v.seen),
+    heard: strArr(v.heard),
+    heardDay: dayOrNull(v.heardDay),
   };
 }
 
@@ -477,6 +515,8 @@ function normalizeDay(v: unknown): DayState {
     completeClaimed: bool(v.completeClaimed, false),
     dailyGiftClaimed: bool(v.dailyGiftClaimed, false),
     extraSessions: nonNegInt(v.extraSessions),
+    // never more than a full basket (a bigger value means the same: nothing more sells that day)
+    soldPearls: Math.min(nonNegInt(v.soldPearls), CONFIG.prices.sellPearlsPerDay),
   };
 }
 

@@ -138,10 +138,11 @@ export function goalsOverlap(a: IslandGoal, b: IslandGoal): boolean {
 }
 
 /**
- * Today's Aventuras: deterministic for (day, profile), only on unlocked islands, never repeating
- * yesterday's templates unless there are not enough others, and never two that one action would
- * finish together (unless there are not enough others). "Wear" ones only when the profile owns a
- * piece it has not worn yet.
+ * Today's Aventuras: deterministic for (day, profile), only on unlocked islands, the least recently
+ * offered first (`Profile.questSeen`; never offered before comes first, ties in seeded random
+ * order), never repeating yesterday's templates unless there are not enough others, and never two
+ * that one action would finish together (unless there are not enough others). "Wear" ones only
+ * when the profile owns a piece it has not worn yet. Pure: `recordQuestSeen` remembers the offer.
  */
 export function pickIslandQuests(
   ctx: Ctx, p: Profile, day: DayKey, avoid: readonly string[], startOrder = 0, opts: { siblings?: boolean } = {},
@@ -159,8 +160,19 @@ export function pickIslandQuests(
     (t.goal.type !== 'wear' || hasUnwornPiece(ctx, p, t.goal.slot)));
   const count = islandQuestCount(p.level);
   const rng = createRng(seedFrom('aventuras', day, p.id));
-  const fresh = rng.shuffle(eligible.filter(t => !avoid.includes(t.id)));
-  const repeat = rng.shuffle(eligible.filter(t => avoid.includes(t.id)));
+  const seen = p.questSeen ?? {};
+  // last offered day ('' = never); a day not before `day` (clock trouble) counts as today
+  const lastOffered = (t: IslandQuestTemplate): string => {
+    const d = Object.prototype.hasOwnProperty.call(seen, t.id) ? seen[t.id] : undefined;
+    return !d ? '' : d < day ? d : day;
+  };
+  const byAge = (a: IslandQuestTemplate, b: IslandQuestTemplate): number => {
+    const x = lastOffered(a), y = lastOffered(b);
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+  // the shuffle breaks ties (Array.prototype.sort is stable)
+  const fresh = rng.shuffle(eligible.filter(t => !avoid.includes(t.id))).sort(byAge);
+  const repeat = rng.shuffle(eligible.filter(t => avoid.includes(t.id))).sort(byAge);
   const ordered = [...fresh, ...repeat];
   const chosen: IslandQuestTemplate[] = [];
   for (const t of ordered) {
@@ -188,6 +200,21 @@ export function pickIslandQuests(
     target: goalTarget(t),
     ...(t.npc ? { npc: t.npc } : {}),
   }));
+}
+
+/**
+ * Remember the day's Aventuras as offered on `day` (`Profile.questSeen`), and forget templates the
+ * catalog no longer has; a stored day later than `day` becomes `day`. Called once, when a day's
+ * quests are built.
+ */
+export function recordQuestSeen(ctx: Ctx, p: Profile, day: DayKey, quests: readonly IslandQuest[]): void {
+  const known = new Set(ctx.data.questTemplates.map(t => t.id));
+  const next: Record<string, DayKey> = {};
+  // a day after `day` (the clock was ahead) is stored as `day`, so the quest ages from here
+  // instead of waiting at the back of the line until that far day comes
+  for (const [id, d] of Object.entries(p.questSeen ?? {})) if (known.has(id)) next[id] = d > day ? day : d;
+  for (const q of quests) next[q.template] = day;
+  p.questSeen = next;
 }
 
 function teacherFor(ctx: Ctx, subject: string): NpcId {
@@ -479,6 +506,7 @@ export function ensureDay(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Res
   const study = studyQuests(ctx, save, p, today, life.length);
   const siblings = save.order.some(id => id !== p.id && !!getProfile(save, id));
   const island = pickIslandQuests(ctx, p, today, yesterdayTemplates, life.length + study.length, { siblings });
+  recordQuestSeen(ctx, p, today, island);
   p.day.quests.push(...life, ...study, ...island);
   syncDaySummary(p);
   ctx.emit({ type: 'new_day', profile: p.id, day: today });
@@ -719,7 +747,8 @@ export function finishStudy(
     if (found.status !== 'open') return fail('already_done');
     q = found;
   }
-  try { ctx.learning.storeResult(p.learning, clone(result)); } catch { /* learning layer errors never block rewards */ }
+  // without a quest it is extra practice: kept apart, so it never changes tomorrow's turns between packs
+  try { ctx.learning.storeResult(p.learning, clone(result), !q); } catch { /* learning layer errors never block rewards */ }
   const minutes = Math.max(0, Math.round((result.endedAt - result.startedAt) / 60000));
   summaryFor(p, ctx.day).minutes += minutes;
 
@@ -754,12 +783,16 @@ export function finishStudy(
 // ───────────── Día completo ─────────────
 
 export interface DayCompleteStatus {
-  /** Life/study quests of today. */
+  /** Life/study quests of today (own goals included: the ring and "N de M" count everything). */
   total: number;
   done: number;
   pending: number;
   passed: number;
   open: number;
+  /** "Needed" quests: today's real quests that are not the player's own goals ("Mis metas"). */
+  needed: number;
+  /** Needed quests still open (own goals never block Día completo). */
+  neededOpen: number;
   /** All conditions met (regardless of claim). */
   complete: boolean;
   claimed: boolean;
@@ -767,15 +800,29 @@ export interface DayCompleteStatus {
   ready: boolean;
 }
 
+const isOwnGoal = (q: Quest): boolean => q.kind === 'life' && q.self === true;
+
+/**
+ * Día completo. With at least one needed quest (not an own goal): every needed quest is done,
+ * pending or passed and at least one real quest is done or pending. With only own goals: every
+ * own goal is settled the same way. Own goals left open never cost the day's prize.
+ */
 export function dayCompleteStatus(save: SaveFile, ctx: Ctx, profileId: ProfileId): DayCompleteStatus {
   const p = getProfile(save, profileId);
   const own = p && p.day.day === ctx.day ? p.day.quests.filter(q => q.day === ctx.day && isRealQuest(q)) : [];
   const count = (s: QuestStatus) => own.filter(q => q.status === s).length;
   const done = count('done'), pending = count('pending'), passed = count('passed');
   const open = own.length - done - pending - passed;
-  const complete = own.length > 0 && open === 0 && done + pending > 0;
+  const neededList = own.filter(q => !isOwnGoal(q));
+  const neededOpen = neededList.filter(q => q.status !== 'done' && q.status !== 'pending' && q.status !== 'passed').length;
+  const complete = neededList.length > 0
+    ? neededOpen === 0 && done + pending > 0
+    : own.length > 0 && open === 0 && done + pending > 0;
   const claimed = !!p && p.day.day === ctx.day && p.day.completeClaimed;
-  return { total: own.length, done, pending, passed, open, complete, claimed, ready: complete && !claimed };
+  return {
+    total: own.length, done, pending, passed, open, needed: neededList.length, neededOpen,
+    complete, claimed, ready: complete && !claimed,
+  };
 }
 
 export function dayCompleteReward(): Reward {

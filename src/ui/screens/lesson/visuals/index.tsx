@@ -3,6 +3,7 @@
  * palette. One component per kind; `Visual` picks it. Sizes: lg = the question's stimulus,
  * md = inside an option card or a teach card, sm = a small tile or a list row.
  */
+import { useEffect, useState } from 'preact/hooks';
 import type { Visual as VisualSpec } from '../../../../core/types';
 import { cx } from '../../../kit';
 import { ClockVisual } from './Clock';
@@ -14,8 +15,29 @@ import { EmojiVisual, IconVisual, TextVisual } from './Simple';
 export type VisualSize = 'xl' | 'lg' | 'md' | 'sm';
 const PX: Record<VisualSize, number> = { xl: 210, lg: 168, md: 96, sm: 52 };
 
+/**
+ * A roomy page (a tablet): the lesson goes a size up. The same media query as "tablets: a size up"
+ * in Lesson.css, which grows the words, tiles and keys; pictures and the teacher grow here.
+ */
+/** A tablet lying down, or standing up: the lesson page has room for everything a size up. */
+export const ROOMY_QUERY = '(min-width: 900px) and (min-height: 640px), (min-width: 700px) and (min-height: 900px)';
+const ROOMY_SCALE = 1.3;
+
+export function useRoomy(): boolean {
+  const [roomy, setRoomy] = useState(() => typeof matchMedia === 'function' && matchMedia(ROOMY_QUERY).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia(ROOMY_QUERY);
+    const on = (): void => setRoomy(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return roomy;
+}
+
 export function Visual({ v, size = 'lg', class: cls }: { v: VisualSpec; size?: VisualSize; class?: string }) {
-  const px = PX[size];
+  const px = Math.round(PX[size] * (useRoomy() ? ROOMY_SCALE : 1));
   let body = null;
   switch (v.kind) {
     case 'emoji': body = <EmojiVisual value={v.value} px={px} />; break;

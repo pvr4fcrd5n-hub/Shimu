@@ -71,10 +71,11 @@ function sticker(id: string, name: string, colors: Hex[], desc: string, sources:
   return { id, kind: 'sticker', name, rarity: 3, sources, model: 'sticker', desc };
 }
 
-/** Keys: 'streak14', 'faro' and `friend:<npcId>` (see Catalogs.stickers). */
+/** Keys: 'streak14', 'faro', 'faro_oro' and `friend:<npcId>` (see Catalogs.stickers). */
 export const STICKERS: Record<string, ItemDef> = {
   streak14: sticker('st_streak14', 'Calcomanía Racha de 14', [P.lemon, P.coral], '¡14 días seguidos!', ['event']),
   faro: sticker('st_faro', 'Calcomanía Faro encendido', [P.violet, P.lemon], 'Entre toda la familia encendieron el faro.', ['event']),
+  faro_oro: sticker('st_faro_oro', 'Calcomanía Faro dorado', [P.lemon, P.honey], 'Entre toda la familia juntaron 1600 estrellas.', ['event']),
   'friend:tula': sticker('st_friend_tula', 'Calcomanía de Tula', [P.leaf, P.honey], '¡Cinco corazones de amistad con Tula!', ['friend']),
   'friend:robin': sticker('st_friend_robin', 'Calcomanía de Miss Robin', [P.sky, P.coral], 'Best friends: ¡cinco corazones con Miss Robin!', ['friend']),
   'friend:castor': sticker('st_friend_castor', 'Calcomanía de Castor', [P.honey, P.cocoa], '¡Cinco corazones de amistad con Castor!', ['friend']),

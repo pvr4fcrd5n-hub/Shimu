@@ -27,6 +27,12 @@ const tula: NpcDialogue = {
     ['¿Ya viste el faro? Cada estrella que ganas lo hace brillar más.'],
     ['Mmm… hoy el viento huele a mar. Buen día para un cuento de piratas amables.'],
     ['Si un día no sabes qué hacer, ven. Siempre hay un cuento esperándote.'],
+    ['Mmm… «mariposa» tiene cuatro sílabas: ma-ri-po-sa.', 'Dila despacito. Suena a vuelo.'],
+    ['Hoy escribí un cuento de una hormiguita que viajó en una hoja.', 'Tardó tres días… pero vio el mar.'],
+    ['Sol, caracol y farol riman porque terminan igual.', 'Me encanta jugar a las rimas.'],
+    ['Anoche me quedé dormida a la mitad de un cuento.', 'Hoy lo terminé. ¡Tenía final feliz!'],
+    ['Un buen cuento tiene principio, mitad y final.', 'Como un día bonito en la isla.'],
+    ['La palabra «biblioteca» quiere decir «lugar donde se guardan libros».', '¡Mi lugar favorito!'],
   ],
   levels: {
     1: ['Mmm… me gusta platicar contigo. Eres muy buena compañía.'],
@@ -69,6 +75,10 @@ const tula: NpcDialogue = {
     ['El 6 de enero se comparte la rosca de Reyes.', 'Quien encuentra el muñequito invita los tamales en febrero.'],
     ['Año nuevo, libro nuevo. ¿Qué cuento quieres vivir este año?'],
     ['Mis luces favoritas son las del faro… y las de la plaza en diciembre.'],
+    ['Estoy leyendo un cuento con nieve.', 'Aquí nunca nieva… ¡pero en el cuento sí!'],
+    ['Escribí «ponche» en mi cuaderno con letra bonita.', 'Ahora la página huele a canela… o eso me parece.'],
+    ['En las posadas cada quien lleva una velita y una canción.', 'Yo llevo las dos, despacito.'],
+    ['Para año nuevo escribo una lista de deseos chiquitos.', 'El primero: leer bajo las luces de la plaza.'],
   ],
 };
 
@@ -91,6 +101,12 @@ const robin: NpcDialogue = {
     ['My favorite color is orange. Mi color favorito es el naranja.', 'What is your favorite color? ¿Y el tuyo?'],
     ['«Thank you» quiere decir gracias. ¡Es mi palabra favorita!'],
     ['A cat is un gato. A dog is un perro.', '¡Y yo soy a bird, un pájaro! Tweet!'],
+    ['Rain! ¡Lluvia! Cuando llueve, canto bajito en mi nido.'],
+    ['Look! A rainbow! ¡Mira, un arcoíris! ¡Qué colores!'],
+    ['Big and small. Grande y chiquito.', 'The whale is big: la ballena es grande. I am small: ¡yo soy chiquita!'],
+    ['«Good night» quiere decir buenas noches.', 'Lo digo cuando salen las estrellas. Good night, stars!'],
+    ['Hop, hop! Así salto en las ramas.', '«Jump» quiere decir saltar. Jump, jump!'],
+    ['Mis amigos son my friends. ¡Y tú eres my friend también!'],
   ],
   levels: {
     1: ['You are my friend! ¡Ya tenemos amistad!', 'Me gusta mucho platicar contigo.'],
@@ -133,6 +149,10 @@ const robin: NpcDialogue = {
     ['Happy New Year! ¡Feliz año nuevo!', 'Five, four, three, two, one! ¡Cinco, cuatro, tres, dos, uno!'],
     ['The Three Kings… ¡los Reyes Magos! Llegan el 6 de enero.'],
     ['En las posadas cantamos. We sing! ¡Cantamos todos!'],
+    ['Cold morning! ¡Mañana fría!', 'Me pongo mi bufanda naranja. So warm! ¡Qué calientito!'],
+    ['Lights! ¡Luces! La plaza brilla de noche. Beautiful! ¡Hermoso!'],
+    ['«Candy» quiere decir dulce. ¡Cuántos dulces caen de la piñata!'],
+    ['Share! ¡Compartir! La rosca de Reyes se comparte con todos.'],
   ],
 };
 
@@ -156,6 +176,12 @@ const castor: NpcDialogue = {
     ['Un buen constructor mide dos veces. ¡Y luego corta una!'],
     ['¿Tu casita ya te queda chiquita?', 'Junta perlas y yo te la amplío. ¡Tac, tac, tac!'],
     ['Hoy traje papel tapiz nuevo. ¡Una pared bonita cambia todo el cuarto!'],
+    ['Un triángulo tiene tres lados y tres esquinas. ¡Mis techos tienen muchos triángulos!'],
+    ['Apilé diez bloques. ¡Clac, clac, clac!', 'El de hasta arriba siempre es el más emocionante.'],
+    ['Dos más dos son cuatro: cuatro patas para mi mesa nueva.'],
+    ['Mi regla mide treinta centímetros.', 'Con ella mido tablas, puertas… ¡y a veces mi cola!'],
+    ['Los castores tapamos el río con ramas.', 'Así se forma un estanque tranquilo. ¡Ingeniería de castor!'],
+    ['Ayer construí una escalera de cinco escalones.', 'Uno, dos, tres, cuatro, cinco… ¡y llegué al techo!'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! Hay que construirla bien, bloque por bloque.'],
@@ -197,6 +223,10 @@ const castor: NpcDialogue = {
     ['En las posadas se rompe la piñata y se comparten los dulces.', '¡Me encanta compartir!'],
     ['Año nuevo, ¡proyectos nuevos! Este año quiero construir un tobogán.'],
     ['¿Rosca de Reyes? ¡Me como una rebanada… o dos!', 'Bueno, una. Hay que compartir.'],
+    ['Hice una estrella de madera para el árbol de la plaza. ¡Cinco picos!'],
+    ['Mi piñata nueva tiene forma de casita. ¡Con puerta y dos ventanas!'],
+    ['El ponche de Nana Coco me da energía para colgar más foquitos.'],
+    ['Para la rosca de Reyes estoy haciendo una mesa larguísima.', '¡Va a caber toda la isla y sobrará lugar!'],
   ],
 };
 
@@ -219,6 +249,12 @@ const luna: NpcDialogue = {
     ['¡Dato curioso! La miel puede durar muchísimos años sin echarse a perder.'],
     ['Anoche vi una estrella fugaz. Pedí un deseo… ¡pero es secreto científico!'],
     ['¡Dato curioso! Los girasoles jóvenes siguen al sol durante el día.'],
+    ['El Sol también es una estrella.', 'Es la estrella más cercana a nosotros. ¡Por eso se ve tan grande!'],
+    ['Los colibríes como Mimi mueven las alas rapidísimo.', '¡Tan rápido que casi no se ven!'],
+    ['Las plantas toman agua por sus raíces.', 'Por eso hay que regar la tierra, no solo las hojas.'],
+    ['Medí la sombra de un árbol en la mañana y al mediodía.', '¡Al mediodía era mucho más corta!'],
+    ['Hoy observé un caracol con mi lupa.', 'Lleva su casita en la espalda a todos lados. ¡Qué práctico!'],
+    ['Comprobado: el hielo se derrite con el calor y vuelve a ser agua.'],
   ],
   levels: {
     1: ['Resultado del experimento: ¡tenemos amistad! Está comprobado.'],
@@ -260,6 +296,10 @@ const luna: NpcDialogue = {
     ['El ponche lleva canela, guayaba y caña. ¡Una mezcla deliciosa!'],
     ['En año nuevo, la Tierra empieza otra vuelta alrededor del Sol. ¡Feliz vuelta!'],
     ['Los Reyes Magos siguieron una estrella.', '¡Yo también sigo estrellas, pero con mi telescopio!'],
+    ['En invierno las noches son más largas. ¡Más tiempo para ver estrellas!'],
+    ['En las mañanas frías aparecen gotitas en el pasto.', 'Se llama rocío. ¡Brillan como diamantes chiquitos!'],
+    ['La canela del ponche viene de la corteza de un árbol. ¡Fascinante!'],
+    ['Dato de cocina: la masa de la rosca crece antes de hornearla.', '¡Por eso queda tan esponjosa!'],
   ],
 };
 
@@ -282,6 +322,12 @@ const coco: NpcDialogue = {
     ['Las comidas en familia saben mejor. ¡Sobre todo con la mesa bonita!'],
     ['Si hoy no tienes ganas, empieza por lo más chiquito. Ya verás que se puede.'],
     ['Tomar agua, comer fruta y dormir bien. ¡Mis tres secretos!'],
+    ['Hoy horneé galletas de avena. Las puse a enfriar junto a la ventana.'],
+    ['Lavarse las manos antes de comer es un cariño para tu pancita.'],
+    ['Mi secreto para un chocolate rico: moverlo despacito y con paciencia.'],
+    ['Un vaso de leche tibia antes de dormir, y a soñar bonito, corazón.'],
+    ['Ayer hicimos tortillas a mano con Tito.', 'Las suyas salieron cuadradas… ¡pero riquísimas!'],
+    ['Guardar los zapatos en su lugar ahorra muchas carreras en la mañana.'],
   ],
   levels: {
     1: ['Ay, corazón, ya tenemos amistad. Aquí siempre tendrás un lugarcito.'],
@@ -324,6 +370,10 @@ const coco: NpcDialogue = {
     ['El 6 de enero partimos la rosca. ¡Ojalá te salga el muñequito!'],
     ['Feliz año nuevo, mi cielo. Que este año traiga muchos abrazos.'],
     ['Las luces de la plaza me recuerdan las velitas de las posadas de mi infancia.'],
+    ['Hace fresco, mi cielo. Ponte un suéter y ven por un atole calientito.'],
+    ['Preparé buñuelos con miel de piloncillo. ¡Crujen como hojitas secas!'],
+    ['Para la piñata pongo cacahuates, naranjas y cañas.', '¡Como en las piñatas de antes!'],
+    ['Que en este año nuevo nunca te falte una mesa llena de risas.'],
   ],
 };
 
@@ -347,6 +397,12 @@ const tito: NpcDialogue = {
     ['Juntar perlas para algo que de verdad quieres se siente bien bonito.'],
     ['¡Ya vendo muebles! Mira la pestaña de Muebles.', 'Cada día traigo otros. ¡Hoy hay unos muy cómodos!'],
     ['Una plantita junto a la ventana pone feliz a cualquier casita.'],
+    ['Llegaron semillas de calabaza. ¡Las calabazas crecen grandotas!'],
+    ['¿Qué le dijo una moneda a otra?', '¡Vámonos juntas a la alcancía! Je, je.'],
+    ['Mi abuelo también era tendero. Me enseñó a decir «gracias» en cada venta.'],
+    ['Barrí la Tiendita tres veces. Ahora brilla casi tanto como mi colección.'],
+    ['Una vez vendí un paraguas en un día de sol.', 'Al ratito llovió. ¡Ese cliente me dio las gracias!'],
+    ['Los mapaches tenemos patitas muy hábiles. ¡Abro un frasco en un segundo!'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! Te haré descuento… de sonrisas. Esas son gratis.'],
@@ -388,6 +444,10 @@ const tito: NpcDialogue = {
     ['Para año nuevo pongo doce uvas en un platito. Una por cada deseo.'],
     ['En enero llega la rosca de Reyes. ¡Tendré rebanadas en la Tiendita!'],
     ['Diciembre es mi mes favorito: ¡todo brilla! Hasta mi nariz.'],
+    ['Llegaron dulces para las piñatas. Les puse precio… y me comí uno. Je.'],
+    ['Con el frío de la mañana, mi cola sirve de bufanda. ¡Muy práctica!'],
+    ['En diciembre vendo farolitos de papel. ¡Tu casita va a brillar!'],
+    ['El 6 de enero voy a buscar el muñequito en mi rebanada de rosca.', '¿Me saldrá? ¡Ojalá que sí!'],
   ],
 };
 
@@ -409,6 +469,12 @@ const brisa: NpcDialogue = {
     ['En Bosque Susurro los hongos son más altos que yo. ¡Y eso que soy alto!'],
     ['El viento me contó un secreto: hoy vas a encontrar algo bonito.'],
     ['Pilotear es fácil: calma, paciencia y una buena bufanda.'],
+    ['Hoy subí tan alto que una gaviota me saludó con el ala.'],
+    ['El aire caliente hace subir el globo.', 'Por eso lleva una llamita abajo. ¡Arriba, arriba!'],
+    ['¡Ahoy! Tengo un mapa nuevo con las islas que conozco.', 'Todavía le faltan unas cuantas. ¡Ya iremos!'],
+    ['Las nubes blancas y esponjosas avisan buen tiempo para volar.'],
+    ['Mi silbato hace ¡fiuuu! Así aviso que el globo va a despegar.'],
+    ['Atardecer desde el globo: el mar se pone naranja y rosa. ¡Precioso!'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! Desde hoy eres parte de mi tripulación.'],
@@ -450,6 +516,10 @@ const brisa: NpcDialogue = {
     ['Feliz año nuevo. Mi deseo: cielos azules y vientos suaves para todos.'],
     ['Los Reyes Magos viajaron siguiendo una estrella. ¡Como buenos navegantes!'],
     ['El ponche de Nana Coco me calienta las plumas. ¡Qué rico!'],
+    ['Brrr… allá arriba el aire de diciembre está heladito.', 'Por eso hoy traigo dos bufandas.'],
+    ['Esta noche voy a volar despacito para ver las luces de las posadas.'],
+    ['El 6 de enero voy a llevar una rosca de Reyes en el globo.', '¡Sin perder ni una miga!'],
+    ['Mi tripulación de año nuevo: viento, nubes y amigos. ¡La mejor!'],
   ],
 };
 
@@ -471,6 +541,12 @@ const mimi: NpcDialogue = {
     ['¿Sabes qué me gusta más que volar?', '¡Ver las caras felices cuando llega una carta!'],
     ['Hoy llevé una carta al faro. ¡Hasta arriba! Uf… zum… uf.'],
     ['¡Los tulipanes son mis favoritos!', '¡Bueno, las margaritas también! ¡Bueno, todas las flores!'],
+    ['¡Zum! Hoy llevé una carta que olía a flores. ¡Qué rico viaje!'],
+    ['Los colibríes podemos quedarnos quietos en el aire.', '¡Mira! ¡Aquí estoy, sin avanzar ni un poquito!'],
+    ['¡Me acuerdo del día que llegaste a la isla! Eso nunca se me olvida.'],
+    ['Tengo una ruta secreta para repartir cartas: ¡de flor en flor!'],
+    ['Me encanta cuando una carta trae un dibujo. ¡Qué bonitos los hacen!'],
+    ['¡Nana Coco me dio una gotita de néctar! ¡Volé el doble de rápido!'],
   ],
   levels: {
     1: ['¡Zum! ¡Ya tenemos amistad! ¡Qué emoción, qué emoción!'],
@@ -512,6 +588,10 @@ const mimi: NpcDialogue = {
     ['¡Año nuevo! ¡Doce deseos! El mío es: ¡más flores y más cartas!'],
     ['¡Los Reyes Magos traen sorpresas el 6 de enero! ¡Zum, qué emoción!'],
     ['¡El ponche huele a canela! Yo prefiero néctar, pero huele riquísimo.'],
+    ['¡Brrr, qué frío! Aleteo más rápido para calentarme. ¡Zum, zum!'],
+    ['¡Las luces de la plaza parecen flores que brillan! ¡Las visito todas!'],
+    ['¡Llevé invitaciones a la posada a cada casita! ¡Ninguna se quedó sin carta!'],
+    ['¡Ya quiero probar la rosca de Reyes!', '¡Dicen que es dulce, suavecita y tiene fruta de colores!'],
   ],
 };
 
@@ -533,6 +613,12 @@ const olita: NpcDialogue = {
     ['Los cocos caen de las palmeras con un ¡pum! Me asusto… y luego me río.'],
     ['Hoy hice un castillo de arena con torre y foso.', '¡Las olas se lo llevaron de visita!'],
     ['¡Wuf, wuf! Mi cola no para cuando vienes al cayo.'],
+    ['¡Qué ola! Vi un pececito de colores en la poza más grande.'],
+    ['Muchas estrellas de mar tienen cinco brazos.', '¡Algunas tienen más! Yo las cuento con la nariz.'],
+    ['Enterré un hueso en la arena…', '¡y ahora no me acuerdo dónde! ¡Wuf!'],
+    ['En el muelle hay un bote que se mece con las olas. Me encanta mirarlo.'],
+    ['La hamaca entre las palmeras es perfecta para descansar con la brisa.'],
+    ['Los cangrejitos caminan de lado.', 'Yo intenté caminar así… ¡y me hice bolas!'],
   ],
   levels: {
     1: ['¡Wuf! ¡Ya tenemos amistad! ¡Mi cola está feliz!'],
@@ -574,6 +660,10 @@ const olita: NpcDialogue = {
     ['¡Año nuevo! Mi deseo: ¡olas perfectas todo el año!'],
     ['¿Rosca de Reyes? ¡Me la comería toda!', 'Pero la comparto. ¡Wuf!'],
     ['El ponche calientito en la playa sabe a fiesta. ¡Y a mar!'],
+    ['En diciembre el agua de las pozas está fresquita. ¡Brrr, pero divertido!'],
+    ['Puse lucecitas en las lámparas de la playa. ¡El cayo brilla de noche!'],
+    ['Canté en la posada con aullidos suavecitos. ¡Auuu!', 'Todos se rieron conmigo.'],
+    ['Para año nuevo voy a dar doce saltos en la orilla. ¡Uno por cada mes!'],
   ],
 };
 
@@ -595,6 +685,12 @@ const pino: NpcDialogue = {
     ['Había una vez una llave vieja que buscaba su puerta.', 'Todavía la busca. Tal vez tú la encuentres.'],
     ['Los hongos gigantes son buenos para tomar siestas. Lo he comprobado muchas veces.'],
     ['Había una vez un osito que oía cuentos en el viento…', 'Ese osito soy yo. Je.'],
+    ['Había una vez una luciérnaga que buscaba una lámpara.', 'Al final descubrió que la luz la llevaba ella.'],
+    ['Shhh… las campanitas del prado suenan muy bajito.', 'Solo las oye quien camina despacio.'],
+    ['Mmm… el estanque está tan quieto que parece un espejo.', 'Las libélulas se miran ahí antes de volar.'],
+    ['En la casa de hongo vive un caracol muy educado.', 'Siempre saluda… despacito.'],
+    ['Hoy desperté temprano.', 'Bueno… temprano para un oso.'],
+    ['Las piñas de pino guardan semillas adentro. ¡Son como cajitas del bosque!'],
   ],
   levels: {
     1: ['Shhh… ya tenemos amistad. Eso hay que contarlo en un cuento.'],
@@ -636,6 +732,10 @@ const pino: NpcDialogue = {
     ['Shhh… en las posadas se canta bajito y luego muy fuerte. ¡Me gusta!'],
     ['Año nuevo: un cuaderno nuevo para cuentos nuevos. Mmm…'],
     ['La noche de Reyes dejo mis zapatos junto a la puerta.', 'Y un cuento, por si los Reyes quieren leer.'],
+    ['Con el fresco de diciembre me da más sueño.', 'Por eso me quedo bajo mi cobija… un ratito más.'],
+    ['Colgué lucecitas en el árbol gigante. Ahora los cuentos brillan.'],
+    ['Esta noche hay cuento de posada en el círculo de troncos. Trae algo calientito.'],
+    ['Para Reyes voy a guardar un pedacito de rosca…', '…para después de mi siesta.'],
   ],
 };
 

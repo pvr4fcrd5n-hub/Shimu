@@ -151,7 +151,9 @@ export function lessonHelpers(api0) {
           return;
         }
       }
-      if (submit) await tap('Comprobar', { exact: true });
+      // the lesson ignores a big-button tap that comes within 650 ms of the one before (a double-tap
+      // guard): a robot that answers a one-tap question right after "Seguir" would be ignored
+      if (submit) { await wait(700); await tap('Comprobar', { exact: true }); }
     },
 
     /** Play the whole lesson: right answers (or `wrong` ones), teach cards and readings; screenshots on the way. */

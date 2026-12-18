@@ -10,7 +10,8 @@
  * Bigger news are moments (Moments.tsx); sounds and 3D celebrations are the bridge's.
  *
  * Quiet rules: nothing for the kids while the Zona de papás is open (a letter the parent is writing
- * must not pop up "Te llegó una carta" under their fingers); no reward / "espera a papás" line over
+ * must not pop up "Te llegó una carta" under their fingers); a letter that arrives during a lesson
+ * is announced when the lesson closes; no reward / "espera a papás" line over
  * a screen that celebrates its own rewards (`ScreenDef.ownsRewards`) nor on the island, where the
  * HUD card says it. Where toasts sit is the shell's job (Root sets --toast-* so they never cover a
  * screen's header, tabs or main button).
@@ -73,6 +74,18 @@ export function GameToasts() {
       toast({ text: `¡Bien hecho! ${rewardText(r)}`, icon: r.stars ? 'star' : 'pearl', tone: 'honey', id: 'reward', duration: 2200 });
     };
 
+    const letterToast = (from: string): void => {
+      toast({ text: `¡Te llegó una carta de ${from}!`, icon: 'mail', tone: 'sky', id: 'letter', duration: 3600 });
+    };
+    // a letter that came in the middle of a lesson: said once the lesson is closed
+    let heldLetter: string | null = null;
+    const offUi = ui.subscribe(() => {
+      if (!heldLetter || ui.isOpen('lesson')) return;
+      const from = heldLetter;
+      heldLetter = null;
+      if (!ui.isOpen('mail') && !grownUps()) letterToast(from);
+    });
+
     const on = (e: GameEvent): void => {
       const pid = game.store.get().activeProfile;
       if ('profile' in e && e.profile !== pid) return;
@@ -89,7 +102,8 @@ export function GameToasts() {
           break;
         case 'letter':
           if (ui.isOpen('mail') || grownUps()) break;
-          toast({ text: `¡Te llegó una carta de ${e.letter.from.name}!`, icon: 'mail', tone: 'sky', id: 'letter', duration: 3600 });
+          if (ui.isOpen('lesson')) { heldLetter = e.letter.from.name; break; }
+          letterToast(e.letter.from.name);
           break;
         case 'item_new': {
           if (!hudShown() || grownUps()) break; // screens show what they give
@@ -105,7 +119,8 @@ export function GameToasts() {
           break;
       }
     };
-    return game.bus.on(on);
+    const offBus = game.bus.on(on);
+    return () => { offBus(); offUi(); };
   }, [app]);
 
   return null;

@@ -280,7 +280,7 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
         {activeTab === 'life' && (
           <>
             {showGift && gift && <DailyGiftCard info={gift} onClaimed={() => setGiftHold(true)} />}
-            <LifeList rows={log.life} lingering={lingering} passesLeft={log.passesLeft} claimed={prog.claimed} onDone={complete} onPass={setPassing}
+            <LifeList rows={log.life} lingering={lingering} passesLeft={log.passesLeft} claimed={prog.claimed} ownOpen={prog.ownOpen} onDone={complete} onPass={setPassing}
               own={own} newGoal={newGoal} onAddGoal={() => setAdding(true)} onRemoveGoal={setRemoving}
               studyCount={study.length} onGoStudy={() => setTab('study')} />
           </>
@@ -366,9 +366,9 @@ function layoutLife(rows: LifeRow[], lingering: ReadonlySet<string>, own: OwnTas
   return out;
 }
 
-function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass, own, newGoal, onAddGoal, onRemoveGoal, studyCount, onGoStudy }: {
+function LifeList({ rows, lingering, passesLeft, claimed, ownOpen, onDone, onPass, own, newGoal, onAddGoal, onRemoveGoal, studyCount, onGoStudy }: {
   studyCount: number; onGoStudy: () => void;
-  rows: LifeRow[]; lingering: ReadonlySet<string>; passesLeft: number; claimed: boolean;
+  rows: LifeRow[]; lingering: ReadonlySet<string>; passesLeft: number; claimed: boolean; ownOpen: number;
   onDone: (q: LifeQuest, el: Element | null) => void; onPass: (q: LifeQuest) => void;
   own: OwnTasksInfo | null; newGoal: TaskId | null; onAddGoal: () => void; onRemoveGoal: (g: { id: TaskId; title: string; repeat: OwnRow['repeat'] }) => void;
 }) {
@@ -402,7 +402,9 @@ function LifeList({ rows, lingering, passesLeft, claimed, onDone, onPass, own, n
       {claimed && (
         <div class="s-quests__alldone">
           <Icon name="trophy" size={40} />
-          <div><strong>¡Ya terminaste por hoy!</strong><span>Mañana hay más. Ahora, ¡a jugar en la isla!</span></div>
+          {ownOpen > 0
+            ? <div><strong>¡Día completo!</strong><span>{ownOpen === 1 ? 'Tu meta sigue aquí, por si quieres hacerla.' : 'Tus metas siguen aquí, por si quieres hacerlas.'}</span></div>
+            : <div><strong>¡Ya terminaste por hoy!</strong><span>Mañana hay más. Ahora, ¡a jugar en la isla!</span></div>}
         </div>
       )}
       <div class="s-quests__grid">

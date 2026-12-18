@@ -89,17 +89,104 @@ skills by soonest due, others in pack order.
 items due, the next new skill goes first and the stragglers join a later review, so a trickle of
 reviews never blocks new learning.
 
-Spread: packs are ordered by their best tier (ties broken by the rng), then targets are dealt
-round-robin, one per subject first, then one per pack, before any pack gets a second target.
-A pack can give several targets only if it has several distinct units/skills to offer.
+New material keeps coming (`promoteNew`). While a pack still has unseen items, the skill that brings
+them (the skill being opened; when every skill is opened, the first one in pack order that still has
+unseen items, e.g. the rest of a long generator) is moved to the front of the pack's ranking, so it
+leads the pack's first target today in `'learn'` mode, when:
+- the pack's newest finished session in `learning.sessions` is not a `'learn'` one (a review, a free
+  practice, or none kept), and
+- at most `plan.newLeadMaxDueLessons` (1) lessons' worth of the pack's items are due
+  (`newLeadMaxDueLessons × questions`; more than that and the reviews lead as before).
+So a pack alternates "Aprende" and "Repasa" while its backlog is small, and leans to reviews while
+it is large. On top of that, when the kept history shows no `'learn'` session (any pack) for
+`plan.learnWithinDays` (4) days or more and today's plan has none, the first pack dealt today that
+has unseen items leads with them whatever its backlog: a backlog slows new material down but never
+stops it. The day of a session is read from its id (`s_<day>_…`, §4); a history too short to tell
+(its oldest session newer than 4 days) forces nothing.
 
-- `mode`: `'learn'` when the target brings a skill with nothing seen yet, else `'review'`.
+A big pile of reviews stretches that wait (decided by the lead). When more than
+`plan.busyDueLessons` (5) lessons' worth of items were due when the day began, all the child's
+active packs together (`busyDueLessons × questions`, 40 items at 8 questions), the child is still
+catching up and the wait is `plan.learnWithinDaysBusy` (7) days instead of 4: one forced new thing a
+week, not two. Why: with the 4-day rule alone the pile of a child who misses half the answers grew
+week after week (three packs, two lessons a day, items due at the start of each week over 84 days:
+0, 41, 70, 79, 89, 89, 104, 102, 109, 120, 126, 132); a child who keeps up never reaches the
+threshold and is not affected. The pile is counted as it was in the morning (`dueStart`: items due
+now, plus items answered today that were already known before today), so reviewing part of it during
+the day never brings an "Aprende" forward into a lesson that is still open. That count is an
+estimate (known limit, accepted): an item answered today that was not due (practice of a resting
+skill, a review filled up with items not yet due) counts as pile, and the answers of a lesson left
+half-way are missing until its result is stored. Either can only change a re-plan when the pile is
+right at the threshold and the last "Aprende" was 4 to 6 days ago. Not done yet (ideas for the
+parents' Estudio page): show the pile and suggest one more lesson a day when it is big.
+
+Fair turns between packs. Packs are ordered by how many planned lessons each had in the last
+`plan.fairDays` (7) days, today not counted: the pack with the fewest comes first (a pack with none
+comes before all of them), then the pack whose last lesson is the oldest day, and a resting pack
+(best tier 4: everything seen, nothing due) comes after the packs with work. Ties (a short history,
+e.g. a new player; or the same counts) rotate with the day number, so with no history the first
+pack still changes every day. Only whole days count, never the position of a session in the
+history: the order in which the child finishes the lessons of one day (English first every day,
+say) cannot tilt the turns. With two packs and three lessons a day the pack that had two lessons
+yesterday has one today. The split is between subjects first (the deal below gives every subject a
+target before one gets a second): with two packs of one subject and one of another at two lessons a
+day, the lone pack gets as many lessons as the two others together (28 / 14 / 14 in four weeks). A
+new pack, or one turned on again, has no lesson in the window and goes first until its count
+catches up: with one lesson a day it takes about four days in a row, then the packs alternate.
+
+Extra practice is not a turn. A session finished without a study quest (extra practice, an exam) is
+kept in the history with the id prefix `x_` instead of `s_` (`storeResult(learning, result, true)`,
+called so by `finishStudy`); the counts above skip it, and it does not take back a turn in a re-plan
+(below). So practising a favourite subject is always on top of the plan and never costs that
+subject a planned lesson the next day. (A practice kept before this rule has an `s_` id and counts
+as a lesson for at most `fairDays` days.) A practice still counts as the pack's "newest finished
+session" for the "Aprende" alternation above.
+
+Nothing new is saved for this: the history is the one the game already keeps. It has two shelves
+with their own caps: the last `maxSessions` (60) planned lessons and the last `maxPractice` (30)
+extra practices. So a child who practises a lot never pushes the planned lessons of the last
+`fairDays` days out of it (at most 5 lessons a day: 35 in the window), and the lessons never push
+the practice out (the parents' report counts both; a practice is also the pack's "newest finished
+session" above, and dropping yesterday's practice during the day would change a pack's open
+"Aprende" in a re-plan). Then targets are dealt round-robin, one per subject first, then one
+per pack, before any pack gets a second target. A pack can give several targets only if it has
+several distinct units/skills to offer. With fewer lessons than packs, every pack gets its turn:
+three packs and two lessons a day give each pack a lesson at least every other day.
+The rng is not used by the plan (kept in the signature); the plan depends only on the profile and
+the day.
+
+Re-planning during the day. The turns, `promoteNew` and the 4-day rule read only sessions of days
+before `day` (from the id), so the morning plan and a re-plan later the same day (a parent changes
+the plan, also from another device through the family cloud, after the child finished a lesson) start
+from the same history. A session of `day` instead takes back its pack's next turn in the round-robin
+(the turn it filled in the morning): its skills count as used today and nothing is dealt in that
+turn. A pack whose "Aprende" was finished today is not promoted again; any other pack's promotion is
+decided again from the same history and this morning's backlog (`dueStart`, not what is due now), so
+when the child finishes a pack's second lesson first its open "Aprende" stays. The 4-day rule is not
+applied again once any "Aprende" was finished today. A skill that became "the skill being opened" only
+because a lesson or a practice of today opened the one before it (an "Aprende", or the few new items a
+review keeps for it) is not offered until tomorrow: the frontier is read as it was this morning (items
+first answered today count as new). So `replanStudyQuests` (it asks for need + finished
+targets and keeps the first `need`) gets the lessons still open in the same order, and an added
+lesson comes after them. Extra practice of today takes no turn. What can still
+move a lesson is the item state itself, e.g. a pack whose reviews all became "not due" now counts as
+resting and is dealt later. Measured over 42 and 84 days with the shipped packs (finish the first
+lesson, add one): the days on which an open lesson was replaced went from 7-11 to 0 for two packs at
+three lessons and three packs at four (`tests/learning/plan_replan.test.ts` checks four shapes).
+
+Measured with `tools/sim/planner.sim.test.ts` (real scenario, 42 days): every subject of a
+three-pack, two-lessons plan gets 27-29 of 84 lessons and never waits more than one day (before:
+6 to 41 lessons, with gaps of up to 35 days), and every player meets new items and gets an "Aprende"
+every week while something is unseen.
+
+- `mode`: `'learn'` when the target brings a skill with nothing seen yet, or when the pack's
+  new material was moved to the front (above), else `'review'`.
 - `questions`: `profile.study.questionsPerSession` clamped to 4-20 (default 8).
-- `title`: `"Aprende: <new skill title>"` or `"Repasa: <skill title>"` (several skills:
+- `title`: `"Aprende: <new skill title>"` (the skill that brings the new material) or `"Repasa: <skill title>"` (several skills:
   the unit title). `subtitle`: the pack title. So skill and unit titles are Spanish and read well
   after "Aprende:" ("Aprende: Las tablas revueltas del 2, 5 y 10"); the validator warns about a
   title with ":" or "y y".
-- Deterministic for the same (profile, day, rng seed).
+- Deterministic for the same (profile, day).
 
 ## 4. One lesson: `buildSession(profile, target, day, rng)`
 
@@ -229,8 +316,9 @@ letters that are not in the word.
 - `summarize(plan, answers, startedAt, endedAt)`: `firstTry` = answers right at the first try
   without a hint. Stars: 3 when `firstTry / total >= 0.9`, 2 when `>= 0.7`, else 1 (finishing always
   gives at least 1). Exam: `grade` = 10 × ratio, one decimal (the screen decides whether to show it).
-- `storeResult(learning, result)`: keeps the last 60 sessions (`maxSessions`, newest last, the same
-  session stored twice counts once) and the best exam grade per skill (`learning.bestGrade`).
+- `storeResult(learning, result, practice?)`: keeps the last 60 planned lessons (`maxSessions`) and the last
+  30 extra practices (`maxPractice`), newest last (the same session stored twice counts once), and the best
+  exam grade per skill (`learning.bestGrade`).
 - `markTaught(learning, skillRef)`.
 
 ## 8. Packs reaching a child: `offerPacks(profile)` and `setPacks(packs)`
@@ -264,11 +352,12 @@ srs:        { maxBox: 4, knownBox: 2, missBox: 1, intervals: [0, 1, 2, 5, 12], l
 session:    { maxNewPerSession: 5, maxNewPerSessionGrande: 8, learnNewShare: 0.5, reviewNewShare: 0.25,
               minQuestions: 1, maxQuestions: 40 }
 plan:       { minQuestions: 4, maxQuestions: 20, defaultQuestions: 8, maxSkillsPerTarget: 3, minDueToLead: 3,
-              openAfter: 12 }
+              openAfter: 12, newLeadMaxDueLessons: 1, learnWithinDays: 4, busyDueLessons: 5,
+              learnWithinDaysBusy: 7, fairDays: 7 }
 run:        { comebackGap: 3, maxComebacks: 2 }
 stars:      { three: 0.9, two: 0.7 }
 gradeScale: 10
-maxSessions: 60
+maxSessions: 60   maxPractice: 30
 report:     { troubleDays: 14, troubleMinWrong: 2, troubleMax: 10, recentSessions: 10, windowDays: 7 }
 generators: { mcqOptions: 4, compareFacts: 30 }
 validation: { idMaxLength: 40, mcqMinOptions: 2, mcqMaxOptions: 6, minPairs: 2, maxPairs: 8,
@@ -381,7 +470,7 @@ correctAnswer(q): unknown;  matchTyped(input, accepted, keepAccents)
 recordAnswer(learning, key, ok, firstTry, day, now): void
 masteryLevel(m): 0 | 1 | 2 | 3;  nextBox(m, ok, firstTry);  isDue(m, day);  isNew(m);  MASTERY_LABELS
 summarize(plan, answers, startedAt, endedAt): SessionResult
-storeResult(learning, result): void;  markTaught(learning, ref): void
+storeResult(learning, result, practice?): void;  markTaught(learning, ref): void
 starsFor(firstTry, total): 1 | 2 | 3;  gradeFor(firstTry, total): number;  isFirstTry(a: AnswerRecord)
 skillProgress(lib, profile, ref, day);  parentReport(lib, profile, day, dayStartHour?)
 offerPacks(lib, profile): PackId[];  audienceFits(audience, stage);  stageOf(profile)

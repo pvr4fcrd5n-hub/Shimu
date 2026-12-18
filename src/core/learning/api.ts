@@ -106,8 +106,11 @@ export interface LearningApi {
   markTaught(learning: LearningState, ref: SkillRef): void;
   /** Build the session result (stars 1-3, grade 0-10 in exam mode). */
   summarize(plan: SessionPlan, answers: AnswerRecord[], startedAt: Ms, endedAt: Ms): SessionResult;
-  /** Store a finished session in the learning state (history cap, best grade). */
-  storeResult(learning: LearningState, result: SessionResult): void;
+  /**
+   * Store a finished session in the learning state (history cap, best grade). `practice`: it was
+   * not one of the day's planned lessons, so the plan's turns do not count it.
+   */
+  storeResult(learning: LearningState, result: SessionResult, practice?: boolean): void;
   /** Kid-facing mastery 0-3 from the Leitner box. */
   masteryLevel(m: ItemMastery | undefined): 0 | 1 | 2 | 3;
   skillProgress(profile: Profile, ref: SkillRef, day: DayKey): SkillProgress | undefined;

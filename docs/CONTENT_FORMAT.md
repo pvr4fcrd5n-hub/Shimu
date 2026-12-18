@@ -340,6 +340,24 @@ generator with 144 facts no longer holds the pack back, but its facts still arri
 over many days. Prefer several small skills (one table, one step of the clock) over one huge one:
 each small skill gets its own "Aprende" lesson and its own progress bar.
 
+### How the day's lessons are picked (in plain words)
+
+A parent turns on some packs (or some units of a pack) and sets how many lessons a day. Every day:
+
+- **Each subject takes its turn.** The pack that was practised longest ago comes first. With three
+  packs and two lessons a day, every pack gets a lesson at least every other day. A new player (no
+  lessons yet) still gets a different pack first each day.
+- **New material keeps coming.** Inside a pack, a review lesson ("Repasa") is followed by a lesson
+  with something new ("Aprende"), as long as the pack has unseen questions and not too many
+  reviews are waiting (more than one lesson's worth). When many reviews wait, reviews come first.
+  But never more than 4 days in a row without an "Aprende" while something new is left.
+- **Topics go in order.** A pack teaches its skills in the order they are written; the next skill
+  starts once 12 questions of the current one were seen (or all of it, if it is shorter).
+- **Nothing is lost.** Packs and units that are turned off stay off. The number of questions per
+  lesson is the parent's setting. Exams work as before.
+
+The rules and numbers are in `docs/LEARNING.md` §3 and `src/core/learning/config.ts` (`plan`).
+
 ## 8. Audience and default: reaching the right child without names
 
 Packs never name a child. Each player has a play style (`peque` for 7-9, `grande` for 10+).

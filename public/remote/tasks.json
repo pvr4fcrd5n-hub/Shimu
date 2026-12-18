@@ -1,5 +1,14 @@
 {
   "updated": "2026-12-18",
   "tasks": [],
-  "letters": []
+  "letters": [
+    {
+      "id": "novedades-2",
+      "to": "all",
+      "from": "Lumi",
+      "title": "¡Novedades en la isla!",
+      "body": "¡Hola! Tus amigos tienen cosas nuevas que contarte y hay aventuras nuevas. El Faro guarda premios nuevos para todo el equipo. Te dejo una cajita de regalo. ¡Ven a ver!",
+      "gift": { "boxes": ["small"] }
+    }
+  ]
 }

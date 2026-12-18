@@ -4,13 +4,15 @@
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
-import type { FriendState, ItemId, NpcId, Profile, ProfileId, Reward, SaveFile } from './types';
+import type { DayKey, FriendState, ItemId, NpcId, Profile, ProfileId, Reward, SaveFile } from './types';
 import { clone, getProfile, itemDef, removeItem } from './common';
 import { grantReward } from './economy';
 import { deliverLetter } from './mail';
 import { islandEvent } from './quests';
 import { createRng, seedFrom } from './util/rng';
+import { lineKey } from './util/hash';
 import { inSeason } from './util/time';
+import type { NpcDialogue } from '../data/schema';
 
 export function friendLevelFor(points: number): number {
   let level = 0;
@@ -34,7 +36,7 @@ export function friendProgress(f: FriendState | undefined): FriendProgress {
 export function ensureFriend(p: Profile, npc: NpcId): FriendState {
   let f = p.friends[npc];
   if (!f) {
-    f = { points: 0, level: 0, met: false, lastTalkDay: null, lastGiftDay: null, seen: [] };
+    f = { points: 0, level: 0, met: false, lastTalkDay: null, lastGiftDay: null, seen: [], heard: [], heardDay: null };
     p.friends[npc] = f;
   }
   return f;
@@ -119,7 +121,9 @@ export function talk(save: SaveFile, ctx: Ctx, profileId: ProfileId, npc: NpcId)
   if (f.lastTalkDay !== ctx.day) {
     f.lastTalkDay = ctx.day;
     paid = true;
-    reward = { xp: CONFIG.friendship.talkXp, friendship: { npc, points: CONFIG.friendship.talkPoints } };
+    const c = CONFIG.friendship;
+    const points = f.level < c.earlyBelowLevel ? c.talkPointsEarly : c.talkPoints;
+    reward = { xp: c.talkXp, friendship: { npc, points } };
     grantReward(save, ctx, p.id, reward, 'friend', def.name);
   }
   islandEvent(save, ctx, p.id, { type: 'talk', npc });
@@ -133,10 +137,9 @@ export function talk(save: SaveFile, ctx: Ctx, profileId: ProfileId, npc: NpcId)
     if (unseen !== null) {
       f.seen.push(`level:${unseen}`);
       out = { npc, kind: 'level', level: unseen, lines: dlg?.levels?.[unseen]?.slice() ?? [], paid };
-    } else if (inSeason(ctx.day, CONFIG.fiesta.season) && dlg?.fiesta?.length) {
-      out = { npc, kind: 'fiesta', lines: (seededPick(dlg.fiesta, 'fiesta', ctx.day, npc) ?? []).slice(), paid };
     } else {
-      out = { npc, kind: 'daily', lines: (seededPick(dlg?.daily, 'talk', ctx.day, npc) ?? []).slice(), paid };
+      const line = pickTalkLine(f, dlg, ctx.day, p.id, npc, inSeason(ctx.day, CONFIG.fiesta.season));
+      out = { npc, kind: line?.kind ?? 'daily', lines: line?.lines.slice() ?? [], paid };
     }
     const todo = p.day.day === ctx.day && p.day.quests.some(q => q.day === ctx.day && q.kind !== 'island' && q.status === 'open');
     const cheer = todo ? seededPick(dlg?.cheerTodo, 'cheer', ctx.day, npc)
@@ -145,6 +148,49 @@ export function talk(save: SaveFile, ctx: Ctx, profileId: ProfileId, npc: NpcId)
   }
   if (reward) out.reward = clone(reward);
   return ok(out);
+}
+
+interface PoolLine { lines: string[]; kind: 'daily' | 'fiesta'; key: string }
+
+/**
+ * The friend's line of the day (docs/GAME_DESIGN.md §10, "Amistad"): no line repeats until every
+ * line of the pool was heard (`FriendState.heard`); the pool is the daily lines, plus the fiesta
+ * lines in season (an unheard fiesta line weighs CONFIG.friendship.fiestaLineWeight against 1).
+ * Later talks the same day repeat the day's line. A new round never starts with the line heard
+ * last. Keys of lines the friend no longer has are dropped. Updates `heard` / `heardDay`.
+ */
+export function pickTalkLine(
+  f: FriendState, dlg: NpcDialogue | undefined, day: DayKey, profileId: ProfileId, npc: NpcId, season: boolean,
+): PoolLine | null {
+  const daily = (dlg?.daily ?? []).map(lines => ({ lines, kind: 'daily' as const, key: lineKey(lines) }));
+  const fiesta = (dlg?.fiesta ?? []).map(lines => ({ lines, kind: 'fiesta' as const, key: lineKey(lines) }));
+  // forget lines the friend no longer has at all (a fiesta line out of season stays remembered)
+  const known = new Set([...daily, ...fiesta].map(l => l.key));
+  f.heard = (f.heard ?? []).filter(k => known.has(k));
+  const pool: PoolLine[] = [];
+  const inPool = new Set<string>();
+  for (const l of season ? [...daily, ...fiesta] : daily) {
+    if (l.lines.length && !inPool.has(l.key)) { inPool.add(l.key); pool.push(l); }
+  }
+  if (!pool.length) return null;
+  const last = f.heard.length ? f.heard[f.heard.length - 1] : undefined;
+  if (f.heardDay === day && last !== undefined) {
+    const same = pool.find(l => l.key === last);
+    if (same) return same;
+  }
+  const heard = new Set(f.heard);
+  let candidates = pool.filter(l => !heard.has(l.key));
+  if (!candidates.length) {
+    // every line was heard: a new round, but never the line heard last
+    f.heard = [];
+    candidates = pool.filter(l => l.key !== last);
+    if (!candidates.length) candidates = pool;
+  }
+  const weight = CONFIG.friendship.fiestaLineWeight;
+  const chosen = createRng(seedFrom('line', day, profileId, npc)).weighted(candidates, l => (l.kind === 'fiesta' ? weight : 1));
+  f.heard.push(chosen.key);
+  f.heardDay = day;
+  return chosen;
 }
 
 /** Lowest reached heart level whose beat was not shown yet (only if the dialogue has it). */

@@ -126,6 +126,6 @@ describe('grantReward', () => {
     expect(CONFIG.lifeReward[3]).toEqual({ pearls: 22, stars: 3, xp: 30 });
     expect(CONFIG.boxes.tiers.big.firstOdds).toEqual([0, 0, 85, 15]);
     expect(CONFIG.friendship.levels).toEqual([4, 12, 26, 46, 72]);
-    expect(CONFIG.team.milestones.map(m => m.stars)).toEqual([20, 50, 100, 170, 260, 370, 500]);
+    expect(CONFIG.team.milestones.map(m => m.stars)).toEqual([20, 50, 100, 170, 260, 370, 500, 700, 950, 1250, 1600]);
   });
 });

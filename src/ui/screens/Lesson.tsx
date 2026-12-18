@@ -29,7 +29,7 @@ import { FeedbackPanel, Pips, ReadingPage, Teacher, TeachCardView, type PipMark 
 import { answerText, speakAll, stopSpeaking, subjectIcon, subjectTone } from './lesson/shared';
 import { Summary, type SummaryData } from './lesson/Summary';
 import { TEXT } from './lesson/text';
-import { Visual } from './lesson/visuals';
+import { Visual, useRoomy } from './lesson/visuals';
 import { AnswerWidget, selfSubmitting } from './lesson/widgets';
 import './Lesson.css';
 
@@ -74,6 +74,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const pid = useProfileId();
   const profile = useProfile();
   const wide = useWide();
+  const roomy = useRoomy(); // a tablet: everything a size up (Lesson.css "tablets: a size up")
   const big = (profile?.stage ?? 'peque') !== 'grande';
 
   const ctx = useRef<LessonCtx | null>(null);
@@ -375,7 +376,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const name = profile?.name ?? '';
 
   const top = (
-    <header class="s-lesson__top">
+    <header class="s-lesson__top" data-toast-under>
       <IconButton icon="close" label="Salir de la lección" size="md" onClick={askLeave} sound="close" class="s-lesson__x" />
       {c && phase.kind === 'run' ? (
         <Pips teach={c.plan.teach.length} teachDone={Math.min(c.plan.teach.length, step?.kind === 'teach' ? step.index : c.plan.teach.length)} items={c.plan.items.length} marks={marks} />
@@ -390,7 +391,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   if (phase.kind !== 'run' && phase.kind !== 'summary') {
     return (
-      <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande')}>
+      <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll">
           <div class="s-lesson__center">
@@ -410,7 +411,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   if (phase.kind === 'summary' && c) {
     return (
-      <div class={cx('s-lesson s-lesson--summary', `tone-${tone}`, big ? 'is-peque' : 'is-grande')}>
+      <div class={cx('s-lesson s-lesson--summary', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
           <Summary data={phase.data} npc={c.npc} npcName={c.npcName} name={name} promptLang={c.plan.promptLang} />
@@ -427,7 +428,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   // ── a teach card ──
   if (step.kind === 'teach') {
     return (
-      <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande')}>
+      <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
           <div class="s-lesson__single" key={`t${seq}`}>
@@ -458,7 +459,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   if (readingFirst && passage) {
     return (
-      <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande')}>
+      <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
           <div class="s-lesson__single s-lesson__single--read" key={`r${passage.id}`}>
@@ -512,7 +513,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   );
 
   return (
-    <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', wide && 'is-wide', o && 'has-feedback', `is-w-${p.type}`, sideReading && 'has-side-reading')}>
+    <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', wide && 'is-wide', roomy && 'is-roomy', o && 'has-feedback', `is-w-${p.type}`, sideReading && 'has-side-reading')}>
       {top}
       <div class="s-lesson__scroll" ref={scrollRef}>
         <div class="s-lesson__stage" key={`q${seq}`}>

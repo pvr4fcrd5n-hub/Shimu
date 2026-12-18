@@ -3,6 +3,7 @@ import { addFriendPoints, friendLevelFor, gift, talk } from '../../src/core/frie
 import { canSendCarinito, claimLetterGift, deliverLetter, readLetter, sendCarinito } from '../../src/core/mail';
 import { grantReward } from '../../src/core/economy';
 import type { IslandQuest } from '../../src/core/types';
+import { CONFIG } from '../../src/core/config';
 import { createHarness, localMs, prof } from './fixtures';
 
 describe('friendship', () => {
@@ -10,18 +11,27 @@ describe('friendship', () => {
     expect([0, 3, 4, 11, 12, 25, 26, 45, 46, 71, 72, 500].map(friendLevelFor)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
   });
 
-  it('first talk of the day pays +2 and 4 XP, later talks pay nothing; first meeting dialogue once', () => {
+  it('first talk of the day pays +4 below 3 hearts (+2 from 3 hearts on) and 4 XP, later talks pay nothing; first meeting dialogue once', () => {
     const h = createHarness({ profiles: 1, now: localMs(2027, 3, 10, 10) });
     const xp0 = prof(h).xp;
     const first = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
     expect(first).toMatchObject({ ok: true, value: { kind: 'first', paid: true, lines: ['¡Hola! Soy Tula.', '¡Mucho gusto!'] } });
+    expect(first.ok && first.value.reward?.friendship).toEqual({ npc: 'tula', points: CONFIG.friendship.talkPointsEarly });
     const second = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
-    expect(second).toMatchObject({ ok: true, value: { kind: 'daily', paid: false } });
-    expect(prof(h).friends.tula.points).toBe(2);
+    expect(second).toMatchObject({ ok: true, value: { kind: 'level', level: 1, paid: false } }); // 4 points: 1 heart
+    expect(h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'))).toMatchObject({ ok: true, value: { kind: 'daily', paid: false } });
+    expect(prof(h).friends.tula.points).toBe(4);
     expect(prof(h).xp).toBe(xp0 + 4);
     h.advanceDays(1);
     expect(h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'))).toMatchObject({ ok: true, value: { paid: true } });
-    expect(prof(h).friends.tula.points).toBe(4);
+    expect(prof(h).friends.tula.points).toBe(8);
+    // from heart level 3 on the first talk gives the normal points
+    h.run((s, ctx) => addFriendPoints(s, ctx, h.pid(), 'tula', 26 - 8)); // 26 → level 3
+    expect(prof(h).friends.tula.level).toBe(CONFIG.friendship.earlyBelowLevel);
+    h.advanceDays(1);
+    const later = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
+    expect(later.ok && later.value.reward?.friendship).toEqual({ npc: 'tula', points: CONFIG.friendship.talkPoints });
+    expect(prof(h).friends.tula.points).toBe(26 + CONFIG.friendship.talkPoints);
   });
 
   it('a reached heart level shows its beat once, then daily chat again', () => {
@@ -36,10 +46,21 @@ describe('friendship', () => {
     expect(c.ok && c.value).toMatchObject({ kind: 'daily' });
   });
 
-  it('fiesta chats in season', () => {
-    const h = createHarness({ profiles: 1, now: localMs(2026, 12, 24, 10) });
+  it('fiesta chats in season, mixed with the daily lines', () => {
+    const h = createHarness({ profiles: 1, now: localMs(2026, 12, 20, 10) });
     h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
-    expect(h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'))).toMatchObject({ ok: true, value: { kind: 'fiesta' } });
+    h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula')); // level beat (1 heart)
+    const kinds = new Set<string>();
+    for (let d = 0; d < 4; d++) {
+      let r = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
+      if (r.ok && r.value.kind === 'level') r = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
+      expect(r.ok).toBe(true);
+      if (!r.ok) continue;
+      kinds.add(r.value.kind);
+      if (r.value.kind === 'fiesta') expect(r.value.lines).toEqual(['Tula: ¡felices fiestas!']);
+      h.advanceDays(1);
+    }
+    expect([...kinds].sort()).toEqual(['daily', 'fiesta']);
   });
 
   it('every heart level pays its reward exactly once (levels 3 and 5: friend pieces)', () => {

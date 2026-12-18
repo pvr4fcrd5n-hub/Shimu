@@ -50,8 +50,11 @@ export function MemoryWidget({ p, big, locked, result, onSubmit, speakChoice }: 
 
   const n = p.cards.length;
   const cols = n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  const rows = Math.ceil(n / cols);
+  // the stylesheet reads the board's shape to keep it inside the page on wide screens
+  const shape = `grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --mem-cols: ${cols}; --mem-rows: ${rows};`;
   return (
-    <div class={cx('s-lmem', big && 's-lmem--big')} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} aria-label="Memoria">
+    <div class={cx('s-lmem', big && 's-lmem--big')} style={shape} aria-label="Memoria">
       {p.cards.map((card, d) => {
         const isFound = found.includes(card.pair) || all;
         const up = isFound || open.includes(d);

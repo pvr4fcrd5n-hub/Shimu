@@ -9,7 +9,7 @@ import { sendCarinito } from '../../src/core/mail';
 import { claimDayComplete, completeLifeQuest, ensureDay } from '../../src/core/quests';
 import * as sel from '../../src/core/selectors';
 import { CONFIG } from '../../src/core/config';
-import type { LifeQuest, ProfileId, TaskDef } from '../../src/core/types';
+import { SAVE_VERSION, type LifeQuest, type ProfileId, type TaskDef } from '../../src/core/types';
 import { AVATAR, createHarness, prof, type Harness } from './fixtures';
 import { expectOk, localMs, makeGame } from '../integration/helpers';
 import { fixtureCatalogs } from './fixtures';
@@ -312,8 +312,8 @@ describe('visits', () => {
       p.world.room.placed.push({ uid: 'u1', item: 'shell_a', x: 1, z: 1, rot: 0 });
       p.album.finds.shell_a = 3;
       p.album.finds.gem = 1;
-      p.friends.tula = { points: 12, level: 2, met: true, lastTalkDay: null, lastGiftDay: null, seen: [] };
-      p.friends.tito = { points: 4, level: 1, met: true, lastTalkDay: null, lastGiftDay: null, seen: [] };
+      p.friends.tula = { points: 12, level: 2, met: true, lastTalkDay: null, lastGiftDay: null, seen: [], heard: [], heardDay: null };
+      p.friends.tito = { points: 4, level: 1, met: true, lastTalkDay: null, lastGiftDay: null, seen: [], heard: [], heardDay: null };
       p.wallet.stars = 17;
       p.streak.current = 4;
       p.stats.daysComplete = 5;
@@ -418,7 +418,7 @@ describe('through the game façade', () => {
     t.game.flush();
     const again = makeGame({ start: t.clock.now(), data, storage: t.storage });
     const s2 = again.game.store.get();
-    expect(s2.v).toBe(3);
+    expect(s2.v).toBe(SAVE_VERSION);
     expect(s2.profiles[mayor].stage).toBe('grande');
     expect(s2.family.options.selfTasksNeedApproval).toBe(false);
     expect(sel.readAloud(s2, mayor)).toBe(true);

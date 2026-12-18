@@ -15,7 +15,7 @@ describe('team (Faro de Estrellas)', () => {
     h.run((s, ctx) => grantReward(s, ctx, h.pid(0), { stars: 30 }, 'parent'));
     h.run((s, ctx) => grantReward(s, ctx, h.pid(1), { stars: 25 }, 'parent'));
     expect(familyStars(h.save)).toBe(55);
-    expect(lighthouseGlow(h.save)).toBeCloseTo(55 / 500);
+    expect(lighthouseGlow(h.save)).toBeCloseTo(Math.sqrt(55 / 1600));
     expect(h.run((s, ctx) => claimableMilestones(s, ctx, h.pid(1)))).toEqual(['team20', 'team50']);
     expect(h.run((s, ctx) => claimTeamMilestone(s, ctx, h.pid(1), 'team100'))).toEqual({ ok: false, error: 'locked' });
     const r = h.run((s, ctx) => claimTeamMilestone(s, ctx, h.pid(1), 'team50'));
@@ -28,15 +28,46 @@ describe('team (Faro de Estrellas)', () => {
     expect(prof(h, 0).inventory.team_0).toBe(1);
   });
 
-  it('the last milestone pays a Cajota and the "Faro encendido" sticker; glow tops at 1', () => {
+  it('team500 still pays the "Faro encendido" sticker; the ladder goes on to 1600', () => {
     const h = createHarness({ profiles: 1 });
     h.run((s, ctx) => grantReward(s, ctx, h.pid(), { stars: 900 }, 'parent'));
+    expect(lighthouseGlow(h.save)).toBeCloseTo(Math.sqrt(900 / 1600));
+    const views = h.run((s, ctx) => teamMilestones(s, ctx, h.pid()));
+    expect(views.find(m => m.id === 'team500')).toMatchObject({ reached: true, claimed: false, reward: { boxes: ['big'], items: [{ item: 'stk_faro', qty: 1 }] } });
+    expect(views.find(m => m.id === 'team950')).toMatchObject({ reached: false });
+    expect(h.run((s, ctx) => claimableMilestones(s, ctx, h.pid()))).toEqual(['team20', 'team50', 'team100', 'team170', 'team260', 'team370', 'team500', 'team700']);
+    expect(h.run((s, ctx) => claimTeamMilestone(s, ctx, h.pid(), 'team950'))).toEqual({ ok: false, error: 'locked' });
+  });
+
+  it('the long ladder: three more team pieces, a Cajota and the "Faro dorado" sticker at 1600; glow tops at 1', () => {
+    const h = createHarness({ profiles: 1 });
+    h.run((s, ctx) => grantReward(s, ctx, h.pid(), { stars: 1700 }, 'parent'));
     expect(lighthouseGlow(h.save)).toBe(1);
-    const m = h.run((s, ctx) => teamMilestones(s, ctx, h.pid())).at(-1)!;
-    expect(m).toMatchObject({ id: 'team500', reached: true, claimed: false, reward: { boxes: ['big'], items: [{ item: 'stk_faro', qty: 1 }] } });
+    const views = h.run((s, ctx) => teamMilestones(s, ctx, h.pid()));
+    expect(views.map(m => m.id)).toEqual(['team20', 'team50', 'team100', 'team170', 'team260', 'team370', 'team500', 'team700', 'team950', 'team1250', 'team1600']);
+    expect(views.find(m => m.id === 'team700')!.reward).toEqual({ items: [{ item: 'team_4', qty: 1 }] });
+    expect(views.find(m => m.id === 'team950')!.reward).toEqual({ boxes: ['big'] });
+    expect(views.find(m => m.id === 'team1250')!.reward).toEqual({ items: [{ item: 'team_5', qty: 1 }], boxes: ['medium'] });
+    expect(views.at(-1)!.reward).toEqual({ items: [{ item: 'team_6', qty: 1 }, { item: 'stk_faro_oro', qty: 1 }], boxes: ['big'] });
     for (const id of CONFIG.team.milestones.map(x => x.id)) expect(h.run((s, ctx) => claimTeamMilestone(s, ctx, h.pid(), id)).ok).toBe(true);
-    expect(prof(h).album.stickers).toContain('stk_faro');
-    expect(['team_0', 'team_1', 'team_2', 'team_3'].every(i => prof(h).inventory[i] === 1)).toBe(true);
+    expect(prof(h).album.stickers).toEqual(expect.arrayContaining(['stk_faro', 'stk_faro_oro']));
+    expect([0, 1, 2, 3, 4, 5, 6].every(i => prof(h).inventory[`team_${i}`] === 1)).toBe(true);
+  });
+
+  it('a family at 80 stars keeps about the glow it had (sqrt curve over 1600)', () => {
+    const h = createHarness({ profiles: 1 });
+    h.run((s, ctx) => grantReward(s, ctx, h.pid(), { stars: 80 }, 'parent'));
+    expect(Math.abs(lighthouseGlow(h.save) - 80 / 500)).toBeLessThan(0.07);
+  });
+
+  it('claims stored before the ladder grew stay valid; the new milestones open for everyone', () => {
+    const h = createHarness({ profiles: 2 });
+    h.run((s, ctx) => grantReward(s, ctx, h.pid(0), { stars: 400 }, 'parent'));
+    h.run((s, ctx) => grantReward(s, ctx, h.pid(1), { stars: 320 }, 'parent'));
+    h.run(s => { s.family.team.claimed[h.pid(0)] = ['team20', 'team50', 'team100', 'team170', 'team260', 'team370', 'team500']; });
+    expect(h.run((s, ctx) => claimableMilestones(s, ctx, h.pid(0)))).toEqual(['team700']);
+    expect(h.run((s, ctx) => claimTeamMilestone(s, ctx, h.pid(0), 'team700')).ok).toBe(true);
+    expect(prof(h, 0).inventory.team_4).toBe(1);
   });
 });
 

@@ -3,13 +3,15 @@
  * Rules: docs/LEARNING.md §2-3. Deterministic for the same (profile, day, rng seed).
  */
 import type {
-  ContentPack, DayKey, ItemMastery, LearningState, Passage, Profile, Question, SessionItem, SessionPlan, StudyMode, TeachCard,
+  ContentPack, DayKey, ItemMastery, LearningState, Passage, Profile, Question, SessionItem, SessionPlan, SessionResult, StudyMode, TeachCard,
 } from '../types';
 import type { Rng } from '../ctx';
 import type { ItemKey, SkillRef, StudyTarget } from './api';
 import type { Library } from './library';
 import { LEARNING_CONFIG } from './config';
 import { isDue, isNew, masteryLevel } from './srs';
+import { isPractice } from './results';
+import { diffDays, isDayKey } from '../util/time';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const clampInt = (v: unknown, min: number, max: number, fallback: number): number => {
@@ -397,6 +399,10 @@ interface SkillStat {
   seen: number;
   fresh: number;
   due: number;
+  /** Items that were due when today began: `due` plus the ones already reviewed today. */
+  dueStart: number;
+  /** Items seen before today (an item first answered today is still new for this count). */
+  seenMorning: number;
   oldestDue: DayKey;
   nextDue: DayKey;
   /** Sum of mastery levels (for "least mastered first"). */
@@ -405,7 +411,9 @@ interface SkillStat {
   tier: number;
 }
 
-function skillStats(lib: Library, pack: ContentPack, units: 'all' | string[], items: Record<string, ItemMastery>, day: DayKey): SkillStat[] {
+function skillStats(
+  lib: Library, pack: ContentPack, units: 'all' | string[], items: Record<string, ItemMastery>, day: DayKey, answeredToday: Map<string, number>,
+): SkillStat[] {
   const stats: SkillStat[] = [];
   let index = 0;
   for (const unit of pack.units) {
@@ -413,7 +421,7 @@ function skillStats(lib: Library, pack: ContentPack, units: 'all' | string[], it
     for (const skill of unit.skills) {
       const ref = `${pack.id}/${unit.id}/${skill.id}`;
       const s: SkillStat = {
-        ref, unitId: unit.id, unitTitle: unit.title, title: skill.title, index: index++, total: 0, seen: 0, fresh: 0, due: 0,
+        ref, unitId: unit.id, unitTitle: unit.title, title: skill.title, index: index++, total: 0, seen: 0, fresh: 0, due: 0, dueStart: 0, seenMorning: 0,
         oldestDue: '9999-12-31', nextDue: '9999-12-31', level: 0, tier: -1,
       };
       for (const k of lib.itemKeys(ref)) {
@@ -421,9 +429,15 @@ function skillStats(lib: Library, pack: ContentPack, units: 'all' | string[], it
         s.total++;
         if (isNew(m)) { s.fresh++; continue; }
         s.seen++;
+        if (m!.seen > (answeredToday.get(k) ?? 0)) s.seenMorning++;
         s.level += masteryLevel(m);
-        if (isDue(m, day)) { s.due++; if (m!.due < s.oldestDue) s.oldestDue = m!.due; }
-        else if (m!.due < s.nextDue) s.nextDue = m!.due;
+        if (isDue(m, day)) { s.due++; s.dueStart++; if (m!.due < s.oldestDue) s.oldestDue = m!.due; }
+        else {
+          if (m!.due < s.nextDue) s.nextDue = m!.due;
+          // answered today and already known before today: it was (almost always) due this morning
+          const today = answeredToday.get(k) ?? 0;
+          if (today > 0 && m!.seen > today) s.dueStart++;
+        }
       }
       stats.push(s);
     }
@@ -439,6 +453,11 @@ function skillStats(lib: Library, pack: ContentPack, units: 'all' | string[], it
     else if (s.seen > 0 && s.fresh > 0) s.tier = 3.5; // opened, nothing due today, more of it to discover
     else if (s.seen > 0) s.tier = 4;
   }
+  // a lesson finished today (an "Aprende", a review with a few new items, a practice) may have
+  // opened the skill that was being opened this morning: the next one was not on offer this
+  // morning, so it waits for tomorrow instead of replacing a lesson still open today
+  const morningNext = stats.find(s => s.total > s.seenMorning && s.seenMorning < Math.min(s.total, openAfter));
+  if (nextNew && morningNext && nextNew !== morningNext) nextNew.tier = -1;
   return stats;
 }
 
@@ -451,7 +470,103 @@ function rankStats(stats: SkillStat[]): SkillStat[] {
   });
 }
 
-interface PackPlan { pack: ContentPack; ranked: SkillStat[]; used: Set<SkillRef> }
+interface PackPlan {
+  pack: ContentPack;
+  stats: SkillStat[];
+  ranked: SkillStat[];
+  used: Set<SkillRef>;
+  /** A skill moved to the front so the pack brings new material today (it leads in 'learn' mode). */
+  promoted?: SkillRef;
+}
+
+/** What the saved session history (earlier days only) says about one pack. */
+interface Served {
+  /** Finished sessions of the pack in the last `plan.fairDays` days (today not counted). */
+  count: number;
+  /** The newest day with a finished session of the pack, if the history shows one. */
+  lastDay: DayKey | null;
+  /** Mode of the pack's newest finished session. */
+  mode: StudyMode;
+}
+
+function sessionsOf(learning: LearningState | undefined): SessionResult[] {
+  const list = learning && Array.isArray(learning.sessions) ? learning.sessions : [];
+  return list.filter(s => !!s && typeof s === 'object' && typeof s.packId === 'string');
+}
+
+/** The day a finished session was built for: its id is the plan id `s_<day>_<packId>_<n>` (`x_…` once kept as extra practice). */
+function sessionDay(s: SessionResult): DayKey | null {
+  const m = typeof s.id === 'string' ? /^[sx]_(\d{4}-\d{2}-\d{2})_/.exec(s.id) : null;
+  return m && isDayKey(m[1]) ? m[1] : null;
+}
+
+/**
+ * Per pack: how many planned lessons it had lately, when the last one was, and what kind its newest
+ * session was. Only whole days count, never the order in which the child happened to finish the
+ * lessons of one day, and extra practice is not a turn: doing English first every day, or practising
+ * one subject more, cannot tilt the turns.
+ */
+function servedOf(sessions: SessionResult[], day: DayKey): Map<string, Served> {
+  const out = new Map<string, Served>();
+  const window = LEARNING_CONFIG.plan.fairDays;
+  for (const s of sessions) {
+    const prev = out.get(s.packId);
+    const d = isPractice(s) ? null : sessionDay(s);
+    const recent = !!d && isDayKey(day) && diffDays(d, day) <= window;
+    out.set(s.packId, {
+      count: (prev?.count ?? 0) + (recent ? 1 : 0),
+      lastDay: d && (!prev?.lastDay || d > prev.lastDay) ? d : prev?.lastDay ?? null,
+      mode: s.mode,
+    });
+  }
+  return out;
+}
+
+/**
+ * True when the kept history shows no "Aprende" (a 'learn' session, any pack) for `within` days or
+ * more. A history too short to tell (or without days) says false.
+ */
+function learnOverdue(sessions: SessionResult[], day: DayKey, within: number): boolean {
+  if (!isDayKey(day)) return false;
+  let lastLearn: DayKey | null = null, oldest: DayKey | null = null;
+  for (const s of sessions) {
+    const d = sessionDay(s);
+    if (!d) continue;
+    if (!oldest || d < oldest) oldest = d;
+    if (s.mode === 'learn' && (!lastLearn || d > lastLearn)) lastLearn = d;
+  }
+  const from = lastLearn ?? oldest;
+  return !!from && diffDays(from, day) >= within;
+}
+
+/** A day count that grows by one each calendar day (for the fallback rotation between packs). */
+function dayNumber(day: DayKey): number {
+  return isDayKey(day) ? diffDays('2000-01-01', day) : 0;
+}
+
+/**
+ * New material keeps coming. While the pack still has unseen items, the skill with new items (the
+ * one being opened, else the first opened skill with unseen items, in pack order) is moved to the
+ * front so it leads the pack's first target today, in 'learn' mode, when the pack's last finished
+ * lesson was not a 'learn' one (a review, a practice, or none kept) and at most
+ * `plan.newLeadMaxDueLessons` lessons' worth of its items are due. `force` skips both conditions
+ * (the child had no "Aprende" for `plan.learnWithinDays` days, or `plan.learnWithinDaysBusy` with a
+ * big pile of reviews).
+ */
+function promoteNew(pp: PackPlan, served: Served | undefined, questions: number, force: boolean): boolean {
+  if (!force) {
+    if (served?.mode === 'learn') return false;
+    // the backlog as it was this morning, so a lesson finished today cannot turn the pack's next one into an "Aprende"
+    const due = pp.stats.reduce((a, s) => a + s.dueStart, 0);
+    if (due > LEARNING_CONFIG.plan.newLeadMaxDueLessons * questions) return false;
+  }
+  const lead = pp.ranked.find(s => s.tier === 1 || s.tier === 2) ?? pp.ranked.filter(s => s.fresh > 0).sort((a, b) => a.index - b.index)[0];
+  if (!lead) return false;
+  pp.ranked.splice(pp.ranked.indexOf(lead), 1);
+  pp.ranked.unshift(lead);
+  pp.promoted = lead.ref;
+  return true;
+}
 
 function nextTarget(pp: PackPlan, questions: number): StudyTarget | null {
   const cands = pp.ranked.filter(s => !pp.used.has(s.ref));
@@ -466,7 +581,7 @@ function nextTarget(pp: PackPlan, questions: number): StudyTarget | null {
   }
   skills.sort((a, b) => a.index - b.index);
   for (const s of skills) pp.used.add(s.ref);
-  const brandNew = skills.find(s => s.tier === 2 && s.seen === 0);
+  const brandNew = pp.promoted === top.ref ? top : skills.find(s => s.tier === 2 && s.seen === 0);
   const mode: StudyMode = brandNew ? 'learn' : 'review';
   const name = brandNew ? brandNew.title : skills.length === 1 ? top.title : top.unitTitle;
   return {
@@ -487,6 +602,22 @@ export function planStudyTargets(lib: Library, profile: Profile, day: DayKey, rn
   if (!sel || typeof sel !== 'object') return [];
   const questions = clampInt(profile.study.questionsPerSession, LEARNING_CONFIG.plan.minQuestions, LEARNING_CONFIG.plan.maxQuestions, LEARNING_CONFIG.plan.defaultQuestions);
   const items = itemsOf(profile.learning);
+  // Turns and the "Aprende" rules read only lessons of earlier days, so the morning plan and a
+  // re-plan later the same day (a parent adds a lesson after one is finished) see the same history.
+  // Today's finished lessons instead take back the turns they were planned in (see `deal`).
+  const all = sessionsOf(profile.learning);
+  const sessions = all.filter(s => { const d = sessionDay(s); return !d || d < day; });
+  const allToday = all.filter(s => sessionDay(s) === day);
+  // only planned lessons take turns back; extra practice is on top of the plan
+  const todays = allToday.filter(s => !isPractice(s));
+  const learnedPacks = new Set(todays.filter(s => s.mode === 'learn').map(s => s.packId));
+  const served = servedOf(sessions, day);
+  // how often each item was answered today, practice included (for the pile of reviews as it was this morning)
+  const answeredToday = new Map<string, number>();
+  for (const t of allToday) {
+    const keys = new Set((Array.isArray(t.answers) ? t.answers : []).map(a => a?.key).filter((k): k is string => typeof k === 'string'));
+    for (const k of keys) answeredToday.set(k, (answeredToday.get(k) ?? 0) + 1);
+  }
 
   const plans: PackPlan[] = [];
   for (const pack of lib.packs()) {
@@ -498,13 +629,32 @@ export function planStudyTargets(lib: Library, profile: Profile, day: DayKey, rn
       units = raw.filter(u => pack.units.some(x => x.id === u));
       if (!units.length) continue; // [] = turned off; unknown units only = nothing to do
     } else continue;
-    const ranked = rankStats(skillStats(lib, pack, units, items, day));
-    if (ranked.length) plans.push({ pack, ranked, used: new Set() });
+    const stats = skillStats(lib, pack, units, items, day, answeredToday);
+    const ranked = rankStats(stats);
+    if (!ranked.length) continue;
+    const pp: PackPlan = { pack, stats, ranked, used: new Set() };
+    // a pack whose "Aprende" was finished today is not promoted again; otherwise the promotion is
+    // decided again from the same history and this morning's backlog, so it is the morning's one
+    // even when the child finished the pack's later lesson first
+    if (!learnedPacks.has(pack.id)) promoteNew(pp, served.get(pack.id), questions, false);
+    plans.push(pp);
   }
   if (!plans.length) return [];
 
-  // packs with due reviews first (ties in random order), then spread subjects within each cycle
-  const sorted = sortWithTies(plans, rng, (a, b) => a.ranked[0].tier - b.ranked[0].tier);
+  // fair turns: the pack with the fewest lessons in the last `plan.fairDays` days goes first (a pack
+  // with none comes before all), then the one whose last lesson is the oldest; a resting pack (all
+  // seen, nothing due) after the packs with work; ties rotate with the day number. Then subjects are
+  // spread within each cycle.
+  const turn = dayNumber(day);
+  const n = plans.length;
+  const rot = new Map(plans.map((p, i) => [p, (((i - turn) % n) + n) % n]));
+  const resting = (p: PackPlan) => (p.ranked[0].tier === 4 ? 1 : 0);
+  const lastDay = (p: PackPlan) => served.get(p.pack.id)?.lastDay ?? '';
+  const sorted = plans.slice().sort((a, b) =>
+    resting(a) - resting(b)
+    || (served.get(a.pack.id)?.count ?? 0) - (served.get(b.pack.id)?.count ?? 0)
+    || (lastDay(a) < lastDay(b) ? -1 : lastDay(a) > lastDay(b) ? 1 : 0)
+    || rot.get(a)! - rot.get(b)!);
   const order: PackPlan[] = [];
   const rest = sorted.slice();
   let cycle = new Set<string>();
@@ -516,15 +666,46 @@ export function planStudyTargets(lib: Library, profile: Profile, day: DayKey, rn
     order.push(p);
   }
 
-  const out: StudyTarget[] = [];
-  for (let round = 0; out.length < want; round++) {
-    let any = false;
-    for (const pp of order) {
-      if (out.length >= want) break;
-      const t = nextTarget(pp, questions);
-      if (t) { out.push(t); any = true; }
+  // A lesson finished today takes back its pack's next turn (the one it filled in the morning
+  // plan): its skills count as used today and nothing is dealt in that turn. So a re-plan later the
+  // same day deals the still-open lessons in the same order, then any added ones (the caller keeps
+  // as many as it still needs). Extra practice takes no turn.
+  const deal = (): StudyTarget[] => {
+    const out: StudyTarget[] = [];
+    const finished = new Map<string, SessionResult[]>();
+    for (const s of todays) finished.set(s.packId, [...(finished.get(s.packId) ?? []), s]);
+    for (const pp of order) pp.used.clear();
+    for (let round = 0; out.length < want; round++) {
+      let any = false;
+      for (const pp of order) {
+        if (out.length >= want) break;
+        const f = finished.get(pp.pack.id)?.shift();
+        if (f) {
+          for (const ref of Array.isArray(f.skills) ? f.skills : []) pp.used.add(ref);
+          any = true;
+          continue;
+        }
+        const t = nextTarget(pp, questions);
+        if (t) { out.push(t); any = true; }
+      }
+      if (!any) break;
     }
-    if (!any) break;
+    return out;
+  };
+  const out = deal();
+  // never a stretch of days with reviews only while something is new: no "Aprende" for
+  // plan.learnWithinDays days and none planned today → the first pack (in today's order) that has
+  // unseen items leads with them, whatever its backlog. With a big pile of reviews waiting (more
+  // than plan.busyDueLessons lessons' worth this morning, all packs together) the child is still
+  // catching up, so the wait is plan.learnWithinDaysBusy days: one new thing a week, not two.
+  const P = LEARNING_CONFIG.plan;
+  const pile = plans.reduce((a, p) => a + p.stats.reduce((b, st) => b + st.dueStart, 0), 0);
+  const within = pile > P.busyDueLessons * questions ? P.learnWithinDaysBusy : P.learnWithinDays;
+  // (an "Aprende" finished today, in any pack, already kept the rule: nothing is forced again)
+  if (!out.some(t => t.mode === 'learn') && !learnedPacks.size && learnOverdue(sessions, day, within)) {
+    const dealt = new Set(out.map(t => t.packId));
+    const pp = order.find(p => dealt.has(p.pack.id) && p.promoted === undefined && promoteNew(p, served.get(p.pack.id), questions, true));
+    if (pp) return deal();
   }
   return out;
 }

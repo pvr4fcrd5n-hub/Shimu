@@ -21,7 +21,10 @@ import {
   DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, passesLeft, sortTasks, storedDayTrusted, studyQuestCount, type DayCompleteStatus,
 } from './quests';
 import { canHitPinata, fiestaActive, islandViews, plotView, roscaAvailable, spawnItem, type IslandView, type PlotView, type SpawnInput, type SpawnView } from './world';
-import { boutiqueStock, couponList, ownedOnce, pendingCoupons, sellPrice, tienditaStock, type CouponView, type StockEntry } from './shop';
+import {
+  boutiqueStock, couponList, ownedOnce, pendingCoupons, sellBasket, sellPreview, sellPrice, tienditaStock,
+  type CouponView, type SellBasket, type SellManyResult, type StockEntry,
+} from './shop';
 import {
   checkSpot, expansionInfo, freeCopies, furnitureShopStock, npcServices as npcServiceList, PLACE_ERROR_TEXT, roomView,
   styleShopStock, type ExpansionInfo, type FurnitureSpot, type NpcService,
@@ -228,6 +231,8 @@ export interface DayProgress {
   /** Día completo can be claimed now. */
   ready: boolean;
   claimed: boolean;
+  /** The player's own goals ("Mis metas") still open today: they never block Día completo. */
+  ownOpen: number;
   /** Pearls / stars earned today so far. */
   today: DaySummary | null;
 }
@@ -239,7 +244,7 @@ export function dayProgress(save: SaveFile, env: SelectorEnv, pid: ProfileId): D
   const settled = st.done + st.pending + st.passed;
   return {
     settled, total: st.total, pct: st.total ? settled / st.total : 0,
-    ready: st.ready, claimed: st.claimed, today: p.history[env.day] ?? null,
+    ready: st.ready, claimed: st.claimed, ownOpen: st.open - st.neededOpen, today: p.history[env.day] ?? null,
   };
 }
 
@@ -702,6 +707,43 @@ export function sellable(save: SaveFile, env: SelectorEnv, pid: ProfileId): Sell
     .map(f => ({ item: f.item, name: f.name, rarity: f.rarity, qty: f.qty, price: f.sell, total: f.sell * f.qty }));
 }
 
+/** Tito's daily basket: { cap, sold, left } pearls for today. */
+export function sellInfo(save: SaveFile, env: SelectorEnv, pid: ProfileId): SellBasket {
+  return sellBasket(save, readCtx(env), pid);
+}
+
+/** What "vender todo" with `list` would sell today (rows in order until the basket is full). */
+export function sellAllPreview(save: SaveFile, env: SelectorEnv, pid: ProfileId, list: readonly { item: ItemId; qty: number }[]): SellManyResult {
+  return sellPreview(save, readCtx(env), pid, list);
+}
+
+export interface SellToday {
+  basket: SellBasket;
+  /** Every sellable find: their pearls and units if all were sold (no basket). */
+  total: number;
+  count: number;
+  /** What "vender todo" sells today (the basket decides). */
+  today: SellManyResult;
+  /** Nothing more sells today: the basket is full, or it has room but no find you have fits. */
+  closed: boolean;
+  /** Some sells today, the rest waits for tomorrow. */
+  partial: boolean;
+}
+
+/**
+ * The Vender tab in one go: the basket, the totals and what fits today. With finds but none that
+ * fit (20 pearls of room, only a 25-pearl find) the basket counts as closed, the same as full.
+ */
+export function sellToday(save: SaveFile, env: SelectorEnv, pid: ProfileId): SellToday {
+  const finds = sellable(save, env, pid);
+  const basket = sellInfo(save, env, pid);
+  const today = sellAllPreview(save, env, pid, finds.map(f => ({ item: f.item, qty: f.qty })));
+  const total = finds.reduce((n, f) => n + f.total, 0);
+  const count = finds.reduce((n, f) => n + f.qty, 0);
+  const closed = basket.left <= 0 || (finds.length > 0 && today.sold === 0);
+  return { basket, total, count, today, closed, partial: !closed && today.capped };
+}
+
 export interface PremiosInfo {
   /** Active Premios with this week's count and whether the kid can buy now. */
   offers: CouponView[];
@@ -1118,6 +1160,8 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   removeOwnTask: { not_allowed: 'Esa meta no se puede quitar aquí.' },
   visitSibling: { not_allowed: 'Esa es tu casita.' },
   buy: { already_done: '¡Ya lo tienes! Escoge otra cosa.' },
+  sell: { limit_reached: 'A la canasta de Tito ya no le cabe eso hoy. ¡Mañana te lo compra!' },
+  sellMany: { limit_reached: 'A la canasta de Tito ya no le cabe nada hoy. ¡Mañana te compra más!' },
   placeFurniture: {
     not_allowed: 'No cabe ahí. Prueba en otro lugar.',
     not_owned: 'Ya no tienes más de ese mueble.',
@@ -1208,7 +1252,13 @@ export interface ChildOverview {
   stars: number;
   streak: number;
   /** Today's real quests. */
-  today: { done: number; pending: number; passed: number; open: number; total: number; claimed: boolean };
+  today: {
+    done: number; pending: number; passed: number; open: number; total: number; claimed: boolean;
+    /** Día completo can be claimed now (own goals may still be open). */
+    ready: boolean;
+    /** Own goals ("Mis metas") still open: part of `open`, never block Día completo. */
+    ownOpen: number;
+  };
   /** The last 7 game days, oldest first (summary null = the app was not opened that day). */
   last7: { day: DayKey; summary: DaySummary | null }[];
   /** Stars earned in those 7 days. */
@@ -1231,7 +1281,7 @@ export function parentOverview(save: SaveFile, env: SelectorEnv): ChildOverview[
     });
     return {
       id, name: p.name, level: p.level, pearls: p.wallet.pearls, stars: p.wallet.stars, streak: p.streak.current,
-      today: { done: st.done, pending: st.pending, passed: st.passed, open: st.open, total: st.total, claimed: st.claimed },
+      today: { done: st.done, pending: st.pending, passed: st.passed, open: st.open, total: st.total, claimed: st.claimed, ready: st.ready, ownOpen: st.open - st.neededOpen },
       last7,
       stars7: last7.reduce((n, d) => n + (d.summary?.stars ?? 0), 0),
       pendingApprovals: approvalsAll.filter(a => a.profileId === id).length,

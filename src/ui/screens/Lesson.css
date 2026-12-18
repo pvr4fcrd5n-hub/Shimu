@@ -1048,6 +1048,128 @@
 .s-lsum__row-a { display: inline-flex; align-items: baseline; gap: 6px; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); color: var(--good-ink); overflow-wrap: anywhere; }
 .s-lsum__row-a .k-icon { flex: none; align-self: center; }
 
+/* ───────────── tablets: a size up ─────────────
+   A tablet lies an arm's length away and its page has room: words, tiles and keys grow there, and
+   pictures and the teacher grow with them. `is-roomy` comes from `useRoomy()` (ROOMY_QUERY in
+   lesson/visuals/index.tsx): a tablet lying down (two columns, also `is-wide`) or standing up (one
+   column). Phones, also held sideways, keep the sizes above. */
+.s-lesson.is-roomy { --l-prompt: 24px; --l-opt: 23px; --l-tile: 25px; --l-tile-h: 64px; --l-gap: 16px; }
+.s-lesson.is-roomy.is-peque { --l-prompt: 28px; --l-opt: 26px; --l-tile: 29px; --l-tile-h: 72px; --l-gap: 18px; }
+.s-lesson.is-roomy .s-lspell--long { --l-tile-h: 58px; --l-tile: 25px; }
+.s-lesson.is-roomy.is-peque .s-lspell--long { --l-tile-h: 62px; --l-tile: 27px; }
+
+/* the page: a little more air between the question and the answer */
+.s-lesson.is-roomy.is-wide .s-lesson__stage { gap: 40px; }
+.s-lesson.is-roomy .s-lesson__scroll { padding-top: 24px; padding-bottom: 28px; }
+
+/* the teacher's bubble and the sticker with the picture */
+.s-lesson.is-roomy .s-lteacher { gap: 14px; }
+.s-lesson.is-roomy .s-lbubble { padding: 14px 18px 18px 22px; }
+.s-lesson.is-roomy .s-lbubble::before { top: 24px; }
+.s-lesson.is-roomy .s-lbubble__name { font-size: var(--fs-md); margin-bottom: 4px; }
+.s-lesson.is-roomy .s-lbubble__hint { padding: 12px 14px; font-size: var(--fs-lg); }
+.s-lesson.is-roomy .s-lesson__again { font-size: var(--fs-sm); padding: 3px 12px; }
+.s-lesson.is-roomy .s-lspeak { width: 60px; height: 60px; }
+.s-lesson.is-roomy .s-lspeak--lg { width: 66px; height: 66px; }
+.s-lesson.is-roomy .s-lesson__stim { padding: 22px 30px; }
+.s-lesson.is-roomy .s-lesson__stim.is-emoji { padding: 12px 34px; }
+.s-lesson.is-roomy .s-lesson__listen { min-height: 64px; padding: 0 18px; font-size: var(--fs-xl); }
+.s-lesson.is-roomy .s-lesson__listen.is-alone { min-height: 104px; padding: 0 36px; }
+
+/* option cards */
+.s-lesson.is-roomy .s-lopt { min-height: 84px; padding: 16px 20px; border-radius: var(--r-2xl); }
+.s-lesson.is-roomy .s-lmcq--c2 .s-lopt { min-height: 116px; }
+.s-lesson.is-roomy.is-peque .s-lmcq--c2 .s-lopt { min-height: 128px; }
+.s-lesson.is-roomy .s-lmcq__cell.has-say .s-lopt { padding-right: 76px; }
+.s-lesson.is-roomy .s-lmcq--c2 .s-lmcq__cell.has-say .s-lopt { padding: 20px 18px 54px; min-height: 148px; }
+.s-lesson.is-roomy .s-lmcq--c2 .s-lopt__say { width: 52px; height: 52px; bottom: 12px; right: 12px; }
+.s-lesson.is-roomy .s-lmcq--c2 .s-lopt__say::after { inset: 0; }
+.s-lesson.is-roomy .s-lopt__mark { width: 38px; height: 38px; top: -12px; right: -10px; }
+
+/* true / false */
+.s-lesson.is-roomy .s-ltf__card { min-height: 184px; gap: 14px; }
+.s-lesson.is-roomy .s-ltf__icon { width: 84px; height: 84px; }
+.s-lesson.is-roomy .s-ltf__icon .k-icon { transform: scale(1.3); }
+
+/* tiles, rows and slots */
+.s-lesson.is-roomy .s-ltile__face { padding: 0 18px; border-radius: 16px; }
+.s-lesson.is-roomy .s-ltile--letter .s-ltile__face { padding: 0; }
+.s-lesson.is-roomy .s-lpool { gap: 14px; }
+.s-lesson.is-roomy .s-lrow { gap: 12px; padding: 16px; }
+.s-lesson.is-roomy .s-lorder { gap: 24px; }
+.s-lesson.is-roomy .s-lorder--lines .s-ltile__face { padding: 10px 16px; }
+.s-lesson.is-roomy .s-lfill { gap: 24px; }
+.s-lesson.is-roomy .s-lfill__text { padding: 24px 20px; }
+.s-lesson.is-roomy .s-lfill__slot { min-width: 112px; }
+.s-lesson.is-roomy .s-lfill__slot .s-ltile__face { padding: 0 14px; }
+.s-lesson.is-roomy .s-linput { min-height: 64px; }
+.s-lesson.is-roomy .s-lspell { gap: 28px; }
+.s-lesson.is-roomy .s-lspell__slots { gap: 10px; }
+.s-lesson.is-roomy .s-lspell--long .s-lspell__slots { gap: 7px; }
+.s-lesson.is-roomy .s-lspell__slot .s-ltile__face { padding: 0; }
+.s-lesson.is-roomy .s-lspell__input { width: min(100%, 440px); font-size: 30px; }
+.s-lesson.is-roomy .s-lspell__answer { font-size: 32px; padding: 12px 28px; }
+.s-lesson.is-roomy .s-lwidget-note { font-size: var(--fs-lg); }
+
+/* number pad */
+.s-lesson.is-roomy .s-lnum { gap: 18px; }
+.s-lesson.is-roomy .s-lnum__display { width: min(100%, 440px); min-height: 92px; }
+.s-lesson.is-roomy .s-lnum__value { font-size: 54px; }
+.s-lesson.is-roomy .s-lnum__caret { height: 50px; width: 5px; }
+.s-lesson.is-roomy .s-lnum__unit { font-size: 28px; }
+.s-lesson.is-roomy .s-lnum__pad, .s-lesson.is-roomy.is-peque .s-lnum__pad { width: min(100%, 440px); gap: 14px; }
+/* four rows of keys always fit between the band and the button, also on a short tablet */
+.s-lesson.is-roomy .s-lkey, .s-lesson.is-roomy.is-peque .s-lkey { min-height: clamp(62px, calc((100dvh - 392px) / 4), 82px); border-radius: 22px; }
+.s-lesson.is-roomy .s-lkey__face { font-size: 36px; border-radius: 22px; }
+
+/* match */
+.s-lesson.is-roomy .s-lmatch { gap: 14px 20px; }
+.s-lesson.is-roomy .s-lmatch__card { min-height: clamp(64px, calc((100dvh - 310px) / 5), 84px); padding: 12px 16px; font-size: var(--l-opt); }
+.s-lesson.is-roomy .s-lmatch--big .s-lmatch__card { min-height: clamp(72px, calc((100dvh - 310px) / 5), 94px); }
+.s-lesson.is-roomy .s-lmatch__num { width: 34px; height: 34px; font-size: 18px; top: -11px; left: -9px; }
+
+/* sort */
+.s-lesson.is-roomy .s-lsort { gap: 20px; }
+.s-lesson.is-roomy .s-lsort__baskets { gap: 16px; }
+.s-lesson.is-roomy .s-lbasket__head { min-height: 62px; padding: 10px 14px; font-size: 22px; }
+.s-lesson.is-roomy .s-lbasket__body { min-height: 132px; gap: 10px; padding: 14px 10px 16px; }
+
+/* memory */
+/* the whole board stays on the page: its width follows the room its rows have (cards are 4:5) */
+.s-lesson.is-roomy .s-lmem {
+  gap: 14px;
+  max-width: min(640px, calc((100dvh - 262px - (var(--mem-rows, 2) - 1) * 14px) / var(--mem-rows, 2) * 0.8 * var(--mem-cols, 4) + (var(--mem-cols, 4) - 1) * 14px));
+}
+.s-lesson.is-roomy .s-lmem__card { border-radius: 22px; }
+.s-lesson.is-roomy .s-lmem__back, .s-lesson.is-roomy .s-lmem__front { border-radius: 22px; }
+.s-lesson.is-roomy .s-lmem__back .k-icon { transform: scale(1.35); }
+.s-lesson.is-roomy .s-lmem .s-lv--sm .s-lv-emoji { font-size: 50px !important; }
+
+/* the big button and the feedback panel */
+.s-lesson.is-roomy .s-lesson__primary, .s-lesson.is-roomy .s-lfeed__btn { --h: 76px; font-size: 1.5625rem; }
+.s-lesson.is-roomy .s-lesson__tip { min-height: 64px; padding: 0 26px; font-size: var(--fs-lg); }
+.s-lesson.is-roomy .s-lfeed { padding: 20px 22px; gap: 14px 18px; }
+.s-lesson.is-roomy .s-lfeed__icon { width: 68px; height: 68px; }
+.s-lesson.is-roomy .s-lfeed__icon .k-icon { transform: scale(1.2); }
+.s-lesson.is-roomy .s-lfeed__title { font-size: 31px; }
+.s-lesson.is-roomy .s-lfeed__answer { font-size: var(--fs-xl); }
+.s-lesson.is-roomy .s-lfeed__line { font-size: var(--fs-lg); }
+.s-lesson.is-roomy .s-lfeed__back { font-size: var(--fs-md); }
+
+/* a tablet standing up: one wide column, in the middle of the tall page */
+.s-lesson.is-roomy:not(.is-wide) { --l-col: 720px; }
+.s-lesson.is-roomy:not(.is-wide) .s-lesson__scroll { display: flex; flex-direction: column; }
+.s-lesson.is-roomy:not(.is-wide) .s-lesson__stage,
+.s-lesson.is-roomy:not(.is-wide) .s-lesson__single { margin-block: auto; width: 100%; }
+.s-lesson.is-roomy:not(.is-wide) .s-lesson__primary { width: min(100%, 560px); }
+.s-lesson.is-roomy:not(.is-wide) .s-lfeed { width: min(100%, 720px); }
+/* number questions there: the picture gives way so the four rows of keys stay above the button */
+.s-lesson.is-roomy:not(.is-wide).is-w-number .s-lesson__stim { padding: 12px 22px; }
+.s-lesson.is-roomy:not(.is-wide).is-w-number .s-lesson__stim .s-lv svg { max-height: 170px; width: auto; }
+.s-lesson.is-roomy:not(.is-wide).is-w-number .s-lesson__stim .s-lv-emoji { font-size: 130px !important; }
+.s-lesson.is-roomy:not(.is-wide).is-w-number .s-lkey,
+.s-lesson.is-roomy:not(.is-wide).is-peque.is-w-number .s-lkey { min-height: clamp(62px, calc((100dvh - 760px) / 4), 82px); }
+
 /* ───────────── small and short screens ───────────── */
 /* phones in portrait: the number pad needs its four rows above the button, so the picture shrinks */
 @media (max-width: 600px) and (orientation: portrait) {

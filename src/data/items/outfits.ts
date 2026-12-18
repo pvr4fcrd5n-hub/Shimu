@@ -296,7 +296,7 @@ export const LOOSE: ItemDef[] = [
 
 // ───────────────────────── team: "Guardianes del Faro" (team milestones only) ─────────────────────────
 
-/** In milestone order (50, 170, 260, 370 family stars). */
+/** In milestone order (50, 170, 260, 370, 700, 1250, 1600 family stars). */
 export const TEAM: ItemDef[] = set('col_team', [
   piece('o_team_lantern', 'Farol Guardián', 'lantern', [P.rose, P.lemon], 3,
     { sources: ['event'], desc: 'Lo ganaron juntos con las estrellas de toda la familia.' }),
@@ -306,6 +306,13 @@ export const TEAM: ItemDef[] = set('col_team', [
     { sources: ['event'], desc: 'Para cuidar la luz del faro con lluvia o con sol.' }),
   piece('o_team_cape', 'Capa del Faro', 'cape', [P.violet, P.lemon, P.lemon], 3,
     { sources: ['event'], desc: 'Brilla como el faro cuando está encendido.' }),
+  // Added after release: the long ladder (700, 1250, 1600 family stars).
+  piece('o_team_scarf', 'Bufanda del Faro', 'scarf', [P.rose, P.cream], 3,
+    { sources: ['event'], desc: 'Calientita, para las noches de cuidar el faro.' }),
+  piece('o_team_boots', 'Botas del Faro', 'boots', [P.violet, P.lemon], 3,
+    { sources: ['event'], desc: 'Para subir la escalera del faro de un brinco.' }),
+  piece('o_team_crown', 'Corona del Faro', 'hat_crown', [P.lemon, P.violet], 4,
+    { sources: ['event'], desc: 'La luz de toda la familia, hecha corona.' }),
 ]);
 
 // ───────────────────────── fiesta: piñata pieces (Dec 16 – Jan 6) ─────────────────────────

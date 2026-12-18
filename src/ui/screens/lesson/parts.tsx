@@ -10,7 +10,7 @@ import { AvatarFrame, Button, Icon, cx } from '../../kit';
 import { npcTone } from '../shop/parts';
 import { SpeakerButton } from './shared';
 import { TEXT } from './text';
-import { Visual } from './visuals';
+import { Visual, useRoomy } from './visuals';
 
 // ───────────── progress ─────────────
 
@@ -56,9 +56,10 @@ export function Teacher({ npc, name, big, children, onSpeak, speakLabel, extra, 
   npc: NpcId; name: string; big: boolean; children: ComponentChildren; onSpeak?: () => void; speakLabel?: string;
   extra?: ComponentChildren; class?: string;
 }) {
+  const roomy = useRoomy();
   return (
     <div class={cx('s-lteacher', `tone-${npcTone(npc)}`, cls)}>
-      <TeacherPortrait npc={npc} name={name} size={big ? 72 : 62} />
+      <TeacherPortrait npc={npc} name={name} size={roomy ? (big ? 96 : 84) : big ? 72 : 62} />
       <div class="s-lbubble">
         {name && <span class="s-lbubble__name">{name}</span>}
         <div class="s-lbubble__row">

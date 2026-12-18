@@ -277,6 +277,59 @@ describe('Día completo', () => {
     expect(prof(h).history[prof(h).day.day].complete).toBe(true);
   });
 
+  describe('own goals ("Mis metas") never block it', () => {
+    function grandeWith(goals: string[]): Harness {
+      const h = createHarness({ profiles: 1 });
+      h.run((s, ctx) => setOptions(s, ctx, { selfTasksNeedApproval: false }));
+      h.run((s, ctx) => addTask(s, ctx, daily('casa')));
+      expect(h.run((s, ctx) => setProfileStage(s, ctx, h.pid(), 'grande')).ok).toBe(true);
+      ensure(h);
+      for (const g of goals) expect(h.run((s, ctx) => addOwnTask(s, ctx, h.pid(), { title: g, effort: 2, repeat: 'today' })).ok).toBe(true);
+      return h;
+    }
+    const st = (h: Harness) => h.run((s, ctx) => dayCompleteStatus(s, ctx, h.pid()));
+
+    it('every parent task done + an own goal still open → complete; counts keep everything', () => {
+      const h = grandeWith(['Leer un capítulo']);
+      expect(st(h)).toMatchObject({ total: 2, needed: 1, neededOpen: 1, complete: false });
+      complete(h, life(h).find(q => q.title === 'casa')!);
+      expect(st(h)).toMatchObject({ total: 2, done: 1, open: 1, needed: 1, neededOpen: 0, complete: true, ready: true });
+      expect(h.run((s, ctx) => claimDayComplete(s, ctx, h.pid())).ok).toBe(true);
+      // the own goal stays doable after claiming and still pays
+      const own = life(h).find(q => q.title === 'Leer un capítulo')!;
+      expect(own.self).toBe(true);
+      const r = complete(h, own);
+      expect(r.ok).toBe(true);
+      expect(st(h)).toMatchObject({ total: 2, done: 2, open: 0, claimed: true, ready: false });
+    });
+
+    it('a parent task still open keeps it incomplete even if the own goal is done', () => {
+      const h = grandeWith(['Leer']);
+      complete(h, life(h).find(q => q.title === 'Leer')!);
+      expect(st(h)).toMatchObject({ needed: 1, neededOpen: 1, complete: false });
+    });
+
+    it('needed quests all passed: an own goal done is the "at least one done" that completes it', () => {
+      const h = grandeWith(['Leer']);
+      h.run((s, ctx) => passQuest(s, ctx, h.pid(), life(h).find(q => q.title === 'casa')!.id));
+      expect(st(h).complete).toBe(false);
+      complete(h, life(h).find(q => q.title === 'Leer')!);
+      expect(st(h)).toMatchObject({ neededOpen: 0, complete: true });
+    });
+
+    it('only own goals: complete when every own goal is settled (as before)', () => {
+      const h = createHarness({ profiles: 1 });
+      h.run((s, ctx) => setOptions(s, ctx, { selfTasksNeedApproval: false }));
+      expect(h.run((s, ctx) => setProfileStage(s, ctx, h.pid(), 'grande')).ok).toBe(true);
+      ensure(h);
+      for (const g of ['Uno', 'Dos']) expect(h.run((s, ctx) => addOwnTask(s, ctx, h.pid(), { title: g, effort: 1, repeat: 'today' })).ok).toBe(true);
+      complete(h, life(h).find(q => q.title === 'Uno')!);
+      expect(st(h)).toMatchObject({ total: 2, needed: 0, complete: false });
+      complete(h, life(h).find(q => q.title === 'Dos')!);
+      expect(st(h)).toMatchObject({ total: 2, needed: 0, complete: true });
+    });
+  });
+
   it('pending carried from yesterday does not count toward today', () => {
     const h = createHarness({ profiles: 1 });
     h.run((s, ctx) => addTask(s, ctx, daily('a', { needsApproval: true, schedule: { kind: 'once', day: '2026-12-20' } })));

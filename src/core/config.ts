@@ -109,11 +109,12 @@ export const CONFIG = {
 
   // ── §10 Islands (profile lifetime stars). The catalog's IslandMeta.stars is what logic reads;
   //    these mirror the design so a catalog test can compare. ──
-  islandStars: { shimu: 0, coral: 12, bosque: 40, cumbre: 90, numeros: 150 } as Record<string, number>,
+  islandStars: { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 280 } as Record<string, number>,
 
   // ── §10 Team milestones (family lifetime stars) ──
   team: {
-    glowFull: 500,
+    /** Glow = min(1, sqrt(familyStars / glowFull)): full when the last milestone is reached. */
+    glowFull: 1600,
     milestones: [
       { id: 'team20', stars: 20, boxes: ['medium'] },
       { id: 'team50', stars: 50, teamPiece: 0 },
@@ -122,6 +123,11 @@ export const CONFIG = {
       { id: 'team260', stars: 260, teamPiece: 2, boxes: ['medium'] },
       { id: 'team370', stars: 370, teamPiece: 3 },
       { id: 'team500', stars: 500, boxes: ['big'], sticker: 'faro' },
+      // Added after release (the first seven are stored by id and never change):
+      { id: 'team700', stars: 700, teamPiece: 4 },
+      { id: 'team950', stars: 950, boxes: ['big'] },
+      { id: 'team1250', stars: 1250, teamPiece: 5, boxes: ['medium'] },
+      { id: 'team1600', stars: 1600, teamPiece: 6, boxes: ['big'], sticker: 'faro_oro' },
     ] as TeamMilestoneConfig[],
   },
 
@@ -142,6 +148,8 @@ export const CONFIG = {
     repeatBoxes: ['medium'] as BoxTier[],
     /** Not in the design: longest gap of unopened days the rollover walks day by day. */
     maxGapDays: 400,
+    /** A streak at least this long that ends gets one kind toast ("Tu racha descansó…"). */
+    restWordMinDays: 2,
   },
 
   // ── §10 Boxes ──
@@ -168,12 +176,19 @@ export const CONFIG = {
     treats: [12, 30],
     /** Find sell price by rarity 1–4 (used when the item has no `sell`). */
     findSell: [3, 6, 12, 25] as number[],
+    /** Tito's daily basket: most pearls a player earns by selling in one game day (whole units only). */
+    sellPearlsPerDay: 120,
     boutiqueSize: 8,
   },
 
   // ── §10 Friendship ──
   friendship: {
     talkPoints: 2,
+    /** First talk of the day while the friend's heart level is below `earlyBelowLevel`. */
+    talkPointsEarly: 4,
+    earlyBelowLevel: 3,
+    /** In the fiesta season an unheard fiesta line weighs this much against 1 for a daily line. */
+    fiestaLineWeight: 2,
     talkXp: 4,
     giftPoints: 3,
     lovedGiftPoints: 6,
@@ -250,17 +265,35 @@ export const CONFIG = {
   },
 
   // ── §10 Pacing targets (for balance tests and catalog checks; logic does not read them) ──
+  // A typical child WITH lessons (4 home tasks of mixed effort at ~85%, 3 lessons a day at ~80%
+  // right, 2 Aventuras, finds sold): the six-week simulation of the released game (days 1–21),
+  // checked by hand. Islands use the thresholds in `islandStars`.
   pacing: {
     lifeQuestsPerDay: 4,
+    lessonsPerDay: 3,
     islandQuestsPerDay: 2,
-    starsPerDay: 9,
-    pearlsPerDay: 150,
-    xpPerDay: 160,
+    starsPerDay: 12,
+    pearlsPerDay: 280,
+    xpPerDay: 195,
     coralByDay: 2,
-    bosqueAroundDay: 5,
-    level9AroundDay: 7,
-    level15AroundDay: 21,
-    boxPiecesIn21Days: [55, 65] as [number, number],
+    bosqueAroundDay: 4,
+    cumbreAroundDay: 11,
+    lagunaAroundDay: 24,
+    level9AroundDay: 6,
+    level15AroundDay: 15,
+    boxPiecesIn21Days: [70, 85] as [number, number],
+    /**
+     * The same child on home tasks only (no lessons: every task done, Día completo daily): what the
+     * 21-day test simulation (tests/integration/sim.ts) plays.
+     */
+    tasksOnly: {
+      starsPerDay: 9,
+      pearlsPerDay: 265,
+      xpPerDay: 155,
+      bosqueAroundDay: 5,
+      level9AroundDay: 7,
+      level15AroundDay: 21,
+    },
     /** The box pool must hold at least this many pieces. */
     boxPoolMin: 90,
   },

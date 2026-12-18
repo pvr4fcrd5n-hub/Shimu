@@ -55,7 +55,7 @@ export function fixtureItems(): ItemDef[] {
     { id: 'st_cap', kind: 'outfit', name: 'Gorra', rarity: 1, sources: ['starter'], outfit: { slot: 'head', model: 'hat_cap' } },
     ...boxPieces(),
     // team, fiesta, friend pieces, crown
-    ...[0, 1, 2, 3].map(i => outfit(`team_${i}`, SLOTS[i], 3, { sources: ['event'], price: undefined })),
+    ...[0, 1, 2, 3, 4, 5, 6].map(i => outfit(`team_${i}`, SLOTS[i], 3, { sources: ['event'], price: undefined })),
     ...[0, 1, 2, 3].map(i => outfit(`fiesta_${i}`, SLOTS[i], 2, { sources: ['event'], price: undefined, season: FIESTA })),
     outfit('tula_1', 'neck', 3, { sources: ['friend'], price: undefined }),
     outfit('tula_2', 'back', 3, { sources: ['friend'], price: undefined }),
@@ -78,6 +78,7 @@ export function fixtureItems(): ItemDef[] {
     { id: 'candy', kind: 'gift', name: 'Dulce', rarity: 1, sources: ['event'], model: 'candy' },
     { id: 'stk_streak14', kind: 'sticker', name: 'Racha 14', rarity: 2, sources: ['event'], model: 'sticker' },
     { id: 'stk_faro', kind: 'sticker', name: 'Faro encendido', rarity: 3, sources: ['event'], model: 'sticker' },
+    { id: 'stk_faro_oro', kind: 'sticker', name: 'Faro dorado', rarity: 3, sources: ['event'], model: 'sticker' },
     { id: 'stk_tula', kind: 'sticker', name: 'Tula', rarity: 2, sources: ['friend'], model: 'sticker' },
   ];
 }
@@ -132,20 +133,20 @@ export function fixtureCatalogs(): Catalogs {
       { id: 'shimu', name: 'Isla Shimu', tagline: '', stars: 0, accent: '#ffaacc' },
       { id: 'coral', name: 'Cayo Coral', tagline: '', stars: 12, accent: '#66ccdd' },
       { id: 'bosque', name: 'Bosque Susurro', tagline: '', stars: 40, accent: '#88aa55' },
-      { id: 'cumbre', name: 'Cumbre Estelar', tagline: '', stars: 90, accent: '#8866cc', soon: true },
-      { id: 'numeros', name: 'Laguna Cristal', tagline: '', stars: 150, accent: '#ddbb55', soon: true },
+      { id: 'cumbre', name: 'Cumbre Estelar', tagline: '', stars: 130, accent: '#8866cc', soon: true },
+      { id: 'numeros', name: 'Laguna Cristal', tagline: '', stars: 280, accent: '#ddbb55', soon: true },
     ],
     questTemplates: fixtureTemplates(),
     dialogue: { tula: dlg('Tula'), tito: dlg('Tito') },
     friendGifts: { tula: { piece1: 'tula_1', piece2: 'tula_2' }, tito: { piece1: 'tito_1', piece2: 'tito_2' } },
-    teamPieces: ['team_0', 'team_1', 'team_2', 'team_3'],
+    teamPieces: ['team_0', 'team_1', 'team_2', 'team_3', 'team_4', 'team_5', 'team_6'],
     fiestaPieces: ['fiesta_0', 'fiesta_1', 'fiesta_2', 'fiesta_3'],
     reyesCrown: 'reyes_crown',
     starterOutfit: ['st_shirt', 'st_shoes', 'st_cap'],
     tiendita: ['seed_daisy', 'seed_carrot', 'cupcake'],
     treeTreasures: ['gem', 'coin'],
     candy: 'candy',
-    stickers: { streak14: 'stk_streak14', faro: 'stk_faro', 'friend:tula': 'stk_tula' },
+    stickers: { streak14: 'stk_streak14', faro: 'stk_faro', faro_oro: 'stk_faro_oro', 'friend:tula': 'stk_tula' },
     routines: [{
       id: 'vacaciones', name: 'Vacaciones', desc: 'Rutina de vacaciones',
       tasks: [

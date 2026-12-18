@@ -31,7 +31,7 @@ export interface Vec2 { x: number; z: number }
 
 // ───────────────────────────── save root ─────────────────────────────
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 5;
 
 export interface SaveFile {
   v: number;
@@ -246,6 +246,8 @@ export interface Profile {
   collectionsClaimed: string[];
   story: StoryState;
   stats: Record<string, number>;
+  /** Aventuras: island quest template id → the last day it was offered (least recent comes first; v4). */
+  questSeen: Record<string, DayKey>;
   /**
    * Ids of family-cloud commands already applied to this player (newest last, capped at
    * CONFIG.cloud.receivedMax); also `feed:letter:<id>` for remote-feed letters received on a linked
@@ -310,6 +312,13 @@ export interface FriendState {
   lastGiftDay: DayKey | null;
   /** Dialogue beats already seen (ids from the NPC's dialogue set). */
   seen: string[];
+  /**
+   * Keys (`lineKey`) of the daily / fiesta lines heard in the current round, oldest first; the last
+   * one is the most recent. A line is not repeated until every line of the pool was heard (v4).
+   */
+  heard: string[];
+  /** The day the last entry of `heard` was picked (later talks that day repeat it). */
+  heardDay: DayKey | null;
 }
 
 export interface Letter {
@@ -474,6 +483,8 @@ export interface DayState {
   dailyGiftClaimed: boolean;
   /** Extra free-practice sessions done today (pay pearls only). */
   extraSessions: number;
+  /** Pearls earned by selling to Tito today (capped by CONFIG.prices.sellPearlsPerDay; v5). */
+  soldPearls: number;
 }
 
 export interface DaySummary {

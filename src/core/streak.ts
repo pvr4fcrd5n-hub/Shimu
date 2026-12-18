@@ -1,7 +1,8 @@
 /**
  * Racha. A day counts when at least one life/study quest of that day was done (or is pending);
  * it counts the moment that happens. At day rollover every missed day (a day that had life/study
- * quests but none done) uses a Comodín if there is one, otherwise the streak restarts silently.
+ * quests but none done) is counted first: if the Comodines cover them all, that many are spent;
+ * otherwise none is spent and the streak restarts (with a kind word when it was 2+ days long).
  * Days with no life/study quests at all neither count nor break it.
  */
 import { CONFIG, type StreakMilestoneConfig } from './config';
@@ -78,19 +79,32 @@ export function settleMissedDays(
   const gap = diffDays(oldDay, today);
   if (gap <= 0) return;
   const s = p.streak;
-  const steps = Math.min(gap, CONFIG.streak.maxGapDays);
-  let freezesUsed = 0;
-  for (let i = 0; i < steps; i++) {
+  if (s.current === 0) return;
+  if (gap > CONFIG.streak.maxGapDays) { endStreak(ctx, s); return; }
+  // Count the missed days first: Comodines are spent only when they cover the whole gap.
+  let missed = 0;
+  for (let i = 0; i < gap; i++) {
     const d = addDays(oldDay, i);
     if (s.lastDay === d) continue;
     const had = i === 0
       ? oldQuests.some(q => q.day === d && (q.kind === 'life' || q.kind === 'study'))
       : scheduledTasks(save, p.id, d).some(t => dayKey(t.createdAt, save.family.options.dayStartHour) <= d);
-    if (!had || s.current === 0) continue;
-    if (s.freezes > 0) { s.freezes -= 1; freezesUsed++; } else s.current = 0;
+    if (had) missed++;
   }
-  if (gap > CONFIG.streak.maxGapDays) s.current = 0;
-  if (freezesUsed > 0 && s.current > 0) {
-    ctx.emit({ type: 'toast', text: freezesUsed === 1 ? '¡Un Comodín cuidó tu racha!' : `¡${freezesUsed} Comodines cuidaron tu racha!`, icon: 'comodin', tone: 'info' });
+  if (missed === 0) return;
+  if (missed <= s.freezes) {
+    s.freezes -= missed;
+    ctx.emit({ type: 'toast', text: missed === 1 ? '¡Un Comodín cuidó tu racha!' : `¡${missed} Comodines cuidaron tu racha!`, icon: 'comodin', tone: 'info' });
+    return;
+  }
+  endStreak(ctx, s);
+}
+
+/** The streak ends (no Comodín spent); a streak of 2+ days gets one kind word. `best` is kept. */
+function endStreak(ctx: Ctx, s: Profile['streak']): void {
+  const ended = s.current;
+  s.current = 0;
+  if (ended >= CONFIG.streak.restWordMinDays) {
+    ctx.emit({ type: 'toast', text: 'Tu racha descansó. ¡Hoy empieza una nueva!', icon: 'streak', tone: 'info' });
   }
 }

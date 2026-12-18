@@ -46,7 +46,7 @@ describe('streak (Racha)', () => {
     expect(streakBoxes).toEqual(['small', 'medium', 'medium', 'big', 'big', 'medium', 'medium']);
   });
 
-  it('a missed day (app not opened, tasks scheduled) uses a Comodín; the next one restarts silently', () => {
+  it('a missed day (app not opened, tasks scheduled) uses a Comodín; with none left the streak rests with a kind word', () => {
     const h = createHarness({ profiles: 1 });
     h.run((s, ctx) => addTask(s, ctx, daily('a')));
     doToday(h); h.advanceDays(1);
@@ -58,8 +58,65 @@ describe('streak (Racha)', () => {
     expect(streak(h)).toMatchObject({ current: 3, freezes: 0 });
     expect(h.eventsOf('toast').some(t => t.text.includes('Comodín'))).toBe(true);
     h.advanceDays(2); // skip another day, no Comodín left
+    h.clearEvents();
     doToday(h);
     expect(streak(h)).toMatchObject({ current: 1, best: 3 });
+    expect(h.eventsOf('toast').filter(t => t.text === 'Tu racha descansó. ¡Hoy empieza una nueva!')).toEqual([
+      { type: 'toast', text: 'Tu racha descansó. ¡Hoy empieza una nueva!', icon: 'streak', tone: 'info' },
+    ]);
+  });
+
+  it('a gap covered exactly by the Comodines spends them all and keeps the streak', () => {
+    const h = createHarness({ profiles: 1 });
+    h.run((s, ctx) => addTask(s, ctx, daily('a')));
+    for (let d = 0; d < 8; d++) { doToday(h); h.advanceDays(1); }
+    expect(streak(h)).toMatchObject({ current: 8, freezes: 2 });
+    h.advanceDays(2); // two missed days
+    h.clearEvents();
+    doToday(h);
+    expect(streak(h)).toMatchObject({ current: 9, freezes: 0 });
+    expect(h.eventsOf('toast').map(t => t.text)).toContain('¡2 Comodines cuidaron tu racha!');
+  });
+
+  it('a gap one day longer than the Comodines spends none: the streak rests, best is kept', () => {
+    const h = createHarness({ profiles: 1 });
+    h.run((s, ctx) => addTask(s, ctx, daily('a')));
+    for (let d = 0; d < 8; d++) { doToday(h); h.advanceDays(1); }
+    expect(streak(h)).toMatchObject({ current: 8, best: 8, freezes: 2 });
+    h.advanceDays(3); // three missed days, two Comodines
+    h.clearEvents();
+    open(h);
+    expect(streak(h)).toMatchObject({ current: 0, best: 8, freezes: 2 });
+    const toasts = h.eventsOf('toast');
+    expect(toasts.some(t => t.text.includes('Comodín') || t.text.includes('Comodines'))).toBe(false);
+    expect(toasts.filter(t => t.text === 'Tu racha descansó. ¡Hoy empieza una nueva!')).toHaveLength(1);
+    doToday(h);
+    expect(streak(h)).toMatchObject({ current: 1, best: 8, freezes: 2 });
+  });
+
+  it('a streak of 1 that ends gets no toast', () => {
+    const h = createHarness({ profiles: 1 });
+    h.run((s, ctx) => addTask(s, ctx, daily('a')));
+    doToday(h);
+    h.run(s => { s.profiles[h.pid()].streak.freezes = 0; });
+    h.advanceDays(2);
+    h.clearEvents();
+    open(h);
+    expect(streak(h)).toMatchObject({ current: 0, best: 1 });
+    expect(h.eventsOf('toast').some(t => t.text.includes('racha'))).toBe(false);
+  });
+
+  it('days without scheduled work inside a gap are not missed days (only the scheduled ones count)', () => {
+    const h = createHarness({ profiles: 1 }); // Sunday 2026-12-20
+    // only Sundays and Wednesdays
+    h.run((s, ctx) => addTask(s, ctx, daily('a', { schedule: { kind: 'weekly', weekdays: [0, 3] } })));
+    doToday(h); // Sunday
+    expect(streak(h)).toMatchObject({ current: 1, freezes: 1 });
+    h.advanceDays(7); // Mon–Sat away: only Wednesday had work → one missed day, one Comodín
+    h.clearEvents();
+    doToday(h);
+    expect(streak(h)).toMatchObject({ current: 2 });
+    expect(h.eventsOf('toast').map(t => t.text)).toContain('¡Un Comodín cuidó tu racha!');
   });
 
   it('a day opened with tasks but nothing done is a missed day; all passed too', () => {
@@ -136,12 +193,15 @@ describe('streak (Racha)', () => {
     expect(streak(h).current).toBe(2);
   });
 
-  it('a very long absence resets the streak without looping forever', () => {
+  it('a very long absence resets the streak without looping forever and spends no Comodín', () => {
     const h = createHarness({ profiles: 1 });
     h.run((s, ctx) => addTask(s, ctx, daily('a')));
+    doToday(h); h.advanceDays(1);
     doToday(h);
     h.advanceDays(800);
+    h.clearEvents();
     open(h);
-    expect(streak(h).current).toBe(0);
+    expect(streak(h)).toMatchObject({ current: 0, best: 2, freezes: 1 });
+    expect(h.eventsOf('toast').filter(t => t.text === 'Tu racha descansó. ¡Hoy empieza una nueva!')).toHaveLength(1);
   });
 });

@@ -133,7 +133,7 @@ describe('world, friends and progress selectors', () => {
     expect(expectOk(t.game.actions.giveGift('tula', 'cupcake')).loved).toBe(true);
     const after = sel.friendInfo(...S(t), t.pid, 'tula')!;
     expect(after).toMatchObject({ met: true, hearts: 1, talkedToday: true, canGift: false, knownLoves: ['cupcake'] });
-    expect(after.progress).toMatchObject({ points: 8, level: 1 });
+    expect(after.progress).toMatchObject({ points: 10, level: 1 }); // first talk +4 (below 3 hearts), loved gift +6
     expect(sel.friendList(...S(t), t.pid).map(f => f.npc)).toEqual(['tula', 'tito', 'robin']);
     expect(sel.friendInfo(...S(t), t.pid, 'nobody')).toBeNull();
   });
@@ -276,5 +276,38 @@ describe('core stays pure', () => {
       }
       expect(src, file).not.toMatch(/\b(document|window|localStorage)\./);
     }
+  });
+});
+
+describe('sellToday: the Vender tab', () => {
+  it('open, partial, and closed when the basket has room but no find fits; the error texts name the basket', () => {
+    const t = setup();
+    const a = t.game.actions;
+    expectOk(a.devGrant({ items: [{ item: 'gem', qty: 10 }, { item: 'coin', qty: 1 }] })); // gem 12, coin 9
+    let v = sel.sellToday(...S(t), t.pid);
+    expect(v).toMatchObject({ total: 129, count: 11, closed: false, partial: true });
+    expect(v.today.pearls).toBeLessThanOrEqual(120);
+    expect(v.today.sold).toBeGreaterThan(0);
+    expectOk(a.sell('gem', 9)); // 108 sold, 12 left
+    v = sel.sellToday(...S(t), t.pid);
+    expect(v).toMatchObject({ closed: false, partial: true, total: 21 });
+    expect(v.today.sold).toBe(1); // the coin or the gem, whichever comes first
+    expectOk(a.sell('coin', 1)); // 117 sold, 3 left; the last gem (12) no longer fits
+    v = sel.sellToday(...S(t), t.pid);
+    expect(v.basket.left).toBe(3);
+    expect(v.today.sold).toBe(0);
+    expect(v).toMatchObject({ closed: true, partial: false, total: 12, count: 1 });
+    const r = a.sellMany([{ item: 'gem', qty: 1 }]);
+    expect(r).toEqual({ ok: false, error: 'limit_reached' });
+    expect(sel.errorText('limit_reached', 'sellMany')).toMatch(/canasta de Tito/);
+    expect(sel.errorText('limit_reached', 'sell')).toMatch(/canasta de Tito/);
+    // a new day: open again
+    moveDays(t.clock, 1);
+    expect(sel.sellToday(...S(t), t.pid)).toMatchObject({ closed: false, partial: false, today: { sold: 1, pearls: 12 } });
+  });
+
+  it('no finds: not closed while the basket has room', () => {
+    const t = setup();
+    expect(sel.sellToday(...S(t), t.pid)).toMatchObject({ total: 0, count: 0, closed: false, partial: false });
   });
 });

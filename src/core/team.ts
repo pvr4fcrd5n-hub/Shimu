@@ -14,9 +14,9 @@ export function familyStars(save: SaveFile): number {
   return total;
 }
 
-/** 0..1 lamp brightness. */
+/** 0..1 lamp brightness: sqrt so the first stars light it up quickly and it keeps growing all vacation. */
 export function lighthouseGlow(save: SaveFile): number {
-  return Math.min(1, Math.max(0, familyStars(save) / CONFIG.team.glowFull));
+  return Math.min(1, Math.sqrt(Math.max(0, familyStars(save)) / CONFIG.team.glowFull));
 }
 
 export function teamMilestoneReward(ctx: Ctx, m: TeamMilestoneConfig): Reward {

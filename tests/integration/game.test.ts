@@ -270,8 +270,9 @@ describe('clock jumps', () => {
     t.events.length = 0;
     expect(expectOk(a.tick()).rolled).toEqual([t.pid]);
     const p = t.game.store.get().profiles[t.pid];
-    // day0+1 used the Comodín, day0+2 broke the streak (silently: no Comodín toast)
-    expect(p.streak).toMatchObject({ current: 0, freezes: 0, best: 1 });
+    // two missed days, one Comodín: the gap is not covered, so none is spent and the streak rests
+    // (a streak of 1 gets no toast)
+    expect(p.streak).toMatchObject({ current: 0, freezes: 1, best: 1 });
     expect(t.events.filter(e => e.type === 'toast')).toEqual([]);
     // the pending quest auto-approved after 3 days, paid into its own day
     expect(p.wallet.stars).toBe(before.wallet.stars + 1);

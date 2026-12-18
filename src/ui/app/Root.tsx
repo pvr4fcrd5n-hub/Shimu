@@ -131,6 +131,16 @@ function toastSpot(app: App): ToastSpot {
   const vh = window.innerHeight, vw = window.innerWidth;
   const TOAST = 64; // one toast and its gap
   if (isMomentShowing()) return { top: 'calc(var(--safe-t) + 8px)' };
+  // a dialog or bottom sheet is over everything and its buttons are at its bottom edge: toasts sit
+  // just above it, or under its title when it reaches the top of the page
+  // (offsetTop is its resting place inside the fixed root: the rise animation only transforms it)
+  const sheet = document.querySelector<HTMLElement>('.k-sheet-root.is-in .k-sheet');
+  if (sheet && sheet.offsetHeight) {
+    const sheetTop = sheet.offsetTop;
+    if (sheetTop >= TOAST + 16) return { bottom: `${Math.round(vh - sheetTop + 8)}px` };
+    const head = sheet.querySelector<HTMLElement>('.k-sheet__head');
+    return { top: `${Math.round(sheetTop + (head ? head.offsetTop + head.offsetHeight : 0) + 8)}px` };
+  }
   const top = app.ui.top();
   if (!top) {
     const hud = document.querySelector('.k-hudlayer__top')?.getBoundingClientRect();
@@ -143,6 +153,9 @@ function toastSpot(app: App): ToastSpot {
     ? { bottom: `${Math.round(vh - foot.top + 12)}px` }
     : { bottom: `calc(${Math.round(vh - (box ? box.bottom : vh))}px + var(--safe-b) + 22px)` });
   if (!box || !box.height) return { top: 'calc(var(--edge-t) + 76px)' };
+  // a screen whose big button lives at the bottom of a busy page (a lesson) asks for toasts under its header
+  const under = document.querySelector('.app-frame.is-top [data-toast-under]')?.getBoundingClientRect();
+  if (under && under.height) return { top: `${Math.round(under.bottom + 8)}px` };
   switch (layout) {
     case 'full':
       return aboveFoot();
@@ -179,14 +192,19 @@ function useToastAnchor(app: App, root: { current: HTMLDivElement | null }, deps
       set('--toast-left', spot.left);
       set('--toast-w', spot.w);
     };
-    // frames rise into place: measure now, once they settled, and whenever a toast appears
-    place();
-    const t1 = setTimeout(place, 160), t2 = setTimeout(place, 520);
+    // frames and sheets rise into place: measure now and again once they settled; and whenever a
+    // toast appears or a dialog opens or closes
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const later = (ms: number): void => { const t = setTimeout(() => { timers.delete(t); place(); }, ms); timers.add(t); };
+    const kick = (): void => { place(); later(160); later(520); };
+    kick();
     const host = el.querySelector('.k-toasts');
-    const mo = host ? new MutationObserver(place) : null;
+    const overlay = el.querySelector('[data-overlay-root]');
+    const mo = host || overlay ? new MutationObserver(kick) : null;
     if (host && mo) mo.observe(host, { childList: true });
+    if (overlay && mo) mo.observe(overlay, { childList: true });
     window.addEventListener('resize', place);
-    return () => { clearTimeout(t1); clearTimeout(t2); mo?.disconnect(); window.removeEventListener('resize', place); };
+    return () => { for (const t of timers) clearTimeout(t); mo?.disconnect(); window.removeEventListener('resize', place); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }

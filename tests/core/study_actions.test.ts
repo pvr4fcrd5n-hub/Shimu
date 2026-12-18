@@ -184,6 +184,32 @@ describe('a lesson: recordStudyAnswer, markTaught, finishStudy', () => {
     expect(expectOk(r.game.actions.finishStudy(null, { ...result, id: 'last' }), 'finishStudy')).toEqual({ extra: true, reward: {} });
   });
 
+  it('extra practice is kept apart from the planned lessons and never changes tomorrow\'s plan', () => {
+    const plain = rig({ stages: ['grande'] });
+    const extra = rig({ stages: ['grande'] });
+    const tomorrow = (r: Rig, practise: boolean) => {
+      const pid = r.ids[0]!;
+      const quests = studyOf(r.game.store.get(), pid);
+      expect(quests.length).toBeGreaterThan(1);
+      for (const q of quests) expectOk(r.game.actions.finishStudy(q.id, playLesson(r, pid, q).result), 'finishStudy');
+      if (practise) {
+        // practise the pack of the first lesson again (the kind of thing a child does with a favourite subject)
+        const again = playLesson(r, pid, { ...quests[0]!, mode: 'review' });
+        expect(expectOk(r.game.actions.finishStudy(null, again.result), 'finishStudy').extra).toBe(true);
+      }
+      const kept = r.game.store.get().profiles[pid]!.learning.sessions;
+      expect(kept.filter(s => s.id.startsWith('s_'))).toHaveLength(quests.length);
+      expect(kept.filter(s => s.id.startsWith('x_'))).toHaveLength(practise ? 1 : 0);
+      r.clock.advance(24 * 3600 * 1000);
+      r.game.actions.tick();
+      return studyOf(r.game.store.get(), pid).map(q => ({ packId: q.packId, mode: q.mode, skills: q.skills }));
+    };
+    const a = tomorrow(plain, false);
+    const b = tomorrow(extra, true);
+    expect(a.length).toBeGreaterThan(1);
+    expect(b.map(q => q.packId)).toEqual(a.map(q => q.packId));
+  });
+
   it('refuses malformed input', () => {
     const r = rig({ stages: ['peque'] });
     expect(r.game.actions.recordStudyAnswer('', true, true)).toEqual({ ok: false, error: 'invalid' });
@@ -352,8 +378,7 @@ describe('family cloud: setStudyPlan for a player on another device', () => {
 });
 
 describe('saved data', () => {
-  it('adds no persisted field: SAVE_VERSION unchanged, the same keys, and an older save loads with its progress', () => {
-    expect(SAVE_VERSION).toBe(3);
+  it('adds no persisted field of its own: the same keys, and an older save loads with its progress', () => {
     // a save written before any content existed
     const storage = new MemoryStorage();
     const old = rig({ packs: false, stages: ['peque'], storage });

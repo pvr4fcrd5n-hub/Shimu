@@ -34,7 +34,12 @@ src/ui/screens/*.tsx    one module per screen, auto-loaded; each calls defineScr
     friend or a spot; plays the sound and the 3D celebration for game events; queues moments;
     sets the world mode and music from the top screen.
   - **shell**: toasts for the game events `reward` (with a `rewardBurst` toward the chip),
-    `toast`, `quest_pending`, `letter`, `item_new`, `save_error`; the moment cards.
+    `toast`, `quest_pending`, `letter`, `item_new`, `save_error`; the moment cards. The shell also
+    decides where toasts sit (`toastSpot` in `app/Root.tsx`), so they never cover a button: above
+    an open dialog or bottom sheet (its buttons are at its bottom edge), above a screen's footer,
+    and under the header of a screen that marks it with `data-toast-under` (the lesson: its big
+    button is at the bottom of a busy page). A letter that arrives during a lesson is announced
+    when the lesson closes.
   - **screens**: the feedback of their own buttons (a bought item, an opened box…).
 - Never import engine internals or `src/app` from the UI. Never edit contract files, core, data,
   kit or another screen's files; if a contract or the kit lacks something, say so in the report.
@@ -105,7 +110,10 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
 - **Moments** (`ui.moments[0]`, one at a time, big and joyful, confetti, "¡Genial!" button →
   `ui.nextMoment()`): `level_up` (new level, the box and pearls it paid), `day_complete`,
   `island_unlocked` (island name and tagline, "¡Volar ahora!" opens `map`), `collection_complete`,
-  `friend_level` (friend thumbnail, hearts), `streak` milestone, `team_goal`.
+  `friend_level` (friend thumbnail, hearts), `streak` milestone, `team_goal`. A moment waits for
+  a calm screen (`hud/Moments.tsx`): never over the Zona de papás, the title, the creator, a lesson
+  or a chat with a friend (a new heart shows when they say goodbye), and a little later over a
+  screen that celebrates the same reward itself (`ownsRewards`).
 - **Title** (`bare`, world `cinematic`: the live island turns slowly behind): the Shimu logo
   (drawn in type, DynaPuff, with Lumi), "¿Quién juega hoy?", a card per profile (thumbnail,
   name, level) → `selectProfile` then `ui.home()`; "Nuevo jugador" (while the family has room,
@@ -331,7 +339,15 @@ the learning engine exactly as docs/LEARNING.md §12 says and never checks an an
   the teacher's closing line (three kind tones), "Para repasar" from `run.missed()`, "¡Listo!".
 - **Layout**: phone portrait one column with the button fixed above the safe area; wide screens
   (min-width 700 px, landscape) two columns: teacher, prompt, stimulus or reading | widget and
-  button. Phones held sideways: number pad in two rows of six, feedback one row.
+  button. Phones held sideways: number pad in two rows of six, feedback one row. Tablets, lying
+  down (min-width 900 px and min-height 640 px) or standing up (min-width 700 px and min-height
+  900 px): the lesson root gets the class `is-roomy` (`useRoomy()` in `lesson/visuals`, the block
+  "tablets: a size up" in `Lesson.css`) and words, tiles, cards, keys, pictures, the teacher and
+  the big button all grow one size; the number pad, match cards and memory board follow the page
+  height so they never need scrolling. A tablet standing up keeps one column, 720 px wide and
+  centred in the page's height; with a number question the picture shrinks so the four rows of
+  keys stay above the button. Check with `tools/play.mjs --preset tablet | tablet-small |
+  tablet-port` and the scenario `lesson-widgets`.
 - **Mi día → Estudio** (`quests/StudyList.tsx`): a card per study quest (subject icon and tone,
   "Con <maestro> · N preguntas", rewards; "Empezar", or "Seguir" when a draft exists; "Examen"
   tag); done cards show their stars instead of the stamp; when all are done a "Práctica extra"

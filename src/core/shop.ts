@@ -9,6 +9,7 @@ import type { CouponInstance, ItemDef, ItemId, ProfileId, SaveFile } from './typ
 import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, spendPearls } from './common';
 import { grantReward } from './economy';
 import { furnitureShopStock, styleShopStock } from './home';
+import { ensureDay } from './quests';
 import { uid } from './util/id';
 import { createRng, seedFrom } from './util/rng';
 import { dayKey, weekStart } from './util/time';
@@ -73,8 +74,38 @@ export function sellPrice(def: ItemDef): number {
   return typeof def.sell === 'number' && def.sell > 0 ? def.sell : CONFIG.prices.findSell[def.rarity - 1] ?? 0;
 }
 
-/** Sell finds at the Tiendita (only finds; outfits can never be sold). */
-export function sellItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: ItemId, qty = 1): Result<{ pearls: number }> {
+// ───────────── selling: Tito's daily basket ─────────────
+
+export interface SellBasket {
+  /** Most pearls Tito pays for finds in one game day. */
+  cap: number;
+  /** Pearls earned by selling today. */
+  sold: number;
+  /** cap − sold (never below 0). */
+  left: number;
+}
+
+/** Tito's basket for today (a day state from an earlier day counts as empty). */
+export function sellBasket(save: SaveFile, ctx: Ctx, profileId: ProfileId): SellBasket {
+  const p = getProfile(save, profileId);
+  const cap = CONFIG.prices.sellPearlsPerDay;
+  const sold = p && p.day.day === ctx.day ? p.day.soldPearls : 0;
+  return { cap, sold, left: Math.max(0, cap - sold) };
+}
+
+export interface SellResult {
+  pearls: number;
+  /** Units actually sold (whole units that fit in today's basket). */
+  sold: number;
+  /** Fewer than asked were sold because the basket filled up. */
+  capped: boolean;
+}
+
+/**
+ * Sell finds at the Tiendita (only finds; outfits can never be sold). Sells as many whole units as
+ * fit in today's basket; nothing fits → 'limit_reached' (the basket is full for this find).
+ */
+export function sellItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: ItemId, qty = 1): Result<SellResult> {
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
   const def = itemDef(ctx, item);
@@ -84,10 +115,61 @@ export function sellItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: I
   if (!(n >= 1)) return fail('invalid');
   const price = sellPrice(def);
   if (price <= 0) return fail('not_allowed');
-  if (!removeItem(p, item, n)) return fail('not_owned');
-  const pearls = price * n;
+  if ((p.inventory[item] ?? 0) < n) return fail('not_owned');
+  ensureDay(save, ctx, p.id);
+  const fit = Math.min(n, Math.floor(sellBasket(save, ctx, p.id).left / price));
+  if (fit < 1) return fail('limit_reached');
+  if (!removeItem(p, item, fit)) return fail('not_owned');
+  const pearls = price * fit;
+  p.day.soldPearls += pearls;
   grantReward(save, ctx, p.id, { pearls }, 'sell', def.name);
-  return ok({ pearls });
+  return ok({ pearls, sold: fit, capped: fit < n });
+}
+
+export interface SellManyResult {
+  pearls: number;
+  /** Units sold. */
+  sold: number;
+  /** Units of valid sellable rows that did not fit in today's basket (they stay in the bag). */
+  left: number;
+  /** The basket filled up before everything was sold. */
+  capped: boolean;
+}
+
+/**
+ * "Vender todo": sells the rows in the given order until the basket is full. Unknown or unsellable
+ * rows are skipped. Nothing sold → 'limit_reached' when the basket stopped it, else 'empty'.
+ */
+export function sellMany(save: SaveFile, ctx: Ctx, profileId: ProfileId, list: readonly { item: ItemId; qty: number }[]): Result<SellManyResult> {
+  if (!Array.isArray(list)) return fail('invalid');
+  let pearls = 0, sold = 0, left = 0;
+  for (const row of list.slice(0, CONFIG.limits.sellManyMax)) {
+    const want = Math.floor(row?.qty);
+    const r = sellItem(save, ctx, profileId, row?.item, row?.qty);
+    if (r.ok) { pearls += r.value.pearls; sold += r.value.sold; left += want - r.value.sold; }
+    else if (r.error === 'limit_reached') left += want;
+  }
+  if (sold > 0) return ok({ pearls, sold, left, capped: left > 0 });
+  return fail(left > 0 ? 'limit_reached' : 'empty');
+}
+
+/**
+ * What "vender todo" would sell today, without selling: the rows in order until the basket is full
+ * (for the confirm dialog). Rows that cannot be sold at all are ignored.
+ */
+export function sellPreview(save: SaveFile, ctx: Ctx, profileId: ProfileId, list: readonly { item: ItemId; qty: number }[]): SellManyResult {
+  const p = getProfile(save, profileId);
+  let room = sellBasket(save, ctx, profileId).left;
+  let pearls = 0, sold = 0, left = 0;
+  for (const row of list.slice(0, CONFIG.limits.sellManyMax)) {
+    const def = itemDef(ctx, row.item);
+    const want = Math.floor(row.qty);
+    const price = def ? sellPrice(def) : 0;
+    if (!p || price <= 0 || !(want >= 1) || (p.inventory[row.item] ?? 0) < want) continue;
+    const fit = Math.min(want, Math.floor(room / price));
+    room -= fit * price; pearls += fit * price; sold += fit; left += want - fit;
+  }
+  return { pearls, sold, left, capped: left > 0 };
 }
 
 // ───────────── Premios ─────────────

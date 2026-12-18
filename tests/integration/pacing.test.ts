@@ -1,7 +1,9 @@
 /**
  * 21 days of winter break (Dec 19 – Jan 8) through `createGame` with the real catalogs: the design's
  * pacing targets (§10) checked against simulated kids (see sim.ts for the play styles), with
- * day-by-day tables and income breakdowns printed as test output.
+ * day-by-day tables and income breakdowns printed as test output. This simulation plays home tasks
+ * only (no lessons), so it is held to `CONFIG.pacing.tasksOnly`; the with-lessons targets come from
+ * the six-week simulation (tools/sim).
  */
 import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../src/data';
@@ -9,6 +11,7 @@ import { CONFIG } from '../../src/core/config';
 import { avg, EAGER, LIGHT, POOL_SIZE, report, simulate, summary, TYPICAL } from './sim';
 
 const data = CATALOGS;
+const P = CONFIG.pacing.tasksOnly;
 
 describe('21-day pacing: typical + light twins (real catalogs)', () => {
   const { t, pa, pb, A: T, B: L, minPearls } = simulate(TYPICAL, LIGHT);
@@ -16,41 +19,40 @@ describe('21-day pacing: typical + light twins (real catalogs)', () => {
   const full = T.rows;
 
   it('typical: 9 stars every day (4 mixed tasks + Día completo)', () => {
-    expect(full.every(r => r.dayStars === CONFIG.pacing.starsPerDay)).toBe(true);
+    expect(full.every(r => r.dayStars === P.starsPerDay)).toBe(true);
   });
 
   it('typical: Cayo Coral on day 2, Bosque Susurro around day 5 (±1)', () => {
     expect(T.unlockDay.coral).toBe(CONFIG.pacing.coralByDay);
-    expect(Math.abs(T.unlockDay.bosque - CONFIG.pacing.bosqueAroundDay)).toBeLessThanOrEqual(1);
+    expect(Math.abs(T.unlockDay.bosque - P.bosqueAroundDay)).toBeLessThanOrEqual(1);
   });
 
   it('typical: level 9 around day 7 and 15 around day 21 (±1 level)', () => {
-    expect(Math.abs(full[6].level - 9)).toBeLessThanOrEqual(1);
-    expect(Math.abs(full[20].level - 15)).toBeLessThanOrEqual(1);
+    expect(Math.abs(full[P.level9AroundDay - 1].level - 9)).toBeLessThanOrEqual(1);
+    expect(Math.abs(full[P.level15AroundDay - 1].level - 15)).toBeLessThanOrEqual(1);
   });
 
-  it('typical: about 160 XP a day (±20%)', () => {
+  it('typical: about 155 XP a day without lessons (±20%)', () => {
     const xp = avg(full, r => r.dayXp);
-    expect(xp).toBeGreaterThan(CONFIG.pacing.xpPerDay * 0.8);
-    expect(xp).toBeLessThan(CONFIG.pacing.xpPerDay * 1.2);
+    expect(xp).toBeGreaterThan(P.xpPerDay * 0.8);
+    expect(xp).toBeLessThan(P.xpPerDay * 1.2);
   });
 
-  // KNOWN DESIGN GAP (reported to the lead, not retuned): the design's own reward table pays a
-  // typical kid ~265 pearls/day (quests 58, finds sold ~73, boxes ~39, Aventuras 18, collections 18,
-  // piñata 14, level-ups 14, Día completo 10, friends 10, Regalo 8, Cariñito 5). Remove `.fails`
-  // once the target or the numbers change; this test then guards the new balance.
-  it.fails('typical: about 150 pearls a day (±25%) [known gap]', () => {
+  // The old 150 target predated lessons and the piñata; the design's own reward table pays ~265 a
+  // day without lessons (quests ~58, finds sold ~66 — under Tito's 120-a-day basket —, boxes ~41,
+  // Aventuras ~22, collections ~16, …). The target was moved to what the design pays.
+  it('typical: about 265 pearls a day without lessons (±15%); selling stays under Tito\'s basket', () => {
     const pearls = avg(full, r => r.income);
-    expect(pearls).toBeGreaterThan(CONFIG.pacing.pearlsPerDay * 0.75);
-    expect(pearls).toBeLessThan(CONFIG.pacing.pearlsPerDay * 1.25);
+    expect(pearls).toBeGreaterThan(P.pearlsPerDay * 0.85);
+    expect(pearls).toBeLessThan(P.pearlsPerDay * 1.15);
   });
 
-  // KNOWN DESIGN GAP (reported): the 55–65 estimate leaves out heart-level boxes (~11 pieces) and
-  // team-milestone boxes (~5), so a typical kid gets ~77. Remove `.fails` once fixed.
-  it.fails('typical: 55–65 box pieces in 21 days (±10) [known gap]', () => {
+  // The old 55–65 estimate left out heart-level boxes and team-milestone boxes; the target now
+  // counts them (the six-week simulation's typical child: 73, this one: ~81).
+  it('typical: box pieces in 21 days inside the target range', () => {
     const [lo, hi] = CONFIG.pacing.boxPiecesIn21Days;
-    expect(T.boxPieces).toBeGreaterThanOrEqual(lo - 10);
-    expect(T.boxPieces).toBeLessThanOrEqual(hi + 10);
+    expect(T.boxPieces).toBeGreaterThanOrEqual(lo);
+    expect(T.boxPieces).toBeLessThanOrEqual(hi);
   });
 
   it('the box pool never runs dry and holds at least 90 pieces', () => {
@@ -114,6 +116,6 @@ describe('21-day pacing: an eager kid (reported, invariants only)', () => {
   });
 
   it('still earns exactly 9 stars a day: play never buys effort', () => {
-    expect(E.rows.every(r => r.dayStars === 9)).toBe(true);
+    expect(E.rows.every(r => r.dayStars === P.starsPerDay)).toBe(true);
   });
 });

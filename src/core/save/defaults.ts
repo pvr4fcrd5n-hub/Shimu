@@ -46,7 +46,7 @@ export function newSave(now: Ms, deviceId: string): SaveFile {
 
 /** A day state that has not been built yet (`ensureDay` builds it). */
 export function emptyDay(day: DayKey = ''): DayState {
-  return { day, quests: [], passesUsed: 0, completeClaimed: false, dailyGiftClaimed: false, extraSessions: 0 };
+  return { day, quests: [], passesUsed: 0, completeClaimed: false, dailyGiftClaimed: false, extraSessions: 0, soldPearls: 0 };
 }
 
 export function defaultStreak(): StreakState {
@@ -107,6 +107,7 @@ export function blankProfile(id: ProfileId, name: string, avatar: AvatarSpec, no
     collectionsClaimed: [],
     story: { introDone: false, beats: {} },
     stats: {},
+    questSeen: {},
     received: [],
   };
 }

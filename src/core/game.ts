@@ -215,10 +215,10 @@ export interface GameActions {
   // ── shops ──
   /** Buy from today's Boutique, the Tiendita, Tito's Muebles or Castor's wallpapers and floors (outfit pieces, wallpapers and floors once only). */
   buy(item: ItemId, qty?: number): Result<{ spent: number }>;
-  /** Sell finds to Tito. */
-  sell(item: ItemId, qty?: number): Result<{ pearls: number }>;
-  /** Sell several finds in one tap ("vender todo"). Unknown or unsellable entries are skipped. */
-  sellMany(list: { item: ItemId; qty: number }[]): Result<{ pearls: number; sold: number }>;
+  /** Sell finds to Tito: as many whole units as fit in today's basket ('limit_reached' when none fit). */
+  sell(item: ItemId, qty?: number): Result<shop.SellResult>;
+  /** Sell several finds in one tap ("vender todo"), in order, until the basket is full. Unknown or unsellable entries are skipped. */
+  sellMany(list: { item: ItemId; qty: number }[]): Result<shop.SellManyResult>;
   /** Buy a real-life Premio with pearls (weekly limit). */
   buyCoupon(couponId: string): Result<CouponInstance>;
 
@@ -612,15 +612,7 @@ export function createGame(opts: GameOptions): Game {
     // shops
     buy: (item, qty = 1) => mine('buy', (s, ctx, pid) => shop.buyItem(s, ctx, pid, item, qty), true),
     sell: (item, qty = 1) => mine('sell', (s, ctx, pid) => shop.sellItem(s, ctx, pid, item, qty), true),
-    sellMany: list => mine('sellMany', (s, ctx, pid) => {
-      if (!Array.isArray(list)) return fail('invalid');
-      let pearls = 0, sold = 0;
-      for (const row of list.slice(0, CONFIG.limits.sellManyMax)) {
-        const r = shop.sellItem(s, ctx, pid, row?.item, row?.qty);
-        if (r.ok) { pearls += r.value.pearls; sold += Math.floor(row.qty); }
-      }
-      return sold > 0 ? ok({ pearls, sold }) : fail('empty');
-    }, true),
+    sellMany: list => mine('sellMany', (s, ctx, pid) => shop.sellMany(s, ctx, pid, list), true),
     buyCoupon: couponId => mine('buyCoupon', (s, ctx, pid) => shop.buyCoupon(s, ctx, pid, couponId), true),
 
     // wardrobe, boxes, collections

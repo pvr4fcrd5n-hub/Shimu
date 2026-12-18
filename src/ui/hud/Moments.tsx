@@ -4,8 +4,9 @@
  * "¡Genial!" → `dismissMoment(app)`.
  *
  * A moment waits for a calm screen: not while the travel curtain is up, not during Lumi's welcome,
- * not while the Zona de papás (or the title / creator / a lesson) is open, and not on top of a screen that is
- * celebrating the same reward itself (`ScreenDef.ownsRewards`): there it starts a little later,
+ * not while the Zona de papás (or the title / creator / a lesson / a chat with a friend) is open,
+ * and not on top of a screen that is celebrating the same reward itself
+ * (`ScreenDef.ownsRewards`): there it starts a little later,
  * when the screen's own burst is over. Only the active player's moments show; a sister's wait in
  * the queue for her turn. Dots under the card say when more are waiting. Never shows a raw id.
  */
@@ -109,7 +110,7 @@ function useView(m: Moment): View {
         reward: e.reward,
       };
     case 'day_complete':
-      return { eyebrow: 'Mi día', title: '¡Día completo!', text: 'Hiciste todo lo de hoy. ¡Bien hecho!', tone: 'honey', art: medal('trophy', 'honey'), reward: e.reward };
+      return { eyebrow: 'Mi día', title: '¡Día completo!', text: 'Cumpliste con tu día. ¡Bien hecho!', tone: 'honey', art: medal('trophy', 'honey'), reward: e.reward };
     case 'island_unlocked': {
       const isl = data.islands.find(i => i.id === e.island);
       return {
@@ -212,8 +213,9 @@ function MomentCard({ m, more }: { m: Moment; more: number }) {
 /** How long a moment waits when the screen on top celebrates the reward itself. */
 const AFTER_SCREEN_MS = 2400;
 /** Screens a celebration never covers: the grown-ups' zone and the "who plays" / creator screens. */
-// (a lesson ends with its own summary and prizes: a level-up waits until the child closes it)
-const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson']);
+// (a lesson ends with its own summary and prizes: a level-up waits until the child closes it;
+//  a chat with a friend is never interrupted: the new heart shows when they say goodbye)
+const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk']);
 
 let showing: Moment | null = null;
 const showingSubs = new Set<(v: boolean) => void>();

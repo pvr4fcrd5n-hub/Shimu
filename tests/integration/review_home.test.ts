@@ -10,7 +10,7 @@ import { CONFIG } from '../../src/core/config';
 import * as sel from '../../src/core/selectors';
 import { migrate } from '../../src/core/save/migrations';
 import { ROOM_STARTER_FLAG } from '../../src/core/save/defaults';
-import type { AvatarSpec, IslandQuest, SaveFile } from '../../src/core/types';
+import { SAVE_VERSION, type AvatarSpec, type IslandQuest, type SaveFile } from '../../src/core/types';
 import { allSelectors, expectOk, localMs, makeGame, MemoryStorage, moveDays } from './helpers';
 
 const data = CATALOGS;
@@ -314,7 +314,7 @@ describe('old saves and backups', () => {
     disk.map.set(CONFIG.persist.mainKey, JSON.stringify(old));
     const t = makeGame({ start: START + 60_000, data, storage: disk });
     const s = t.game.store.get();
-    expect(s.v).toBe(3);
+    expect(s.v).toBe(SAVE_VERSION);
     const oldP = old.profiles as Record<string, SaveFile['profiles'][string]>;
     for (const id of s.order) {
       const before = oldP[id]!;

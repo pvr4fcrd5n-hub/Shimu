@@ -21,7 +21,7 @@ const TREAT_PRICE: [number, number] = [12, 30];
 const SHOP_TIERS = [1, 3, 6, 9, 12];
 const FURNITURE_PRICE: Record<1 | 2 | 3, [number, number]> = { 1: [20, 70], 2: [80, 160], 3: [180, 320] };
 const ROOM_STYLE_PRICE: [number, number] = [60, 180];
-const ISLAND_STARS: Record<string, number> = { shimu: 0, coral: 12, bosque: 40, cumbre: 90, numeros: 150 };
+const ISLAND_STARS: Record<string, number> = { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 280 };
 const SOON = ['cumbre', 'numeros'];
 const FIESTA = { from: '12-16', to: '01-06' };
 const SHIMU_FRIENDS = ['tula', 'robin', 'castor', 'luna', 'coco', 'tito', 'brisa', 'mimi'];
@@ -160,7 +160,8 @@ describe('outfits', () => {
     const box = boxPool();
     expect(box.length).toBeGreaterThanOrEqual(95);
     for (const r of [1, 2, 3, 4] as Rarity[]) expect(box.filter(o => o.rarity === r).length, `rarity ${r}`).toBeGreaterThan(4);
-    for (const o of outfits.filter(o => o.rarity === 4)) expect(o.sources, o.id).toEqual(['box']);
+    // The one exception: the team ladder's last piece (earned together, never sold or boxed).
+    for (const o of outfits.filter(o => o.rarity === 4 && o.id !== 'o_team_crown')) expect(o.sources, o.id).toEqual(['box']);
     // Enough Común/Especial so a 21-day break (55–65 pieces, mostly low rarity) never runs dry of new ones.
     expect(box.filter(o => o.rarity <= 2).length).toBeGreaterThanOrEqual(65);
   });
@@ -193,9 +194,14 @@ describe('special pieces', () => {
     }
   });
 
-  it('team "Guardianes del Faro": four pieces, a collection, only from team milestones', () => {
-    expect(C.teamPieces).toHaveLength(4);
+  it('team "Guardianes del Faro": seven pieces, a collection, only from team milestones', () => {
+    expect(C.teamPieces).toHaveLength(7);
+    expect(C.stickers.faro_oro).toBe('st_faro_oro');
+    for (const m of CONFIG.team.milestones) if (m.teamPiece !== undefined) expect(C.teamPieces[m.teamPiece], m.id).toBeDefined();
+    for (const id of C.teamPieces) expect(itemDef(id)!.outfit!.collection, id).toBe('col_team');
+    expect(new Set(C.teamPieces.map(id => itemDef(id)!.outfit!.slot)).size).toBe(6);
     const col = C.collections.find(c => c.id === 'col_team')!;
+    expect(col.bonus.boxes).toEqual(['big']);
     expect(col.name).toBe('Guardianes del Faro');
     expect(col.pieces).toEqual(C.teamPieces);
     for (const id of C.teamPieces) expect(itemDef(id)!.sources).toEqual(['event']);
@@ -240,7 +246,8 @@ describe('collections', () => {
   });
 
   it('outfit sets hold exactly 4 existing outfit pieces in different slots, tagged with the collection', () => {
-    for (const c of outfitCollections) {
+    // col_team grew with the long team ladder (7 pieces; its crown shares the head slot): checked in "special pieces".
+    for (const c of outfitCollections.filter(c => c.id !== 'col_team')) {
       expect(c.pieces, c.id).toHaveLength(4);
       const defs = c.pieces.map(id => itemDef(id));
       for (const d of defs) {
@@ -366,7 +373,7 @@ describe('finds and other things', () => {
   });
 
   it('stickers exist for the streak, the lighthouse and every friend', () => {
-    const keys = ['streak14', 'faro', ...[...npcIds].map(n => `friend:${n}`)];
+    const keys = ['streak14', 'faro', 'faro_oro', ...[...npcIds].map(n => `friend:${n}`)];
     expect(Object.keys(C.stickers).sort()).toEqual(keys.sort());
     for (const id of Object.values(C.stickers)) expect(itemDef(id)?.kind, id).toBe('sticker');
   });

@@ -96,6 +96,7 @@ function KidCard({ k, today, onLetter }: { k: ChildOverview; today: string; onLe
   const mood = t.total === 0 ? 'Sin tareas hoy'
     : t.claimed ? '¡Día completo!'
     : t.open === 0 ? '¡Terminó por hoy!'
+    : t.ready ? 'Día completo por reclamar'
     : settled === 0 ? 'Aún no empieza'
     : `${settled} de ${t.total} hechas`;
   return (
@@ -113,7 +114,7 @@ function KidCard({ k, today, onLetter }: { k: ChildOverview; today: string; onLe
       </header>
 
       <div class="s-parent__kid-today">
-        <Ring value={t.total ? settled / t.total : 0} size={76} thickness={9} tone={t.claimed || (t.total > 0 && t.open === 0) ? 'leaf' : 'honey'}>
+        <Ring value={t.total ? settled / t.total : 0} size={76} thickness={9} tone={t.claimed || t.ready || (t.total > 0 && t.open === 0) ? 'leaf' : 'honey'}>
           <span class="s-parent__ring-num">{settled}<small>/{t.total}</small></span>
         </Ring>
         <div class="s-parent__kid-mood">
@@ -122,7 +123,8 @@ function KidCard({ k, today, onLetter }: { k: ChildOverview; today: string; onLe
             {t.pending > 0 && <li class="tone-honey"><Icon name="clock" size={18} />{t.pending === 1 ? '1 espera tu OK' : `${t.pending} esperan tu OK`}</li>}
             {t.passed > 0 && <li class="tone-sky"><Icon name="pause" size={18} />{t.passed} «Hoy no»</li>}
             {k.premiosToDeliver > 0 && <li class="tone-lilac"><Icon name="coupon" size={18} />{k.premiosToDeliver} por entregar</li>}
-            {t.total > 0 && t.open > 0 && t.pending === 0 && t.passed === 0 && <li class="tone-paper"><Icon name="quests" size={18} />{t.open === 1 ? 'Falta 1' : `Faltan ${t.open}`}</li>}
+            {t.total > 0 && t.open - t.ownOpen > 0 && t.pending === 0 && t.passed === 0 && <li class="tone-paper"><Icon name="quests" size={18} />{t.open - t.ownOpen === 1 ? 'Falta 1' : `Faltan ${t.open - t.ownOpen}`}</li>}
+            {t.ownOpen > 0 && <li class="tone-paper"><Icon name="flag" size={18} />{t.ownOpen === 1 ? '1 meta propia abierta' : `${t.ownOpen} metas propias abiertas`}</li>}
           </ul>
         </div>
       </div>

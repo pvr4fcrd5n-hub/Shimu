@@ -127,8 +127,8 @@ describe('real catalogs at volume', () => {
     }
     const s = game.store.get();
     const p = s.profiles[pid];
-    // in fiesta season the fiesta chats replace the everyday ones
-    expect([...kinds].sort()).toEqual(['fiesta', 'first', 'level']);
+    // in fiesta season the fiesta chats mix with the everyday ones
+    expect([...kinds].sort()).toEqual(['daily', 'fiesta', 'first', 'level']);
     for (const npc of data.npcList) {
       const info = sel.friendInfo(s, game.env(), pid, npc.id)!;
       expect(info.hearts).toBe(5);
@@ -147,8 +147,8 @@ describe('real catalogs at volume', () => {
     const { game } = newGame(localMs(2026, 12, 20, 10));
     const a = addKid(game, 'Uno');
     const b = addKid(game, 'Dos');
-    expectOk(game.actions.devGrant({ stars: 250 }, a));
-    expectOk(game.actions.devGrant({ stars: 250 }, b));
+    expectOk(game.actions.devGrant({ stars: 800 }, a));
+    expectOk(game.actions.devGrant({ stars: 800 }, b));
     for (const pid of [a, b]) {
       expectOk(game.actions.selectProfile(pid));
       const light = sel.lighthouse(game.store.get(), game.env(), pid);
@@ -160,6 +160,7 @@ describe('real catalogs at volume', () => {
       const p = game.store.get().profiles[pid];
       for (const piece of data.teamPieces) expect(p.inventory[piece]).toBe(1);
       expect(p.album.stickers).toContain(data.stickers.faro);
+      expect(p.album.stickers).toContain(data.stickers.faro_oro);
       const team = sel.collections(game.store.get(), game.env(), pid).find(c => c.pieces.every(x => data.teamPieces.includes(x.item)))!;
       expect(team.claimable).toBe(true);
       expectOk(game.actions.claimCollection(team.id));

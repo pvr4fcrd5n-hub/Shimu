@@ -147,8 +147,12 @@ visit).
 - It cannot cross the release that turned the family cloud on (§4).
 - Saved games live on the devices and are versioned (`src/core/save/migrations.ts`). An older
   version of the game keeps the fields it does not know instead of dropping them, and in a family
-  cloud it waits for the update rather than writing over newer data. A rollback is still an
-  emergency brake: roll forward with a fix as soon as possible.
+  cloud it waits for the update rather than writing over newer data. Exception: the first release
+  (save v3) rebuilds each friend and each day field by field, so going back to it forgets which
+  friend lines were heard (`heard`, `heardDay`) and how full Tito's basket is today
+  (`soldPearls`). No progress is lost — the next update reads them as empty — but friends start a
+  new round of lines, and on the day of the rollback a child can sell a second basket. A rollback
+  is still an emergency brake: roll forward with a fix as soon as possible.
 
 ## 6. Running it here as it runs there
 

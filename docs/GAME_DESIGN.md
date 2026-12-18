@@ -111,11 +111,12 @@ task creation time.
   removed to match; `done`/`pending`/`passed` quests are never touched or duplicated.
 
 **Island quests (Aventuras).** A few per day, picked deterministically from templates (seed =
-day + profile id), not repeating yesterday's templates, only templates doable on islands the
-profile has unlocked. Goals: collect finds by tag, deliver an item to an NPC, talk to NPCs, water
-plants, shake trees, visit a spot, do an emote near an NPC, wear something new. Progress comes
-from world events; a quest completes and pays automatically when progress reaches the target.
-They pay pearls and XP, never stars.
+day + profile id breaks ties): the least recently offered first (never offered comes first;
+`Profile.questSeen`, recorded once when the day is built), never yesterday's unless there are too
+few others, only templates doable on islands the profile has unlocked. Goals: collect finds by
+tag, deliver an item to an NPC, talk to NPCs, water plants, shake trees, visit a spot, do an emote
+near an NPC, wear something new. Progress comes from world events; a quest completes and pays
+automatically when progress reaches the target. They pay pearls and XP, never stars.
 
 **Study quests (Estudio).** Each day a profile gets `study.sessionsPerDay` lessons (default 3),
 planned by the learning layer from the packs the profile may use
@@ -130,8 +131,11 @@ quest once, and a lesson left half-way is kept and resumed. More lessons after t
 are "práctica extra": a small reward, a few times a day. Study quests count for Día completo like
 life quests do; a family that wants chores only sets the lessons per day to 0.
 
-**Día completo.** Requires at least one life/study quest today, every life/study quest of today
-in `done`/`pending`/`passed`, and at least one of them `done` or `pending`. Claimed once per day.
+**Día completo.** The player's own goals ("Mis metas") never block it. "Needed" quests are
+today's life/study quests that are not own goals. With at least one needed quest: every needed
+quest in `done`/`pending`/`passed`, and at least one life/study quest `done` or `pending`. With only
+own goals: every own goal settled the same way. Claimed once per day; an open own goal stays doable
+after claiming, and the day's ring and "N de M" still count every quest.
 
 **Day rollover** at `dayStartHour` local time. Undone quests simply disappear: no penalty.
 
@@ -144,9 +148,11 @@ in `done`/`pending`/`passed`, and at least one of them `done` or `pending`. Clai
   **Faro de Estrellas** and reaches shared **team milestones** (each profile claims its copy of
   the reward): co-operation, never comparison. No rankings between profiles anywhere.
 - **Nivel**: XP from everything. Level-up pays a box and pearls and widens the shop.
-- **Racha**: a day counts when at least one life/study quest was done (or is pending). A missed
-  day uses a **Comodín** if there is one, otherwise the streak restarts silently. Days on which
-  the profile had no life/study quests at all neither count nor break it. Milestones pay boxes.
+- **Racha**: a day counts when at least one life/study quest was done (or is pending). The missed
+  days of a gap are counted first: if the **Comodines** cover them all, that many are spent;
+  otherwise none is spent and the streak restarts ("Tu racha descansó. ¡Hoy empieza una nueva!"
+  when it was 2 days or longer; `best` is kept). Days on which the profile had no life/study
+  quests at all neither count nor break it. Milestones pay boxes.
 - **Cajas**: three tiers; contain outfit pieces and furniture by rarity plus pearls. Duplicate protection:
   roll a rarity, pick uniformly among pieces of that rarity the profile does not own (in season,
   source `box`); if none, try lower then higher rarities; if the profile owns everything, pay
@@ -294,13 +300,14 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
 Level-up reward: Cajita + 15 pearls; levels 5, 10, 15, 20, 25, 30: Cajota + 40 pearls instead.
 Shop tiers (`minLevel`): 1, 3, 6, 9, 12.
 
-**Islands** (profile lifetime stars): shimu 0 · coral 12 · bosque 40 · cumbre 90 (soon) ·
-numeros 150 (soon).
+**Islands** (profile lifetime stars): shimu 0 · coral 12 · bosque 40 · cumbre 130 (soon) ·
+numeros 280 (soon).
 
 **Team milestones** (sum of all profiles' lifetime stars; each profile claims its own copy):
 20 → Caja · 50 → team outfit piece 1 · 100 → Cajota · 170 → team piece 2 · 260 → team piece 3 +
-Caja · 370 → team piece 4 · 500 → Cajota + sticker "Faro encendido". Lighthouse glow = team
-stars / 500, clamped.
+Caja · 370 → team piece 4 · 500 → Cajota + sticker "Faro encendido" · 700 → team piece 5 ·
+950 → Cajota · 1250 → team piece 6 + Caja · 1600 → team piece 7 (Legendario crown) + Cajota +
+sticker "Faro dorado". Lighthouse glow = √(team stars / 1600), clamped at 1.
 
 **Streak**: starts with 1 Comodín; +1 every 7 days, at most 2 held. Milestones: 3 days →
 Cajita · 7 → Caja · 14 → Caja + sticker · 21 → Cajota · 30 → Cajota · then every 10 days → Caja.
@@ -316,8 +323,9 @@ Cajita · 7 → Caja · 14 → Caja + sticker · 21 → Cajota · 30 → Cajota 
 Everything owned → pearls instead: 10 / 20 / 40 / 80 by rarity. `pityBoxes` = 8.
 
 **Prices** (pearls): outfit Común 30–60, Especial 80–140, Raro 180–260; Legendario is never
-sold. Seeds 10–20. Treats 12–30. Finds sell for 3 / 6 / 12 / 25 by rarity. Outfits cannot be
-sold. Boutique shows 8 pieces a day.
+sold. Seeds 10–20. Treats 12–30. Finds sell for 3 / 6 / 12 / 25 by rarity; **Tito's basket**
+buys at most 120 pearls of finds a day (whole pieces; it empties with the new day), so real tasks
+stay the main source of pearls. Outfits cannot be sold. Boutique shows 8 pieces a day.
 Furniture Común 20–70, Especial 80–160, Raro 180–320 (Legendario only from boxes or sets);
 wallpapers and floors 60–180; furniture cannot be sold. Tito shows 6 furniture pieces a day
 (while a season is on, every in-season seasonal piece the level allows is also on sale, up to 8: `shopSeasonMax`), Castor 4 wallpapers/floors a day.
@@ -325,7 +333,9 @@ wallpapers and floors 60–180; furniture cannot be sold. Tito shows 6 furniture
 **Mi casita**: room 8×8 cells; "Ampliar mi casita" → 10×10 for 400 pearls from level 4, →
 12×12 for 1200 pearls from level 9. At most 70 pieces standing in a room.
 
-**Friendship**: first talk of the day +2 (and 4 XP); gift +3, loved gift +6 (one gift per NPC
+**Friendship**: first talk of the day +4 while that friend is below 3 hearts, +2 from 3 hearts on
+(and 4 XP); a friend never repeats a line until every line was heard (fiesta season: fiesta lines
+join the daily ones, an unheard fiesta line weighs 2 against 1); gift +3, loved gift +6 (one gift per NPC
 per day); island quest with the NPC +3. Heart levels at 4, 12, 26, 46, 72 points. Level rewards:
 1 → 20 pearls + a letter · 2 → Cajita · 3 → friend piece 1 · 4 → Caja · 5 → friend piece 2 +
 sticker.
@@ -356,10 +366,13 @@ quick round when the game is hidden, `quickTimeoutMs`), and claiming a player on
 tried 3 times when its row changes meanwhile (`claimTries`). A family has at most 4 players (`limits.maxProfiles`), copies
 included.
 
-Pacing targets for a typical kid (4 life quests a day of mixed effort, 2 island quests, talks to
-friends, sells finds): about 9 stars, 150 pearls and 160 XP a day → Cayo Coral on day 2, Bosque
-Susurro around day 5, level 9 around day 7 and 15 around day 21, 55–65 box pieces in 21 days
-(the box pool must hold at least 90 pieces so it never runs dry in that time).
+Pacing targets for a typical kid (4 life quests a day of mixed effort, 3 lessons, 2 island
+quests, talks to friends, sells finds): about 12 stars, 280 pearls and 195 XP a day → Cayo Coral
+on day 2, Bosque Susurro around day 4, Cumbre Estelar around day 11, Laguna Cristal around day 24,
+level 9 around day 6 and 15 around day 15, 70–85 box pieces in 21 days (the box pool must hold at
+least 90 pieces so it never runs dry in that time). Without lessons: about 9 stars, 265 pearls and
+155 XP a day, Bosque around day 5, level 15 around day 21. The team ladder lasts the vacation: a
+family of three reaches 500 around day 13 and 1600 around day 41.
 
 ## 11. Defaults
 

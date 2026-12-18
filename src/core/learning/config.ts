@@ -59,6 +59,33 @@ export interface LearningConfig {
      * whole pack back for weeks.
      */
     openAfter: number;
+    /**
+     * New material keeps coming: when a pack's last finished lesson was a review and the pack
+     * still has unseen items, its next lesson is an "Aprende" (the skill with new items leads),
+     * unless more than this many lessons' worth of the pack's items are due (this × the questions
+     * per lesson; then reviews go first until the backlog shrinks).
+     * Picked with tools/sim/planner.sim.test.ts.
+     */
+    newLeadMaxDueLessons: number;
+    /**
+     * ...but when the child has had no "Aprende" (any pack) for this many days while something
+     * is still new, the first pack of the day with unseen items leads with them whatever is due,
+     * so a backlog slows new material down but never stops it.
+     */
+    learnWithinDays: number;
+    /**
+     * A big pile of reviews (more than `busyDueLessons` lessons' worth of items due when the day
+     * began, all the child's packs together) means the child is still catching up: the wait above
+     * becomes `learnWithinDaysBusy` days, so new material arrives once a week instead of twice.
+     */
+    busyDueLessons: number;
+    learnWithinDaysBusy: number;
+    /**
+     * Fair turns between packs: each pack's finished lessons of the last this-many days are counted
+     * (today excluded) and the pack with the fewest goes first. Whole days only, so the order in
+     * which the child finishes the lessons of one day never matters.
+     */
+    fairDays: number;
   };
   run: {
     /** A missed item comes back after this many other steps (or at the end if fewer remain). */
@@ -74,8 +101,10 @@ export interface LearningConfig {
   };
   /** Exam grade = scale × first-try ratio, rounded to one decimal. */
   gradeScale: number;
-  /** Sessions kept in LearningState.sessions (newest last). */
+  /** Planned lessons kept in LearningState.sessions (newest last). */
   maxSessions: number;
+  /** Extra practice (and exams outside the plan) kept in LearningState.sessions, on top of `maxSessions`. */
+  maxPractice: number;
   report: {
     /** Trouble list: answers from sessions of the last N days count as "the recent past". */
     troubleDays: number;
@@ -145,6 +174,11 @@ export const LEARNING_CONFIG: LearningConfig = {
     maxSkillsPerTarget: 3,
     minDueToLead: 3,
     openAfter: 12,
+    newLeadMaxDueLessons: 1,
+    learnWithinDays: 4,
+    busyDueLessons: 5,
+    learnWithinDaysBusy: 7,
+    fairDays: 7,
   },
   run: {
     comebackGap: 3,
@@ -153,6 +187,7 @@ export const LEARNING_CONFIG: LearningConfig = {
   stars: { three: 0.9, two: 0.7 },
   gradeScale: 10,
   maxSessions: 60,
+  maxPractice: 30,
   report: {
     troubleDays: 14,
     troubleMinWrong: 2,
