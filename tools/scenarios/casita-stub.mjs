@@ -38,7 +38,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   await wait(500);
   r = await room();
   ok('Girar works without 3D', r.placed.find(q => q.uid === added.uid).rot !== added.rot);
-  await tap(page.locator('.s-room__picked').getByRole('button', { name: 'Guardar' }));
+  await tap(page.locator('.s-room__picked').getByRole('button', { name: 'A la Mochila' }));
   await wait(500);
   r = await room();
   ok('Guardar works without 3D', !r.placed.some(q => q.uid === added.uid));

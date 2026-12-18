@@ -140,7 +140,7 @@ function BagScreen({ props, close }: ScreenComponentProps<'bag'>) {
         {tab === 'boxes' ? (
           boxes && boxes.boxes.length ? (
             <>
-              <p class="s-bag__lead"><Icon name="sparkle" size={26} />¡Cada caja trae ropa sorpresa y perlas!</p>
+              <p class="s-bag__lead"><Icon name="sparkle" size={26} />¡Cada caja trae sorpresas y perlas!</p>
               <ul class="s-bag__boxes">
                 {TIERS.filter(t => boxes[t] > 0).map((t, i) => <BoxRow key={t} tier={t} count={boxes[t]} index={i} onOpen={() => openBox(t)} />)}
               </ul>

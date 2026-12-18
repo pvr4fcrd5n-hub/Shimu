@@ -125,6 +125,13 @@
   font-size: var(--fs-md);
   color: var(--ink-soft);
   transition: color var(--dur-2);
+  position: relative;
+}
+/* the whole height of the track counts as the option's touch target, not only the pill inside it */
+.k-seg__opt::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--pad) * -1) 0;
 }
 .k-seg--block {
   container-type: inline-size; /* block only: an inline group must size to its content */

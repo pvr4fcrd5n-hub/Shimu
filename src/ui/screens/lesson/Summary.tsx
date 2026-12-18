@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { MissedItem } from '../../../core/learning';
+import { CONFIG } from '../../../core/config';
 import type { NpcId, Reward, SessionResult } from '../../../core/types';
 import { useApp } from '../../app/context';
 import { Chip, Icon, confetti, cx, formatNumber, prefersReducedMotion, rewardBurst } from '../../kit';
@@ -77,9 +78,14 @@ export function Summary({ data, npc, npcName, name, promptLang }: { data: Summar
   if (reward?.stars) prizes.push({ icon: 'star', amount: reward.stars, label: reward.stars === 1 ? 'Estrella' : 'Estrellas', key: 'star' });
   if (reward?.xp) prizes.push({ icon: 'xp', amount: reward.xp, label: 'experiencia', key: 'xp' });
 
+  // The quest card promises the base pearls; the stars of the lesson add some on top. Say so, or the
+  // bigger number looks like a mistake.
+  const starBonus = !data.extra && !data.already && !data.replanned && reward?.pearls
+    ? Math.max(0, reward.pearls - CONFIG.study.pearls) : 0;
   const note = data.already ? '¡Esta lección ya estaba hecha! Tus premios ya son tuyos.'
     : data.replanned ? 'Tu día cambió mientras estudiabas: esta lección cuenta como práctica extra.'
     : data.extra ? (prizes.length ? 'Práctica extra: ¡también tiene premio!' : 'Práctica extra: hoy ya no da premios, pero tu cerebro sí gana.')
+    : starBonus > 0 ? `¡${starBonus} perlas más por tus ${result.stars} estrellas!`
     : null;
 
   return (

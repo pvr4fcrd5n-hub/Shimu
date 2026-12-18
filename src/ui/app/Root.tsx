@@ -239,6 +239,9 @@ export function Root() {
     <div class="app-root" ref={rootRef}>
       {stack.length === 0 && ready && hasProfile && <Hud />}
       {frames.map((r, i) => <Frame key={r.entry.key} r={r} top={i === topIdx} under={i === underIdx} />)}
+      {/* Sheets mount here (kit `overlayRoot`): inside this root's stacking context, so the z tokens
+          order them against toasts and effects. Keep it empty and unpositioned. */}
+      <div data-overlay-root />
       <MomentHost />
       <Curtain />
       <GameToasts />

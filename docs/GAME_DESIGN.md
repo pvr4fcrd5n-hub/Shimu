@@ -27,11 +27,15 @@ a daily piñata; parent area (tasks, approvals, real-life coupons, letters, bonu
 the inside of the casita, decorated with furniture; visiting a sibling's casita; an older-sibling
 play style with their own goals.
 
-**Later layers (contracts already exist in `core/types.ts`, do not build yet):** study sessions
-(`StudyQuest`, `LearningApi`, content packs) given by the teacher NPCs, the lesson player and the
-parent's learning dashboard; fishing; more islands; a family code so siblings on different devices
-see each other and the parent manages tasks from their own phone.
-Until study packs exist, `ctx.learning.planStudyTargets` returns nothing and the day is made of
+**Built since the first version:** study sessions given by the teacher friends (`StudyQuest`, the
+learning engine in `core/learning`, content packs in `public/content`, the lesson player) and the
+parents' "Estudio" page (lessons per day, subjects, how each child is doing).
+
+**Later layers (do not build yet unless asked):** fishing; more islands (Cumbre Estelar and Laguna
+Cristal are marked `soon`); the family cloud is built but switched off (`docs/DEPLOY.md` §4): a
+family code so siblings on different devices see each other and the parent manages tasks from their
+own phone.
+When no study pack is loaded, `ctx.learning.planStudyTargets` returns nothing and the day is made of
 life quests + island quests. A parent can still add study as a normal task ("Repasar inglés").
 
 ## 3. Glossary (player-facing Spanish, use exactly these)
@@ -65,7 +69,7 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the inside of the house | **Mi casita** ("Casita de Sol" for a sibling's) | |
 | decorate mode | **Decorar** | |
 | furniture | **Muebles** | wallpaper "Papel tapiz", floor "Piso" |
-| put a piece away | **Guardar** | back to the Mochila, never lost |
+| put a piece away | **A la Mochila** (one piece), **Guardar todo** (all, with a confirm) | back to the Mochila, never lost; never a bare "Guardar" on a piece (it reads as "save") |
 | room upgrade | **Ampliar mi casita** | at Castor's |
 | visiting | **Visitar** | |
 | an older player's own goals | **Mis metas** | |
@@ -113,9 +117,14 @@ plants, shake trees, visit a spot, do an emote near an NPC, wear something new. 
 from world events; a quest completes and pays automatically when progress reaches the target.
 They pay pearls and XP, never stars.
 
-**Study quests (Estudio).** Each day a profile gets `study.sessionsPerDay` lessons (default 3,
-a parent can set 0–5), planned by the learning layer from the packs the profile may use
+**Study quests (Estudio).** Each day a profile gets `study.sessionsPerDay` lessons (default 3),
+planned by the learning layer from the packs the profile may use
 (`docs/LEARNING.md`, `docs/CONTENT_FORMAT.md`): what is due for review first, then something new.
+A parent changes the plan per player in Zona de papás → **Estudio** (§9): lessons per day 0–5,
+questions per lesson 4–20, which subjects (packs) are on. The family option
+`maxStudyQuestsPerDay` (default 3) caps the lessons of a day for everyone; the page says so and
+offers to raise it. New topics open one at a time, so a new player can get fewer lessons than the
+plan asks until they practise; the page shows today's real number.
 A lesson is a handful of questions with a teacher friend; finishing it (`finishStudy`) pays the
 quest once, and a lesson left half-way is kept and resumed. More lessons after the day's quests
 are "práctica extra": a small reward, a few times a day. Study quests count for Día completo like
@@ -243,6 +252,9 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
 - Approvals: list of pending quests across profiles, approve / "aún no", approve all.
 - Premios: real-life coupons kids buy with pearls; the parent marks them delivered.
 - Letters to a child (optional gift), bonus stars with a note (capped per day).
+- Estudio: per player, lessons per day (0 = no study quests), questions per lesson, a switch per
+  subject (at least one stays on while there are lessons), and "Cómo va": per subject what was
+  practised, how it is going in words, what comes next, and a few questions to look at together.
 - Options: approval default, passes per day, day start hour, quiet hours, sound.
 - Profiles: rename, new look, play style (peque / grande), delete (with confirmation). Backup:
   export/import a text code.

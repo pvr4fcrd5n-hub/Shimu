@@ -259,6 +259,24 @@ For the adult, same kit, calmer and denser, still touch-first. `full` layout.
   (`premiosToDeliver`, `deliverCoupon`).
 - Cartas y estrellas: write a letter with an optional gift (`sendLetter`), bonus stars with a
   note (`grantBonusStars`, shows what is left today).
+- Estudio (`parent/StudyPage.tsx`, words in `parent/studyText.ts`): one player at a time (a
+  «¿De quién es el plan?» picker when there are several; the active player first). **Lecciones de
+  <name>**: steppers "Lecciones por día" and "Preguntas por lección" within `studyPlanInfo(...).limits`,
+  saved at once with `setStudyPlan` (errors: `errorText(code, 'setStudyPlan')`); one line on what 0
+  means and how long a lesson takes; "Hoy: N lecciones en «Mi día»" from `studyToday` (and why fewer
+  when new topics are still opening); over the family cap (`maxStudyQuestsPerDay`) a honey note with
+  "Permitir N lecciones" (`setOptions`, for everyone). **Materias**: a `Toggle` per pack of
+  `app.learning.lib.packs()` (title, subject and grade in words, never an id; the ones for the
+  player's play style first, the others under "Para grandes (10 o más)" / "Para peques (7 a 9)");
+  on = `'all'`, off = `[]`; the last one on stays on while lessons per day > 0 (it says "Es la única
+  materia encendida" and a tap explains). A player on another device: a note that the change travels.
+  **Cómo va <name>**: `app.learning.parentReport(profile, day, dayStartHour)` → per started subject a
+  card (level in words: "Recién empieza", "Va aprendiendo", "Ya casi lo sabe", "Lo sabe muy bien",
+  a bar, "Practicó: …", "Hoy toca repasar / Seguir practicando / Lo nuevo que sigue: …"), the week's
+  lessons and minutes, subjects not started yet, "Para repasar juntos" (up to 3 missed questions);
+  nothing studied yet → a sky note. Phone: one column; tablet: switches and cards in two columns.
+  Scenario: `tools/scenarios/parent-study.mjs` (real taps; 0 and back to 2 lessons, a subject off
+  and on, the report before and after a lesson, the cap, another player).
 - Opciones: `setOptions` (approval default, passes per day, day start hour, quiet hours).
 - Jugadores: rename, new look (opens `creator` with the profile), delete with a typed confirm, and
   **Estilo de juego** per player: "Peque (7 a 9)" / "Grande (10 o más)" with one line on what changes

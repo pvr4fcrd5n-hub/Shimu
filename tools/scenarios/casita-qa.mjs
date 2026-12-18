@@ -99,7 +99,7 @@ export default async function (api) {
   await shot('dbl-tile');
   // Girar twice quickly: turned twice or once, never an error or a stuck piece
   if (await page.locator('.s-room__picked').count()) {
-    await dbl(page.locator('.s-room__picked').getByRole('button', { name: 'Guardar' }));
+    await dbl(page.locator('.s-room__picked').getByRole('button', { name: 'A la Mochila' }));
     const st2 = await R.state();
     ok('double tap on Guardar puts away once', st2.placed === n1 - 1, `${n1} -> ${st2.placed}`);
     const errs = await page.locator('.k-toast').allInnerTexts().catch(() => []);

@@ -273,9 +273,11 @@
 .s-room__shelf-note {
   flex: none;
   align-self: center;
-  width: 190px;
+  /* narrow enough to show whole beside three tiles on a phone (the shelf scrolls sideways there) */
+  width: 142px;
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
   color: var(--ink-soft);
 }
 
@@ -582,6 +584,7 @@
   .s-room__shelf-note,
   .s-room__grow,
   .s-room__empty { grid-column: 1 / -1; width: 100%; }
+  .s-room__shelf-note { font-size: var(--fs-md); }
   .s-room__empty { flex-direction: column; text-align: center; padding: 20px 8px; }
   .s-room__picked {
     top: auto;

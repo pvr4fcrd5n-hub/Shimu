@@ -72,7 +72,8 @@ export function heightFromField(def: IslandDef, f: number, x: number, z: number)
     y = SAND_Y + (LAND_Y - SAND_Y) * smooth(0, 1.15, g);
   }
   if (def.hills) for (const h of def.hills) {
-    const t = Math.max(0, 1 - Math.hypot(x - h.x, z - h.z) / h.r);
+    const t0 = Math.max(0, 1 - Math.hypot(x - h.x, z - h.z) / h.r);
+    const t = h.flat ? Math.min(1, t0 / (1 - Math.min(0.95, h.flat))) : t0;
     if (t > 0) y += h.h * Math.pow(t * t * (3 - 2 * t), 0.55 + (h.soft ?? 0.5));
   }
   if (def.ponds) for (const p of def.ponds) {
@@ -266,6 +267,14 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
   const grassA = col(C.grass), grassB = col(C.grass2), sand = col(C.sand), cliff = col(C.cliff);
   const sandLight = mix(C.sand, '#FFFFFF', 0.25), wet = mix(C.sand, '#B9905F', 0.42), seabed = mix(C.sand, C.shallow, 0.55);
   const hillTop = mix(C.grass, '#F4FFB8', 0.35);
+  const rockCol = C.high ? col(C.high.rock) : null, snowCol = C.high ? col(C.high.snow) : null;
+  const rockDark = C.high ? mix(C.high.rock, '#6F5BA8', 0.45) : null;
+  const tmp2 = new THREE.Color();
+  /** Rise per unit walked, from the height field. */
+  const slopeAt = (x: number, z: number): number =>
+    Math.hypot(heightAt(x + 0.5, z) - heightAt(x - 0.5, z), heightAt(x, z + 0.5) - heightAt(x, z - 0.5));
+  /** Painted grass (blotches, blades, flowers) stops where the bare rock starts. */
+  const grassTop = C.high ? C.high.rockAt - 0.15 : Infinity;
   const pondBank = mix(C.cliff, '#3F9E7A', 0.35), pondBed = mix(C.shallow, '#3FA6B8', 0.45);
   const tmp = new THREE.Color();
   for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
@@ -286,6 +295,16 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
       const g = tmp.copy(grassA).lerp(grassB, smooth(0.38, 0.62, n1));
       g.lerp(hillTop, smooth(1.15, 2.2, y) * 0.8);
       g.offsetHSL(0, 0, (n2 - 0.5) * 0.035);
+      if (C.high) {
+        // mountain: steep faces are bare rock at any height; above the lines everything is rock, then
+        // snow (which does not stick to the steep faces). The lines wander with the noise.
+        const yy = y + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.25;
+        const steep = smooth(0.34, 0.62, slopeAt(x, z)) * smooth(1.0, 1.35, y);
+        const strata = 0.5 + 0.5 * Math.sin(y * 9 + n1 * 5);          // level bands across a rock face
+        const face = tmp2.copy(rockCol!).lerp(rockDark!, strata * 0.55 * steep);
+        g.lerp(face, Math.max(steep, smooth(C.high.rockAt - 0.3, C.high.rockAt + 0.3, yy)));
+        g.lerp(snowCol!, smooth(C.high.snowAt - 0.28, C.high.snowAt + 0.28, yy) * (1 - steep * 0.8));
+      }
       if (y < 0.97) {
         const t = (y - 0.56) / 0.41;
         const bank = cliff.clone().lerp(g, smooth(0.55, 1, t));
@@ -315,14 +334,15 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
   for (let i = 0; i < area * 0.5; i++) {
     const x = (rnd() * 2 - 1) * half, z = (rnd() * 2 - 1) * half;
     const y = heightAt(x, z);
-    if (y < 0.98) continue;
+    if (y < 0.98 || y > grassTop) continue;
     const r = (0.5 + rnd() * 1.1) * ppu;
     ctx.fillStyle = rnd() < 0.5 ? css(mix(C.grass, '#FFFFD0', 0.5), 0.1) : css(mix(C.grass2, '#2E8F6A', 0.3), 0.08);
     ctx.beginPath(); ctx.ellipse(X(x), Z(z), r, r * (0.5 + rnd() * 0.4), rnd() * 3.1, 0, 6.3); ctx.fill();
   }
   for (let i = 0; i < area * 2.4; i++) {
     const x = (rnd() * 2 - 1) * half, z = (rnd() * 2 - 1) * half;
-    if (heightAt(x, z) < 0.99) continue;
+    const yb = heightAt(x, z);
+    if (yb < 0.99 || yb > grassTop) continue;
     const px = X(x), pz = Z(z), s = ppu * (0.1 + rnd() * 0.09);
     ctx.strokeStyle = rnd() < 0.6 ? css(mix(C.grass2, '#2E8F6A', 0.35), 0.5) : css(mix(C.grass, '#FFFFD0', 0.55), 0.6);
     ctx.lineWidth = Math.max(1, ppu * 0.035);
@@ -335,7 +355,8 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
   const petals = ['#FFFFFF', '#FFF3A6', '#FFC2DA', '#D9C8FF'];
   for (let i = 0; i < area * 0.2; i++) {
     const x = (rnd() * 2 - 1) * half, z = (rnd() * 2 - 1) * half;
-    if (heightAt(x, z) < 0.99 || pathNear(x, z, 0.3)) continue;
+    const yf = heightAt(x, z);
+    if (yf < 0.99 || yf > grassTop || pathNear(x, z, 0.3)) continue;
     const px = X(x), pz = Z(z), r = ppu * 0.06;
     ctx.fillStyle = petals[Math.floor(rnd() * petals.length)];
     for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.283; ctx.beginPath(); ctx.arc(px + Math.cos(a) * r, pz + Math.sin(a) * r, r * 0.75, 0, 6.3); ctx.fill(); }
@@ -349,6 +370,37 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
     if (y < 0.06 || y > 0.55) continue;
     ctx.fillStyle = rnd() < 0.5 ? css(mix(C.sand, '#A9784A', 0.5), 0.28) : css(col('#FFFFFF'), 0.4);
     ctx.beginPath(); ctx.arc(X(x), Z(z), ppu * (0.025 + rnd() * 0.035), 0, 6.3); ctx.fill();
+  }
+
+  // mountain: flecks and cracks on the bare rock, sparkles and soft blue drifts on the snow
+  if (C.high) {
+    const H = C.high;
+    for (let i = 0; i < area * 1.6; i++) {
+      const x = (rnd() * 2 - 1) * half, z = (rnd() * 2 - 1) * half;
+      const y = heightAt(x, z);
+      if (y < 1.2) continue;
+      const steep = slopeAt(x, z) > 0.45;
+      const snow = y > H.snowAt + 0.25 && !steep, rock = !snow && (steep || y > H.rockAt + 0.2);
+      const px = X(x), pz = Z(z);
+      if (rock) {
+        if (rnd() < 0.35) {           // a short crack
+          ctx.strokeStyle = css(mix(H.rock, '#5E4B96', 0.55), 0.35); ctx.lineWidth = Math.max(1, ppu * 0.03);
+          const a = rnd() * 3.14, l = ppu * (0.15 + rnd() * 0.3);
+          ctx.beginPath(); ctx.moveTo(px, pz); ctx.lineTo(px + Math.cos(a) * l, pz + Math.sin(a) * l * 0.5); ctx.stroke();
+        } else {
+          ctx.fillStyle = rnd() < 0.5 ? css(mix(H.rock, '#5E4B96', 0.5), 0.22) : css(col('#FFFFFF'), 0.3);
+          ctx.beginPath(); ctx.ellipse(px, pz, ppu * (0.04 + rnd() * 0.08), ppu * (0.03 + rnd() * 0.05), rnd() * 3, 0, 6.3); ctx.fill();
+        }
+      } else if (snow) {
+        if (rnd() < 0.12) {           // a soft blue hollow
+          ctx.fillStyle = css(mix(H.snow, '#9DB6F2', 0.5), 0.16);
+          ctx.beginPath(); ctx.ellipse(px, pz, ppu * (0.4 + rnd() * 0.7), ppu * (0.18 + rnd() * 0.25), rnd() * 3, 0, 6.3); ctx.fill();
+        } else {
+          ctx.fillStyle = rnd() < 0.5 ? css(col('#FFFFFF'), 0.9) : css(col('#BFD0FF'), 0.55);
+          ctx.beginPath(); ctx.arc(px, pz, ppu * (0.015 + rnd() * 0.02), 0, 6.3); ctx.fill();
+        }
+      }
+    }
   }
 
   // paths
@@ -395,7 +447,8 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
         const rw = ppu * p.def.w * (0.3 + rnd() * 0.08), rh = ppu * (0.3 + rnd() * 0.08);
         ctx.fillStyle = css(mix(stone, '#8C7BA8', 0.5), 0.5);
         ctx.beginPath(); ctx.ellipse(cx, cz + ppu * 0.05, rw, rh, ang + 1.57 + (rnd() - 0.5) * 0.3, 0, 6.3); ctx.fill();
-        ctx.fillStyle = css(mix(stone, C.path, rnd() * 0.3));
+        const high = C.high && heightAt(x, z) > C.high.rockAt - 0.2;   // on pale rock and snow the stones are slate
+        ctx.fillStyle = css(high ? mix(stone, '#7E6DB0', 0.42 + rnd() * 0.12) : mix(stone, C.path, rnd() * 0.3));
         ctx.beginPath(); ctx.ellipse(cx, cz, rw, rh, ang + 1.57 + (rnd() - 0.5) * 0.3, 0, 6.3); ctx.fill();
       }
     } else {

@@ -52,7 +52,13 @@ export interface DeckDef { x: number; z: number; w: number; d: number; rot?: num
 
 export interface LandBlob { x: number; z: number; r: number; h?: number }
 
-export interface Hill { x: number; z: number; r: number; h: number; /** 0 = cliff-like, 1 = very soft slope */ soft?: number }
+export interface Hill {
+  x: number; z: number; r: number; h: number;
+  /** 0 = cliff-like, 1 = very soft slope */
+  soft?: number;
+  /** Flat top: this share of the radius (0–0.95) stays level and the whole rise happens in the rim outside it (a terrace with a riser). */
+  flat?: number;
+}
 
 export interface IslandColors {
   grass: Hex;
@@ -63,6 +69,11 @@ export interface IslandColors {
   shallow: Hex;
   deep: Hex;
   plaza?: Hex;
+  /**
+   * Mountain bands (optional): above `rockAt` the ground turns to bare rock, above `snowAt` to snow
+   * (heights in world units; flat land is y ≈ 1). The painted grass blades and flowers stop at the rock.
+   */
+  high?: { rockAt: number; rock: Hex; snowAt: number; snow: Hex };
 }
 
 export interface PathDef { pts: [number, number][]; w: number; kind: 'sand' | 'stone' | 'plank' }

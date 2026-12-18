@@ -78,13 +78,14 @@ function useRoomInsets(root: { current: HTMLDivElement | null }): () => void {
   return measure;
 }
 
-/** The little bar over the picked piece: its name, Girar and Guardar. */
+/** The little bar over the picked piece: its name, Girar and A la Mochila (put it away). */
 function PickedBar({ name, wall, onTurn, onStore }: { name: string; wall: boolean; onTurn: () => void; onStore: () => void }) {
   return (
     <div class="s-room__picked k-hud" role="group" aria-label={name}>
       <span class="s-room__picked-name">{name}</span>
       {!wall && <Button icon="refresh" tone="sky" size="md" onClick={onTurn}>Girar</Button>}
-      <Button icon="bag" tone="honey" size="md" onClick={onStore}>Guardar</Button>
+      {/* "A la Mochila", not "Guardar": a child who just moved a piece reads Guardar as "save" */}
+      <Button icon="bag" tone="honey" size="md" onClick={onStore}>A la Mochila</Button>
     </div>
   );
 }

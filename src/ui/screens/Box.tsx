@@ -199,7 +199,7 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
             <span class="s-box__dots" aria-hidden="true">
               {Array.from({ length: TAPS }, (_, i) => <i key={i} class={cx(i < taps && 'is-on')}><Icon name="star" size={22} mono /></i>)}
             </span>
-            <span class="s-box__hint"><Icon name="outfits" size={22} />{tier.pieces === 1 ? 'Trae ropa sorpresa y perlas' : `Trae ${tier.pieces} piezas de ropa y perlas`}</span>
+            <span class="s-box__hint"><Icon name="gift" size={22} />{tier.pieces === 1 ? 'Trae una sorpresa y perlas' : `Trae ${tier.pieces} sorpresas y perlas`}</span>
           </div>
         )}
 
@@ -219,9 +219,12 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
                         <RarityTag rarity={r} />
                       </span>
                       {phase === 'done' && (
-                        worn[g.item]
-                          ? <span class="s-box__worn"><Icon name="check" size={22} mono />¡Puesto!</span>
-                          : <Button size="sm" icon="outfits" onClick={() => wear(g.item)} class="s-box__wear">Ponérmelo</Button>
+                        // clothes can be worn right here; a piece for the room waits in Decorar
+                        def?.kind !== 'outfit'
+                          ? <span class="s-box__worn s-box__home"><Icon name="home" size={22} mono />Para tu casita</span>
+                          : worn[g.item]
+                            ? <span class="s-box__worn"><Icon name="check" size={22} mono />¡Puesto!</span>
+                            : <Button size="sm" icon="outfits" onClick={() => wear(g.item)} class="s-box__wear">Ponérmelo</Button>
                       )}
                     </li>
                   );
@@ -231,7 +234,7 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
             {loot.duplicatesConverted.length > 0 && phase === 'done' && (
               <p class="s-box__dupes">
                 <Icon name="sparkle" size={30} />
-                {pieces.length ? 'Una pieza ya la tenías, ¡así que te tocan más perlas!' : '¡Ya tienes toda esa ropa! Te tocan más perlas.'}
+                {pieces.length ? 'Una pieza ya la tenías, ¡así que te tocan más perlas!' : '¡Eso ya lo tenías! Te tocan más perlas.'}
               </p>
             )}
             <div class={cx('s-box__pearls', pearlsOut && 'is-out')} ref={pearlRow} aria-live="polite">

@@ -116,7 +116,7 @@ export default async function (api) {
     await s((x, uid) => x.world.roomSelect(uid), mover);
     await wait(400);
     const before = (await R.state()).placed;
-    await tap(page.locator('.s-room__picked').getByRole('button', { name: 'Guardar' }));
+    await tap(page.locator('.s-room__picked').getByRole('button', { name: 'A la Mochila' }));
     await wait(900);
     st = await R.state();
     ok('Guardar puts it away', st.placed === before - 1 && !st.room.selected && !(await R.placedPiece(mover)), JSON.stringify(st.room));

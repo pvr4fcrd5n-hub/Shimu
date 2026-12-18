@@ -84,7 +84,21 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
   const own = useSave((s, env) => (pid ? ownTasks(s, env, pid) : null), [pid]);
   const narrow = useNarrow();
 
-  const [tab, setTab] = useState<TabId>(props.tab ?? 'life');
+  // Open where there is something to do: tasks first, then lessons, then adventures (a new family has no
+  // tasks yet, and an empty "Tareas" under a "0 de 2" header reads as a mistake).
+  const [tab, setTab] = useState<TabId>(() => {
+    if (props.tab) return props.tab;
+    const save = app.game.store.get(), env = app.game.env();
+    const l = pid ? questLog(save, env, pid) : null;
+    if (!l || !pid) return 'life';
+    if (l.life.some(r => !r.carried && r.quest.status === 'open')) return 'life';
+    // the daily gift and "Mis metas" live on the first tab: it is not empty while either is there
+    if (dailyGift(save, env, pid)?.claimed === false) return 'life';
+    if (ownTasks(save, env, pid)?.allowed) return 'life';
+    if (l.study.some(q => q.status === 'open')) return 'study';
+    if (l.life.length === 0 && l.island.some(q => q.status === 'open')) return 'island';
+    return 'life';
+  });
   const [giftHold, setGiftHold] = useState(false);
   const [passing, setPassing] = useState<LifeQuest | null>(null);
   const [claimingDay, setClaimingDay] = useState(false);
@@ -206,6 +220,9 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
 
   // ── header summary ──
   const left = prog.total - prog.settled;
+  // what the day's count is made of: home tasks, lessons, or both ("misiones")
+  const lifeToday = log.life.filter(r => !r.carried).length, studyToday = study.length;
+  const dayWord = lifeToday && studyToday ? 'misiones' : studyToday ? (prog.total === 1 ? 'lección' : 'lecciones') : (prog.total === 1 ? 'tarea' : 'tareas');
   const mood = prog.total === 0 ? '¡Día libre!'
     : prog.claimed ? '¡Día completo!'
     : prog.ready ? '¡Lo lograste!'
@@ -220,7 +237,7 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
       <div class="s-quests__mood">
         <p class="s-quests__mood-title">{mood}</p>
         <p class="s-quests__mood-sub">
-          {prog.total ? `${prog.settled} de ${prog.total} tareas` : 'Hoy puedes jugar libre'}
+          {prog.total ? `${prog.settled} de ${prog.total} ${dayWord}` : 'Hoy puedes jugar libre'}
         </p>
       </div>
       <div class="s-quests__chips">
@@ -431,8 +448,11 @@ function LifeCard({ row, index, settled, fresh, passesLeft, onDone, onPass, mine
   const ref = useRef<HTMLDivElement>(null);
   const q = row.quest;
   const status = kitStatus(q.status);
-  const sub = mine ? `Mi meta · ${row.carried ? 'De otro día' : repeatText(mine)}`
-    : row.carried ? 'De otro día' : q.subtitle ?? (q.needsApproval && status === 'open' ? 'Tus papás lo revisan' : undefined);
+  // A task that waits for the parents still shows its prize: say when it arrives, or the unchanged
+  // wallet looks like missing pearls.
+  const waits = q.status === 'pending' ? 'Tu premio llega cuando digan que sí' : undefined;
+  const sub = mine ? (waits ?? `Mi meta · ${row.carried ? 'De otro día' : repeatText(mine)}`)
+    : waits ?? (row.carried ? 'De otro día' : q.subtitle ?? (q.needsApproval && status === 'open' ? 'Tus papás lo revisan' : undefined));
   return (
     <div ref={ref} data-flip={q.id} data-qid={q.id} data-task={q.taskId} class={cx('s-quests__card', `is-${status}`, settled && 'is-settled', mine && 'is-own')} style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
       <QuestCard

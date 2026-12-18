@@ -1,7 +1,7 @@
 /**
  * Zona de papás (`parent`, full): the one area for the adult. A PIN gate first (create one on the
- * first visit, then a 3-step welcome); then eight pages: Inicio, Tareas, Aprobar, Premios, Cartas,
- * Jugadores, Opciones, Respaldo. Phone: washi tabs under the title. Tablet: a side rail.
+ * first visit, then a 3-step welcome); then nine pages: Inicio, Tareas, Estudio, Aprobar, Premios,
+ * Cartas, Jugadores, Opciones, Respaldo. Phone: washi tabs under the title. Tablet: a side rail.
  *
  * The unlock lives in this component only: closing the screen (or reopening it) always asks for
  * the PIN again, and so does coming back to the app after a few minutes away.
@@ -16,6 +16,7 @@ import { Gate } from './parent/Gate';
 import { Welcome } from './parent/Welcome';
 import { HomePage } from './parent/HomePage';
 import { TasksPage } from './parent/TasksPage';
+import { StudyPage } from './parent/StudyPage';
 import { ApprovalsPage } from './parent/ApprovalsPage';
 import { PremiosPage } from './parent/PremiosPage';
 import { LettersPage } from './parent/LettersPage';
@@ -30,6 +31,7 @@ const RELOCK_AFTER = 2 * 60 * 1000;
 const NAV: { id: ParentPage; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Inicio', icon: 'home' },
   { id: 'tasks', label: 'Tareas', icon: 'quests' },
+  { id: 'study', label: 'Estudio', icon: 'estudio' },
   { id: 'approvals', label: 'Aprobar', icon: 'check' },
   { id: 'premios', label: 'Premios', icon: 'coupon' },
   { id: 'letters', label: 'Cartas', icon: 'mail' },
@@ -161,6 +163,7 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
         <div class="s-parent__page" key={page} role="tabpanel" id={`s-parent-panel-${page}`} aria-labelledby={`s-parent-tab-${page}`}>
           {page === 'home' && <HomePage go={go} />}
           {page === 'tasks' && <TasksPage intent={intent} />}
+          {page === 'study' && <StudyPage />}
           {page === 'approvals' && <ApprovalsPage />}
           {page === 'premios' && <PremiosPage />}
           {page === 'letters' && <LettersPage intent={intent} />}

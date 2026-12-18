@@ -33,7 +33,7 @@ const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail'
   cafe: { label: 'Premios', icon: 'coupon', open: 'premios' },
 };
 
-const WAVE_BACK = ['¡Hola, hola! ¡Qué bonito saludo!', '¡Hola! Me alegra mucho verte.', '¡Adiós con la manita… digo, hola!', '¡Eso! Un saludo así me pone de buenas.'];
+const WAVE_BACK = ['¡Hola, hola! ¡Qué bonito saludo!', '¡Hola! Me alegra mucho verte.', '¡Hola! ¡Qué gusto que vinieras!', '¡Eso! Un saludo así me pone de buenas.'];
 const GIFT_DEFAULT = { loved: '¡Me encanta! ¡Muchas gracias!', liked: '¡Qué detalle! Muchas gracias.' };
 const GIFTABLE_OTHER = new Set(['material']);
 

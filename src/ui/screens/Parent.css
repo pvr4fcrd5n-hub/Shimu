@@ -908,6 +908,13 @@
 .s-parent__kid-bonus svg {
   flex: none;
 }
+.s-parent__kid-bonus {
+  flex: 1 1 auto;
+}
+/* The button keeps its own width: the note wraps instead (the button used to be squeezed and cut). */
+.s-parent__kid-foot > .k-btn {
+  flex: none;
+}
 
 /* ── Tareas ── */
 .s-parent__tasks {
@@ -1723,4 +1730,121 @@
 :root[data-motion='reduced'] .s-parent-welcome__points > li,
 :root[data-motion='reduced'] .s-parent__kid {
   animation: none;
+}
+
+/* ── Estudio: the plan (steppers), the subjects (a switch each) and "Cómo va" ── */
+.s-parent-study__steppers {
+  align-items: start;
+}
+.s-parent-study__packs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
+}
+@media (min-width: 1100px) {
+  .s-parent-study__packs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.s-parent-study__pack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.s-parent-study__pack.is-on .k-toggle {
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 2px var(--tone-face);
+}
+.s-parent-study__lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: var(--sp-4);
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+.s-parent-study__week {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semi);
+}
+.s-parent-study__subjects-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-3);
+}
+@media (min-width: 1100px) {
+  .s-parent-study__subjects-list {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+}
+.s-parent-study__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+}
+.s-parent-study__card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+.s-parent-study__card-title {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 140px;
+  min-width: 0;
+  line-height: var(--lh-tight);
+}
+.s-parent-study__card-title > b {
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+}
+.s-parent-study__card-title > span {
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+.s-parent-study__line {
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.s-parent-study__together {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--c-honey-soft);
+  font-size: var(--fs-md);
+}
+.s-parent-study__together ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.s-parent-study__today {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.s-parent-study__today > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.s-parent-study__steppers .k-stepper__value {
+  white-space: nowrap;
+  font-size: var(--fs-xl);
+}
+.s-parent-study__group {
+  margin-top: var(--sp-2);
 }

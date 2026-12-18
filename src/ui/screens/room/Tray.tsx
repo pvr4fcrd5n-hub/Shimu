@@ -124,8 +124,9 @@ export function Tray({ info, onAdded }: TrayProps) {
       // every copy already stands in the room: pick it there so the kid sees where it is
       const p = info.placed.find(q => q.item === t.item);
       uiSound('tap');
+      // the bar over the picked piece names it; a toast on top of that bar would only cover its buttons
       if (p) app.world.roomSelect(p.uid);
-      toast({ text: `${t.name} ya está en tu cuarto.`, icon: 'sofa', tone: 'peach', id: 'room-tray', duration: 2200 });
+      else toast({ text: `${t.name} ya está en tu cuarto.`, icon: 'sofa', tone: 'peach', id: 'room-tray', duration: 2200 });
       return;
     }
     if (info.count >= info.max) {
@@ -183,11 +184,17 @@ export function Tray({ info, onAdded }: TrayProps) {
             <GrowCard info={info} />
           </>
         ) : items.length ? (
-          items.map((t, i) => (
-            <div class="s-room__cell" key={t.item} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
-              <FurnitureTile t={t} onPick={() => add(t)} />
-            </div>
-          ))
+          <>
+            {items.map((t, i) => (
+              <div class="s-room__cell" key={t.item} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
+                <FurnitureTile t={t} onPick={() => add(t)} />
+              </div>
+            ))}
+            {/* everything of this kind already stands in the room: say where more comes from */}
+            {items.every(t => t.free <= 0) && (
+              <p class="s-room__shelf-note">Todo está en tu cuarto. Lo nuevo sale en las cajitas y con Tito.</p>
+            )}
+          </>
         ) : (
           <div class="s-room__empty">
             <span class="s-room__empty-art" aria-hidden="true">{tabInfo.art}</span>

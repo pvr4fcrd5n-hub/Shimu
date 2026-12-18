@@ -119,10 +119,16 @@ export interface SheetProps {
   class?: string;
 }
 
+/** Where modals mount: the app's overlay layer (same stacking context as toasts and effects) or the body. */
+export function overlayRoot(): HTMLElement {
+  return document.querySelector<HTMLElement>('[data-overlay-root]') ?? document.body;
+}
+
 /**
  * Modal: bottom sheet on narrow screens, centred dialog on wide ones. Scrim,
  * bouncy enter/exit, focus trap, Escape/scrim close, focus restored on close.
- * Rendered into document.body (z-index --z-sheet).
+ * Rendered into the app's overlay layer when there is one (`[data-overlay-root]`, inside the app
+ * root, so toasts and effects stay above it by the z tokens), otherwise into document.body.
  */
 export function Sheet({ open, onClose, title, icon, iconTone = 'berry', children, footer, size = 'md', dismissible = true, hideClose, initialFocus, label, class: cls }: SheetProps) {
   const [mounted, phase] = usePresence(open, DUR.sheet);
@@ -162,7 +168,7 @@ export function Sheet({ open, onClose, title, icon, iconTone = 'berry', children
         {footer && <footer class="k-sheet__foot">{footer}</footer>}
       </div>
     </div>,
-    document.body,
+    overlayRoot(),
   );
 }
 

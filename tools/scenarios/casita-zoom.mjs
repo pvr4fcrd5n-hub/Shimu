@@ -165,7 +165,7 @@ export default async function (api) {
       await shot('z6-edge-slide');
       st = await R.state();
       log('selected after the drag', JSON.stringify(st.room.selected));
-      await tap(page.locator('.s-room__picked').getByRole('button', { name: 'Guardar' }));
+      await tap(page.locator('.s-room__picked').getByRole('button', { name: 'A la Mochila' }));
       await wait(700);
       const after = (await R.state()).placed;
       ok('Guardar while zoomed', after === before, `${before} ${after}`);

@@ -50,7 +50,7 @@ export function HomePage({ go }: { go: Go }) {
                 <Button variant="good" size="sm" icon="plus" onClick={() => go('tasks', { ideas: true })}>Ver rutinas</Button>
                 <Button variant="secondary" size="sm" icon="edit" onClick={() => go('tasks', { newTask: true })}>Nueva tarea</Button>
               </>}>
-              <b>Aún no hay tareas.</b> Agrega la rutina de vacaciones en un toque o crea las suyas.
+              <b>Aún no hay tareas de casa.</b> Agrega la rutina de vacaciones en un toque o crea las suyas. Las lecciones salen solas.
             </Note>
           )}
           {pending > 0 && (
