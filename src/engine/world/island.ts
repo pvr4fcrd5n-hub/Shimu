@@ -317,15 +317,18 @@ export class Island {
   }
 
   /**
-   * How much stands in the way between a camera at (cx, cy, cz) and a point (tx, ty, tz): 0 = a clear
-   * view. Props count more the closer they are to the camera (they look bigger there).
+   * How much stands in the way between a camera at (cx, cy, cz) and a character whose middle is at
+   * (tx, ty, tz): 0 = a clear view. Props count more the closer they are to the camera (they look
+   * bigger there).
    *
    * `graded` (for choosing among camera spots): a thing that only grazes the character's side, feet or
-   * the top of the head counts for little, one that stands right in front counts in full. Without it
-   * every touch counts in full (is the player behind something at all?).
+   * the top of the head counts for little, one that stands right in front counts in full, and a low
+   * thing (a planter) counts by how much of the body behind it it hides from where the camera is.
+   * Without it the answer only means "something is in the way or not" (is the player behind a house
+   * or a tree at all?): compare it with 0, the size of the number says little.
    */
   blockedView(cx: number, cy: number, cz: number, tx: number, ty: number, tz: number, graded = false): number {
-    const dx = tx - cx, dz = tz - cz, len2 = dx * dx + dz * dz || 1;
+    const dx = tx - cx, dz = tz - cz, len2 = dx * dx + dz * dz || 1, len = Math.sqrt(len2);
     let cost = 0;
     const scan = (list: ViewBlocker[]): void => {
       // the pieces of one prop follow each other in the list: the worst of them counts, not their sum
@@ -338,12 +341,18 @@ export class Island {
         const reach = b.r * 0.85 + 0.15 + 0.4 * t;
         if (side > reach) continue;
         const h = cy + (ty - cy) * t;
-        const under = h - 0.25, over = h + 0.25 + 0.6 * t;
-        if (b.top < under) continue; // the view passes over it
+        const over = h + 0.25 + 0.6 * t;
         if (b.bottom > over) continue; // it hangs above the view of the head
         // a thin pole hides a sliver, a trunk or a wall hides the friend
         let c = (1 + (1 - t) * 1.5) * Math.min(1, Math.max(0.3, b.r / 0.35));
-        if (graded) c *= Math.min(1, (reach - side) / 0.35) * Math.min(1, (b.top - under) / 0.3) * Math.min(1, (over - b.bottom) / 0.4);
+        if (graded) {
+          // How far up the one behind it does the thing reach, seen from this camera? (Its far edge
+          // reaches highest.) Under a fifth of the body (the feet) is nothing; three fifths is all.
+          const up = cy + (b.top - cy) / Math.min(1, t + b.r / len) - (ty - 0.58);
+          const low = Math.min(1, (up / 1.2 - 0.2) / 0.4);
+          if (low <= 0) continue; // the view passes over it
+          c *= Math.min(1, (reach - side) / 0.35) * low * Math.min(1, (over - b.bottom) / 0.4);
+        } else if (b.top < h - 0.25) continue; // the view passes over it
         if (b.of === of) { if (c > most) { cost += c - most; most = c; } }
         else { cost += c; of = b.of; most = c; }
       }
