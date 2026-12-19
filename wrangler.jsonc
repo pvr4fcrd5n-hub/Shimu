@@ -22,8 +22,10 @@
   // not a built file go to the Worker (server/cloudflare.ts): /api/… and "not found".
   "assets": { "directory": "./dist", "not_found_handling": "none" },
 
-  // The family cloud keeps its data in one Durable Object with its own SQLite database: nothing to
-  // create by hand, no id in this repository.
+  // The family cloud keeps its data in one Durable Object with its own SQLite database: no id in
+  // this repository, and one thing that must exist outside it: the account's workers.dev name.
+  // Without that name the platform refuses the upload (error 10063) after a build that passed
+  // every check; having it publishes nothing ("workers_dev": false above).
   //
   // ON in this file: the family asked for it (docs/DEPLOY.md, "Turning the family cloud on", says
   // whether it is online yet). The platform cannot roll a site back across the moment a Durable
