@@ -63,8 +63,11 @@ else fails that build on purpose and the site keeps its last version (`docs/DEPL
   release notes or a "release candidate" is not a release. Never weaken the gate, and never put
   `SHIMU_LOCAL` in a `.env` file.
 - Never put the account's ids, tokens or the site's address in the repository.
-- The two commented family-cloud lines in `wrangler.jsonc` are a one-way switch (rollback cannot
-  cross it): turn them on only when the family said so (`docs/DEPLOY.md` §4).
+- The two family-cloud lines in `wrangler.jsonc` are a one-way switch (rollback cannot cross it).
+  The family said yes and they are ON in the repository, but **not online yet**: the platform
+  refused the upload twice (`docs/DEPLOY.md` §4, "Where it stands"). While `/api/v1/ping` on the
+  site says `sync: false`, every release fails at its last step and the site keeps its last
+  version: read that section before you release anything.
 
 ## Working cheaply (the family's plan has a usage limit)
 

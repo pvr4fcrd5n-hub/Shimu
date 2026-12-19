@@ -114,6 +114,24 @@ Set once by the account owner; none of it is in the repository.
 
 ## 4. Turning the family cloud on
 
+### Where it stands (2026-12-19): asked for, not online yet
+
+The family said yes, and both lines are on in `wrangler.jsonc`. Two releases that changed nothing
+but that file (the migration step named `v1`, then `family-cloud-1`) were built by the platform
+and refused at the very last step, the upload: the builds ran their full length, the site kept
+the third release, `/api/v1/ping` there still answers `sync: false`. Nothing was lost.
+
+- Ruled out here: the gate and the build (on those commits they pass as the builder runs them,
+  and the game's build id is the one already online), and the name of the migration step.
+- Not known: the platform's reason. It is in the build log (dashboard → the Worker → Deployments →
+  "View build history" → the failed build), which the session that tried had no way to read.
+- Next: read that error and fix its cause. Then "Retry build" on the last failed build in the
+  dashboard, or a new release that changes only `wrangler.jsonc`, and the checks of step 4 below.
+- Until then every release fails at the upload (the site keeps its last version). To release
+  anything else first, comment both lines out again in a commit of its own, and say so here.
+
+When it is online, replace this part by one line saying so.
+
 The family cloud keeps its data in one Durable Object with its own SQLite database
 (`FamilyCloud` in `server/cloudflare.ts`, through `server/do-sql.ts`). It is declared by two lines
 that wait commented out in `wrangler.jsonc` (`durable_objects`, `migrations`). One object holds

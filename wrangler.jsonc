@@ -25,11 +25,12 @@
   // The family cloud keeps its data in one Durable Object with its own SQLite database: nothing to
   // create by hand, no id in this repository.
   //
-  // TURNED ON: the family asked for it. The platform cannot roll a site back across the moment a
-  // Durable Object class is created, so the "Rollback" button no longer returns to any version from
-  // before the release that put these two lines online (docs/DEPLOY.md, "Turning the family cloud
-  // on"). Never rename or remove the class, and never add a step to "migrations", without reading
-  // that section first: removing the class deletes every family's data.
+  // ON in this file: the family asked for it (docs/DEPLOY.md, "Turning the family cloud on", says
+  // whether it is online yet). The platform cannot roll a site back across the moment a Durable
+  // Object class is created, so the "Rollback" button cannot return to any version from before the
+  // release that puts these two lines online. Never rename or remove the class, and never add a
+  // step to "migrations", without reading that section first: removing the class deletes every
+  // family's data.
   "durable_objects": { "bindings": [{ "name": "FAMILY_CLOUD", "class_name": "FamilyCloud" }] },
   "migrations": [{ "tag": "family-cloud-1", "new_sqlite_classes": ["FamilyCloud"] }],
 
