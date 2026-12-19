@@ -541,6 +541,17 @@
   gap: var(--sp-2);
   flex-wrap: wrap;
 }
+/* forgot on a device in a family cloud, without the code: leaving the family first */
+.s-parent-forgot__note {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--c-sky-soft);
+  box-shadow: inset 0 0 0 2px var(--c-sky);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
 
 /* ── welcome ── */
 .s-parent-welcome {
@@ -1847,4 +1858,26 @@
 }
 .s-parent-study__group {
   margin-top: var(--sp-2);
+}
+
+/* a child who plays on another device (family cloud): what the parent does travels there */
+.s-parent__away {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-sky-soft);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  color: var(--ink);
+}
+.s-parent__away .k-icon { flex: none; margin-top: 2px; }
+.s-parent__kid-away {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
 }

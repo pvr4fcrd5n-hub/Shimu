@@ -116,8 +116,15 @@ export const clampInt = (v: unknown, min: number, max: number, fallback: number)
   return Math.min(max, Math.max(min, n));
 };
 
-/** Trim, collapse spaces, cut to max length. */
+/**
+ * Control characters and invisible formatting marks: direction overrides (a name written backwards
+ * between U+202E and U+202C shows as another child's name), zero-width spaces and marks, the byte
+ * order mark. The zero-width joiner (U+200D) stays: emoji such as 👩‍👧 are built with it.
+ */
+const INVISIBLE = /[\u0000-\u0008\u000E-\u001F\u007F-\u009F\u00AD\u061C\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+
+/** Trim, drop invisible characters, collapse spaces, cut to max length. */
 export function cleanText(v: unknown, max: number): string {
   if (typeof v !== 'string') return '';
-  return v.replace(/\s+/g, ' ').trim().slice(0, max);
+  return v.replace(INVISIBLE, '').replace(/\s+/g, ' ').trim().slice(0, max);
 }

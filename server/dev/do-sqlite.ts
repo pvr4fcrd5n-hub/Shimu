@@ -1,12 +1,14 @@
 /**
  * Stand-ins for the Durable Object pieces of the platform, on Node's built-in SQLite, so the tests
  * run the code that really goes online (server/cloudflare.ts + server/do-sql.ts): the object's
- * storage, and the namespace a Worker reaches its objects through. Never part of the deployed
+ * storage, and the namespace a Worker reaches its objects through. The storage refuses what the
+ * real one refuses (dev/strict.ts, and no transaction opened by hand). Never part of the deployed
  * Worker.
  */
 import { DatabaseSync } from 'node:sqlite';
 import { sqlAsD1, type ObjectStorage } from '../do-sql';
 import type { TestD1 } from './d1-sqlite';
+import { checkStatement, guardedWrite } from './strict';
 
 type Param = string | number | bigint | null | Uint8Array;
 
@@ -30,8 +32,9 @@ export function memoryObjectStorage(path = ':memory:'): TestObjectStorage {
       exec(query, ...bindings) {
         // the platform refuses these: a transaction is `transactionSync`, nothing else
         if (/^\s*(begin|commit|rollback|savepoint|release)\b/i.test(query)) throw new Error(`not allowed in a Durable Object: ${query.trim().split(/\s+/)[0]}`);
+        checkStatement(query, bindings);
         if (!readsOnly(query) && !/\breturning\b/i.test(query)) storage.writes++;
-        const rows = raw.prepare(query).all(...(bindings as Param[]));
+        const rows = guardedWrite(raw, query, () => raw.prepare(query).all(...(bindings as Param[])));
         return { toArray: () => rows.map(r => ({ ...r })) as Record<string, unknown>[] };
       },
     },

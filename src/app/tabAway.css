@@ -1,0 +1,6 @@
+/* The card of an older tab (TabAway.tsx): the sky of the first-paint splash over everything, one card. */
+.tab-away { position: fixed; inset: 0; z-index: calc(var(--z-fx) + 10); display: grid; place-items: center;
+  padding: calc(var(--safe-top, 0px) + 16px) calc(var(--safe-right, 0px) + 16px) calc(var(--safe-bottom, 0px) + 16px) calc(var(--safe-left, 0px) + 16px);
+  background: linear-gradient(#a5e3f7, #d4f3ee 62%, #fff0d4); }
+.tab-away__card { width: min(100%, 460px); }
+.tab-away__card .k-empty__title { margin: 0; }

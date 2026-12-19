@@ -14,17 +14,27 @@
  *   POST   /api/v1/f/<code>/ack              { ids: [...] }
  *
  * `body`, `card`, `data` and a command's `body` are text the game packs itself; the server only
- * checks their size.
+ * checks their size. Every request that writes, `POST /families` included, must say
+ * `content-type: application/json`: a page on another site cannot send that without asking first
+ * (and is never allowed to), so it cannot spend a household's new families or write anything.
+ *
+ * Every request but `ping` must also carry `x-shimu: 1` (API_HEADER) and must not come from
+ * another site (Sec-Fetch-Site, Origin). A page on another site cannot add that header without
+ * asking first either, not even to a "no-cors" GET or an <img>: otherwise any page the family
+ * opened could spend their own address's wrong-code allowance and lock them out of the cloud.
+ * Such a request is refused before its code is even read, and counts for nothing.
  */
 import type { D1Like } from './types';
 import {
   LIMITS, ackCommands, addCommands, createFamily, deleteFamily, deleteProfile, ensureSchema, familyExists, purgeIdle,
-  putDoc, putProfile, rateBlocked, rateHit, readFamily, readProfile,
+  putDoc, putProfile, rateBlocked, rateHit, readFamily, readProfile, roomForFamily, sweepRates,
 } from './store';
 
 /** Letters and digits that cannot be mistaken for one another when read aloud or typed. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 export const CODE_LENGTH = 10;
+/** The header every API request but `ping` carries (src/app/cloud.ts sends it). */
+export const API_HEADER = 'x-shimu';
 
 /** "abcde-fghjk" → "ABCDEFGHJK"; null when it cannot be a family code. */
 export function normalizeCode(raw: string): string | null {
@@ -68,7 +78,7 @@ const fail = (status: number, error: string, extra: Record<string, unknown> = {}
 
 /** Reads a JSON body, giving up as soon as it is larger than `cap` bytes. */
 async function readJson(request: Request, cap: number): Promise<{ value: unknown } | Response> {
-  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return fail(415, 'bad_type');
+  if (!isJsonType(request)) return fail(415, 'bad_type');
   const declared = Number(request.headers.get('content-length') ?? NaN);
   if (Number.isFinite(declared) && declared > cap) return fail(413, 'too_large');
   if (!request.body) return fail(400, 'bad_request');
@@ -88,7 +98,60 @@ async function readJson(request: Request, cap: number): Promise<{ value: unknown
   try { return { value: JSON.parse(new TextDecoder().decode(all)) }; } catch { return fail(400, 'bad_json'); }
 }
 
-const clientAddress = (request: Request): string => (request.headers.get('cf-connecting-ip') ?? 'local').slice(0, 64);
+/**
+ * The address a request is counted under for the rate limits. IPv4 as it is; an IPv4 address
+ * written as IPv6 (`::ffff:1.2.3.4`) as that IPv4; any other IPv6 by its /64, the block one home
+ * or phone is given (it can pick any address inside it), or by its /48 when `wide` (new families:
+ * one customer can be given a whole /48, 65536 /64s). Anything unreadable is counted as itself.
+ */
+export function rateAddress(raw: string | null | undefined, wide = false): string {
+  let s = (raw ?? '').trim().toLowerCase();
+  if (!s) return 'local';
+  const odd = 'odd:' + s.slice(0, 64);
+  const bracket = /^\[([^\]]*)\](?::\d+)?$/.exec(s);
+  if (bracket) s = bracket[1] ?? '';
+  const zone = s.indexOf('%');
+  if (zone >= 0) s = s.slice(0, zone);
+  const v4 = (text: string): number[] | null => {
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
+    if (!m) return null;
+    const parts = m.slice(1).map(Number);
+    return parts.every(n => n <= 255) ? parts : null;
+  };
+  const four = v4(s);
+  if (four) return four.join('.');
+  if (!s.includes(':')) return odd;
+  // an IPv4 tail (`::ffff:1.2.3.4`, `64:ff9b::1.2.3.4`) becomes the last two groups
+  const tail = /^(.*:)([\d.]+)$/.exec(s);
+  if (tail && tail[2]!.includes('.')) {
+    const t = v4(tail[2]!);
+    if (!t) return odd;
+    s = tail[1] + ((t[0]! << 8) | t[1]!).toString(16) + ':' + ((t[2]! << 8) | t[3]!).toString(16);
+  }
+  const halves = s.split('::');
+  if (halves.length > 2) return odd;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const rest = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return odd;
+  const groups = [...head, ...Array<string>(missing).fill('0'), ...rest];
+  if (!groups.every(g => /^[0-9a-f]{1,4}$/.test(g))) return odd;
+  const n = groups.map(g => parseInt(g, 16));
+  if (n.slice(0, 5).every(x => x === 0) && n[5] === 0xffff) return [n[6]! >> 8, n[6]! & 255, n[7]! >> 8, n[7]! & 255].join('.');
+  if (wide) return n.slice(0, 3).map(x => x.toString(16)).join(':') + '::/48';
+  return n.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64';
+}
+
+const clientAddress = (request: Request, wide = false): string => rateAddress(request.headers.get('cf-connecting-ip'), wide);
+/** Sent by the game itself, from its own page (see the top of this file). */
+function fromTheGame(request: Request, url: URL): boolean {
+  if (request.headers.get(API_HEADER) !== '1') return false;
+  const site = (request.headers.get('sec-fetch-site') ?? '').toLowerCase();
+  if (site && site !== 'same-origin' && site !== 'none') return false;
+  const origin = request.headers.get('origin');
+  return !origin || origin === url.origin;
+}
+const isJsonType = (request: Request): boolean => (request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json');
 
 export async function handleApi(request: Request, db: D1Like | undefined, now: number = Date.now()): Promise<Response> {
   const url = new URL(request.url);
@@ -100,6 +163,8 @@ export async function handleApi(request: Request, db: D1Like | undefined, now: n
     return json(200, { ok: true, sync: !!db, now });
   }
   if (!db) return fail(503, 'unavailable');
+  // refused before anything is read or counted: another site's page cannot lock a household out
+  if ((path === '/api/v1/families' || path.startsWith('/api/v1/f/')) && !fromTheGame(request, url)) return fail(403, 'forbidden');
 
   try {
     await ensureSchema(db);
@@ -107,9 +172,15 @@ export async function handleApi(request: Request, db: D1Like | undefined, now: n
 
     if (path === '/api/v1/families') {
       if (method !== 'POST') return fail(405, 'method');
-      if (await rateBlocked(db, 'create', who, now)) return fail(429, 'rate_limited');
-      await rateHit(db, 'create', who, now);
+      if (!isJsonType(request)) return fail(415, 'bad_type'); // the body itself is not read
+      const home = clientAddress(request, true);
+      if (await rateBlocked(db, 'create', home, now) || await rateBlocked(db, 'create_all', 'all', now)) return fail(429, 'rate_limited');
       await purgeIdle(db, now);
+      // every family keeps room for its whole allowance (LIMITS.familyBytes), so the storage can
+      // never fill up under the families already there, whoever makes new ones
+      if (!(await roomForFamily(db))) return fail(507, 'full');
+      await rateHit(db, 'create', home, now);
+      await rateHit(db, 'create_all', 'all', now);
       for (let attempt = 0; attempt < 3; attempt++) {
         const code = newCode();
         if (await createFamily(db, await familyId(code), now)) return json(201, { code });
@@ -126,6 +197,7 @@ export async function handleApi(request: Request, db: D1Like | undefined, now: n
     const fam = await familyId(code);
     if (!(await familyExists(db, fam))) {
       await rateHit(db, 'miss', who, now); // guessing codes gets an address locked out for the hour
+      await sweepRates(db, now);
       return fail(404, 'not_found');
     }
 
@@ -162,7 +234,9 @@ export async function handleApi(request: Request, db: D1Like | undefined, now: n
       if (!isObj(v) || !isRev(v.rev) || typeof v.body !== 'string') return fail(400, 'bad_request');
       if (!isText(v.body, LIMITS.doc)) return fail(413, 'too_large');
       const r = await putDoc(db, fam, v.rev, v.body, now);
-      return r.ok ? json(200, { rev: r.rev }) : fail(409, 'conflict', { rev: r.rev, body: r.doc });
+      if (r.ok) return json(200, { rev: r.rev });
+      if ('full' in r) return fail(507, 'full');
+      return 'missing' in r ? fail(404, 'not_found') : fail(409, 'conflict', { rev: r.rev, body: r.doc });
     }
 
     // ── one player ──
@@ -186,6 +260,7 @@ export async function handleApi(request: Request, db: D1Like | undefined, now: n
       const r = await putProfile(db, fam, id, { baseRev: v.rev, device: v.device, card: v.card, data: v.data, force: v.force === true }, now);
       if (r.ok) return json(200, { rev: r.rev });
       if (r.reason === 'conflict') return fail(409, 'conflict', { rev: r.rev, at: r.at, device: r.device });
+      if (r.reason === 'no_family') return fail(404, 'not_found'); // deleted while this upload was on its way
       return r.reason === 'gone' ? fail(410, 'gone') : fail(507, 'full');
     }
 
@@ -207,14 +282,16 @@ export async function handleApi(request: Request, db: D1Like | undefined, now: n
         clean.push({ id: c.id, to: c.to, body: c.body });
       }
       const r = await addCommands(db, fam, clean, now);
-      return r.ok ? json(200, { added: r.added }) : fail(507, 'full');
+      if (r.ok) return json(200, { added: r.added });
+      return r.reason === 'no_family' ? fail(404, 'not_found') : fail(507, 'full');
     }
 
     const ids = v.ids;
     if (!Array.isArray(ids) || ids.length > LIMITS.acksPerPost || !ids.every(i => typeof i === 'string' && ID_RE.test(i))) return fail(400, 'bad_request');
     return json(200, { removed: await ackCommands(db, fam, ids as string[]) });
   } catch (err) {
-    console.error('[api]', err);
+    // only the kind of error, as server/cloudflare.ts does: a message could quote a request
+    console.error('[api]', (err as { name?: string } | null)?.name ?? 'error');
     return fail(500, 'server');
   }
 }

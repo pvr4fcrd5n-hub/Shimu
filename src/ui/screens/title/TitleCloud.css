@@ -1,0 +1,196 @@
+/* Title screen: the family cloud's parts (./TitleView.tsx). The family's players on other devices
+   as small quiet cards, the parents' device, "Ya tenemos familia", the small sheet and the frame of
+   the join steps. Big cards and the rest of the title: ../Title.css. */
+
+/* ── small cards: plays on another device ── */
+.t-away {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 620px;
+}
+.t-away__item {
+  flex: 0 1 calc(50% - 5px);
+  min-width: 0;
+  max-width: 280px;
+  animation: k-enter-up var(--dur-4) var(--ease-out) var(--delay, 0ms) both;
+}
+.t-away--n1 .t-away__item { flex-basis: 260px; }
+.t-away__card {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-cream));
+  box-shadow: var(--hud-outline), 0 3px 0 var(--c-lilac-soft), var(--shadow-hud);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.94;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.t-away__card:active { transform: translateY(2px) scale(0.98); }
+.t-away__card:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.t-away__pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(100% 90% at 35% 25%, #fff, var(--c-lilac-soft) 70%);
+  box-shadow: 0 0 0 3px var(--ring, var(--c-lilac-soft)), 0 0 0 5px #fff;
+  filter: saturate(0.85);
+}
+.t-away__pic img { width: 100%; height: 100%; object-fit: cover; }
+.t-away__pic .t-card__initial { font-size: 24px; color: var(--c-violet-ink); }
+.t-away__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.t-away__name {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  line-height: 1.1;
+  /* a long name ("María Guadalupe") gets two lines instead of being cut */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+/* the narrowest phones: a smaller picture, room for the name, "en otro dispositivo" (the cloud badge says the rest) */
+@media (max-width: 380px) {
+  .t-away__where-verb { display: none; }
+  .t-away__card { gap: 8px; padding-right: 8px; }
+  .t-away__pic { width: 44px; height: 44px; }
+}
+.t-away__name--long { font-size: var(--fs-md); }
+@media (max-width: 380px) {
+  .t-away__name--long { font-size: var(--fs-sm); }
+}
+.t-away__where {
+  font-size: var(--fs-sm);
+  line-height: 1.15;
+  color: var(--ink-soft);
+}
+.t-away__picwrap { position: relative; flex: none; }
+.t-away__badge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--c-sky-soft);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* with small cards under them, the big cards give a little room back on phones */
+.t-cards--with-away .t-card { padding-top: 12px; padding-bottom: 10px; }
+.t-cards--with-away .t-card__pic { width: 96px; height: 96px; margin-bottom: 4px; }
+.t-screen--away .t-bottom { gap: 12px; }
+
+/* ── a parents' device ── */
+.t-hello--parents { gap: 8px; }
+.t-parents__medal {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  box-shadow: 0 0 0 4px #fff, var(--shadow-hud);
+}
+.t-actions--parents .t-parent--main { min-width: 260px; }
+
+/* "Ya tenemos familia": quieter than "Crear mi personaje" */
+.t-screen--empty .t-join { min-width: 240px; }
+
+/* ── the small sheet ── */
+.t-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 4px 4px 8px;
+}
+.t-sheet__pic {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(100% 90% at 35% 25%, #fff, var(--c-sky-soft) 70%);
+  box-shadow: 0 0 0 4px var(--ring, var(--c-sky-soft)), 0 0 0 7px #fff;
+  margin-bottom: 6px;
+}
+.t-sheet__pic img { width: 100%; height: 100%; object-fit: cover; }
+.t-sheet__pic .t-card__initial { font-size: 44px; color: var(--c-teal-ink); }
+.t-sheet__lead {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+}
+.t-sheet__ago { margin: 0; font-size: var(--fs-sm); color: var(--ink-soft); }
+.t-sheet__text { margin: 4px 0 0; font-size: var(--fs-md); line-height: 1.4; max-width: 440px; }
+.t-sheet__pin,
+.t-sheet__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-md);
+}
+.t-sheet__pin { background: var(--c-honey-soft); color: var(--c-honey-ink); }
+.t-sheet__error { background: var(--c-coral-soft); color: var(--c-coral-ink); border-radius: var(--r-md); text-align: left; }
+.t-sheet__foot { display: flex; gap: 10px; width: 100%; }
+.t-sheet__foot > :first-child { flex: 0 1 auto; }
+.t-sheet__foot > .t-sheet__bring { flex: 1 1 auto; }
+/* the narrowest phones: one button per row, the main one on top */
+@media (max-width: 380px) {
+  .t-sheet__foot { flex-wrap: wrap-reverse; }
+  .t-sheet__foot > .k-btn { flex: 1 1 100%; }
+}
+
+/* ── the join steps, over the title ── */
+.t-flow {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-panel);
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+  background: var(--surface-sunken);
+  padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px);
+  animation: app-fade-in var(--dur-3) var(--ease-out) both;
+}
+.t-flow > .t-flow__panel { flex: 1; width: 100%; max-width: 760px; min-height: 0; }
+.t-flow__body { padding: 4px 2px 12px; }
+/* the title is a bare screen (clicks pass through to the world): these layers take the taps */
+.app-frame__box > .t-flow,
+.app-frame__box > .t-gate { pointer-events: auto; }

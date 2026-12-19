@@ -38,15 +38,41 @@ DELETE /api/v1/f/<code>
 PUT    /api/v1/f/<code>/doc     { rev, body }                    → { rev } | 409 { error:'conflict', rev, body }
 GET    /api/v1/f/<code>/p/<id>[?prev=1]                          → { id, rev, at, device, card, data } | 404 | 410
 PUT    /api/v1/f/<code>/p/<id>  { rev, device, card, data[, force] } → { rev } | 409 { rev, at, device } | 410 gone | 507 full
-DELETE /api/v1/f/<code>/p/<id>                                   (tombstone: the id can never be used again)
+DELETE /api/v1/f/<code>/p/<id>                                   (tombstone: the id is not used again; the newest 32 are kept)
 POST   /api/v1/f/<code>/commands { commands: [{ id, to, body }] } → { added }   (same id twice is ignored)
 POST   /api/v1/f/<code>/ack      { ids }                          → { removed }
 ```
 
-Errors: `404 not_found` (unknown code; 20 misses an hour lock the address out), `429 rate_limited`,
-`413 too_large`, `503 unavailable` (no database), `500 server`. Limits: doc 200 kB, card 16 kB,
-data 900 kB, command body 4 kB, 20 commands per post, 400 waiting per family, 8 player rows per
-family. A new player is created with `rev: 0`. When a different `device` writes a player, the server
+Every request but `ping` carries the header `x-shimu: 1` and comes from the game's own page:
+without the header, or with `Sec-Fetch-Site: cross-site`/`same-site` or another site's `Origin`, it
+gets `403 forbidden` before its code is read, and counts for nothing. A page on another site cannot
+add that header without asking first (never allowed), not even to a "no-cors" GET or an `<img>`;
+otherwise any page the family opened could make their own browser spend their address's wrong-code
+allowance and lock them out of their cloud.
+
+Errors: `403 forbidden` (above), `404 not_found` (unknown code, or a family deleted while this
+write was on its way: a write checks in its own transaction that the family still exists, so no row
+is ever left behind), `429 rate_limited`, `413 too_large`, `415 bad_type` (a write, `POST /families`
+included, without `content-type: application/json`: a form on another site cannot send that),
+`507 full` (the family's space, its 8 players, or the room for new families is used up),
+`503 unavailable` (no database, or the cloud did not answer; a `GET` is asked once more first),
+`500 server`.
+Rate limits, per address (an IPv4 written as IPv6 counts as that IPv4): 10 new families a day (an
+IPv6 address counts by its /48: one customer may be given a whole /48); 120 wrong codes an hour
+(IPv6 by its /64) lock the address out for the hour (a family behind a carrier's shared address
+never mistypes that many; guessing among 30^10 codes stays hopeless), and while it is locked out
+every code, real or not, gets the same `429`. Everybody together: 50 new families a day. Counters of
+finished hours and days are swept once an hour.
+Space: one storage object keeps every family (1 GB on the platform's free plan, 10 GB on the paid
+one; when it is full every write fails). So each family may keep at most 6 MB in all (document,
+players with their kept copies, messages; a real family uses well under 1 MB) and there are never
+more than 100 families (100 × 6 MB = 600 MB): the families already there can always write, whoever
+makes new ones; past that `POST /families` gets `507 full`. A count of families alone would not
+do: one family filled to the limits below takes about 16 MB. Making a family forgets families idle
+for 400 days, families that never stored anything after 7 days (the game uploads right after making
+one), and sweeps any row left without a family. Limits: doc 200 kB, card 16 kB, data 900 kB,
+command body 4 kB, 20 commands per post, 400 waiting per family, 8 player rows per family, and at
+most 32 deleted-player markers per family (the oldest go first). A new player is created with `rev: 0`. When a different `device` writes a player, the server
 keeps the previous `data` in `prev` (one step back). `at` and `now` are server times: show ages as
 `now - at`, never with the device clock.
 
@@ -116,6 +142,11 @@ Rounds run: at launch, when the game comes back to the foreground, when the netw
 2 minutes while visible, 3 seconds after an important event (quest done or waiting, day complete,
 level up, room changed, a command queued, family settings changed), and when a child opens Visitar.
 One round at a time; failures back off (15 s, 1 min, 5 min) and never block play.
+When the page is hidden or closed with something to send, the client does not run a round: it
+sends every pending write at once (steps 4–6 without the listing, `keepalive`, about 60 kB in
+all), because a closing tab runs no code after `pagehide`, so it can never wait for an answer.
+Each write is safe without the listing (a compare-and-swap or an idempotent message); a lost
+answer is sorted out by the next round (§5.4).
 
 1. `GET /f/<code>?doc=<docRev>&have=…` with the revisions in `seen`.
 2. For every listed player that is not local and whose revision changed (or is unknown here):
@@ -150,6 +181,9 @@ At most 3 rounds in a row; a round that changed nothing ends the chain.
 - `tasks`, `coupons`: per id. Added on one side → kept. Deleted on one side → deleted (delete
   wins). Changed on one side → that side. Changed on both → theirs.
 - `options` (field by field), `pin`, `setupDone`: changed only here → mine; otherwise theirs.
+  But an empty `pin` never replaces a set one, whatever changed where (`mergePin`; joining keeps a
+  set PIN too): no device (one that never had a PIN, an old version, a tampered upload) can take the
+  PIN away from the whole family.
 - `team.claimed[player]`, `feed`: union.
 - `order`: theirs, then ids only we have, minus deleted players.
 
@@ -179,7 +213,10 @@ way, also when it is local there. The confirmation text says it is deleted on ev
   closed in between, the next round adopts it (§4 step 3).
 - **Seeing that a local player was moved away** (their row has another `device` and a revision we
   did not write): if our player has changes that were never uploaded (fingerprint ≠ `seen.sum`),
-  their packed data goes to `parked[id]` first; then the player becomes a copy. If that player was
+  their packed data goes to `parked[id]` first, unless all that differs from the data the family
+  has now is play-time bookkeeping (`stats.playSeconds`, `stats.playCarry`, each day's `minutes`,
+  which tick every half minute while a child plays: `progressSum`), so a parent sees "Avance
+  guardado" only for real progress; then the player becomes a copy. If that player was
   being played, the game returns to the title screen and says they now play on another device.
 - A row with **our** device id and an unexpected revision is our own upload whose answer got lost:
   take the revision, forget the fingerprint, carry on.
@@ -256,6 +293,19 @@ document); a letter must reach every player once, on whichever device plays them
 - Title screen on a new device: "Ya tenemos familia" → type the code → who plays here.
 - Copies on the title screen are shown smaller ("juega en otro dispositivo"); tapping one offers
   the move behind the PIN.
+- The parent PIN is the family's (it travels in the family document). So on a linked device
+  "Olvidé el PIN" asks for the family code instead of the multiplication (`resetPinWithCode`;
+  `resetPin` answers `not_allowed` there): otherwise a child who solves one multiplication would
+  open the parent area on every device. Without the code, "No tengo el código" lets the device
+  leave the family first (its players stay, with their progress), and then the multiplication
+  works for this device alone (the family and its other devices keep their PIN). Leaving that way
+  asks the multiplication first (a young child cannot tap the device out of the family) and the
+  same right answer then opens the "new PIN" pads for this device. A reset is one
+  step: the code or the multiplication only opens the "new PIN" pads, and the new PIN replaces the
+  old one once it was typed twice (`resetPinWithCode(code, pin)` / `resetPin(ch, answer, pin)`);
+  closing half-way keeps the old PIN, so no sync round ever carries an empty PIN. After
+  `CONFIG.pinPad.wrongMax` (5) wrong PINs in a row the pad rests `restMs` (30 s), again after every
+  further miss; kept in memory while the page lives (closing the gate does not end it), never saved.
 - Casitas, Visitar and "Su avance" show copies with "Actualizado hace …".
 - Quiet status only: a small cloud in the parent area (al día / sin conexión / actualiza Shimu).
   Children never see errors about syncing.
@@ -265,7 +315,10 @@ document); a letter must reach every player once, on whichever device plays them
 The server holds first names typed in the game, looks and progress, under a random code, in the
 family's own Cloudflare account. No e-mail, no location, no free text shared with strangers:
 everything stays inside one family. The code is only shown in the parent area and never logged.
-Requests are same-origin HTTPS (`connect-src 'self'`). The code travels in the API path
+Requests are same-origin HTTPS (`connect-src 'self'`). The game plays in one tab at a time,
+the newest one (`src/app/tabOwner.ts`: two tabs would overwrite each other's progress and upload
+two different copies); an older tab stops writing and sending and shows "Shimu se abrió en otra
+pestaña." with "Jugar aquí". The code travels in the API path
 (`/api/v1/f/<code>…`), so it appears in the hosting provider's request logs.
 
 Known gap (not in the cloud files): `public/sw.js` answers every same-origin GET it does not
@@ -273,3 +326,66 @@ recognise from Cache Storage (stale-while-revalidate) and stores it. API GETs (t
 player's data, with the code in the URL) must be skipped there (`if (/\/api\//.test(path)) return;`
 and drop stored `/api/` entries on 'activate'); `tests/app/sw_api.test.ts` is an expected failure
 until then. The client already refuses a player answer older than its listing row.
+
+## 9. Testing with several devices
+
+Three layers, from fast to real:
+
+- `npm test`: the rules (`tests/core/cloud*`), the client against the real server code in-process
+  (`tests/app/cloud*.test.ts`, with a random soak in `cloud_soak.test.ts`), several simulated
+  devices (`tests/integration/cloud*.test.ts`) and the sizes after long play (`cloud_size.test.ts`).
+- `node tools/cloud-http-check.mjs <address>`: the API over real HTTP (about 45 checks).
+- `node tools/cloud-e2e.mjs`: the whole game on several devices on the **real Workers runtime**
+  (`wrangler dev`, a Durable Object with SQLite). Every device is its own browser context (its
+  own storage, clock and network switch) on `?debug=1&nosound=1&stub=1`, driven through
+  `window.__shimu` (`cloud.create/join/syncNow/bringHere/useParked/unlink`,
+  `cloud.client.deleteFamily`, the game actions, the store). It prints `ok`/`FAIL` lines, exits 1
+  on a failure and 2 when the cloud is not on at the address.
+
+The e2e tool needs the built site with the cloud **on**, which must never be the working copy
+(the two lines in `wrangler.jsonc` are a one-way switch for the live site, `docs/DEPLOY.md` §4).
+Make a throwaway copy, as the tool's header says: build, copy the tree without `node_modules`,
+`.git` and `.wrangler` to a scratch folder, link `node_modules`, remove the `// ` before the two
+family-cloud lines in **that copy's** `wrangler.jsonc`, then there
+`SHIMU_LOCAL=1 npx wrangler dev --local --ip 127.0.0.1 --port 8791`, and from the working copy:
+
+```
+node tools/cloud-e2e.mjs [--base http://127.0.0.1:8791] [--story a,b] [--out <dir>] [--list]
+```
+
+`--out` keeps `run.txt`, `sizes.json` (story i) and a screenshot of every device at the end of
+each story. Rebuild and copy again after every code change (the copy serves the built `dist/`).
+Each story makes its own family and deletes it at the end (`--keep` leaves them). The server
+allows 10 new families a day per address; on `wrangler dev` a client may name its own address in
+`cf-connecting-ip`, so each story uses a made-up `10.x.y.z` (`--real-address` turns that off).
+
+Stories (each runs alone with `--story <letter>`):
+
+| | What it proves |
+| --- | --- |
+| a | A tablet with three players creates the family; a phone joins as a parents' device; a second tablet joins and brings a player; that player plays (Tareas, finds, a lesson) and the others see the same progress after a round. |
+| b | A task from the phone, done on the tablet, approved on the phone: the reward and the `quest_done` event arrive exactly once, also when the first send's answer is lost (sent twice), a second tap, reloads on both sides and a late re-approval. |
+| c | A letter and bonus stars from the phone; a Cariñito and a visit note between two tablets (sender's limits on the sender's device, nothing twice); the study plan from the phone re-plans the child's open study quests; two devices add a task at the same moment (both kept). |
+| d | A day offline on the tablet while the phone approves; a reload before the cloud is back; then both converge, nothing lost. Closing the tab right after playing still uploads. |
+| e | A move while the old device is offline and plays on: the progress is parked, unlink is refused, "Usar este avance" and "Descartar" both work, the server keeps the other version in `prev`. |
+| f | A player deleted from the phone leaves every device (tombstone); unlink, play unlinked (no request), join again (parked, then used); delete the family from the phone: the server answers 404 for everything, other devices get `problem: 'gone'`, keep their players and stop syncing. |
+| g | Clocks: a device a day ahead and a day behind; a sender months ahead keeps its waiting message; parked progress months ahead is still offered. |
+| h | Version skew: a newer message and a newer family document written straight to the server: the device says `update`, applies and overwrites nothing, keeps its local work and still uploads its players. (An older build against newer data is not run: no older build with the cloud on is at hand.) |
+| i | Load: 4 players on two tablets plus a parents' phone, 30 game days of real play through the debug API; prints document and player sizes, requests per round and per day. |
+
+After every story the tool also checks: no page error, no request to another origin, the family
+code in no console message and in no request body (only in the API path). The code never appears
+in the tool's own output: it stays in variables and every printed line is redacted.
+
+Measured on 2026-12-18 (story i): after 30 days each player is about 20 kB packed (card 0.2 kB),
+the family document 2 kB, far below the limits (900 kB, 16 kB, 200 kB). A player grows about
+0.5 kB a game day there, faster than in `cloud_size.test.ts` (22.6 kB after 60 days); this run
+never opens the Buzón, and two letters a day (Cariñito and visit note) stay unread. A round
+with nothing new is 1 request (a 0.4 kB answer); a round after a day of play 1–12 requests
+(mean about 5), at most 2 rounds in a chain. The run squeezes 30 days into about 50
+seconds, so its requests per day (8–9) leave out the 2-minute rounds of real play.
+
+Limits of this tool: `?debug=1` registers no service worker, so a reload with no network at all
+(the game opening from the cache) is not covered here (`tools/check-offline.mjs` covers the
+offline game itself); the clock moves only through `dev.advanceDays` (the server's clock is real);
+the screens are not touched (see `tools/scenarios/cloud-family.mjs` for the parents' page by touch).

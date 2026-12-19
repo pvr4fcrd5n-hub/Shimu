@@ -23,8 +23,15 @@ describe('PIN', () => {
     expect(h.run((s, ctx) => resetPin(s, ctx, ch, ch.a * ch.b + 1))).toEqual({ ok: false, error: 'wrong_pin' });
     expect(h.save.family.pin).toBe('0420');
     expect(h.run((s, ctx) => resetPin(s, ctx, { a: 3, b: 4 }, 12))).toEqual({ ok: false, error: 'invalid' });
+    // the right answer alone changes nothing; with a new PIN it replaces the old one in one step
     expect(h.run((s, ctx) => resetPin(s, ctx, ch, ch.a * ch.b)).ok).toBe(true);
-    expect(h.save.family.pin).toBeNull();
+    expect(h.save.family.pin).toBe('0420');
+    expect(h.run((s, ctx) => resetPin(s, ctx, ch, ch.a * ch.b, '12x4'))).toEqual({ ok: false, error: 'invalid' });
+    expect(h.save.family.pin).toBe('0420');
+    expect(h.run((s, ctx) => resetPin(s, ctx, ch, ch.a * ch.b + 1, '8642'))).toEqual({ ok: false, error: 'wrong_pin' });
+    expect(h.save.family.pin).toBe('0420');
+    expect(h.run((s, ctx) => resetPin(s, ctx, ch, ch.a * ch.b, '8642')).ok).toBe(true);
+    expect(h.save.family.pin).toBe('8642');
   });
 });
 

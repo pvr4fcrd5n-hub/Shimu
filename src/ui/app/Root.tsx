@@ -28,6 +28,7 @@ import { Hud } from '../hud/Hud';
 import { MomentHost, dismissMoment, isMomentShowing, useMomentShowing } from '../hud/Moments';
 import { Curtain } from '../hud/Curtain';
 import { GameToasts } from '../hud/GameToasts';
+import { CloudShell } from '../cloud/CloudShell';
 import './root.css';
 
 const EXIT_MS = 260;
@@ -72,7 +73,7 @@ function closable(app: App, entry: ScreenEntry | null): boolean {
   if (!entry) return false;
   const save = app.game.store.get();
   if (entry.id === 'title' && !save.activeProfile) return false;
-  if (entry.id === 'creator' && save.order.length === 0) return false;
+  if (entry.id === 'creator' && save.order.length === 0 && !app.ui.get().stack.some(e => e.id === 'title')) return false;
   return true;
 }
 
@@ -263,6 +264,7 @@ export function Root() {
       <MomentHost />
       <Curtain />
       <GameToasts />
+      <CloudShell />
       <ToastHost position="top" />
       <FxHost />
     </div>

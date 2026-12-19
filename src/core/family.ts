@@ -17,7 +17,7 @@ import { newProfile } from './save/defaults';
 import { applySelfApproval, forgetProfileFlags, isStage, READ_ALOUD_FLAG } from './siblings';
 import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str } from './save/validate';
 import { uid } from './util/id';
-import { addReceived, ctxFor, isCopy, isLocal, markFeedLettersReceived } from './cloud/state';
+import { addReceived, ctxFor, isCopy, isLocal, markFeedLettersReceived, normalizeCode } from './cloud/state';
 import { parseHm } from './util/time';
 
 // ───────────── PIN ─────────────
@@ -39,13 +39,31 @@ export function pinChallenge(ctx: Ctx): PinChallenge {
   return { a: ctx.rng.int(12, 99), b: ctx.rng.int(12, 99) };
 }
 
-/** Correct answer clears the PIN (the parent area then asks for a new one). */
-export function resetPin(save: SaveFile, _ctx: Ctx, challenge: PinChallenge, answer: number): Result {
+/**
+ * "Forgot the PIN" with the multiplication. Without `newPin`: only checks the answer (nothing
+ * changes). With `newPin`: a right answer replaces the PIN with it in one step, so there is never a
+ * moment without a PIN (a parent who closes the screen half-way keeps the old one).
+ * Only on a device that is not in a family cloud: there the PIN is the whole family's (it syncs),
+ * and a multiplication a child can solve must not open the parent area on every device. A linked
+ * device resets with the family code instead (`resetPinWithCode`), or leaves the family first.
+ */
+export function resetPin(save: SaveFile, ctx: Ctx, challenge: PinChallenge, answer: number, newPin?: string): Result {
+  if (save.cloud) return fail('not_allowed');
   if (!challenge || !Number.isInteger(challenge.a) || !Number.isInteger(challenge.b)) return fail('invalid');
   if (challenge.a < 10 || challenge.a > 99 || challenge.b < 10 || challenge.b > 99) return fail('invalid');
   if (Number(answer) !== challenge.a * challenge.b) return fail('wrong_pin');
-  save.family.pin = null;
-  return okVoid;
+  return newPin === undefined ? okVoid : setPin(save, ctx, newPin);
+}
+
+/**
+ * "Forgot the PIN" on a device in a family cloud: the family code (only parents have it), compared
+ * here and sent nowhere. Without `newPin`: only checks the code. With `newPin`: the right code
+ * replaces the PIN with it in one step (never an empty PIN to sync to the other devices).
+ */
+export function resetPinWithCode(save: SaveFile, ctx: Ctx, code: string, newPin?: string): Result {
+  if (!save.cloud) return fail('not_found');
+  if (typeof code !== 'string' || normalizeCode(code) !== save.cloud.code) return fail('wrong_pin');
+  return newPin === undefined ? okVoid : setPin(save, ctx, newPin);
 }
 
 export function completeSetup(save: SaveFile): void {

@@ -1,11 +1,13 @@
 /**
  * The plainest database for the store's tests: Node's built-in SQLite behind the store's database
  * interface — the same SQL dialect the real thing runs, so the server's queries are really
- * executed. (dev/do-sqlite.ts is the stand-in for what runs online.) Never part of the deployed
- * Worker.
+ * executed. (dev/do-sqlite.ts is the stand-in for what runs online.) It refuses what the real
+ * database refuses (dev/strict.ts). Never part of the deployed Worker.
  */
 import { DatabaseSync } from 'node:sqlite';
 import type { D1Like, D1Result, D1Stmt } from '../types';
+import { statementKind } from '../do-sql';
+import { checkStatement, guardedWrite } from './strict';
 
 type Param = string | number | bigint | null | Uint8Array;
 
@@ -40,11 +42,13 @@ export function memoryD1(path = ':memory:'): TestD1 {
   interface Bound extends D1Stmt { exec(): D1Result }
   function make(sql: string, params: Param[]): Bound {
     const exec = (): D1Result => {
+      checkStatement(sql, params);
       const stmt = raw.prepare(sql);
-      if (returnsRows(sql)) return { success: true, results: stmt.all(...params).map(r => ({ ...r })) as Record<string, unknown>[], meta: { changes: 0 } };
+      if (returnsRows(sql)) return { success: true, results: guardedWrite(raw, sql, () => stmt.all(...params)).map(r => ({ ...r })) as Record<string, unknown>[], meta: { changes: 0 } };
       d1.writes++;
-      const r = stmt.run(...params);
-      return { success: true, results: [], meta: { changes: Number(r.changes) } };
+      const r = guardedWrite(raw, sql, () => stmt.run(...params));
+      // SQLite keeps the last write's count after a CREATE TABLE: only a write reports one
+      return { success: true, results: [], meta: { changes: statementKind(sql) === 'write' ? Number(r.changes) : 0 } };
     };
     return {
       exec,

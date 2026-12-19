@@ -18,8 +18,9 @@ import type { CloudStatus } from './select';
  *  - `server`       the server failed or answered something unreadable
  *  - `full`         the family has no room left on the server (507)
  *  - `too_large`    what we tried to send is over the server's size limit (413)
+ *  - `moved`        "Traer aquí": another device took that player at the same moment
  */
-export type CloudError = ErrorCode | 'offline' | 'bad_code' | 'rate_limited' | 'unavailable' | 'server' | 'full' | 'too_large';
+export type CloudError = ErrorCode | 'offline' | 'bad_code' | 'rate_limited' | 'unavailable' | 'server' | 'full' | 'too_large' | 'moved';
 
 export type CloudResult<T = void> = { ok: true; value: T } | { ok: false; error: CloudError };
 
@@ -77,7 +78,10 @@ export interface CloudClient {
   soon(): void;
   /** The device came back online / to the foreground: retry at once (skips the back-off). */
   wake(why: 'online' | 'visible'): void;
-  /** The page is being hidden: save, and try one last quick round when there is something to send. */
+  /**
+   * The page is being hidden or closed: save, and when there is something to send, send every
+   * pending write at once (no listing first: a closing page cannot wait for an answer).
+   */
   hidden(): Promise<void>;
   /** Is the family cloud offered on this site? Asked only when the parent opens the cloud page. */
   available(): Promise<CloudResult<boolean>>;
@@ -104,6 +108,7 @@ const BASE_TEXT: Record<CloudError, string> = {
   server: 'La nube tuvo un problema. Intenta de nuevo más tarde.',
   full: 'La familia ya no tiene espacio en la nube.',
   too_large: 'Es demasiado para guardarlo en la nube.',
+  moved: 'Ese jugador acaba de pasar a otro dispositivo. Revisa y vuelve a intentar.',
   not_found: 'No lo encontramos en la familia.',
   not_allowed: 'Eso no se puede hacer ahora.',
   already_done: 'Este dispositivo ya está en una familia.',
@@ -119,6 +124,11 @@ const BASE_TEXT: Record<CloudError, string> = {
 };
 
 const FLOW_TEXT: Partial<Record<CloudFlow, Partial<Record<CloudError, string>>>> = {
+  create: {
+    // the server's cap of new families for the day (per address, or everybody's) was reached
+    rate_limited: 'Hoy ya no se pueden crear familias nuevas. Intenta mañana.',
+    full: 'Ya no hay lugar para familias nuevas en la nube.',
+  },
   sync: {
     not_found: 'Esta familia ya no está en la nube.',
   },

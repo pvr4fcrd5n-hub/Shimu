@@ -17,6 +17,7 @@ import { isObj } from '../save/validate';
 import { packText, unpackText } from '../util/codec';
 import { hashString } from '../util/rng';
 import { isCloudId } from './state';
+import { cleanText, emptySummary } from '../common';
 
 /** Why a text could not be used. */
 export type TextProblem = 'update' | 'invalid';
@@ -49,6 +50,27 @@ export function textSum(s: string): string {
  */
 export function profileSum(p: Profile): string {
   return textSum(stableStringify(p));
+}
+
+/**
+ * The fingerprint of a player without its play-time bookkeeping (`stats.playSeconds`,
+ * `stats.playCarry`, the minutes of each day; a day that holds nothing else counts as absent).
+ * Those counters change every half minute while a child plays, so they alone are never "progress
+ * that was not uploaded" (pull.ts: a player moved to another device is parked only when this
+ * differs). Uploads still go by `profileSum`: play time is uploaded as before.
+ */
+export function progressSum(p: Profile): string {
+  const c = JSON.parse(JSON.stringify(p)) as Profile;
+  if (isObj(c.stats)) { delete (c.stats as { playSeconds?: number }).playSeconds; delete (c.stats as { playCarry?: number }).playCarry; }
+  if (isObj(c.history)) {
+    const empty = stableStringify(emptySummary());
+    for (const [day, d] of Object.entries(c.history)) {
+      if (!isObj(d)) continue;
+      d.minutes = 0;
+      if (stableStringify(d) === empty) delete c.history[day];
+    }
+  }
+  return textSum(stableStringify(c));
 }
 
 /** Reads `{ v, … }` JSON and checks its version. */
@@ -159,6 +181,7 @@ export function unpackPlayer(text: unknown, id: ProfileId): TextResult<Profile> 
   if (!isObj(r.value.profile)) return bad('invalid');
   const save = migrate({ v: r.value.v, family: {}, profiles: { [id]: r.value.profile }, order: [id] }, 0);
   const p = save?.profiles[id];
+  if (p) p.name = cleanText(p.name, CONFIG.limits.nameMax) || 'Perfil'; // as in unpackPlayerObject
   return p ? { ok: true, value: p } : bad('invalid');
 }
 
@@ -179,5 +202,9 @@ export function unpackCard(text: unknown): TextResult<PlayerCard> {
 
 function unpackPlayerObject(raw: Record<string, unknown>, v: number): Profile | null {
   const save = migrate({ v, family: {}, profiles: { card: raw }, order: ['card'] }, 0);
-  return save?.profiles.card ?? null;
+  const p = save?.profiles.card ?? null;
+  // a name from another device is cleaned like one typed here (no direction overrides or
+  // invisible marks: '\u202EanuL' must not show as a second "Luna")
+  if (p) p.name = cleanText(p.name, CONFIG.limits.nameMax) || 'Perfil';
+  return p;
 }

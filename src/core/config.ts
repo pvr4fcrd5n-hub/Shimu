@@ -89,6 +89,8 @@ export const CONFIG = {
   // ── §10 Parent bonus stars and letter gifts ──
   parentBonus: { minStars: 1, maxStars: 5, maxPerDay: 10, xpPerStar: 5 },
   parentLetter: { maxPearls: 100, maxBoxes: 1, boxTier: 'small' as BoxTier },
+  /** The PIN pad of the Zona de papás: wrong PINs in a row before it rests, and for how long (again after every further miss). Kept only while the page lives. */
+  pinPad: { wrongMax: 5, restMs: 30_000 },
 
   // ── §10 Passes and approvals ──
   passes: { default: 1, min: 0, max: 3 },

@@ -181,6 +181,10 @@
   align-items: center;
   gap: var(--sp-3);
 }
+/* "Más" / "Menos": the button itself at least 52 × 52 (the lip below comes on top of that) */
+.k-stepper__row > .k-ibtn {
+  min-height: 52px;
+}
 .k-stepper__value {
   min-width: 72px;
   padding: 0 var(--sp-2);

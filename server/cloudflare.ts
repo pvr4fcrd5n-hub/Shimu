@@ -27,7 +27,11 @@ const CLOUD_OBJECT = 'families';
 export class FamilyCloud {
   private readonly db: D1Like;
   constructor(state: ObjectState) { this.db = sqlAsD1(state.storage); }
-  fetch(request: Request): Promise<Response> { return handleApi(request, this.db); }
+  async fetch(request: Request): Promise<Response> {
+    // handleApi answers its own failures; this only catches what escapes it, so even then the
+    // device gets the cloud's JSON and never an error page of the platform
+    try { return await handleApi(request, this.db); } catch (err) { logFailure('the family cloud failed', err); return unavailable(); }
+  }
 }
 
 /** Every answer of the Worker itself: never kept, never guessed at, never listed by a search engine. */
@@ -35,6 +39,17 @@ const OWN = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 
 const text = (status: number, body: string, extra: Record<string, string> = {}): Response =>
   new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8', ...OWN, ...extra } });
 const home = (): Response => new Response(null, { status: 302, headers: { location: '/', ...OWN } });
+/** What a device gets when the family cloud cannot answer now: it simply tries again later. */
+const unavailable = (): Response =>
+  new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'content-type': 'application/json; charset=utf-8', ...OWN } });
+/** Only the kind of error: its message could quote a request, and a request carries a family code. */
+const logFailure = (what: string, err: unknown): void => { console.error(`[cloud] ${what}:`, (err as { name?: string } | null)?.name ?? 'error'); };
+/** Asking again is safe only for a request that changes nothing; never while the object is overloaded. */
+const mayRetry = (request: Request, err: unknown): boolean => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+  const e = err as { retryable?: boolean; overloaded?: boolean } | null;
+  return !e?.overloaded && e?.retryable !== false;
+};
 
 export default {
   async fetch(request: Request, env: CloudflareEnv): Promise<Response> {
@@ -42,12 +57,21 @@ export default {
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       const cloud = env.FAMILY_CLOUD;
       if (!cloud) return handleApi(request, undefined);
+      // the object restarts at every release, and can be busy: a read is asked once more at once,
+      // anything else is left to the device, which tries again later (a write sent twice could
+      // land twice)
+      const spare = request.method === 'GET' || request.method === 'HEAD' ? request.clone() : null;
       try {
         return await cloud.get(cloud.idFromName(CLOUD_OBJECT)).fetch(request);
       } catch (err) {
-        // the object restarts at every release, and can be busy: the device simply tries again later
-        console.error('[cloud] the family cloud did not answer:', (err as { name?: string } | null)?.name ?? 'error');
-        return new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'content-type': 'application/json; charset=utf-8', ...OWN } });
+        logFailure('the family cloud did not answer', err);
+        if (!spare || !mayRetry(request, err)) return unavailable();
+      }
+      try {
+        return await cloud.get(cloud.idFromName(CLOUD_OBJECT)).fetch(spare);
+      } catch (err) {
+        logFailure('the family cloud did not answer again', err);
+        return unavailable();
       }
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') return text(405, 'Method not allowed', { allow: 'GET, HEAD' });

@@ -158,7 +158,8 @@ New players start with the five starter pieces (`CATALOGS.starterFurniture`) own
 | `checkPin(pin): boolean` | No state change. | none |
 | `setPin(pin): Result` | Sets or changes the 4-digit PIN. | none |
 | `pinChallenge(): {a, b}` | Two-digit × two-digit question for a forgotten PIN. | none |
-| `resetPin(challenge, answer): Result` | A right answer clears the PIN. | none |
+| `resetPin(challenge, answer, newPin?): Result` | Without `newPin` only checks the answer; with it a right answer replaces the PIN in one step (never a moment without one). `not_allowed` on a device in a family cloud. | none |
+| `resetPinWithCode(code, newPin?): Result` | The same on a device in a family cloud, with the family code (compared on the device). | none |
 | `completeSetup(): Result` | Also seeds the suggested Premios, inactive. | none |
 | `addTask(input): Result<TaskDef>` | Creates a task. | `new_day` (possible) |
 | `updateTask(id, patch): Result<TaskDef>` | Today's open quests follow the edit. | `new_day` (possible) |

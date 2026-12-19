@@ -60,7 +60,7 @@ export interface ScreenProps {
    */
   lesson: { quest?: QuestId; practice?: { packId: PackId; skills: string[]; mode: StudyMode; questions: number } };
   /** Zona de papás (PIN gate inside). */
-  parent: { page?: 'home' | 'tasks' | 'approvals' | 'premios' | 'letters' | 'options' | 'backup' };
+  parent: { page?: 'home' | 'tasks' | 'approvals' | 'premios' | 'letters' | 'family' | 'options' | 'backup' };
 }
 
 export type ScreenId = keyof ScreenProps;

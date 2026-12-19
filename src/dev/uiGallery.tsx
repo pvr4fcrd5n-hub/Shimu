@@ -47,6 +47,9 @@ import {
   type IconName,
 } from '@/ui/kit';
 
+import { CLOUD_GALLERY_CSS, CloudGallery } from './galleryCloud';
+import { TITLE_GALLERY_CSS, TitleGallery } from './galleryTitle';
+
 setUiSoundHandler((n) => {
   (window as unknown as { __sounds?: string[] }).__sounds?.push(n);
 });
@@ -766,6 +769,7 @@ function App() {
             #{s}
           </a>
         ))}
+        <a href="?cloud=index">nube de familia</a>
       </nav>
       <main class="g-page">
         <ButtonsSection />
@@ -783,4 +787,38 @@ function App() {
   );
 }
 
-render(<App />, document.getElementById('ui-gallery')!);
+// ?cloud=index (or a state): the family cloud screens, one state per page (src/dev/galleryCloud.tsx)
+const cloudState = new URLSearchParams(location.search).get('cloud');
+function CloudApp({ state }: { state: string }) {
+  useEffect(() => {
+    (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      (window as unknown as { __ready: boolean }).__ready = true;
+    })));
+  }, []);
+  return (
+    <>
+      <style>{GALLERY_CSS + CLOUD_GALLERY_CSS}</style>
+      <World />
+      <CloudGallery state={state} />
+      <ToastHost />
+    </>
+  );
+}
+// ?title=index (or a state): the title screen's family-cloud cases (src/dev/galleryTitle.tsx)
+const titleState = new URLSearchParams(location.search).get('title');
+function TitleApp({ state }: { state: string }) {
+  useEffect(() => {
+    (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      (window as unknown as { __ready: boolean }).__ready = true;
+    })));
+  }, []);
+  return (
+    <>
+      <style>{GALLERY_CSS + CLOUD_GALLERY_CSS + TITLE_GALLERY_CSS}</style>
+      <World />
+      <TitleGallery state={state} />
+      <ToastHost />
+    </>
+  );
+}
+render(titleState ? <TitleApp state={titleState} /> : cloudState ? <CloudApp state={cloudState} /> : <App />, document.getElementById('ui-gallery')!);

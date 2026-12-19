@@ -11,6 +11,7 @@
 .s-vis__twin {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   width: 180px;
   padding-top: var(--sp-2);
@@ -51,6 +52,22 @@
   background: var(--c-rose);
   box-shadow: 0 4px 0 var(--c-berry);
 }
+/* a sibling who plays on another device: when it was last saved (small, calm) */
+.s-vis__ago {
+  position: relative;
+  margin-top: 8px;
+  /* one line under the name chip, wider than the picture if it needs to be */
+  width: max-content;
+  max-width: min(320px, 90vw);
+  justify-self: center;
+  white-space: nowrap;
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
 .s-vis__wave {
   position: absolute;
   left: 62%;
@@ -78,6 +95,8 @@
 }
 .s-vis__top { display: flex; align-items: center; gap: var(--sp-3); width: 100%; }
 .s-vis__top .s-vis__ask { flex: 1 1 auto; text-align: left; }
+.s-vis__ask-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.s-vis__ask-col .s-vis__ago { justify-self: auto; margin-top: 0; padding-inline: 0; background: none; max-width: 100%; white-space: normal; }
 .s-vis__twin.is-small { flex: none; width: 118px; padding-top: 0; }
 .s-vis__twin.is-small .s-vis__pic { width: 100px; height: 100px; }
 .s-vis__twin.is-small .s-vis__name { margin-top: -10px; font-size: var(--fs-md); padding: 2px var(--sp-3); }

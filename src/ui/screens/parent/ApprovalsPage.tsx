@@ -11,12 +11,16 @@ import { diffDays } from '../../../core/util/time';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, confetti, cx } from '../../kit';
 import { ChildAvatar, Note, RewardLine, icon, relativeDay, notify } from './common';
+import { DELIVER_LATER, playsElsewhere, reachesLater } from '../../cloud/elsewhere';
 
 export function ApprovalsPage() {
   const app = useApp();
   const list = useSave(save => approvals(save));
   const today = useSave((_, env) => env.day);
   const [leaving, setLeaving] = useState<Record<string, 'yes' | 'no'>>({});
+  // children who play on another device (family cloud): the answer travels to their device
+  const away = useSave(save => save.order.filter(id => playsElsewhere(save, id)).join(','));
+  const isAway = (pid: string): boolean => away.split(',').includes(pid);
 
   const decide = (a: ApprovalItem, yes: boolean): void => {
     const key = `${a.profileId}/${a.quest.id}`;
@@ -25,8 +29,9 @@ export function ApprovalsPage() {
       const r = app.ok(app.actions.approveQuest(a.profileId, a.quest.id, yes));
       setLeaving(l => { const n = { ...l }; delete n[key]; return n; });
       if (r === null) return;
-      if (yes) notify({ text: `¡Aprobada! ${a.profileName} ya recibió su premio.`, icon: 'check', tone: 'leaf' });
-      else notify({ text: a.quest.day === today ? `${a.profileName} puede intentarla otra vez hoy.` : 'Listo, esa no cuenta.', icon: 'refresh', tone: 'sky' });
+      const later = isAway(a.profileId) ? ` ${reachesLater(a.profileName)}` : '';
+      if (yes) notify({ text: later ? `¡Aprobada!${later}` : `¡Aprobada! ${a.profileName} ya recibió su premio.`, icon: 'check', tone: 'leaf' });
+      else notify({ text: (a.quest.day === today ? `${a.profileName} puede intentarla otra vez hoy.` : 'Listo, esa no cuenta.') + later, icon: 'refresh', tone: 'sky' });
     }, 260);
   };
 
@@ -34,7 +39,8 @@ export function ApprovalsPage() {
     const n = app.ok(app.actions.approveAll());
     if (n === null) return;
     confetti({ count: 70 });
-    notify({ text: n === 1 ? '¡Aprobada!' : `¡${n} aprobadas!`, icon: 'check', tone: 'leaf' });
+    const later = list.some(a => isAway(a.profileId)) ? ' A quien juega en otro dispositivo le llega cuando se conecte.' : '';
+    notify({ text: (n === 1 ? '¡Aprobada!' : `¡${n} aprobadas!`) + later, icon: 'check', tone: 'leaf' });
   };
 
   if (!list.length) {
@@ -67,6 +73,7 @@ export function ApprovalsPage() {
             <h3>{items[0].profileName}</h3>
             <span class="s-parent__pill">{items.length}</span>
           </header>
+          {isAway(pid) && <p class="s-parent__away"><Icon name="cloud" size={20} />Juega en otro dispositivo. {DELIVER_LATER}</p>}
           <ul class="s-parent__approvals">
             {items.map(a => {
               const q = a.quest;

@@ -22,7 +22,7 @@ export class Server {
   now: number;
   constructor(start: number) { this.now = start; }
   async call(method: string, path: string, body?: unknown): Promise<{ status: number; json: any }> {
-    const headers = new Headers({ 'cf-connecting-ip': '10.0.0.9' });
+    const headers = new Headers({ 'cf-connecting-ip': '10.0.0.9', 'x-shimu': '1' });
     if (body !== undefined) headers.set('content-type', 'application/json');
     const res = await handleApi(new Request('https://shimu.test' + path, {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body),
@@ -31,7 +31,7 @@ export class Server {
     return { status: res.status, json: text ? JSON.parse(text) : null };
   }
   async createFamily(): Promise<string> {
-    const r = await this.call('POST', '/api/v1/families');
+    const r = await this.call('POST', '/api/v1/families', {}); // as the client sends it (JSON, like every write)
     if (r.status !== 201) throw new Error(`create family: ${r.status}`);
     return r.json.code as string;
   }

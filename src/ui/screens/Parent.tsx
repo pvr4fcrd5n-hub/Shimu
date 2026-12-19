@@ -1,7 +1,8 @@
 /**
  * Zona de papás (`parent`, full): the one area for the adult. A PIN gate first (create one on the
  * first visit, then a 3-step welcome); then nine pages: Inicio, Tareas, Estudio, Aprobar, Premios,
- * Cartas, Jugadores, Opciones, Respaldo. Phone: washi tabs under the title. Tablet: a side rail.
+ * Cartas, Jugadores, Opciones, Respaldo, and Familia (the family cloud) only when this site offers
+ * the cloud or the device is linked. Phone: washi tabs under the title. Tablet: a side rail.
  *
  * The unlock lives in this component only: closing the screen (or reopening it) always asks for
  * the PIN again, and so does coming back to the app after a few minutes away.
@@ -23,6 +24,9 @@ import { LettersPage } from './parent/LettersPage';
 import { PlayersPage } from './parent/PlayersPage';
 import { OptionsPage } from './parent/OptionsPage';
 import { BackupPage } from './parent/BackupPage';
+import { FamilyPage } from './parent/FamilyPage';
+import { useCloudOffer } from '../cloud/useCloud';
+import { pickerScreen } from '../cloud/launch';
 import './Parent.css';
 
 /** Away from the app this long (ms) → the PIN is asked again. */
@@ -36,6 +40,7 @@ const NAV: { id: ParentPage; label: string; icon: IconName }[] = [
   { id: 'premios', label: 'Premios', icon: 'coupon' },
   { id: 'letters', label: 'Cartas', icon: 'mail' },
   { id: 'players', label: 'Jugadores', icon: 'hug' },
+  { id: 'family', label: 'Familia', icon: 'cloud' },
   { id: 'options', label: 'Opciones', icon: 'settings' },
   { id: 'backup', label: 'Respaldo', icon: 'save' },
 ];
@@ -76,7 +81,7 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
     const below = app.ui.get().stack.slice(0, -1).map(e => e.id);
     if (save.activeProfile || below.includes('title') || below.includes('creator')) { close(); return; }
     app.ui.home();
-    app.ui.open(save.order.length ? 'title' : 'creator', {});
+    app.ui.open(pickerScreen(app), {});
   };
 
   // phone tabs scroll sideways: keep the current one in view (e.g. after "Carta" on Inicio)
@@ -105,6 +110,9 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
   const pending = useSave(save => approvals(save).length);
   const toDeliver = useSave(save => premiosToDeliver(save).length);
   const counts: Partial<Record<ParentPage, number>> = { approvals: pending, premios: toDeliver };
+  // family cloud: one same-origin ping once the zone is unlocked; "Familia" only when offered or linked
+  const cloudShown = useCloudOffer(unlocked && hasPin);
+  const nav = NAV.filter(n => n.id !== 'family' || cloudShown);
 
   if (!unlocked || !hasPin) {
     return <Gate hasPin={hasPin} setupDone={setupDone} onClose={exit} onUnlock={() => setUnlocked(true)} />;
@@ -137,7 +145,7 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
           class="s-parent__tabs"
           label="Secciones"
           tone="honey"
-          items={NAV.map(n => ({ id: n.id, label: n.label, icon: n.icon, count: counts[n.id] || undefined }))}
+          items={nav.map(n => ({ id: n.id, label: n.label, icon: n.icon, count: counts[n.id] || undefined }))}
           value={page}
           onChange={p => go(p)}
           idBase="s-parent"
@@ -146,7 +154,7 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
     >
       <div class="s-parent__layout" ref={bodyRef}>
         <nav class="s-parent__rail" aria-label="Secciones">
-          {NAV.map(n => (
+          {nav.map(n => (
             <button
               key={n.id}
               type="button"
@@ -168,6 +176,7 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
           {page === 'premios' && <PremiosPage />}
           {page === 'letters' && <LettersPage intent={intent} />}
           {page === 'players' && <PlayersPage />}
+          {page === 'family' && <FamilyPage />}
           {page === 'options' && <OptionsPage />}
           {page === 'backup' && <BackupPage status={app.game.status} />}
         </div>

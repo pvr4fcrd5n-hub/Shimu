@@ -1,0 +1,579 @@
+/* =============================================================================
+   Family cloud screens: the code box (.s-cloud-code), "Unirme con un código"
+   (.s-cloud-join), "¿Quién juega aquí?" (.s-cloud-who), the PIN layer over them
+   (.s-cloud-gate) and the parents' "Familia" page (.s-family__*).
+   ============================================================================= */
+
+/* ── the code box ── */
+.s-cloud-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.s-cloud-code__frame {
+  position: relative;
+  border-radius: var(--r-lg);
+  cursor: text;
+}
+.s-cloud-code__boxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.s-cloud-code__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.s-cloud-code__box {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 11.5vw, 56px);
+  height: clamp(58px, 15vw, 68px);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line), inset 0 -4px 0 var(--surface-sunken);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: clamp(1.6rem, 6.6vw, 2.1rem);
+  color: var(--ink);
+  transition: box-shadow var(--dur-press) ease;
+}
+.s-cloud-code__box.is-full {
+  box-shadow: inset 0 0 0 2px var(--c-lilac), inset 0 -4px 0 var(--c-lilac-soft);
+}
+.s-cloud-code__box.is-here {
+  box-shadow: inset 0 0 0 3px var(--focus), inset 0 -4px 0 var(--c-lilac-soft);
+}
+.s-cloud-code__box.is-bad {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  box-shadow: inset 0 0 0 3px var(--danger);
+}
+.s-cloud-code__dash {
+  margin-left: 4px;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  color: var(--ink-soft);
+}
+/* two groups of five side by side when they fit; one under the other otherwise */
+@media (max-width: 699.98px) {
+  .s-cloud-code__dash { display: none; }
+}
+/* the boxes follow the width of the frame (not the screen): on a tablet both groups share one line
+   inside the panel, with room around them; the dash only shows when they do */
+@supports (container-type: inline-size) {
+  .s-cloud-code__frame { container-type: inline-size; padding: var(--sp-2); }
+  .s-cloud-code__box { width: clamp(44px, calc((100cqi - 96px) / 10), 56px); }
+  .s-cloud-code__dash { display: inline; }
+  @container (max-width: 539.98px) {
+    .s-cloud-code__dash { display: none; }
+  }
+}
+/* the real field: over the boxes, invisible, so taps, typing and paste go to it */
+.s-cloud-code__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px; /* no zoom on focus */
+  border: 0;
+  padding: 0;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+}
+.s-cloud-code__frame:focus-within {
+  box-shadow: var(--ring-focus);
+}
+.s-cloud-code.is-disabled .s-cloud-code__boxes {
+  opacity: 0.6;
+}
+.s-cloud-code__under {
+  min-height: 26px;
+  text-align: center;
+  font-size: var(--fs-md);
+}
+.s-cloud-code__hint {
+  color: var(--ink-soft);
+}
+.s-cloud-code__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger-ink);
+  font-weight: var(--fw-semi);
+}
+
+/* ── shared step headers ── */
+.s-cloud-join,
+.s-cloud-who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.s-cloud-join__head,
+.s-cloud-who__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+.s-cloud-join__medal,
+.s-cloud-who__medal {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 3px var(--tone-face);
+}
+.s-cloud-join__title,
+.s-cloud-who__title {
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+}
+.s-cloud-join__lead,
+.s-cloud-who__lead {
+  color: var(--ink-soft);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  max-width: 34em;
+}
+
+/* ── join ── */
+.s-cloud-join__warn {
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--c-honey-soft);
+  box-shadow: inset 0 0 0 2px var(--c-honey);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.s-cloud-join__warn ul {
+  margin: var(--sp-2) 0 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.s-cloud-join__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+.s-cloud-join__actions > .k-btn {
+  flex: 1 1 160px;
+}
+.s-cloud-join__actions > .s-cloud-join__go {
+  flex-grow: 2;
+}
+
+/* ── who plays here ── */
+.s-cloud-who__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.s-cloud-who__card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-paper);
+}
+.s-cloud-who__card.is-here {
+  box-shadow: var(--shadow-paper), inset 0 0 0 3px var(--c-leaf);
+}
+.s-cloud-who__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.s-cloud-who__name {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xl);
+  overflow-wrap: anywhere;
+}
+.s-cloud-who__where {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: var(--fs-md);
+}
+.s-cloud-who__error {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--danger-ink);
+  font-size: var(--fs-md);
+}
+.s-cloud-who__bring {
+  grid-column: 1 / -1;
+}
+@media (min-width: 560px) {
+  .s-cloud-who__card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .s-cloud-who__bring {
+    grid-column: auto;
+  }
+}
+.s-cloud-who__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.s-cloud-initial {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  color: var(--c-violet-ink);
+}
+
+/* ── the PIN over a step (title screen) ── */
+.s-cloud-gate {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  background: var(--surface);
+  padding: var(--safe-t, 0) var(--safe-r, 0) var(--safe-b, 0) var(--safe-l, 0);
+}
+
+/* ── the parents' "Familia" page ── */
+.s-family__checking {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+}
+.s-family__step {
+  padding-block: var(--sp-2);
+}
+.s-family__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-paper-flat), inset 0 0 0 2px var(--c-paper-line);
+}
+.s-family__intro-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.s-family__intro-medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 3px var(--tone-face);
+}
+.s-family__intro-title {
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-tight);
+}
+.s-family__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.s-family__lines li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+}
+.s-family__line-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 2px var(--tone-face);
+}
+.s-family__privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.s-family__privacy > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.s-family__intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+.s-family__intro-actions > .k-btn {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding-inline: var(--sp-4);
+}
+/* "Crear código de familia" is longer than a narrow phone button: let it wrap like a block button */
+.s-family__intro-actions > .k-btn .k-btn__label {
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.s-family__code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.s-family__code {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-honey);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: clamp(1.75rem, 8vw, 2.5rem);
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  user-select: all;
+  -webkit-user-select: all;
+}
+.s-family__code-dash {
+  color: var(--ink-soft);
+  letter-spacing: 0;
+}
+.s-family__code-row > .k-btn {
+  flex: 1 1 140px;
+  max-width: 260px;
+}
+@media (max-width: 480px) {
+  .s-family__code { width: 100%; justify-content: center; }
+  .s-family__code-row > .k-btn { max-width: none; }
+}
+
+.s-family__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--tone-soft);
+  box-shadow: inset 0 0 0 2px var(--tone-face);
+}
+.s-family__status-cloud {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.s-family__status-text {
+  flex: 1 1 180px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semi);
+  line-height: var(--lh-snug);
+}
+.s-family__sync {
+  flex: 1 1 auto;
+}
+@media (min-width: 700px) {
+  .s-family__sync { flex: 0 0 auto; }
+}
+.s-family__sync-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: calc(var(--sp-2) * -1);
+  color: var(--c-moss-ink);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semi);
+}
+
+.s-family__players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-3);
+}
+@media (min-width: 900px) {
+  .s-family__players { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+}
+.s-family__player,
+.s-family__parked {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+}
+.s-family__player.is-here {
+  box-shadow: inset 0 0 0 2px var(--c-leaf);
+}
+.s-family__player-info,
+.s-family__parked-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.s-family__player-name {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+.s-family__player-level {
+  color: var(--ink-soft);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+}
+.s-family__player-where,
+.s-family__player-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.s-family__player-bring,
+.s-family__player-fail,
+.s-family__parked-actions {
+  grid-column: 1 / -1;
+}
+.s-family__parked-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.s-family__parked-actions > .k-btn {
+  flex: 1 1 160px;
+}
+.s-family__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.s-family__more-toggle {
+  align-self: flex-start;
+}
+/* the gone card's two long buttons: one under the other on narrow screens */
+.s-family__gone .s-parent__note-actions > .k-btn {
+  flex: 1 1 100%;
+}
+@media (min-width: 700px) {
+  .s-family__gone .s-parent__note-actions > .k-btn { flex: 0 0 auto; }
+}
+
+/* every button on the Familia page fits its card: long labels wrap instead of pushing the page sideways */
+.s-family .k-btn {
+  max-width: 100%;
+  min-width: 0;
+}
+.s-family .k-btn__label {
+  white-space: normal;
+  text-wrap: balance;
+}
+.s-family__gone-title {
+  font-weight: var(--fw-bold);
+}
+
+/* saved progress: the two copies side by side, the one further along marked */
+.s-family__compare {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.s-family__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+  min-width: 0;
+}
+.s-family__copy.is-ahead {
+  box-shadow: inset 0 0 0 3px var(--c-moss);
+  background: var(--c-leaf-soft);
+}
+.s-family__copy-title {
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.s-family__copy-sub {
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+  line-height: var(--lh-snug);
+}
+.s-family__copy-facts {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-md);
+}
+.s-family__copy-facts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.s-family__copy-ahead {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--c-moss-ink);
+}
+
+/* the last "Sí, borrar": the safe button where the finger was, the destructive one asleep for a moment */
+.s-family__final-actions {
+  flex-wrap: wrap;
+}
+.s-family__final-yes[disabled] {
+  opacity: 0.55;
+}

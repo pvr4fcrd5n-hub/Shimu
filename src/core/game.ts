@@ -285,8 +285,13 @@ export interface GameActions {
   setPin(pin: string): Result;
   /** A two-digit × two-digit multiplication to reset a forgotten PIN. */
   pinChallenge(): family.PinChallenge;
-  /** Answer the challenge: right answer clears the PIN (ask for a new one next). */
-  resetPin(challenge: family.PinChallenge, answer: number): Result;
+  /**
+   * Answer the challenge. Without `newPin` only checks it; with `newPin` a right answer replaces the
+   * PIN in one step (never a moment without one). `not_allowed` on a device in a family cloud.
+   */
+  resetPin(challenge: family.PinChallenge, answer: number, newPin?: string): Result;
+  /** "Forgot the PIN" on a device in a family cloud: the family code; as `resetPin` (checks, or replaces the PIN in one step). */
+  resetPinWithCode(code: string, newPin?: string): Result;
   /** First setup done (also creates the suggested Premios, inactive). */
   completeSetup(): Result;
   /** Create a task. */
@@ -665,7 +670,8 @@ export function createGame(opts: GameOptions): Game {
       now: clock.now(), day: gameDay(store.get(), clock.now()), data, learning, emit: () => {},
       rng: createRng(seedFrom(baseSeed, 'pin', clock.now(), readCounter++)),
     }),
-    resetPin: (challenge, answer) => act('resetPin', (s, ctx) => family.resetPin(s, ctx, challenge, answer), true),
+    resetPin: (challenge, answer, newPin) => act('resetPin', (s, ctx) => family.resetPin(s, ctx, challenge, answer, newPin), true),
+    resetPinWithCode: (code, newPin) => act('resetPinWithCode', (s, ctx) => family.resetPinWithCode(s, ctx, code, newPin), true),
     completeSetup: () => act('completeSetup', (s, ctx) => {
       family.seedCoupons(s, ctx);
       family.completeSetup(s);
