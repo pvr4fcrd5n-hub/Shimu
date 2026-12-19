@@ -10,7 +10,7 @@ import {
 import { isFurnitureCollection } from '../../src/data/collections';
 import { canPlace, normalizeRoom } from '../../src/core/room';
 import type { RoomState } from '../../src/core/types';
-import { SHIMU_SPOTS } from '../../src/data/questTemplates';
+import { CUMBRE_SPOTS, SHIMU_SPOTS } from '../../src/data/questTemplates';
 import { CONFIG } from '../../src/core/config';
 
 // ── Design numbers (docs/GAME_DESIGN.md §10, §11). Repeated here on purpose: the test is the check. ──
@@ -22,14 +22,14 @@ const SHOP_TIERS = [1, 3, 6, 9, 12];
 const FURNITURE_PRICE: Record<1 | 2 | 3, [number, number]> = { 1: [20, 70], 2: [80, 160], 3: [180, 320] };
 const ROOM_STYLE_PRICE: [number, number] = [60, 180];
 const ISLAND_STARS: Record<string, number> = { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 280 };
-const SOON = ['cumbre', 'numeros'];
+const SOON = ['numeros'];
 const FIESTA = { from: '12-16', to: '01-06' };
 const SHIMU_FRIENDS = ['tula', 'robin', 'castor', 'luna', 'coco', 'tito', 'brisa', 'mimi'];
 const FRIEND_SPECIES: Record<string, string> = {
   tula: 'tortuga', robin: 'petirrojo', castor: 'castor', luna: 'ajolote',
   coco: 'capibara', tito: 'mapache', brisa: 'pelicano', mimi: 'colibri',
 };
-const NPC_SPECIES = ['tortuga', 'castor', 'petirrojo', 'capibara', 'mapache', 'pelicano', 'colibri'];
+const NPC_SPECIES = ['tortuga', 'castor', 'petirrojo', 'capibara', 'mapache', 'pelicano', 'colibri', 'borreguito'];
 
 const ICONS = new Set(('explore quests boxes bag outfits fly map home shop pearl star heart xp streak freeze check ' +
   'close back next plus minus edit trash lock unlock speaker mute music settings mail gift parent calendar clock ' +
@@ -37,11 +37,13 @@ const ICONS = new Set(('explore quests boxes bag outfits fly map home shop pearl
   'cuerpo familia creatividad habito otro ingles mate espanol ciencias shirt hat sofa shell bug fish fruit ' +
   'flower seed boxSmall boxMedium boxBig coupon balloon lighthouse book pencil bed broom tooth plate paw sun ' +
   'moon cloud rain snow trophy medal crown key bell note dice puzzle water tree pet shower clothes trashbin dish ' +
-  'backpack ball bike paint piano pray hug sleep apple glass tv phone').split(' '));
+  'backpack ball bike paint piano pray hug sleep apple glass tv phone telescope').split(' '));
 
 const C = CATALOGS;
 const outfits = C.itemList.filter(i => i.kind === 'outfit');
-const finds = C.itemList.filter(i => i.kind === 'find');
+// Island finds. The Gran Telescopio's constellations (tag 'constelacion') are finds of the Álbum only:
+// they never spawn and are not sold; tests/data/constellations.test.ts checks them.
+const finds = C.itemList.filter(i => i.kind === 'find' && i.find?.tag !== 'constelacion');
 const furniture = C.itemList.filter(i => i.kind === 'furniture');
 const styles = C.itemList.filter(i => i.kind === 'wall' || i.kind === 'floor');
 const outfitCollections = C.collections.filter(c => !isFurnitureCollection(c));
@@ -294,12 +296,12 @@ describe('finds and other things', () => {
     }
   });
 
-  it('finds appear on existing, open islands; coral and bosque each have exclusives', () => {
+  it('finds appear on existing, open islands; coral, bosque and cumbre each have exclusives', () => {
     for (const f of finds) {
       expect(f.find!.islands.length, f.id).toBeGreaterThan(0);
       for (const isl of f.find!.islands) expect(openIslands.has(isl), `${f.id} ${isl}`).toBe(true);
     }
-    for (const isl of ['shimu', 'coral', 'bosque']) {
+    for (const isl of ['shimu', 'coral', 'bosque', 'cumbre']) {
       const only = finds.filter(f => f.find!.islands.length === 1 && f.find!.islands[0] === isl);
       expect(only.length, isl).toBeGreaterThanOrEqual(4);
     }
@@ -373,7 +375,8 @@ describe('finds and other things', () => {
   });
 
   it('stickers exist for the streak, the lighthouse and every friend', () => {
-    const keys = ['streak14', 'faro', 'faro_oro', ...[...npcIds].map(n => `friend:${n}`)];
+    // 'constelaciones': all 12 constellations of the Gran Telescopio (CONFIG.telescope.allSticker).
+    const keys = ['streak14', 'faro', 'faro_oro', 'constelaciones', ...[...npcIds].map(n => `friend:${n}`)];
     expect(Object.keys(C.stickers).sort()).toEqual(keys.sort());
     for (const id of Object.values(C.stickers)) expect(itemDef(id)?.kind, id).toBe('sticker');
   });
@@ -663,6 +666,31 @@ describe('npcs', () => {
     }
   });
 
+  it('Estela never says a bubble another friend says (her voice is her own)', () => {
+    const all = (d: NonNullable<typeof C.dialogue[string]>) => [
+      ...d.first, ...d.daily.flat(), ...Object.values(d.levels).flat(), ...d.giftLoved, ...d.giftLiked,
+      ...d.thanks, ...d.cheerTodo, ...d.cheerDone, ...(d.fiesta ?? []).flat(),
+    ];
+    const others = new Set(Object.entries(C.dialogue).filter(([id]) => id !== 'estela').flatMap(([, d]) => all(d)));
+    const mine = all(C.dialogue.estela!);
+    expect(mine.filter(b => others.has(b))).toEqual([]);
+    expect(mine.filter((b, i) => mine.indexOf(b) !== i)).toEqual([]);
+  });
+
+  it('Estela (Cumbre Estelar) has the richest set: 14+ daily chats, 8+ fiesta chats', () => {
+    const d = C.dialogue.estela!;
+    const most = (f: (x: typeof d) => number) => Math.max(...Object.entries(C.dialogue).filter(([id]) => id !== 'estela').map(([, x]) => f(x)));
+    expect(d.daily.length).toBeGreaterThanOrEqual(Math.max(14, most(x => x.daily.length)));
+    expect(d.fiesta!.length).toBeGreaterThanOrEqual(Math.max(8, most(x => x.fiesta?.length ?? 0)));
+    for (const k of ['giftLoved', 'giftLiked', 'thanks', 'cheerTodo', 'cheerDone'] as const) {
+      expect(d[k].length, k).toBeGreaterThanOrEqual(most(x => x[k].length));
+    }
+    // two of her loves come from her own island, one is a treat
+    const loves = C.npcs.estela!.loves.map(id => itemDef(id)!);
+    expect(loves.filter(i => i.find?.islands.includes('cumbre')).length).toBeGreaterThanOrEqual(2);
+    expect(loves.some(i => i.kind === 'gift')).toBe(true);
+  });
+
   it('Miss Robin speaks some English in her daily chats', () => {
     const daily = C.dialogue.robin!.daily.flat().join(' ');
     for (const w of ['Hello', 'Good morning', 'Thank you']) expect(daily.includes(w) || C.dialogue.robin!.first.join(' ').includes(w), w).toBe(true);
@@ -749,10 +777,12 @@ describe('island quest templates', () => {
           expect(C.npcs[g.npc]!.island, q.id).toBe(q.island);
           if (q.npc) expect(q.npc, q.id).toBe(g.npc);
           break;
-        case 'visit':
-          expect(q.island, q.id).toBe('shimu');
-          expect(SHIMU_SPOTS as readonly string[], q.id).toContain(g.spot);
+        case 'visit': {
+          const spots: Partial<Record<string, readonly string[]>> = { shimu: SHIMU_SPOTS, cumbre: CUMBRE_SPOTS };
+          expect(spots[q.island], `${q.id}: no visit spots listed for ${q.island}`).toBeDefined();
+          expect(spots[q.island], q.id).toContain(g.spot);
           break;
+        }
         case 'water':
           expect(g.count, q.id).toBeGreaterThan(0);
           expect(g.count, q.id).toBeLessThanOrEqual(6); // six plots
@@ -767,6 +797,23 @@ describe('island quest templates', () => {
           break;
       }
     }
+  });
+
+  it('Cumbre Estelar: ten Aventuras on its own spots; its spot ids never clash with Isla Shimu\'s', () => {
+    const cu = Q.filter(q => q.island === 'cumbre');
+    expect(cu).toHaveLength(10);
+    for (const q of cu) expect(q.id.startsWith('q_cumbre_'), q.id).toBe(true);
+    for (const q of cu) expect([...q.title].length, q.id).toBeLessThanOrEqual(28);
+    // visit events carry no island: a spot id must belong to one island only
+    expect(CUMBRE_SPOTS.filter(s => (SHIMU_SPOTS as readonly string[]).includes(s))).toEqual([]);
+  });
+
+  it('Cumbre Estelar finds: snow and sky things, no shells or fish, one legendary', () => {
+    const cu = finds.filter(f => f.find!.islands.includes('cumbre'));
+    expect(cu.length).toBeGreaterThanOrEqual(10);
+    expect(cu.filter(f => f.find!.tag === 'concha' || f.find!.tag === 'pez')).toEqual([]);
+    for (const tag of ['flor', 'fruta', 'bicho', 'tesoro']) expect(cu.filter(f => f.find!.tag === tag).length, tag).toBeGreaterThanOrEqual(2);
+    expect(cu.filter(f => f.rarity === 4).map(f => f.id)).toEqual(['f_star_fragment']);
   });
 
   it('seasonal deliveries ask for items that are on sale in that same season', () => {

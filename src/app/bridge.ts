@@ -240,6 +240,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       const h = hour();
       if (isl === 'coral') track = 'coral';
       else if (isl === 'bosque') track = 'bosque';
+      else if (isl === 'cumbre') track = 'cumbre';
       else if (h >= 20.5 || h < 6) track = 'home_night';
       else if (worldState(save, game.env()).season === 'fiesta') track = 'festive';
       else track = h >= 17.5 ? 'home_evening' : 'home_day';
@@ -384,6 +385,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'rosca': ui.open('rosca', {}); break;
       case 'cafe': ui.open('talk', { npc: 'coco' }); break;
       case 'bench': world.emote('sit'); break;
+      // looking through it is the visit ("Mira por el Gran Telescopio"), not walking past it
+      case 'telescope': ui.open('telescope', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       default: break;
     }
   }
@@ -393,7 +396,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   off.push(world.on('stick', s => { ui.set({ stick: s }); }));
   off.push(world.on('moving', m => { ui.set({ moving: m.moving }); }));
   off.push(world.on('label', l => { ui.set({ word: { id: wordSeq++, es: l.es, en: l.en } }); app.say(l.en, 'en'); }));
-  off.push(world.on('arrive', () => { music(); }));
+  // a new island: the last English word belongs to the island just left
+  off.push(world.on('arrive', () => { music(); if (ui.get().word) ui.set({ word: null }); }));
   off.push(world.on('interact', ({ target }) => {
     if (ui.get().stack.length) return;
     audio.sfx('tap');
@@ -401,7 +405,10 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     else if (target.kind === 'visitor') ui.open('visitor', { profile: target.id });
     else openSpot(target);
   }));
-  off.push(world.on('visit', ({ spot }) => { if (active(game.store.get()) && !roomOpen()) actions.visitSpot(spot); }));
+  off.push(world.on('visit', ({ spot }) => {
+    if (spotOf(spot)?.service === 'telescope') return; // counted when the kid looks through it (openSpot)
+    if (active(game.store.get()) && !roomOpen()) actions.visitSpot(spot);
+  }));
   off.push(world.on('collect', ({ spawn }) => {
     if (roomOpen()) return;
     const isl = world.island();

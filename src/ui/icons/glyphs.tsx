@@ -1050,4 +1050,18 @@ export const GLYPHS = {
       {Dot(12, 19, 0.9)}
     </>
   ),
+  /* Gran Telescopio: a chunky tube on a little tripod, pointing at a sparkle. */
+  telescope: () => (
+    <>
+      {L('M12 13.4 7.4 20.8M12 13.4l4.6 7.4M12 13.4v7.2')}
+      {g('rotate(-28 12 11)',
+        R(4.4, 8.6, 12.4, 4.8, 2.2, K.lilac),
+        R(15.4, 7.6, 3.6, 6.8, 1.5, K.honey),
+        R(2.6, 9.6, 2.4, 2.8, 0.9, K.honey),
+        HiP('M6.6 10.1h6.6'),
+      )}
+      {C(12, 12.4, 1.5, K.honey)}
+      <path class="spark" d={SPARK(19.6, 3.6, 1.9)} />
+    </>
+  ),
 } satisfies Record<string, Glyph>;

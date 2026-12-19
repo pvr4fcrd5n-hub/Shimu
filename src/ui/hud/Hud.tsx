@@ -40,6 +40,7 @@ export function actionFor(t: InteractTarget): { verb: string; icon: IconName; to
     case 'cafe': return { verb: 'Entrar', icon: 'glass', tone: 'peach' };
     case 'bench': return { verb: 'Sentarse', icon: 'sofa', tone: 'lilac' };
     case 'sign': return { verb: 'Leer', icon: 'book', tone: 'lilac' };
+    case 'telescope': return { verb: 'Mirar', icon: 'telescope', tone: 'lilac' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }

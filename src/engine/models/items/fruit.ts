@@ -74,9 +74,9 @@ defineModels({
     return { soft: settle(g), thumb: { y: 0.08 } };
   },
 
-  cherry: (): Model => {
+  cherry: (p): Model => {
     const g = new Geo();
-    const c = '#E8486E';
+    const c = C(p, 0, '#E8486E'); // one colour slot: blue makes the Cumbre's blueberries
     const top: V3 = [0.005, 0.215, -0.01];
     for (const [x, z, r] of [[-0.048, 0.015, 0.056], [0.052, -0.012, 0.054]] as const) {
       g.ball(r, { at: [x, r, z], s: [1.05, 0.95, 1], c: grad(c, 0.3, 0.22) }, 12);

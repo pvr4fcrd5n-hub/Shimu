@@ -1,6 +1,7 @@
 /**
  * The friends. Eight live on Isla Shimu (docs/GAME_DESIGN.md §7); Olita lives on Cayo Coral and
- * Pino in Bosque Susurro (both use player species, so no new 3D work is needed).
+ * Pino in Bosque Susurro (both use player species, so no new 3D work is needed); Estela, a lamb
+ * (friend species `borreguito`), lives on Cumbre Estelar.
  * Each friend wears their own first friendship piece, so the kid can match them at heart level 3.
  */
 import type { NpcDef, NpcId } from '../core/types';
@@ -82,6 +83,14 @@ export const NPC_LIST: NpcDef[] = [
     outfit: wear('pino'),
     loves: ['t_honey', 'f_pinecone', 'f_mushroom_blue'],
     voice: 'Osito dormilón de voz bajita. Todo lo vuelve cuento. "Shhh… ¿oyes? El bosque susurra."',
+  },
+  {
+    id: 'estela', name: 'Estela', role: 'Cuenta estrellas en la cumbre', island: 'cumbre',
+    // fur = wool, belly = face and legs (the species adds pink inner ears and plum hooves)
+    avatar: { species: 'borreguito', fur: '#FFF7EC', belly: '#FFE1CF', accent: '#B9A4F0', eyes: 'sparkle' },
+    outfit: wear('estela'),
+    loves: ['f_ice_crystal', 'f_blueberry', 't_hot_chocolate'],
+    voice: 'Borreguita curiosa que cuenta todo: estrellas, escalones, copos. Habla con asombro. "¡Una, dos, tres… mil estrellas!"',
   },
 ];
 

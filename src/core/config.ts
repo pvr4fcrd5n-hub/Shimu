@@ -266,6 +266,19 @@ export const CONFIG = {
     rosca: { from: '01-05', to: '01-06' },
   },
 
+  // ── Gran Telescopio (Cumbre Estelar): the "Constelación del día". Pearls and XP, never stars. ──
+  telescope: {
+    /** A NEW constellation (the first not yet discovered, one a day). */
+    discoverPearls: 8,
+    discoverXp: 10,
+    /** Extra boxes by how many constellations have been discovered (the 4th, the 8th, the 12th). */
+    milestoneBoxes: { 4: ['small'], 8: ['small'], 12: ['big'] } as Record<number, BoxTier[]>,
+    /** Sticker (key into `ctx.data.stickers`) for discovering them all. */
+    allSticker: 'constelaciones',
+    /** Once all are discovered: the daily "repaso" of one of them. */
+    repeatPearls: 3,
+  },
+
   // ── §10 Pacing targets (for balance tests and catalog checks; logic does not read them) ──
   // A typical child WITH lessons (4 home tasks of mixed effort at ~85%, 3 lessons a day at ~80%
   // right, 2 Aventuras, finds sold): the six-week simulation of the released game (days 1–21),

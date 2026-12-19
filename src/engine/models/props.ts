@@ -7,3 +7,4 @@ import './props/coral';
 import './props/bosque';
 import './props/coral_extra';
 import './props/bosque_extra';
+import './props/cumbre';

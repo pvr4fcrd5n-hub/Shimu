@@ -18,6 +18,11 @@ export interface Model {
   colliders?: [number, number, number][];
   /** Optional animated part, created per placement (kept out of the merged chunks). */
   dyn?: () => Dyn;
+  /**
+   * For a model that is only an animated part (nothing static to measure): how wide it is at each
+   * height (model units), so the camera knows what it hides (see-through window, conversation views).
+   */
+  viewRings?: { bottom: number; top: number; r: number }[];
   /** Preferred thumbnail framing: look-at height and distance multiplier. */
   thumb?: { y?: number; zoom?: number; yaw?: number };
 }

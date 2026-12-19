@@ -3,12 +3,14 @@ import type { IslandId } from '../../core/types';
 import type { IslandDef } from '../islandDef';
 import { BOSQUE } from './bosque';
 import { CORAL } from './coral';
+import { CUMBRE } from './cumbre';
 import { SHIMU } from './shimu';
 
 export const ISLAND_DEFS: Record<IslandId, IslandDef> = {
   shimu: SHIMU,
   coral: CORAL,
   bosque: BOSQUE,
+  cumbre: CUMBRE,
 };
 
 export const islandLayout = (id: IslandId): IslandDef | undefined => ISLAND_DEFS[id];

@@ -59,6 +59,7 @@ function modelBounds(m: Model): THREE.Box3 {
   const b = new THREE.Box3();
   if (m.hard?.vertexCount) b.union(m.hard.bounds());
   if (m.soft?.vertexCount) b.union(m.soft.bounds());
+  for (const r of m.viewRings ?? []) b.union(new THREE.Box3(new THREE.Vector3(-r.r, r.bottom, -r.r), new THREE.Vector3(r.r, r.top, r.r)));
   if (b.isEmpty()) b.set(new THREE.Vector3(-0.3, 0, -0.3), new THREE.Vector3(0.3, 0.6, 0.3));
   return b;
 }
@@ -69,6 +70,7 @@ function modelBounds(m: Model): THREE.Box3 {
  * look past the trunk or the pole instead of treating the whole thing as one fat column.
  */
 function modelRings(m: Model, bounds: THREE.Box3): { bottom: number; top: number; r: number }[] {
+  if (m.viewRings && !m.hard?.vertexCount && !m.soft?.vertexCount) return m.viewRings;
   const y0 = Math.max(0, bounds.min.y), y1 = bounds.max.y, n = 6, h = (y1 - y0) / n;
   if (!(h > 0)) return [];
   const wide = new Array<number>(n).fill(0);

@@ -1,17 +1,19 @@
 /**
  * Álbum (`album`, full): what the kid has found and collected.
  *   Hallazgos    every find by kind; found ones with picture, Spanish name and the English word
- *                (tap = hear it), missing ones as silhouettes with the island where they live
+ *                (tap = hear it), missing ones as silhouettes with the island where they live;
+ *                the last section, Constelaciones (Gran Telescopio), draws each one on a night tile
  *   Colecciones  sets of 4 outfit pieces; a complete set is claimed once (`claimCollection`)
  *   Estampas     the milestone stickers, earned ones shiny, the rest with how to earn them
  */
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { album as albumOf, collections as collectionsOf, type CollectionInfo } from '../../core/selectors';
 import type { IslandId, Reward } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Chip, EmptyState, Icon, Panel, ProgressBar, Tabs, confetti, cx, formatNumber, rewardBurst, toast, uiSound, type IconName, type TabItem } from '../kit';
 import { ThingTile } from './bag/things';
+import { ConstellationArt } from './telescope/ConstellationArt';
 import './Album.css';
 
 type Tab = 'finds' | 'collections' | 'stickers';
@@ -23,6 +25,7 @@ const TAGS: Record<string, { name: string; icon: IconName; tone: string }> = {
   fruta: { name: 'Frutas', icon: 'fruit', tone: 'coral' },
   flor: { name: 'Flores', icon: 'flower', tone: 'berry' },
   tesoro: { name: 'Tesoros', icon: 'trophy', tone: 'honey' },
+  constelacion: { name: 'Constelaciones', icon: 'telescope', tone: 'lilac' },
 };
 
 function islandNames(app: ReturnType<typeof useApp>, ids: IslandId[]): string {
@@ -41,6 +44,27 @@ function FindCard({ item, name, english, found, islands, index }: { item: string
   const app = useApp();
   const [hop, setHop] = useState(0);
   const delay = { animationDelay: `${Math.min(index, 14) * 25}ms` };
+  // a constellation: its drawing on a night tile, never a 3D thumbnail
+  const sky = app.game.data.items[item]?.find?.tag === 'constelacion' ? (app.game.data.constellations ?? []).find(c => c.item === item) : undefined;
+  if (sky && !found) {
+    return (
+      <div class="s-album__find is-missing" style={delay} aria-label="Por descubrir con el Gran Telescopio">
+        <span class="s-album__find-tile"><ConstellationArt unknown size={88} /></span>
+        <span class="s-album__find-name">???</span>
+        <span class="s-album__find-where"><Icon name="telescope" size={18} /><span class="s-album__where-list"><span>Gran Telescopio</span></span></span>
+      </div>
+    );
+  }
+  if (sky) {
+    const sayIt = (): void => { uiSound('tap'); setHop(h => h + 1); app.say(sky.english, 'en'); };
+    return (
+      <button type="button" class="s-album__find" style={delay} onClick={sayIt} aria-label={`${name}. En inglés: ${sky.english}. Escuchar`}>
+        <span class={cx('s-album__find-tile', hop > 0 && 'is-hop')} key={hop}><ConstellationArt c={sky} size={88} /></span>
+        <span class="s-album__find-name">{name}</span>
+        <span class="s-album__find-en" lang="en"><Icon name="speaker" size={18} mono />{sky.english}</span>
+      </button>
+    );
+  }
   if (!found) {
     return (
       <div class="s-album__find is-missing" style={delay} aria-label={`Por encontrar. Vive en ${islandNames(app, islands)}`}>
@@ -65,18 +89,31 @@ function FindCard({ item, name, english, found, islands, index }: { item: string
   );
 }
 
-function FindsTab() {
+function FindsTab({ section }: { section?: string }) {
   const pid = useProfileId();
   const data = useSave((s, env) => albumOf(s, env, pid ?? ''), [pid]);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!section) return;
+    // scroll only the panel's own body (scrollIntoView would also move the frame around it); again
+    // once the frame's entrance has settled
+    const go = (): void => {
+      const el = root.current?.querySelector(`[data-tag="${section}"]`) as HTMLElement | null;
+      const body = el?.closest('.k-panel__body') as HTMLElement | null;
+      if (el && body) body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+    };
+    const timers = [0, 120, 450].map(ms => setTimeout(go, ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
   return (
-    <div class="s-album__finds">
+    <div class="s-album__finds" ref={root}>
       {data.found === 0 && (
         <p class="s-album__lead"><Icon name="search" size={28} /><span>Recoge cosas en la isla y aquí aparecerán, con su nombre en inglés.</span></p>
       )}
       {data.sections.map(sec => {
         const tag = TAGS[sec.tag] ?? { name: sec.tag, icon: 'sparkle' as IconName, tone: 'paper' };
         return (
-          <section key={sec.tag} class="s-album__sec" aria-label={tag.name}>
+          <section key={sec.tag} class="s-album__sec" aria-label={tag.name} data-tag={sec.tag}>
             <header class="s-album__sec-head">
               <span class={cx('s-album__sec-icon', `tone-${tag.tone}`)}><Icon name={tag.icon} size={30} /></span>
               <h3 class="s-album__sec-title">{tag.name}</h3>
@@ -234,7 +271,7 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
         : <span class="s-album__total" aria-label={`Encontraste ${summary.found} de ${summary.total}`}><Icon name="book" size={22} />{summary.found}/{summary.total}</span>}
     >
       <div role="tabpanel" id={`s-album-panel-${tab}`} aria-labelledby={`s-album-tab-${tab}`} class="s-album__panel" key={tab}>
-        {tab === 'finds' && <FindsTab />}
+        {tab === 'finds' && <FindsTab section={props.section} />}
         {tab === 'collections' && <CollectionsTab />}
         {tab === 'stickers' && <StickersTab />}
       </div>

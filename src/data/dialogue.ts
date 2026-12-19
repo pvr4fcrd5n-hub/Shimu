@@ -739,4 +739,83 @@ const pino: NpcDialogue = {
   ],
 };
 
-export const DIALOGUE: Record<NpcId, NpcDialogue> = { tula, robin, castor, luna, coco, tito, brisa, mimi, olita, pino };
+// Estela, the lamb who counts stars (Cumbre Estelar): curious, precise, full of wonder; short sentences.
+const estela: NpcDialogue = {
+  first: [
+    '¡Hola, hola! Soy Estela. En la cumbre cuento estrellas en vez de ovejas.',
+    '¡Una, dos, tres… mil estrellas! Bueno, anoche llegué a novecientas noventa y nueve.',
+    'Subiste hasta acá arriba. ¡Conté tus pasos desde el globo!',
+    'Ven a mirar por el Gran Telescopio. Cada día hay una constelación nueva.',
+  ],
+  daily: [
+    ['Dato de la cumbre: aquí arriba el aire es más frío.', 'Por eso mi lana es tan esponjadita. ¡Muy práctica!'],
+    ['¿Sabías que las estrellas son soles?', 'Están tan, tan lejos que se ven chiquititas.'],
+    ['Atrapé un copo de nieve en mi pezuña.', 'Le conté las puntas: ¡seis! Todos los copos tienen seis.'],
+    ['La Luna no tiene foco ni vela.', 'El Sol la alumbra, y ella nos regala ese brillo de noche.'],
+    ['El Gran Telescopio me lo prestó la Doctora Luna.', 'Lo limpio todos los días: uno, dos, tres soplidos.'],
+    ['Star quiere decir estrella. ¡Star, star, star!', 'Ya lo dije tres veces. También cuento en inglés.'],
+    ['Desde aquí las nubes parecen un mar blanquito.', 'Hoy conté doce nubes. Bueno, trece: una se partió en dos.'],
+    ['Del globo a mi cabaña hay ciento doce pasos.', 'Los conté de ida y de vuelta. ¡Siempre salen iguales!'],
+    ['El agua de la poza tibia sale calientita de la montaña.', '¡Mira el vapor! Sube, sube, como una nube chiquita.'],
+    ['Snow es nieve. Moon es luna. Sky es cielo.', '¡Tres palabras, y las tres viven aquí arriba!'],
+    ['Las luciérnagas de la cumbre salen al atardecer.', 'Ayer conté veintiuna. ¿Cuántas verás tú?'],
+    ['Las estrellas parpadean, como si te guiñaran un ojo.', 'Es el aire, que se mueve frente a ellas. ¡Qué coquetas!'],
+    ['¿Ya viste los cristales de hielo del jardín?', 'Cuando les da el sol, hacen arcoíris chiquititos.'],
+    ['Hice un muñeco de nieve con tres bolas.', 'Grande, mediana y chiquita. ¡Le presté mi bufanda!'],
+    ['Me gusta contar despacito para no saltarme ninguna.', 'Uno… dos… tres… ¿ves? Ninguna se escapó.'],
+    ['De día también hay estrellas en el cielo.', 'Lo que pasa es que el Sol brilla tanto que las tapa.'],
+    ['La Doctora Luna me manda cartas desde Isla Shimu.', 'Pregunta por su telescopio. ¡Le cuento todo lo que vemos!'],
+    ['Un planeta casi no parpadea; una estrella sí.', 'Así los distingo. ¡Venus es el más brillante!'],
+    ['Tejí una cobijita para el Gran Telescopio.', 'De noche hace frío, y trabaja mucho.'],
+    ['Rainbow es arcoíris. Cloud es nube.', 'Desde la cumbre veo las dos cosas. ¡Qué suerte la mía!'],
+    ['Hoy conté mis pasos hasta el mirador.', 'Cuarenta y ocho. Con brinquitos, treinta. ¡Probé las dos!'],
+  ],
+  levels: {
+    1: ['¡Ya tenemos amistad! La escribo en mi cuaderno de cosas que brillan.'],
+    2: ['¡Dos corazones! Como las dos estrellas más brillantes de mi constelación favorita.'],
+    3: ['¡Te tejí un gorro como el mío! Lila, con su estrellita.', 'Así, cuando mires el cielo, no se te enfrían las orejas.'],
+    4: ['¡Cuatro corazones! Quise contar lo feliz que estoy…', '…¡y no me alcanzaron los números!'],
+    5: ['¡Cinco corazones! Ni con mil estrellas se cuenta una amistad así.', 'Toma mi bufanda de constelaciones. ¡Lleva el cielo contigo!'],
+  },
+  giftLoved: [
+    '¡Oh! ¡Justo lo que me encanta! Una, dos, tres… ¡tres saltitos de alegría!',
+    '¡Mi favorito! Brilla más que la estrella más grande que he contado.',
+    '¡Para mí! Lo pongo junto al telescopio, para verlo todas las noches.',
+  ],
+  giftLiked: [
+    '¡Gracias! Ya van cuarenta y tres cosas bonitas en mi colección.',
+    '¡Qué detalle! Gracias, de verdad.',
+    '¡Ay, gracias! Lo guardo en mi cabaña, en la repisa de las cosas bonitas.',
+  ],
+  thanks: [
+    '¡Gracias! Contigo todo sale exacto, como me gusta.',
+    '¡Misión de la cumbre cumplida! Te dibujo una estrellita en mi cuaderno.',
+    '¡Gracias por tu ayuda! Hoy toda la montaña sonríe.',
+  ],
+  cheerTodo: [
+    '¿Cuántas tareas tienes hoy? Cuéntalas conmigo y empieza por una.',
+    'Una montaña se sube paso a paso. Las tareas, una a una.',
+    'Cada tarea hecha es una estrella más en tu cielo de hoy.',
+    'Una tarea pequeña, luego otra… ¡y de pronto ya llegaste a la cumbre!',
+  ],
+  cheerDone: [
+    '¡Día completo! Conté tus tareas dos veces: ¡no falta ninguna!',
+    '¡Todas tus tareas hechas! Hoy tu cielo está lleno de estrellas.',
+    'Ya terminaste por hoy. ¿Contamos nubes? Yo empiezo: una, dos…',
+    '¡Qué gran día! Le dibujo mil estrellitas en mi cuaderno.',
+  ],
+  fiesta: [
+    ['En diciembre hay posadas. Desde aquí veo las luces de Isla Shimu.', 'Conté treinta y siete lucecitas. ¿O eran treinta y ocho?'],
+    ['Hice una piñata de estrella con siete picos.', 'Siete, porque es mi número de la suerte.'],
+    ['Con nieve y ponche calientito, la cumbre huele a fiesta.'],
+    ['En Año Nuevo se comen doce uvas, una por campanada.', 'Yo cuento las campanadas en voz alta. ¡Doce exactas!'],
+    ['La noche de Reyes miro el cielo un ratito más.', 'Me gusta pensar en la estrella que les mostró el camino.'],
+    ['¡Me puse un gorrito de fiesta encima de la lana!', 'Ahora soy una borreguita de fiesta.'],
+    ['En diciembre la noche llega más temprano.', '¡Así tengo más horas para contar estrellas!'],
+    ['El 6 de enero se parte la rosca de Reyes.', 'Yo siempre le cuento las frutitas antes de comerla. ¡Nueve!'],
+    ['Canté villancicos mientras nevaba.', 'Los copos caían como si bailaran. Uno, dos, tres, ¡vuelta!'],
+    ['En el cielo de invierno hay constelaciones muy bonitas.', '¿Ya miraste por el telescopio?'],
+  ],
+};
+
+export const DIALOGUE: Record<NpcId, NpcDialogue> = { tula, robin, castor, luna, coco, tito, brisa, mimi, olita, pino, estela };

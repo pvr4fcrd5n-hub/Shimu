@@ -31,6 +31,7 @@ function crown(g: Geo, at: V3, r: number, rnd: () => number, lo: ColorLike, hi: 
 const FRUIT: Record<string, { c: ColorLike; r: number }> = {
   apple: { c: '#F2686A', r: 0.16 }, orange: { c: '#FFA94D', r: 0.16 }, mango: { c: '#FFC04D', r: 0.17 },
   cherry: { c: '#E8486E', r: 0.11 }, pear: { c: '#CFE57A', r: 0.16 }, coconut: { c: '#9A6B4F', r: 0.18 },
+  plum: { c: '#9A62C4', r: 0.15 },
 };
 
 defineModels({

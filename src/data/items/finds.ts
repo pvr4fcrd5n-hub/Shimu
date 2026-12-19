@@ -7,6 +7,8 @@
  *  - shimu: everyday shells on the beach, garden bugs, orchard fruit, meadow flowers.
  *  - coral: tide-pool shells, pearls, starfish, tropical fruit, sea treasures (fossil, bottle).
  *  - bosque: butterflies, fireflies, mushrooms, pinecones, crystals, an old key.
+ *  - cumbre: snow flowers, bellflowers, plums and blueberries, fireflies, a snow butterfly, ice and
+ *    stones (quartz, moonstone) and the legendary star fragment. No shells and no fish on the mountain.
  *
  * Item ids are saved in profiles: never rename or reuse one.
  */
@@ -44,6 +46,7 @@ function find(
 const S: IslandId = 'shimu';
 const C: IslandId = 'coral';
 const B: IslandId = 'bosque';
+const U: IslandId = 'cumbre';
 
 export const FINDS: ItemDef[] = [
   // ── conchas ──
@@ -75,10 +78,12 @@ export const FINDS: ItemDef[] = [
   find('f_snail_violet', 'Caracol de jardín lila', 'snail', 2, [B], 'purple snail', [P.violet, P.lilac]),
   find('f_dragonfly', 'Libélula', 'dragonfly', 2, [S, B], 'dragonfly', [P.teal, P.sky]),
   find('f_dragonfly_rose', 'Libélula rosa', 'dragonfly', 3, [B], 'pink dragonfly', [P.berry, P.rose]),
-  find('f_firefly', 'Luciérnaga', 'firefly', 2, [B], 'firefly', undefined,
+  find('f_firefly', 'Luciérnaga', 'firefly', 2, [B, U], 'firefly', undefined,
     'Su colita brilla en la noche.'),
   find('f_beetle', 'Escarabajo verde', 'beetle', 2, [S, B], 'beetle', [P.moss]),
   find('f_beetle_jewel', 'Escarabajo joya', 'beetle', 3, [B], 'shiny beetle', [P.violet]),
+  find('f_butterfly_snow', 'Mariposa de nieve', 'butterfly', 2, [U], 'snow butterfly', ['#F7F2FF', '#C9B4F4'],
+    'Sus alas son blancas como la nieve, con puntitos lilas.'),
 
   // ── fruta ── (orchard trees, wild spawns and garden produce)
   find('f_apple', 'Manzana', 'apple', 1, [S], 'apple', [X.cherry]),
@@ -91,6 +96,9 @@ export const FINDS: ItemDef[] = [
   find('f_strawberry', 'Fresa', 'strawberry', 2, [S], 'strawberry'),
   find('f_carrot', 'Zanahoria', 'carrot', 2, [S], 'carrot'),
   find('f_pumpkin', 'Calabaza', 'pumpkin', 3, [S, B], 'pumpkin'),
+  find('f_plum', 'Ciruela', 'apple', 1, [U], 'plum', ['#9A62C4']),
+  find('f_blueberry', 'Arándanos', 'cherry', 2, [U], 'blueberries', ['#6F7FD8'],
+    'Crecen en arbustos chiquitos, aunque haga frío.'),
 
   // ── flor ──
   find('f_daisy', 'Margarita', 'daisy', 2, [S, B], 'daisy', [P.cream]),
@@ -105,6 +113,9 @@ export const FINDS: ItemDef[] = [
   find('f_dahlia', 'Dalia', 'dahlia', 3, [S], 'dahlia', [P.berry],
     'La dalia es la flor nacional de México.'),
   find('f_dahlia_lilac', 'Dalia lila', 'dahlia', 4, [B], 'purple dahlia', [P.lilac]),
+  find('f_snowflower', 'Flor de nieve', 'snow_flower', 1, [U], 'snow flower', ['#F7F2FF'],
+    'Florece entre la nieve, muy cerca del cielo.'),
+  find('f_bellflower_lilac', 'Campanita lila', 'bluebell', 2, [U], 'bellflower', ['#DDB8F2']),
 
   // ── tesoro ──
   find('f_gem_pink', 'Gema rosa', 'gem', 3, [S, C, B], 'pink gem', [P.rose]),
@@ -124,6 +135,13 @@ export const FINDS: ItemDef[] = [
     '¿Qué puerta abrirá? Nadie lo sabe.'),
   find('f_fossil', 'Fósil', 'fossil', 3, [C], 'fossil', undefined,
     'Una conchita de hace muchísimos años, hecha piedra.'),
+  find('f_ice_crystal', 'Cristal de hielo', 'ice_crystal_item', 1, [U], 'ice crystal', ['#BCD2FF'],
+    'Tiene seis puntas, como un copo de nieve.'),
+  find('f_quartz_lilac', 'Cuarzo lila', 'crystal', 3, [U], 'quartz', ['#D2B6F7']),
+  find('f_moonstone', 'Piedra de luna', 'gem', 3, [U], 'moonstone', ['#F2EEFA'],
+    'Brilla suavecito, como la Luna en una noche clara.'),
+  find('f_star_fragment', 'Pedacito de estrella', 'star_fragment', 4, [U], 'star fragment', ['#FFD36B'],
+    'Un pedacito dorado que brilla solito. ¡Qué suerte encontrarlo!'),
   find('f_mushroom', 'Honguito', 'mushroom', 1, [B], 'mushroom', [X.cherry]),
   find('f_mushroom_blue', 'Honguito azul', 'mushroom', 2, [B], 'blue mushroom', [P.sky]),
   find('f_mushroom_glow', 'Honguito brillante', 'mushroom', 3, [B], 'glowing mushroom', [P.lemon]),

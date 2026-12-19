@@ -261,7 +261,7 @@ export type SpeciesId = 'gatito' | 'conejito' | 'osito' | 'zorrito' | 'ajolote' 
 export const SPECIES: readonly SpeciesId[] = ['gatito', 'conejito', 'osito', 'zorrito', 'ajolote', 'perrito', 'panda', 'unicornio'];
 
 /** Species only friends (NPCs) can be. They share the critter rig with the player species. */
-export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri';
+export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri' | 'borreguito';
 export type AnySpeciesId = SpeciesId | NpcSpeciesId;
 
 export interface AvatarSpec {
@@ -724,7 +724,8 @@ export interface ItemDef {
   furniture?: FurnitureSpec;
   /** Wallpaper / floor look (kinds 'wall' and 'floor'): a procedural pattern and its colours. */
   style?: { pattern: string; colors: Hex[] };
-  find?: { tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro'; model: string; islands: IslandId[]; english?: string };
+  /** 'constelacion' = a constellation of the Gran Telescopio: Álbum only, never spawned, never in the Mochila. */
+  find?: { tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro' | 'constelacion'; model: string; islands: IslandId[]; english?: string };
   seed?: { grows: ItemId; days: number; model: string };
   /** 3D model id used for thumbnails / world display when not covered above. */
   model?: string;

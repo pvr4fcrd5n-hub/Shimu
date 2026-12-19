@@ -1,10 +1,11 @@
 /**
  * Critter studio for look-dev:
  *   ?view=critters&sp=gatito,osito&cols=4&gap=1.15&yaw=0.3
+ *   &yaws=0,0.8,1.57,3.14      one yaw per critter (turnarounds)
  *   &emote=wave&tau=0.6        freeze an emote at a time
  *   &walk=1&ph=1.2&run=1       freeze the walk cycle at a phase
  *   &eyes=dot|oval|sparkle|sleepy   &marking=stripes
- *   &outfit=hat_cap,scarf      outfit model ids applied to everyone
+ *   &outfit=hat_cap,scarf      outfit model ids applied to everyone (colours: hat_beanie:B9A4F0:FFF6E4:FFE27A)
  *   &cam=x,y,z,tx,ty,tz        or &dist=6&pitch=24
  */
 import * as THREE from 'three';
@@ -30,6 +31,7 @@ export const DEMO_LOOKS: Record<AnySpeciesId, CritterLook> = {
   mapache: { species: 'mapache', fur: '#BDB8C9', belly: '#FBF7F0', accent: '#5A526E', eyes: 'dot' },
   pelicano: { species: 'pelicano', fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFB04A', eyes: 'dot' },
   colibri: { species: 'colibri', fur: '#4FCBA8', belly: '#F2FBF5', accent: '#E0508C', eyes: 'dot' },
+  borreguito: { species: 'borreguito', fur: '#FFF7EC', belly: '#FFE1CF', accent: '#B9A4F0', eyes: 'sparkle' },
 };
 
 const PLAYER: AnySpeciesId[] = ['gatito', 'conejito', 'osito', 'zorrito', 'ajolote', 'perrito', 'panda', 'unicornio'];
@@ -60,7 +62,9 @@ export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: 
     const c = new Critter(look, { seed: (i * 0.37 + 0.11) % 1 });
     const cx = (i % cols) - (cols - 1) / 2, cz = Math.floor(i / cols) - (rows - 1) / 2;
     c.root.position.set(cx * gap, 0, cz * gap * 1.25);
-    c.root.rotation.y = yaw + (params.has('fan') ? -cx * 0.18 : 0);
+    // per-critter yaw: yaws=0,0.8,1.57,3.14 (front, three-quarter, side, back)
+    const own = (params.get('yaws') ?? '').split(',')[i];
+    c.root.rotation.y = own ? Number(own) : yaw + (params.has('fan') ? -cx * 0.18 : 0);
     stage.scene.add(c.root);
     critters.push(c);
     const emote = params.get('emote') as EmoteId | null;
@@ -82,7 +86,7 @@ export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: 
   if (outfitIds.length) {
     const mod = await import('../engine/critter/outfits');
     for (const c of critters) {
-      outfits = mod.outfitParts(Object.fromEntries(outfitIds.map(id => [id, undefined])), c.def);
+      outfits = mod.outfitParts(Object.fromEntries(outfitIds.map(id => { const [m, ...cs] = id.split(':'); return [m, cs.length ? cs.map(h => '#' + h) : undefined]; })), c.def);
       c.setOutfit(outfits);
     }
   }

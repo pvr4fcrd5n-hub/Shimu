@@ -18,13 +18,13 @@ import { getContext, getGraph, glideParam, isRunning, onEngineChange } from './e
 import { INSTRUMENTS, type InstrumentName, midiToFreq } from './instruments';
 
 export const MUSIC_TRACKS = [
-  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque',
+  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre',
 ] as const;
 
 export type MusicTrack = (typeof MUSIC_TRACKS)[number];
 
 type When = 'always' | 'odd' | 'even' | 'third' | 'later';
-type CompStyle = 'arp8' | 'arp4' | 'strum' | 'waltz' | 'island' | 'halves' | 'lullaby';
+type CompStyle = 'arp8' | 'arp4' | 'strum' | 'waltz' | 'island' | 'halves' | 'lullaby' | 'twinkle';
 type BassStyle = 'whole' | 'rootFifth' | 'waltz' | 'island';
 
 interface Section { chords: string; melody: string }
@@ -252,6 +252,30 @@ const TRACKS: Record<MusicTrack, TrackDef> = {
     pad: { gain: 0.04 },
     bass: { style: 'whole', gain: 0.24 },
     perc: { pattern: ['k...w...', '....w.w.'], gain: 0.1, from: 4 },
+  },
+  // Cumbre Estelar: a night-sky lullaby. Music box over a wide pad, a lydian shimmer (A over G),
+  // sparse low notes, and now and then a glassy glock "twinkle" running up the chord. No drums.
+  cumbre: {
+    key: 'G major (lydian colour)', tonic: 7, bpm: 66, meter: 4, form: 'ABAC', level: 1.2,
+    sections: {
+      A: {
+        chords: 'G | A/G | Em7 | Cmaj7 | G | A/G | Am7 | Dsus4 D',
+        melody: 'd5:3 e5:1 g5:4 | e5:3 f#5:1 a5:4~ | g5:4 e5:2 d5:2? | e5:6~ r:2 | d5:3 e5:1 g5:2 b5:2 | a5:3 c#6:1? b5:4 | a5:2 g5:2 e5:2 c5:2 | d5:6~ r:2',
+      },
+      B: {
+        chords: 'Cmaj7 | D/C | Bm7 | Em7 | Am7 | D | Gsus2 | G',
+        melody: 'e5:2 g5:2 b5:4~ | a5:4 f#5:2 d5:2 | f#5:3 a5:1 b5:4 | g5:6~ r:2 | e5:2 a5:2 c6:3 b5:1? | a5:4 f#5:2? d5:2 | e5:3 d5:1 a4:4 | b4:6~ r:2',
+      },
+      C: {
+        chords: 'Em7 | Cmaj7 | G | A/G | Cmaj7 | Bm7 | Am7 | Dsus4 D',
+        melody: 'b5:4 a5:2 g5:2 | e5:4~ g5:4 | d5:2 g5:2 b5:2 d6:2 | c#6:6 r:2 | b5:3 a5:1 g5:4 | f#5:3 d5:1 b4:4? | c5:2 e5:2 a5:2 g5:2 | a5:6 r:2',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.25, alt: 'glock' },
+    double: { inst: 'flute', gain: 0.06, octave: -12, when: 'odd', pan: -0.25 },
+    comp: { style: 'twinkle', inst: 'musicBox', gain: 0.06, low: 55 },
+    pad: { gain: 0.05, low: 52 },
+    bass: { style: 'whole', gain: 0.2 },
   },
 };
 
@@ -547,6 +571,27 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
               add(b0 + 0.5, inst, v[1] ?? v[0], 0.9, g * 0.9, 0);
             }
             break;
+          case 'twinkle': {
+            // a soft music-box pulse on the chord, and on the held bars a glassy glock run upward
+            if (s.len >= 2) {
+              add(b0 + 1, inst, v[1] ?? v[0], 1.2, g, -0.3);
+              if (s.len >= 3.5) add(b0 + 2.5, inst, v[2] ?? v[0], 1.2, g * 0.8, 0.3);
+            } else {
+              add(b0 + 0.5, inst, v[1] ?? v[0], 1, g * 0.85, 0);
+            }
+            const inSec = bar % 8;
+            const run = s.beat + s.len >= (bar + 1) * def.meter - 1e-6 && (inSec === 3 || (inSec === 7 && odd));
+            if (run) {
+              const hi = voicing(s.chord, 76);
+              const notes = [...hi, hi[0] + 12];
+              const down = pass % 3 === 2;
+              for (let i = 0; i < notes.length; i++) {
+                const k = down ? notes.length - 1 - i : i;
+                add(offset + bar * def.meter + 2 + i * 0.25, 'glock', notes[k], 1.4, g * (0.95 - i * 0.08), -0.4 + i * 0.25);
+              }
+            }
+            break;
+          }
         }
       }
     }

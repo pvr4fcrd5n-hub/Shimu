@@ -44,6 +44,8 @@ import { createRng, seedFrom } from './util/rng';
 import { addDays, dayKey, isDayKey, isQuietHour } from './util/time';
 import { CLOUD_TEXT, isCopy } from './cloud/state';
 import { cloudStatus, type CloudStatus } from './cloud/select';
+import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } from './telescope';
+import type { ConstellationDef } from '../data/schema';
 
 export { cloudAcks, cloudDocPush, cloudNeeds, cloudOutbox, cloudParked, cloudRequest, cloudStatus, cloudUploads } from './cloud/select';
 export type { CloudOutgoing, CloudParkedInfo, CloudPlayerInfo, CloudRequest, CloudStatus, CloudUpload } from './cloud/select';
@@ -764,7 +766,7 @@ export function premios(save: SaveFile, env: SelectorEnv, pid: ProfileId): Premi
 export interface AlbumEntry { item: ItemId; name: string; rarity: Rarity; found: number; english?: string; islands: IslandId[] }
 export interface AlbumSection { tag: string; entries: AlbumEntry[]; found: number; total: number }
 
-const TAG_ORDER = ['concha', 'bicho', 'pez', 'fruta', 'flor', 'tesoro'];
+const TAG_ORDER = ['concha', 'bicho', 'pez', 'fruta', 'flor', 'tesoro', 'constelacion'];
 
 /** Álbum by find tag: every find in the catalog, found or not (found = times collected). */
 export function album(save: SaveFile, env: SelectorEnv, pid: ProfileId): { sections: AlbumSection[]; found: number; total: number; stickers: ItemId[] } {
@@ -782,7 +784,8 @@ export function album(save: SaveFile, env: SelectorEnv, pid: ProfileId): { secti
   const sections = [...tags.entries()]
     .sort((a, b) => (TAG_ORDER.indexOf(a[0]) + 99) % 99 - (TAG_ORDER.indexOf(b[0]) + 99) % 99)
     .map(([tag, entries]) => {
-      entries.sort((a, b) => a.rarity - b.rarity || a.name.localeCompare(b.name, 'es'));
+      // constellations keep the telescope's order (easy to harder); other finds go by rarity and name
+      if (tag !== 'constelacion') entries.sort((a, b) => a.rarity - b.rarity || a.name.localeCompare(b.name, 'es'));
       return { tag, entries, found: entries.filter(e => e.found > 0).length, total: entries.length };
     });
   return {
@@ -791,6 +794,33 @@ export function album(save: SaveFile, env: SelectorEnv, pid: ProfileId): { secti
     total: sections.reduce((n, s) => n + s.total, 0),
     stickers: p?.album.stickers.slice() ?? [],
   };
+}
+
+// ───────────── Gran Telescopio ─────────────
+
+export interface TelescopeInfo {
+  /** Today's constellation (null: none in the catalog). */
+  today: TelescopeToday | null;
+  /** What joining today's pays (null once done today). */
+  reward: Reward | null;
+  /** "Mis constelaciones": the discovered ones, in catalog order. */
+  discovered: ConstellationDef[];
+  total: number;
+  /** Nothing discovered and nothing done today: Estela explains the game. */
+  firstTime: boolean;
+}
+
+/** The telescope screen: today's constellation, its reward and the discovered ones. */
+export function telescope(save: SaveFile, env: SelectorEnv, pid: ProfileId): TelescopeInfo {
+  const p = getProfile(save, pid);
+  const total = env.data.constellations?.length ?? 0;
+  if (!p) return { today: null, reward: null, discovered: [], total, firstTime: false };
+  const today = telescopeToday(p, env.data, env.day);
+  const discovered = discoveredList(p, env.data);
+  const reward = today && !today.done
+    ? telescopeReward(env.data, today.isNew, discovered.length + (today.isNew ? 1 : 0))
+    : null;
+  return { today, reward, discovered, total, firstTime: discovered.length === 0 && !today?.done };
 }
 
 // ───────────── mail ─────────────
