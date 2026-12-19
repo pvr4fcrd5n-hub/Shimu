@@ -123,10 +123,15 @@ the third release, `/api/v1/ping` there still answers `sync: false`. Nothing was
 
 - Ruled out here: the gate and the build (on those commits they pass as the builder runs them,
   and the game's build id is the one already online), and the name of the migration step.
-- Not known: the platform's reason. It is in the build log (dashboard → the Worker → Deployments →
-  "View build history" → the failed build), which the session that tried had no way to read.
-- Next: read that error and fix its cause. Then "Retry build" on the last failed build in the
-  dashboard, or a new release that changes only `wrangler.jsonc`, and the checks of step 4 below.
+- The platform's reason, from the build log the family sent (dashboard → the Worker → Deployments →
+  "View build history" → the failed build): error 10063, "You need a workers.dev subdomain in
+  order to proceed". The account never got its `workers.dev` name. The first three releases did
+  not need one; a Worker with a Durable Object does. Nothing in this repository can supply it.
+- The fix is the family's, in the dashboard: Workers & Pages (the list of Workers; the platform
+  says opening it for the first time creates the name) → "Your subdomain" → "Change" to choose
+  or correct it. The game is not served there: `workers_dev` and `preview_urls` stay `false`.
+- Next, once the name exists: "Retry build" on the last failed build in the dashboard, or a new
+  release that changes only `wrangler.jsonc`, and the checks of step 4 below.
 - Until then every release fails at the upload (the site keeps its last version). To release
   anything else first, comment both lines out again in a commit of its own, and say so here.
 
@@ -154,6 +159,11 @@ So:
 4. Release **a commit that changes nothing but `wrangler.jsonc`**. A new screen in the same
    release could no longer be rolled back. Then `/api/v1/ping` on the site must answer
    `sync: true`; look at it once more from a second network.
+
+Before step 4 the account needs a `workers.dev` name (dashboard → Workers & Pages → "Your
+subdomain"). Without one the platform refuses the upload of a Worker with a Durable Object
+(error 10063) after a build that passed every check. Having the name publishes nothing: the game
+stays at its own address only (`workers_dev: false`, `preview_urls: false` in `wrangler.jsonc`).
 
 The same rule holds for any later step in `migrations`: alone in its release.
 
