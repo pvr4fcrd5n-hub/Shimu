@@ -93,15 +93,17 @@ function Landmark({ id, accent }: { id: string; accent: string }): JSX.Element {
 
 /** A postcard: sky, sea, the island with its landmark. */
 export function IslandArt({ id, accent }: { id: string; accent: string }) {
+  const clouds = id === 'cumbre'; // the summit floats on a sea of clouds, on snow
   return (
     <svg class="s-map__art" viewBox="0 0 256 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="256" height="120" fill="#d6effb" />
       <circle cx="222" cy="24" r="12" fill="#ffe27a" opacity="0.9" />
       <path d="M20 30 q8 -10 18 -4 q8 -8 16 0 q8 0 8 6 H18 q-4 -2 2 -2z" fill="#fdfbff" />
       <path d="M160 18 q6 -8 14 -3 q6 -6 12 0 q6 0 6 5 H158 q-2 -2 2 -2z" fill="#fdfbff" />
-      <rect y="86" width="256" height="34" fill="#6fd3d8" />
-      <path d="M0 92 q16 -5 32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0" fill="none" stroke="#fdfbff" stroke-width="2.5" opacity="0.7" />
-      <ellipse cx="128" cy="98" rx="98" ry="15" fill="#f6d9a0" {...S} />
+      <rect y="86" width="256" height="34" fill={clouds ? '#e4dcfa' : '#6fd3d8'} />
+      <path d="M0 92 q16 -5 32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0" fill="none" stroke="#fdfbff" stroke-width={clouds ? 5 : 2.5} opacity={clouds ? 0.95 : 0.7} />
+      {clouds && <path d="M0 108 q16 -6 32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0" fill="none" stroke="#fdfbff" stroke-width="5" opacity="0.8" />}
+      <ellipse cx="128" cy="98" rx="98" ry="15" fill={clouds ? '#fdfbff' : '#f6d9a0'} {...S} />
       <ellipse cx="128" cy="95" rx="78" ry="9" fill={accent} opacity="0.35" />
       <Landmark id={id} accent={accent} />
     </svg>

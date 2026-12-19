@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../core/config';
 import type { BoxTier, ItemId, Reward } from '../../core/types';
 import { Button, Hearts, Icon, confetti, cx, formatNumber, type IconName, type Tone } from '../kit';
+import { IslandArt } from '../screens/map/IslandArt';
 import { useApp, useSave, useThumb, useUi, type App } from '../app/context';
 import { screenDef } from '../app/screens';
 import type { Moment, ScreenId } from '../app/uiState';
@@ -116,10 +117,9 @@ function useView(m: Moment): View {
       return {
         eyebrow: '¡Isla nueva!', title: isl?.name ?? 'Una isla nueva', text: isl?.tagline, tone: 'sky',
         art: (
-          <span class="m-art__island" style={{ '--isl': isl?.accent ?? 'var(--c-aqua)' } as Record<string, string>}>
-            <span class="m-art__islandsea" />
-            <span class="m-art__islandland" />
-            <span class="m-art__balloon"><Icon name="balloon" size={64} /></span>
+          <span class="m-art__island">
+            <span class="m-art__postcard"><IslandArt id={e.island} accent={isl?.accent ?? '#8fd3ee'} /></span>
+            <span class="m-art__balloon"><Icon name="balloon" size={56} /></span>
           </span>
         ),
         go: { label: '¡Volar ahora!', icon: 'balloon', run: after(() => app.ui.open('map', {})) },

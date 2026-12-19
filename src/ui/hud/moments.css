@@ -4,12 +4,16 @@
   inset: 0;
   z-index: var(--z-coach);
   display: grid;
-  place-items: center;
+  /* the card is centred by its own auto margins; on a screen too small for it the host scrolls,
+     from the top, so no button is ever out of reach */
+  place-items: start center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: calc(var(--safe-t) + 56px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
   pointer-events: auto;
 }
 .m-scrim {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: radial-gradient(70% 60% at 50% 45%, rgb(74 59 92 / 0.32), rgb(74 59 92 / 0.58));
   animation: k-fade-in var(--dur-4) var(--ease-out) both;
@@ -19,7 +23,7 @@
   position: relative;
   width: 100%;
   max-width: 440px;
-  max-height: 100%;
+  margin: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -120,32 +124,31 @@
 /* A tiny island drawn in CSS, tinted with the island's own colour. */
 .m-art__island {
   position: relative;
-  width: 170px;
-  height: 140px;
+  width: 176px;
+  height: 148px;
 }
-.m-art__islandsea {
+/* the island's own postcard (the same drawing as on the map) */
+.m-art__postcard {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6px;
-  height: 64px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--c-aqua), var(--c-sky) 75%, transparent);
+  bottom: 2px;
+  height: 108px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 4px solid #fff;
+  box-shadow: 0 5px 0 rgba(74, 59, 92, 0.16), 0 10px 18px rgba(74, 59, 92, 0.14);
+  rotate: -2deg;
 }
-.m-art__islandland {
-  position: absolute;
-  left: 30px;
-  right: 30px;
-  bottom: 22px;
-  height: 40px;
-  border-radius: 50% 50% 46% 46%;
-  background: var(--isl);
-  box-shadow: 0 6px 0 var(--c-sand), 0 9px 0 var(--c-vanilla);
+.m-art__postcard svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .m-art__balloon {
   position: absolute;
   left: 50%;
-  top: -4px;
+  top: -12px;
   translate: -50% 0;
   animation: k-bob 2.4s var(--ease-in-out) infinite;
   filter: drop-shadow(0 3px 0 #fff);
@@ -260,8 +263,58 @@
 
 @media (max-height: 700px) {
   .m-art { height: 120px; transform: scale(0.82); margin: -10px 0; }
+  .m-art__island { height: 122px; }
+  .m-art__postcard { height: 88px; }
   .m-card { gap: 6px; padding-top: 40px; }
   .m-card__title { font-size: var(--fs-2xl); }
+}
+
+/* A phone lying on its side (short and wide): the picture on the left, the words on the right,
+   the buttons side by side in one row at the bottom. Everything fits without scrolling. */
+@media (max-height: 520px) and (min-width: 520px) {
+  .m-host {
+    padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 16px);
+  }
+  .m-card {
+    max-width: 600px;
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    grid-template-rows: repeat(6, auto);
+    column-gap: 16px;
+    row-gap: 2px;
+    justify-items: center;
+    align-content: center;
+    padding: 12px 20px 14px 16px;
+  }
+  .m-card > :not(.m-card__lumi) { grid-column: 2; }
+  .m-card > .m-art {
+    grid-column: 1;
+    grid-row: 1 / 7;
+    align-self: center;
+    width: 148px;
+    height: 132px;
+    margin: 0;
+    transform: scale(0.8);
+  }
+  .m-card > .m-card__actions {
+    grid-column: 1 / -1;
+    grid-row: 7;
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .m-card__actions > * { flex: 1 1 0; max-width: 300px; }
+  .m-card__lumi { top: -12px; left: 12px; translate: 0 0; scale: 0.56; transform-origin: top left; }
+  .m-card__eyebrow { margin-top: 0; }
+  .m-card__title { font-size: var(--fs-xl); }
+  .m-card__text { max-width: 36ch; font-size: var(--fs-md); }
+  .m-hearts { margin-top: 0; }
+  .m-prizes { gap: 4px 12px; margin-top: 2px; }
+  .m-prize { flex-direction: row; gap: 6px; min-width: 0; }
+  .m-prize__icon,
+  .m-prize__thumb { width: 44px; height: 44px; }
+  .m-prize__icon svg { width: 28px; height: 28px; }
+  .m-more { margin-top: 0; }
 }
 
 @keyframes m-pop {
