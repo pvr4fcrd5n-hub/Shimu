@@ -55,7 +55,7 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
   const dsh = useSave(save => save.family.options.dayStartHour);
   // today's study quests as Mi día shows them (null when the player has not opened today yet)
   const todayCount = useSave((save, env) => (save.profiles[pid]?.day.day === env.day ? studyToday(save, env, pid)?.cards.length ?? null : null), [pid]);
-  // keys of today's open lessons: one with a draft on this device is a lesson in progress, which a plan change restarts
+  // keys of today's open lessons: one with a draft on this device is a lesson in progress (a plan change keeps it unless it removes that lesson)
   const openKeys = useSave((save, env) => (studyToday(save, env, pid)?.cards.filter(c => c.status === 'open').map(c => c.key).join('\n') ?? ''), [pid]);
   // unit lists of packs switched off here, so switching one back on restores it instead of 'all'
   const offUnits = useRef<Record<string, string[]>>({});
@@ -120,7 +120,7 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
 
       <Section title={`Lecciones de ${name}`} icon="estudio" tone="leaf" class="s-parent-study__plan">
         {inProgress && (
-          <Note icon="info" tone="honey" class="s-parent-study__draft">{name} tiene una lección a medias. Si cambias el plan ahora, esa lección vuelve a empezar.</Note>
+          <Note icon="info" tone="honey" class="s-parent-study__draft">{name} tiene una lección a medias y la termina como está. Solo se pierde si quitas su materia o bajas las lecciones de hoy.</Note>
         )}
         <div class="s-parent__two s-parent-study__steppers">
           <Stepper

@@ -56,7 +56,7 @@ Kid-facing level (`masteryLevel`): box 0 → 0 Nueva, 1-2 → 1 Aprendiendo, 3 �
 Only the FIRST presentation of an item in a session is recorded; the run tells the caller when
 (`AnswerOutcome.record`), comebacks return `record: null`.
 
-## 3. The day's plan: `planStudyTargets(profile, day, rng, count)`
+## 3. The day's plan: `planStudyTargets(profile, day, rng, count, taken?)`
 
 Packs: those in `profile.study.packs` that the library knows, with their active units (`'all'`
 or a list of unit ids; `[]` = turned off). No usable pack → `[]`.
@@ -116,8 +116,9 @@ now, plus items answered today that were already known before today), so reviewi
 the day never brings an "Aprende" forward into a lesson that is still open. That count is an
 estimate (known limit, accepted): an item answered today that was not due (practice of a resting
 skill, a review filled up with items not yet due) counts as pile, and the answers of a lesson left
-half-way are missing until its result is stored. Either can only change a re-plan when the pile is
-right at the threshold and the last "Aprende" was 4 to 6 days ago. Not done yet (ideas for the
+half-way are missing until its result is stored. Either can only matter when the pile is right at
+the threshold and the last "Aprende" was 4 to 6 days ago, and then only for a lesson added during
+the day: open lessons are kept as they are (below). Not done yet (ideas for the
 parents' Estudio page): show the pile and suggest one more lesson a day when it is big.
 
 Fair turns between packs. Packs are ordered by how many planned lessons each had in the last
@@ -166,13 +167,36 @@ when the child finishes a pack's second lesson first its open "Aprende" stays. T
 applied again once any "Aprende" was finished today. A skill that became "the skill being opened" only
 because a lesson or a practice of today opened the one before it (an "Aprende", or the few new items a
 review keeps for it) is not offered until tomorrow: the frontier is read as it was this morning (items
-first answered today count as new). So `replanStudyQuests` (it asks for need + finished
-targets and keeps the first `need`) gets the lessons still open in the same order, and an added
-lesson comes after them. Extra practice of today takes no turn. What can still
-move a lesson is the item state itself, e.g. a pack whose reviews all became "not due" now counts as
-resting and is dealt later. Measured over 42 and 84 days with the shipped packs (finish the first
-lesson, add one): the days on which an open lesson was replaced went from 7-11 to 0 for two packs at
-three lessons and three packs at four (`tests/learning/plan_replan.test.ts` checks four shapes).
+first answered today count as new). Extra practice of today takes no turn. So the planner asked
+again deals the lessons still open in the same order, and an added lesson comes after them; what can
+still move a lesson there is the item state itself, e.g. a pack whose reviews all became "not due"
+now counts as resting and is dealt later. Measured over 42 and 84 days with the shipped packs (finish
+the first lesson, add one): the days on which the planner alone would replace an open lesson went
+from 7-11 to 0 for two packs at three lessons and three packs at four
+(`tests/learning/plan_replan.test.ts` checks four shapes).
+
+Open lessons are kept, not dealt again. On top of that stability the game does not rely on it:
+`replanStudyQuests` keeps every open study quest as it is (same id, pack, skills and kind; only its
+number of questions follows the plan) while its pack and units are still in the player's plan, and
+hands them to the planner as `taken` (`planStudyTargets(profile, day, rng, count, taken)`), together
+with finished quests the history does not show (passed by a parent, or a result no longer kept).
+Taken lessons take back their pack's turns after today's finished sessions, their skills count as
+used, a taken "Aprende" is today's "Aprende" (its pack is not promoted again and nothing is forced),
+and the `count` targets returned are new lessons only. So a child in the middle of a lesson, or with
+answers recorded in a lesson left half-way, never sees that lesson swapped because a parent changed
+the plan, here or from another device; a parent who lowers the lessons a day removes the last open
+ones, and turning a pack or a unit off removes only that pack's or unit's open lessons
+(`tests/learning/plan_taken.test.ts`, `tests/learning/plan_taken_prefix.test.ts`,
+`tests/core/study_replan_keep.test.ts`, `tests/core/study_replan_turns.test.ts`). The number
+of questions is not part of a lesson's draft key (`studyQuestKey`): a lesson not yet begun takes the
+new number, one already begun goes on with the questions it was built with, and its card says
+"ya empezaste" instead of a number (drafts written before this rule carried the number in their key
+and are still found: `tests/app/content.test.ts`). The answers of a lesson left half-way are in no
+stored session, so the planner cannot see them: for a taken "Aprende" it therefore holds back the
+pack's next brand-new skill until tomorrow, as if the lesson were finished. One known limit remains:
+a taken REVIEW that carries a few new items and is left half-way does not hold the next skill back,
+so a parent's change at that moment can add an "Aprende" of the same pack on the same day (harmless:
+a little more new material that day).
 
 Measured with `tools/sim/planner.sim.test.ts` (real scenario, 42 days): every subject of a
 three-pack, two-lessons plan gets 27-29 of 84 lessons and never waits more than one day (before:
@@ -407,7 +431,7 @@ Lesson
 
 ```ts
 buildSession(lib, profile, target, day, rng): SessionPlan          // also on the engine, bound
-planStudyTargets(lib, profile, day, rng, count): StudyTarget[]
+planStudyTargets(lib, profile, day, rng, count, taken?): StudyTarget[]   // `count` new targets on top of `taken`
 teachSkillsOf(lib, plan); examQuotas(sizes: number[], n: number): number[]
 
 createSessionRun(plan: SessionPlan, opts: RunOptions): SessionRun

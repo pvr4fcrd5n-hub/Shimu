@@ -290,6 +290,9 @@ export interface LessonDraftOptions {
   today(): string;
 }
 
+/** A quest key without the number of questions an earlier version put in it (skill refs never look like a number). */
+const bare = (key: string): string => key.replace(/^([^|]*\|[^|]*\|[^|]*)\|\d+\|/, '$1|');
+
 export function createLessonDrafts(opts: LessonDraftOptions): LessonDrafts {
   const store = safeStore(opts.storage);
   const read = (pid: ProfileId): StoredDraft | null => {
@@ -299,6 +302,9 @@ export function createLessonDrafts(opts: LessonDraftOptions): LessonDrafts {
     if (d.v !== 1 || typeof d.key !== 'string' || typeof d.day !== 'string' || typeof d.at !== 'number' || !d.plan || typeof d.plan !== 'object') return null;
     return d as StoredDraft;
   };
+  // A quest key written by an earlier version held the number of questions (`id|pack|mode|8|skills`):
+  // compare without it, so a lesson begun before an update is still found after it.
+  const sameKey = (a: string, b: string): boolean => a === b || bare(a) === bare(b);
   const fresh = (d: StoredDraft): boolean => {
     const age = opts.now() - d.at;
     return d.day === opts.today() && age >= 0 && age <= CONTENT_TIMING.draftMaxAgeMs;
@@ -316,14 +322,14 @@ export function createLessonDrafts(opts: LessonDraftOptions): LessonDrafts {
       const d = read(pid);
       if (!d) { store.remove(CONTENT_KEYS.draft(pid)); return null; }
       if (!fresh(d)) { store.remove(CONTENT_KEYS.draft(pid)); return null; }
-      if (d.key !== questKey) return null;
+      if (!sameKey(d.key, questKey)) return null;
       return { plan: d.plan as LessonDraft['plan'], snapshot: d.snapshot };
     },
     clearDraft(pid, questKey) {
       if (typeof pid !== 'string' || !pid) return;
       if (questKey !== undefined) {
         const d = read(pid);
-        if (d && d.key !== questKey) return;
+        if (d && !sameKey(d.key, questKey)) return;
       }
       store.remove(CONTENT_KEYS.draft(pid));
     },

@@ -32,7 +32,7 @@ vi.mock('../../src/core/learning', async importOriginal => {
     createLearning: (packs?: Parameters<typeof real.createLearning>[0]) => {
       const engine = real.createLearning(packs);
       const plan = engine.planStudyTargets.bind(engine);
-      engine.planStudyTargets = (profile: Profile, day, rng, count) => {
+      engine.planStudyTargets = (profile: Profile, day, rng, count, taken) => {
         const key = `${runTag}|${profile.name}|${day}`;
         if (!dueLog.has(key)) {
           const bySubject: Record<string, number> = {};
@@ -49,7 +49,7 @@ vi.mock('../../src/core/learning', async importOriginal => {
           }
           dueLog.set(key, { total, bySubject });
         }
-        return plan(profile, day, rng, count);
+        return plan(profile, day, rng, count, taken);
       };
       return engine;
     },

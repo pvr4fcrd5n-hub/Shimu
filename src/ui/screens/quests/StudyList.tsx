@@ -60,7 +60,7 @@ export function StudyList(_: { quests?: StudyQuest[] }) {
                 icon={subjectIcon(c.subject)}
                 tone={subjectTone(c.subject)}
                 title={shortTitle(c.title)}
-                subtitle={`Con ${c.npcName} · ${c.questions} preguntas`}
+                subtitle={resume ? `Con ${c.npcName} · ya empezaste` : `Con ${c.npcName} · ${c.questions} preguntas`}
                 rewards={rewardChips(c.reward)}
                 status="open"
                 primaryLabel={resume ? 'Seguir' : 'Empezar'}

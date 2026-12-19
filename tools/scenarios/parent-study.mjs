@@ -115,17 +115,33 @@ export default async function (api) {
   const nextM = t.match(/(?:Seguir practicando|Hoy toca repasar): ([^.\n]+)\./);
   check('the next line does not repeat the only topic practised', !nextM || !t.includes(`Practicó: ${nextM[1]}.`), nextM ? nextM[0] : 'no topic line');
 
-  // ── a lesson in progress on this device: the page warns that a plan change restarts it ──
+  // ── a lesson in progress on this device: the page says it stays (unless the change removes it) ──
   await s(x => {
     const st = x.store.get(); const pid = st.order[0]; const p = st.profiles[pid];
     const q = p.day.quests.find(q => q.kind === 'study' && q.day === p.day.day && q.status === 'open');
     if (!q) return;
     // through the app's own drafts store (its clock and day), as the lesson screen saves one
-    x.app.drafts.saveDraft(pid, `${q.id}|${q.packId}|${q.mode}|${q.questions}|${q.skills.join(',')}`, { plan: { fake: true }, snapshot: null });
+    x.app.drafts.saveDraft(pid, `${q.id}|${q.packId}|${q.mode}|${q.skills.join(',')}`, { plan: { fake: true }, snapshot: null });
   });
   await k.openParent('Estudio');
   t = await body();
-  check('a lesson in progress: the page warns before a change', /tiene una lección a medias\. Si cambias el plan ahora, esa lección vuelve a empezar/.test(t), t.slice(0, 500).replace(/\s+/g, ' '));
+  check('a lesson in progress: the page says it stays', /tiene una lección a medias y la termina como está\. Solo se pierde si quitas su materia o bajas las lecciones de hoy/.test(t), t.slice(0, 500).replace(/\s+/g, ' '));
+  // a new number of questions does not restart it: the same lesson is still in progress
+  const kept = await s(x => {
+    const st = x.store.get(); const pid = st.order[0]; const p = st.profiles[pid];
+    const key = q => `${q.id}|${q.packId}|${q.mode}|${q.skills.join(',')}`;
+    const q0 = p.day.quests.find(q => q.kind === 'study' && q.day === p.day.day && q.status === 'open');
+    if (!q0) return null;
+    const before = { id: q0.id, key: key(q0), questions: q0.questions };
+    const r = x.actions.setStudyPlan(pid, { questionsPerSession: q0.questions >= 12 ? q0.questions - 2 : q0.questions + 2 });
+    const p1 = x.store.get().profiles[pid];
+    const q1 = p1.day.quests.find(q => q.id === before.id);
+    const out = { ok: r.ok, before, after: q1 ? { key: key(q1), questions: q1.questions, status: q1.status } : null, draft: !!x.app.drafts.loadDraft(pid, before.key) };
+    x.actions.setStudyPlan(pid, { questionsPerSession: before.questions });
+    return out;
+  });
+  log('questions changed with a lesson in progress', JSON.stringify(kept));
+  check('a new number of questions keeps the lesson in progress', !!kept && kept.ok && !!kept.after && kept.after.key === kept.before.key && kept.after.questions !== kept.before.questions && kept.draft, JSON.stringify(kept));
   await scrollTo('.s-parent-study__plan');
   await shot('09b-leccion-a-medias');
   await s(x => { const st = x.store.get(); localStorage.removeItem('shimu.lesson.' + st.order[0]); });

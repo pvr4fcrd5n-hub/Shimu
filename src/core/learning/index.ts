@@ -9,7 +9,7 @@ import type { Rng } from '../ctx';
 import type { ItemKey, LearningApi, ParentReport, SkillRef } from './api';
 import { createLibrary, type Library } from './library';
 import { checkAnswer, type CheckResult } from './check';
-import { buildSession, planStudyTargets, teachSkillsOf, type SessionTargetInput } from './session';
+import { buildSession, planStudyTargets, teachSkillsOf, type SessionTargetInput, type TakenTarget } from './session';
 import { masteryLevel, recordAnswer } from './srs';
 import { markTaught, storeResult, summarize } from './results';
 import { parentReport, skillProgress } from './report';
@@ -79,7 +79,8 @@ export function createLearning(packs: ContentPack[] = []): LearningEngine {
     get lib() { return lib; },
     setPacks(next: ContentPack[]) { lib = createLibrary(Array.isArray(next) ? next : []); },
     offerPacks: (profile: Profile) => offerPacks(lib, profile),
-    planStudyTargets: (profile: Profile, day: DayKey, rng: Rng, count: number) => planStudyTargets(lib, profile, day, rng, count),
+    planStudyTargets: (profile: Profile, day: DayKey, rng: Rng, count: number, taken?: readonly TakenTarget[]) =>
+      planStudyTargets(lib, profile, day, rng, count, taken),
     buildSession: (profile: Profile, target: SessionTargetInput, day: DayKey, rng: Rng) => buildSession(lib, profile, target, day, rng),
     checkAnswer,
     recordAnswer: (learning: LearningState, key: ItemKey, ok: boolean, firstTry: boolean, day: DayKey, now: Ms) =>

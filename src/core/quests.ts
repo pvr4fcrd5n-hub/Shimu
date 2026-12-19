@@ -228,15 +228,38 @@ export function studyQuestCount(save: SaveFile, p: Profile): number {
 
 type PlannedTarget = ReturnType<Ctx['learning']['planStudyTargets']>[number];
 
-/** The learning engine's targets for today (seeded by day and player: the same plan gives the same quests). */
-function planTargets(ctx: Ctx, p: Profile, day: DayKey, count: number): PlannedTarget[] {
+/**
+ * The learning engine's targets for today (seeded by day and player: the same plan gives the same
+ * quests). `taken`: study quests of today that stay as they are; the targets returned are new ones.
+ */
+function planTargets(ctx: Ctx, p: Profile, day: DayKey, count: number, taken: readonly StudyQuest[] = []): PlannedTarget[] {
   if (count <= 0) return [];
   try {
-    const t = ctx.learning.planStudyTargets(p, day, createRng(seedFrom('study', day, p.id)), count);
+    const t = ctx.learning.planStudyTargets(
+      p, day, createRng(seedFrom('study', day, p.id)), count,
+      taken.map(q => ({ packId: q.packId, skills: Array.isArray(q.skills) ? q.skills.slice() : [], mode: q.mode })),
+    );
     return Array.isArray(t) ? t : [];
   } catch {
     return [];
   }
+}
+
+/** The questions a lesson planned now has: the plan's number, inside the allowed range. */
+function lessonQuestions(p: Profile): number {
+  const c = CONFIG.study;
+  const n = Math.floor(Number(p.study?.questionsPerSession));
+  return Number.isFinite(n) ? Math.max(c.questionsMin, Math.min(c.questionsMax, n)) : c.defaultQuestionsPerSession;
+}
+
+/** Is this study quest still part of the player's study plan (its pack on, its units chosen)? */
+function inStudyPlan(p: Profile, q: StudyQuest): boolean {
+  const packs = p.study?.packs;
+  if (!packs || typeof packs !== 'object' || !Object.prototype.hasOwnProperty.call(packs, q.packId)) return false;
+  const sel = packs[q.packId];
+  if (sel === 'all') return true;
+  if (!Array.isArray(sel)) return false;
+  return Array.isArray(q.skills) && q.skills.length > 0 && q.skills.every(ref => sel.includes(String(ref).split('/')[1] ?? ''));
 }
 
 function studyQuestOf(ctx: Ctx, t: PlannedTarget, day: DayKey, id: QuestId, order: number): StudyQuest {
@@ -271,10 +294,16 @@ const sameTarget = (q: StudyQuest, t: PlannedTarget): boolean =>
 
 /**
  * Re-plan today's study quests of a player (content arrived after the day was built, or a parent
- * changed the study plan). Finished ones (done, passed) stay as they are; the open ones are replaced
- * by a fresh plan so that finished + open = `studyQuestCount` (never fewer finished: nothing is
- * taken back). An open quest the new plan proposes again is kept as it is (same id), and a new quest
- * never takes the id of one removed in the same call. Deterministic for the same day and plan.
+ * changed the study plan), so that finished + open = `studyQuestCount`. Nothing is taken back and
+ * nothing a child may be in the middle of is swapped:
+ *  - finished ones (done, passed) stay as they are;
+ *  - an open one stays (same id, same pack, skills and kind of lesson; only its number of
+ *    questions follows the plan) while its pack and units are still in the plan, whatever the
+ *    planner would deal now: the first ones in order, as many as are still needed (a parent who
+ *    lowers the lessons a day removes the last ones);
+ *  - lessons still missing are new ones, dealt in the turns after the ones kept; a new quest never
+ *    takes the id of one removed in the same call.
+ * Deterministic for the same day and plan.
  */
 export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Result<{ added: number; removed: number; kept: number }> {
   const p = getProfile(save, profileId);
@@ -285,15 +314,24 @@ export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: Profile
   if (p.day.day !== today) return ok({ added: 0, removed: 0, kept: 0 });
   const study = p.day.quests.filter((q): q is StudyQuest => q.kind === 'study' && q.day === today);
   const finished = study.filter(q => q.status !== 'open');
-  const open = study.filter(q => q.status === 'open');
+  const open = study.filter(q => q.status === 'open').sort((a, b) => a.order - b.order);
   const total = studyQuestCount(save, p);
   const need = Math.max(0, total - finished.length);
-  const targets = planTargets(ctx, p, today, need + finished.length)
-    .filter(t => !finished.some(q => sameTarget(q, t)))
-    .slice(0, need);
+  const keep = open.filter(q => inStudyPlan(p, q)).slice(0, need);
+  // a kept lesson takes the plan's number of questions; one already begun on a device goes on with
+  // the questions it was built with (its draft holds them, and `studyQuestKey` does not carry the number)
+  const questions = lessonQuestions(p);
+  for (const q of keep) q.questions = questions;
+  // the planner reads today's finished lessons from the history; one it cannot see there (passed
+  // by a parent, or its result was not kept) is handed over with the open ones
+  const inHistory = new Set((Array.isArray(p.learning?.sessions) ? p.learning.sessions : []).map(x => x?.id));
+  const unseen = finished.filter(q => !q.result || !inHistory.has(q.result.id));
+  const existing = [...finished, ...keep];
+  const targets = planTargets(ctx, p, today, need - keep.length, [...unseen, ...keep])
+    .filter(t => !existing.some(q => sameTarget(q, t)))
+    .slice(0, need - keep.length);
 
   const usedIds = new Set(study.map(q => q.id));
-  const reused = new Set<StudyQuest>();
   let nextIndex = 0;
   const freshId = (): QuestId => {
     let id = `${today}:study:${nextIndex++}`;
@@ -302,21 +340,15 @@ export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: Profile
     return id;
   };
   const lifeCount = p.day.quests.filter(q => q.kind === 'life' && q.day === today).length;
-  let order = Math.max(lifeCount, ...finished.map(q => q.order + 1));
-  const next: StudyQuest[] = [];
-  for (const t of targets) {
-    const same = open.find(q => !reused.has(q) && sameTarget(q, t));
-    if (same) { reused.add(same); next.push(same); continue; }
-    next.push(studyQuestOf(ctx, t, today, freshId(), order++));
-  }
-  const removed = open.filter(q => !reused.has(q)).length;
-  const added = next.length - reused.size;
-  if (removed === 0 && added === 0) return ok({ added: 0, removed: 0, kept: reused.size });
-  const nextSet = new Set(next);
-  p.day.quests = p.day.quests.filter(q => !(q.kind === 'study' && q.day === today && q.status === 'open' && !nextSet.has(q)));
-  for (const q of next) if (!reused.has(q)) p.day.quests.push(q);
+  let order = Math.max(lifeCount, ...existing.map(q => q.order + 1));
+  const fresh = targets.map(t => studyQuestOf(ctx, t, today, freshId(), order++));
+  const removed = open.length - keep.length;
+  if (removed === 0 && fresh.length === 0) return ok({ added: 0, removed: 0, kept: keep.length });
+  const keepSet = new Set(keep);
+  p.day.quests = p.day.quests.filter(q => !(q.kind === 'study' && q.day === today && q.status === 'open' && !keepSet.has(q)));
+  for (const q of fresh) p.day.quests.push(q);
   syncDaySummary(p);
-  return ok({ added, removed, kept: reused.size });
+  return ok({ added: fresh.length, removed, kept: keep.length });
 }
 
 /** Does the player have any study quest of today (open or finished)? */

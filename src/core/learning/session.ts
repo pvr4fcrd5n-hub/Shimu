@@ -595,9 +595,22 @@ function nextTarget(pp: PackPlan, questions: number): StudyTarget | null {
   };
 }
 
-export function planStudyTargets(lib: Library, profile: Profile, day: DayKey, rng: Rng, count: number): StudyTarget[] {
+/** A lesson already planned today that the caller keeps as it is (see `planStudyTargets`). */
+export type TakenTarget = Pick<StudyTarget, 'packId' | 'skills' | 'mode'>;
+
+/**
+ * `count` NEW targets for `day`. `taken`: lessons of today that already exist and stay as they are
+ * (the open study quests, and finished ones the history does not show, e.g. passed by a parent).
+ * Like today's finished sessions they take back their pack's turns (after those sessions, in the
+ * order given) and their skills count as used; a taken "Aprende" is today's "Aprende" for its pack.
+ */
+export function planStudyTargets(
+  lib: Library, profile: Profile, day: DayKey, rng: Rng, count: number, taken: readonly TakenTarget[] = [],
+): StudyTarget[] {
   const want = clampInt(count, 0, 50, 0);
   if (want <= 0) return [];
+  const kept = (Array.isArray(taken) ? taken : []).filter(t => !!t && typeof t === 'object' && typeof t.packId === 'string');
+  const keptLearn = new Set(kept.filter(t => t.mode === 'learn').map(t => t.packId));
   const sel = profile?.study?.packs;
   if (!sel || typeof sel !== 'object') return [];
   const questions = clampInt(profile.study.questionsPerSession, LEARNING_CONFIG.plan.minQuestions, LEARNING_CONFIG.plan.maxQuestions, LEARNING_CONFIG.plan.defaultQuestions);
@@ -630,13 +643,20 @@ export function planStudyTargets(lib: Library, profile: Profile, day: DayKey, rn
       if (!units.length) continue; // [] = turned off; unknown units only = nothing to do
     } else continue;
     const stats = skillStats(lib, pack, units, items, day, answeredToday);
+    // A taken "Aprende" is today's "Aprende" for its pack. Answers given in it before it is finished
+    // are in no stored session, so the frontier above may already point at the skill after it: that
+    // one was not on offer this morning and waits for tomorrow.
+    if (keptLearn.has(pack.id)) {
+      const mine = new Set(kept.filter(t => t.packId === pack.id).flatMap(t => (Array.isArray(t.skills) ? t.skills : [])));
+      for (const s of stats) if (s.tier === 2 && !mine.has(s.ref)) s.tier = -1;
+    }
     const ranked = rankStats(stats);
     if (!ranked.length) continue;
     const pp: PackPlan = { pack, stats, ranked, used: new Set() };
     // a pack whose "Aprende" was finished today is not promoted again; otherwise the promotion is
     // decided again from the same history and this morning's backlog, so it is the morning's one
     // even when the child finished the pack's later lesson first
-    if (!learnedPacks.has(pack.id)) promoteNew(pp, served.get(pack.id), questions, false);
+    if (!learnedPacks.has(pack.id) && !keptLearn.has(pack.id)) promoteNew(pp, served.get(pack.id), questions, false);
     plans.push(pp);
   }
   if (!plans.length) return [];
@@ -667,13 +687,14 @@ export function planStudyTargets(lib: Library, profile: Profile, day: DayKey, rn
   }
 
   // A lesson finished today takes back its pack's next turn (the one it filled in the morning
-  // plan): its skills count as used today and nothing is dealt in that turn. So a re-plan later the
-  // same day deals the still-open lessons in the same order, then any added ones (the caller keeps
-  // as many as it still needs). Extra practice takes no turn.
+  // plan): its skills count as used today and nothing is dealt in that turn. The lessons the caller
+  // keeps (`taken`: the ones still open) do the same, after the finished ones. So a re-plan later
+  // the same day deals only added lessons, in the turns that come after the lessons of this
+  // morning. Extra practice takes no turn.
   const deal = (): StudyTarget[] => {
     const out: StudyTarget[] = [];
-    const finished = new Map<string, SessionResult[]>();
-    for (const s of todays) finished.set(s.packId, [...(finished.get(s.packId) ?? []), s]);
+    const finished = new Map<string, { skills: unknown }[]>();
+    for (const s of [...todays, ...kept]) finished.set(s.packId, [...(finished.get(s.packId) ?? []), s]);
     for (const pp of order) pp.used.clear();
     for (let round = 0; out.length < want; round++) {
       let any = false;
@@ -702,7 +723,7 @@ export function planStudyTargets(lib: Library, profile: Profile, day: DayKey, rn
   const pile = plans.reduce((a, p) => a + p.stats.reduce((b, st) => b + st.dueStart, 0), 0);
   const within = pile > P.busyDueLessons * questions ? P.learnWithinDaysBusy : P.learnWithinDays;
   // (an "Aprende" finished today, in any pack, already kept the rule: nothing is forced again)
-  if (!out.some(t => t.mode === 'learn') && !learnedPacks.size && learnOverdue(sessions, day, within)) {
+  if (!out.some(t => t.mode === 'learn') && !learnedPacks.size && !keptLearn.size && learnOverdue(sessions, day, within)) {
     const dealt = new Set(out.map(t => t.packId));
     const pp = order.find(p => dealt.has(p.pack.id) && p.promoted === undefined && promoteNew(p, served.get(p.pack.id), questions, true));
     if (pp) return deal();

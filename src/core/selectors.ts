@@ -306,9 +306,11 @@ export function nextStep(save: SaveFile, env: SelectorEnv, pid: ProfileId): Next
 /**
  * Identifies one study quest's lesson exactly (id + what it asks for). A study quest's id can be
  * reused after a re-plan (`setStudyPlan`), so lesson drafts are keyed by this, never by the id alone.
+ * The number of questions is NOT part of it: a lesson already begun keeps the questions it was built
+ * with when a parent changes that number (its draft holds them).
  */
-export function studyQuestKey(q: Pick<StudyQuest, 'id' | 'packId' | 'skills' | 'mode' | 'questions'>): string {
-  return `${q.id}|${q.packId}|${q.mode}|${q.questions}|${q.skills.join(',')}`;
+export function studyQuestKey(q: Pick<StudyQuest, 'id' | 'packId' | 'skills' | 'mode'>): string {
+  return `${q.id}|${q.packId}|${q.mode}|${q.skills.join(',')}`;
 }
 
 /** One study quest card (Mi día → Estudio, the lesson screen's header). */

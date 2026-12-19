@@ -241,6 +241,29 @@ describe('lesson drafts', () => {
     expect(drafts.loadDraft('p1', 'q-d')).toBeNull();
   });
 
+  it('finds a draft whose key was written when the key still held the number of questions', () => {
+    const storage = new MapStorage();
+    const drafts = createLessonDrafts({ storage, now: () => 1, today: () => 'd' });
+    const older = '2026-12-20:study:0|mate-tablas|learn|8|mate-tablas/tabla-2/del-2';
+    const newer = '2026-12-20:study:0|mate-tablas|learn|mate-tablas/tabla-2/del-2';
+    drafts.saveDraft('p1', older, { plan, snapshot: 7 });
+    expect(drafts.loadDraft('p1', newer)?.snapshot).toBe(7);
+    expect(drafts.loadDraft('p1', older)?.snapshot).toBe(7);
+    // another lesson is still another lesson
+    expect(drafts.loadDraft('p1', '2026-12-20:study:1|mate-tablas|learn|mate-tablas/tabla-2/del-2')).toBeNull();
+    expect(drafts.loadDraft('p1', '2026-12-20:study:0|mate-tablas|review|mate-tablas/tabla-2/del-2')).toBeNull();
+    expect(drafts.loadDraft('p1', '2026-12-20:study:0|mate-tablas|learn|mate-tablas/tabla-3/del-3')).toBeNull();
+    expect(drafts.loadDraft('p1', 'practice:mate-tablas')).toBeNull();
+    // clearing with the new key removes the older draft; a practice key is never touched by the rule
+    drafts.clearDraft('p1', '2026-12-20:study:1|mate-tablas|learn|mate-tablas/tabla-2/del-2');
+    expect(drafts.loadDraft('p1', newer)).not.toBeNull();
+    drafts.clearDraft('p1', newer);
+    expect(drafts.loadDraft('p1', older)).toBeNull();
+    drafts.saveDraft('p1', 'practice:mate-tablas', { plan, snapshot: 1 });
+    expect(drafts.loadDraft('p1', 'practice:mate-tablas')?.snapshot).toBe(1);
+    expect(drafts.loadDraft('p1', newer)).toBeNull();
+  });
+
   it('survives a full storage and junk in it', () => {
     const storage = new MapStorage();
     storage.map.set(CONTENT_KEYS.draft('p1'), '{ junk');

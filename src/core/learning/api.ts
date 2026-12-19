@@ -82,9 +82,11 @@ export interface LearningApi {
   /**
    * Choose up to `count` study quests for today from the profile's study plan: prefers skills with
    * due reviews, then skills in progress, then the next new skill; spreads across subjects.
-   * Returns [] when the plan has no usable pack.
+   * Returns [] when the plan has no usable pack. `taken`: lessons of today that already exist and
+   * stay as they are (open quests; finished ones the history does not show): they keep their turns
+   * and skills, and the `count` targets returned are new ones on top of them.
    */
-  planStudyTargets(profile: Profile, day: DayKey, rng: Rng, count: number): StudyTarget[];
+  planStudyTargets(profile: Profile, day: DayKey, rng: Rng, count: number, taken?: readonly Pick<StudyTarget, 'packId' | 'skills' | 'mode'>[]): StudyTarget[];
   /** Build the question list for a session (due reviews first, then new items; teach cards when first seen). */
   buildSession(
     profile: Profile,
