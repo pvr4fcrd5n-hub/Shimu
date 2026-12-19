@@ -91,6 +91,10 @@ generated facts `"<packId>/<generatorId>:<factId>"`.
 - Changing a generator's range (for example `max` of a `compare` generator) changes its facts:
   prefer adding a new generator with a new id.
 - Bump `version` on every change, in the pack and in `index.json`.
+- Taking a pack out of `index.json`, or a unit out of a pack, is safe on any day: what the children
+  learned in it stays in their saved game (and counts again if it ever comes back), and a lesson of
+  today that was made from it and is still open is replaced by another one the next time the game
+  loads the content.
 
 Good ids are short and readable: `col-red`, `fam-mom`, `faro-q1`, `acento-arbol`.
 

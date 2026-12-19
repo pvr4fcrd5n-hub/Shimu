@@ -198,6 +198,16 @@ a taken REVIEW that carries a few new items and is left half-way does not hold t
 so a parent's change at that moment can add an "Aprende" of the same pack on the same day (harmless:
 a little more new material that day).
 
+One open lesson is not kept: a lesson whose content is gone. When a pack is taken out of the index,
+or rebuilt without the unit a lesson was made from, nobody could ever finish that lesson
+(`lessonPlayable` in `src/core/quests.ts`: the pack is in the library and at least one of the
+lesson's skills still is). Every content load ends with `offerPacks`, which then re-plans the day:
+the lesson goes and another one takes its place; finished lessons stay, what was learned stays
+(mastery is keyed by item ids), and a child who was inside that lesson at that moment finishes it
+as extra practice. An empty library says nothing (the content did not arrive or could not be read):
+then every lesson waits, and its card answers "Sus preguntas todavía no llegan"
+(`tests/core/study_content_gone.test.ts`).
+
 Measured with `tools/sim/planner.sim.test.ts` (real scenario, 42 days): every subject of a
 three-pack, two-lessons plan gets 27-29 of 84 lessons and never waits more than one day (before:
 6 to 41 lessons, with gaps of up to 35 days), and every player meets new items and gets an "Aprende"
