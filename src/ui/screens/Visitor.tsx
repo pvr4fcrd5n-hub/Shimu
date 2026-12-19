@@ -7,13 +7,15 @@
  *            the other sibling (one Cariñito per sender → receiver pair per day).
  * Nothing leaves the sender's wallet: the pearls are a present from the island.
  */
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../core/config';
 import { carinito, otherProfiles, type ProfileCard } from '../../core/selectors';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, EmptyState, Icon, Panel, confetti, cx, prefersReducedMotion, uiSound, type IconName, type Tone } from '../kit';
 import { centerOf, useOnce } from './shop/parts';
+import { updatedText } from '../cloud/model';
+import { useNow } from '../cloud/useCloud';
 import './Visitor.css';
 
 /** Each postcard's picture and colour (same order as the core's CARINITO_MESSAGES). */
@@ -37,6 +39,9 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
   const waves = useRef(0);
   const btn = useRef<HTMLDivElement>(null);
   const once = useOnce();
+  const now = useNow();
+  // family cloud: a sibling on another device may have news; a round soon (unlinked: nothing)
+  useEffect(() => { app.cloud.soon(); }, [app]);
 
   if (!twin || !car) {
     return (
@@ -69,6 +74,8 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
     setWave(WAVES[waves.current++ % WAVES.length]);
   };
 
+  // a sibling who plays on another device: when their device last saved (small, calm)
+  const ago = !twin.here && twin.seenAt !== null ? updatedText(now, twin.seenAt) : null;
   const msgs = car.messages;
   const reward = CONFIG.carinito.receiverPearls;
 
@@ -92,9 +99,13 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
         {state === 'pick' ? (
           <div class="s-vis__top">
             <Twin twin={twin} wave={wave} happy={false} small />
-            <h3 class="s-vis__ask">¿Qué Cariñito le mandas a {name}?</h3>
+            {/* beside the small picture there is no room under the name: "Actualizado hace …" goes under the question */}
+            <div class="s-vis__ask-col">
+              <h3 class="s-vis__ask">¿Qué Cariñito le mandas a {name}?</h3>
+              {ago && <span class="s-vis__ago">{ago}</span>}
+            </div>
           </div>
-        ) : <Twin twin={twin} wave={wave} happy={state === 'sent'} />}
+        ) : <Twin twin={twin} wave={wave} happy={state === 'sent'} ago={ago} />}
 
         {state === 'pick' && (
           <section class="s-vis__pick">
@@ -158,7 +169,7 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
   );
 }
 
-function Twin({ twin, wave, happy, small }: { twin: ProfileCard; wave: string | null; happy: boolean; small?: boolean }) {
+function Twin({ twin, wave, happy, small, ago }: { twin: ProfileCard; wave: string | null; happy: boolean; small?: boolean; ago?: string | null }) {
   const thumb = useThumb({ kind: 'avatar', avatar: twin.avatar, outfit: twin.outfit, pose: 'full', size: 320 });
   return (
     <div class={cx('s-vis__twin', happy && 'is-happy', small && 'is-small')}>
@@ -167,6 +178,7 @@ function Twin({ twin, wave, happy, small }: { twin: ProfileCard; wave: string | 
         ? <img class="s-vis__pic" src={thumb} alt={twin.name} draggable={false} />
         : <span class="s-vis__pic s-vis__pic--none" aria-label={twin.name}><Icon name="hug" size={72} /></span>}
       <span class="s-vis__name">{twin.name}</span>
+      {ago && <span class="s-vis__ago">{ago}</span>}
       {wave && <span class="s-vis__wave" key={wave}>{wave}</span>}
     </div>
   );

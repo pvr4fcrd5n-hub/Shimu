@@ -12,7 +12,7 @@ import { useSave, useThumb, type App } from '../../app/context';
 import { AvatarFrame, Icon, cx, formatNumber, isIconName, toast, uiSound, type IconName, type Tone } from '../../kit';
 
 /** The parent pages, in menu order. `study` and `players` have no deep-link id in the contract. */
-export type ParentPage = 'home' | 'tasks' | 'study' | 'approvals' | 'premios' | 'letters' | 'players' | 'options' | 'backup';
+export type ParentPage = 'home' | 'tasks' | 'study' | 'approvals' | 'premios' | 'letters' | 'players' | 'family' | 'options' | 'backup';
 
 /** What a page should do on arrival (e.g. Inicio → "Nueva tarea" opens the editor). */
 export interface PageIntent { key: number; newTask?: boolean; ideas?: boolean; letterTo?: string }

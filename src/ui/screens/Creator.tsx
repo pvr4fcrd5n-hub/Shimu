@@ -63,7 +63,8 @@ function CreatorScreen({ props, close }: ScreenComponentProps<'creator'>) {
   const app = useApp();
   const editing = useSave(save => (props.profile ? save.profiles[props.profile] ?? null : null), [props.profile]);
   const count = useSave(save => save.order.length);
-  const canClose = !!props.profile || count > 0;
+  // the very first creator cannot be closed, unless the title waits under it ("Ya tenemos familia")
+  const canClose = !!props.profile || count > 0 || app.ui.get().stack.some(e => e.id === 'title');
 
   const [look, setLook] = useState<AvatarSpec>(() => editing?.avatar ?? speciesLook('gatito', 'dot'));
   const [custom, setCustom] = useState(!!editing);

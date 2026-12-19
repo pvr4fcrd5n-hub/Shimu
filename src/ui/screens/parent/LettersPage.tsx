@@ -10,6 +10,7 @@ import type { ProfileId } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Stepper, TextField, Toggle, confetti, cx, uiSound } from '../../kit';
 import { ChildAvatar, Choices, Section, TextArea, type PageIntent, notify } from './common';
+import { DELIVER_LATER, playsElsewhere, reachesLater } from '../../cloud/elsewhere';
 
 const TEMPLATES = [
   { label: 'Gracias', title: '¡Gracias por ayudar!', body: 'Hoy nos ayudaste mucho en casa. ¡Gracias! Te queremos.' },
@@ -37,7 +38,7 @@ export function LettersPage({ intent }: { intent: PageIntent }) {
 
 function LetterForm({ intent }: { intent: PageIntent }) {
   const app = useApp();
-  const kids = useSave(save => save.order.filter(id => save.profiles[id]).map(id => ({ id, name: save.profiles[id].name })));
+  const kids = useSave(save => save.order.filter(id => save.profiles[id]).map(id => ({ id, name: save.profiles[id].name, away: playsElsewhere(save, id) })));
   const [to, setTo] = useState<string>(intent.letterTo ?? (kids.length > 1 ? 'all' : kids[0]?.id ?? 'all'));
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -48,6 +49,9 @@ function LetterForm({ intent }: { intent: PageIntent }) {
   const [sent, setSent] = useState(0);
 
   useEffect(() => { if (intent.letterTo) setTo(intent.letterTo); }, [intent.key]);
+  // the letter goes to a child (or children) who play on another device
+  const awayNames = kids.filter(k => k.away && (to === 'all' || k.id === to)).map(k => k.name);
+  const awayNote = awayNames.length > 0;
 
   const send = (): void => {
     const e: { title?: string; body?: string } = {};
@@ -59,7 +63,8 @@ function LetterForm({ intent }: { intent: PageIntent }) {
     if (!r) return;
     confetti({ count: 60 });
     const who = to === 'all' ? 'todos' : kids.find(k => k.id === to)?.name ?? '';
-    notify({ text: `¡Carta enviada a ${who}! La verán en su Buzón.`, icon: 'mail', tone: 'leaf' });
+    const later = awayNote ? (to === 'all' ? ' A quien juega en otro dispositivo le llega cuando se conecte.' : ` ${reachesLater(who)}`) : '';
+    notify({ text: `¡Carta enviada a ${who}! La verán en su Buzón.${later}`, icon: 'mail', tone: 'leaf' });
     setTitle(''); setBody(''); setPearls(0); setBox(false); setSent(n => n + 1);
   };
 
@@ -91,6 +96,11 @@ function LetterForm({ intent }: { intent: PageIntent }) {
         />
         <Toggle icon="boxes" label="Una Cajita" hint="Una caja de regalo con ropa" checked={box} onChange={setBox} />
       </div>
+      {awayNote && (
+        <p class="s-parent__away"><Icon name="cloud" size={20} />
+          {to === 'all' ? `${awayNames.join(', ')} ${awayNames.length === 1 ? 'juega' : 'juegan'} en otro dispositivo. ` : 'Juega en otro dispositivo. '}{DELIVER_LATER}
+        </p>
+      )}
       <Button variant="primary" size="lg" icon="mail" block onClick={send}>
         {to === 'all' && kids.length > 1 ? 'Enviar a todos' : `Enviar a ${kids.find(k => k.id === to)?.name ?? ''}`}
       </Button>
@@ -106,10 +116,12 @@ function BonusRow({ pid, name, left }: { pid: ProfileId; name: string; left: num
   const value = Math.max(1, Math.min(n, max || 1));
 
   const give = (): void => {
+    const away = playsElsewhere(app.game.store.get(), pid);
     const r = app.ok(app.actions.grantBonusStars(pid, value, note.trim() || undefined));
     if (r === null) return;
     confetti({ count: 40 + r * 10 });
-    notify({ text: `${name} recibió ${r === 1 ? '1 estrella' : `${r} estrellas`}`, icon: 'star', tone: 'honey' });
+    const stars = r === 1 ? '1 estrella' : `${r} estrellas`;
+    notify({ text: away ? `${stars} para ${name}. ${reachesLater(name)}` : `${name} recibió ${stars}`, icon: 'star', tone: 'honey' });
     setN(1); setNote('');
   };
 

@@ -18,21 +18,27 @@ import { createUi } from '../ui/app/uiState';
 import { Root } from '../ui/app/Root';
 import { loadScreens } from '../ui/screens';
 import { setUiSoundHandler, toast } from '../ui/kit';
+import { firstScreenOfNewDevice } from '../ui/cloud/launch';
 import { startBridge } from './bridge';
 import { createCloudClient } from './cloud';
 import { createContentLoader, createLessonDrafts } from './content';
 import { installDebug } from './debug';
 import { startOffline } from './offline';
+import { showTabAway } from './TabAway';
+import { tab, type TabStorage } from './tabOwner';
 
 const params = new URLSearchParams(location.search);
 const flag = (k: string): boolean => params.has(k) && params.get(k) !== '0';
 
-function safeStorage(): Storage | null {
+// only the newest tab of the game writes (src/app/tabOwner.ts)
+const owner = tab();
+
+function safeStorage(): TabStorage | null {
   try {
     const s = window.localStorage;
     const k = '__shimu_probe';
     s.setItem(k, '1'); s.removeItem(k);
-    return s;
+    return owner.storage(s);
   } catch { return null; }
 }
 
@@ -78,7 +84,7 @@ setUiSoundHandler(name => audio.sfx(name));
 // the family cloud (docs/FAMILY_CLOUD.md): an unlinked game never makes a request
 const cloud = createCloudClient({
   game,
-  fetch: (url, init) => window.fetch(url, init),
+  fetch: owner.fetch((url, init) => window.fetch(url, init)),
   timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
   online: () => navigator.onLine !== false,
   visible: () => document.visibilityState !== 'hidden',
@@ -115,6 +121,16 @@ game.store.subscribe(s => {
   if (s.settings.quality !== 'auto') world.setQuality(s.settings.quality);
 });
 
+// the game was opened in a newer tab: this one goes quiet and says so (nothing is written from here on)
+owner.onAway(() => {
+  try {
+    audio.setSettings({ sfxVolume: 0, musicVolume: 0, voice: false, voiceRate: game.store.get().settings.voiceRate });
+    audio.suspend();
+    world.setMode('paused');
+  } catch { /* the card matters more */ }
+  showTabAway(() => location.reload());
+});
+
 window.addEventListener('online', () => cloud.wake('online'));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void cloud.hidden();
@@ -128,12 +144,15 @@ const dbg = installDebug(app, manual, cloud);
 const time = params.get('time');
 startBridge(app, canvas, time !== null && time !== '' && !Number.isNaN(Number(time)) ? { fixedHour: Number(time) } : {});
 
-// first screen: who is playing?
+// first screen: who is playing? A device without players opens the creator, unless the site offers
+// the family cloud (one ping, src/ui/cloud/launch.ts): then the title offers "Ya tenemos familia".
 const save = game.store.get();
-if (!save.activeProfile) ui.open(save.order.length ? 'title' : 'creator', {});
+const firstScreen: Promise<void> = save.activeProfile ? Promise.resolve()
+  : save.order.length || save.cloud ? Promise.resolve(ui.open('title', {}))
+  : firstScreenOfNewDevice(app).then(id => { if (!ui.get().stack.length && !game.store.get().activeProfile) ui.open(id, {}); });
 
 const root = document.getElementById('app')!;
-void loadScreens().then(() => {
+void Promise.all([loadScreens(), firstScreen]).then(() => {
   render(<AppContext.Provider value={app}><Root /></AppContext.Provider>, root);
   // the first-paint splash from index.html fades out once the real UI is up
   const boot = document.getElementById('boot');

@@ -249,7 +249,9 @@ describe('real catalogs at volume', () => {
     const ch = a.pinChallenge();
     expect(a.resetPin(ch, ch.a * ch.b + 1)).toEqual({ ok: false, error: 'wrong_pin' });
     expectOk(a.resetPin(ch, ch.a * ch.b));
-    expect(game.store.get().family.pin).toBeNull();
+    expect(game.store.get().family.pin).toBe('1357'); // checked only: the PIN changes with the new one
+    expectOk(a.resetPin(ch, ch.a * ch.b, '2468'));
+    expect(game.store.get().family.pin).toBe('2468');
     expectOk(a.completeSetup());
     for (const r of data.routines) expectOk(a.addRoutine(r.id));
     for (const tpl of data.taskSuggestions) expectOk(a.addSuggestion(tpl, [dos]));

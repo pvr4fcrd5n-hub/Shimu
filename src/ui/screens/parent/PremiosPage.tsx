@@ -10,6 +10,7 @@ import type { CouponDef } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, ConfirmDialog, EmptyState, Icon, Sheet, Stepper, TextField, Toggle, confetti, cx, formatNumber, uiSound, type IconName } from '../../kit';
 import { COUPON_ICONS, ChildAvatar, Choices, Section, icon, notify } from './common';
+import { playsElsewhere } from '../../cloud/elsewhere';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const when = (ms: number): string => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
@@ -25,9 +26,10 @@ export function PremiosPage() {
   const off = coupons.filter(c => !c.active).sort((a, b) => a.price - b.price);
 
   const deliver = (pid: string, id: string, name: string, title: string): void => {
+    const away = playsElsewhere(app.game.store.get(), pid);
     if (app.ok(app.actions.deliverCoupon(pid, id)) === null) return;
     confetti({ count: 40 });
-    notify({ text: `¡Entregado! «${title}» para ${name}`, icon: 'gift', tone: 'leaf' });
+    notify({ text: away ? `¡Entregado! «${title}» para ${name}. En su juego se marca cuando su dispositivo se conecte.` : `¡Entregado! «${title}» para ${name}`, icon: 'gift', tone: 'leaf' });
   };
   const setActive = (c: CouponDef, v: boolean): void => {
     if (app.ok(app.actions.updateCoupon(c.id, { active: v })) === null) return;

@@ -8,6 +8,8 @@
  * flushes the save on `pagehide`, which a reload fires.)
  */
 
+import { tab } from './tabOwner';
+
 /** Stamped into index.html by the build; the placeholder itself on the dev server. */
 const PAGE_BUILD = document.querySelector<HTMLMetaElement>('meta[name="shimu-build"]')?.content ?? '';
 
@@ -31,6 +33,8 @@ export function startOffline(): void {
 
   const restart = (): void => {
     if (!stale || performance.now() > safeUntil) return;
+    // an older tab of the game never restarts by itself: that would take the game from the tab in use
+    if (!tab().mine()) return;
     try {
       const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
       if (Date.now() - last < ONCE_MS) return;

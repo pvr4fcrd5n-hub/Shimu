@@ -4,9 +4,11 @@
  * erasing everything (`resetGame`, two confirmations).
  */
 import { useRef, useState } from 'preact/hooks';
-import { useApp } from '../../app/context';
+import { useApp, useSave } from '../../app/context';
 import { Button, ConfirmDialog, Icon, confetti, formatNumber, uiSound } from '../../kit';
 import { Note, Section, TextArea, notify } from './common';
+import { isLinkedSave } from '../../cloud/elsewhere';
+import { pickerScreen } from '../../cloud/launch';
 
 async function copyText(text: string, el: HTMLTextAreaElement | null): Promise<boolean> {
   try {
@@ -29,6 +31,9 @@ export function BackupPage({ status }: { status: string }) {
   const [askImport, setAskImport] = useState(false);
   const [askReset, setAskReset] = useState<0 | 1 | 2>(0);
   const codeBox = useRef<HTMLDivElement>(null);
+  // family cloud: restoring or erasing gives an unlinked save (docs/FAMILY_CLOUD.md §3)
+  const linked = useSave(save => isLinkedSave(save));
+  const LEAVES = ' Este dispositivo sale de la nube de familia; los demás dispositivos no cambian.';
 
   const show = (): void => { setCode(app.actions.exportCode()); setCopied(false); };
   const copy = async (): Promise<void> => {
@@ -56,7 +61,7 @@ export function BackupPage({ status }: { status: string }) {
     notify({ text: '¡Listo! Se recuperó el respaldo.', icon: 'check', tone: 'leaf' });
     const save = app.game.store.get();
     app.ui.home();
-    if (!save.activeProfile) app.ui.open(save.order.length ? 'title' : 'creator', {});
+    if (!save.activeProfile) app.ui.open(pickerScreen(app), {});
   };
 
   const reset = (): void => {
@@ -64,7 +69,7 @@ export function BackupPage({ status }: { status: string }) {
     if (app.ok(app.actions.resetGame()) === null) return;
     notify({ text: 'Se borró todo. ¡A empezar de nuevo!', icon: 'refresh', tone: 'sky' });
     app.ui.home();
-    app.ui.open('creator', {});
+    app.ui.open(pickerScreen(app), {});
   };
 
   return (
@@ -81,7 +86,9 @@ export function BackupPage({ status }: { status: string }) {
       )}
 
       <Section title="Guardar un respaldo" icon="save" tone="leaf">
-        <p class="s-parent__muted">Todo el progreso vive en este aparato. Con este código puedes pasarlo a otro aparato o recuperarlo si algo pasa.</p>
+        <p class="s-parent__muted">{linked
+          ? 'Con la nube de familia, cada dispositivo sube el avance de quien juega ahí. Este código guarda lo que hay en este aparato, por si algo pasa.'
+          : 'Todo el progreso vive en este aparato. Con este código puedes pasarlo a otro aparato o recuperarlo si algo pasa.'}</p>
         {code === null ? (
           <Button variant="good" size="md" icon="eye" onClick={show}>Mostrar código</Button>
         ) : (
@@ -126,7 +133,7 @@ export function BackupPage({ status }: { status: string }) {
       <ConfirmDialog
         open={askImport}
         title="¿Recuperar este respaldo?"
-        message="Lo que hay ahora en este aparato se reemplaza por el respaldo."
+        message={`Lo que hay ahora en este aparato se reemplaza por el respaldo.${linked ? LEAVES : ''}`}
         icon="refresh"
         iconTone="sky"
         confirmLabel="Sí, recuperar"
@@ -137,7 +144,7 @@ export function BackupPage({ status }: { status: string }) {
       <ConfirmDialog
         open={askReset === 1}
         title="¿Borrar todo?"
-        message="Se borran los jugadores con todo su progreso, las tareas, los premios y el PIN."
+        message={`Se borran los jugadores con todo su progreso, las tareas, los premios y el PIN.${linked ? LEAVES : ''}`}
         icon="trash"
         iconTone="coral"
         confirmLabel="Sí, seguir"

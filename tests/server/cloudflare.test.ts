@@ -12,8 +12,13 @@ import pkg from '../../package.json';
 import wranglerText from '../../wrangler.jsonc?raw';
 import * as entry from '../../server/cloudflare';
 import site, { FamilyCloud } from '../../server/cloudflare';
-import { memoryNamespace, memoryObjectStorage, objectD1 } from '../../server/dev/do-sqlite';
-import { sqlAsD1 } from '../../server/do-sql';
+import storeText from '../../server/store.ts?raw';
+import { handleApi } from '../../server/api';
+import { memoryD1 } from '../../server/dev/d1-sqlite';
+import { memoryDoD1, memoryNamespace, memoryObjectStorage, objectD1 } from '../../server/dev/do-sqlite';
+import { ROW_MAX_BYTES } from '../../server/dev/strict';
+import { sqlAsD1, statementKind } from '../../server/do-sql';
+import type { D1Like, D1Result, D1Stmt } from '../../server/types';
 
 // ───────────── the storage adapter ─────────────
 
@@ -70,6 +75,142 @@ describe('the Durable Object storage as the store\'s database', () => {
     expect(() => storage.sql.exec('BEGIN')).toThrow(/not allowed/);
     expect(() => storage.sql.exec('  commit')).toThrow(/not allowed/);
   });
+
+  it('reports no change for a statement that cannot change rows', async () => {
+    const { db } = fresh();
+    expect((await db.prepare('UPDATE t SET n = 5').run()).meta?.changes).toBe(3);
+    // SQLite's changes() would still say 3 after these
+    expect((await db.prepare('CREATE TABLE IF NOT EXISTS u (id TEXT)').run()).meta?.changes).toBe(0);
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM t').run()).meta?.changes).toBe(0);
+    expect((await db.prepare('INSERT INTO t (id, n) SELECT ?, 1 WHERE 0').bind('z').run()).meta?.changes).toBe(0);
+    expect((await db.prepare('INSERT INTO t (id, n) SELECT ?, 1 WHERE 1').bind('z').run()).meta?.changes).toBe(1);
+    expect(statementKind('  -- note\n  /* x */ update t set n = 1')).toBe('write');
+    expect(statementKind('WITH x AS (SELECT 1) SELECT * FROM x')).toBe('read');
+    expect(statementKind('WITH x AS (SELECT 1) DELETE FROM t WHERE id IN (SELECT * FROM x)')).toBe('write');
+    expect(statementKind('CREATE TABLE IF NOT EXISTS q (a)')).toBe('schema');
+  });
+});
+
+// ───────────── the stand-ins refuse what the real database refuses ─────────────
+
+describe.each([
+  ['plain SQLite', () => memoryD1()],
+  ['a Durable Object', () => memoryDoD1()],
+] as const)('the test database (%s)', (_name, make) => {
+  it('refuses a wrong number of values, PRAGMA, and a row over 2 MB', async () => {
+    const db = make();
+    db.raw.exec('CREATE TABLE t (id TEXT PRIMARY KEY, a TEXT, b TEXT)');
+    await expect(db.prepare('INSERT INTO t VALUES (?, ?, ?)').bind('x', 'y').run()).rejects.toThrow(/wrong number of values/);
+    await expect(db.prepare('INSERT INTO t VALUES (?, ?)').bind('x', 'y', 'z', 'w').run()).rejects.toThrow(/wrong number of values/);
+    await expect(db.prepare("SELECT id FROM t WHERE a = '?' AND b = ?").bind('q').all()).resolves.toBeTruthy(); // a '?' in quotes is text
+    await expect(db.prepare('PRAGMA table_info(t)').all()).rejects.toThrow(/PRAGMA/);
+    await expect(db.prepare('  pragma foreign_keys = on').run()).rejects.toThrow(/PRAGMA/);
+    const half = 'h'.repeat(ROW_MAX_BYTES / 2);
+    await db.prepare('INSERT INTO t VALUES (?, ?, ?)').bind('big', half, '').run();
+    // a row may grow past the cap from a value already stored: refused, and nothing of it stays
+    await expect(db.prepare('UPDATE t SET b = a || ? WHERE id = ?').bind('more', 'big').run()).rejects.toThrow(/2 MB/);
+    expect((db.raw.prepare("SELECT length(b) AS n FROM t WHERE id = 'big'").get() as { n: number }).n).toBe(0);
+    await expect(db.prepare('INSERT INTO t VALUES (?, ?, ?)').bind('huge', half, half + 'x').run()).rejects.toThrow(/2 MB/);
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM t').get() as { n: number }).n).toBe(1);
+    // inside a batch the whole batch is undone
+    await expect(db.batch([
+      db.prepare('INSERT INTO t VALUES (?, ?, ?)').bind('small', 's', 's'),
+      db.prepare('UPDATE t SET b = a WHERE id = ?').bind('big'),
+    ])).rejects.toThrow(/2 MB/);
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM t').get() as { n: number }).n).toBe(1);
+    // up to the cap is fine
+    await db.prepare('UPDATE t SET b = ? WHERE id = ?').bind('b'.repeat(ROW_MAX_BYTES / 2 - 10), 'big').run();
+  });
+});
+
+// ───────────── every statement of the store, through the adapter ─────────────
+
+describe('every statement the store sends', () => {
+  /** The SQL texts written in server/store.ts (a `${…}` part stands for anything). */
+  const storeStatements = (): RegExp[] => {
+    const found = new Set<string>();
+    for (const m of (storeText as string).matchAll(/(['`])((?:SELECT|INSERT|UPDATE|DELETE|CREATE|WITH|REPLACE)\b[\s\S]*?)\1/g)) found.add(m[2]!);
+    return [...found].map(sql => new RegExp('^' + sql.split(/\$\{[^}]*\}/).map(p => p.replace(/\s+/g, ' ').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 's'));
+  };
+  const norm = (sql: string): string => sql.replace(/\s+/g, ' ').trim();
+
+  it('reports exactly the rows it changed, and every one is exercised', async () => {
+    const storage = memoryObjectStorage();
+    // the truth: SQLite's running total of changed rows, read around every statement
+    const truth: { sql: string; delta: number }[] = [];
+    const total = (): number => Number((storage.raw.prepare('SELECT total_changes() AS n').get() as { n: number }).n);
+    const inner = storage.sql.exec.bind(storage.sql);
+    storage.sql.exec = (query, ...bindings) => {
+      if (query === 'SELECT changes() AS n') return inner(query, ...bindings);
+      const before = total();
+      const out = inner(query, ...bindings);
+      truth.push({ sql: norm(query), delta: total() - before });
+      return out;
+    };
+    // what the adapter said, statement by statement
+    const said: { sql: string; changes: number }[] = [];
+    const d1 = sqlAsD1(storage);
+    const wrap = (sql: string, stmt: D1Stmt): D1Stmt & { inner: D1Stmt; sql: string } => {
+      const note = (r: D1Result): D1Result => { said.push({ sql: norm(sql), changes: r.meta?.changes ?? -1 }); return r; };
+      return {
+        inner: stmt, sql,
+        bind: (...v) => wrap(sql, stmt.bind(...v)),
+        async first<T>() { const r = note(await stmt.all()); return ((r.results ?? [])[0] as T | undefined) ?? null; },
+        async all<T>() { return note(await stmt.all()) as D1Result<T>; },
+        async run() { return note(await stmt.run()); },
+      };
+    };
+    const db: D1Like = {
+      prepare: sql => wrap(sql, d1.prepare(sql)),
+      async batch(list) {
+        const out = await d1.batch(list.map(s => (s as ReturnType<typeof wrap>).inner));
+        out.forEach((r, i) => said.push({ sql: norm((list[i] as ReturnType<typeof wrap>).sql), changes: r.meta?.changes ?? -1 }));
+        return out;
+      },
+    };
+    // a day in the life of a family, touching every function of the store
+    let now = Date.UTC(2026, 11, 18, 12);
+    const call = async (method: string, path: string, body?: unknown, ip = '10.1.1.1'): Promise<{ status: number; json: any }> => {
+      const headers: Record<string, string> = { 'cf-connecting-ip': ip, 'x-shimu': '1' };
+      if (body !== undefined) headers['content-type'] = 'application/json';
+      const res = await handleApi(new Request('https://shimu.test' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), db, now);
+      return { status: res.status, json: await res.json() };
+    };
+    const code = (await call('POST', '/api/v1/families', {})).json.code as string;
+    const F = '/api/v1/f/' + code;
+    expect((await call('GET', '/api/v1/f/ZZZZZZZZZZ')).status).toBe(404);              // a miss
+    expect((await call('PUT', F + '/doc', { rev: 0, body: 'a' })).status).toBe(200);
+    expect((await call('PUT', F + '/doc', { rev: 0, body: 'b' })).status).toBe(409);
+    expect((await call('PUT', F + '/p/p1', { rev: 0, device: 'd1', card: 'c', data: 'x' })).status).toBe(200);
+    expect((await call('PUT', F + '/p/p1', { rev: 1, device: 'd1', card: 'c', data: 'y' })).status).toBe(200);
+    expect((await call('PUT', F + '/p/p1', { rev: 1, device: 'd2', card: 'c', data: 'z' })).status).toBe(409);
+    expect((await call('PUT', F + '/p/p1', { rev: 1, device: 'd2', card: 'c', data: 'z', force: true })).status).toBe(200);
+    expect((await call('GET', F + '/p/p1')).status).toBe(200);
+    expect((await call('GET', F + '/p/p1?prev=1')).status).toBe(200);
+    expect((await call('POST', F + '/commands', { commands: [{ id: 'c1', to: 'p1', body: 'm' }, { id: 'c2', to: 'p2', body: 'm' }] })).json).toEqual({ added: 2 });
+    expect((await call('POST', F + '/commands', { commands: [{ id: 'c1', to: 'p1', body: 'm' }, { id: 'c3', to: 'p2', body: 'm' }] })).json).toEqual({ added: 1 });
+    expect((await call('GET', F)).status).toBe(200);
+    expect((await call('POST', F + '/ack', { ids: ['c1', 'c9'] })).json).toEqual({ removed: 1 });
+    expect((await call('DELETE', F + '/p/p1')).status).toBe(200);
+    expect((await call('PUT', F + '/p/p1', { rev: 0, device: 'd1', card: 'c', data: 'x' })).status).toBe(410);
+    now += 401 * 86_400_000;                                                            // the family goes idle
+    const other = (await call('POST', '/api/v1/families', {}, '10.1.1.2')).json.code as string;
+    expect((await call('GET', F)).status).toBe(404);
+    expect((await call('DELETE', '/api/v1/f/' + other)).status).toBe(200);
+
+    // statement by statement, the adapter said what SQLite did
+    expect(said.length).toBe(truth.length);
+    said.forEach((s, i) => {
+      expect(s.sql, `statement ${i}`).toBe(truth[i]!.sql);
+      expect(s.changes, s.sql).toBe(truth[i]!.delta);
+    });
+    // and nothing the store can send went untried
+    const ran = new Set(said.map(s => s.sql));
+    for (const re of storeStatements()) expect([...ran].some(sql => re.test(sql)), re.source).toBe(true);
+    expect(storeStatements().length).toBeGreaterThan(20);
+    // the walk really wrote, several rows at once too (the idle family's two waiting messages)
+    expect(said.some(s => s.changes === 2 && s.sql.startsWith('DELETE FROM command WHERE family'))).toBe(true);
+  });
 });
 
 // ───────────── the Worker ─────────────
@@ -100,11 +241,11 @@ describe('the Worker', () => {
     expect(await (await get('/api/v1/ping', env)).json()).toMatchObject({ ok: true, sync: true });
     const codes: string[] = [];
     for (const ip of ['10.0.0.1', '10.0.0.2']) {
-      const made = await get('/api/v1/families', env, { method: 'POST', headers: { 'cf-connecting-ip': ip } });
+      const made = await get('/api/v1/families', env, { method: 'POST', headers: { 'cf-connecting-ip': ip, 'content-type': 'application/json', 'x-shimu': '1' }, body: '{}' });
       expect(made.status).toBe(201);
       codes.push(((await made.json()) as { code: string }).code);
     }
-    for (const code of codes) expect((await get(`/api/v1/f/${code}`, env)).status).toBe(200);
+    for (const code of codes) expect((await get(`/api/v1/f/${code}`, env, { headers: { 'x-shimu': '1' } })).status).toBe(200);
     expect(ns.names()).toEqual(['families']);
     const rows = objectD1(ns.storageOf('families')).raw.prepare('SELECT COUNT(*) AS n FROM family').get() as { n: number };
     expect(rows.n).toBe(2);
@@ -174,6 +315,64 @@ describe('the Worker', () => {
     // also when the object throws before it answers
     const thrown = { FAMILY_CLOUD: { idFromName: (name: string) => name, get: () => ({ fetch: (): Promise<Response> => { throw new Error('code was updated'); } }) } };
     expect((await get('/api/v1/ping', thrown)).status).toBe(503);
+  });
+
+  it('asks the family cloud once more for a read, never for a write', async () => {
+    const flaky = (fails: number, err: () => unknown = () => new Error('Durable Object reset because its code was updated.')) => {
+      const seen: string[] = [];
+      const ns = cloud();
+      const env = {
+        FAMILY_CLOUD: {
+          idFromName: (name: string) => ns.idFromName(name),
+          get: (id: unknown) => ({
+            fetch: async (request: Request): Promise<Response> => {
+              seen.push(request.method);
+              if (seen.length <= fails) throw err();
+              return ns.get(id).fetch(request);
+            },
+          }),
+        },
+      };
+      return { env, seen };
+    };
+    let f = flaky(1);
+    let res = await get('/api/v1/ping', f.env);
+    expect(res.status).toBe(200);
+    expect(f.seen).toEqual(['GET', 'GET']);
+    f = flaky(2);
+    res = await get('/api/v1/ping', f.env);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'unavailable' });
+    expect(f.seen).toEqual(['GET', 'GET']);                     // once more, not forever
+    for (const method of ['POST', 'PUT', 'DELETE']) {
+      f = flaky(1);
+      res = await get('/api/v1/families', f.env, { method, headers: { 'content-type': 'application/json' }, body: method === 'DELETE' ? undefined : '{}' });
+      expect(res.status, method).toBe(503);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(f.seen, method).toEqual([method]);                  // a write sent twice could land twice
+    }
+    // an overloaded object, or an error the platform says will not pass, is not asked again
+    f = flaky(1, () => Object.assign(new Error('Durable Object is overloaded.'), { overloaded: true, retryable: true }));
+    expect((await get('/api/v1/ping', f.env)).status).toBe(503);
+    expect(f.seen).toEqual(['GET']);
+    f = flaky(1, () => Object.assign(new Error('boom'), { retryable: false }));
+    expect((await get('/api/v1/ping', f.env)).status).toBe(503);
+    expect(f.seen).toEqual(['GET']);
+  });
+
+  it('answers in JSON, never with an error page, when the database inside the object fails', async () => {
+    const ns = memoryNamespace(state => {
+      const broken = { ...state.storage, sql: { exec: () => { throw new Error('SQLITE_FULL: database or disk is full'); } } };
+      return new FamilyCloud({ storage: broken });
+    });
+    const env = { FAMILY_CLOUD: ns };
+    for (const [method, path] of [['GET', '/api/v1/f/ABCDEFGHJK'], ['POST', '/api/v1/families']] as const) {
+      const res = await get(path, env, { method, headers: { 'content-type': 'application/json', 'x-shimu': '1' }, body: method === 'POST' ? '{}' : undefined });
+      expect(res.status, path).toBeGreaterThanOrEqual(500);
+      expect(res.headers.get('content-type'), path).toContain('application/json');
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(Object.keys(await res.json() as object), path).toEqual(['error']);
+    }
   });
 
   it('refuses to be written to outside the family cloud', async () => {

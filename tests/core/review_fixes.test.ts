@@ -239,3 +239,28 @@ describe('guarded save writes', () => {
     expect(writeSave(s, h.save, h.now, { guard: true })).toBe(false);
   });
 });
+
+describe('names and titles from anywhere', () => {
+  it('lose direction overrides and invisible marks, so a copy cannot pass for a sibling', async () => {
+    const { cleanText } = await import('../../src/core/common');
+    const { packCard, unpackCard, packPlayer, unpackPlayer } = await import('../../src/core/cloud');
+    const { CONFIG } = await import('../../src/core/config');
+    expect(cleanText('\u202EanuL\u202C', 16)).toBe('anuL');
+    expect(cleanText('Lu\u200Bna\uFEFF\u2066\u2069\u200E', 16)).toBe('Luna');
+    expect(cleanText('Sol\u0000\u0007', 16)).toBe('Sol');
+    expect(cleanText('👩\u200D👧 Mar', 16)).toBe('👩\u200D👧 Mar'); // emoji keep their joiner
+    expect(cleanText('\u202E\u202C', 16)).toBe('');
+    // a hostile device sends the name raw, past the game's own input
+    const h = createHarness({ profiles: 1 });
+    const id = h.pid(0);
+    const p = { ...prof(h)!, name: '\u202EanuL\u202C' };
+    const card = unpackCard(packCard(p));
+    expect(card.ok && card.value.name).toBe('anuL');
+    const full = unpackPlayer(packPlayer(p), id);
+    expect(full.ok && full.value.name).toBe('anuL');
+    const blank = unpackCard(packCard({ ...p, name: '\u202E\u200B' }));
+    expect(blank.ok && blank.value.name).toBe('Perfil');
+    expect(CONFIG.limits.nameMax).toBeGreaterThan(0);
+  });
+});
+

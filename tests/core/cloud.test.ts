@@ -270,7 +270,24 @@ describe('family document merge (§5.1)', () => {
     const both = mergeDocs(base, doc({ pin: '1111' }), doc({ pin: '2222' }));
     expect(both.pin).toBe('2222');
     // no base yet: theirs
-    expect(mergeDocs(null, doc({ pin: '1111' }), doc({ pin: null })).pin).toBeNull();
+    expect(mergeDocs(null, doc({ pin: '1111' }), doc({ pin: '2222' })).pin).toBe('2222');
+  });
+
+  it('an empty PIN never replaces a set PIN, whatever changed where (no device can take the PIN away from the family)', () => {
+    const set = doc({ pin: '1357' });
+    const empty = doc({ pin: null });
+    // theirs cleared it (an old device, a tampered upload): ours stays
+    expect(mergeDocs(set, set, empty).pin).toBe('1357');
+    // we cleared it (a device that never had one, a restored backup): theirs stays
+    expect(mergeDocs(set, empty, set).pin).toBe('1357');
+    // no base (joining): the set one
+    expect(mergeDocs(null, set, empty).pin).toBe('1357');
+    expect(mergeDocs(null, empty, set).pin).toBe('1357');
+    // a new PIN on one side still wins, an empty one on both stays empty
+    expect(mergeDocs(set, doc({ pin: '2468' }), set).pin).toBe('2468');
+    expect(mergeDocs(set, empty, doc({ pin: '2468' })).pin).toBe('2468');
+    expect(mergeDocs(empty, empty, empty).pin).toBeNull();
+    expect(mergeDocs(empty, set, empty).pin).toBe('1357');
   });
 
   it('team claims and the feed: union; order: theirs, then ours, minus deleted players', () => {

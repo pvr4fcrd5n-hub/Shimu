@@ -4,11 +4,13 @@
  * (one per sibling per day; the child picks the message with one tap). Not live: their last save.
  * Phones: a bottom sheet that folds down to a small tab; tablets: a card on the right.
  */
-import { useRef, useState } from 'preact/hooks';
-import { carinito, visitCard } from '../../../core/selectors';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { carinito, profileList, visitCard } from '../../../core/selectors';
 import type { ProfileId } from '../../../core/types';
 import { useApp, useProfileId, useSave, useThumb } from '../../app/context';
 import { Button, Icon, Sheet, cx, formatNumber, toast, uiSound, type IconName } from '../../kit';
+import { updatedText } from '../../cloud/model';
+import { useNow } from '../../cloud/useCloud';
 
 interface Stat { icon: IconName; value: string; label: string; tone: string; wide?: boolean }
 
@@ -18,6 +20,10 @@ export function VisitPanel({ ownerId, folded, onFold }: { ownerId: ProfileId; fo
   const v = useSave((s, env) => visitCard(s, env, ownerId), [ownerId]);
   const sent = useSave((s, env) => (pid ? carinito(s, env, pid).all.find(c => c.id === ownerId)?.sentToday ?? false : false), [pid, ownerId]);
   const messages = useSave((s, env) => (pid ? carinito(s, env, pid).messages : []), [pid]);
+  // a sibling who plays on another device (family cloud): when their device last saved
+  const seenAt = useSave(s => { const c = profileList(s).find(p => p.id === ownerId); return c && !c.here ? c.seenAt : null; }, [ownerId]);
+  const now = useNow();
+  useEffect(() => { app.cloud.soon(); }, [app, ownerId]);
   const face = useThumb(v ? { kind: 'avatar', avatar: v.avatar, outfit: v.outfit, pose: 'bust', size: 128 } : null);
   const [picking, setPicking] = useState(false);
   // a double tap on a message must send one Cariñito, not a second one that the rules refuse
@@ -62,6 +68,7 @@ export function VisitPanel({ ownerId, folded, onFold }: { ownerId: ProfileId; fo
 
       {!folded && (
         <div class="s-room__visit-body">
+          {seenAt !== null && <p class="s-room__ago"><Icon name="cloud" size={20} />{updatedText(now, seenAt)}</p>}
           <div class="s-room__chips">
             <span class="s-room__chip tone-honey"><Icon name="star" size={24} />{formatNumber(v.stars)}<span class="s-room__chip-l">Estrellas</span></span>
             <span class="s-room__chip tone-coral" aria-label={`Racha: ${v.streak} ${v.streak === 1 ? 'día seguido' : 'días seguidos'}`}><Icon name="streak" size={24} />{formatNumber(v.streak)}<span class="s-room__chip-l">Racha</span></span>

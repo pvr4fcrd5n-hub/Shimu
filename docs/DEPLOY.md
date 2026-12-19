@@ -79,8 +79,10 @@ Good to know (seen at the first release):
 | anything else a person opens as a page (`/old-page`, `/old-page.html`, any missing address typed into the browser) | the Worker | 302 back to `/` — bookmarks of the site that was here before keep working |
 | a missing file a page asks for (`/x.png`) | the Worker | 404 as plain text; a missing file never becomes a page |
 
-If the family cloud cannot be reached (it restarts at every release), the Worker answers
-`503 {"error":"unavailable"}` and the devices simply try again later.
+If the family cloud cannot be reached (it restarts at every release), the Worker asks it once
+more for a read (`GET`; never a write, which could land twice; never while it says it is
+overloaded), then answers `503 {"error":"unavailable"}` (JSON, `no-store`, never an error page)
+and the devices simply try again later.
 
 `public/_headers` is the only place where the Content-Security-Policy is written. It also asks
 search engines to stay away (`X-Robots-Tag`, and the Worker's own answers say the same): this is
@@ -114,7 +116,10 @@ Set once by the account owner; none of it is in the repository.
 
 The family cloud keeps its data in one Durable Object with its own SQLite database
 (`FamilyCloud` in `server/cloudflare.ts`, through `server/do-sql.ts`). It is declared by two lines
-that wait commented out in `wrangler.jsonc` (`durable_objects`, `migrations`). Until they are
+that wait commented out in `wrangler.jsonc` (`durable_objects`, `migrations`). One object holds
+1 GB on the Workers Free plan and 10 GB on Workers Paid; the server never lets the families claim
+more than 600 MB in all (`LIMITS.storeBytes`, docs/FAMILY_CLOUD.md §1), so either plan works.
+Write down which plan the account is on when the cloud is turned on. Until they are
 turned on, `/api/v1/ping` answers `sync: false` and the game plays on each device by itself.
 
 Turning them on is a one-way step for the **Rollback button**: the platform cannot roll a Worker
@@ -156,8 +161,12 @@ visit).
 npm run site:dev          # the real Workers runtime on http://127.0.0.1:8787 (builds the game first)
 npm run site:check        # bundle the Worker and read the settings exactly as a deploy would; uploads nothing
 npm run release:check     # would the last commit go online? (also warns when the folder holds more than the commit)
-node tools/cloud-http-check.mjs http://127.0.0.1:8787    # the family cloud over real HTTP (30 checks)
+node tools/cloud-http-check.mjs http://127.0.0.1:8787    # the family cloud over real HTTP (about 45 checks)
 ```
+
+`cloud-http-check.mjs --local-limits` also checks the rate limits, and `--fill-day` the cap of
+500 new families a day for everybody (the site then takes no new family until midnight UTC):
+both only on a throwaway local copy, where `wrangler dev` lets the tool name its own address.
 
 To try the family cloud locally before it is turned on, uncomment the two lines of §4 in your
 working copy only.

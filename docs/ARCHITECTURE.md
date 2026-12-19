@@ -19,6 +19,14 @@ src/dev/      asset/UI galleries for visual checks (not shipped to players)
 The UI never mutates the save directly and never reaches into engine internals. The engine never
 mutates the save: it emits events; `src/app/bridge.ts` turns them into `actions.*` calls.
 
+The page's entry is `src/app/start.ts`: the tab says that it is now the one that plays (it writes
+its id under `shimu.tab`, `src/app/tabOwner.ts`) and only then loads `main.tsx`, the real boot.
+The newest tab always plays. An older tab of the same site notices (the `storage` event, a look
+before every write and every cloud request, a look when it is shown again), stops writing and
+sending for good and shows a card ("Shimu se abrió en otra pestaña." with "Jugar aquí", which
+reloads it; `src/app/TabAway.tsx`), so two tabs never write over each other's save and nobody is
+ever kept out by a tab left open somewhere.
+
 ## Core
 
 - `core/types.ts` is the contract (lead-owned). Saved data is plain JSON, versioned

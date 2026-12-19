@@ -2,11 +2,14 @@
  * Inicio: what needs the adult now (approvals, Premios to hand over), one card per child
  * (`parentOverview`: today, racha, stars this week, the last 7 days) and quick buttons.
  */
-import { parentOverview, type ChildOverview } from '../../../core/selectors';
+import { parentOverview, profileList, type ChildOverview } from '../../../core/selectors';
 import { weekdayOf } from '../../../core/util/time';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Ring, confetti, cx, formatNumber } from '../../kit';
 import { ChildAvatar, Note, Section, WEEKDAYS, shortDate, type Go, notify } from './common';
+import { playsElsewhere } from '../../cloud/elsewhere';
+import { agoText } from '../../cloud/model';
+import { useNow } from '../../cloud/useCloud';
 
 const LONG_DAY = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
@@ -19,10 +22,13 @@ export function HomePage({ go }: { go: Go }) {
   const toDeliver = kids.reduce((n, k) => n + k.premiosToDeliver, 0);
 
   const approveAll = (): void => {
+    const save = app.game.store.get();
+    const away = kids.some(k => k.pendingApprovals > 0 && playsElsewhere(save, k.id));
     const n = app.ok(app.actions.approveAll());
     if (n === null) return;
     confetti({ count: 50 });
-    notify({ text: n === 1 ? '¡Aprobada! Ya recibió su premio.' : `¡${n} aprobadas! Ya recibieron sus premios.`, icon: 'check', tone: 'leaf' });
+    const text = n === 1 ? '¡Aprobada! Ya recibió su premio.' : `¡${n} aprobadas! Ya recibieron sus premios.`;
+    notify({ text: away ? `${n === 1 ? '¡Aprobada!' : `¡${n} aprobadas!`} A quien juega en otro dispositivo le llega cuando se conecte.` : text, icon: 'check', tone: 'leaf' });
   };
 
   if (!kids.length) {
@@ -91,6 +97,9 @@ export function HomePage({ go }: { go: Go }) {
 }
 
 function KidCard({ k, today, onLetter }: { k: ChildOverview; today: string; onLetter: () => void }) {
+  // family cloud: a child who plays on another device, and when that device last saved
+  const away = useSave(save => { const c = profileList(save).find(p => p.id === k.id); return c && !c.here ? c.seenAt ?? -1 : null; }, [k.id]);
+  const now = useNow();
   const t = k.today;
   const settled = t.done + t.pending;
   const mood = t.total === 0 ? 'Sin tareas hoy'
@@ -104,6 +113,7 @@ function KidCard({ k, today, onLetter }: { k: ChildOverview; today: string; onLe
         <ChildAvatar pid={k.id} size={68} level={k.level} />
         <div class="s-parent__kid-name">
           <h3>{k.name}</h3>
+          {away !== null && <span class="s-parent__kid-away"><Icon name="cloud" size={18} />En otro dispositivo{away >= 0 ? ` · ${agoText(now, away)}` : ''}</span>}
           <div class="s-parent__kid-stats">
             <span title="Racha"><Icon name="streak" size={22} />{k.streak === 1 ? '1 día' : `${k.streak} días`}</span>
             <span title="Perlas"><Icon name="pearl" size={22} />{formatNumber(k.pearls)}</span>

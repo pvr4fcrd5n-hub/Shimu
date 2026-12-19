@@ -134,6 +134,8 @@ export function createCloudClient(opts: CloudClientOptions): CloudClientImpl {
   let lastTryAt: number | null = null;
   /** >0 while the client itself runs a game action (its own changes and events trigger nothing). */
   let own = 0;
+  /** Bytes the current quick push may still send with `keepalive` (set by `pushQuick`). */
+  let keepaliveLeft = 0;
   const offs: (() => void)[] = [];
 
   // ── status ──
@@ -181,13 +183,19 @@ export function createCloudClient(opts: CloudClientOptions): CloudClientImpl {
     const timeout = new Promise<Reply>(resolve => {
       handle = timers.set(() => { handle = null; try { ctrl?.abort(); } catch { /* ignore */ } resolve({ status: 0, json: null, error: 'timeout' }); }, ms);
     });
-    const headers: Record<string, string> = { accept: 'application/json' };
+    // x-shimu: the server refuses any request without it (server/api.ts API_HEADER), so a page on
+    // another site cannot make the family's own browser spend their address's wrong-code allowance
+    const headers: Record<string, string> = { accept: 'application/json', 'x-shimu': '1' };
     let text: string | undefined;
     if (body !== undefined) { text = JSON.stringify(body); headers['content-type'] = 'application/json'; }
     const init: HttpInit = { method, headers, cache: 'no-store' };
     if (text !== undefined) init.body = text;
     if (ctrl) init.signal = ctrl.signal;
-    if (quick && (text?.length ?? 0) < 60_000) init.keepalive = true;
+    if (quick) {
+      // the browser lets a closing page keep about 64 kB of keepalive bodies in flight in all
+      const bytes = text === undefined ? 0 : new TextEncoder().encode(text).length;
+      if (bytes <= keepaliveLeft) { init.keepalive = true; keepaliveLeft -= bytes; }
+    }
     const request = (async (): Promise<Reply> => {
       try {
         const res = await opts.fetch(`${base}/${path}`, init);
@@ -358,6 +366,61 @@ export function createCloudClient(opts: CloudClientOptions): CloudClientImpl {
     return done();
   }
 
+  /**
+   * The last quick round when the page is hidden: every write leaves in this very tick, before any
+   * answer. A closing tab runs nothing after its `pagehide` handler and the microtasks after it, so
+   * a round that first waits for the listing sent only that GET and none of the uploads (found by
+   * tools/cloud-e2e.mjs). Writing without the listing is safe: a player or document PUT is a
+   * compare-and-swap (changed elsewhere → 409, nothing lost) and messages are idempotent by id.
+   * Answers that still arrive are recorded; a lost one is our own upload whose answer got lost, which
+   * the next full round sorts out (§5.4). Pulling and confirming wait for that round.
+   */
+  async function pushQuick(): Promise<RoundOutcome> {
+    const req = sel.cloudRequest(get());
+    if (!req) return { ok: true, changed: false, again: false, quiet: null };
+    roundsRun++;
+    const path = (rest = ''): string => `f/${req.code}${rest}`;
+    const still = (): boolean => { const c = sel.cloudRequest(get()); return !!c && c.code === req.code && c.device === req.device; };
+    game.flush();
+    const save = get();
+    const out = sel.cloudOutbox(save).slice(0, CONFIG.cloud.commandsPerPost);
+    const doc = sel.cloudDocPush(save);
+    const ups = sel.cloudUploads(save);
+    // small ones first: they all fit in the keepalive budget
+    keepaliveLeft = 60_000;
+    const outP = out.length ? call('POST', path('/commands'), { commands: out }, true) : null;
+    const docP = doc ? call('PUT', path('/doc'), doc, true) : null;
+    const upP = ups.map(u => call('PUT', path(`/p/${encodeURIComponent(u.id)}`), { rev: u.rev, device: req.device, card: u.card, data: u.data }, true));
+    keepaliveLeft = 0;
+    let changed = false;
+    let error: CloudError | null = null;
+    let quiet: CloudError | null = null;
+    const failed = (r: Reply): void => {
+      if (r.status === 409 || r.status === 410) return; // changed elsewhere: the next round sorts it out
+      if (r.status === 507 || r.status === 413 || r.status === 404) { quiet = netError(r); return; }
+      error ??= r.status === 200 ? 'server' : netError(r);
+    };
+    if (outP) {
+      const r = await outP;
+      if (!still()) return { ok: true, changed, again: false, quiet };
+      if (r.status === 200 && isObj(r.json)) { act(() => game.actions.cloudSent(out.map(c => c.id))); changed = true; } else failed(r);
+    }
+    if (docP && doc) {
+      const r = await docP;
+      if (!still()) return { ok: true, changed, again: false, quiet };
+      const j = r.json;
+      if (r.status === 200 && isRevReply(j)) { act(() => game.actions.cloudDocPushed(j.rev, doc.body)); changed = true; } else failed(r);
+    }
+    for (let i = 0; i < ups.length; i++) {
+      const u = ups[i]!;
+      const r = await upP[i]!;
+      if (!still()) return { ok: true, changed, again: false, quiet };
+      const j = r.json;
+      if (r.status === 200 && isRevReply(j)) { act(() => game.actions.cloudPushed(u.id, j.rev, u.sum)); changed = true; } else failed(r);
+    }
+    return error ? { ok: false, error } : { ok: true, changed, again: false, quiet };
+  }
+
   // ── chains of rounds, back-off, timers ──
   function clearNext(): void {
     if (nextTimer !== null) { timers.clear(nextTimer); nextTimer = null; }
@@ -394,7 +457,7 @@ export function createCloudClient(opts: CloudClientOptions): CloudClientImpl {
     let hitMax = false;
     for (;;) {
       wanted = false;
-      const r = await round(quick);
+      const r = quick ? await pushQuick() : await round(false);
       rounds++;
       if (!r.ok) {
         if (r.error === 'not_found' && get().cloud?.problem === 'gone') {
@@ -495,6 +558,8 @@ export function createCloudClient(opts: CloudClientOptions): CloudClientImpl {
     const pid = `f/${req.code}/p/${encodeURIComponent(id)}`;
     /** A claim of this flow got no answer: the server may have taken it. */
     let lostPut = false;
+    /** Where the player was when this flow first looked (undefined: not looked yet). */
+    let firstDevice: string | null | undefined;
     for (let t = 0; t < CONFIG.cloud.claimTries; t++) {
       const cur = await call('GET', pid);
       if (linkedReq()?.code !== req.code) return failR('not_found');
@@ -502,6 +567,10 @@ export function createCloudClient(opts: CloudClientOptions): CloudClientImpl {
       if (cur.status === 200) {
         if (!isPlayerReply(cur.json, id)) return failR('server');
         row = cur.json;
+        // another device took the player while we were asking (two parents tapped "Traer aquí" at
+        // once): say so instead of quietly taking it from them in turn
+        if (firstDevice === undefined) firstDevice = row.device;
+        else if (!force && row.device !== firstDevice && row.device !== req.device) return failR('moved');
       } else if (cur.status === 410 || !(force && cur.status === 404)) {
         return failR(cur.status === 404 || cur.status === 410 ? 'not_found' : netError(cur));
       }

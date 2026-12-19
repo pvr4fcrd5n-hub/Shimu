@@ -13,6 +13,7 @@ import type { ProfileId } from '../../src/core/types';
 import { localMs } from '../integration/helpers';
 import { createCloudClient, type HttpInit } from '../../src/app/cloud';
 import { AV, Dev, Net, expectOk, quest, settleAll, type NetReq } from './cloud_rig';
+import { LIMITS } from '../../server/store';
 
 const T0 = localMs(2026, 12, 21, 8, 0);
 const TASK = { title: 'Tender la cama', icon: 'star', category: 'hogar', effort: 2, schedule: { kind: 'daily' as const }, needsApproval: true };
@@ -120,7 +121,7 @@ describe('create and join (§5.5)', () => {
     expect(await d.client.join('ABCDE-FGHJ1')).toEqual({ ok: false, error: 'bad_code' }); // 1 is not in the alphabet
     expect(net.requests()).toBe(before);
     expect(await d.client.join('ZZZZZ-ZZZZZ')).toEqual({ ok: false, error: 'not_found' });
-    for (let i = 0; i < 25; i++) await d.client.join('ZZZZZ-ZZZZ' + (i % 2 ? 'Y' : 'X'));
+    for (let i = 0; i < LIMITS.missesPerHour + 5; i++) await d.client.join('ZZZZZ-ZZZZ' + (i % 2 ? 'Y' : 'X'));
     expect(await d.client.join(code)).toEqual({ ok: false, error: 'rate_limited' });
     d.online = false;
     expect(await d.client.join(code)).toEqual({ ok: false, error: 'offline' });
@@ -130,6 +131,9 @@ describe('create and join (§5.5)', () => {
       expect(cloudErrorText(e, 'join')).toMatch(/[a-z]/);
     }
     expect(cloudErrorText('not_found', 'join')).toBe('No encontramos esa familia. Revisa el código, por favor.');
+    // a parent who tries once when the day's new families are used up is not told they tried too often
+    expect(cloudErrorText('rate_limited', 'create')).toBe('Hoy ya no se pueden crear familias nuevas. Intenta mañana.');
+    expect(cloudErrorText('full', 'create')).toBe('Ya no hay lugar para familias nuevas en la nube.');
   });
 
   it('join fails cleanly when a player cannot be read; retries when one is deleted meanwhile', async () => {
@@ -412,6 +416,65 @@ describe('when rounds run', () => {
     expect(phone.save.cloud!.outbox.every(c => c.sent)).toBe(true);
   });
 
+  it('hidden: every write leaves at once, before any answer (a closing tab runs nothing after pagehide)', async () => {
+    // tools/cloud-e2e.mjs found it in a real browser: closing the tab sent only the listing GET, so
+    // the progress since the last round stayed on the device until the next launch
+    const { net, tab, phone, A } = await family();
+    const closing = { on: false };
+    const sent: string[] = [];
+    const dying = (d: Dev) => {
+      const inner = net.fetchFor(d.name + '-closing', d.timers);
+      d.client.stop();
+      const client = createCloudClient({
+        game: d.game, timers: d.timers,
+        fetch: (url, init) => {
+          if (!closing.on) return inner(url, init);
+          sent.push(`${d.name} ${init.method} ${url.replace(/f\/[A-Z0-9]+/, 'f/·').replace(/\?.*$/, '?…')}${init.keepalive ? ' keepalive' : ''}`);
+          return new Promise(() => undefined); // the page is gone: no answer is ever read
+        },
+      });
+      return client;
+    };
+    const tabClient = dying(tab);
+    const phoneClient = dying(phone);
+    tabClient.start(); phoneClient.start();
+    await tabClient.idle(); await phoneClient.idle();
+    expectOk(tab.a.selectProfile(A));
+    expectOk(tab.a.completeQuest(quest(tab, A, 'Tender la cama')!.id)); // Ana's data changed
+    expectOk(tab.a.addTask({ ...TASK, title: 'Regar' } as never));       // the family document changed
+    expectOk(phone.a.sendLetter(A, { title: 'Hola', body: 'Buenas noches' })); // a message for a copy
+    closing.on = true;
+    void tabClient.hidden();
+    void phoneClient.hidden();
+    await new Promise(r => setTimeout(r, 0));
+    expect(sent).toContain(`tablet PUT api/v1/f/·/p/${A} keepalive`);
+    expect(sent).toContain('tablet PUT api/v1/f/·/doc keepalive');
+    expect(sent).toContain('phone POST api/v1/f/·/commands keepalive');
+    tabClient.stop(); phoneClient.stop();
+  });
+
+  it('hidden: answers that still arrive are recorded; a lost one is sorted out by the next round', async () => {
+    const { net, tab, phone, A } = await family();
+    expectOk(tab.a.selectProfile(A));
+    expectOk(tab.a.completeQuest(quest(tab, A, 'Tender la cama')!.id));
+    expectOk(tab.a.addTask({ ...TASK, title: 'Regar' } as never));
+    net.log = [];
+    await tab.client.hidden();
+    expect(net.log.map(l => `${l.method} ${l.path.replace(/\/p\/.*/, '/p/·')} ${l.status}`).sort()).toEqual(['PUT f/·/doc 200', 'PUT f/·/p/· 200', 'PUT f/·/p/· 200']); // the new task is on both days
+    expect(sel.cloudUploads(tab.save)).toEqual([]);
+    expect(sel.cloudDocPush(tab.save)).toBeNull();
+    // the answers of a second quick round get lost: the next full round takes our own revisions back
+    expectOk(tab.a.completeQuest(quest(tab, A, 'Regar')!.id));
+    net.fault = r => (r.method === 'PUT' ? 'lose' : undefined);
+    await tab.client.hidden();
+    net.fault = null;
+    expect(sel.cloudUploads(tab.save).length).toBe(1);
+    expectOk(await tab.client.syncNow());
+    expect(sel.cloudUploads(tab.save)).toEqual([]);
+    await settleAll([tab, phone]);
+    expect(phone.save.profiles[A]!.day.quests.find(q => q.title === 'Regar')!.status).toBe(tab.save.profiles[A]!.day.quests.find(q => q.title === 'Regar')!.status);
+  });
+
   it('one round at a time: calls during a round share it or wait for it', async () => {
     const { net, tab } = await family();
     net.log = [];
@@ -419,6 +482,51 @@ describe('when rounds run', () => {
     expect(r1.ok && r2.ok && r3.ok).toBe(true);
     const lists = net.log.filter(l => l.method === 'GET' && l.path.startsWith('f/·?'));
     expect(lists.length).toBe(2); // the running one, then one more for the callers who came during it
+  });
+});
+
+describe('the PIN of a family in the cloud', () => {
+  it('cannot be cleared with the multiplication; the family code clears it, or the device leaves first', async () => {
+    const { net, tab, phone, code } = await family();
+    expectOk(tab.a.setPin('1357'));
+    await settleAll([tab, phone]);
+    expect(phone.a.checkPin('1357')).toBe(true);
+    // a child at the gate of the tablet: the multiplication does nothing on a linked device
+    const ch = tab.a.pinChallenge();
+    expect(tab.a.resetPin(ch, ch.a * ch.b)).toEqual({ ok: false, error: 'not_allowed' });
+    expect(tab.a.resetPinWithCode('ZZZZZ-ZZZZZ')).toEqual({ ok: false, error: 'wrong_pin' });
+    await settleAll([tab, phone]);
+    expect(tab.a.checkPin('1357') && phone.a.checkPin('1357')).toBe(true);
+    // a parent with the code: the code alone changes nothing (a sync round now carries the old PIN)
+    expectOk(tab.a.resetPinWithCode(code.toLowerCase().replace(/(.{5})/, '$1-')));
+    expect(tab.a.checkPin('1357')).toBe(true);
+    await settleAll([tab, phone]);
+    expect(tab.a.checkPin('1357') && phone.a.checkPin('1357')).toBe(true);
+    // …then the new PIN replaces the old one in one step, for the whole family
+    expect(tab.a.resetPinWithCode('ZZZZZ-ZZZZZ', '2468')).toEqual({ ok: false, error: 'wrong_pin' });
+    expectOk(tab.a.resetPinWithCode(code.toLowerCase().replace(/(.{5})/, '$1-'), '2468'));
+    await settleAll([tab, phone]);
+    expect(phone.a.checkPin('2468')).toBe(true);
+    // a device that clears the PIN by other means (an old version, a restored backup) cannot take it
+    // away from the family: the set PIN comes back
+    tab.game.store.update(s => { s.family.pin = null; });
+    await settleAll([tab, phone]);
+    expect(phone.a.checkPin('2468') && tab.a.checkPin('2468')).toBe(true);
+    // without the code: this device leaves the family, then resets on its own; the others keep theirs
+    const tab3 = new Dev('tablet3', net, T0 + 300_000);
+    expectOk(await tab3.client.join(code));
+    expect(tab3.a.checkPin('2468')).toBe(true);
+    expectOk(await tab3.client.unlink());
+    const ch3 = tab3.a.pinChallenge();
+    expectOk(tab3.a.resetPin(ch3, ch3.a * ch3.b, '9753'));
+    await settleAll([tab, phone]);
+    expect(phone.a.checkPin('2468') && tab.a.checkPin('2468')).toBe(true);
+    // and a device that never was in a family resets as before
+    const solo = new Dev('solo', new Net(), T0);
+    expectOk(solo.a.setPin('1470'));
+    const chs = solo.a.pinChallenge();
+    expectOk(solo.a.resetPin(chs, chs.a * chs.b, '2580'));
+    expect(solo.a.checkPin('2580')).toBe(true);
   });
 });
 
@@ -462,6 +570,44 @@ describe('moves (§5.4)', () => {
     net.fault = null;
     await settleAll([tab, tab2]);
     expect(tab.save.cloud!.local).toEqual([]);
+  });
+
+  it('two devices bring the same player at the same moment: one gets it, the other is told', async () => {
+    const { net, tab, B, code } = await family();
+    const tab2 = new Dev('tablet2', net, T0 + 120_000);
+    const tab3 = new Dev('tablet3', net, T0 + 180_000);
+    expectOk(await tab2.client.join(code));
+    expectOk(await tab3.client.join(code));
+    const [r2, r3] = await Promise.all([tab2.client.bringHere(B), tab3.client.bringHere(B)]);
+    const results = [r2, r3];
+    expect(results.filter(r => r.ok)).toHaveLength(1);
+    expect(results.filter(r => !r.ok)).toEqual([{ ok: false, error: 'moved' }]);
+    const winner = r2.ok ? tab2 : tab3;
+    const loser = r2.ok ? tab3 : tab2;
+    expect(net.rows().find(r => r.id === B)!.device).toBe(winner.save.cloud!.device);
+    await settleAll([tab, tab2, tab3]);
+    expect(winner.save.cloud!.local).toEqual([B]);
+    expect(loser.save.cloud!.local).toEqual([]);
+    expect(tab.save.cloud!.local).not.toContain(B);
+    expect(cloudErrorText('moved', 'bringHere')).toBe('Ese jugador acaba de pasar a otro dispositivo. Revisa y vuelve a intentar.');
+  });
+
+  it('a player moved away while being played, with only play time not uploaded yet, is not parked ("Avance guardado" only for real progress)', async () => {
+    const { net, tab, B, code } = await family();
+    const tab2 = new Dev('tablet2', net, T0 + 120_000);
+    expectOk(await tab2.client.join(code));
+    expectOk(tab.a.selectProfile(B));
+    await settleAll([tab, tab2]);
+    // the child keeps playing on the tablet: the play-time counters tick (offline: not uploaded)
+    tab.online = false;
+    for (let i = 0; i < 5; i++) expectOk(tab.a.playTick(30));
+    expect(tab.save.profiles[B]!.stats.playSeconds).toBeGreaterThanOrEqual(150);
+    expectOk(await tab2.client.bringHere(B));
+    tab.online = true;
+    expectOk(await tab.client.syncNow());
+    expect(tab.save.cloud!.local).not.toContain(B);
+    expect(tab.save.cloud!.parked).toEqual({});
+    expect(await tab.client.unlink()).toEqual({ ok: true, value: undefined });
   });
 
   it('progress played offline while the player was moved is parked; "Usar este avance" brings it back', async () => {
@@ -524,6 +670,7 @@ describe('requests, status and words', () => {
     expect(seen[0]!.url).toMatch(/^shimu\/api\/v1\/f\/[A-Z2-9]{10}\?doc=\d+/);
     expect(seen[0]!.init.method).toBe('GET');
     expect(seen[0]!.init.headers['content-type']).toBeUndefined();
+    expect(seen[0]!.init.headers['x-shimu']).toBe('1'); // the server refuses requests without it (another site cannot add it)
     expect(seen[0]!.init.keepalive).toBeUndefined();
     expectOk(phone.a.sendLetter(A, { title: 'Hola', body: 'Buenas noches' }));
     seen.length = 0;
@@ -566,7 +713,7 @@ describe('requests, status and words', () => {
   });
 
   it('every client error has warm Spanish words; flows pick their own', () => {
-    const all: CloudError[] = ['offline', 'bad_code', 'rate_limited', 'unavailable', 'server', 'full', 'too_large', 'not_found', 'not_allowed',
+    const all: CloudError[] = ['offline', 'bad_code', 'rate_limited', 'unavailable', 'server', 'full', 'too_large', 'moved', 'not_found', 'not_allowed',
       'already_done', 'locked', 'limit_reached', 'invalid'];
     for (const e of all) {
       const t = cloudErrorText(e);

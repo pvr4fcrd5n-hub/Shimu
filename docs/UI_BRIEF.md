@@ -248,7 +248,9 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
 For the adult, same kit, calmer and denser, still touch-first. `full` layout.
 - Gate: `PinPad` (`checkPin`); no PIN yet → create one (`setPin`) and a 3-step welcome (what the
   game is, add the "Vacaciones" routine in one tap with `addRoutine`, done → `completeSetup`);
-  forgot → the multiplication challenge (`pinChallenge`, `resetPin`).
+  forgot → the multiplication challenge (`pinChallenge`, `resetPin`; on a device in a family cloud
+  the family code, `resetPinWithCode`), then the new PIN replaces the old one in one step
+  (docs/FAMILY_CLOUD.md §7).
 - Inicio: a card per child (`parentOverview`): today's progress, racha, pending approvals,
   stars this week; quick buttons Aprobar todo, Nueva tarea, Carta.
 - Tareas: list (`taskList`) with pause / edit / delete; the editor (title, icon picker,

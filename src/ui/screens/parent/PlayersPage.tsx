@@ -8,6 +8,7 @@ import type { ProfileStage } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Sheet, TextField, formatNumber, uiSound } from '../../kit';
 import { ChildAvatar, Choices, Note, notify } from './common';
+import { isLinkedSave, reachesLater } from '../../cloud/elsewhere';
 
 /** Estilo de juego (GAME_DESIGN §8): what changes for the player, one line each. */
 const STYLES: { value: ProfileStage; label: string; hint: string; icon: 'paw' | 'quests' }[] = [
@@ -38,9 +39,10 @@ export function PlayersPage() {
     if (p.stage === stage) return;
     if (app.ok(app.actions.setProfileStage(p.id, stage)) === null) return;
     const n = goals[p.id] ?? 0;
+    const later = p.here ? '' : ` ${reachesLater(p.name)}`;
     notify(stage === 'grande'
-      ? { text: `${p.name} ahora juega en modo Grande. Ya puede poner sus metas en «Mi día».`, icon: 'flag', tone: 'lilac' }
-      : { text: n ? `${p.name} ahora juega en modo Peque. Sus metas siguen en «Tareas».` : `${p.name} ahora juega en modo Peque.`, icon: 'paw', tone: 'leaf' });
+      ? { text: `${p.name} ahora juega en modo Grande. Ya puede poner sus metas en «Mi día».${later}`, icon: 'flag', tone: 'lilac' }
+      : { text: (n ? `${p.name} ahora juega en modo Peque. Sus metas siguen en «Tareas».` : `${p.name} ahora juega en modo Peque.`) + later, icon: 'paw', tone: 'leaf' });
   };
 
   if (!list.length) {
@@ -63,6 +65,7 @@ export function PlayersPage() {
                 <span><Icon name="pearl" size={22} />{formatNumber(wallets[p.id]?.pearls ?? 0)}</span>
                 <span><Icon name="star" size={22} />{formatNumber(wallets[p.id]?.stars ?? 0)}</span>
               </div>
+              {!p.here && <p class="s-parent__away"><Icon name="cloud" size={20} />Juega en otro dispositivo. Los cambios le llegan allá la próxima vez que se conecte.</p>}
             </div>
             <Choices
               class="s-parent__player-style"
@@ -97,7 +100,7 @@ function RenameSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
     const n = name.trim();
     if (!n) { setError('Escribe un nombre'); uiSound('error'); return; }
     if (app.ok(app.actions.renameProfile(p.id, n)) === null) return;
-    notify({ text: `Ahora se llama ${n}`, icon: 'check', tone: 'leaf' });
+    notify({ text: p.here ? `Ahora se llama ${n}` : `Ahora se llama ${n}. ${reachesLater(n)}`, icon: 'check', tone: 'leaf' });
     onClose();
   };
   return (
@@ -113,6 +116,7 @@ function DeleteSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
   const [typed, setTyped] = useState('');
   useEffect(() => { setTyped(''); }, [p?.id]);
   const ok = !!p && norm(typed) === norm(p.name);
+  const linked = useSave(save => isLinkedSave(save));
   const remove = (): void => {
     if (!p || !ok) return;
     if (app.ok(app.actions.deleteProfile(p.id)) === null) return;
@@ -130,7 +134,7 @@ function DeleteSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
       {p && (
         <div class="s-parent__stack">
           <Note icon="info" tone="coral">
-            Se borra todo de <b>{p.name}</b>: perlas, estrellas, ropa, cartas y amigos. <b>No se puede deshacer.</b> Si quieres, guarda antes un respaldo.
+            Se borra todo de <b>{p.name}</b>: perlas, estrellas, ropa, cartas y amigos{linked ? <>, <b>en todos los dispositivos de la familia</b></> : ''}. <b>No se puede deshacer.</b> Si quieres, guarda antes un respaldo.
           </Note>
           <TextField label={`Escribe «${p.name}» para confirmar`} value={typed} onInput={setTyped} placeholder={p.name} maxLength={20} autoFocus />
         </div>

@@ -5,6 +5,8 @@
  *    Changed on one side → that side. Changed on both → theirs. A remote-feed task the other side
  *    imported and then deleted is not brought back by a device that imported it late.
  *  - options (field by field), pin, setupDone: changed only here → mine; otherwise theirs.
+ *    Except that an empty PIN never replaces a set one, whatever changed where: no device (one that
+ *    never had a PIN, an old version, a tampered upload) can take the PIN away from the whole family.
  *  - team.claimed[player], feed: union.
  *  - order: theirs, then ids only we have, minus deleted players.
  */
@@ -44,6 +46,13 @@ function pick<T>(base: T | undefined, mine: T, theirs: T, hasBase: boolean): T {
   return !same(mine, base) && same(theirs, base) ? mine : theirs;
 }
 
+/** The PIN: as `pick`, but an empty PIN never wins over a set one (then the set one; theirs if both are set). */
+export function mergePin(base: string | null | undefined, mine: string | null, theirs: string | null, hasBase: boolean): string | null {
+  const v = pick(base, mine, theirs, hasBase);
+  if (v) return v;
+  return theirs || mine || v;
+}
+
 export function mergeOrder(theirs: ProfileId[], mine: ProfileId[], gone: ReadonlySet<ProfileId>): ProfileId[] {
   const out: ProfileId[] = [];
   for (const id of [...theirs, ...mine]) if (!gone.has(id) && !out.includes(id)) out.push(id);
@@ -81,7 +90,7 @@ export function mergeDocs(base: FamilyDoc | null, mine: FamilyDoc, theirs: Famil
     }
   }
   return {
-    pin: pick(base?.pin, mine.pin, theirs.pin, hasBase),
+    pin: mergePin(base?.pin, mine.pin, theirs.pin, hasBase),
     setupDone: pick(base?.setupDone, mine.setupDone, theirs.setupDone, hasBase),
     options: options as unknown as FamilyOptions,
     tasks: mergeRecords<TaskDef>(base?.tasks ?? null, mine.tasks, theirs.tasks, deletedFeedTask),

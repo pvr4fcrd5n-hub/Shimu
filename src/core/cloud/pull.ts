@@ -24,7 +24,7 @@ import { applyDoc, familyDoc, mergeDocs, mergeOrder } from './merge';
 import {
   clockAgrees, cloudDevice, emptyCloud, isCloudId, markFeedLettersReceived, normalizeCode, pruneOutbox, pruneParked,
 } from './state';
-import { packPlayer, profileSum, stableStringify, unpackDoc, unpackPlayer, type FamilyDoc } from './text';
+import { packPlayer, profileSum, progressSum, stableStringify, unpackDoc, unpackPlayer, type FamilyDoc } from './text';
 
 // ───────────── what the server answered ─────────────
 
@@ -284,6 +284,7 @@ export function cloudJoin(save: SaveFile, ctx: Ctx, rawCode: unknown, raw: unkno
     }
     const joined: FamilyDoc = {
       ...doc,
+      pin: doc.pin || save.family.pin, // an empty PIN never replaces a set one (merge.ts mergePin)
       tasks: { ...doc.tasks },
       team: { claimed },
       feed: [...new Set([...doc.feed, ...feedBefore])],
@@ -436,7 +437,12 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
       if (seen && seen.rev === r.rev && seen.device === r.device) continue;
       // moved away: never-uploaded changes are parked first, then the player becomes a copy
       const p = save.profiles[r.id];
-      if (!seen || profileSum(p) !== seen.sum) cloud.parked[r.id] = { at: ctx.now, data: packPlayer(p) };
+      if (!seen || profileSum(p) !== seen.sum) {
+        // …unless all that differs from the data the family has now is play-time bookkeeping
+        // (it ticks every half minute while a child plays): nothing real to keep, no "Avance guardado"
+        const there = r.data !== undefined ? unpackPlayer(r.data, r.id) : null;
+        if (!there?.ok || progressSum(p) !== progressSum(there.value)) cloud.parked[r.id] = { at: ctx.now, data: packPlayer(p) };
+      }
       cloud.local = cloud.local.filter(id => id !== r.id);
       delete cloud.seen[r.id];
       leaveIfActive(save, r.id);

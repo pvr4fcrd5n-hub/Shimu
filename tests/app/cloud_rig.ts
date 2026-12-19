@@ -74,7 +74,7 @@ export class Net {
   noDb = false;
 
   async raw(method: string, path: string, body?: unknown): Promise<{ status: number; json: any }> {
-    const headers = new Headers();
+    const headers = new Headers({ 'x-shimu': '1' });
     if (body !== undefined) headers.set('content-type', 'application/json');
     const res = await this.worker.fetch(new Request('https://shimu.test/api/v1/' + path, {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body),
