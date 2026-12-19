@@ -31,7 +31,7 @@
   // on"). Never rename or remove the class, and never add a step to "migrations", without reading
   // that section first: removing the class deletes every family's data.
   "durable_objects": { "bindings": [{ "name": "FAMILY_CLOUD", "class_name": "FamilyCloud" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyCloud"] }],
+  "migrations": [{ "tag": "family-cloud-1", "new_sqlite_classes": ["FamilyCloud"] }],
 
   // Errors of the Worker are kept for a few days in the dashboard. Request lines are NOT logged:
   // an address under /api carries a family's code.
