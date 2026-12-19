@@ -25,12 +25,13 @@
   // The family cloud keeps its data in one Durable Object with its own SQLite database: nothing to
   // create by hand, no id in this repository.
   //
-  // NOT TURNED ON YET, on purpose. The platform cannot roll a site back across the moment a
-  // Durable Object class is created, so once these two lines go online the "Rollback" button can
-  // no longer return to any version from before (docs/DEPLOY.md, "Turning the family cloud on").
-  // Until then /api answers "no sync here" and the game simply plays on each device by itself.
-  // "durable_objects": { "bindings": [{ "name": "FAMILY_CLOUD", "class_name": "FamilyCloud" }] },
-  // "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyCloud"] }],
+  // TURNED ON: the family asked for it. The platform cannot roll a site back across the moment a
+  // Durable Object class is created, so the "Rollback" button no longer returns to any version from
+  // before the release that put these two lines online (docs/DEPLOY.md, "Turning the family cloud
+  // on"). Never rename or remove the class, and never add a step to "migrations", without reading
+  // that section first: removing the class deletes every family's data.
+  "durable_objects": { "bindings": [{ "name": "FAMILY_CLOUD", "class_name": "FamilyCloud" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyCloud"] }],
 
   // Errors of the Worker are kept for a few days in the dashboard. Request lines are NOT logged:
   // an address under /api carries a family's code.
