@@ -121,7 +121,7 @@ export const FIND_MODELS: readonly (ThingModel & { tag: FindTag })[] = [
   { id: 'orange', tag: 'fruta', es: 'naranja', en: 'orange', colors: [] },
   { id: 'mango', tag: 'fruta', es: 'mango', en: 'mango', colors: [] },
   { id: 'coconut', tag: 'fruta', es: 'coco', en: 'coconut', colors: [] },
-  { id: 'cherry', tag: 'fruta', es: 'cerezas', en: 'cherries', colors: [] },
+  { id: 'cherry', tag: 'fruta', es: 'cerezas', en: 'cherries', colors: ['fruta'] },
   { id: 'strawberry', tag: 'fruta', es: 'fresa', en: 'strawberry', colors: [] },
   { id: 'banana', tag: 'fruta', es: 'plátano', en: 'banana', colors: [] },
   { id: 'carrot', tag: 'fruta', es: 'zanahoria', en: 'carrot', colors: [] },
@@ -132,6 +132,7 @@ export const FIND_MODELS: readonly (ThingModel & { tag: FindTag })[] = [
   { id: 'rose', tag: 'flor', es: 'rosa', en: 'rose', colors: ['pétalos'] },
   { id: 'bluebell', tag: 'flor', es: 'campanita', en: 'bluebell', colors: ['pétalos'] },
   { id: 'dahlia', tag: 'flor', es: 'dalia', en: 'dahlia', colors: ['pétalos'] },
+  { id: 'snow_flower', tag: 'flor', es: 'flor de las nieves', en: 'snow flower', colors: ['pétalos'] },
   { id: 'gem', tag: 'tesoro', es: 'gema', en: 'gem', colors: ['gema'] },
   { id: 'coin', tag: 'tesoro', es: 'moneda antigua', en: 'old coin', colors: [] },
   { id: 'bottle', tag: 'tesoro', es: 'botella con mensaje', en: 'message in a bottle', colors: [] },
@@ -142,6 +143,8 @@ export const FIND_MODELS: readonly (ThingModel & { tag: FindTag })[] = [
   { id: 'key', tag: 'tesoro', es: 'llave vieja', en: 'old key', colors: [] },
   { id: 'fossil', tag: 'tesoro', es: 'fósil', en: 'fossil', colors: [] },
   { id: 'mushroom', tag: 'tesoro', es: 'honguito', en: 'mushroom', colors: ['sombrerillo'] },
+  { id: 'star_fragment', tag: 'tesoro', es: 'pedacito de estrella', en: 'star fragment', colors: ['estrella'] },
+  { id: 'ice_crystal_item', tag: 'tesoro', es: 'cristal de hielo', en: 'ice crystal', colors: ['cristal'] },
 ];
 
 /** Treats (gifts for friends), seeds, fiesta things, boxes. */

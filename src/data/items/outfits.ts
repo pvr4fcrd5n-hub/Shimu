@@ -389,6 +389,12 @@ export const FRIEND_PIECES: Record<string, { piece1: ItemDef; piece2: ItemDef }>
     piece2: piece('o_friend_pino_lantern', 'Farol de Cuentos', 'lantern', [P.moss, P.lemon], 3,
       { sources: ['friend'], desc: 'Su luz hace que los cuentos se oigan mejor.' }),
   },
+  estela: {
+    piece1: piece('o_friend_estela_cap', 'Gorro de Estrella', 'hat_beanie', ['#B9A4F0', P.cream, P.lemon], 2,
+      { sources: ['friend'], desc: 'Suavecito y lila, con una estrella amarilla en la punta.' }),
+    piece2: piece('o_friend_estela_scarf', 'Bufanda de Constelaciones', 'scarf', ['#3B3A7A', P.lemon], 3,
+      { sources: ['friend'], desc: 'Azul de noche, con rayitas amarillas de estrella fugaz.' }),
+  },
 };
 
 export const OUTFITS: ItemDef[] = [

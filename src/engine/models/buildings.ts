@@ -470,6 +470,8 @@ function balloon(p: Params): Model {
   const c1 = colorP(p, 'c1', '#FF9E8A'), c2 = colorP(p, 'c2', '#FFF6E4');
   return {
     radius: 0.9,
+    // the basket, then the envelope (it bobs up to 0.22): the camera opens a window through it
+    viewRings: [{ bottom: 0, top: 2.3, r: 0.75 }, { bottom: 2.3, top: 3.4, r: 1.5 }, { bottom: 3.4, top: 6.1, r: 2.1 }, { bottom: 6.1, top: 6.85, r: 1.3 }],
     dyn: () => {
       const g = new Geo();
       const prof = [[0.42, 2.2], [0.9, 2.7], [1.75, 3.6], [2.1, 4.6], [1.95, 5.5], [1.3, 6.2], [0.5, 6.5], [0, 6.55]].map(v => new THREE.Vector2(v[0], v[1]));

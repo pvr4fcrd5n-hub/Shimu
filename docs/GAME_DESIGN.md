@@ -31,8 +31,8 @@ play style with their own goals.
 learning engine in `core/learning`, content packs in `public/content`, the lesson player) and the
 parents' "Estudio" page (lessons per day, subjects, how each child is doing).
 
-**Later layers (do not build yet unless asked):** fishing; more islands (Cumbre Estelar and Laguna
-Cristal are marked `soon`); the family cloud is built but switched off (`docs/DEPLOY.md` §4): a
+**Later layers (do not build yet unless asked):** fishing; more islands (Laguna Cristal is marked
+`soon`); the family cloud is built but switched off (`docs/DEPLOY.md` §4): a
 family code so siblings on different devices see each other and the parent manages tasks from their
 own phone.
 When no study pack is loaded, `ctx.learning.planStudyTargets` returns nothing and the day is made of
@@ -74,6 +74,8 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | visiting | **Visitar** | |
 | an older player's own goals | **Mis metas** | |
 | rarity 1–4 | Común, Especial, Raro, Legendario | |
+| the summit telescope | **Gran Telescopio** | Cumbre Estelar, spot `cu_telescope` |
+| daily constellation | **Constelación del día** | "Mis constelaciones" (the row), "Repaso" (after all 12) |
 
 Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
 can be avoided (the twins may be any gender): "¡Bien hecho!", not "¡Qué buen niño!".
@@ -167,7 +169,8 @@ garden plots, orchard, beach with pier, balloon deck.
 
 - **Finds**: each island has spawn points; each day a spawn holds one item chosen by seed (day +
   spawn id, same for both twins) and present with the spawn's `chance`. Collecting adds it to the
-  Mochila and the Álbum. Finds are sold at the Tiendita or given to friends.
+  Mochila and the Álbum. Finds are sold at the Tiendita or given to friends. (Constellations are
+  Álbum-only finds from the Gran Telescopio; they never spawn.)
 - **Fruit trees**: shake each tree once a day for fruit (sometimes pearls or a small treasure).
 - **Garden**: plant a seed in a plot, water once a day; each watered day advances a stage; ripe
   plants are harvested for produce. Not watering never kills a plant.
@@ -188,8 +191,38 @@ pilot), Mimi (hummingbird, mail). When the study layer arrives Tula, Miss Robin,
 become the teachers of Español, English, Matemáticas and Ciencias.
 
 Islands: `shimu` Isla Shimu (home), `coral` Cayo Coral (sandbars, tide pools, giant conch),
-`bosque` Bosque Susurro (giant mushrooms, storybook forest), and two marked `soon`:
-`cumbre` Cumbre Estelar, `numeros` Laguna Cristal.
+`bosque` Bosque Susurro (giant mushrooms, storybook forest), `cumbre` Cumbre Estelar (a gentle
+mountain above the clouds), and one marked `soon`: `numeros` Laguna Cristal.
+
+**Cumbre Estelar.** Lilac rock, two snowy terraces and a summit star deck above a sea of clouds.
+- Friend: **Estela**, a lamb (`borreguito`) who counts stars instead of sheep: curious, precise,
+  full of wonder ("¡Una, dos, tres… mil estrellas!"); a few lines teach a true thing about the sky
+  or the mountain. She stands by the Gran Telescopio, which Doctora Luna lent her. Loves: Cristal
+  de hielo, Arándanos, Chocolate caliente.
+- Landmarks (spot ids are fixed): `balloon_deck` Globo, `cu_cabin` Cabaña de Estela,
+  `cu_hotspring` Poza tibia, `cu_lookout` Mirador, `cu_campfire` Fogata, `cu_snowman` Muñeco de
+  nieve, `cu_crystals` Jardín de cristales, `cu_telescope` Gran Telescopio (Constelación del día:
+  pearls and XP, never stars). Visit Aventuras use only `cu_` ids (`CUMBRE_SPOTS`): visit events
+  carry no island, so Isla Shimu's `balloon_deck` would also count.
+- Finds (no shells, no fish): flor Flor de nieve (1), Campanita lila (2); fruta Ciruela (1, from the
+  plum trees, `tree_fruit` with `fruit: 'plum'`), Arándanos (2); bicho Luciérnaga (2, shared with
+  Bosque Susurro), Mariposa de nieve (2); tesoro Cristal de hielo (1), Cuarzo lila (3), Piedra de
+  luna (3), Pedacito de estrella (4, legendary).
+- Aventuras (`q_cumbre_…`): collect 3 flor / 3 bicho / 3 fruta / 2 tesoro, talk to Estela, bring
+  her a Cristal de hielo, dance with her, visit the telescope, the warm pond and the snowman.
+- **Constelación del día** (Gran Telescopio, `src/core/telescope.ts`, data
+  `src/data/constellations.ts`, numbers `CONFIG.telescope`): once a day per profile the telescope
+  shows the first constellation not yet discovered, in a fixed order (Osa Mayor, Casiopea, Cruz del
+  Sur, Orión, Lira, Cisne, Leo, Tauro, Géminis, Can Mayor, Escorpión, Pegaso). The child taps the
+  numbered stars in order (a wrong tap only wiggles: no fail, no timer). Completing the chain
+  discovers it: it goes to the Álbum (Hallazgos → Constelaciones; `album.finds`, never the Mochila,
+  never sold or given) and pays 8 Perlas and 10 XP; the 4th and 8th discovery add a Cajita, the
+  12th a Cajota and the Calcomanía Cuentaestrellas. Never stars. After all 12, each day offers one
+  again as a Repaso (per-profile shuffle, not yesterday's): 3 Perlas only. "Done today" lives in
+  `world.collected` under `cu_telescope` (plus `cu_telescope:new`, the day of the last new
+  discovery), like finds: no save field of its own; it frees up the next day.
+  Constellation items are `find`s with tag `constelacion`: they never spawn and are drawn as a
+  small star map, not a 3D model.
 
 ## 8. Brothers and sisters
 
@@ -294,7 +327,7 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
 Level-up reward: Cajita + 15 pearls; levels 5, 10, 15, 20, 25, 30: Cajota + 40 pearls instead.
 Shop tiers (`minLevel`): 1, 3, 6, 9, 12.
 
-**Islands** (profile lifetime stars): shimu 0 · coral 12 · bosque 40 · cumbre 90 (soon) ·
+**Islands** (profile lifetime stars): shimu 0 · coral 12 · bosque 40 · cumbre 90 ·
 numeros 150 (soon).
 
 **Team milestones** (sum of all profiles' lifetime stars; each profile claims its own copy):

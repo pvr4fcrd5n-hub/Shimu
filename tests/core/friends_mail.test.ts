@@ -27,13 +27,24 @@ describe('friendship', () => {
   it('a reached heart level shows its beat once, then daily chat again', () => {
     const h = createHarness({ profiles: 1, now: localMs(2027, 3, 10, 10) });
     h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
-    h.run((s, ctx) => addFriendPoints(s, ctx, h.pid(), 'tula', 10)); // 12 → level 2
+    h.run((s, ctx) => addFriendPoints(s, ctx, h.pid(), 'tula', 2)); // 4 → level 1
     const a = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
+    h.run((s, ctx) => addFriendPoints(s, ctx, h.pid(), 'tula', 8)); // 12 → level 2
     const b = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
     const c = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
     expect(a.ok && a.value).toMatchObject({ kind: 'level', level: 1 });
     expect(b.ok && b.value).toMatchObject({ kind: 'level', level: 2 });
     expect(c.ok && c.value).toMatchObject({ kind: 'daily' });
+  });
+
+  it('when several heart levels were reached at once, the beat of the highest one is said, not an old one', () => {
+    const h = createHarness({ profiles: 1, now: localMs(2027, 3, 10, 10) });
+    h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
+    h.run((s, ctx) => addFriendPoints(s, ctx, h.pid(), 'tula', 30)); // 32 → level 3 in one go
+    const a = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
+    const b = h.run((s, ctx) => talk(s, ctx, h.pid(), 'tula'));
+    expect(a.ok && a.value).toMatchObject({ kind: 'level', level: 3 });
+    expect(b.ok && b.value).toMatchObject({ kind: 'daily' });
   });
 
   it('fiesta chats in season', () => {

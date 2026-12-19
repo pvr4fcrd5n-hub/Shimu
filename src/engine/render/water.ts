@@ -1,6 +1,8 @@
 /**
  * The sparkling sea: shallow-to-deep colour from the island's shore-distance texture, toon cell
  * lines, a bright foam edge with travelling bands, and twinkling sparkles. One draw call.
+ * With `uCloud` the same plane is a sea of clouds instead (an island above the clouds): slow soft
+ * billows, lavender hollows, a puffy white bank hugging the shore, no cells, foam or sparkles.
  */
 import * as THREE from 'three';
 import { FX } from '../kit/material';
@@ -30,6 +32,7 @@ uniform vec3 uFoam;
 uniform vec3 uSparkle;
 uniform float uSpark;
 uniform float uFlat;
+uniform float uCloud;
 varying vec3 vWorld;
 varying vec2 vUv;
 #include <common>
@@ -110,6 +113,21 @@ void main() {
     c = pc;
     alpha = mix( 0.92, 0.7, smoothstep( 0.35, 1.0, rr ) );
   }
+  if ( uCloud > 0.5 && uFlat < 0.5 ) {
+    // a sea of clouds: big slow billows (two drifting layers), soft lavender hollows between them,
+    // brighter tops, and a thick white bank where the clouds meet the shore
+    vec2 q = vWorld.xz;
+    float b1 = vnoise( q * 0.09 + vec2( uTime * 0.012, uTime * 0.006 ) );
+    float b2 = vnoise( q * 0.23 + vec2( -uTime * 0.02, uTime * 0.014 ) + b1 * 1.7 );
+    float b3 = vnoise( q * 0.61 + vec2( uTime * 0.03, -uTime * 0.02 ) );
+    float bil = b1 * 0.5 + b2 * 0.35 + b3 * 0.15;
+    float top = smoothstep( 0.38, 0.72, bil );
+    vec3 cc = mix( uDeep, uShallow, top );
+    float bank = smoothstep( 1.9, 0.15, depth + ( b3 - 0.5 ) * 0.9 + ( b2 - 0.5 ) * 0.8 );
+    cc = mix( cc, uFoam, bank * 0.85 );
+    c = cc;
+    alpha = 1.0;
+  }
   gl_FragColor = vec4( c, alpha );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -122,7 +140,7 @@ export interface Sea {
   uniforms: {
     uSdf: { value: THREE.Texture | null }; uHalf: { value: number };
     uShallow: { value: THREE.Color }; uDeep: { value: THREE.Color }; uFoam: { value: THREE.Color };
-    uSparkle: { value: THREE.Color }; uSpark: { value: number };
+    uSparkle: { value: THREE.Color }; uSpark: { value: number }; uCloud: { value: number };
   };
   setIsland(sdf: THREE.Texture, half: number): void;
   dispose(): void;
@@ -140,6 +158,7 @@ export function createSea(size = 1400): Sea {
     uSparkle: { value: new THREE.Color('#FFFFFF') },
     uSpark: { value: 1 },
     uFlat: { value: 0 },
+    uCloud: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, depthWrite: false });
   const geo = new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2);
@@ -167,6 +186,7 @@ export function createPondMaterial(shallow = '#8FE6E0', deep = '#5CC5D8'): THREE
     uSparkle: { value: new THREE.Color('#FFFFFF') },
     uSpark: { value: 1 },
     uFlat: { value: 1 },
+    uCloud: { value: 0 },
   };
   return new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, depthWrite: false });
 }

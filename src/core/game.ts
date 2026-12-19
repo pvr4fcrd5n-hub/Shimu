@@ -44,6 +44,7 @@ import * as family from './family';
 import * as siblings from './siblings';
 import * as home from './home';
 import * as cloud from './cloud';
+import * as telescope from './telescope';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
 import { createRng, seedFrom } from './util/rng';
@@ -207,6 +208,8 @@ export interface GameActions {
   hitPinata(): Result<world.PinataResult>;
   /** Cut the Rosca de Reyes (Jan 5–6, once): the Reyes crown. */
   cutRosca(): Result<ItemId>;
+  /** Gran Telescopio: joined every star of today's constellation `id` (once a day; written at once). */
+  observeConstellation(id: string): Result<telescope.TelescopeResult>;
   /** Fly the balloon to an unlocked island (in season). */
   travel(island: IslandId): Result;
   /** Remember where the player stands (call on pause / every few seconds while walking). */
@@ -606,6 +609,7 @@ export function createGame(opts: GameOptions): Game {
     emoteNear: npc => worldEvent('emoteNear', { type: 'emote', npc }),
     hitPinata: () => mine('hitPinata', (s, ctx, pid) => world.hitPinata(s, ctx, pid), true),
     cutRosca: () => mine('cutRosca', (s, ctx, pid) => world.cutRosca(s, ctx, pid), true),
+    observeConstellation: id => mine('observeConstellation', (s, ctx, pid) => telescope.observeConstellation(s, ctx, pid, id), true),
     travel: island => mine('travel', (s, ctx, pid) => world.travel(s, ctx, pid, island)),
     savePosition: pos => mine('savePosition', (s, ctx, pid) => world.setPosition(s, ctx, pid, pos)),
 

@@ -36,7 +36,11 @@ export interface IslandDef {
   colors: IslandColors;
   paths: PathDef[];
   /** Paved discs (plazas, decks). */
-  pads?: { x: number; z: number; r: number; kind: 'plaza' | 'wood' | 'stone' }[];
+  pads?: {
+    x: number; z: number; r: number; kind: 'plaza' | 'wood' | 'stone';
+    /** Level the ground under the pad to the highest point it covers (a flat stage on a slope), easing back over 1.6 u. */
+    level?: boolean;
+  }[];
   /** Walkable platforms above the ground or the sea (piers, bridges): rectangle centred on x,z. */
   decks?: DeckDef[];
   props: PropPlacement[];
@@ -76,6 +80,10 @@ export interface IslandColors {
    * (heights in world units; flat land is y ≈ 1). The painted grass blades and flowers stop at the rock.
    */
   high?: { rockAt: number; rock: Hex; snowAt: number; snow: Hex };
+  /** 'clouds': the sea around the island is a floor of soft clouds (shallow = billow tops, deep = hollows). */
+  sea?: 'water' | 'clouds';
+  /** Pond water colours, when they should differ from the sea's (default: shallow and deep). */
+  pond?: { shallow: Hex; deep: Hex };
 }
 
 export interface PathDef { pts: [number, number][]; w: number; kind: 'sand' | 'stone' | 'plank' }

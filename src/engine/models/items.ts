@@ -10,3 +10,4 @@ import './items/flowers';
 import './items/treasures';
 import './items/treats';
 import './items/icons';
+import './items/cumbre';

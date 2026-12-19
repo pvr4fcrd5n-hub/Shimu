@@ -330,3 +330,89 @@ export class Ambient {
     this.flies?.geometry.dispose(); this.flies?.dispose();
   }
 }
+
+// ───────────────────────── snow ─────────────────────────
+
+/** Flakes at full snow, per quality level (calm, never a blizzard). */
+export const SNOW_FLAKES = { high: 110, medium: 80, low: 45 } as const;
+
+/**
+ * How much snow falls over ground of height `y`, 0..1: none below the rock band, rising smoothly
+ * through it, all of it where the ground is snowy (`snowAt` and up).
+ */
+export function snowAmount(y: number, rockAt: number, snowAt: number): number {
+  if (!(snowAt > rockAt)) return y >= snowAt ? 1 : 0;
+  const t = clamp01((y - rockAt) / (snowAt - rockAt));
+  return t * t * (3 - 2 * t);
+}
+
+// the box of air around the player where flakes live (x across, z toward the camera is +)
+const SNOW_W = 22, SNOW_D = 16, SNOW_Z0 = -10.5, SNOW_H = 8.5, SNOW_Y0 = -1.5;
+const wrap = (v: number, size: number): number => v - Math.floor(v / size) * size;
+
+/**
+ * Gentle falling snow high on a mountain: soft round flakes drifting down with a little sway, in a box
+ * of air that follows the player. Each flake shows only as much as the ground under it is snowy, so
+ * there is none over the meadow and the most at the summit. One instanced mesh, no per-frame
+ * allocations; positions are a pure function of time, so a paused world is a still snowfall.
+ */
+/** Flakes closer to the camera than this vanish, and fade in over the next SNOW_NEAR_FADE units. */
+const SNOW_NEAR = 2.2, SNOW_NEAR_FADE = 2.5;
+
+export class Snow {
+  readonly group = new THREE.Group();
+  private mesh: THREE.InstancedMesh;
+  private cap = SNOW_FLAKES.high;
+
+  constructor(private groundAt: (x: number, z: number) => number, private rockAt: number, private snowAt: number) {
+    const g = new Geo();
+    g.ball(0.06, { c: '#FFFFFF' }, 8);
+    this.mesh = new THREE.InstancedMesh(g.build(), softMaterial({ wrap: 0.8, selfGlow: 0.55, rim: 0.6 }), this.cap);
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = false; this.mesh.receiveShadow = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.count = 0;
+    this.group.add(this.mesh);
+  }
+
+  /**
+   * `px, py, pz`: the player (the box follows); `n`: flakes for the current quality; `cam`: the
+   * camera, so flakes right in front of the lens (a close conversation view) shrink away instead
+   * of turning into big flat discs.
+   */
+  update(t: number, px: number, py: number, pz: number, n: number, cam?: { x: number; y: number; z: number }): void {
+    const count = Math.min(this.cap, Math.max(0, Math.floor(n)));
+    let shown = 0;
+    for (let i = 0; i < count; i++) {
+      const fall = 0.42 + hash01(i * 3 + 1) * 0.38;
+      const sway = 0.18 + hash01(i * 3 + 2) * 0.3, ph = hash01(i + 17) * TAU, sw = 0.5 + hash01(i + 31) * 0.6;
+      // world position, wrapped into the box around the player
+      const bx = hash01(i * 7 + 5) * SNOW_W + t * 0.12 + Math.sin(t * sw + ph) * sway;
+      const bz = hash01(i * 11 + 3) * SNOW_D + Math.cos(t * sw * 0.8 + ph) * sway * 0.6;
+      const x = px - SNOW_W / 2 + wrap(bx - px + SNOW_W / 2, SNOW_W);
+      const z = pz + SNOW_Z0 + wrap(bz - pz - SNOW_Z0, SNOW_D);
+      const h = wrap(hash01(i * 13 + 7) * SNOW_H - t * fall, SNOW_H);
+      const y = py + SNOW_Y0 + h;
+      const ground = this.groundAt(x, z);
+      if (y < ground) continue;
+      const amt = snowAmount(ground, this.rockAt, this.snowAt);
+      if (amt <= 0.01) continue;
+      // soften the box edges and the ground so nothing pops
+      const ex = Math.min(x - (px - SNOW_W / 2), px + SNOW_W / 2 - x) / 2;
+      const ez = Math.min(z - (pz + SNOW_Z0), pz + SNOW_Z0 + SNOW_D - z) / 2;
+      const ey = Math.min(h / 1.2, (SNOW_H - h) / 1.5, (y - ground) / 0.4);
+      let k = amt * clamp01(Math.min(ex, ez, ey)) * (0.7 + hash01(i + 53) * 0.6);
+      if (cam) k *= clamp01((Math.hypot(x - cam.x, y - cam.y, z - cam.z) - SNOW_NEAR) / SNOW_NEAR_FADE);
+      if (k <= 0.02) continue;
+      _m.compose(_p.set(x, y, z), _q.identity(), _s.setScalar(k));
+      this.mesh.setMatrixAt(shown++, _m);
+    }
+    this.mesh.count = shown;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose(); this.mesh.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+}

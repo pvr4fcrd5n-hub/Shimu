@@ -54,6 +54,11 @@
   line-height: 1;
 }
 .s-album__sec-bar { min-width: 60px; }
+/* the long "Constelaciones" title: a size smaller on phones so its count still fits */
+@media (max-width: 520px) {
+  .s-album__sec[data-tag='constelacion'] .s-album__sec-title { font-size: var(--fs-lg); }
+  .s-album__sec[data-tag='constelacion'] .s-album__sec-bar { min-width: 32px; }
+}
 .s-album__sec-count {
   font-family: var(--font-display);
   font-weight: var(--fw-semi);

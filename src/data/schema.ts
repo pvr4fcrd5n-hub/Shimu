@@ -99,4 +99,32 @@ export interface Catalogs {
   taskSuggestions: TaskTemplate[];
   /** Suggested Premios (created inactive). */
   coupons: Omit<CouponDef, 'id' | 'active'>[];
+  /**
+   * The Gran Telescopio's constellations (Cumbre Estelar), in discovery order. Optional only so
+   * older fixture catalogs keep compiling; without it the telescope offers nothing.
+   */
+  constellations?: ConstellationDef[];
+}
+
+/**
+ * One constellation of the "Constelación del día" (src/data/constellations.ts). Its Álbum entry is
+ * the find item `item` (tag 'constelacion').
+ */
+export interface ConstellationDef {
+  /** Stable id (never rename). */
+  id: string;
+  /** The find item recorded in the Álbum (never rename: saves are keyed by it). */
+  item: ItemId;
+  /** Kid name in Spanish, shown big ("El Cazador"). */
+  name: string;
+  /** The proper name, shown small, only when it differs ("Orión"). */
+  proper?: string;
+  /** The English learning name ("The Hunter"). */
+  english: string;
+  /** Stars as [x, y] in a 0–1 box (y down), in the order the child joins them (1 → 2 → … → n). */
+  stars: [number, number][];
+  /** Extra lines (pairs of star indexes) drawn when the chain is complete. */
+  lines?: [number, number][];
+  /** One short true fact (Spanish, at most 90 characters). */
+  fact: string;
 }

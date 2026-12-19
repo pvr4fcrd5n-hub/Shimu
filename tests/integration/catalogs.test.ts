@@ -232,17 +232,22 @@ describe('real catalogs at volume', () => {
       for (const s of islandSpawns(data, island)) a.collectFind(s);
       expect(sel.islandList(game.store.get(), game.env(), uno).find(i => i.id === island)!.current).toBe(true);
     }
-    expect(sel.islandList(game.store.get(), game.env(), uno).filter(i => i.state === 'soon').map(i => i.id)).toEqual(['cumbre', 'numeros']);
-    expect(a.travel('cumbre')).toEqual({ ok: false, error: 'locked' });
-    expect([...p().islands.visited].sort()).toEqual(['bosque', 'coral', 'shimu']);
-    // Aventuras now come from all three islands over a few days
+    expect(sel.islandList(game.store.get(), game.env(), uno).filter(i => i.state === 'soon').map(i => i.id)).toEqual(['numeros']);
+    expect(a.travel('cumbre')).toEqual({ ok: false, error: 'locked' }); // Cumbre Estelar wants more stars
+    expectOk(a.devGrant({ stars: 50 }));
+    expectOk(a.travel('cumbre'));
+    for (const s of islandSpawns(data, 'cumbre')) a.collectFind(s);
+    expect(sel.islandList(game.store.get(), game.env(), uno).find(i => i.id === 'cumbre')!.current).toBe(true);
+    expectOk(a.travel('shimu'));
+    expect([...p().islands.visited].sort()).toEqual(['bosque', 'coral', 'cumbre', 'shimu']);
+    // Aventuras now come from all four islands over a few days
     const islandsSeen = new Set<string>();
     for (let d = 0; d < 10; d++) {
       moveDays(clock, 1, 10);
       expectOk(a.tick());
       for (const q of sel.questLog(game.store.get(), game.env(), uno)!.island) islandsSeen.add(q.island);
     }
-    expect([...islandsSeen].sort()).toEqual(['bosque', 'coral', 'shimu']);
+    expect([...islandsSeen].sort()).toEqual(['bosque', 'coral', 'cumbre', 'shimu']);
 
     // parent tools
     expectOk(a.setPin('1357'));

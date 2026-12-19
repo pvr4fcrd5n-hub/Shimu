@@ -89,6 +89,11 @@ const base = (o: Partial<SpeciesDef>): SpeciesDef => ({
 const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const HAIR = ['#FFB3D1', '#FFE27A', '#B6ECC4', '#A8DDF5', '#C9B4F4'];
+/** Lamb details that are the same on every lamb: pink inner ears, dark-plum hooves. */
+const LAMB_EAR = '#FFB8C8';
+const LAMB_HOOF = '#6B4F6E';
+/** Depth squash of the torso (rig.ts TORSO_Z; repeated to avoid an import cycle). */
+const TORSO_Z_LAMB = 0.9;
 
 export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
   // ───────────────── player species ─────────────────
@@ -433,6 +438,74 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
     },
     leg(_side, g, c) {
       g.ball(0.03, { at: [0, -0.03, 0.01], c: c.dark }, 6);
+    },
+  }),
+
+  // Lamb: fur = wool, belly = the smooth face, ears and legs. A bumpy cloud of wool puffs on the
+  // crown (with a forehead tuft), cheeks, body and tail; leaf ears that droop sideways; hooves.
+  borreguito: base({
+    head: { a: 0.302, b: 0.262, c: 0.27, y: 0.212, z: 0.014 },
+    face: { eyeX: 0.112, eyeY: -0.03, eyeS: 0.96, blushX: 0.17, blushY: -0.1, noseY: -0.074, mouthY: -0.104 },
+    muzzle: { w: 0.084, h: 0.058, y: -0.088, d: 0.036, c: 'belly' },
+    nose: 'tri', noseColor: 'pink', mouth: 'w',
+    limbs: 'belly', bellyPatch: false, earFlop: 'side',
+    hat: { s: 1.05, dy: 0.03 },
+    skullPaint(dx, dy, dz) {
+      // the face: a smooth warm oval on the front, from the forehead tuft down to the chin
+      const e = (dx / 0.6) ** 2 + ((dy + 0.14) / 0.66) ** 2;
+      return smooth(1.0, 0.82, e) * smooth(0.0, 0.32, dz);
+    },
+    ear(side, g, c, H) {
+      // a soft leaf hanging out to the side, pink inside
+      g.ball(1, { at: [0, -0.1, 0], s: [0.054, 0.112, 0.03], c: c.belly }, 12);
+      g.ball(1, { at: [0, -0.104, 0.019], s: [0.032, 0.078, 0.018], c: LAMB_EAR }, 10);
+      return { at: H.D(side * 0.86, 0.42, 0.12, -0.015), rot: [0.1, side * 0.15, side * 1.12] };
+    },
+    tail(g, c) {
+      g.ball(0.058, { at: [0, 0, -0.02], c: c.fur }, 10);
+      g.ball(0.04, { at: [0.03, 0.035, -0.05], c: c.fur }, 7);
+      g.ball(0.038, { at: [-0.032, 0.025, -0.05], c: c.fur }, 7);
+      return { at: [0, 0.17, -0.165] };
+    },
+    headExtras(g, c, H) {
+      const wool = { y: [shade(c.fur, 0.07), c.fur] as [ColorLike, ColorLike] };
+      // forehead tuft between the ears (it peeks out under a hat)
+      const tuft: [number, number, number, number][] = [[0, 0.5, 0.86, 0.056], [-0.27, 0.46, 0.84, 0.046], [0.27, 0.46, 0.84, 0.046], [-0.14, 0.7, 0.68, 0.05], [0.14, 0.7, 0.68, 0.05]];
+      for (const [x, y, z, r] of tuft) g.ball(r, { at: H.D(x, y, z, r * 0.25), c: wool }, 9);
+      // wool cap: a bumpy crown over the top and back of the head
+      const cap: [number, number, number, number][] = [[0, 0.98, 0.1, 0.07], [-0.46, 0.84, 0.05, 0.066], [0.46, 0.84, 0.05, 0.066],
+        [0, 0.8, -0.58, 0.072], [-0.56, 0.6, -0.52, 0.066], [0.56, 0.6, -0.52, 0.066], [0, 0.35, -0.92, 0.07],
+        [-0.42, 0.12, -0.88, 0.064], [0.42, 0.12, -0.88, 0.064], [-0.8, 0.2, -0.5, 0.06], [0.8, 0.2, -0.5, 0.06], [0, -0.22, -0.96, 0.06]];
+      for (const [x, y, z, r] of cap) g.ball(r, { at: H.D(x, y, z, -r * 0.15), c: wool }, 9);
+      // woolly cheeks under the ears
+      for (const s of [-1, 1]) {
+        g.ball(0.056, { at: H.D(s * 0.94, -0.08, 0.04, 0.004), c: wool }, 9);
+        g.ball(0.048, { at: H.D(s * 0.8, -0.48, 0.12, 0.0), c: wool }, 9);
+      }
+    },
+    torsoExtras(g, c) {
+      // a wool coat of overlapping puffs; the tummy stays a soft round cloud
+      const wool = { y: [shade(c.fur, 0.1), c.fur] as [ColorLike, ColorLike] };
+      const ring = (y: number, R: number, r: number, n: number, a0: number): void => {
+        for (let i = 0; i < n; i++) {
+          const a = a0 + (i / n) * Math.PI * 2;
+          g.ball(r, { at: [Math.sin(a) * R, y, Math.cos(a) * R * TORSO_Z_LAMB], c: wool }, 8);
+        }
+      };
+      ring(0.19, 0.15, 0.072, 7, 0);
+      ring(0.31, 0.125, 0.068, 6, Math.PI / 6);
+      ring(0.41, 0.085, 0.058, 4, Math.PI / 4);
+      g.ball(1, { at: [0, 0.23, 0.07], s: [0.13, 0.13, 0.12], c: wool }, 12);
+    },
+    arm(_side, g, c) {
+      // woolly shoulder, a slim face-coloured arm and a little hoof
+      g.turned([[0, -0.2], [0.03, -0.196], [0.044, -0.172], [0.045, -0.13], [0.043, -0.07], [0.04, -0.02], [0.032, 0.012], [0, 0.03]], { c: c.belly }, 12, 3);
+      g.ball(1, { at: [0, -0.19, 0], s: [0.05, 0.036, 0.05], c: LAMB_HOOF }, 10);
+      g.ball(0.06, { at: [0, -0.02, 0], c: { y: [shade(c.fur, 0.08), c.fur] } }, 10);
+    },
+    leg(_side, g, c) {
+      g.turned([[0, -0.11], [0.04, -0.108], [0.05, -0.09], [0.05, -0.05], [0.048, 0.0], [0.042, 0.03], [0, 0.04]], { c: c.belly }, 12, 3);
+      g.ball(1, { at: [0, -0.104, 0.016], s: [0.056, 0.03, 0.066], c: LAMB_HOOF }, 12);
     },
   }),
 };

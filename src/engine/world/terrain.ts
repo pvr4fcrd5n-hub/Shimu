@@ -63,7 +63,24 @@ function beachZone(def: IslandDef, x: number, z: number): number {
   return k;
 }
 
-export function heightFromField(def: IslandDef, f: number, x: number, z: number): number {
+/** Width of the eased rim around a levelled pad. */
+const LEVEL_RIM = 1.6;
+/** Levelled pad -> the height it is levelled to (the highest unlevelled ground under it). */
+const levelCache = new WeakMap<object, number>();
+function padLevel(def: IslandDef, p: NonNullable<IslandDef['pads']>[number]): number {
+  let y = levelCache.get(p);
+  if (y === undefined) {
+    y = -1e9;
+    for (let r = 0; r <= p.r + 1e-6; r += p.r / 8) for (let a = 0; a < 32; a++) {
+      const x = p.x + Math.cos((a / 32) * Math.PI * 2) * r, z = p.z + Math.sin((a / 32) * Math.PI * 2) * r;
+      y = Math.max(y, heightFromField(def, landField(def, x, z), x, z, false));
+    }
+    levelCache.set(p, y);
+  }
+  return y;
+}
+
+export function heightFromField(def: IslandDef, f: number, x: number, z: number, levelPads = true): number {
   let y: number;
   if (f <= 0) y = Math.max(-1.9, f * 0.34);
   else if (f < def.beach) { const t = 1 - f / def.beach; y = SAND_Y * (1 - t * t); }
@@ -79,6 +96,11 @@ export function heightFromField(def: IslandDef, f: number, x: number, z: number)
   if (def.ponds) for (const p of def.ponds) {
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < p.r + 0.8) y += (0.4 - y) * smooth(p.r + 0.7, p.r - 0.7, d);
+  }
+  if (levelPads && def.pads) for (const p of def.pads) {
+    if (!p.level) continue;
+    const k = smooth(p.r + LEVEL_RIM, p.r + 0.15, Math.hypot(x - p.x, z - p.z));
+    if (k > 0) y += (padLevel(def, p) - y) * k;
   }
   return y;
 }
@@ -222,7 +244,7 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
   sdf.wrapS = sdf.wrapT = THREE.ClampToEdgeWrapping;
   sdf.needsUpdate = true;
 
-  const pondMat = createPondMaterial(def.colors.shallow, def.colors.deep);
+  const pondMat = createPondMaterial(def.colors.pond?.shallow ?? def.colors.shallow, def.colors.pond?.deep ?? def.colors.deep);
   const ponds = (def.ponds ?? []).map(p => {
     const R = p.r + 0.45;
     const geo = new THREE.CircleGeometry(R, 40).rotateX(-Math.PI / 2);
@@ -275,7 +297,7 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
     Math.hypot(heightAt(x + 0.5, z) - heightAt(x - 0.5, z), heightAt(x, z + 0.5) - heightAt(x, z - 0.5));
   /** Painted grass (blotches, blades, flowers) stops where the bare rock starts. */
   const grassTop = C.high ? C.high.rockAt - 0.15 : Infinity;
-  const pondBank = mix(C.cliff, '#3F9E7A', 0.35), pondBed = mix(C.shallow, '#3FA6B8', 0.45);
+  const pondBank = mix(C.cliff, '#3F9E7A', 0.35), pondBed = mix(C.pond?.shallow ?? C.shallow, '#3FA6B8', 0.45);
   const tmp = new THREE.Color();
   for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
     const x = -half + ((i + 0.5) / B) * half * 2, z = -half + ((j + 0.5) / B) * half * 2;
@@ -445,11 +467,27 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
         const off = (rnd() - 0.5) * p.def.w * 0.3;
         const cx = X(x - Math.sin(ang) * off), cz = Z(z + Math.cos(ang) * off);
         const rw = ppu * p.def.w * (0.3 + rnd() * 0.08), rh = ppu * (0.3 + rnd() * 0.08);
-        ctx.fillStyle = css(mix(stone, '#8C7BA8', 0.5), 0.5);
-        ctx.beginPath(); ctx.ellipse(cx, cz + ppu * 0.05, rw, rh, ang + 1.57 + (rnd() - 0.5) * 0.3, 0, 6.3); ctx.fill();
-        const high = C.high && heightAt(x, z) > C.high.rockAt - 0.2;   // on pale rock and snow the stones are slate
-        ctx.fillStyle = css(high ? mix(stone, '#7E6DB0', 0.42 + rnd() * 0.12) : mix(stone, C.path, rnd() * 0.3));
-        ctx.beginPath(); ctx.ellipse(cx, cz, rw, rh, ang + 1.57 + (rnd() - 0.5) * 0.3, 0, 6.3); ctx.fill();
+        let tilt = ang + 1.57 + (rnd() - 0.5) * 0.3, rx = rw, ry = rh;
+        const tone = rnd();
+        rnd();   // (keeps the random sequence of the rest of the texture as it was)
+        // The texture is painted from above, so on a slope a stone would be smeared into a tall oval
+        // (worst on a face that looks at the camera). There it becomes a smaller step stone, squashed
+        // along the slope. Its long axis lies across the path: test the centre and both ends (a stone
+        // on a crest drapes over the riser beside it).
+        const sx = x - Math.sin(ang) * off, sz = z + Math.cos(ang) * off, ex = -Math.sin(ang) * (rw / ppu), ez = Math.cos(ang) * (rw / ppu);
+        const sl = Math.max(slopeAt(sx, sz), slopeAt(sx + ex, sz + ez), slopeAt(sx - ex, sz - ez));
+        if (sl > 0.28) {
+          const gx = heightAt(sx + 0.5, sz) - heightAt(sx - 0.5, sz), gz = heightAt(sx, sz + 0.5) - heightAt(sx, sz - 0.5);
+          const k = Math.min(1, (sl - 0.28) / 0.3), r0 = ppu * (0.34 + (1 - k) * 0.12);
+          tilt = Math.atan2(gz, gx); rx = r0 / (1 + sl); ry = Math.max(r0, rw * (1 - k * 0.55));
+        }
+        // On the mountain (pale rock and snow) the stones are pale lavender, a little deeper than the
+        // snow so the path still reads (snow is never grey)
+        const high = C.high && heightAt(x, z) > C.high.rockAt - 0.2;
+        ctx.fillStyle = high ? css(mix(stone, '#A898DC', 0.45), 0.4) : css(mix(stone, '#8C7BA8', 0.5), 0.5);
+        ctx.beginPath(); ctx.ellipse(cx, cz + ppu * 0.05, rx, ry, tilt, 0, 6.3); ctx.fill();
+        ctx.fillStyle = css(high ? mix(stone, '#C7B8F0', 0.35 + tone * 0.2) : mix(stone, C.path, tone * 0.3));
+        ctx.beginPath(); ctx.ellipse(cx, cz, rx, ry, tilt, 0, 6.3); ctx.fill();
       }
     } else {
       // planks across the path direction

@@ -131,7 +131,9 @@ export function talk(save: SaveFile, ctx: Ctx, profileId: ProfileId, npc: NpcId)
   } else {
     const unseen = levelBeatToShow(f, dlg?.levels);
     if (unseen !== null) {
-      f.seen.push(`level:${unseen}`);
+      // the beat of the heart level reached; older beats still pending are left out (a line that
+      // says "two hearts!" would be wrong at five, and the gifts have arrived with the level cards)
+      for (let lvl = 1; lvl <= unseen; lvl++) if (!f.seen.includes(`level:${lvl}`)) f.seen.push(`level:${lvl}`);
       out = { npc, kind: 'level', level: unseen, lines: dlg?.levels?.[unseen]?.slice() ?? [], paid };
     } else if (inSeason(ctx.day, CONFIG.fiesta.season) && dlg?.fiesta?.length) {
       out = { npc, kind: 'fiesta', lines: (seededPick(dlg.fiesta, 'fiesta', ctx.day, npc) ?? []).slice(), paid };
@@ -147,9 +149,9 @@ export function talk(save: SaveFile, ctx: Ctx, profileId: ProfileId, npc: NpcId)
   return ok(out);
 }
 
-/** Lowest reached heart level whose beat was not shown yet (only if the dialogue has it). */
+/** Highest reached heart level whose beat was not shown yet (only if the dialogue has it). */
 function levelBeatToShow(f: FriendState, levels: Record<number, string[]> | undefined): number | null {
-  for (let lvl = 1; lvl <= f.level; lvl++) {
+  for (let lvl = f.level; lvl >= 1; lvl--) {
     if (!f.seen.includes(`level:${lvl}`) && levels?.[lvl]?.length) return lvl;
   }
   return null;

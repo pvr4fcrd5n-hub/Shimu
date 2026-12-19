@@ -15,6 +15,14 @@ export const SHIMU_SPOTS = [
 ] as const;
 
 /**
+ * Spot ids of Cumbre Estelar that 'visit' goals may use (fixed: quests and saves use them). Never
+ * Cumbre's 'balloon_deck': visit events carry no island, so Isla Shimu's balloon would count too.
+ */
+export const CUMBRE_SPOTS = [
+  'cu_cabin', 'cu_hotspring', 'cu_lookout', 'cu_campfire', 'cu_snowman', 'cu_crystals', 'cu_telescope',
+] as const;
+
+/**
  * Mi casita goals (core/quests.ts `RoomGoal`): 'decorate' = put any piece of furniture in your room;
  * 'visit_home' = visit a sibling's casita (only offered when there is a sibling).
  */
@@ -149,6 +157,28 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'deliver', item: 't_honey', npc: 'pino' }, npc: 'pino' },
   { id: 'q_bosque_dance', title: 'Despierta a Pino con un baile', icon: 'music', island: 'bosque',
     goal: { type: 'emote', npc: 'pino' }, npc: 'pino' },
+
+  // ───────── Cumbre Estelar ───────── (visit goals use the island's own spot ids: CUMBRE_SPOTS)
+  { id: 'q_cumbre_flowers3', title: 'Flores de la montaña', subtitle: 'Busca en el prado y entre la nieve.', icon: 'flower', island: 'cumbre',
+    goal: { type: 'collect', tag: 'flor', count: 3 } },
+  { id: 'q_cumbre_bugs3', title: 'Bichitos de la cumbre', subtitle: 'Luciérnagas y mariposas vuelan en el prado.', icon: 'bug', island: 'cumbre',
+    goal: { type: 'collect', tag: 'bicho', count: 3 } },
+  { id: 'q_cumbre_fruit3', title: 'Ciruelas y arándanos', subtitle: 'Sacude los árboles del prado, abajo.', icon: 'fruit', island: 'cumbre',
+    goal: { type: 'collect', tag: 'fruta', count: 3 } },
+  { id: 'q_cumbre_treasure2', title: 'Cosas que brillan', subtitle: 'Sube a las terrazas con nieve y busca bien.', icon: 'sparkle', island: 'cumbre',
+    goal: { type: 'collect', tag: 'tesoro', count: 2 } },
+  { id: 'q_cumbre_talk', title: 'Saluda a Estela', subtitle: 'Está junto al telescopio, en la cima.', icon: 'heart', island: 'cumbre',
+    goal: { type: 'talk', npcs: ['estela'] }, npc: 'estela' },
+  { id: 'q_cumbre_ice', title: 'Un cristal para Estela', subtitle: 'Los cristales de hielo están en la nieve.', icon: 'gift', island: 'cumbre',
+    goal: { type: 'deliver', item: 'f_ice_crystal', npc: 'estela' }, npc: 'estela' },
+  { id: 'q_cumbre_dance', title: 'Baila con Estela', subtitle: 'Háblale en la cima y toca Saludar.', icon: 'music', island: 'cumbre',
+    goal: { type: 'emote', npc: 'estela' }, npc: 'estela' },
+  { id: 'q_cumbre_telescope', title: 'Mira por el Gran Telescopio', subtitle: 'Sube por el camino de piedra hasta la cima.', icon: 'star', island: 'cumbre',
+    goal: { type: 'visit', spot: 'cu_telescope' } },
+  { id: 'q_cumbre_hotspring', title: 'Visita la poza tibia', subtitle: 'Está en el prado, a la izquierda. ¡Sale vapor!', icon: 'water', island: 'cumbre',
+    goal: { type: 'visit', spot: 'cu_hotspring' } },
+  { id: 'q_cumbre_snowman', title: 'Saluda al muñeco de nieve', subtitle: 'Está en la primera terraza, a la derecha.', icon: 'snow', island: 'cumbre',
+    goal: { type: 'visit', spot: 'cu_snowman' } },
 
   // ───────── Mi casita ─────────
   { id: 'q_home_decorate', title: 'Estrena un mueble en tu casita', subtitle: 'Entra a tu casita y pon un mueble.', icon: 'sofa', island: 'shimu',

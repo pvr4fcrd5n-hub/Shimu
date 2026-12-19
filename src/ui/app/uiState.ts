@@ -21,7 +21,7 @@ export interface ScreenProps {
   /** Mochila: finds, gifts, seeds, gift boxes. */
   bag: { tab?: 'finds' | 'seeds' | 'boxes' | 'other' };
   /** Álbum: finds by kind with their English word, collections, stickers. */
-  album: { tab?: 'finds' | 'collections' | 'stickers' };
+  album: { tab?: 'finds' | 'collections' | 'stickers'; /** Hallazgos: scroll to this find tag's section ('constelacion'). */ section?: string };
   /** Opening one gift box (interactive shake → loot). No boxId = the next unopened box. */
   box: { boxId?: string };
   /** Globo de Capitán Brisa: travel between islands. */
@@ -54,6 +54,11 @@ export interface ScreenProps {
   rosca: Record<string, never>;
   /** Sound, voice, quality. */
   settings: Record<string, never>;
+  /**
+   * Gran Telescopio (Cumbre Estelar): today's "Constelación del día", joined star by star, and
+   * "Mis constelaciones". `preview` (debug only, never pays): show that constellation complete.
+   */
+  telescope: { preview?: string };
   /**
    * A study lesson (full screen). `quest` = one of today's study quests; `practice` = extra practice without a quest.
    * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.

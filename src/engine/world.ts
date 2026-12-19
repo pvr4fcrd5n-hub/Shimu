@@ -15,7 +15,7 @@ import { FX, MAT } from './kit/material';
 import { TAU, angleDelta, clamp, damp, smoothstep } from './kit/math';
 import { Stage, type Quality } from './render/stage';
 import { Actor, wearParts } from './world/actor';
-import { Ambient, Markers, Particles, Rings } from './world/fx';
+import { Ambient, Markers, Particles, Rings, SNOW_FLAKES, Snow } from './world/fx';
 import { Island } from './world/island';
 import { Thumbs } from './world/thumbs';
 import { RoomView } from './room/view';
@@ -85,6 +85,7 @@ class WorldImpl implements World {
   private markers = new Markers();
   private rings = new Rings();
   private ambient: Ambient | null = null;
+  private snow: Snow | null = null;
   private thumbs: Thumbs | null = null;
   private thumbSpecies: AvatarSpec['species'] = 'gatito';
   private thumbWait: (() => void)[] = [];
@@ -239,6 +240,7 @@ class WorldImpl implements World {
     for (const f of this.friends) f.actor.critter.dispose();
     this.friends = [];
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
+    if (this.snow) { this.snow.group.parent?.remove(this.snow.group); this.snow.dispose(); this.snow = null; }
     this.isl?.dispose();
     this.isl = null; this.islId = null;
     this.near = null; this.nearKey = '';
@@ -258,7 +260,7 @@ class WorldImpl implements World {
     this.islId = id;
     stage.scene.add(isl.group);
     stage.sea.setIsland(isl.terrain.sdf, isl.terrain.half);
-    stage.setSeaColors(def.colors.shallow, def.colors.deep);
+    stage.setSeaColors(def.colors.shallow, def.colors.deep, def.colors.sea === 'clouds');
     isl.setState(this.state);
     for (const [pid, params] of Object.entries(this.propParams)) isl.setPropParams(pid, params);
     isl.setFinds(this.day, this.collected);
@@ -275,6 +277,11 @@ class WorldImpl implements World {
     const homes = isl.meadows.length ? isl.meadows : [{ x: def.spawn.x, y: isl.heightAt(def.spawn.x, def.spawn.z), z: def.spawn.z }];
     this.ambient = new Ambient(homes, def.ambient.butterflies ?? 0, !!def.ambient.fireflies);
     stage.scene.add(this.ambient.group);
+    const high = def.colors.high;
+    if (def.ambient.snow && high) {
+      this.snow = new Snow((x, z) => isl.heightAt(x, z), high.rockAt, high.snowAt);
+      stage.scene.add(this.snow.group);
+    }
     let sx = def.spawn.x, sz = def.spawn.z;
     const face = def.spawn.face ?? Math.PI;
     if (opts.at) { sx = opts.at.x; sz = opts.at.z; }
@@ -582,6 +589,7 @@ class WorldImpl implements World {
     this.markers.group.visible = !away && this.modeV === 'explore';
     this.rings.group.visible = !away;
     if (this.ambient) this.ambient.group.visible = !away;
+    if (this.snow) this.snow.group.visible = !away;
     for (const f of this.friends) if (away) f.actor.critter.root.visible = false;
     if (inRoom) {
       this.room?.update(dt, t, stage.camera.aspect);
@@ -600,6 +608,7 @@ class WorldImpl implements World {
       this.updateNear();
       isl.update(dt, t, FX.uGlow.value);
       this.ambient?.update(t);
+      this.snow?.update(t, p.x, p.y, p.z, SNOW_FLAKES[stage.quality], stage.camera.position);
       this.markers.update(t);
       this.rings.update(dt, t);
       const moving = p.speed > 0.4;

@@ -153,9 +153,13 @@ export class Stage {
     this.sky.uniforms.uSunColor.value.copy(this.sun.color);
     this.sky.uniforms.uStars.value = L(a.stars, b.stars);
     const tint = lerpHex(new THREE.Color(), a.seaTint, b.seaTint, t);
-    this.sea.uniforms.uShallow.value.copy(this.seaShallow).multiply(tint);
-    this.sea.uniforms.uDeep.value.copy(this.seaDeep).multiply(tint);
-    this.sea.uniforms.uFoam.value.set('#FFFFFF').lerp(tint, 0.35);
+    // a sea of clouds takes the hour's tint softly (half grey), so at night it is a dim lavender
+    // blue and never the brightest, most saturated thing on screen
+    const clouds = this.sea.uniforms.uCloud.value > 0.5;
+    const seaTint = clouds ? tint.clone().lerp(new THREE.Color().setScalar((tint.r + tint.g + tint.b) / 3), 0.5) : tint;
+    this.sea.uniforms.uShallow.value.copy(this.seaShallow).multiply(seaTint);
+    this.sea.uniforms.uDeep.value.copy(this.seaDeep).multiply(seaTint);
+    this.sea.uniforms.uFoam.value.set('#FFFFFF').lerp(seaTint, clouds ? 0.7 : 0.35);
     this.sea.uniforms.uSpark.value = L(a.spark, b.spark);
     lerpHex(FX.uRimColor.value, a.rim, b.rim, t);
     FX.uRim.value = L(a.rimI, b.rimI);
@@ -163,8 +167,10 @@ export class Stage {
     this.sky.cloudMat.color.copy(tint).lerp(new THREE.Color('#FFFFFF'), 0.5);
   }
 
-  setSeaColors(shallow: string, deep: string): void {
+  /** `clouds`: the sea is a floor of soft clouds (an island above the clouds). */
+  setSeaColors(shallow: string, deep: string, clouds = false): void {
     this.seaShallow.set(shallow); this.seaDeep.set(deep);
+    this.sea.uniforms.uCloud.value = clouds ? 1 : 0;
     this.setHour(this.hour);
   }
 
