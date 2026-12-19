@@ -69,5 +69,10 @@ tree, not after every small edit.
   ones you started.
 - **Second tab.** The newest tab plays; an older one stops writing. "First tab wins" locks a child
   out when an old tab sleeps in the background.
+- **Without network right after an update.** In rehearsals, reloading with no network while a
+  new service worker was still waiting sometimes never finished loading (other runs opened in a
+  fraction of a second; the save was intact every time). Seen with the browser tool's offline
+  switch and with the server stopped, so do not wave it away as the tool. Rehearse updates with
+  `tools/update-rehearsal.cjs` (Shimu) and treat a hang as a real finding until it is explained.
 - **Update letters and caches.** After a release, check the page from a browser that had the old
   version (service worker), not only a fresh one.
