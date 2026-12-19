@@ -30,6 +30,7 @@ node tools/shot.mjs --url <url> --out <png> --preset phone|tablet   # look at th
 npm run site:dev       # the site as it runs online (Workers runtime), http://127.0.0.1:8787
 npm run site:check     # bundle the Worker and its settings as a deploy would; uploads nothing
 node tools/update-rehearsal.cjs <out> . <old-tree>   # the online version, then this one, on a real save
+node tools/offline-reload-check.cjs . <old-tree>     # reload with no network right after the update
 ```
 
 Always look at screenshots after visual changes (headless Chromium renders WebGL in software).

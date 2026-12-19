@@ -69,10 +69,16 @@ tree, not after every small edit.
   ones you started.
 - **Second tab.** The newest tab plays; an older one stops writing. "First tab wins" locks a child
   out when an old tab sleeps in the background.
-- **Without network right after an update.** In rehearsals, reloading with no network while a
-  new service worker was still waiting sometimes never finished loading (other runs opened in a
-  fraction of a second; the save was intact every time). Seen with the browser tool's offline
-  switch and with the server stopped, so do not wave it away as the tool. Rehearse updates with
-  `tools/update-rehearsal.cjs` (Shimu) and treat a hang as a real finding until it is explained.
+- **A debugger on the service workers changes how they are swapped.** A browser-automation library
+  keeps a DevTools session on every service worker. With one attached, Chromium stops an old worker
+  that has to make way for a new one even while it is answering a page load, and the load never
+  finishes: "the game hangs without network right after an update". A device has no such session
+  and finishes the answer first (same state both ways: 3 of 3 loads opened without the session,
+  0 of 2 with it). So measure worker updates and loads without network in a browser driven without
+  a session on the workers: open pages through its HTTP endpoint (`/json/new`), put a session on
+  the page only. In Shimu that is `tools/raw-browser.cjs`; `tools/offline-reload-check.cjs` runs the
+  reload right after an update, `tools/update-rehearsal.cjs` uses it for its last act. The test build
+  of Chromium also postpones a page's update check until its tab closes unless it is started with
+  `--disable-field-trial-config` (the library passes that flag; a hand-started browser must too).
 - **Update letters and caches.** After a release, check the page from a browser that had the old
   version (service worker), not only a fresh one.

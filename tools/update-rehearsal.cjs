@@ -10,15 +10,17 @@
 // `wrangler dev` on port 8787, so stop `npm run site:dev` first. Prints a report; look at `diff`
 // (what changed in the save: only what the new version means to add) and at the offline fields.
 //
-// "No network" is tested by stopping the server.
-//
-// Open question (December 2026): when the new service worker is still waiting, the reload without
-// network sometimes never finishes in this rehearsal (seen with the browser tool's offline switch
-// and with the server stopped; other runs open in a fraction of a second). The save is intact every
-// time. The cause is not found yet: a hang here is a finding to look into, not noise.
+// The last act is the device being put away and the game opened later with no network: the browser
+// is closed (its profile stays on disk), the server is stopped, and the game is opened again in a
+// browser that has no debugger on its service workers (tools/raw-browser.cjs says why that part
+// cannot run in the browser library: with its debugger on the workers a load can hang that opens
+// fine on a device). The other no-network case, a reload in the same visit while the new worker
+// still waits, is `node tools/offline-reload-check.cjs <newTree> <oldTree>`.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs');
+const os = require('os');
+const { launchRaw } = require('./raw-browser.cjs');
 const out = process.argv[2];
 const NEW = process.argv[3];
 const OLD = process.argv[4];
@@ -27,6 +29,11 @@ const FIXTURE = require('path').join(__dirname, '..', 'tests', 'fixtures', 'save
 let server = null;
 const PORT = 8787, BASE = `http://127.0.0.1:${PORT}/`;
 const NOW = new Date('2026-12-22T10:00:00');
+// the same fixed clock for the browser that is not driven by the library
+const FIXED_CLOCK = `(() => { const Real = Date, at = ${NOW.getTime()};
+  function Fixed(...a) { if (!new.target) return new Real(at).toString(); return a.length ? new Real(...a) : new Real(at); }
+  Fixed.prototype = Real.prototype; Fixed.now = () => at; Fixed.parse = Real.parse; Fixed.UTC = Real.UTC;
+  window.Date = Fixed; })()`;
 fs.mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const serve = (cwd, log) => spawn('npx', ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(PORT)], {
@@ -71,10 +78,10 @@ function diff(a, b, path = '', acc = []) {
   const report = { errors: [] };
   server = serve(OLD, out + '/old-server.log');
   await up();
-  const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+  const profile = fs.mkdtempSync(require('path').join(os.tmpdir(), 'shimu-rehearsal-'));
+  const ctx = await chromium.launchPersistentContext(profile, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   await ctx.clock.setFixedTime(NOW);
-  const page = await ctx.newPage();
+  const page = ctx.pages()[0] ?? await ctx.newPage();
   let loads = 0;
   page.on('load', () => { loads++; });
   page.on('pageerror', e => report.errors.push('pageerror: ' + String(e).slice(0, 240)));
@@ -137,29 +144,43 @@ function diff(a, b, path = '', acc = []) {
   await page.screenshot({ path: out + '/6-new-shop.png' });
   await page.evaluate(() => window.__shimu.ui.home());
 
-  // the new worker has everything: the game opens with no network
+  // the new worker has everything
   await page.waitForTimeout(8000);
   report.newCaches = await page.evaluate(async () => { const o = {}; for (const k of await caches.keys()) o[k] = (await (await caches.open(k)).keys()).length; return o; });
-  const withTimeout = (p, ms, what) => Promise.race([p, new Promise(r => setTimeout(() => r('TIMEOUT ' + what), ms))]);
-  report.swBeforeOffline = await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); return { controller: !!navigator.serviceWorker.controller, installing: !!reg?.installing, waiting: !!reg?.waiting, active: reg?.active?.state }; });
-  // no network for real: the server is gone (the browser itself is not told anything)
-  await down(server);
-  const t0 = Date.now();
-  report.offlineReload = await withTimeout(page.reload({ waitUntil: 'load', timeout: 30000 }).then(() => 'load ok', e => 'error: ' + String(e).split('\n')[0]), 32000, 'reload') + ' after ' + (Date.now() - t0) + ' ms';
-  report.offlineReady = await withTimeout(page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }).then(() => 'ready', e => 'not ready: ' + String(e).split('\n')[0]), 62000, 'ready');
+  const SW = `(async () => { const reg = await navigator.serviceWorker.getRegistration(); return { controller: !!navigator.serviceWorker.controller, installing: !!reg?.installing, waiting: !!reg?.waiting, active: reg?.active?.state ?? null }; })()`;
+  report.swBeforeClose = await page.evaluate(SW);
+
+  // The device is put away: the page is left, the browser closes (its profile stays), the network goes.
+  await page.goto('about:blank');
   await page.waitForTimeout(1500);
-  report.offlineBuild = await withTimeout(build(), 5000, 'build');
-  const offline = await withTimeout(page.evaluate(PROG), 8000, 'prog');
+  await ctx.close();
+  await down(server);
+  // Later the game is opened with no network, in a browser with no debugger on its service workers.
+  const raw = await launchRaw({ userDataDir: profile });
+  const tab = await raw.open('about:blank');
+  const p2 = await raw.attach(tab);
+  await p2.send('Page.enable');
+  await p2.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await p2.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await p2.send('Page.addScriptToEvaluateOnNewDocument', { source: FIXED_CLOCK });
+  const t0 = Date.now();
+  await p2.send('Page.navigate', { url: BASE });
+  report.offlineOpen = (await p2.until('window.__ready === true', 60000)) ? 'opened after ' + (Date.now() - t0) + ' ms' : 'NOT OPENED';
+  await sleep(1500);
+  report.offlineBuild = await p2.evaluate(`document.querySelector('meta[name="shimu-build"]')?.content ?? ''`, 5000);
+  const offline = await p2.evaluate(PROG, 8000);
   report.offlineDiff = typeof offline === 'string' ? offline : diff(after, offline);
-  report.swAfterOffline = await withTimeout(page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); return { controller: !!navigator.serviceWorker.controller, installing: !!reg?.installing, waiting: !!reg?.waiting, active: reg?.active?.state }; }), 5000, 'sw');
-  await withTimeout(page.screenshot({ path: out + '/7-new-offline.png' }), 8000, 'shot');
+  report.swOffline = await p2.evaluate(SW, 5000);
+  await p2.screenshot(out + '/7-new-offline.png');
   // into the game without a server
-  report.offlineEnter = await withTimeout(page.evaluate(() => { const x = window.__shimu; const s = x.store.get(); const r = x.actions.selectProfile(s.order[0]); x.ui.home && x.ui.home(); return { ok: r && r.ok, active: x.store.get().activeProfile }; }), 8000, 'enter');
-  await page.waitForTimeout(6000);
-  await withTimeout(page.screenshot({ path: out + '/8-new-offline-world.png' }), 8000, 'shot');
+  report.offlineEnter = await p2.evaluate(`(() => { const x = window.__shimu; const s = x.store.get(); const r = x.actions.selectProfile(s.order[0]); x.ui.home && x.ui.home(); return { ok: !!(r && r.ok), active: x.store.get().activeProfile }; })()`, 8000);
+  await sleep(6000);
+  await p2.screenshot(out + '/8-new-offline-world.png');
+  await p2.close();
+  await raw.close();
+  try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* best effort */ }
   fs.writeFileSync(out + '/report.json', JSON.stringify(report, null, 1));
   console.log(JSON.stringify(report, null, 1));
-  await withTimeout(browser.close(), 5000, 'close');
   process.exit(0);
 })().catch(async e => {
   console.error('FAILED', e);
