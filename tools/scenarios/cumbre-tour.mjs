@@ -40,7 +40,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   await s(x => { window.__visits = []; x.world.on('visit', e => window.__visits.push(e.spot)); });
 
   // ── Isla Shimu → the real balloon map → Cumbre Estelar ──
-  await s(x => x.actions.devGrant({ stars: 95 }));
+  await s(x => x.actions.devGrant({ stars: 130 }));   // the island's price (src/data/islandMeta.ts)
   await wait(1500);
   await clear(); // the new islands and the lighthouse gift pop up first
   await wait(800);

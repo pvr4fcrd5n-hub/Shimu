@@ -1,0 +1,73 @@
+# What to check, and what to skip
+
+One targeted check per real risk. Checks that guard nothing are not caution, they are cost — the
+family noticed tests that were unnecessary or could have been simpler.
+
+## The risks, in order
+
+1. A child loses progress (an update, a second tab, a second device).
+2. The live site breaks, or something is published by accident.
+3. A child gets stuck: a button that cannot be reached, a lesson that cannot be finished.
+4. A reward is paid wrong.
+5. Something looks off.
+
+Risks 1–2 get real checks every time. Risk 3 gets a scripted play-through of the changed path.
+Risks 4–5 get a unit test or the lead's eyes. Nothing else gets a check by default.
+
+## Always, because they are nearly free
+
+```
+npm run typecheck && npm test && node tools/validate-content.mjs && npm run build
+```
+plus the deploy dry-run of the project (`npm run site:check` in Shimu). Run them once on the final
+tree, not after every small edit.
+
+## By kind of change
+
+| Change | Check | Skip |
+| --- | --- | --- |
+| CSS, layout, art, a new model | Pictures at phone and tablet (and a phone held sideways for cards and dialogs); the lead looks. `scripts/fits.mjs` for anything with buttons | Helpers, reviews, the whole play-through set |
+| A game rule or number | A unit test of the rule; the pacing simulation if it changes rewards | A reviewer |
+| Saved data | A migration, a test with a save written by the released version, and the update rehearsal (old build then new build on the same address, save compared) | Nothing — this is risk 1 |
+| The lesson engine, rewards for study | Unit tests + one scripted lesson in the browser | Mutation runs |
+| Server, sync, PIN, anything security-shaped | One focused review by an Opus helper + an HTTP check script | A second reviewer |
+| Docs, comments, content text | Read it once yourself | Everything else |
+| A release | The short list below | Re-reviewing what was reviewed before the merge |
+
+## Release candidate: the short list
+
+1. The always-checks on the clean final tree.
+2. A scripted play-through on the production-like local site, phone and tablet: first day of a new
+   player, one lesson start to finish, each new thing in this release, the parent area.
+3. The update rehearsal from the version that is online now.
+4. The lead looks at the pictures of the new things.
+5. After publishing: the live build id changed, the health address answers, one real-browser look
+   at phone and tablet size.
+
+## A check worth its cost
+
+- It **asserts** the outcome (a number, a state, a visible text); a log line nobody reads is not a
+  check.
+- It was seen to **fail once** without the fix (switch the fix off, run, switch it back). That one
+  run replaces a mutation suite.
+- It is a file in the repository (`tools/scenarios/…`), so it runs again for free next release.
+
+## Things that bit us
+
+- **Phone held sideways.** Celebration cards put their buttons below the screen at 844×390; it was
+  already online. Measure, do not eyeball: `scripts/fits.mjs` at 844×390, 667×375, 568×320.
+- **Headless 3D** needs software WebGL (`--use-angle=swiftshader --enable-unsafe-swiftshader`);
+  without it the canvas is blank and the page looks "broken".
+- **Robots tap too fast.** A double-tap guard (650 ms) ignored scripted taps; wait between taps.
+- **Real time in tests.** Day/night and day roll-over need a clock flag (`time=11`), never the
+  wall clock; core logic takes its clock and randomness from a context object.
+- **Timing checks under load.** A check that waits a fixed time fails when the machine is busy;
+  poll for the result for a few seconds instead.
+- **A server that keeps old files.** A dev server started without hot reload must be restarted
+  after edits, or the check runs old code and "passes".
+- **Killing `npx …` leaves its child running.** Stop servers by the real process id, and only the
+  ones you started.
+- **Second tab.** The newest tab plays; an older one stops writing. "First tab wins" locks a child
+  out when an old tab sleeps in the background.
+- **Update letters and caches.** After a release, check the page from a browser that had the old
+  version (service worker), not only a fresh one.

@@ -19,6 +19,7 @@ import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str } f
 import { uid } from './util/id';
 import { addReceived, ctxFor, isCopy, isLocal, markFeedLettersReceived, normalizeCode } from './cloud/state';
 import { parseHm } from './util/time';
+import { checkIslandUnlocks } from './world';
 
 // ───────────── PIN ─────────────
 
@@ -435,6 +436,9 @@ export function setActiveProfile(save: SaveFile, ctx: Ctx, profileId: ProfileId 
   if (isCopy(save, profileId)) return fail('not_allowed');
   save.activeProfile = profileId;
   ensureDay(save, ctx, profileId);
+  // an island that arrived in an update, whose price this player's lifetime stars already reach,
+  // opens as they come in (otherwise it would wait, locked at "0 to go", for their next star)
+  checkIslandUnlocks(save, ctx, profileId);
   return okVoid;
 }
 

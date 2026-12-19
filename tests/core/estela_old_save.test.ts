@@ -4,6 +4,7 @@
  * step) and still meet her, talk, gain hearts and get her pieces and sticker.
  */
 import { describe, expect, it } from 'vitest';
+import { setActiveProfile } from '../../src/core/family';
 import { addFriendPoints, friendProgress, talk } from '../../src/core/friends';
 import { migrate } from '../../src/core/save/migrations';
 import { SAVE_VERSION, type SaveFile } from '../../src/core/types';
@@ -57,5 +58,38 @@ describe('Estela and saves made before her', () => {
     expect(Object.values(e.outfit ?? {})).toEqual(['o_friend_estela_cap']);
     expect(CATALOGS.stickers['friend:estela']).toBe('st_friend_estela');
     expect(CATALOGS.dialogue.estela).toBeDefined();
+  });
+});
+
+describe('Cumbre Estelar and players who already have the stars', () => {
+  it('opens when the player comes in, once, with the pilot\'s letter; never a "soon" island', () => {
+    const now = localMs(2026, 12, 20, 10);
+    const h = createHarness({ profiles: 1, now, data: CATALOGS });
+    const price = CATALOGS.islands.find(i => i.id === 'cumbre')!.stars;
+    // the save as the earlier version left it: stars past the price, the island not known yet
+    h.run(s => {
+      const p = s.profiles[h.pid()];
+      p.wallet.stars = price + 12;
+      p.islands.unlocked = ['shimu', 'coral', 'bosque'];
+    });
+    expect(prof(h).islands.unlocked).not.toContain('cumbre');
+    const letters = prof(h).mailbox.length;
+
+    h.run((s, ctx) => setActiveProfile(s, ctx, h.pid()));
+    expect(prof(h).islands.unlocked).toEqual(['shimu', 'coral', 'bosque', 'cumbre']);
+    expect(h.eventsOf('island_unlocked').map(e => e.island)).toEqual(['cumbre']);
+    expect(prof(h).mailbox.length).toBe(letters + 1);
+
+    h.run((s, ctx) => setActiveProfile(s, ctx, h.pid()));
+    expect(h.eventsOf('island_unlocked')).toHaveLength(1);
+    expect(prof(h).mailbox.length).toBe(letters + 1);
+    expect(prof(h).islands.unlocked).not.toContain('numeros');
+  });
+
+  it('stays closed for a player below the price', () => {
+    const h = createHarness({ profiles: 1, now: localMs(2026, 12, 20, 10), data: CATALOGS });
+    h.run((s, ctx) => setActiveProfile(s, ctx, h.pid()));
+    expect(prof(h).islands.unlocked).not.toContain('cumbre');
+    expect(h.eventsOf('island_unlocked')).toHaveLength(0);
   });
 });

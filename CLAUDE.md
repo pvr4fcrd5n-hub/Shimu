@@ -65,6 +65,19 @@ else fails that build on purpose and the site keeps its last version (`docs/DEPL
 - The two commented family-cloud lines in `wrangler.jsonc` are a one-way switch (rollback cannot
   cross it): turn them on only when the family said so (`docs/DEPLOY.md` §4).
 
+## Working cheaply (the family's plan has a usage limit)
+
+Quality goes where the family sees it (art, game feel, the children's progress being safe);
+everything else is done the cheapest correct way. The playbook is the skill in
+`.claude/skills/family-game-studio`; the short version:
+
+- The lead model keeps art, visuals, game feel, merges and releases. Every helper gets an explicit
+  model and effort: Sonnet (low/medium) to run checks and for mechanical edits, Opus (medium/high)
+  for code with decisions. At most two helpers at a time.
+- A script you run beats a helper for any mechanical check (`tools/play.mjs`, `tools/scenarios/`).
+- One targeted check per real risk (saved progress, a release, a one-way step). No repeated review
+  rounds, mutation runs or second reviewers unless the change touches saved data or the server.
+
 ## Adding study content (most common task)
 
 1. Write or update a pack in `public/content/packs/<id>.json` following `docs/CONTENT_FORMAT.md`.
