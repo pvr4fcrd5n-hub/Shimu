@@ -3,8 +3,8 @@
  *
  * Plan (the kid lands at the south, then walks north along the moss path):
  *   S   the balloon deck on a wooden pad, stone lanterns lead the way
- *   SW  a flower meadow of bluebells, a pear tree and a cherry tree
- *   SE  the little fruit grove on a soft hill (cherries and pears), birdhouses
+ *   SW  a flower meadow of bluebells, a green-apple tree and a cherry tree
+ *   SE  the little fruit grove on a soft hill (cherries and green apples), birdhouses
  *   C   a round pond with lily pads and reeds, a bench to watch the dragonflies
  *   W   Casa Hongo (the mushroom house) in a mushroom clearing; further on, the hill of stones
  *   NE  the fairy-ring clearing: glowing mushrooms, fireflies, giant coloured caps
@@ -67,14 +67,14 @@ const SEATS = SEAT_ANGLES.map((deg, i) => {
   return { id: `seat_${i + 1}`, x, z, rot: facing(x, z, RING), c0: ['#C9B4F4', '#FFC9A3', '#8FD3EE'][i % 3] };
 });
 
-/** Fruit trees: each can be shaken once a day (ids are saved: never rename). */
+/** Fruit trees: each can be shaken once a day (ids are saved: never rename). `fruit` is the look on the tree ('pear' = round light-green fruit: the green apples). */
 const FRUIT_TREES: { id: string; x: number; z: number; fruit: string; item: string; es: string; en: string }[] = [
   { id: 'b_tree_1', x: 12.6, z: 3.6, fruit: 'cherry', item: 'f_cherry', es: 'cerezo', en: 'cherry tree' },
-  { id: 'b_tree_2', x: 17.4, z: 4.8, fruit: 'pear', item: 'f_apple_green', es: 'peral', en: 'pear tree' },
+  { id: 'b_tree_2', x: 17.4, z: 4.8, fruit: 'pear', item: 'f_apple_green', es: 'manzano', en: 'apple tree' },
   { id: 'b_tree_3', x: 15.4, z: 2.0, fruit: 'cherry', item: 'f_cherry', es: 'cerezo', en: 'cherry tree' },
-  { id: 'b_tree_4', x: -13.4, z: 4.6, fruit: 'pear', item: 'f_apple_green', es: 'peral', en: 'pear tree' },
+  { id: 'b_tree_4', x: -13.4, z: 4.6, fruit: 'pear', item: 'f_apple_green', es: 'manzano', en: 'apple tree' },
   { id: 'b_tree_5', x: -9.4, z: 3.6, fruit: 'cherry', item: 'f_cherry', es: 'cerezo', en: 'cherry tree' },
-  { id: 'b_tree_6', x: -9.0, z: 12.4, fruit: 'pear', item: 'f_apple_green', es: 'peral', en: 'pear tree' },
+  { id: 'b_tree_6', x: -9.0, z: 12.4, fruit: 'pear', item: 'f_apple_green', es: 'manzano', en: 'apple tree' },
 ];
 
 /** Forest trees: [kind (p pine, r round, u purple puff), x, z, scale]. Dense on the rim, open around paths and clearings. */
