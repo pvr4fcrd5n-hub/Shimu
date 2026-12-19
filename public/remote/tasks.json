@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "tasks": [],
   "letters": [
     {
@@ -8,6 +8,14 @@
       "from": "Lumi",
       "title": "¡Novedades en la isla!",
       "body": "¡Hola! Tus amigos tienen cosas nuevas que contarte y hay aventuras nuevas. El Faro guarda premios nuevos para todo el equipo. Te dejo una cajita de regalo. ¡Ven a ver!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-3",
+      "to": "all",
+      "from": "Lumi",
+      "title": "¡Una isla nueva: Cumbre Estelar!",
+      "body": "¡Hola! Hay una isla nueva sobre las nubes: Cumbre Estelar. Se abre con 130 estrellas. Allá te espera Estela, una borreguita que cuenta estrellas, y un Gran Telescopio para armar constelaciones. Te dejo una cajita de regalo. ¡A juntar estrellas!",
       "gift": { "boxes": ["small"] }
     }
   ]
