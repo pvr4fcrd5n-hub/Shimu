@@ -201,12 +201,27 @@ a little more new material that day).
 One open lesson is not kept: a lesson whose content is gone. When a pack is taken out of the index,
 or rebuilt without the unit a lesson was made from, nobody could ever finish that lesson
 (`lessonPlayable` in `src/core/quests.ts`: the pack is in the library and at least one of the
-lesson's skills still is). Every content load ends with `offerPacks`, which then re-plans the day:
-the lesson goes and another one takes its place; finished lessons stay, what was learned stays
-(mastery is keyed by item ids), and a child who was inside that lesson at that moment finishes it
-as extra practice. An empty library says nothing (the content did not arrive or could not be read):
-then every lesson waits, and its card answers "Sus preguntas todavía no llegan"
-(`tests/core/study_content_gone.test.ts`).
+lesson's skills is in that same pack). Every content load ends with `offerPacks`, which then
+re-plans the day: the lesson goes; another takes its place when the plan has one to give, otherwise
+the day has one lesson less and Día completo counts the lessons that are left. Finished lessons
+stay, and what was learned stays (mastery is keyed by item ids). An empty library says nothing (the
+content did not arrive or could not be read): then every lesson waits, and its card answers "Sus
+preguntas todavía no llegan" (`tests/core/study_content_gone.test.ts`,
+`tests/core/study_content_gone_more.test.ts`).
+
+Three cases are not "gone":
+- **The lesson on screen.** A child inside a lesson keeps it: the loader passes the open lesson
+  screen's quest to `offerPacks({ inUse })` (from the UI stack, `src/app/main.tsx`), so it stays
+  while it is in the study plan, and finishing it pays the normal reward and counts for the day.
+  Run-time only, never saved.
+- **Leaving it unfinished.** When that lesson screen closes (back, the leave dialog, Android back),
+  the loader offers again without it (`content.offer()`, `onLessonLeft`): a lesson kept only because
+  it was on screen goes then, and nothing changes for a lesson whose content is still there.
+- **A pack the index still lists but that could not be loaded** (its request failed or timed out and
+  there is no usable stored copy). The loader tells the engine (`setPacks(packs, { missing })`,
+  `lib.missing(id)`); its lessons wait as they are ("Esa lección no está lista") and play again when
+  the pack is back. The planner never deals a new lesson from it: it has nothing to build it from
+  (`tests/core/study_in_use_missing.test.ts`, `tests/app/content_partial_load.test.ts`).
 
 Measured with `tools/sim/planner.sim.test.ts` (real scenario, 42 days): every subject of a
 three-pack, two-lessons plan gets 27-29 of 84 lessons and never waits more than one day (before:
@@ -362,7 +377,8 @@ the profile's play style (`profile.stage`, `'peque'` when missing) to `profile.s
 `'all'`, only when that key does not exist yet. An existing key is never touched (`[]` means a
 parent turned it off). Returns the ids it added. Mutates the profile: call it inside a game action.
 
-`setPacks` replaces the library (invalid packs are left out: `engine.lib.rejected()`); mastery is
+`setPacks` replaces the library (invalid packs are left out: `engine.lib.rejected()`; the optional
+`{ missing }` names packs the index lists but that could not be loaded, `engine.lib.missing(id)`); mastery is
 never touched.
 
 ## 9. Reports

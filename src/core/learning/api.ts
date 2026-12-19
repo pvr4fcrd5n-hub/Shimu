@@ -21,6 +21,12 @@ export interface ContentLibrary {
   skill(ref: SkillRef): { pack: ContentPack; unit: Unit; skill: Skill } | undefined;
   /** Every item key of a skill, including each generator fact. */
   itemKeys(ref: SkillRef): ItemKey[];
+  /**
+   * A pack the content index still lists but that could not be loaded this time (request failed or
+   * timed out, no usable stored copy): not gone, only late (`setPacks(packs, { missing })`). Never
+   * true for a pack in the library. Optional: a library without it has no missing packs.
+   */
+  missing?(id: PackId): boolean;
 }
 
 /** One study quest the planner proposes for today. */
@@ -70,9 +76,10 @@ export interface LearningApi {
   lib: ContentLibrary;
   /**
    * Replace the content (packs arrive from the network after launch, and again when they are
-   * updated). Mastery is keyed by item ids, so nothing a child learned is lost.
+   * updated). Mastery is keyed by item ids, so nothing a child learned is lost. `missing`: ids the
+   * content index lists but that could not be loaded this time (`lib.missing`); kept in memory only.
    */
-  setPacks(packs: ContentPack[]): void;
+  setPacks(packs: ContentPack[], opts?: { missing?: readonly PackId[] }): void;
   /**
    * Offer new packs to a player: every pack marked `default` whose `audience` fits the player's play
    * style and that their study plan has never seen is added to `profile.study.packs` as 'all'

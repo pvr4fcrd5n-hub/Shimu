@@ -92,9 +92,13 @@ generated facts `"<packId>/<generatorId>:<factId>"`.
   prefer adding a new generator with a new id.
 - Bump `version` on every change, in the pack and in `index.json`.
 - Taking a pack out of `index.json`, or a unit out of a pack, is safe on any day: what the children
-  learned in it stays in their saved game (and counts again if it ever comes back), and a lesson of
-  today that was made from it and is still open is replaced by another one the next time the game
-  loads the content.
+  learned in it stays in their saved game (and counts again if it ever comes back). A lesson of today
+  that was made from it and is still open goes the next time the game loads the content; another
+  takes its place when the plan has one to give, otherwise the day has one lesson less and Día
+  completo counts the lessons that are left. A child who is inside that lesson at that moment
+  finishes it as a normal lesson; one who leaves it unfinished finds it gone (or replaced) right
+  away. A pack that is still listed but could not be downloaded this time is not taken out: its
+  lessons wait until it arrives.
 
 Good ids are short and readable: `col-red`, `fam-mom`, `faro-q1`, `acento-arbol`.
 

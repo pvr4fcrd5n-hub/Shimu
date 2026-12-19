@@ -14,6 +14,7 @@ export function createNullLearning(): LearningApi {
       skillRefs: () => [],
       skill: () => undefined,
       itemKeys: () => [],
+      missing: () => false,
     },
     setPacks: () => {},
     offerPacks: () => [],

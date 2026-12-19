@@ -162,10 +162,13 @@ export interface GameActions {
   /**
    * Offer the loaded default packs to every LOCAL player (never a copy; never re-adding a pack a parent
    * turned off), then plan today's study quests for each of them whose quests of today hold no study
-   * quest at all (the content arrived after the day was built). Never touches a study quest that
-   * exists. Safe to call often (the content loader calls it after every load).
+   * quest at all (the content arrived after the day was built), or that hold an open lesson whose
+   * content is gone (`quests.offerAndPlan`). Safe to call often (the content loader calls it after
+   * every load). `inUse`: study quests on screen right now (an open lesson screen); they belong to the
+   * active player, the only one who can be in a lesson on this device, and are kept for them even
+   * when their content is gone. Run-time only, never saved.
    */
-  offerPacks(): Result<{ added: Record<ProfileId, PackId[]>; planned: ProfileId[] }>;
+  offerPacks(opts?: { inUse?: readonly QuestId[] }): Result<{ added: Record<ProfileId, PackId[]>; planned: ProfileId[] }>;
   /** One answered item of a lesson (`AnswerOutcome.record`): spaced repetition for the active player. `not_allowed` for a copy. */
   recordStudyAnswer(key: string, ok: boolean, firstTry: boolean): Result;
   /** The active player passed the last teach card of a skill (`step.lastOfSkill && step.skill`). */
@@ -564,12 +567,13 @@ export function createGame(opts: GameOptions): Game {
     removeOwnTask: taskId => mine('removeOwnTask', (s, ctx, pid) => siblings.removeOwnTask(s, ctx, pid, taskId), true),
 
     // Estudio
-    offerPacks: () => act('offerPacks', (s, ctx) => {
+    offerPacks: opts => act('offerPacks', (s, ctx) => {
       const added: Record<ProfileId, PackId[]> = {};
       const planned: ProfileId[] = [];
+      const inUse = Array.isArray(opts?.inUse) ? opts.inUse : [];
       for (const pid of s.order) {
         if (!getProfile(s, pid) || !cloud.isLocal(s, pid)) continue;
-        const r = quests.offerAndPlan(s, ctx, pid);
+        const r = quests.offerAndPlan(s, ctx, pid, pid === s.activeProfile ? { inUse } : undefined);
         if (!r.ok) continue;
         if (r.value.added.length) added[pid] = r.value.added;
         if (r.value.planned) planned.push(pid);
