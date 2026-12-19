@@ -27,7 +27,8 @@ Read the reference that fits the moment; do not read them all.
 1. Read the repository's `CLAUDE.md` and only the docs it names for the task. Do not re-analyse
    finished work or old versions; the docs are the memory.
 2. Look at the state before planning: `git status`, the last commits, what is online (the build id
-   of the live site), whether a helper's leftover working copy exists.
+   of the live site), whether a helper's leftover working copy exists, and whether the session can
+   ask the hosting platform itself (`references/release-and-deploy.md`, "Ask the platform").
 3. Say the plan in two or three lines, then start. Ask only what is truly the family's to decide
    (a one-way step, something they would not expect); pick sensible defaults for the rest.
 

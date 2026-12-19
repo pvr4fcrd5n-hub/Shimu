@@ -2,8 +2,8 @@
 // code from the page (never printed), copy it, sync now, unlink, join again with the code, bring a
 // player here in "¿Quién juega aquí?", then delete the family from the cloud.
 // (mayor-lib's setup: three players, Luna, Sol and Mar, and a PIN.)
-// Needs a site WITH the cloud on (a throwaway copy, see the team brief), e.g.:
-//   node tools/play.mjs --port 8797 --stub --scenario tools/scenarios/cloud-family.mjs --out <dir> --preset phone|tablet
+// Needs a local site with the cloud on (`npm run site:dev`; never the live site), e.g.:
+//   node tools/play.mjs --port 8787 --stub --scenario tools/scenarios/cloud-family.mjs --out <dir> --preset phone|tablet
 // The family code is a secret: this scenario only prints whether things match, never the code.
 import { makeKit } from './mayor-lib.mjs';
 

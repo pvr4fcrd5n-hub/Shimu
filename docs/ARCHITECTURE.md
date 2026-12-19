@@ -128,8 +128,8 @@ src/ui/…                 "Familia y dispositivos" and the title-screen join, t
 
   The cloud only answers at the origin root (`/api/v1/…`): the game is served from the root of the
   site (the relative `api/v1` base then resolves there). `npm run dev` has no API: the client
-  simply reports `available() → false` there. The same happens online while the family cloud is
-  not turned on in `wrangler.jsonc` (docs/DEPLOY.md).
+  simply reports `available() → false` there, as would a site whose `wrangler.jsonc` did not
+  declare the family cloud (ours declares it: docs/DEPLOY.md §4).
 
 ## Study content (`src/app/content.ts`, engine in `src/core/learning`, docs/LEARNING.md)
 

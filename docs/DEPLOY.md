@@ -114,41 +114,24 @@ Set once by the account owner; none of it is in the repository.
 
 ## 4. Turning the family cloud on
 
-### Where it stands (2026-12-19): asked for, not online yet
-
-The family said yes, and both lines are on in `wrangler.jsonc`. Two releases that changed nothing
-but that file (the migration step named `v1`, then `family-cloud-1`) were built by the platform
-and refused at the very last step, the upload: the builds ran their full length, the site kept
-the third release, `/api/v1/ping` there still answers `sync: false`. Nothing was lost.
-
-- Ruled out here: the gate and the build (on those commits they pass as the builder runs them,
-  and the game's build id is the one already online), and the name of the migration step.
-- The platform's reason, from the build log the family sent (dashboard → the Worker → Deployments →
-  "View build history" → the failed build): error 10063, "You need a workers.dev subdomain in
-  order to proceed". The account never got its `workers.dev` name. The first three releases did
-  not need one; a Worker with a Durable Object does. Nothing in this repository can supply it.
-- The fix is the family's, in the dashboard: Workers & Pages (the list of Workers; the platform
-  says opening it for the first time creates the name) → "Your subdomain" → "Change" to choose
-  or correct it. The game is not served there: `workers_dev` and `preview_urls` stay `false`.
-- Next, once the name exists: "Retry build" on the last failed build in the dashboard, or a new
-  release that changes only `wrangler.jsonc`, and the checks of step 4 below.
-- Until then every release fails at the upload (the site keeps its last version). To release
-  anything else first, comment both lines out again in a commit of its own, and say so here.
-
-When it is online, replace this part by one line saying so.
+**It is on** (since 2026-12-19). The family asked for it. It went online alone, in a release that
+changed nothing but `wrangler.jsonc`, with the third release's game; `/api/v1/ping` on the site
+answers `sync: true`. This section is how it was done, and the rule for every later step of the
+same kind.
 
 The family cloud keeps its data in one Durable Object with its own SQLite database
 (`FamilyCloud` in `server/cloudflare.ts`, through `server/do-sql.ts`). It is declared by two lines
-that wait commented out in `wrangler.jsonc` (`durable_objects`, `migrations`). One object holds
+in `wrangler.jsonc` (`durable_objects`, `migrations`). One object holds
 1 GB on the Workers Free plan and 10 GB on Workers Paid; the server never lets the families claim
-more than 600 MB in all (`LIMITS.storeBytes`, docs/FAMILY_CLOUD.md §1), so either plan works.
-Write down which plan the account is on when the cloud is turned on. Until they are
-turned on, `/api/v1/ping` answers `sync: false` and the game plays on each device by itself.
+more than 600 MB in all (`LIMITS.storeBytes`, docs/FAMILY_CLOUD.md §1), so either plan works
+(the account's plan was not written down when the cloud went on). Without those two lines
+`/api/v1/ping` answers `sync: false` and the game plays on each device by itself: the first three
+releases ran that way.
 
-Turning them on is a one-way step for the **Rollback button**: the platform cannot roll a Worker
-back across the moment a Durable Object class is created. After that release, no version from
+Turning them on was a one-way step for the **Rollback button**: the platform cannot roll a Worker
+back across the moment a Durable Object class is created. Since that release, no version from
 before it can be restored with one click (they could only be deployed again from their own code).
-So:
+The steps:
 
 1. The family agrees that nothing from before needs to come back.
 2. Everything else is already online: the code that will run with the cloud was released the
@@ -164,6 +147,19 @@ Before step 4 the account needs a `workers.dev` name (dashboard → Workers & Pa
 subdomain"). Without one the platform refuses the upload of a Worker with a Durable Object
 (error 10063) after a build that passed every check. Having the name publishes nothing: the game
 stays at its own address only (`workers_dev: false`, `preview_urls: false` in `wrangler.jsonc`).
+That is what happened on 2026-12-19: two releases were refused at the upload; the third, once the
+name existed, went online.
+
+Against the live cloud, only these two. Each removes the families it creates, and each new family
+counts toward the 10 a day that one address may create:
+
+```
+node tools/cloud-http-check.mjs <the site>        # no flags: never --local-limits or --fill-day there
+node tools/cloud-e2e.mjs --base <the site> --real-address --story a
+```
+
+Right after the release both ran: the first passed whole; the story passed except "no request
+left the site" (§7: the platform's own measuring script, refused by the page).
 
 The same rule holds for any later step in `migrations`: alone in its release.
 
@@ -177,7 +173,8 @@ effect at once; devices get the older page at their next launch (the page is che
 visit).
 
 - A rollback changes the code and the static files, not the data: families stay as they are.
-- It cannot cross the release that turned the family cloud on (§4).
+- It cannot cross the release that turned the family cloud on (§4): the oldest version the button
+  can return to is that release (the third release's game, with the cloud on).
 - Saved games live on the devices and are versioned (`src/core/save/migrations.ts`). An older
   version of the game keeps the fields it does not know instead of dropping them, and in a family
   cloud it waits for the update rather than writing over newer data. Exception: the first release
@@ -197,11 +194,12 @@ node tools/cloud-http-check.mjs http://127.0.0.1:8787    # the family cloud over
 ```
 
 `cloud-http-check.mjs --local-limits` also checks the rate limits, and `--fill-day` the cap of
-500 new families a day for everybody (the site then takes no new family until midnight UTC):
-both only on a throwaway local copy, where `wrangler dev` lets the tool name its own address.
+50 new families a day for everybody (the site then takes no new family until midnight UTC):
+both only against `npm run site:dev`, where `wrangler dev` lets the tool name its own address,
+never against the live site.
 
-To try the family cloud locally before it is turned on, uncomment the two lines of §4 in your
-working copy only.
+`npm run site:dev` runs with the family cloud on. Its families live in a local database under
+`.wrangler/` (not in the repository), never in the family's.
 
 ## 7. Privacy
 
@@ -212,3 +210,37 @@ working copy only.
   (`tests/server/cloudflare.test.ts` looks for the obvious ones).
 - Search engines are asked not to list the site (`X-Robots-Tag: noindex, nofollow` on every
   answer, and the page says the same).
+- The platform adds its own measuring script (Web Analytics, from `static.cloudflareinsights.com`)
+  to the page it hands to browsers: a setting of the family's account, not of this repository.
+  The page's Content-Security-Policy (`public/_headers`) refuses it, so nothing is loaded and
+  nothing is sent. What remains is a refusal in the browser's console at every launch, and one
+  failing check of `cloud-e2e.mjs --real-address` ("no request left the site"). Both go away when
+  the family turns that measuring off for the site in the dashboard (Web Analytics).
+
+## 8. Asking the platform from a session
+
+The family saved an API token for the platform on the project's cloud environment, as a network
+secret: every request a session sends to `api.cloudflare.com` gets it added on the way out. The
+session never sees the token and sends no `Authorization` header of its own; nothing about it
+belongs in this repository. Without it the same requests answer "Missing Authorization header".
+
+```
+curl -s https://api.cloudflare.com/client/v4/user/tokens/verify      # "status": "active" when it works
+curl -s https://api.cloudflare.com/client/v4/accounts                # the account's id: keep it out of files here
+```
+
+It reaches the Workers and their builds (checked on 2026-12-19). With `<acc>` the account's id,
+`<name>` the Worker's name (`wrangler.jsonc`) and `<tag>` its `tag` in the list of scripts:
+
+| Question | Request (under `/client/v4/accounts/<acc>`) |
+| --- | --- |
+| Which builds ran, and how did they end? | `/workers/scripts` (the tag), then `/builds/workers/<tag>/builds` |
+| Why did a build fail? | `/builds/builds/<build_uuid>/logs` (the reason is in the last lines) |
+| What is online? | `/workers/scripts/<name>/deployments` |
+| Does the account have its `workers.dev` name? | `/workers/subdomain` |
+| Is the Worker off that address? | `/workers/scripts/<name>/subdomain` (`enabled: false`) |
+
+Reading is free. Anything that changes the account (a setting, a rollback, a deployment outside
+the release path of §1) is the family's decision, asked for in the session. Releases still go
+online through a `Release: ` commit, never through `wrangler deploy` from a session. Print ids
+shortened, and never copy them into the repository.

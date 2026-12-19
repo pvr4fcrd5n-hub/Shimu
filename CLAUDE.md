@@ -63,11 +63,14 @@ else fails that build on purpose and the site keeps its last version (`docs/DEPL
   release notes or a "release candidate" is not a release. Never weaken the gate, and never put
   `SHIMU_LOCAL` in a `.env` file.
 - Never put the account's ids, tokens or the site's address in the repository.
-- The two family-cloud lines in `wrangler.jsonc` are a one-way switch (rollback cannot cross it).
-  The family said yes and they are ON in the repository, but **not online yet**: the platform
-  refused the upload twice (`docs/DEPLOY.md` §4, "Where it stands"). While `/api/v1/ping` on the
-  site says `sync: false`, every release fails at its last step and the site keeps its last
-  version: read that section before you release anything.
+- The family cloud is ON and online (two lines in `wrangler.jsonc`; the family asked for it). It
+  was a one-way switch: the Rollback button cannot return to a version from before it. Families'
+  progress lives there: never rename or remove its class, or add a step to `migrations`, without
+  the family's yes and `docs/DEPLOY.md` §4. Against the live cloud run only the checks that
+  section names.
+- A session on the project's cloud environment can ask the platform itself (build logs,
+  deployments, settings): `docs/DEPLOY.md` §8. Look there before asking the family for
+  screenshots of the dashboard.
 
 ## Working cheaply (the family's plan has a usage limit)
 

@@ -17,18 +17,13 @@
  *   --real-address  do not give each story its own made-up address in `cf-connecting-ip` (see below)
  *   --keep          do not delete the families the stories made
  *
- * It needs the BUILT site with the family cloud ON, which must never be this working copy (the two
- * lines in wrangler.jsonc are a one-way switch for the live site, docs/DEPLOY.md §4). A throwaway copy:
+ * It needs a local site with the family cloud on (the two lines in wrangler.jsonc, on since the
+ * family asked for it: docs/DEPLOY.md §4):
  *
- *   C=/tmp/…/scratchpad/nube-e2e-<label>          # any scratch folder
- *   rm -rf $C && mkdir -p $C && npm run build \
- *     && tar -c --exclude=node_modules --exclude=.git --exclude=.wrangler . | tar -x -C $C \
- *     && ln -s "$PWD/node_modules" $C/node_modules
- *   # in $C/wrangler.jsonc ONLY: remove the `// ` before "durable_objects" and "migrations"
- *   cd $C && SHIMU_LOCAL=1 nohup npx wrangler dev --local --ip 127.0.0.1 --port 8791 > wrangler.log 2>&1 &
- *   node tools/cloud-e2e.mjs --base http://127.0.0.1:8791      # from the working copy
+ *   npm run site:dev                                         # http://127.0.0.1:8787 (builds first)
+ *   node tools/cloud-e2e.mjs --base http://127.0.0.1:8787
  *
- * Rebuild and copy again after a code change. Stop that wrangler by its process id afterwards.
+ * Start site:dev again after a code change. Its families live under .wrangler/, never online.
  *
  * The server allows 10 new families a day per address; a full run makes about 12. On `wrangler dev`
  * a client may name its own address in `cf-connecting-ip` (the platform never allows it), so each

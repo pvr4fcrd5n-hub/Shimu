@@ -3,7 +3,7 @@
  * The whole family story of the family cloud, played through the real screens with real taps, as
  * the family will play it: a parent's phone (390×844) and two children's tablets (1180×820), three
  * browser contexts (each its own storage, clock and network switch) on ONE site with the family
- * cloud on. That site must be a throwaway copy, never the working copy (docs/FAMILY_CLOUD.md §9):
+ * cloud on. That site is `npm run site:dev` or a copy of it, never the live one (docs/FAMILY_CLOUD.md §9):
  *
  *   node tools/cloud-story.mjs [--base http://127.0.0.1:8791] [--out <dir>] [--copy <dir>]
  *                              [--until <chapter>] [--real-address]

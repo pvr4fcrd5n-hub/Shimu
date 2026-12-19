@@ -321,11 +321,10 @@ two different copies); an older tab stops writing and sending and shows "Shimu s
 pestaña." with "Jugar aquí". The code travels in the API path
 (`/api/v1/f/<code>…`), so it appears in the hosting provider's request logs.
 
-Known gap (not in the cloud files): `public/sw.js` answers every same-origin GET it does not
-recognise from Cache Storage (stale-while-revalidate) and stores it. API GETs (the listing, every
-player's data, with the code in the URL) must be skipped there (`if (/\/api\//.test(path)) return;`
-and drop stored `/api/` entries on 'activate'); `tests/app/sw_api.test.ts` is an expected failure
-until then. The client already refuses a player answer older than its listing row.
+The offline helper (`public/sw.js`) never answers nor stores a request under `/api/` (the listing
+and every player's data carry the code in their address), and drops any such entry an older
+version stored (`tests/app/sw_api.test.ts`). The client also refuses a player answer older than
+its listing row.
 
 ## 9. Testing with several devices
 
@@ -342,19 +341,15 @@ Three layers, from fast to real:
   `cloud.client.deleteFamily`, the game actions, the store). It prints `ok`/`FAIL` lines, exits 1
   on a failure and 2 when the cloud is not on at the address.
 
-The e2e tool needs the built site with the cloud **on**, which must never be the working copy
-(the two lines in `wrangler.jsonc` are a one-way switch for the live site, `docs/DEPLOY.md` §4).
-Make a throwaway copy, as the tool's header says: build, copy the tree without `node_modules`,
-`.git` and `.wrangler` to a scratch folder, link `node_modules`, remove the `// ` before the two
-family-cloud lines in **that copy's** `wrangler.jsonc`, then there
-`SHIMU_LOCAL=1 npx wrangler dev --local --ip 127.0.0.1 --port 8791`, and from the working copy:
+The e2e tool needs a local site with the cloud on: `npm run site:dev` (the family cloud is
+declared in `wrangler.jsonc`, `docs/DEPLOY.md` §4; local families live under `.wrangler/`), then:
 
 ```
-node tools/cloud-e2e.mjs [--base http://127.0.0.1:8791] [--story a,b] [--out <dir>] [--list]
+node tools/cloud-e2e.mjs --base http://127.0.0.1:8787 [--story a,b] [--out <dir>] [--list]
 ```
 
 `--out` keeps `run.txt`, `sizes.json` (story i) and a screenshot of every device at the end of
-each story. Rebuild and copy again after every code change (the copy serves the built `dist/`).
+each story. Start `site:dev` again after a code change (it builds the game at every start).
 Each story makes its own family and deletes it at the end (`--keep` leaves them). The server
 allows 10 new families a day per address; on `wrangler dev` a client may name its own address in
 `cf-connecting-ip`, so each story uses a made-up `10.x.y.z` (`--real-address` turns that off).

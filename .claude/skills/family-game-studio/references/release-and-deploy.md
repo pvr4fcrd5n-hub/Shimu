@@ -58,10 +58,34 @@ the families' data.
   public copy of the game.
 - Shared family data without accounts: one Durable Object with its own SQLite database, a family
   code plus a parent PIN, hard limits on size and request rate, a header check so other pages
-  cannot call it. Nothing to create by hand and no id in the repository.
+  cannot call it. No id in the repository; the one thing that must exist outside it is the
+  account's `workers.dev` name (see "Ask the platform, not the family").
 - Locally: `wrangler dev --local` serves the built site exactly as online; `wrangler deploy
   --dry-run` proves the bundle and settings without uploading.
 - Request lines are not logged: an address under `/api` can carry a family's code.
+
+## Ask the platform, not the family
+
+A build that fails after every check passed has its reason in the platform's build log. Getting
+that log through screenshots of a phone costs the family many rounds; reading it yourself costs
+one request.
+
+- At the start of a project on a hosting platform, ask once for an API token limited to what the
+  project uses (on Cloudflare: the "Edit Cloudflare Workers" template plus "Workers Builds
+  Configuration: Edit"), saved by the user as a network secret on the cloud environment for the
+  platform's API host. Requests to that host then carry it by themselves and the session never
+  sees it. A current connector for the platform, where the user has one, does the same job.
+- Before the first release, check that it works: verify the token, list the builds, read the log
+  of the last one. Write the handful of useful requests into the project's deploy notes.
+- Reading is free. Changing the account (a setting, a rollback, a deployment outside the release
+  path) is the family's decision.
+- Cloudflare specifics that cost a day once:
+  - A Worker with a Durable Object is refused at the upload (error 10063) until the account has
+    its `workers.dev` name, after a build that passed everything. Having the name publishes
+    nothing while `workers_dev` is `false`.
+  - The zone can add its own measuring script to the page it hands to browsers. A strict
+    Content-Security-Policy refuses it, and a "no request leaves the site" check run against the
+    live site reports the attempt: tell the family, who can turn it off in the dashboard.
 
 ## Updates the children can feel
 

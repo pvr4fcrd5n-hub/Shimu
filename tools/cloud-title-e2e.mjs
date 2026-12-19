@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * The title screen and the children's side of the family cloud, end to end, with three "devices"
- * (three browser contexts, each its own storage) against ONE site with the family cloud on — a
- * throwaway copy, never the working copy (see docs/DEPLOY.md §6–§7):
+ * (three browser contexts, each its own storage) against ONE site with the family cloud on —
+ * `npm run site:dev` or a copy of it, never the live site (see docs/DEPLOY.md §6–§7):
  *
  *   node tools/cloud-title-e2e.mjs --port 8797 --out <dir> [--swap]
  *
