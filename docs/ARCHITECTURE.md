@@ -132,7 +132,9 @@ src/ui/…                 "Familia y dispositivos" and the title-screen join, t
   from local storage when its stored `version` equals the index's, else from `content/<file>`
   (`validatePack`; a bad pack is dropped with `console.warn`, an older stored copy is kept). Last
   good copies: `shimu.content.index`, `shimu.pack.<id>` (a full storage keeps them in memory).
-  Then `learning.setPacks(packs)` and `game.actions.offerPacks()`, then `remote/tasks.json` →
+  Then `learning.setPacks(packs, { missing })` (`missing`: listed packs that could not be loaded)
+  and `game.actions.offerPacks({ inUse })` (`inUse`: the quest of an open lesson screen, read from
+  the UI stack; `content.offer()` runs the same offer again when that screen closes), then `remote/tasks.json` →
   `applyRemoteFeed` (once per new text). Runs at launch, when the page is visible again after
   30 min, and when the game day changes. Status: `{ state: 'loading'|'ready'|'offline'|'empty',
   packs, updated }` ('offline' = stored copies after a failed request; 'empty' = no packs, no study

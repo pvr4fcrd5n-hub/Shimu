@@ -4,7 +4,7 @@
  *
  * Pure: no DOM, no clock, no Math.random (day, now and rng always come from the caller).
  */
-import type { ContentPack, DayKey, LearningState, Ms, Profile, Question, SessionPlan } from '../types';
+import type { ContentPack, DayKey, LearningState, Ms, PackId, Profile, Question, SessionPlan } from '../types';
 import type { Rng } from '../ctx';
 import type { ItemKey, LearningApi, ParentReport, SkillRef } from './api';
 import { createLibrary, type Library } from './library';
@@ -77,7 +77,7 @@ export function createLearning(packs: ContentPack[] = []): LearningEngine {
   let lib: Library = createLibrary(packs);
   const engine: LearningEngine = {
     get lib() { return lib; },
-    setPacks(next: ContentPack[]) { lib = createLibrary(Array.isArray(next) ? next : []); },
+    setPacks(next: ContentPack[], opts?: { missing?: readonly PackId[] }) { lib = createLibrary(Array.isArray(next) ? next : [], { missing: opts?.missing }); },
     offerPacks: (profile: Profile) => offerPacks(lib, profile),
     planStudyTargets: (profile: Profile, day: DayKey, rng: Rng, count: number, taken?: readonly TakenTarget[]) =>
       planStudyTargets(lib, profile, day, rng, count, taken),

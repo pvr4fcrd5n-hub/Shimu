@@ -83,6 +83,11 @@ export interface ContentLoaderOptions {
   /** Prefix of the relative paths (default '': `content/index.json` next to the page). */
   base?: string;
   timers?: ContentTimers;
+  /**
+   * Study quests a child is playing right now (`lessonsOnScreen(ui.get().stack)`): every offer keeps
+   * them even when a load took their content away (`game.actions.offerPacks({ inUse })`).
+   */
+  inUse?(): readonly string[];
 }
 
 export interface ContentLoader extends ContentApi {
@@ -93,6 +98,12 @@ export interface ContentLoader extends ContentApi {
   wake(): void;
   /** Stop listening to the game. */
   dispose(): void;
+  /**
+   * Offer the loaded packs again, now (no download): call it when a lesson screen closes, so a lesson
+   * kept only because it was on screen goes now instead of staying as a card nobody can play.
+   * Changes nothing when every open lesson can be played.
+   */
+  offer(): void;
 }
 
 type IndexEntry = ContentIndex['packs'][number];
@@ -127,6 +138,16 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
   let lastFeedText: string | null = null;
   let lastDay = '';
   let unsub: (() => void) | null = null;
+
+  const inUse = (): string[] => {
+    try {
+      const ids = opts.inUse?.();
+      return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+    } catch { return []; }
+  };
+  const offer = (): void => {
+    try { game.actions.offerPacks({ inUse: inUse() }); } catch (err) { console.warn('[content] offerPacks failed', err); }
+  };
 
   /** GET a relative path as text; null on any failure (no network, timeout, HTTP error, sandbox). */
   async function get(path: string): Promise<string | null> {
@@ -182,6 +203,8 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
     if (!index) index = storedIndex();
 
     const packs: ContentPack[] = [];
+    // listed by the index but not loaded this time (request failed, no usable stored copy): not gone
+    const missing: string[] = [];
     for (const entry of index?.packs ?? []) {
       const stored = storedPack(entry.id);
       if (stored && stored.version === entry.version) { packs.push(stored); continue; }
@@ -204,14 +227,15 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
       // a pack that could not be fetched (or came back broken) keeps its older stored copy
       if (!pack && stored) { pack = stored; failed = true; }
       if (pack) packs.push(pack);
+      else if (!missing.includes(entry.id)) missing.push(entry.id);
     }
 
-    const sig = packs.map(p => `${p.id}@${p.version}`).join(',');
+    const sig = packs.map(p => `${p.id}@${p.version}`).join(',') + '|' + missing.slice().sort().join(',');
     if (sig !== loadedSig) {
-      try { learning.setPacks(packs); } catch (err) { console.warn('[content] the learning engine refused the packs', err); }
+      try { learning.setPacks(packs, { missing }); } catch (err) { console.warn('[content] the learning engine refused the packs', err); }
       loadedSig = sig;
     }
-    try { game.actions.offerPacks(); } catch (err) { console.warn('[content] offerPacks failed', err); }
+    offer();
     lastLoadAt = opts.now();
     setStatus({
       state: packs.length === 0 ? 'empty' : failed ? 'offline' : 'ready',
@@ -274,8 +298,42 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
       if (opts.now() - lastLoadAt >= CONTENT_TIMING.staleAfterMs) void refresh();
     },
     dispose() { unsub?.(); unsub = null; },
+    offer,
   };
   return api;
+}
+
+// ───────────── lessons on screen ─────────────
+
+interface StackLike { id: string; props?: unknown }
+
+/** The study quests of the lesson screens open in a UI stack (`ui.get().stack`). */
+export function lessonsOnScreen(stack: readonly StackLike[]): string[] {
+  const out: string[] = [];
+  for (const e of Array.isArray(stack) ? stack : []) {
+    if (e?.id !== 'lesson') continue;
+    const quest = (e.props as { quest?: unknown } | undefined)?.quest;
+    if (typeof quest === 'string' && quest && !out.includes(quest)) out.push(quest);
+  }
+  return out;
+}
+
+/**
+ * Call `onLeft` once each time a lesson screen of a study quest closes (back, the leave dialog,
+ * Android back, home, a replaced screen): the loader then offers again without it
+ * (`ContentLoader.offer`). Returns the unsubscribe.
+ */
+export function onLessonLeft(
+  ui: { get(): { stack: readonly StackLike[] }; subscribe(fn: (s: { stack: readonly StackLike[] }) => void): () => void },
+  onLeft: () => void,
+): () => void {
+  let open = lessonsOnScreen(ui.get().stack);
+  return ui.subscribe(s => {
+    const now = lessonsOnScreen(s.stack);
+    const left = open.some(id => !now.includes(id));
+    open = now;
+    if (left) { try { onLeft(); } catch (err) { console.warn('[content] a lesson closed: offer failed', err); } }
+  });
 }
 
 // ───────────── lesson drafts ─────────────

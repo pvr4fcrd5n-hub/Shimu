@@ -264,20 +264,35 @@ function inStudyPlan(p: Profile, q: StudyQuest): boolean {
 
 /**
  * Can this lesson still be built from the content on the device? No when its pack is no longer in
- * the library, or none of its skills is (a pack taken out of the index, or rebuilt with other
- * units). An empty library says nothing: the content has not arrived or could not be read, so the
- * lesson waits for it.
+ * the library, or none of its skills is in that pack (a pack taken out of the index, or rebuilt with
+ * other units). Yes, without looking further, when the library is empty (the content has not arrived
+ * or could not be read) or when its pack is listed by the index but could not be loaded this time
+ * (`lib.missing`: a failed request is not a pack taken away): the lesson waits for its content.
  */
 export function lessonPlayable(learning: Pick<Ctx['learning'], 'lib'>, q: Pick<StudyQuest, 'packId' | 'skills'>): boolean {
   try {
     const lib = learning.lib;
     if (!lib.packs().length) return true;
+    if (typeof lib.missing === 'function' && lib.missing(q.packId)) return true;
     if (!lib.pack(q.packId)) return false;
-    return Array.isArray(q.skills) && q.skills.some(ref => !!lib.skill(ref));
+    return Array.isArray(q.skills) && q.skills.some(ref => lib.skill(ref)?.pack.id === q.packId);
   } catch {
     return true;
   }
 }
+
+/** Run-time facts of a content offer (never saved). */
+export interface OfferOptions {
+  /**
+   * Study quests of today a child is playing right now (an open lesson screen): kept even when their
+   * content is gone, because the lesson was already built on that device. Still only while they are
+   * in the study plan.
+   */
+  inUse?: readonly QuestId[];
+}
+
+const inUseSet = (opts: OfferOptions | undefined): Set<QuestId> =>
+  new Set(Array.isArray(opts?.inUse) ? opts!.inUse.filter((id): id is QuestId => typeof id === 'string') : []);
 
 function studyQuestOf(ctx: Ctx, t: PlannedTarget, day: DayKey, id: QuestId, order: number): StudyQuest {
   const c = CONFIG.study;
@@ -319,12 +334,15 @@ const sameTarget = (q: StudyQuest, t: PlannedTarget): boolean =>
  *    planner would deal now: the first ones in order, as many as are still needed (a parent who
  *    lowers the lessons a day removes the last ones);
  *  - an open one whose content is gone from the library (`lessonPlayable`) cannot be played by anyone:
- *    it goes, and another lesson takes its place;
+ *    it goes; another takes its place when the plan has one to give, otherwise the day has one lesson
+ *    less (and Día completo counts the lessons that are left). A pack the index still lists but that
+ *    could not be loaded is not gone: its lessons wait. One in `opts.inUse` (a lesson screen open on
+ *    this device) stays while it is in the plan, whatever the library holds;
  *  - lessons still missing are new ones, dealt in the turns after the ones kept; a new quest never
  *    takes the id of one removed in the same call.
  * Deterministic for the same day and plan.
  */
-export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Result<{ added: number; removed: number; kept: number }> {
+export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: ProfileId, opts?: OfferOptions): Result<{ added: number; removed: number; kept: number }> {
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
   const ctx = ctxFor(save, ctxIn, profileId);
@@ -336,7 +354,8 @@ export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: Profile
   const open = study.filter(q => q.status === 'open').sort((a, b) => a.order - b.order);
   const total = studyQuestCount(save, p);
   const need = Math.max(0, total - finished.length);
-  const keep = open.filter(q => inStudyPlan(p, q) && lessonPlayable(ctx.learning, q)).slice(0, need);
+  const inUse = inUseSet(opts);
+  const keep = open.filter(q => inStudyPlan(p, q) && (inUse.has(q.id) || lessonPlayable(ctx.learning, q))).slice(0, need);
   // a kept lesson takes the plan's number of questions; one already begun on a device goes on with
   // the questions it was built with (its draft holds them, and `studyQuestKey` does not carry the number)
   const questions = lessonQuestions(p);
@@ -379,10 +398,12 @@ export function hasStudyToday(p: Profile, day: DayKey): boolean {
  * Offer the default packs that fit a player (never re-adding one a parent turned off), then, when
  * today's quests hold no study quest at all, plan today's study quests now (the content arrived
  * after the day was built). A study quest that exists is not touched, with one exception: an open
- * lesson whose content is gone from the library (`lessonPlayable`) is replaced, because nobody could ever
- * finish it. Safe to call often.
+ * lesson whose content is gone from the library (`lessonPlayable`) goes, because nobody could ever
+ * finish it; another takes its place when the plan has one to give, otherwise the day has one lesson
+ * less. Not a lesson in `opts.inUse` (on screen right now: the child finishes it as a normal lesson),
+ * nor one whose pack the index still lists but could not be loaded (it waits). Safe to call often.
  */
-export function offerAndPlan(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Result<{ added: PackId[]; planned: boolean }> {
+export function offerAndPlan(save: SaveFile, ctxIn: Ctx, profileId: ProfileId, opts?: OfferOptions): Result<{ added: PackId[]; planned: boolean }> {
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
   const ctx = ctxFor(save, ctxIn, profileId);
@@ -390,9 +411,10 @@ export function offerAndPlan(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): 
   try { added = ctx.learning.offerPacks(p) ?? []; } catch { added = []; }
   ensureDay(save, ctx, profileId);
   let planned = false;
-  const stuck = (): boolean => p.day.quests.some(q => q.kind === 'study' && q.day === ctx.day && q.status === 'open' && !lessonPlayable(ctx.learning, q));
+  const inUse = inUseSet(opts);
+  const stuck = (): boolean => p.day.quests.some(q => q.kind === 'study' && q.day === ctx.day && q.status === 'open' && !inUse.has(q.id) && !lessonPlayable(ctx.learning, q));
   if (p.day.day === ctx.day && (!hasStudyToday(p, ctx.day) || stuck())) {
-    const r = replanStudyQuests(save, ctx, profileId);
+    const r = replanStudyQuests(save, ctx, profileId, opts);
     planned = r.ok && r.value.added > 0;
   }
   return ok({ added: added.slice(), planned });

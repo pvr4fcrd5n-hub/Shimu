@@ -24,6 +24,8 @@ export interface Library extends ContentLibrary {
   passage(packId: PackId, id: string): Passage | undefined;
   /** Packs that were left out because they did not validate. */
   rejected(): { id: string; errors: string[] }[];
+  /** Listed by the content index but not loaded this time (`createLibrary(packs, { missing })`). */
+  missing(id: PackId): boolean;
 }
 
 export const skillRefOf = (packId: string, unitId: string, skillId: string): SkillRef => `${packId}/${unitId}/${skillId}`;
@@ -54,7 +56,8 @@ export function describeQuestion(q: Question): string {
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
-export function createLibrary(packs: readonly unknown[] = []): Library {
+/** `missing`: pack ids the content index lists but that could not be loaded (see `ContentLibrary.missing`). */
+export function createLibrary(packs: readonly unknown[] = [], opts: { missing?: readonly unknown[] } = {}): Library {
   const byId = new Map<PackId, ContentPack>();
   const rejected: { id: string; errors: string[] }[] = [];
   const idOf = (raw: unknown): string => {
@@ -115,10 +118,12 @@ export function createLibrary(packs: readonly unknown[] = []): Library {
     for (const [k, v] of pPassages) passages.set(k, v);
   }
   const loaded = new Map(order.map(p => [p.id, p] as const));
+  const late = new Set((Array.isArray(opts?.missing) ? opts.missing : []).filter((id): id is string => typeof id === 'string' && !loaded.has(id)));
 
   return {
     packs: () => order.slice(),
     pack: id => loaded.get(id),
+    missing: id => late.has(id),
     skillRefs(packId, units = 'all') {
       const pack = loaded.get(packId);
       if (!pack) return [];

@@ -22,6 +22,8 @@ export interface DebugApi {
   app: App;
   actions: App['actions'];
   selectors: typeof selectors;
+  /** Every game number (read-only use: scenarios compute expected rewards from it). */
+  config: typeof CONFIG;
   store: App['game']['store'];
   world: App['world'];
   /** The learning engine (`app.learning`). */
@@ -88,7 +90,7 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
   const { game, actions, world, ui } = app;
   const api: DebugApi = {
     ready: false,
-    app, actions, selectors, store: game.store, world,
+    app, actions, selectors, config: CONFIG, store: game.store, world,
     learning: app.learning,
     content: { status: () => app.content.get(), get: () => app.content.get(), refresh: () => app.content.refresh() },
     ui: {

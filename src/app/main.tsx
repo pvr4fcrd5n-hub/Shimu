@@ -20,7 +20,7 @@ import { loadScreens } from '../ui/screens';
 import { setUiSoundHandler, toast } from '../ui/kit';
 import { startBridge } from './bridge';
 import { createCloudClient } from './cloud';
-import { createContentLoader, createLessonDrafts } from './content';
+import { createContentLoader, createLessonDrafts, lessonsOnScreen, onLessonLeft } from './content';
 import { installDebug } from './debug';
 import { startOffline } from './offline';
 
@@ -92,7 +92,11 @@ const content = createContentLoader({
   storage: contentStorage,
   now: () => Date.now(),
   timers: { set: (fn, ms) => window.setTimeout(fn, ms), clear: h => window.clearTimeout(h as number) },
+  // the lesson on screen is never taken away by a content load (docs/LEARNING.md)...
+  inUse: () => lessonsOnScreen(ui.get().stack),
 });
+// ...and when it closes unfinished, a lesson kept only for that reason goes at once
+onLessonLeft(ui, () => content.offer());
 const drafts = createLessonDrafts({ storage: contentStorage, now: () => game.clock.now(), today: () => game.env().day });
 
 const app: App = {
