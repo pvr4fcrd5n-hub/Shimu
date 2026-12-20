@@ -109,6 +109,25 @@ export interface Catalogs {
    * older fixture catalogs keep compiling; without it the telescope offers nothing.
    */
   constellations?: ConstellationDef[];
+  /**
+   * Where the player can fish and what swims there (docs/GAME_DESIGN.md "Pesca"). Optional only so
+   * older fixture catalogs keep compiling; without it nobody fishes.
+   */
+  fishing?: FishingSpotDef[];
+}
+
+/** One fishing place: an island spot with service 'fishing' and the catches of its water. */
+export interface FishingSpotDef {
+  /** Id of the island spot (never rename: the day's catches are remembered under it). */
+  spot: string;
+  island: IslandId;
+  /** Kid-facing name of the place ("Muelle", "Estanque"). */
+  label: string;
+  /**
+   * What can be caught here and how often (relative weights). Mostly finds with tag 'pez'; a few
+   * surprises (an old boot, a bottle) may ride along. At least `CONFIG.fishing.perSpot` entries.
+   */
+  pool: { item: ItemId; weight: number }[];
 }
 
 /**

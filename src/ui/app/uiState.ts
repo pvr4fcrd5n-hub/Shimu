@@ -61,6 +61,8 @@ export interface ScreenProps {
    * "Mis constelaciones". `preview` (debug only, never pays): show that constellation complete.
    */
   telescope: { preview?: string };
+  /** Pesca at the fishing spot `spot` (a spot id with service 'fishing'). */
+  fishing: { spot: string };
   /**
    * A study lesson (full screen). `quest` = one of today's study quests; `practice` = extra practice without a quest.
    * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.

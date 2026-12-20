@@ -145,6 +145,25 @@ export const FIND_MODELS: readonly (ThingModel & { tag: FindTag })[] = [
   { id: 'mushroom', tag: 'tesoro', es: 'honguito', en: 'mushroom', colors: ['sombrerillo'] },
   { id: 'star_fragment', tag: 'tesoro', es: 'pedacito de estrella', en: 'star fragment', colors: ['estrella'] },
   { id: 'ice_crystal_item', tag: 'tesoro', es: 'cristal de hielo', en: 'ice crystal', colors: ['cristal'] },
+  // catches of the Pesca activity (never spawned on the ground)
+  { id: 'fish_sardine', tag: 'pez', es: 'sardina', en: 'sardine', colors: ['lomo', 'costado'] },
+  { id: 'fish_bream', tag: 'pez', es: 'mojarra', en: 'sea bream', colors: ['cuerpo', 'aletas'] },
+  { id: 'fish_snapper', tag: 'pez', es: 'huachinango', en: 'red snapper', colors: ['lomo', 'costado'] },
+  { id: 'fish_puffer', tag: 'pez', es: 'pez globo', en: 'pufferfish', colors: ['cuerpo', 'manchas'] },
+  { id: 'fish_flying', tag: 'pez', es: 'pez volador', en: 'flying fish', colors: ['lomo', 'alas'] },
+  { id: 'fish_sail', tag: 'pez', es: 'pez vela', en: 'sailfish', colors: ['lomo', 'vela'] },
+  { id: 'fish_clown', tag: 'pez', es: 'pez payaso', en: 'clownfish', colors: ['cuerpo', 'franjas'] },
+  { id: 'fish_angel', tag: 'pez', es: 'pez ángel', en: 'angelfish', colors: ['cuerpo', 'franjas'] },
+  { id: 'fish_parrot', tag: 'pez', es: 'pez loro', en: 'parrotfish', colors: ['cuerpo', 'mejillas'] },
+  { id: 'fish_tang', tag: 'pez', es: 'pez cirujano', en: 'blue tang', colors: ['cuerpo', 'cola'] },
+  { id: 'seahorse', tag: 'pez', es: 'caballito de mar', en: 'seahorse', colors: ['cuerpo', 'aletas'] },
+  { id: 'manta_ray', tag: 'pez', es: 'mantarraya', en: 'manta ray', colors: ['lomo', 'panza'] },
+  { id: 'fish_gold', tag: 'pez', es: 'pez dorado', en: 'goldfish', colors: ['cuerpo', 'velo'] },
+  { id: 'fish_trout', tag: 'pez', es: 'trucha', en: 'trout', colors: ['lomo', 'franja'] },
+  { id: 'fish_catfish', tag: 'pez', es: 'bagre', en: 'catfish', colors: ['cuerpo', 'panza'] },
+  { id: 'fish_koi', tag: 'pez', es: 'carpa koi', en: 'koi', colors: ['cuerpo', 'manchas', 'tinta'] },
+  { id: 'tadpole', tag: 'pez', es: 'renacuajo', en: 'tadpole', colors: ['cuerpo', 'cola'] },
+  { id: 'old_boot', tag: 'tesoro', es: 'bota vieja', en: 'old boot', colors: ['cuero', 'suela'] },
 ];
 
 /** Treats (gifts for friends), seeds, fiesta things, boxes. */

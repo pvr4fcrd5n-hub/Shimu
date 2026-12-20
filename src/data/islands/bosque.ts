@@ -191,6 +191,7 @@ export const BOSQUE: IslandDef = {
     { model: 'lily_pads', x: 11.2, z: -3.0, y: 0.85, rot: 2, solid: 0 },
     { model: 'lily_pads', x: 8.6, z: -3.0, y: 0.85, rot: 4, solid: 0 },
     { id: 'bench_pond', model: 'bench', x: 2.9, z: -1.4, rot: Math.PI / 2, params: { c0: '#A8DDF5' }, label: L('banca', 'bench') },
+    { model: 'fishing_sign', x: 5.3, z: -3.5, params: { c0: '#F2A65A', c1: '#9AD4F5' }, label: L('pesca', 'fishing') },
 
     // ── bluebells and violet tulips in the shade ──
     { model: 'flower_patch', x: -10.6, z: 5.4, s: 1.2, params: { c: '#C9B4F4', n: 7 } },
@@ -255,6 +256,8 @@ export const BOSQUE: IslandDef = {
     { id: 'mushroom_house', service: 'none', x: -12.9, z: -4.9, r: 1.9, label: 'Casa de hongo', top: 2.6 },
     { id: 'fairy_ring', service: 'none', x: 14.6, z: -15.2, r: 2.2, label: 'Anillo de hadas' },
     { id: 'pond', service: 'none', x: 9.6, z: 3.4, r: 2.2, label: 'Estanque' },
+    // Pesca: the west bank of the pond, casting to the open water between the lily pads
+    { id: 'bo_fish_pond', service: 'fishing', x: 6.2, z: -1.9, r: 1.3, label: 'Lugar de pesca', cast: { x: 9.4, z: -2.1 }, top: 1.5 },
     { id: 'hill_stones', service: 'none', x: -14.4, z: -14.0, r: 2.4, label: 'Colina de piedras' },
     { id: 'meadow', service: 'none', x: -12.6, z: 8.0, r: 3.0, label: 'Prado de campanitas' },
   ],

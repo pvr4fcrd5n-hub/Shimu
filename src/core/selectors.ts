@@ -46,6 +46,7 @@ import { CLOUD_TEXT, isCopy } from './cloud/state';
 import { cloudStatus, type CloudStatus } from './cloud/select';
 import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } from './telescope';
 import type { ConstellationDef } from '../data/schema';
+import { fishingSpot, fishingToday, fishSpecies } from './fishing';
 
 export { cloudAcks, cloudDocPush, cloudNeeds, cloudOutbox, cloudParked, cloudRequest, cloudStatus, cloudUploads } from './cloud/select';
 export type { CloudOutgoing, CloudParkedInfo, CloudPlayerInfo, CloudRequest, CloudStatus, CloudUpload } from './cloud/select';
@@ -853,6 +854,53 @@ export function telescope(save: SaveFile, env: SelectorEnv, pid: ProfileId): Tel
     ? telescopeReward(env.data, today.isNew, discovered.length + (today.isNew ? 1 : 0))
     : null;
   return { today, reward, discovered, total, firstTime: discovered.length === 0 && !today?.done };
+}
+
+// ───────────── Pesca ─────────────
+
+/** One catch of today's school at a fishing spot. */
+export interface FishingSlotInfo {
+  slot: number;
+  item: ItemId;
+  name: string;
+  rarity: Rarity;
+  /** Shadow size in the water: 1 small, 2 medium, 3 big. */
+  size: 1 | 2 | 3;
+  caught: boolean;
+  /** Not in the Álbum yet: catching it is a first time. */
+  isNew: boolean;
+}
+
+export interface FishingInfo {
+  spot: string;
+  /** Kid-facing name of the place ("Muelle"). Empty when `spot` is not a fishing spot. */
+  label: string;
+  /** Today's school, slot by slot (empty when `spot` is not a fishing spot). */
+  slots: FishingSlotInfo[];
+  /** Catches still in the water here today. */
+  left: number;
+  /** Different fish in the Álbum, and how many exist. */
+  species: number;
+  speciesTotal: number;
+}
+
+/** The fishing screen: today's school at `spot` for this player. */
+export function fishing(save: SaveFile, env: SelectorEnv, pid: ProfileId, spot: string): FishingInfo {
+  const p = getProfile(save, pid);
+  const def = fishingSpot(env.data, spot);
+  let speciesTotal = 0;
+  for (const id of Object.keys(env.data.items)) if (env.data.items[id]?.find?.tag === 'pez') speciesTotal++;
+  if (!p || !def) return { spot, label: def?.label ?? '', slots: [], left: 0, species: p ? fishSpecies(p, env.data) : 0, speciesTotal };
+  const slots: FishingSlotInfo[] = [];
+  for (const s of fishingToday(p, env.data, env.day, spot)) {
+    const it = env.data.items[s.item];
+    if (!it) continue;
+    slots.push({
+      slot: s.slot, item: s.item, name: it.name, rarity: it.rarity, size: it.find?.size ?? 2,
+      caught: s.caught, isNew: (p.album.finds[s.item] ?? 0) === 0,
+    });
+  }
+  return { spot, label: def.label, slots, left: slots.filter(s => !s.caught).length, species: fishSpecies(p, env.data), speciesTotal };
 }
 
 // ───────────── mail ─────────────

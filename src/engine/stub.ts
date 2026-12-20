@@ -93,6 +93,8 @@ export function createStubWorld(): StubWorld {
     setMode(m) { mode = m; note('setMode ' + m); },
     mode: () => mode,
     setViewInsets() { /* no-op */ },
+    fishing() { /* no-op */ },
+    setFishing() { /* no-op */ },
     turn() { /* no-op */ },
     async walkTo(target: InteractTarget | Vec2, opts) {
       note('walkTo');

@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  CelebrateKind, EmoteName, InteractTarget, MarkerKind, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
+  CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, MarkerKind, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -403,6 +403,10 @@ class WorldImpl implements World {
   mode(): WorldMode { return this.modeV; }
 
   setViewInsets(insets: Partial<ViewInsets>): void { Object.assign(this.insets, insets); }
+
+  fishing(_cue: FishingCue): void { /* the fishing scene: see world/fishing.ts */ }
+
+  setFishing(_schools: Record<string, FishShadow[]>): void { /* the fishing scene: see world/fishing.ts */ }
 
   turn(dx: number): void { this.studioYaw += dx * 0.011; }
 

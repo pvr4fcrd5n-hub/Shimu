@@ -744,7 +744,11 @@ export interface ItemDef {
   /** Wallpaper / floor look (kinds 'wall' and 'floor'): a procedural pattern and its colours. */
   style?: { pattern: string; colors: Hex[] };
   /** 'constelacion' = a constellation of the Gran Telescopio: Álbum only, never spawned, never in the Mochila. */
-  find?: { tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro' | 'constelacion'; model: string; islands: IslandId[]; english?: string };
+  find?: {
+    tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro' | 'constelacion'; model: string; islands: IslandId[]; english?: string;
+    /** Catches of the Pesca activity: how big its shadow is in the water (1 small, 2 medium, 3 big). */
+    size?: 1 | 2 | 3;
+  };
   seed?: { grows: ItemId; days: number; model: string };
   /** 3D model id used for thumbnails / world display when not covered above. */
   model?: string;

@@ -15,6 +15,8 @@ export type SpotService =
   | 'tree' | 'plot' | 'flower' | 'bench' | 'sign' | 'pinata' | 'rosca' | 'cafe'
   /** The Gran Telescopio on Cumbre Estelar: opens the constellation of the day. */
   | 'telescope'
+  /** A place to fish (Pesca): the player stands on the spot and casts to `cast`. */
+  | 'fishing'
   /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
   | 'none';
 
@@ -136,6 +138,8 @@ export interface SpotDef {
   icon?: string;
   /** Item the spot gives: the fruit of a 'tree' spot. */
   item?: ItemId;
+  /** 'fishing' spots: where the float lands, in the water (the player stands on the spot, facing it). */
+  cast?: { x: number; z: number };
   /** Only usable during the fiesta season (piñata, Rosca de Reyes). */
   season?: 'fiesta';
 }

@@ -3,7 +3,7 @@
  * section 11 ("Defaults"). If a number here differs from the design document, the document wins:
  * fix it here. Logic modules must not hard-code game numbers; they read them from CONFIG.
  */
-import type { BoxTier, DeviceSettings, FamilyOptions, Reward } from './types';
+import type { BoxTier, DeviceSettings, FamilyOptions, Rarity, Reward } from './types';
 
 /** Odds in percent per rarity: [Común, Especial, Raro, Legendario]. */
 export type RarityOdds = readonly [number, number, number, number];
@@ -291,6 +291,28 @@ export const CONFIG = {
     allSticker: 'constelaciones',
     /** Once all are discovered: the daily "repaso" of one of them. */
     repeatPearls: 3,
+  },
+
+  // ── Pesca: each fishing spot has a small school a day; a catch is a find (Mochila + Álbum). ──
+  fishing: {
+    /** Catches each spot holds per day (the same ones for every player, like finds). */
+    perSpot: 3,
+    /** XP for every catch (a NEW find also pays `world.firstFindXp`, as any find). */
+    catchXp: 2,
+    /** Extra boxes by how many different fish (tag 'pez') are in the Álbum. */
+    milestoneBoxes: { 5: ['small'], 10: ['small'], 15: ['big'] } as Record<number, BoxTier[]>,
+    /** The mini-game's feel, read by the fishing screen (ms). Nothing here can make a catch fail for good. */
+    feel: {
+      /** From the cast to the bite. */
+      wait: [1800, 4200] as [number, number],
+      /** Little dips before the bite: how many, and the pause after each. */
+      nibbles: [0, 2] as [number, number],
+      nibbleGap: [700, 1300] as [number, number],
+      /** How long the float stays under, by the catch's rarity: the time to press "¡Jala!". */
+      bite: { 1: 2400, 2: 2100, 3: 1800, 4: 1600 } as Record<Rarity, number>,
+      /** Pulls needed to bring it in, by rarity. */
+      reel: { 1: 3, 2: 4, 3: 6, 4: 8 } as Record<Rarity, number>,
+    },
   },
 
   // ── §10 Pacing targets (for balance tests and catalog checks; logic does not read them) ──

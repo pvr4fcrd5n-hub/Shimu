@@ -16,14 +16,41 @@ export type { SpotService };
  * lesson    small stage with the teacher NPC (`opts.npc`) and the player reacting to answers
  * cinematic input off, wide slow camera over the island, the player hidden (title screen)
  * room      inside a casita: the room given by `setRoom` (the player's own, or a sibling's on a visit)
+ * fishing   at a 'fishing' spot (`opts.target`): the player stands on it with a rod, the camera frames
+ *           the player and the water; input off. What happens there is driven by `fishing(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
   | { kind: 'visitor'; id: ProfileId }
   | { kind: 'spot'; id: string; service: SpotService };
+
+/**
+ * What the fishing scene shows next. The UI owns the rules and the timing (src/ui/screens/Fishing.tsx);
+ * the world only draws it, so every cue is safe to send at any time and in any order.
+ *
+ *   cast    throw the float out to the spot's `cast` point; `slot` is the fish that will come to it
+ *           (one of the slots given to `setFishing`; its shadow swims over)
+ *   nibble  the fish noses the float: a small dip and a ring on the water
+ *   bite    the float goes under: now is the time to pull
+ *   reel    one pull on the line: `pull` 0 … 1 is how far in the fish is (the rod bends, splashes)
+ *   catch   it is out: `item` flies up into the player's hands, who holds it high until `idle`
+ *   miss    the fish let go and swims off a little; the float bobs back up and stays in the water
+ *   idle    the line comes in (empty, or after a catch): standing with the rod at rest
+ */
+export type FishingCue =
+  | { op: 'cast'; slot: number }
+  | { op: 'nibble' }
+  | { op: 'bite' }
+  | { op: 'reel'; pull: number }
+  | { op: 'catch'; item: ItemId }
+  | { op: 'miss' }
+  | { op: 'idle' };
+
+/** A fish still in the water at a fishing spot: its slot in today's school and how big its shadow is. */
+export interface FishShadow { slot: number; size: 1 | 2 | 3 }
 
 export type EmoteName = 'wave' | 'cheer' | 'dance' | 'sit' | 'think' | 'sad' | 'spin' | 'talk' | 'nod' | 'surprise';
 
@@ -104,6 +131,11 @@ export interface WorldApi {
   setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit }[]): void;
   /** Find spawn ids already collected today (hidden). */
   setCollected(spawnIds: string[]): void;
+  /**
+   * The fish in the water today, by fishing spot id (spots not listed have none): their shadows swim
+   * around the spot's `cast` point, in 'explore' as much as in 'fishing'. Replaces the previous list.
+   */
+  setFishing(schools: Record<string, FishShadow[]>): void;
   /** Floating markers above targets (quest givers, mail…). Replaces the previous list. */
   setMarkers(list: { target: InteractTarget; kind: MarkerKind }[]): void;
   /**
@@ -140,6 +172,8 @@ export interface WorldApi {
   mode(): WorldMode;
   /** Screen area (CSS px from each edge) covered by UI, so the subject is framed in the free area. */
   setViewInsets(insets: Partial<ViewInsets>): void;
+  /** 'fishing' mode: show the next moment of the catch (see `FishingCue`). Ignored in other modes. */
+  fishing(cue: FishingCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */
   turn(dx: number): void;
 
