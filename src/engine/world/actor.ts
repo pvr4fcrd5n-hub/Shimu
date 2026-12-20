@@ -36,8 +36,8 @@ export class Actor {
   /** Characters in the world are small on screen: they are built with fewer triangles than the close-up ones. */
   static DETAIL = 0.7;
 
-  constructor(look: CritterLook, outfit: EquippedOutfit | undefined, seed = 1, shadows = true) {
-    this.critter = new Critter(look, { seed, shadows, detail: Actor.DETAIL });
+  constructor(look: CritterLook, outfit: EquippedOutfit | undefined, seed = 1, shadows = true, scale = 1) {
+    this.critter = new Critter(look, { seed, shadows, detail: Actor.DETAIL, scale });
     this.setLook(look, outfit, true);
   }
 

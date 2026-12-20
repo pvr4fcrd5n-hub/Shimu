@@ -85,6 +85,13 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the pull button | **¡Jala!** | press it when the flotador goes under |
 | the thinking mini-games | **Juegos de pensar** | three games with Doctora Luna |
 | the place to play them | **Mesa de juegos** | Isla Shimu, spot `sh_games` |
+| a player's pet | **Mi mascota** | one per player; hatches from an egg |
+| the egg it comes from | **Huevo** (sol, menta, cielo, hoja) | the species inside is a surprise |
+| the pet's needs | **Pancita**, **Limpieza**, **Alegría** | food, clean, fun |
+| the bond with the pet | **Cariño** | points and levels 1–10; only goes up |
+| care actions | **Comer**, **Bañar**, **Jugar**, **Vestir** | and a caress by touching it |
+| free pet food | **Croquetas** | always there, so a pet can always eat |
+| where the pet is cared for | **Rincón de la mascota** | the pet screen |
 | the memory game | **Parejas** | find the pairs |
 | the sequence game | **Luces de Lumi** | repeat the lanterns |
 | the pattern game | **¿Qué sigue?** | complete the pattern |
@@ -309,6 +316,53 @@ screen and counts as visiting the spot. Three games, each with 10 levels:
 - Aventuras: Juega en la mesa de juegos (`q_visit_games`) and Un rato de juegos de pensar
   (`q_visit_games_think`, from level 3), both visits to `sh_games` with Doctora Luna.
 
+### Mi mascota
+
+Rules in `src/core/pet.ts`, looks in `src/data/pets.ts`, numbers in `CONFIG.pet`. One pet per
+player (`Profile.pet`, absent until an egg is chosen). The tone is the whole point: **nothing bad
+ever happens to a pet**. No sickness, no running away, no lost progress, no reminders outside the
+game. A pet that was left alone is only sleepy and asks for what it needs.
+
+- **The egg.** The player picks one of four eggs: Huevo sol (Pollito), Huevo menta (Dragoncito),
+  Huevo cielo (Pingüinito), Huevo hoja (Ranita). The screen shows the egg, never the species: a
+  surprise with a hint in the egg's pattern. A colour variant is drawn with the game's random
+  source when it is chosen. The choice is for keeps.
+- **Hatching.** The egg opens after the player completes 3 more quests of any kind (Tareas,
+  Estudio, Aventuras), counted from the moment the egg was chosen: real effort hatches it. When it
+  is ready the player opens it (needs start at 70), then names it (same cleaning and length rule
+  as a player's name; it can be renamed at any time).
+- **Needs.** Pancita, Limpieza and Alegría run from 0 to 100. They are stored with the time they
+  were written and go down in a straight line with real time: from full to empty in 40 hours
+  (Pancita), 72 hours (Limpieza) and 48 hours (Alegría), never below 0. One visit a day keeps a pet
+  happy.
+- **Mood.** By the lowest need: 60 or more "feliz", 30 or more "tranquila", less "necesita algo".
+  Under 30 the pet asks for its lowest need (a thought bubble with that need's picture).
+- **Care.** Each is one action, told to core when its little scene in the screen is done:
+  - *Comer*: Croquetas (always available, free, +25 Pancita) or a food from the Mochila, which uses
+    one up: any find tagged fruta or pez, and the finds of the species' favourite tag (+40; a
+    favourite +55 and "¡le encanta!"). Favourites: Pollito fruta, Dragoncito flor, Pingüinito pez,
+    Ranita bicho. Not while Pancita is 95 or more ("está llenito").
+  - *Bañar*: Limpieza back to 100. Not while Limpieza is 90 or more.
+  - *Jugar* (three throws of the ball): +45 Alegría. Not while Alegría is 95 or more.
+  - *A caress* (touching the pet): +3 Alegría, at any time.
+- **Cariño.** Points that only go up, earned by caring, with limits per game day: the first 2
+  meals give 4 each (a favourite 6), the first bath 6, the first game 6, the first 4 caresses 1
+  each. Levels 1 to 10 start at 0, 20, 50, 90, 140, 200, 270, 350, 440 and 540 points. Reaching a
+  level pays once: every level a small box, except levels 5 and 8 (a medium box) and level 10 (the
+  best box there is). Level 2 teaches the trick "girar", level 5 "bailar"; level 3 opens the daily
+  gift. The pet is drawn a little bigger with each level.
+- **Daily gift** (from level 3): once per game day the pet has found something for its player:
+  half of the time 4 to 8 Perlas, the other half a common find tagged concha, flor or fruta from an
+  island the player has opened.
+- **Accessories.** The pet wears items the player owns in the slots head, face and neck. Wearing
+  does not use the item up: the player can wear the same hat. An item the player no longer has
+  comes off the pet.
+- **Where it shows.** Once hatched it walks behind its player on every island, and a sibling sees
+  it too (on a visit and next to the sibling's avatar): the pet is part of the profile, so it
+  travels through the family cloud with the rest of the player's data and needs no server rule.
+- **Saved**: `Profile.pet` (`PetState`). Loading repairs a damaged pet (needs clamped to 0–100, an
+  outfit limited to owned items in the pet's slots) and drops one whose species is unknown.
+
 ## 8. Brothers and sisters
 
 Up to four profiles, separate economies. Text never assumes how many siblings there are or their
@@ -494,6 +548,15 @@ levels 1–3, 5 on 4–6, 6 on 7–10; sequence length 3 / 4 / 5 / 5 / 6 / 7 / 7
 light at level 1 down to 540 at level 10; a round grows from length − 2 (`grow`) and forgives 2
 mistakes (`lives`). ¿Qué sigue?: 6 puzzles a round, 5 right to win (`pass`), 3 choices on levels
 1–3 and 4 from level 4; numbers stay at most three digits.
+
+**Mi mascota** (`CONFIG.pet`): 3 quests to hatch (`hatchQuests`); needs start at 70 (`bornNeeds`)
+and empty in 40 / 72 / 48 hours (`hours.food` / `clean` / `fun`); moods at 60 and 30 (`happyAt`,
+`askBelow`); Croquetas +25, food +40, a favourite +55 (`feed`), no meal at 95 or more (`fullAt`);
+bath to 100, not at 90 or more (`cleanAt`); game +45, not at 95 or more (`playedAt`); caress +3
+(`pat`). Cariño per day: 2 meals x 4 (favourite 6), 1 bath x 6, 1 game x 6, 4 caresses x 1
+(`bond`); levels at 0, 20, 50, 90, 140, 200, 270, 350, 440, 540 (`levels`); gift from level 3,
+4-8 Perlas or a common find (`gift`); tricks at levels 2 and 5 (`tricks`); name of at most 12
+characters, as a player's.
 
 **Piñata**: 15 pearls + 1 candy per day; fiesta collection pieces on hit days 1, 4, 8 and 12.
 

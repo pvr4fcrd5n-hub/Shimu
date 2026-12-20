@@ -508,4 +508,157 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
       g.ball(1, { at: [0, -0.104, 0.016], s: [0.056, 0.03, 0.066], c: LAMB_HOOF }, 12);
     },
   }),
+
+  // ── Pets (Mi mascota): small critters, one inside each kind of egg ──
+
+  /** Chick: downy and round, a little beak, stubby wings, three feathers on top. */
+  pollito: base({
+    scale: 0.5,
+    head: { a: 0.302, b: 0.276, c: 0.28, y: 0.2, z: 0.012 },
+    face: { eyeX: 0.124, eyeY: 0.004, eyeS: 0.96, blushX: 0.192, blushY: -0.058, noseY: -0.05, mouthY: -0.1 },
+    nose: 'none', mouth: 'none',
+    hat: { s: 1, dy: 0 },
+    tail(g, c) {
+      for (const s of [-1, 1]) g.blade([[0, 0, 0], [s * 0.02, 0.05, -0.06], [s * 0.046, 0.115, -0.085]], t => 0.036 - 0.014 * t, 0.012, { c: shade(c.fur, 0.06) }, 5);
+      return { at: [0, 0.17, -0.16] };
+    },
+    headExtras(g, c, H) {
+      // a small round beak
+      const p = H.P(0, -0.05, -0.004);
+      g.cone(0.047, 0.07, { at: [p[0], p[1], p[2] + 0.022], rot: [Math.PI / 2, 0, 0], s: [1.16, 1, 0.8], c: { y: [c.accent, mix(c.accent, '#FFFFFF', 0.35)] } }, 12);
+      // three downy feathers on top
+      const top = H.D(0, 1, 0.08, -0.012);
+      for (const [dx, len] of [[-1, 0.068], [0, 0.096], [1, 0.068]] as const) {
+        g.taper([[top[0] + dx * 0.012, top[1], top[2]], [top[0] + dx * 0.03, top[1] + len * 0.62, top[2] - 0.012], [top[0] + dx * 0.058, top[1] + len, top[2] - 0.04]], t => 0.024 * (1 - 0.5 * t), { c: mix(c.fur, '#FFFFFF', 0.2) }, 6, 7);
+      }
+    },
+    arm(side, g, c) {
+      g.blade([[0, 0.02, 0], [side * 0.024, -0.06, -0.01], [side * 0.034, -0.15, -0.026]], t => 0.072 * Math.sin(Math.PI * (0.3 + t * 0.66)), 0.026, { c: { y: [shade(c.fur, 0.1), c.fur] } }, 6, [1, 0, 0]);
+    },
+    leg(_side, g, c) {
+      g.cyl(0.017, 0.017, 0.075, { at: [0, -0.045, 0], c: c.accent }, 6);
+      g.ball(1, { at: [0, -0.082, 0.028], s: [0.058, 0.017, 0.072], c: c.accent }, 8);
+    },
+  }),
+
+  /** Baby dragon: two stubby horns, fin ears, a row of soft spikes, little wings and a spade tail. */
+  dragoncito: base({
+    scale: 0.5,
+    head: { a: 0.3, b: 0.264, c: 0.276, y: 0.206, z: 0.016 },
+    face: { eyeX: 0.124, eyeY: 0.008, eyeS: 0.95, blushX: 0.192, blushY: -0.058, noseY: -0.03, mouthY: -0.09 },
+    nose: 'none', mouth: 'smile',
+    hat: { s: 1, dy: 0 },
+    wag: true,
+    earFlop: 'side',
+    ear(side, g, c, H) {
+      // a fin, like a small leaf
+      g.turned([[0.052, 0], [0.05, 0.03], [0.034, 0.078], [0.012, 0.112], [0, 0.122]], { s: [1, 1, 0.3], c: { y: [c.fur, c.accent] } }, 12, 3);
+      g.turned([[0.03, 0.006], [0.026, 0.034], [0.012, 0.074], [0, 0.09]], { at: [0, 0.006, 0.012], s: [1, 1, 0.2], c: mix(c.accent, '#FFFFFF', 0.38) }, 10, 3);
+      return { at: H.D(side * 0.93, 0.36, -0.08, -0.03), rot: [0, 0, -side * 1.08] };
+    },
+    headExtras(g, c, H) {
+      const horn = mix(c.belly, '#FFFFFF', 0.25);
+      // nostrils
+      for (const s of [-1, 1]) g.ball(0.007, { at: H.P(s * 0.022, -0.036, 0.001), c: c.dark }, 6);
+      // two stubby horns
+      for (const s of [-1, 1]) g.turned([[0.034, 0], [0.031, 0.026], [0.02, 0.058], [0.006, 0.08], [0, 0.084]], { at: H.D(s * 0.34, 0.94, 0.12, -0.014), rot: [-0.12, 0, -s * 0.3], c: { y: [horn, mix(horn, c.accent, 0.25)] } }, 12, 3);
+      // soft spikes down the back of the head
+      for (let i = 0; i < 3; i++) {
+        const h = 0.082 - i * 0.012;
+        g.cone(0.044 - i * 0.005, h, { at: H.D(0, 0.9 - i * 0.44, -0.44 - i * 0.4, h * 0.3), rot: [-0.5 - i * 0.52, 0, 0], c: c.accent }, 10);
+      }
+    },
+    tail(g, c) {
+      const path: V3[] = [[0, 0, 0], [0, -0.02, -0.1], [0, 0.0, -0.2], [0, 0.07, -0.265]];
+      g.taper(path, t => 0.052 - 0.03 * t, { c: c.fur }, 12, 8);
+      // spade tip
+      g.heart(0.1, 0.03, { at: [0, 0.128, -0.292], rot: [-0.55, 0, Math.PI], c: c.accent });
+      for (let i = 0; i < 2; i++) g.cone(0.022 - i * 0.004, 0.036 - i * 0.006, { at: [0, 0.03 - i * 0.012, -0.075 - i * 0.07], rot: [-0.5, 0, 0], c: c.accent }, 8);
+      return { at: [0, 0.14, -0.15] };
+    },
+    torsoExtras(g, c) {
+      // little wings on the back: three fingers and a paler skin between them
+      const skin = mix(c.accent, '#FFFFFF', 0.4);
+      for (const s of [-1, 1]) {
+        const root: V3 = [s * 0.07, 0.36, -0.14];
+        const tips: V3[] = [[s * 0.25, 0.5, -0.2], [s * 0.3, 0.38, -0.22], [s * 0.24, 0.27, -0.21]];
+        for (const tip of tips) g.taper([root, [(root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2 + 0.012, (root[2] + tip[2]) / 2 - 0.006], tip], t => 0.016 - 0.008 * t, { c: c.accent }, 6, 6);
+        for (let k = 0; k < 2; k++) {
+          const a = tips[k], b = tips[k + 1];
+          const mid: V3 = [(root[0] + a[0] + b[0]) / 3, (root[1] + a[1] + b[1]) / 3, (root[2] + a[2] + b[2]) / 3 + 0.004];
+          g.ball(1, { at: mid, s: [0.074, 0.062, 0.008], rot: [0, s * 0.28, s * (k === 0 ? 0.5 : -0.2)], c: skin }, 10);
+        }
+      }
+    },
+  }),
+
+  /** Penguin chick: a pale face under a darker cap, flippers, a small beak and flat feet. */
+  pinguinito: base({
+    scale: 0.5,
+    head: { a: 0.3, b: 0.27, c: 0.276, y: 0.2, z: 0.012 },
+    face: { eyeX: 0.118, eyeY: 0.0, eyeS: 0.94, blushX: 0.186, blushY: -0.062, noseY: -0.05, mouthY: -0.1 },
+    nose: 'none', mouth: 'none',
+    hat: { s: 1, dy: 0 },
+    skullPaint(dx, dy, dz) {
+      // the pale face: a heart, the cap dipping to a point between the eyes
+      const u = Math.abs(dx);
+      const top = 0.2 + 0.25 * Math.sin(Math.min(1, u / 0.36) * Math.PI / 2);
+      return (1 - smooth(top - 0.05, top + 0.07, dy)) * (1 - smooth(0.6, 0.8, u)) * smooth(0.04, 0.3, dz);
+    },
+    tail(g, c) {
+      g.cone(0.045, 0.07, { at: [0, 0, -0.02], rot: [-1.9, 0, 0], s: [1.2, 1, 0.5], c: c.fur }, 8);
+      return { at: [0, 0.12, -0.17] };
+    },
+    headExtras(g, c, H) {
+      const p = H.P(0, -0.052, -0.004);
+      g.cone(0.04, 0.074, { at: [p[0], p[1], p[2] + 0.024], rot: [Math.PI / 2, 0, 0], s: [1.1, 1, 0.72], c: { y: [c.accent, mix(c.accent, '#FFFFFF', 0.3)] } }, 12);
+      // a tuft of fluff
+      const top = H.D(0, 1, 0.02, -0.014);
+      for (const dx of [-1, 1]) g.ball(0.03, { at: [top[0] + dx * 0.02, top[1] + 0.012, top[2]], s: [1, 1.15, 1], c: mix(c.fur, '#FFFFFF', 0.12) }, 8);
+    },
+    arm(side, g, c) {
+      // a flipper
+      g.blade([[0, 0.025, 0], [side * 0.03, -0.07, -0.006], [side * 0.05, -0.185, -0.016]], t => 0.064 * Math.sin(Math.PI * (0.28 + t * 0.66)), 0.024, { c: { y: [shade(c.fur, 0.12), c.fur] } }, 7, [1, 0, 0]);
+    },
+    leg(_side, g, c) {
+      g.cyl(0.024, 0.024, 0.04, { at: [0, -0.06, 0], c: c.accent }, 8);
+      g.ball(1, { at: [0, -0.086, 0.03], s: [0.066, 0.02, 0.08], c: c.accent }, 10);
+    },
+  }),
+
+  /** Froglet: a wide head with the eyes up on two bumps, a big smile, and round toes. */
+  ranita: base({
+    scale: 0.5,
+    head: { a: 0.326, b: 0.236, c: 0.27, y: 0.192, z: 0.014 },
+    face: { eyeX: 0.152, eyeY: 0.126, eyeS: 1.0, blushX: 0.214, blushY: -0.03, noseY: -0.004, mouthY: -0.064 },
+    nose: 'none', mouth: 'wide',
+    hat: { s: 1.02, dy: 0.012 },
+    skullPaint(dx, dy, dz) {
+      // pale chin and throat
+      return smooth(-0.28, -0.56, dy) * smooth(-0.2, 0.3, dz) * (1 - smooth(0.7, 0.95, Math.abs(dx)));
+    },
+    headExtras(g, c, H) {
+      // a dome over each eye: the eyes look out from under them
+      for (const s of [-1, 1]) {
+        const e = H.P(s * 0.152, 0.126, 0);
+        g.ball(0.106, { at: [e[0], e[1] + 0.062, e[2] - 0.102], c: { y: [c.fur, mix(c.fur, '#FFFFFF', 0.12)] } }, 18);
+      }
+      // nostrils
+      for (const s of [-1, 1]) g.ball(0.0065, { at: H.P(s * 0.022, -0.006, 0.001), c: c.dark }, 6);
+    },
+    tail(g, c) {
+      // what is left of the tadpole's tail
+      g.ball(1, { at: [0, 0, -0.03], s: [0.04, 0.036, 0.06], c: c.fur }, 8);
+      return { at: [0, 0.12, -0.17] };
+    },
+    arm(_side, g, c) {
+      g.turned([[0, -0.19], [0.026, -0.186], [0.036, -0.16], [0.036, -0.1], [0.038, -0.03], [0.034, 0.012], [0, 0.03]], { c: c.fur }, 10, 3);
+      for (let i = -1; i <= 1; i++) g.ball(0.02, { at: [i * 0.026, -0.19, 0.014 - Math.abs(i) * 0.008], c: c.accent }, 7);
+    },
+    leg(_side, g, c) {
+      g.turned([[0, -0.1], [0.04, -0.098], [0.05, -0.08], [0.05, -0.04], [0.046, 0.0], [0.04, 0.03], [0, 0.04]], { c: c.fur }, 10, 3);
+      g.ball(1, { at: [0, -0.1, 0.03], s: [0.062, 0.024, 0.08], c: c.fur }, 10);
+      for (let i = -1; i <= 1; i++) g.ball(0.024, { at: [i * 0.036, -0.098, 0.096 - Math.abs(i) * 0.016], c: c.accent }, 7);
+    },
+  }),
 };

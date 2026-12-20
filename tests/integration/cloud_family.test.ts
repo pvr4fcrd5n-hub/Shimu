@@ -11,6 +11,7 @@ import { packText } from '../../src/core/util/codec';
 import { CONFIG } from '../../src/core/config';
 import { expectOk, localMs } from './helpers';
 import { AV, Device, lifeQuests, passHours, Server } from './cloud_sim';
+import { CATALOGS } from '../../src/data';
 
 const T0 = localMs(2026, 12, 21, 8, 0);
 
@@ -369,5 +370,40 @@ describe('reloads and unlinked games', () => {
     expect(d.a.cloudSent([])).toEqual({ ok: false, error: 'not_found' });
     expect(d.a.cloudUnlink()).toEqual({ ok: false, error: 'not_found' });
     expect(JSON.stringify(d.save)).toBe(before);
+  });
+});
+
+describe('Mi mascota travels with its player', () => {
+  it('a pet uploaded from the tablet arrives on the phone unchanged; moved to another device it plays on and comes back', async () => {
+    const { srv, tab, phone, A, code } = await family({ approval: false });
+    for (const title of ['Regar', 'Leer']) {
+      expectOk(tab.a.addTask({ title, icon: 'star', category: 'hogar', effort: 1, schedule: { kind: 'daily' }, needsApproval: false }));
+    }
+    expectOk(tab.a.selectProfile(A));
+    expectOk(tab.a.petChoose('dragoncito'));
+    for (const title of ['Tender la cama', 'Regar', 'Leer']) expectOk(tab.a.completeQuest(quest(tab, A, title)!.id));
+    expectOk(tab.a.petHatch());
+    expectOk(tab.a.petName('Chispa'));
+    const hat = Object.values(CATALOGS.items).find(d => d.kind === 'outfit' && d.outfit?.slot === 'head')!.id;
+    expectOk(tab.a.devGrant({ items: [{ item: hat, qty: 1 }] }, A));
+    expectOk(tab.a.petDress('head', hat));
+    expectOk(tab.a.petPat());
+    const mine = JSON.parse(JSON.stringify(tab.save.profiles[A].pet));
+    expect(mine).toMatchObject({ species: 'dragoncito', stage: 'pet', name: 'Chispa', outfit: { head: hat }, bond: 1 });
+    await rounds(srv, [tab, phone]);
+    // the phone shows Ana as a copy, with her pet exactly as the tablet has it
+    expect(sel.profileList(phone.save).find(c => c.id === A)!.here).toBe(false);
+    expect(phone.save.profiles[A].pet).toEqual(mine);
+    expect(sel.pet(phone.save, phone.env(), A)).toMatchObject({ state: 'pet', name: 'Chispa', outfit: { head: hat } });
+    // a second tablet brings Ana over: the pet comes along and plays there
+    const tab2 = new Device('tablet2', T0 + 10 * 60_000);
+    expectOk(await tab2.join(srv, code));
+    expectOk(await tab2.bring(srv, A));
+    expect(tab2.save.profiles[A].pet).toEqual(mine);
+    expectOk(tab2.a.selectProfile(A));
+    expectOk(tab2.a.petPat());
+    await rounds(srv, [tab2, tab, phone]);
+    expect(tab.save.profiles[A].pet).toEqual(tab2.save.profiles[A].pet);
+    expect(phone.save.profiles[A].pet!.bond).toBe(2);
   });
 });

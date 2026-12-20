@@ -13,6 +13,7 @@ import type {
   BoxInstance, BoxTier, CouponInstance, DayKey, DaySummary, EquippedOutfit, FurnitureSpec, IslandId, IslandQuest, ItemDef,
   ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, PackId, PlacedFurniture, Profile, ProfileId, ProfileStage, Quest,
   QuestId, QuestStatus, Rarity, Reward, RoomState, SaveFile, StudyMode, StudyQuest, SubjectId, TaskDef, AvatarSpec, Hex,
+  PetNeed, PetSpeciesId, PetTrick,
 } from './types';
 import { OUTFIT_SLOTS } from './types';
 import { getProfile, shopTierOf } from './common';
@@ -48,14 +49,22 @@ import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } 
 import type { ConstellationDef } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
 import { GAME_IDS, gameInfo, type GameInfo } from './games';
+import {
+  asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
+  todayLeft, type BondProgress, type PetFoodEntry, type PetGiftState, type PetMood, type PetTodayLeft,
+} from './pet';
 
 export { cloudAcks, cloudDocPush, cloudNeeds, cloudOutbox, cloudParked, cloudRequest, cloudStatus, cloudUploads } from './cloud/select';
 export type { CloudOutgoing, CloudParkedInfo, CloudPlayerInfo, CloudRequest, CloudStatus, CloudUpload } from './cloud/select';
 
 // ───────────── environment ─────────────
 
-/** What selectors need besides the save: the catalogs and the current game day. */
-export interface SelectorEnv { data: Catalogs; day: DayKey }
+/**
+ * What selectors need besides the save: the catalogs, the current game day and, from `makeEnv`,
+ * the moment it was made (`now`, in steps of `CONFIG.pet.clockStepMs`: Mi mascota's needs go down
+ * with real time). Without `now`, selectors that need the time use the save's last change.
+ */
+export interface SelectorEnv { data: Catalogs; day: DayKey; now?: Ms }
 
 /**
  * The game day for a moment: the local day (rolling over at the family's `dayStartHour`), but never
@@ -77,8 +86,11 @@ export function gameDay(save: SaveFile, now: Ms): DayKey {
 }
 
 export function makeEnv(save: SaveFile, data: Catalogs, now: Ms): SelectorEnv {
-  return { data, day: gameDay(save, now) };
+  return { data, day: gameDay(save, now), now: envNow(now) };
 }
+
+/** The time a selector environment carries: `now` rounded down to a step of `CONFIG.pet.clockStepMs`. */
+export const envNow = (now: Ms): Ms => Math.floor(now / CONFIG.pet.clockStepMs) * CONFIG.pet.clockStepMs;
 
 const NULL_LEARNING = createNullLearning();
 
@@ -1260,6 +1272,16 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   wrong_pin: 'Ese no es. Intenta otra vez.',
   out_of_season: 'Eso solo aparece en su temporada.',
   empty: 'Aquí no hay nada por ahora.',
+  no_pet: 'Todavía no tienes mascota. ¡Escoge un huevo!',
+  has_pet: '¡Ya tienes tu mascota!',
+  egg: 'Tu huevo todavía no se abre.',
+  not_ready: 'Tu huevo todavía no está listo. ¡Haz más misiones!',
+  not_hungry: '¡Tiene la pancita llena! Dale de comer más tarde.',
+  clean: '¡Ya está reluciente! El baño puede esperar.',
+  played: '¡Ya jugó mucho! Ahora quiere descansar.',
+  not_food: 'Eso no se come.',
+  bad_slot: 'Eso no le queda a tu mascota.',
+  taken: 'Hoy ya te dio su regalo. ¡Mañana hay otro!',
 };
 
 /** What an error means for a given action (keys are `GameActions` names), when it says more than the generic text. */
@@ -1312,6 +1334,9 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
     not_allowed: 'Esa lección ya no es de hoy.',
     not_found: 'Esa lección ya no está en tu día.',
   },
+  petGift: { locked: 'Cuando se quieran más, tu mascota te traerá regalos.' },
+  petName: { invalid: 'Escribe un nombre para tu mascota.' },
+  petDress: { not_owned: 'Ya no tienes esa prenda.' },
   setStudyPlan: { invalid: 'Ese cambio no se pudo guardar. Revisa e intenta otra vez.', not_found: 'Ese jugador ya no está.' },
 };
 
@@ -1440,4 +1465,73 @@ export function games(save: SaveFile, env: SelectorEnv, pid: ProfileId): GamesIn
   const daily: Reward = { pearls: CONFIG.games.daily.pearls, xp: CONFIG.games.daily.xp };
   if (!p) return { games: GAME_IDS.map(id => ({ id, best: 0, level: 1, max: CONFIG.games.maxLevel, paidToday: false })), daily, wins: 0 };
   return { games: GAME_IDS.map(id => gameInfo(p, env.day, id)), daily, wins: Math.max(0, Math.floor(p.stats.games ?? 0)) };
+}
+
+// ───────────── Mi mascota ─────────────
+
+export interface PetInfo {
+  state: 'none' | 'egg' | 'pet';
+  species: PetSpeciesId | null;
+  variant: number;
+  name: string;
+  /** Egg: quests done since it was chosen, how many it takes, whether it can be opened now. */
+  egg: { done: number; need: number; ready: boolean } | null;
+  /** Needs right now, whole numbers 0..100 (all 0 for an egg or no pet). */
+  needs: Record<PetNeed, number>;
+  mood: PetMood;
+  asks: PetNeed | null;
+  /** Cariño and the progress inside its level. */
+  bond: BondProgress;
+  /** 0..1: egg = how close to hatching; pet = how grown ((level - 1) / 9). */
+  grow: number;
+  /** What it wears now: only items the player still owns, only pet slots. */
+  outfit: EquippedOutfit;
+  tricks: PetTrick[];
+  can: { feed: boolean; bathe: boolean; play: boolean };
+  /** Care that still gives Cariño today. */
+  today: PetTodayLeft;
+  gift: PetGiftState;
+  /** Foods in the Mochila this pet can eat: favourites first, then by how many there are. */
+  foods: PetFoodEntry[];
+  /** The find tag it loves. */
+  favourite: string | null;
+}
+
+const NO_NEEDS: Record<PetNeed, number> = { food: 0, clean: 0, fun: 0 };
+
+/** A player's pet as the screens show it; works for any player (a sibling's pet is shown too). */
+export function pet(save: SaveFile, env: SelectorEnv, pid: ProfileId): PetInfo {
+  const p = getProfile(save, pid);
+  const st = p?.pet;
+  const none: PetInfo = {
+    state: 'none', species: null, variant: 0, name: '', egg: null, needs: { ...NO_NEEDS }, mood: 'happy', asks: null,
+    bond: bondProgress(0), grow: 0, outfit: {}, tricks: [], can: { feed: false, bathe: false, play: false },
+    today: { feedLeft: 0, bathLeft: 0, playLeft: 0, patLeft: 0 }, gift: 'locked', foods: [], favourite: null,
+  };
+  if (!p || !st || !isPetSpecies(st.species)) return none;
+  const base = { ...none, species: st.species, variant: st.variant, name: st.name, favourite: favouriteOf(st.species) };
+  if (st.stage !== 'pet') {
+    const egg = eggProgress(p) ?? { done: 0, need: CONFIG.pet.hatchQuests, ready: false };
+    return { ...base, state: 'egg', egg, grow: egg.need > 0 ? egg.done / egg.need : 1 };
+  }
+  const now = env.now ?? Math.max(save.updatedAt, st.at);
+  const exact = needsAt(st, now);
+  const needs = { food: Math.round(exact.food), clean: Math.round(exact.clean), fun: Math.round(exact.fun) };
+  const bond = bondProgress(st.bond);
+  return {
+    ...base,
+    state: 'pet',
+    needs,
+    mood: moodOf(needs),
+    asks: asksFor(needs),
+    bond,
+    grow: (bond.level - 1) / (CONFIG.pet.levels.length - 1),
+    outfit: petOutfit(p, env.data),
+    tricks: petTricks(bond.level),
+    // the same exact values the actions check
+    can: { feed: exact.food < CONFIG.pet.fullAt, bathe: exact.clean < CONFIG.pet.cleanAt, play: exact.fun < CONFIG.pet.playedAt },
+    today: todayLeft(st, env.day),
+    gift: giftState(st, env.day),
+    foods: petFoods(p, env.data),
+  };
 }

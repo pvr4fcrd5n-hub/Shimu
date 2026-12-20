@@ -121,6 +121,17 @@ const BASE_TEXT: Record<CloudError, string> = {
   wrong_pin: 'Ese PIN no es. Intenta otra vez.',
   out_of_season: 'Algo salió mal. Intenta de nuevo en un ratito.',
   empty: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  // Mi mascota's refusals never come from the cloud
+  no_pet: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  has_pet: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  egg: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  not_ready: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  not_hungry: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  clean: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  played: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  not_food: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  bad_slot: 'Algo salió mal. Intenta de nuevo en un ratito.',
+  taken: 'Algo salió mal. Intenta de nuevo en un ratito.',
 };
 
 const FLOW_TEXT: Partial<Record<CloudFlow, Partial<Record<CloudError, string>>>> = {

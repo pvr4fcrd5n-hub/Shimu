@@ -3,7 +3,7 @@
  * The engine never mutates the save: it emits events; src/app/bridge.ts turns them into core actions.
  * A no-3D implementation lives in src/engine/stub.ts so UI can be built and tested without WebGL.
  */
-import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, ProfileId, RoomState, Vec2 } from '../core/types';
+import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
 
 export type { SpotService };
@@ -18,9 +18,11 @@ export type { SpotService };
  * room      inside a casita: the room given by `setRoom` (the player's own, or a sibling's on a visit)
  * fishing   at a 'fishing' spot (`opts.target`): the player stands on it with a rod, the camera frames
  *           the player and the water; input off. What happens there is driven by `fishing(cue)`
+ * pet       the pet's corner (Mi mascota): the pet given by `setPetScene` on its cushion, close up;
+ *           input goes to the pet (`petTouch`). What happens there is driven by `pet(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -48,6 +50,52 @@ export type FishingCue =
   | { op: 'catch'; item: ItemId }
   | { op: 'miss' }
   | { op: 'idle' };
+
+/**
+ * How a pet looks right now. Plain data made from the save (`PetState`) by the app: the same shape for
+ * the player's own pet, a sibling's, and the eggs shown while choosing.
+ */
+export interface PetLook {
+  stage: 'egg' | 'pet';
+  species: PetSpeciesId;
+  /** Colour variant of the species (an index into its looks in src/data/pets.ts). */
+  variant: number;
+  /** Egg: 0 … 1 how close it is to hatching (cracks). Pet: 0 … 1 how grown it is (drawn a little bigger). */
+  grow: number;
+  /** What it wears (head, face and neck). */
+  outfit: EquippedOutfit;
+  /** What it asks for, shown as a small thought bubble over it (absent or null = content). */
+  asks?: PetNeed | null;
+}
+
+/**
+ * What the pet's corner shows next ('pet' mode). The UI owns the rules and the timing
+ * (src/ui/screens/Pet.tsx); the world only draws, so every cue is safe at any time and in any order.
+ *
+ *   idle    back to the cushion, at rest (also ends a bath or a game)
+ *   eat     `item` (or kibble when absent) lands in the bowl and the pet eats it; `love` adds hearts
+ *   bath    the tub comes in and the pet hops into it
+ *   scrub   one rub: more foam (0 … 1 with `foam`, how soapy it is by now)
+ *   rinse   water rains down, the foam goes, the pet shakes itself dry and sparkles
+ *   throw   the ball flies off; the pet runs after it and brings it back
+ *   pat     a happy wiggle and a heart
+ *   trick   it shows a trick
+ *   cheer   a little jump of joy (a new Cariño level, a gift)
+ *   wobble  egg: it rocks (somebody is keeping it warm)
+ *   hatch   egg: it cracks open and the pet inside pops out (then call `setPetScene` with the pet)
+ */
+export type PetCue =
+  | { op: 'idle' }
+  | { op: 'eat'; item?: ItemId; love?: boolean }
+  | { op: 'bath' }
+  | { op: 'scrub'; foam: number }
+  | { op: 'rinse' }
+  | { op: 'throw' }
+  | { op: 'pat' }
+  | { op: 'trick'; name: PetTrick }
+  | { op: 'cheer' }
+  | { op: 'wobble' }
+  | { op: 'hatch' };
 
 /** A fish still in the water at a fishing spot: its slot in today's school and how big its shadow is. */
 export interface FishShadow { slot: number; size: 1 | 2 | 3 }
@@ -90,6 +138,10 @@ export interface WorldEvents {
   roomSelect: { uid: string; item: ItemId } | null;
   /** Room: a character was tapped (the engine already plays a little reaction). */
   roomTap: { who: 'owner' | 'guest' };
+  /** 'pet' mode: the pet (or the egg) was tapped, or rubbed with a finger (one event per short stroke). */
+  petTouch: { kind: 'tap' | 'rub' };
+  /** 'explore': the player's own pet, walking behind them, was tapped. */
+  petTap: undefined;
 }
 
 /** A character shown inside a room. */
@@ -109,7 +161,8 @@ export interface RoomScene {
 export type ThumbRequest =
   | { kind: 'item'; item: ItemId; size?: number }
   | { kind: 'avatar'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: 'bust' | 'full' }
-  | { kind: 'npc'; npc: NpcId; size?: number };
+  | { kind: 'npc'; npc: NpcId; size?: number }
+  | { kind: 'pet'; pet: PetLook; size?: number };
 
 export interface ViewInsets { top: number; right: number; bottom: number; left: number }
 
@@ -127,8 +180,12 @@ export interface WorldApi {
   setPlayer(avatar: AvatarSpec, outfit: EquippedOutfit): void;
   /** Avatar shown in 'creator' mode. */
   setPreview(avatar: AvatarSpec, outfit?: EquippedOutfit): void;
-  /** Other profiles strolling on the island (the twin). */
-  setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit }[]): void;
+  /** Other profiles strolling on the island (the twin), each with their pet if it has hatched. */
+  setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; pet?: PetLook }[]): void;
+  /** The player's own pet: once hatched it walks behind the player in 'explore'. null = none. */
+  setPet(pet: PetLook | null): void;
+  /** What 'pet' mode shows on the cushion: the player's pet or egg, or an egg being looked at while choosing. */
+  setPetScene(pet: PetLook | null): void;
   /** Find spawn ids already collected today (hidden). */
   setCollected(spawnIds: string[]): void;
   /**
@@ -174,6 +231,8 @@ export interface WorldApi {
   setViewInsets(insets: Partial<ViewInsets>): void;
   /** 'fishing' mode: show the next moment of the catch (see `FishingCue`). Ignored in other modes. */
   fishing(cue: FishingCue): void;
+  /** 'pet' mode: show the next moment of caring for the pet (see `PetCue`). Ignored in other modes. */
+  pet(cue: PetCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */
   turn(dx: number): void;
 

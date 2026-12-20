@@ -9,12 +9,12 @@
 import { CONFIG } from '../config';
 import type {
   BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter,
-  Ms, OutfitSlot, PlacedFurniture, PlantState, Profile, ProfileStage, Quest, QuestKind, QuestStatus, RoomState, SaveFile,
-  StudyMode, SubjectId, TaskDef, TaskCategory,
+  Ms, OutfitSlot, PetNeed, PetSpeciesId, PetState, PlacedFurniture, PlantState, Profile, ProfileStage, Quest, QuestKind, QuestStatus,
+  RoomState, SaveFile, StudyMode, SubjectId, TaskDef, TaskCategory,
 } from '../types';
-import { OUTFIT_SLOTS, PROFILE_STAGES, SAVE_VERSION } from '../types';
+import { OUTFIT_SLOTS, PET_NEEDS, PET_SLOTS, PET_SPECIES, PROFILE_STAGES, SAVE_VERSION } from '../types';
 import { levelForXp, normalizeReward } from '../economy';
-import { wornKey } from '../common';
+import { cleanText, wornKey } from '../common';
 import { isDayKey } from '../util/time';
 import { blankProfile, defaultFamily, defaultSettings, emptyDay, HOME_ISLAND } from './defaults';
 import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str, TASK_CATEGORIES } from './validate';
@@ -41,6 +41,9 @@ const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
   // v4 → v5 (Tito's daily basket): each player's day gets `soldPearls` (pearls earned by selling
   // today; 0, so a loaded day starts with an empty basket). Normalization validates it.
   { to: 5, up: upToV5 },
+  // v5 → v6 (Mi mascota): players may have `pet` (absent = no egg chosen yet, so nothing is added
+  // here). Normalization repairs a damaged pet and drops one of an unknown species.
+  { to: 6, up: raw => raw },
 ];
 
 function upToV5(raw: Raw): Raw {
@@ -330,7 +333,7 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
   const learning = isObj(v.learning) ? v.learning : {};
   const streak = isObj(v.streak) ? v.streak : {};
 
-  return {
+  const out = {
     ...v,
     id,
     name,
@@ -391,6 +394,56 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
     questSeen: recordOf(v.questSeen, val => (isDayKey(val) ? val : null)),
     received: strArr(v.received).slice(-(CONFIG.cloud.receivedMax + CONFIG.cloud.serverWaitingMax)),
   } as unknown as Profile;
+  // Mi mascota: absent stays absent; a damaged pet is repaired, one that cannot be is dropped
+  const pet = 'pet' in v ? normalizePet(v.pet, out, now) : null;
+  if (pet) out.pet = pet; else delete out.pet;
+  return out;
+}
+
+/**
+ * A stored pet made valid against its (already normalized) player, or null when it is not a pet
+ * this version knows (no object, unknown species). Needs clamped to 0..100, `at` a finite time,
+ * Cariño a whole number ≥ 0, the variant in range, the outfit only owned pieces in pet slots,
+ * `today` well formed, and an egg never counting from more quests than the player has done.
+ * Unknown fields are kept (a newer version's extra data).
+ */
+export function normalizePet(v: unknown, p: Profile, now: Ms): PetState | null {
+  if (!isObj(v) || !PET_SPECIES.includes(v.species as PetSpeciesId)) return null;
+  const P = CONFIG.pet;
+  const rawNeeds = isObj(v.needs) ? v.needs : {};
+  const needs = {} as Record<PetNeed, number>;
+  for (const k of PET_NEEDS) needs[k] = Math.min(P.full, Math.max(0, num(rawNeeds[k], P.bornNeeds)));
+  const at = num(v.at, now);
+  const variant = Math.floor(num(v.variant, 0));
+  const rawOutfit = isObj(v.outfit) ? v.outfit : {};
+  const outfit: Profile['outfit'] = {};
+  for (const slot of PET_SLOTS) {
+    const id = rawOutfit[slot];
+    if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(p.inventory, id) && p.inventory[id] > 0) outfit[slot] = id;
+  }
+  const t = isObj(v.today) ? v.today : {};
+  const born = dayOrNull(v.born);
+  const stage = v.stage === 'egg' || v.stage === 'pet' ? v.stage : born ? 'pet' : 'egg';
+  const done = Math.max(0, Math.floor(num(p.stats.questsDone, 0))); // quests.QUESTS_DONE_STAT
+  const pet: PetState = {
+    ...v,
+    species: v.species as PetSpeciesId,
+    variant: variant >= 0 && variant < P.variants ? variant : 0,
+    name: cleanText(v.name, P.nameMax),
+    stage,
+    eggFrom: Math.min(nonNegInt(v.eggFrom), done),
+    needs,
+    at: at >= 0 ? at : now,
+    bond: nonNegInt(v.bond),
+    outfit,
+    today: {
+      day: dayOrNull(t.day) ?? '',
+      feed: nonNegInt(t.feed), bath: nonNegInt(t.bath), play: nonNegInt(t.play), pat: nonNegInt(t.pat),
+      gift: t.gift === true,
+    },
+  };
+  if (born) pet.born = born; else delete pet.born;
+  return pet;
 }
 
 /**

@@ -32,7 +32,9 @@ export interface Ctx {
 
 export type ErrorCode =
   | 'not_found' | 'not_allowed' | 'not_enough_pearls' | 'not_owned' | 'already_done' | 'no_passes'
-  | 'locked' | 'limit_reached' | 'invalid' | 'wrong_pin' | 'out_of_season' | 'empty';
+  | 'locked' | 'limit_reached' | 'invalid' | 'wrong_pin' | 'out_of_season' | 'empty'
+  // Mi mascota (core/pet.ts)
+  | 'no_pet' | 'has_pet' | 'egg' | 'not_ready' | 'not_hungry' | 'clean' | 'played' | 'not_food' | 'bad_slot' | 'taken';
 
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: ErrorCode };
 

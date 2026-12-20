@@ -22,8 +22,8 @@ import { CONFIG } from './config';
 import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
 import type { Catalogs, TaskTemplate } from '../data/schema';
 import type {
-  AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, FamilyOptions, GameEvent, IslandId, ItemId,
-  Letter, Ms, NpcId, OutfitSlot, PackId, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile,
+  AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, EquippedOutfit, FamilyOptions, GameEvent, IslandId, ItemId,
+  Letter, Ms, NpcId, OutfitSlot, PackId, PetSpeciesId, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile,
   SessionResult, TaskDef, TaskId, Vec2,
 } from './types';
 import type { LearningApi } from './learning/api';
@@ -47,6 +47,7 @@ import * as cloud from './cloud';
 import * as telescope from './telescope';
 import * as fishing from './fishing';
 import * as games from './games';
+import * as pet from './pet';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
 import { createRng, seedFrom } from './util/rng';
@@ -108,7 +109,7 @@ export interface Game {
   clock: Clock;
   data: Catalogs;
   actions: GameActions;
-  /** Selector environment for "now" (catalogs + game day). Same object while the day does not change. */
+  /** Selector environment for "now" (catalogs, game day, time in steps of `CONFIG.pet.clockStepMs`). Same object while those do not change. */
   env(): SelectorEnv;
   /** Write the save now if anything changed since the last write. */
   flush(): void;
@@ -219,6 +220,25 @@ export interface GameActions {
   catchFish(spot: string, slot: number): Result<fishing.CatchResult>;
   /** Juegos de pensar: a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
   winGame(id: games.GameId, level: number): Result<games.GameResult>;
+  // ── Mi mascota (core/pet.ts) ──
+  /** Choose an egg (only without a pet; for keeps). */
+  petChoose(species: PetSpeciesId): Result<pet.PetChooseResult>;
+  /** Open the egg once enough quests were done since it was chosen. */
+  petHatch(): Result<pet.PetHatchResult>;
+  /** Name or rename the pet (cleaned like a player's name). */
+  petName(name: string): Result<{ name: string }>;
+  /** Feed the pet: a food from the Mochila (used up), or Croquetas with null. */
+  petFeed(item: ItemId | null): Result<pet.PetCareResult & { item: ItemId | null }>;
+  /** Bath (Limpieza back to full). */
+  petBathe(): Result<pet.PetCareResult>;
+  /** A game of ball (+Alegría). */
+  petPlay(): Result<pet.PetCareResult>;
+  /** A caress (+a little Alegría, at any time). */
+  petPat(): Result<pet.PetCareResult>;
+  /** Put an owned outfit piece on the pet in a pet slot, or take it off with null. */
+  petDress(slot: OutfitSlot, item: ItemId | null): Result<{ outfit: EquippedOutfit }>;
+  /** The pet's daily gift (from Cariño level 3, once a game day). */
+  petGift(): Result<{ reward: Reward }>;
   /** Fly the balloon to an unlocked island (in season). */
   travel(island: IslandId): Result;
   /** Remember where the player stands (call on pause / every few seconds while walking). */
@@ -627,6 +647,16 @@ export function createGame(opts: GameOptions): Game {
     observeConstellation: id => mine('observeConstellation', (s, ctx, pid) => telescope.observeConstellation(s, ctx, pid, id), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
+    petChoose: species => mine('petChoose', (s, ctx, pid) => pet.choosePet(s, ctx, pid, species), true),
+    petHatch: () => mine('petHatch', (s, ctx, pid) => pet.hatchPet(s, ctx, pid), true),
+    petName: name => mine('petName', (s, ctx, pid) => pet.namePet(s, ctx, pid, name), true),
+    petFeed: item => mine('petFeed', (s, ctx, pid) => pet.feedPet(s, ctx, pid, item), true),
+    petBathe: () => mine('petBathe', (s, ctx, pid) => pet.bathePet(s, ctx, pid), true),
+    petPlay: () => mine('petPlay', (s, ctx, pid) => pet.playPet(s, ctx, pid), true),
+    // caresses come in quick taps: the usual debounced save (and the flush on pagehide)
+    petPat: () => mine('petPat', (s, ctx, pid) => pet.patPet(s, ctx, pid)),
+    petDress: (slot, item) => mine('petDress', (s, ctx, pid) => pet.dressPet(s, ctx, pid, slot, item), true),
+    petGift: () => mine('petGift', (s, ctx, pid) => pet.petDailyGift(s, ctx, pid), true),
     travel: island => mine('travel', (s, ctx, pid) => world.travel(s, ctx, pid, island)),
     savePosition: pos => mine('savePosition', (s, ctx, pid) => world.setPosition(s, ctx, pid, pos)),
 
@@ -766,7 +796,8 @@ export function createGame(opts: GameOptions): Game {
   let envCache: SelectorEnv | null = null;
   const env = (): SelectorEnv => {
     const e = makeEnv(store.get(), data, clock.now());
-    if (envCache && envCache.day === e.day && envCache.data === data) return envCache;
+    // the same object while the day and the env's minute (`CONFIG.pet.clockStepMs`) do not change
+    if (envCache && envCache.day === e.day && envCache.now === e.now && envCache.data === data) return envCache;
     envCache = e;
     return e;
   };

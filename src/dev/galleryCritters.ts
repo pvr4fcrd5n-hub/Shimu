@@ -32,12 +32,36 @@ export const DEMO_LOOKS: Record<AnySpeciesId, CritterLook> = {
   pelicano: { species: 'pelicano', fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFB04A', eyes: 'dot' },
   colibri: { species: 'colibri', fur: '#4FCBA8', belly: '#F2FBF5', accent: '#E0508C', eyes: 'dot' },
   borreguito: { species: 'borreguito', fur: '#FFF7EC', belly: '#FFE1CF', accent: '#B9A4F0', eyes: 'sparkle' },
+  pollito: { species: 'pollito', fur: '#FFE27A', belly: '#FFF6D2', accent: '#FFA54A', eyes: 'dot' },
+  dragoncito: { species: 'dragoncito', fur: '#A8E6CF', belly: '#FFF6DC', accent: '#FF9CB8', eyes: 'sparkle' },
+  pinguinito: { species: 'pinguinito', fur: '#8FA6D6', belly: '#FFFFFF', accent: '#FFB04A', eyes: 'dot' },
+  ranita: { species: 'ranita', fur: '#B4E39A', belly: '#FBF7D4', accent: '#FF9FB4', eyes: 'dot' },
 };
 
 const PLAYER: AnySpeciesId[] = ['gatito', 'conejito', 'osito', 'zorrito', 'ajolote', 'perrito', 'panda', 'unicornio'];
 
+/** `&eggs=0,0.4,0.7,1` shows the four eggs of Mi mascota in a row, one row per value of how close they are to hatching. */
+async function showEggs(stage: Stage, params: URLSearchParams): Promise<void> {
+  const { buildEgg } = await import('../engine/critter/egg');
+  const grows = (params.get('eggs') || '0').split(',').map(Number);
+  const kinds = ['pollito', 'dragoncito', 'pinguinito', 'ranita'] as const;
+  const gap = Number(params.get('gap') ?? 0.56), yaw = Number(params.get('yaw') ?? 0);
+  grows.forEach((grow, row) => kinds.forEach((sp, i) => {
+    const egg = buildEgg(sp, grow);
+    egg.root.position.set((i - 1.5) * gap, 0, (row - (grows.length - 1) / 2) * gap * 1.1);
+    egg.root.rotation.y = yaw + row * 0.9;
+    if (params.has('open')) { const k = Number(params.get('open')); egg.open(true); egg.top.position.y += 0.2 * k; egg.top.rotation.z = 0.5 * k; }
+    stage.scene.add(egg.root);
+  }));
+  const dist = Number(params.get('dist') ?? 2.6), pitch = THREE.MathUtils.degToRad(Number(params.get('pitch') ?? 16));
+  stage.camera.position.set(0, 0.26 + Math.sin(pitch) * dist, Math.cos(pitch) * dist);
+  stage.camera.lookAt(0, 0.26, 0);
+  stage.setShadowRange(5);
+  stage.focusShadow(new THREE.Vector3(0, 0, 0));
+}
+
 export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
-  const list = (params.get('sp') ?? PLAYER.join(',')).split(',').filter(Boolean) as AnySpeciesId[];
+  const list = (params.has('eggs') ? '' : params.get('sp') ?? PLAYER.join(',')).split(',').filter(Boolean) as AnySpeciesId[];
   const cols = Number(params.get('cols') ?? Math.min(list.length, 4));
   const rows = Math.ceil(list.length / cols);
   const gap = Number(params.get('gap') ?? 1.15);
@@ -49,6 +73,8 @@ export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: 
   fm.receiveShadow = true;
   stage.scene.add(fm);
   stage.sea.mesh.visible = false;
+
+  if (params.has('eggs')) { await showEggs(stage, params); return; }
 
   let outfits: import('../engine/critter/rig').OutfitParts | null = null;
   const outfitIds = (params.get('outfit') ?? '').split(',').filter(Boolean);

@@ -3,7 +3,7 @@
  * section 11 ("Defaults"). If a number here differs from the design document, the document wins:
  * fix it here. Logic modules must not hard-code game numbers; they read them from CONFIG.
  */
-import type { BoxTier, DeviceSettings, FamilyOptions, Rarity, Reward } from './types';
+import type { BoxTier, DeviceSettings, FamilyOptions, PetSpeciesId, PetTrick, Rarity, Reward } from './types';
 
 /** Odds in percent per rarity: [Común, Especial, Raro, Legendario]. */
 export type RarityOdds = readonly [number, number, number, number];
@@ -352,6 +352,57 @@ export const CONFIG = {
       pass: 5,
       options: [3, 3, 3, 4, 4, 4, 4, 4, 4, 4],
     },
+  },
+
+  // ── Mi mascota: one pet per player, hatched from an egg by doing quests (docs/GAME_DESIGN.md "Mi mascota"). ──
+  pet: {
+    /** Quests of any kind completed after choosing the egg that hatch it. */
+    hatchQuests: 3,
+    /** Every need of a pet that just hatched. */
+    bornNeeds: 70,
+    /** The top of every need (a bath brings Limpieza back to it). */
+    full: 100,
+    /** Hours a need takes to go from full to empty (a straight line with real time, never below 0). */
+    hours: { food: 40, clean: 72, fun: 48 },
+    /** Mood by the lowest need: at least `happyAt` "feliz", at least `askBelow` "tranquila"; under it, it asks for that need. */
+    happyAt: 60,
+    askBelow: 30,
+    /** Pancita a meal gives: Croquetas (free, always there), a food from the Mochila, a favourite food. */
+    feed: { croquetas: 25, food: 40, favourite: 55 },
+    /** No meal while Pancita is at least this ("está llenito"). */
+    fullAt: 95,
+    /** No bath while Limpieza is at least this. */
+    cleanAt: 90,
+    /** Alegría a game of ball gives; no game while Alegría is at least `playedAt`. */
+    play: 45,
+    playedAt: 95,
+    /** Alegría a caress gives (at any time). */
+    pat: 3,
+    /** Cariño per care, and how many of each give it per game day (meals, baths, games, caresses). */
+    bond: {
+      feed: 4, favourite: 6, bath: 6, play: 6, pat: 1,
+      perDay: { feed: 2, bath: 1, play: 1, pat: 4 },
+    },
+    /** Cariño where levels 1 … 10 start. */
+    levels: [0, 20, 50, 90, 140, 200, 270, 350, 440, 540],
+    /** What reaching a level pays (once). */
+    levelBoxes: {
+      2: ['small'], 3: ['small'], 4: ['small'], 5: ['medium'], 6: ['small'], 7: ['small'], 8: ['medium'], 9: ['small'], 10: ['big'],
+    } as Record<number, BoxTier[]>,
+    /** Tricks learned on reaching a level. */
+    tricks: { 2: 'spin', 5: 'dance' } as Record<number, PetTrick>,
+    /** Daily gift, from level `level`: with chance `pearlsChance` some Perlas, else a find of `rarity` with one of `tags` from an opened island. */
+    gift: { level: 3, pearlsChance: 0.5, pearls: [4, 8] as [number, number], tags: ['concha', 'flor', 'fruta'] as string[], rarity: 1 as Rarity },
+    /** The find tag each species loves most (+`feed.favourite`, "¡le encanta!"). */
+    favourite: { pollito: 'fruta', dragoncito: 'flor', pinguinito: 'pez', ranita: 'bicho' } as Record<PetSpeciesId, string>,
+    /** Find tags any pet eats. */
+    food: ['fruta', 'pez'] as string[],
+    /** Colour variants of each species (drawn when the egg is chosen). */
+    variants: 3,
+    /** Longest pet name (cleaned like a player's name). */
+    nameMax: 12,
+    /** Selectors see the time in steps of this (the game's selector environment is rebuilt at most this often). */
+    clockStepMs: 60_000,
   },
 
   // ── §10 Pacing targets (for balance tests and catalog checks; logic does not read them) ──

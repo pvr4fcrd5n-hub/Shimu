@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, MarkerKind, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
+  CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -16,6 +16,7 @@ import { TAU, angleDelta, clamp, damp, smoothstep } from './kit/math';
 import { Stage, type Quality } from './render/stage';
 import { Actor, wearParts } from './world/actor';
 import { FishingScene } from './world/fishing';
+import { PET_AT, PetFollower, PetScene } from './world/pet';
 import { Ambient, Markers, Particles, Rings, SNOW_FLAKES, Snow } from './world/fx';
 import { Island } from './world/island';
 import { Thumbs } from './world/thumbs';
@@ -31,6 +32,8 @@ interface Friend {
   wait: number;
   greet: number;
   hours?: [number, number];
+  /** A visiting sibling's pet, trotting behind them. */
+  pet?: PetFollower;
 }
 
 interface TargetInfo { x: number; y: number; z: number; reach: number; label: string; top: number; friend: Friend | null }
@@ -56,7 +59,7 @@ const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#F
 const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
-const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room'];
+const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet'];
 /** A conversation needs this much room between the two (the player hops back to it). */
 const TALK_ROOM = 1.2;
 /** How steeply a conversation is filmed: nearly level when the view is clear, from higher up to look over things. */
@@ -81,9 +84,15 @@ class WorldImpl implements World {
   private player = new Actor(DEFAULT_LOOK, undefined, 1);
   private playerHead = new THREE.Vector3();
   private friends: Friend[] = [];
-  private visitorDefs: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit }[] = [];
+  private visitorDefs: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; pet?: PetLook }[] = [];
   private particles = new Particles();
   private fish = new FishingScene(this.particles);
+  /** Mi mascota: the pet's corner ('pet' mode), and the player's own pet walking behind them. */
+  private petScene = new PetScene(this.particles);
+  private petLook: PetLook | null = null;
+  private follower: PetFollower | null = null;
+  /** px a finger has moved over the pet since the last 'rub'. */
+  private rubbed = 0;
   private markers = new Markers();
   private rings = new Rings();
   private ambient: Ambient | null = null;
@@ -173,12 +182,13 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
     stage.scene.add(this.room.group);
     if (this.roomScene) this.room.setScene(this.roomScene);
+    this.syncFollower();
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('pointermove', this.onMove);
@@ -204,6 +214,8 @@ class WorldImpl implements World {
     window.removeEventListener('blur', this.onBlur);
     this.clearIsland();
     this.fish.dispose();
+    this.follower?.dispose(); this.follower = null;
+    this.petScene.dispose();
     this.particles.dispose();
     this.thumbs?.dispose();
     this.player.critter.dispose();
@@ -240,7 +252,7 @@ class WorldImpl implements World {
   // ───────────────────────── islands ─────────────────────────
 
   private clearIsland(): void {
-    for (const f of this.friends) f.actor.critter.dispose();
+    for (const f of this.friends) { f.actor.critter.dispose(); f.pet?.dispose(); }
     this.friends = [];
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
     if (this.snow) { this.snow.group.parent?.remove(this.snow.group); this.snow.dispose(); this.snow = null; }
@@ -294,6 +306,7 @@ class WorldImpl implements World {
     const open = isl.nav.nearestOpen(sx, sz, 6);
     if (open) { sx = open[0]; sz = open[1]; }
     this.player.place(sx, sz, face, isl);
+    this.follower?.place(this.player, isl);
     this.camSnap = true;
     this.readyPending = true; this.frames = 0;
     this.clockT = 99;
@@ -308,18 +321,29 @@ class WorldImpl implements World {
     if (!isl || !stage) return;
     const keep = new Set(this.visitorDefs.map(v => v.id));
     this.friends = this.friends.filter(f => {
-      if (f.kind === 'visitor' && !keep.has(f.id)) { f.actor.critter.dispose(); return false; }
+      if (f.kind === 'visitor' && !keep.has(f.id)) { f.actor.critter.dispose(); f.pet?.dispose(); return false; }
       return true;
     });
+    // a visitor's pet comes along once it has hatched
+    const petOf = (f: Friend, look: PetLook | undefined, seed: number): void => {
+      if (!look || look.stage !== 'pet') { f.pet?.dispose(); f.pet = undefined; return; }
+      if (!f.pet) {
+        f.pet = new PetFollower(look, seed);
+        stage.scene.add(f.pet.actor.critter.root, f.pet.bubble.group);
+        f.pet.place(f.actor, isl);
+      } else if (f.pet.setLook(look)) stage.scene.add(f.pet.actor.critter.root);
+    };
     const cx = isl.def.spawn.x, cz = isl.def.spawn.z;
     this.visitorDefs.forEach((v, i) => {
       const have = this.friends.find(f => f.kind === 'visitor' && f.id === v.id);
-      if (have) { have.actor.setLook(v.avatar, v.outfit); have.name = v.name; return; }
+      if (have) { have.actor.setLook(v.avatar, v.outfit); have.name = v.name; petOf(have, v.pet, 60 + i); return; }
       const a = (i + 1) * 2.4, spot = isl.nav.nearestOpen(cx + Math.cos(a) * 3.2, cz - 4 + Math.sin(a) * 2.2, 6) ?? [cx, cz];
       const actor = new Actor(v.avatar, v.outfit, 40 + i);
       actor.place(spot[0], spot[1], 0, isl);
       stage.scene.add(actor.critter.root);
-      this.friends.push({ kind: 'visitor', id: v.id, name: v.name, actor, homeX: spot[0], homeZ: spot[1], homeYaw: 0, wander: 5, wait: 2 + Math.random() * 4, greet: 0 });
+      const friend: Friend = { kind: 'visitor', id: v.id, name: v.name, actor, homeX: spot[0], homeZ: spot[1], homeYaw: 0, wander: 5, wait: 2 + Math.random() * 4, greet: 0 };
+      this.friends.push(friend);
+      petOf(friend, v.pet, 60 + i);
     });
   }
 
@@ -338,10 +362,32 @@ class WorldImpl implements World {
     this.syncStudio();
   }
 
-  setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit }[]): void {
+  setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; pet?: PetLook }[]): void {
     this.visitorDefs = list.slice();
     this.spawnVisitors();
   }
+
+  // ── Mi mascota ──
+  setPet(pet: PetLook | null): void {
+    this.petLook = pet && pet.stage === 'pet' ? pet : null;
+    this.syncFollower();
+  }
+
+  /** The player's pet on the island: made, changed or taken away to match `petLook`. */
+  private syncFollower(): void {
+    const stage = this.stage, look = this.petLook;
+    if (!stage) return;
+    if (!look) { this.follower?.dispose(); this.follower = null; return; }
+    if (!this.follower) {
+      this.follower = new PetFollower(look, 77);
+      stage.scene.add(this.follower.actor.critter.root, this.follower.bubble.group);
+      if (this.isl) this.follower.place(this.player, this.isl);
+    } else if (this.follower.setLook(look)) stage.scene.add(this.follower.actor.critter.root);
+  }
+
+  setPetScene(pet: PetLook | null): void { this.petScene.setPet(pet); }
+
+  pet(cue: PetCue): void { if (this.modeV === 'pet') this.petScene.cue(cue); }
 
   // ── spot overrides (casita lots) and the inside of a casita ──
   setSpots(overrides: Record<string, { off?: boolean; label?: string }>): void {
@@ -399,6 +445,10 @@ class WorldImpl implements World {
       if (prev === 'room') { this.room?.pointerUp(null, true); this.ptr = null; }
       if (mode === 'room') this.room?.enter();
       this.pinch = null; this.roomZoom = this.roomZoomTo = 1; this.roomPan.set(0, 0); this.roomPanTo.set(0, 0);
+    }
+    if ((mode === 'pet') !== (prev === 'pet')) {
+      this.camSnap = true; this.clockT = 99; this.ptr = null;
+      if (mode === 'pet') this.petScene.enter();
     }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     // Pesca: the player takes the rod out on the spot, and puts it away when the mode ends
@@ -510,6 +560,7 @@ class WorldImpl implements World {
       this.studioCritter?.play(kind === 'hearts' ? 'wave' : 'cheer');
       return;
     }
+    if (this.modeV === 'pet') { this.particles.burst(kind, PET_AT.x, PET_AT.y + 0.1, PET_AT.z, PET_AT.y); return; }
     const p = this.player;
     this.particles.burst(kind, p.x, p.y, p.z, p.y);
     if (kind !== 'sparkle' && !p.walking && p.speed < 0.5) p.critter.play(kind === 'hearts' ? 'wave' : 'cheer');
@@ -583,11 +634,12 @@ class WorldImpl implements World {
     const stage = this.stage!, isl = this.isl, t = this.time, p = this.player;
     const inRoom = this.modeV === 'room';
     const studio = STUDIO_MODES.includes(this.modeV);
-    const away = studio || inRoom;
+    const petMode = this.modeV === 'pet';
+    const away = studio || inRoom || petMode;
     this.clockT += dt;
     if (this.clockT > 4) {
       this.clockT = 0;
-      const h = studio ? 11.5 : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
+      const h = studio || petMode ? 11.5 : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
       if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
       // the room keeps its own key light and backdrop colours for the hour
       if (inRoom) this.room?.light(h, stage);
@@ -597,15 +649,21 @@ class WorldImpl implements World {
     stage.sea.mesh.visible = !away;
     stage.sky.group.visible = !inRoom;
     this.studio.visible = studio;
+    this.petScene.group.visible = petMode;
     if (this.room) this.room.group.visible = inRoom;
     p.critter.root.visible = !away && this.modeV !== 'cinematic';
     this.markers.group.visible = !away && this.modeV === 'explore';
     this.rings.group.visible = !away;
     if (this.ambient) this.ambient.group.visible = !away;
     if (this.snow) this.snow.group.visible = !away;
-    for (const f of this.friends) if (away) f.actor.critter.root.visible = false;
+    if (away) {
+      for (const f of this.friends) { f.actor.critter.root.visible = false; f.pet?.hide(); }
+      this.follower?.hide();
+    }
     if (inRoom) {
       this.room?.update(dt, t, stage.camera.aspect);
+    } else if (petMode) {
+      this.petScene.update(dt, t, stage.camera);
     } else if (studio) {
       const c = this.studioCritter;
       if (c) { c.root.rotation.y = this.studioYaw; c.update(dt, t); }
@@ -617,6 +675,8 @@ class WorldImpl implements World {
       this.makeRoom(dt);
       this.playerHead.set(p.x, p.y + 0.66 * p.critter.def.scale, p.z);
       this.updateFriends(dt);
+      this.follower?.update(dt, t, isl, p, stage.camera, this.modeV !== 'cinematic');
+      for (const f of this.friends) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
       this.updateFinds(dt);
       this.updateNear();
       isl.update(dt, t, FX.uGlow.value);
@@ -873,6 +933,10 @@ class WorldImpl implements World {
       tx = STUDIO.x; ty = STUDIO.y + 0.56; tz = STUDIO.z;
       dist = Math.max((1.95 * (this.h / freeH)) / (2 * tanH), (1.9 * (this.w / freeW)) / (2 * tanH * aspect));
       pitch = 0.12; range = 5;
+    } else if (mode === 'pet') {
+      const v = this.petScene.view(portrait);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 5;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'cinematic' && this.isl) {
       const sp = this.isl.def.spawn;
       tx = sp.x; tz = sp.z - 7; ty = 1.4;
@@ -994,7 +1058,10 @@ class WorldImpl implements World {
       return;
     }
     const studio = STUDIO_MODES.includes(this.modeV);
-    if (!studio && (!this.inputOn || this.modeV !== 'explore')) return;
+    const petMode = this.modeV === 'pet';
+    if (!studio && !petMode && (!this.inputOn || this.modeV !== 'explore')) return;
+    if (petMode && !this.inputOn) return;
+    this.rubbed = 0;
     this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: e.timeStamp, stick: false };
     try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
   };
@@ -1022,6 +1089,18 @@ class WorldImpl implements World {
       return;
     }
     if (STUDIO_MODES.includes(this.modeV)) { this.turn(e.clientX - q.x); q.x = e.clientX; q.stick = true; return; }
+    if (this.modeV === 'pet') {
+      // a finger moving over the pet rubs it (soap in the bath, a caress any other time)
+      const step = Math.hypot(e.clientX - q.x, e.clientY - q.y);
+      q.x = e.clientX; q.y = e.clientY;
+      if (Math.hypot(q.x - q.x0, q.y - q.y0) > 12) q.stick = true;
+      const r = this.rayAt(q.x, q.y);
+      if (r && this.petScene.hit(r)) {
+        this.rubbed += step;
+        if (this.rubbed > 34) { this.rubbed = 0; this.petScene.nudge(); this.emit('petTouch', { kind: 'rub' }); }
+      }
+      return;
+    }
     q.x = e.clientX; q.y = e.clientY;
     let dx = q.x - q.x0, dy = q.y - q.y0, d = Math.hypot(dx, dy);
     if (!q.stick && d > 12) q.stick = true;
@@ -1058,6 +1137,13 @@ class WorldImpl implements World {
           if (this.roomZoomTo > 1.05) { this.roomZoomTo = 1; this.roomPanTo.set(0, 0); }
           else this.roomZoomAt(ROOM_ZOOM_TAP, this.roomZoomTo, this.roomPanTo.x, this.roomPanTo.y, e.clientX, e.clientY, e.clientX, e.clientY, false);
         } else { tp.t = now; tp.x = e.clientX; tp.y = e.clientY; }
+      }
+      return;
+    }
+    if (this.modeV === 'pet') {
+      if (!q.stick && e.type === 'pointerup' && e.timeStamp - q.t0 < 600) {
+        const r = this.rayAt(q.x, q.y);
+        if (r && this.petScene.hit(r)) { this.petScene.nudge(); this.emit('petTouch', { kind: 'tap' }); }
       }
       return;
     }
@@ -1169,6 +1255,15 @@ class WorldImpl implements World {
       if (s.prop) test(s.prop.x, s.prop.y + s.prop.height * 0.5, s.prop.z, Math.max(0.5, Math.min(s.prop.height * 0.5, s.prop.radius + 0.4)), target);
     }
     const found = best as { d: number; target: InteractTarget } | null;
+    // the player's own pet, unless a friend or a place is in front of it
+    if (this.follower?.hit(ray)) {
+      const a = this.follower.actor;
+      if (!found || found.d > Math.hypot(a.x - ray.origin.x, a.y - ray.origin.y, a.z - ray.origin.z) - 0.3) {
+        a.critter.boing(0.12); a.critter.happy = 1;
+        this.emit('petTap', undefined);
+        return;
+      }
+    }
     if (found) { void this.walkTo(found.target, { interact: true }); return; }
     let label: { d: number; l: { es: string; en: string } } | null = null;
     for (const l of isl.labels) {

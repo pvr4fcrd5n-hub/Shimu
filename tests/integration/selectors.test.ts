@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureCatalogs } from '../core/fixtures';
 import * as sel from '../../src/core/selectors';
+import { CONFIG } from '../../src/core/config';
 import type { IslandQuest, ProfileId } from '../../src/core/types';
 import { expectOk, localMs, makeGame, moveDays, type TestGame } from './helpers';
 
@@ -213,13 +214,20 @@ describe('environment and memoization', () => {
     expect(sel.gameDay(s, localMs(2026, 12, 21, 5))).toBe('2026-12-21');
   });
 
-  it('game.env() keeps its identity within a day; memoLast reuses results for the same inputs', () => {
+  it('game.env() keeps its identity within a day and a clock step; memoLast reuses results for the same inputs', () => {
     const t = setup();
+    t.clock.set(Math.floor(t.clock.now() / CONFIG.pet.clockStepMs) * CONFIG.pet.clockStepMs);
     const e1 = t.game.env();
-    t.clock.advance(3600_000);
+    expect(e1.now).toBe(t.clock.now());
+    t.clock.advance(CONFIG.pet.clockStepMs - 1);
     expect(t.game.env()).toBe(e1);
+    // the time moves on (Mi mascota's needs go down with it): a new env, the same day
+    t.clock.advance(3600_000);
+    const e2 = t.game.env();
+    expect(e2).not.toBe(e1);
+    expect(e2.day).toBe(e1.day);
     moveDays(t.clock, 1);
-    expect(t.game.env()).not.toBe(e1);
+    expect(t.game.env()).not.toBe(e2);
     let calls = 0;
     const hud = sel.memoLast((s: Parameters<typeof sel.hud>[0], env: sel.SelectorEnv, pid: string) => { calls++; return sel.hud(s, env, pid); });
     const s = t.game.store.get();

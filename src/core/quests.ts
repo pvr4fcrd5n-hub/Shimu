@@ -645,6 +645,12 @@ export function refreshAllLifeQuests(save: SaveFile, ctx: Ctx): void {
   for (const pid of save.order) if (save.profiles[pid]) refreshLifeQuests(save, ctx, pid);
 }
 
+/**
+ * `Profile.stats` key: quests of any kind completed ever (Tareas when done or approved, Estudio,
+ * Aventuras). Mi mascota's egg hatches some quests after it was chosen (core/pet.ts).
+ */
+export const QUESTS_DONE_STAT = 'questsDone';
+
 // ───────────── life quests ─────────────
 
 export interface CompleteResult { status: QuestStatus; /** Día completo can be claimed now. */ dayCompleteReady: boolean }
@@ -665,6 +671,7 @@ export function completeLifeQuest(save: SaveFile, ctx: Ctx, profileId: ProfileId
     ctx.emit({ type: 'quest_pending', profile: p.id, quest: clone(q) });
   } else {
     q.status = 'done';
+    bumpStat(p, QUESTS_DONE_STAT);
     grantReward(save, ctx, p.id, clone(q.reward), 'quest_life', q.title);
     ctx.emit({ type: 'quest_done', profile: p.id, quest: clone(q) });
   }
@@ -681,6 +688,7 @@ function settleApproval(save: SaveFile, ctx: Ctx, p: Profile, questId: QuestId, 
   const today = p.day.day;
   if (approve) {
     q.status = 'done';
+    bumpStat(p, QUESTS_DONE_STAT);
     grantReward(save, ctx, p.id, clone(q.reward), q.kind === 'study' ? 'quest_study' : 'quest_life', q.title, { day: q.day });
     if (q.day !== today) {
       const s = summaryFor(p, q.day);
@@ -782,6 +790,7 @@ export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: 
     if (q.progress >= q.target) {
       q.status = 'done';
       q.doneAt = ctx.now;
+      bumpStat(p, QUESTS_DONE_STAT);
       grantReward(save, ctx, p.id, clone(q.reward), 'quest_island', q.title);
       ctx.emit({ type: 'quest_done', profile: p.id, quest: clone(q) });
       completed.push(q.id);
@@ -835,6 +844,7 @@ export function finishStudy(
     q.doneAt = ctx.now;
     q.result = clone(result);
     q.reward = reward;
+    bumpStat(p, QUESTS_DONE_STAT);
     grantReward(save, ctx, p.id, reward, 'quest_study', q.title);
     ctx.emit({ type: 'quest_done', profile: p.id, quest: clone(q) });
     touchStreak(save, ctx, p.id, q.day);
@@ -846,6 +856,7 @@ export function finishStudy(
     q.doneAt = ctx.now;
     q.result = clone(result);
     q.reward = {};
+    bumpStat(p, QUESTS_DONE_STAT);
     touchStreak(save, ctx, p.id, q.day);
     syncDaySummary(p);
   }

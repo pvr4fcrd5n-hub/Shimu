@@ -110,6 +110,38 @@ export class Particles {
     }
   }
 
+  /** A few hearts floating up (a caress, a favourite food). */
+  hearts(x: number, y: number, z: number, n = 2, spread = 0.12): void {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), r = rand(0, spread);
+      this.add('heart', i % 2 ? '#FFB8D2' : '#FF8FB4', { x: x + Math.cos(a) * r, y: y + rand(-0.03, 0.05), z: z + Math.sin(a) * r, vx: Math.cos(a) * 0.16, vy: rand(0.45, 0.8), vz: Math.sin(a) * 0.16, grav: 0.15, drag: 1.4, flutter: 0.9, max: rand(0.9, 1.3), size: rand(0.42, 0.62), rx: 0, ry: 0, rz: rand(-0.3, 0.3), grow: 0.16 });
+    }
+  }
+
+  /** Soap bubbles drifting up (a bath). */
+  bubbles(x: number, y: number, z: number, n = 5, spread = 0.2): void {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), r = rand(0.02, spread);
+      this.add('puff', i % 3 ? '#FFFFFF' : '#D8F4FF', { x: x + Math.cos(a) * r, y: y + rand(-0.06, 0.1), z: z + Math.sin(a) * r, vx: Math.cos(a) * rand(0.1, 0.5), vy: rand(0.35, 0.9), vz: Math.sin(a) * rand(0.1, 0.5), grav: 0.25, drag: 1.6, flutter: 0.7, max: rand(0.7, 1.4), size: rand(0.22, 0.55), grow: 0.1 });
+    }
+  }
+
+  /** Drops falling from a height onto `floor` (the rinse cloud). */
+  rain(x: number, y: number, z: number, n: number, floor: number, spread = 0.2): void {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), r = Math.sqrt(Math.random()) * spread;
+      this.add('puff', i % 2 ? '#BFEBFF' : '#E6F8FF', { x: x + Math.cos(a) * r, y: y + rand(-0.04, 0.04), z: z + Math.sin(a) * r, vy: rand(-1.4, -0.8), grav: -7, drag: 0.2, max: rand(0.4, 0.6), size: rand(0.16, 0.26), grow: 0.03, floor });
+    }
+  }
+
+  /** Crumbs hopping out of a bowl (a meal). */
+  crumbs(x: number, y: number, z: number, n: number, color: string): void {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), sp = rand(0.25, 0.8);
+      this.add('puff', color, { x, y, z, vx: Math.cos(a) * sp, vy: rand(1, 1.9), vz: Math.sin(a) * sp, grav: -7, drag: 0.8, max: rand(0.4, 0.6), size: rand(0.13, 0.22), grow: 0.02, floor: y - 0.06 });
+    }
+  }
+
   /** Leaves falling from a shaken tree. */
   leaves(x: number, y: number, z: number, floor: number, color = '#7FD494'): void {
     for (let i = 0; i < 16; i++) {

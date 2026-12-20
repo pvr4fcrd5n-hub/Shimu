@@ -31,7 +31,7 @@ export interface Vec2 { x: number; z: number }
 
 // ───────────────────────────── save root ─────────────────────────────
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface SaveFile {
   v: number;
@@ -246,6 +246,8 @@ export interface Profile {
   collectionsClaimed: string[];
   story: StoryState;
   stats: Record<string, number>;
+  /** Mi mascota: absent until the player chooses an egg. */
+  pet?: PetState;
   /** Aventuras: island quest template id → the last day it was offered (least recent comes first; v4). */
   questSeen: Record<string, DayKey>;
   /**
@@ -262,7 +264,10 @@ export const SPECIES: readonly SpeciesId[] = ['gatito', 'conejito', 'osito', 'zo
 
 /** Species only friends (NPCs) can be. They share the critter rig with the player species. */
 export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri' | 'borreguito';
-export type AnySpeciesId = SpeciesId | NpcSpeciesId;
+/** Species only pets can be (Mi mascota). Small critters on the same rig; one hatches from each kind of egg. */
+export type PetSpeciesId = 'pollito' | 'dragoncito' | 'pinguinito' | 'ranita';
+export const PET_SPECIES: readonly PetSpeciesId[] = ['pollito', 'dragoncito', 'pinguinito', 'ranita'];
+export type AnySpeciesId = SpeciesId | NpcSpeciesId | PetSpeciesId;
 
 export interface AvatarSpec {
   species: SpeciesId;
@@ -281,6 +286,38 @@ export interface AvatarSpec {
 export interface CritterLook extends Omit<AvatarSpec, 'species'> { species: AnySpeciesId }
 
 export type OutfitSlot = 'head' | 'face' | 'neck' | 'body' | 'back' | 'hand' | 'feet';
+
+/** What a pet needs (Mi mascota): Pancita, Limpieza, Alegría. */
+export type PetNeed = 'food' | 'clean' | 'fun';
+export const PET_NEEDS: readonly PetNeed[] = ['food', 'clean', 'fun'];
+/** The slots a pet can wear something in. */
+export const PET_SLOTS: readonly OutfitSlot[] = ['head', 'face', 'neck'];
+/** Tricks a pet learns as Cariño grows. */
+export type PetTrick = 'spin' | 'dance';
+
+/** A player's pet (rules in src/core/pet.ts, looks in src/data/pets.ts). */
+export interface PetState {
+  species: PetSpeciesId;
+  /** Colour variant of the species: an index into its looks. */
+  variant: number;
+  /** '' until the player names it. */
+  name: string;
+  /** 'egg' until it hatches. */
+  stage: 'egg' | 'pet';
+  /** Egg: how many quests the player had completed when the egg was chosen (it hatches some quests later). */
+  eggFrom: number;
+  /** The game day it hatched. */
+  born?: DayKey;
+  /** Needs (0..100) as they were at `at`; they go down with real time. */
+  needs: Record<PetNeed, number>;
+  at: Ms;
+  /** Cariño: points earned by caring. Only goes up. */
+  bond: number;
+  /** What it wears: items the player owns, in `PET_SLOTS`. */
+  outfit: EquippedOutfit;
+  /** Care counted on game day `day` (limits what gives Cariño; a new day starts from zero). */
+  today: { day: DayKey; feed: number; bath: number; play: number; pat: number; gift: boolean };
+}
 
 export const OUTFIT_SLOTS: readonly OutfitSlot[] = ['head', 'face', 'neck', 'body', 'back', 'hand', 'feet'];
 

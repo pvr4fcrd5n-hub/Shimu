@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import type { AnySpeciesId, CritterLook, EquippedOutfit, OutfitSlot } from '../../core/types';
 import { itemColors, itemDef, itemModel, npcDef } from '../../data';
+import { petLook } from '../../data/pets';
 import type { ThumbRequest } from '../api';
+import { buildEgg, EGG_H } from '../critter/egg';
 import { outfitParts } from '../critter/outfits';
 import { Critter, DIM } from '../critter/rig';
 import { SPECIES_DEFS } from '../critter/species';
@@ -13,6 +15,7 @@ import { FX, MAT } from '../kit/material';
 import { rng } from '../kit/geo';
 import { buildModel, modelObject } from '../models';
 import { wearParts } from './actor';
+import { petScale } from './pet';
 import { pieceInfo, roomItem, styleOf } from '../room/catalog';
 import { patternMaterial, setPattern } from '../room/patterns';
 
@@ -315,6 +318,28 @@ export class Thumbs {
       const yaw = m.thumb?.yaw ?? 0.5;
       eye.set(look.x + Math.sin(yaw) * d * 0.92, look.y + d * 0.42, look.z + Math.cos(yaw) * d * 0.92);
       dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+    } else if (req.kind === 'pet') {
+      // a player's pet: its egg (with the cracks it has so far) or the little one, whole, with what it wears
+      const pet = req.pet;
+      if (pet.stage === 'egg') {
+        const egg = buildEgg(pet.species, pet.grow);
+        obj = egg.root;
+        look.set(0, EGG_H * 0.5, 0);
+        const d = 1.36;
+        eye.set(Math.sin(0.32) * d, look.y + 0.2 * d, Math.cos(0.32) * d);
+        dispose = () => egg.dispose();
+      } else {
+        const critter = new Critter(petLook(pet.species, pet.variant), { blob: false, shadows: false, seed: 2, scale: petScale(pet.grow) });
+        wearParts(critter, pet.outfit);
+        for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2);
+        obj = critter.root;
+        const sc = critter.def.scale * petScale(pet.grow);
+        const hover = critter.def.hover ?? 0;
+        look.set(0, (0.55 + hover) * sc, 0);
+        const d = 3.5 * sc;
+        eye.set(0.42 * d * 0.5, look.y + 0.14 * d, d);
+        dispose = () => critter.dispose();
+      }
     } else {
       let avatar: CritterLook, outfit: EquippedOutfit | undefined;
       if (req.kind === 'npc') { const d = npcDef(req.npc); if (!d) return ''; avatar = d.avatar; outfit = d.outfit; }

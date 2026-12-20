@@ -60,6 +60,9 @@ export function createStubWorld(): StubWorld {
     setPlayer() { note('setPlayer'); },
     setPreview() { note('setPreview'); },
     setVisitors(list) { note('setVisitors ' + list.length); },
+    setPet(look) { note('setPet ' + (look ? look.stage + ' ' + look.species : 'null')); },
+    setPetScene(look) { note('setPetScene ' + (look ? look.stage + ' ' + look.species : 'null')); },
+    pet(cue) { note('pet ' + cue.op); },
     setSpots(o) { note('setSpots ' + Object.keys(o).length); },
     setRoom(scene) {
       note('setRoom ' + (scene ? scene.room.placed.length : 'null'));
@@ -114,6 +117,7 @@ export function createStubWorld(): StubWorld {
       const size = req.size ?? 128;
       if (req.kind === 'item') return placeholder(req.item, size);
       if (req.kind === 'npc') return placeholder(req.npc, size);
+      if (req.kind === 'pet') return placeholder(req.pet.stage + ' ' + req.pet.species, size);
       return placeholder(req.avatar.species, size);
     },
     on(ev, fn) {
