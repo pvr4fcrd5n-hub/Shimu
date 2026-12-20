@@ -10,6 +10,10 @@
  *  - cumbre: snow flowers, bellflowers, plums and blueberries, fireflies, a snow butterfly, ice and
  *    stones (quartz, moonstone) and the legendary star fragment. No shells and no fish on the mountain.
  *
+ *  - Pesca: the catches of the fishing spots (src/data/fishing.ts). They never lie on the ground and
+ *    no tree drops them: the only way to get one is to fish it. Sea fish at the Isla Shimu pier, reef
+ *    fish at the Cayo Coral pier, pond life in Bosque Susurro. Every one carries a true little fact.
+ *
  * Item ids are saved in profiles: never rename or reuse one.
  */
 import type { Hex, ItemDef, ItemId, IslandId, Rarity } from '../../core/types';
@@ -40,6 +44,16 @@ function find(
     find: { tag, model, islands, english },
   };
   if (desc) def.desc = desc;
+  return def;
+}
+
+/** A catch of the Pesca activity. `size` is how big its shadow is in the water (1 small … 3 big). */
+function fish(
+  id: string, name: string, model: string, rarity: Rarity, size: 1 | 2 | 3, islands: IslandId[], english: string,
+  desc: string, colors?: Hex[],
+): ItemDef {
+  const def = find(id, name, model, rarity, islands, english, colors, desc);
+  def.find!.size = size;
   return def;
 }
 
@@ -145,6 +159,52 @@ export const FINDS: ItemDef[] = [
   find('f_mushroom', 'Honguito', 'mushroom', 1, [B], 'mushroom', [X.cherry]),
   find('f_mushroom_blue', 'Honguito azul', 'mushroom', 2, [B], 'blue mushroom', [P.sky]),
   find('f_mushroom_glow', 'Honguito brillante', 'mushroom', 3, [B], 'glowing mushroom', [P.lemon]),
+
+  // ── pesca: the sea at the Isla Shimu pier ──
+  fish('f_fish_sardine', 'Sardina', 'fish_sardine', 1, 1, [S], 'sardine',
+    'Nada con miles de amigas en grupos enormes llamados cardúmenes.'),
+  fish('f_fish_bream', 'Mojarra', 'fish_bream', 1, 2, [S], 'sea bream',
+    'Su cuerpo plateado brilla con el sol como un espejito.'),
+  fish('f_fish_snapper', 'Huachinango', 'fish_snapper', 2, 2, [S], 'red snapper',
+    'Es rojo de la cabeza a la cola y vive en el Golfo de México.'),
+  fish('f_fish_puffer', 'Pez globo', 'fish_puffer', 2, 2, [S], 'pufferfish',
+    'Cuando se asusta, traga agua y se infla como un globo.'),
+  fish('f_fish_flying', 'Pez volador', 'fish_flying', 3, 2, [S], 'flying fish',
+    'Salta fuera del agua y planea con sus aletas, como si volara.'),
+  fish('f_fish_sail', 'Pez vela', 'fish_sail', 4, 3, [S], 'sailfish',
+    'Es uno de los peces más rápidos de todo el mar.'),
+
+  // ── pesca: the reef at the Cayo Coral pier ──
+  fish('f_fish_clown', 'Pez payaso', 'fish_clown', 1, 1, [C], 'clownfish',
+    'Vive entre los brazos de una anémona, que lo cuida de los peces grandes.'),
+  fish('f_fish_angel', 'Pez ángel', 'fish_angel', 1, 2, [C], 'angelfish',
+    'Es delgadito como una hoja, para pasar entre los corales.'),
+  fish('f_fish_parrot', 'Pez loro', 'fish_parrot', 2, 2, [C], 'parrotfish',
+    'Muerde el coral con su pico y lo convierte en arena blanca.'),
+  fish('f_fish_tang', 'Pez cirujano azul', 'fish_tang', 2, 2, [C], 'blue tang',
+    'Junto a la cola tiene una espinita filosa para defenderse.'),
+  fish('f_fish_seahorse', 'Caballito de mar', 'seahorse', 3, 1, [C], 'seahorse',
+    'El papá carga a los bebés en una bolsita de su panza.'),
+  fish('f_fish_manta', 'Mantarraya gigante', 'manta_ray', 4, 3, [C], 'manta ray',
+    'No tiene huesos: su esqueleto es de cartílago, como la punta de tu nariz.'),
+
+  // ── pesca: the pond of Bosque Susurro ──
+  fish('f_fish_tadpole', 'Renacuajo', 'tadpole', 1, 1, [B], 'tadpole',
+    'Es una rana bebé. Primero le salen las patas de atrás.'),
+  fish('f_fish_gold', 'Pez dorado', 'fish_gold', 1, 1, [B], 'goldfish',
+    'Si lo cuidan bien, puede vivir muchos años.'),
+  fish('f_fish_trout', 'Trucha arcoíris', 'fish_trout', 2, 2, [B], 'trout',
+    'Le gusta el agua fría y limpia de los ríos.'),
+  fish('f_fish_catfish', 'Bagre bigotón', 'fish_catfish', 2, 2, [B], 'catfish',
+    'Con sus bigotes encuentra comida en el fondo, aunque esté oscuro.'),
+  fish('f_fish_koi', 'Carpa koi', 'fish_koi', 3, 3, [B], 'koi',
+    'Las koi viven muchísimo. Algunas pasan de los cincuenta años.'),
+  fish('f_fish_koi_gold', 'Koi dorada', 'fish_koi', 4, 3, [B], 'golden koi',
+    'Dicen que ver una koi dorada trae buena suerte.', ['#FFC83D', '#FFF0B0', '#FF8A3D']),
+
+  // ── pesca: not everything on the hook is a fish ──
+  fish('f_boot', 'Bota vieja', 'old_boot', 1, 2, [S, C, B], 'boot',
+    'Alguien la perdió hace mucho. ¡Ahora es casita de cangrejos!'),
 ];
 
 /** Small treasures a shaken tree may drop (5% of shakes). */

@@ -312,6 +312,12 @@ export const CONFIG = {
       bite: { 1: 2400, 2: 2100, 3: 1800, 4: 1600 } as Record<Rarity, number>,
       /** Pulls needed to bring it in, by rarity. */
       reel: { 1: 3, 2: 4, 3: 6, 4: 8 } as Record<Rarity, number>,
+      /** A missed bite makes the next one easier: the time to press grows by this factor each miss, up to `assistMax`. */
+      assist: 1.35,
+      assistMax: 2.2,
+      /** How long the world takes to show a cast (the float lands) and a catch (the fish reaches the hands). */
+      castMs: 900,
+      catchMs: 1100,
     },
   },
 

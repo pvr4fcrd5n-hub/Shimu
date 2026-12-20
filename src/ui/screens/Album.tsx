@@ -21,7 +21,7 @@ type Tab = 'finds' | 'collections' | 'stickers';
 const TAGS: Record<string, { name: string; icon: IconName; tone: string }> = {
   concha: { name: 'Conchas', icon: 'shell', tone: 'peach' },
   bicho: { name: 'Bichitos', icon: 'bug', tone: 'leaf' },
-  pez: { name: 'Peces', icon: 'fish', tone: 'sky' },
+  pez: { name: 'Pesca', icon: 'fish', tone: 'sky' },
   fruta: { name: 'Frutas', icon: 'fruit', tone: 'coral' },
   flor: { name: 'Flores', icon: 'flower', tone: 'berry' },
   tesoro: { name: 'Tesoros', icon: 'trophy', tone: 'honey' },

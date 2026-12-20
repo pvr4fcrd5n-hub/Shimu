@@ -20,6 +20,7 @@ import { QUEST_TEMPLATES } from './questTemplates';
 import { ROUTINES, TASK_SUGGESTIONS } from './routines';
 import { COUPONS } from './coupons';
 import { CONSTELLATIONS, CONSTELLATION_ITEMS } from './constellations';
+import { FISHING } from './fishing';
 
 const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES];
 
@@ -56,6 +57,7 @@ export const CATALOGS: Catalogs = {
   taskSuggestions: TASK_SUGGESTIONS,
   coupons: COUPONS,
   constellations: CONSTELLATIONS,
+  fishing: FISHING,
 };
 
 /**
@@ -144,7 +146,7 @@ const SLOT_NAMES: Record<OutfitSlot, string> = {
 export const slotName = (s: OutfitSlot): string => SLOT_NAMES[s];
 
 const TAG_NAMES: Record<string, string> = {
-  concha: 'Conchas', bicho: 'Bichos', pez: 'Peces', fruta: 'Frutas', flor: 'Flores', tesoro: 'Tesoros',
+  concha: 'Conchas', bicho: 'Bichos', pez: 'Pesca', fruta: 'Frutas', flor: 'Flores', tesoro: 'Tesoros',
   constelacion: 'Constelaciones',
 };
 /** Álbum section name for a find tag. */
