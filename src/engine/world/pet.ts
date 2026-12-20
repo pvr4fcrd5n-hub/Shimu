@@ -31,7 +31,7 @@ export const petScale = (grow: number): number => 0.9 + 0.2 * clamp01(grow);
 
 const CUSHION_Y = 0.105;
 /** The pet's place on its cushion, where it eats, the bowl, the ball at rest, its feet in the tub. */
-const HOME: V3 = [0, CUSHION_Y, -0.05], EAT: V3 = [-0.1, 0, 0.17], BOWL: V3 = [-0.33, 0, 0.41], BALL: V3 = [0.36, 0.09, 0.42];
+const HOME: V3 = [0, CUSHION_Y, -0.05], EAT: V3 = [-0.1, 0, 0.17], BOWL: V3 = [-0.33, 0, 0.41], BALL: V3 = [0.3, 0.09, 0.42];
 const TUB_Y = 0.07;
 const PARTY = ['#FF9CC0', '#FFE27A', '#B6ECC4', '#A8DDF5', '#C9B4F4', '#FF9E8A'];
 const KIBBLE = ['#D98E52', '#EDB273'];
@@ -643,11 +643,16 @@ export class PetScene {
     else if (this.egg && this.act !== 'hatch') this.wob = Math.max(this.wob, 0.35);
   }
 
-  /** Where the camera looks, and how much of the corner it must show. */
-  view(portrait: boolean): { x: number; y: number; z: number; yaw: number; pitch: number; across: number; tall: number } {
+  /**
+   * Where the camera looks, and how much of the corner it must show. `low`: a screen held sideways
+   * that is not tall (a phone): the controls stand at its sides and the whole height is the pet's.
+   * A tablet sideways has its controls above and below: it looks a little lower, so the bowl and
+   * the ball stay clear of the buttons.
+   */
+  view(portrait: boolean, low = false): { x: number; y: number; z: number; yaw: number; pitch: number; across: number; tall: number } {
     return {
-      x: PET_AT.x, y: PET_AT.y + 0.37, z: PET_AT.z + 0.12, yaw: 0,
-      pitch: portrait ? 0.25 : 0.2, across: portrait ? 1.14 : 2.3, tall: portrait ? 1.2 : 1.22,
+      x: PET_AT.x, y: PET_AT.y + (portrait || low ? 0.37 : 0.3), z: PET_AT.z + 0.12, yaw: 0,
+      pitch: portrait ? 0.25 : 0.2, across: portrait ? 1.04 : 1.12, tall: portrait ? 1.2 : 1.04,
     };
   }
 
@@ -825,7 +830,7 @@ export class PetScene {
 /** A hatched pet that trots after its owner. The world adds `actor.critter.root` and `bubble.group` to the scene. */
 export class PetFollower {
   actor: Actor;
-  readonly bubble = new AskBubble(1.25);
+  readonly bubble = new AskBubble(1.9);
   private key = '';
   private outfitKey = '';
   private chasing = false;

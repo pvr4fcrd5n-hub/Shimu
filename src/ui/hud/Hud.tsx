@@ -1,16 +1,17 @@
 /**
  * The HUD over the island (only while no screen is open):
- *   top-left   the player (bust + level) → menu
+ *   top-left   the player (bust + level) → menu; under it Mi mascota (the pet's face, or its egg)
  *   top-right  Perlas, Estrellas, Racha (2+ days), mail when there is something unread
  *   bottom     the next-step card with Lumi, the dock, the world action button
  *   floating   joystick, the English word bubble, the first-run "how to walk" hint
  */
 import { useEffect } from 'preact/hooks';
-import { hud } from '../../core/selectors';
+import { hud, pet as petOf } from '../../core/selectors';
 import type { InteractTarget } from '../../engine/api';
-import { ActionButton, AvatarFrame, Chip, Dock, HudLayer, Icon, IconButton, LevelChip, NavButton, cx, type IconName, type Tone } from '../kit';
+import { ActionButton, AvatarFrame, Badge, Chip, Dock, HudLayer, Icon, IconButton, LevelChip, NavButton, cx, type IconName, type Tone } from '../kit';
 import { useApp, useProfileId, useSave, useThumb, useUi } from '../app/context';
 import type { ScreenId } from '../app/uiState';
+import { petLookOf } from '../screens/pet/model';
 import { Joystick } from './Joystick';
 import { NextCard } from './NextCard';
 import { WordBubble } from './WordBubble';
@@ -74,6 +75,21 @@ function Me({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Mi mascota: the pet's face (or its egg) in a round button; a paw until an egg is chosen. */
+function PetButton({ dot, onClick }: { dot: boolean; onClick: () => void }) {
+  const pid = useProfileId();
+  const look = useSave((save, env) => (pid ? petLookOf(petOf(save, env, pid)) : null), [pid]);
+  const thumb = useThumb(look ? { kind: 'pet', pet: { ...look, asks: null }, size: 128 } : null);
+  return (
+    <button type="button" class="h-pet" onClick={onClick} aria-label={dot ? 'Mi mascota: te espera' : 'Mi mascota'} title="Mi mascota">
+      <AvatarFrame src={thumb} size={52} tone="honey" hud class={cx('h-pet__frame', look?.stage === 'egg' && 'is-egg')}>
+        <Icon name="pet" size={34} />
+      </AvatarFrame>
+      {dot && <Badge variant="dot" class="h-pet__dot" />}
+    </button>
+  );
+}
+
 export function Hud() {
   const app = useApp();
   const { ui } = app;
@@ -109,6 +125,7 @@ export function Hud() {
         topLeft={
           <div class="h-tl">
             <Me onClick={() => ui.open('menu', {})} />
+            {b.pet.show && <PetButton dot={b.pet.dot} onClick={() => ui.open('pet', {})} />}
             {!wide && mail}
           </div>
         }

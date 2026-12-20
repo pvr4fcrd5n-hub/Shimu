@@ -41,6 +41,14 @@
       "title": "¡Mesa de juegos nueva!",
       "body": "¡Hola! Puse una mesa de juegos cerca de mi observatorio. Búscala por su letrero de rompecabezas y sus farolitos. Hay tres juegos para pensar: Parejas, Luces de Lumi y ¿Qué sigue? Tu primera victoria del día en cada juego tiene premio. Te dejo una cajita. ¡A jugar!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-7",
+      "to": "all",
+      "from": "Lumi",
+      "title": "¡Un huevo para ti!",
+      "body": "¡Hola! Encontré cuatro huevos misteriosos y uno es para ti. Cuando veas el botón de la huellita junto a tu nombre, tócalo y elige el tuyo. Adentro hay una mascota sorpresa: nace cuando cumples 3 misiones. Dale de comer, báñala, juega con ella y ponle sombreros. Te dejo una cajita. ¡La vas a querer mucho!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

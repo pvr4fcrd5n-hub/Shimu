@@ -61,7 +61,7 @@ ever kept out by a tab left open somewhere.
 - Modes (`setMode`): `explore` (free roam), `dialogue`, `wardrobe` and `creator` (studio backdrop
   with the avatar), `lesson` (small stage with the teacher NPC reacting), `cinematic`, `room`,
   `fishing` (the player with a rod at a 'fishing' spot, camera on the player and the water, input
-  off), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
+  off), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
   framed in the free area.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
@@ -78,6 +78,15 @@ ever kept out by a tab left open somewhere.
   the screen `games` (`src/ui/screens/Games.tsx`, its parts in `src/ui/screens/games/`) and counts
   the visit. Rules and rounds are pure in `src/core/games.ts`; the screen reads the selector
   `games()` and reports only a win, through the action `winGame(id, level)`.
+- Mi mascota: `setPet(look)` puts the player's hatched pet behind the avatar in `explore` (an egg
+  stays at home), and a visitor's entry may carry a `pet` look too. `setPetScene(look)` sets what
+  stands on the cushion in `pet` mode (an egg or a pet, `PetLook`), and `pet(cue)` plays a moment
+  there (`eat`, `bath`, `scrub` with how much foam, `rinse`, `throw`, `pat`, `trick`, `cheer`,
+  `wobble`, `hatch`, `idle`). The world only draws: rules are in `src/core/pet.ts`, the screen
+  `pet` (`src/ui/screens/Pet.tsx`, texts in `src/ui/screens/pet/model.ts`) owns the timing and
+  calls the `pet*` actions. Events: `petTouch` (`tap` or `rub`, a finger on the pet in `pet` mode)
+  and `petTap` (the player's own follower was tapped in `explore`; the bridge opens the screen).
+  The HUD shows the pet button from the selector's `badges().pet` (`show`, `dot`).
 - `ui.cover` (UiState): a `bare` screen over the live world sets it while something covers more of
   the scene than its fixed `insets` say (the card of a catch); the bridge merges it into the insets
   and the camera frames the subject in what is left. The screen that sets it clears it.

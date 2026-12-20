@@ -10,13 +10,14 @@
 import { itemColors, itemDef, npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type { SpotDef } from '../data/islandDef';
-import { errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, placeCheck, questLog, roomState, worldState } from '../core/selectors';
+import { errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, questLog, roomState, worldState } from '../core/selectors';
 import type { GameEvent, IslandId, Profile, ProfileId, SaveFile } from '../core/types';
 import type { FishShadow, InteractTarget, MarkerKind, RoomScene, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
 import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
 import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
+import { petLookOf } from '../ui/screens/pet/model';
 import { toast } from '../ui/kit';
 
 export interface BridgeOptions {
@@ -55,7 +56,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let mounted = false;
   let loading: IslandId | null = null;
   let shown: { island: IslandId | null; profile: string | null } = { island: null, profile: null };
-  const keys = { look: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '' };
+  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '' };
   let wordSeq = 1;
   /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
   let roomKey: number | null = null;
@@ -123,9 +124,14 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // looks
     const lookKey = p ? JSON.stringify([p.avatar, p.outfit]) : '';
     if (p && lookKey !== keys.look) { keys.look = lookKey; world.setPlayer(p.avatar, p.outfit); }
+    // Mi mascota: a hatched pet trots behind its player, and behind each sibling who has one
+    const myPet = p ? petLookOf(petOf(save, env, p.id)) : null;
+    const petKey = JSON.stringify(myPet);
+    if (petKey !== keys.pet) { keys.pet = petKey; world.setPet(myPet); }
     const others = otherProfiles(save, p ? p.id : null).filter(o => !p || (save.profiles[o.id]?.world.island ?? 'shimu') === wantIsland || wantIsland === 'shimu');
-    const visKey = JSON.stringify(others.map(o => [o.id, o.name, o.avatar, o.outfit]));
-    if (visKey !== keys.visitors) { keys.visitors = visKey; world.setVisitors(others.map(o => ({ id: o.id, name: o.name, avatar: o.avatar, outfit: o.outfit }))); }
+    const vis = others.map(o => ({ id: o.id, name: o.name, avatar: o.avatar, outfit: o.outfit, pet: petLookOf(petOf(save, env, o.id)) ?? undefined }));
+    const visKey = JSON.stringify(vis);
+    if (visKey !== keys.visitors) { keys.visitors = visKey; world.setVisitors(vis); }
 
     // finds
     if (layout) {
@@ -233,7 +239,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       : top?.id === 'visitor' ? { target: { kind: 'visitor', id: (top.props as { profile: string }).profile } as InteractTarget }
       : top?.id === 'fishing' ? { target: { kind: 'spot', id: (top.props as { spot: string }).spot, service: 'fishing' } as InteractTarget }
       : {};
-    const input = (!top || inRoom) && s.moments.length === 0;
+    // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg)
+    const input = (!top || inRoom || top.id === 'pet') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -424,6 +431,11 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (target.kind === 'npc') ui.open('talk', { npc: target.id });
     else if (target.kind === 'visitor') ui.open('visitor', { profile: target.id });
     else openSpot(target);
+  }));
+  off.push(world.on('petTap', () => {
+    if (ui.get().stack.length || !active(game.store.get())) return;
+    audio.sfx('tap');
+    ui.open('pet', {});
   }));
   off.push(world.on('visit', ({ spot }) => {
     if (spotOf(spot)?.service === 'telescope') return; // counted when the kid looks through it (openSpot)

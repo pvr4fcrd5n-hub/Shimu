@@ -63,6 +63,8 @@ export interface ScreenProps {
   telescope: { preview?: string };
   /** Pesca at the fishing spot `spot` (a spot id with service 'fishing'). */
   fishing: { spot: string };
+  /** Mi mascota (bare, world mode 'pet'): choose an egg, wait for it to open, care for the pet. */
+  pet: Record<string, never>;
   /** Juegos de pensar (Doctora Luna's games table): the hub, or straight into `game`. */
   games: { game?: 'parejas' | 'luces' | 'patron' };
   /**

@@ -51,7 +51,7 @@ import { fishingSpot, fishingToday, fishSpecies } from './fishing';
 import { GAME_IDS, gameInfo, type GameInfo } from './games';
 import {
   asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
-  todayLeft, type BondProgress, type PetFoodEntry, type PetGiftState, type PetMood, type PetTodayLeft,
+  questsDone, todayLeft, type BondProgress, type PetFoodEntry, type PetGiftState, type PetMood, type PetTodayLeft,
 } from './pet';
 
 export { cloudAcks, cloudDocPush, cloudNeeds, cloudOutbox, cloudParked, cloudRequest, cloudStatus, cloudUploads } from './cloud/select';
@@ -482,6 +482,9 @@ export interface Badges {
   collections: number;
   dailyGift: boolean;
   dayComplete: boolean;
+  /** Mi mascota: `show` once its button belongs on screen (a pet or an egg, or a first finished
+   *  quest); `dot` while something waits there (an egg to choose or to open, a wish, its gift). */
+  pet: { show: boolean; dot: boolean };
 }
 
 export function badges(save: SaveFile, env: SelectorEnv, pid: ProfileId): Badges | null {
@@ -506,7 +509,15 @@ export function badges(save: SaveFile, env: SelectorEnv, pid: ProfileId): Badges
     collections: collectionProgress(save, ctx, pid).filter(c => c.complete && !c.claimed).length,
     dailyGift: today && !p.day.dailyGiftClaimed,
     dayComplete: dayCompleteStatus(save, ctx, pid).ready,
+    pet: petBadge(save, env, p),
   };
+}
+
+function petBadge(save: SaveFile, env: SelectorEnv, p: Profile): Badges['pet'] {
+  const info = pet(save, env, p.id);
+  if (info.state === 'none') { const show = p.level >= 2 || questsDone(p) >= 1; return { show, dot: show }; }
+  if (info.state === 'egg') return { show: true, dot: !!info.egg?.ready };
+  return { show: true, dot: info.asks !== null || info.gift === 'ready' };
 }
 
 /** Everything the always-visible HUD shows, in one object. */

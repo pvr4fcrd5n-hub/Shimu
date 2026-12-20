@@ -12,7 +12,7 @@ import {
 } from '../../src/core/pet';
 import { addTask } from '../../src/core/family';
 import { approveQuest, completeLifeQuest, finishStudy, islandEvent, QUESTS_DONE_STAT } from '../../src/core/quests';
-import { pet as petView, type SelectorEnv } from '../../src/core/selectors';
+import { badges, pet as petView, type SelectorEnv } from '../../src/core/selectors';
 import { migrate } from '../../src/core/save/migrations';
 import { loadSave, writeSave } from '../../src/core/save/persist';
 import { packPlayer, unpackPlayer } from '../../src/core/cloud';
@@ -521,6 +521,41 @@ describe('the pet selector', () => {
     // without a time in the env: the save's last change (no decay since then)
     const noTime = petView(h.save, { data: h.data, day: h.ctx().day }, h.pid());
     expect(noTime.needs).toEqual({ food: 70, clean: 70, fun: 70 });
+  });
+
+  it('the HUD badge: no button for a brand-new player, then a dot whenever the pet has something to say', () => {
+    const h = harness();
+    const badge = (now = h.now) => badges(h.save, env(h, now), h.pid())!.pet;
+    expect(prof(h).level).toBe(1);
+    expect(badge()).toEqual({ show: false, dot: false });
+    // the first quest done: the button appears, with a dot ("choose your egg")
+    addDone(h, 1);
+    expect(badge()).toEqual({ show: true, dot: true });
+    // an egg that waits says nothing; an egg that can be opened does
+    ok(h.run((s, ctx) => choosePet(s, ctx, h.pid(), 'ranita')));
+    expect(badge()).toEqual({ show: true, dot: false });
+    addDone(h, P.hatchQuests - 1);
+    expect(badge()).toEqual({ show: true, dot: false });
+    addDone(h, 1);
+    expect(badge()).toEqual({ show: true, dot: true });
+    // a newborn is content; a day and a bit later it asks for something
+    ok(h.run((s, ctx) => hatchPet(s, ctx, h.pid())));
+    expect(badge()).toEqual({ show: true, dot: false });
+    expect(badge(h.now + 30 * HOUR)).toEqual({ show: true, dot: true });
+    // a gift that waits is a dot too, until it is taken
+    setPet(h, { bond: P.levels[P.gift.level - 1] });
+    expect(petView(h.save, env(h), h.pid()).gift).toBe('ready');
+    expect(badge()).toEqual({ show: true, dot: true });
+    ok(gift(h));
+    expect(badge()).toEqual({ show: true, dot: false });
+  });
+
+  it('the HUD badge: a player who already has a level sees the button without a new quest', () => {
+    const h = harness();
+    h.run(s => { s.profiles[h.pid()].level = 2; });
+    expect(badges(h.save, env(h), h.pid())!.pet).toEqual({ show: true, dot: true });
+    // a player this device does not know has no badges at all
+    expect(badges(h.save, env(h), 'p_nadie')).toBeNull();
   });
 });
 

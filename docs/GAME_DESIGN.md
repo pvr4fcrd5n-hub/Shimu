@@ -360,6 +360,14 @@ game. A pet that was left alone is only sleepy and asks for what it needs.
 - **Where it shows.** Once hatched it walks behind its player on every island, and a sibling sees
   it too (on a visit and next to the sibling's avatar): the pet is part of the profile, so it
   travels through the family cloud with the rest of the player's data and needs no server rule.
+- **On screen.** A round button with the pet's face (an egg, or a paw before there is one) sits
+  next to the player's name once the player has finished a first quest or has reached level 2. It
+  carries a dot when there is something to do: an egg to choose, an egg ready to open, a pet that
+  asks for something, a daily gift waiting. Tapping the button, or the pet itself on an island,
+  opens Mi mascota: the pet in its corner of the garden with its three needs, Cariño, and the
+  buttons Comer, Bañar, Jugar and Vestir. A bath is done by rubbing the pet with a finger until it
+  is all foam (a "Tallar" button does the same), then "¡Enjuagar!". On a visit, the sibling's card
+  shows the sibling's pet with its name and Cariño level.
 - **Saved**: `Profile.pet` (`PetState`). Loading repairs a damaged pet (needs clamped to 0–100, an
   outfit limited to owned items in the pet's slots) and drops one whose species is unknown.
 

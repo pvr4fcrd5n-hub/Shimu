@@ -934,7 +934,7 @@ class WorldImpl implements World {
       dist = Math.max((1.95 * (this.h / freeH)) / (2 * tanH), (1.9 * (this.w / freeW)) / (2 * tanH * aspect));
       pitch = 0.12; range = 5;
     } else if (mode === 'pet') {
-      const v = this.petScene.view(portrait);
+      const v = this.petScene.view(portrait, this.h < 700);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 5;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'cinematic' && this.isl) {

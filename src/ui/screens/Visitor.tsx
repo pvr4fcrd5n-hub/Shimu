@@ -5,17 +5,20 @@
  *   sent     the postcard flies into an envelope, hearts, "¡Listo! Sol lo verá en su Buzón."
  *   done     already sent to this sibling today → says so kindly, and with three players offers
  *            the other sibling (one Cariñito per sender → receiver pair per day).
+ * The sibling's pet (Mi mascota) shows with them: its face, its name and its Cariño, or the egg.
  * Nothing leaves the sender's wallet: the pearls are a present from the island.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../core/config';
-import { carinito, otherProfiles, type ProfileCard } from '../../core/selectors';
+import { carinito, otherProfiles, pet as petOf, type PetInfo, type ProfileCard } from '../../core/selectors';
+import { PETS } from '../../data/pets';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, EmptyState, Icon, Panel, confetti, cx, prefersReducedMotion, uiSound, type IconName, type Tone } from '../kit';
 import { centerOf, useOnce } from './shop/parts';
 import { updatedText } from '../cloud/model';
 import { useNow } from '../cloud/useCloud';
+import { petLookOf } from './pet/model';
 import './Visitor.css';
 
 /** Each postcard's picture and colour (same order as the core's CARINITO_MESSAGES). */
@@ -33,6 +36,7 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
   const pid = useProfileId();
   const twin = useSave(s => otherProfiles(s, pid).find(t => t.id === props.profile) ?? null, [pid, props.profile]);
   const car = useSave((s, env) => (pid ? carinito(s, env, pid) : null), [pid]);
+  const pet = useSave((s, env) => petOf(s, env, props.profile), [props.profile]);
   const [pick, setPick] = useState(0);
   const [sent, setSent] = useState<number | null>(null);
   const [wave, setWave] = useState<string | null>(null);
@@ -99,13 +103,14 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
         {state === 'pick' ? (
           <div class="s-vis__top">
             <Twin twin={twin} wave={wave} happy={false} small />
-            {/* beside the small picture there is no room under the name: "Actualizado hace …" goes under the question */}
+            {/* beside the small picture there is no room under the name: "Actualizado hace …" and the pet go under the question */}
             <div class="s-vis__ask-col">
               <h3 class="s-vis__ask">¿Qué Cariñito le mandas a {name}?</h3>
               {ago && <span class="s-vis__ago">{ago}</span>}
+              <PetChip info={pet} />
             </div>
           </div>
-        ) : <Twin twin={twin} wave={wave} happy={state === 'sent'} ago={ago} />}
+        ) : <Twin twin={twin} wave={wave} happy={state === 'sent'} ago={ago} pet={pet} />}
 
         {state === 'pick' && (
           <section class="s-vis__pick">
@@ -169,7 +174,25 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
   );
 }
 
-function Twin({ twin, wave, happy, small, ago }: { twin: ProfileCard; wave: string | null; happy: boolean; small?: boolean; ago?: string | null }) {
+/** The sibling's pet: its face, its name and its Cariño; an egg while it has not hatched. Nothing without one. */
+function PetChip({ info }: { info: PetInfo }) {
+  const look = petLookOf(info);
+  const thumb = useThumb(look ? { kind: 'pet', pet: { ...look, asks: null }, size: 128 } : null);
+  if (!look || !info.species) return null;
+  const egg = look.stage === 'egg';
+  const def = PETS[info.species];
+  return (
+    <span class={cx('s-vis__pet', egg && 'is-egg')} data-pet={look.stage} role="img"
+      aria-label={egg ? 'Cuida un huevo' : `Su mascota: ${info.name || def.name}. Cariño nivel ${info.bond.level}`}>
+      <span class="s-vis__pet-pic">{thumb ? <img src={thumb} alt="" draggable={false} /> : <Icon name="pet" size={26} />}</span>
+      {/* short: beside the small picture the column is narrow, and the face already says "a pet" */}
+      <span class="s-vis__pet-text">{egg ? <>Cuida un <b>huevo</b></> : <b>{info.name || 'Su mascota'}</b>}</span>
+      {!egg && <span class="s-vis__pet-bond"><Icon name="heart" size={20} />{info.bond.level}</span>}
+    </span>
+  );
+}
+
+function Twin({ twin, wave, happy, small, ago, pet }: { twin: ProfileCard; wave: string | null; happy: boolean; small?: boolean; ago?: string | null; pet?: PetInfo }) {
   const thumb = useThumb({ kind: 'avatar', avatar: twin.avatar, outfit: twin.outfit, pose: 'full', size: 320 });
   return (
     <div class={cx('s-vis__twin', happy && 'is-happy', small && 'is-small')}>
@@ -179,6 +202,7 @@ function Twin({ twin, wave, happy, small, ago }: { twin: ProfileCard; wave: stri
         : <span class="s-vis__pic s-vis__pic--none" aria-label={twin.name}><Icon name="hug" size={72} /></span>}
       <span class="s-vis__name">{twin.name}</span>
       {ago && <span class="s-vis__ago">{ago}</span>}
+      {pet && <PetChip info={pet} />}
       {wave && <span class="s-vis__wave" key={wave}>{wave}</span>}
     </div>
   );

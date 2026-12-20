@@ -185,6 +185,37 @@
 }
 .s-vis__gift b { font-family: var(--font-display); font-weight: var(--fw-bold); }
 
+/* the sibling's pet: a small chip (its face, its name, its Cariño) */
+.s-vis__pet {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--r-pill);
+  background: var(--c-honey-soft);
+  font-size: var(--fs-md);
+  line-height: 1.2;
+}
+.s-vis__pet-pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--c-honey);
+}
+.s-vis__pet-pic img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.5) translateY(6%); -webkit-user-drag: none; }
+.s-vis__pet.is-egg .s-vis__pet-pic img { transform: scale(1.12); }
+.s-vis__pet-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-vis__pet-text b { font-family: var(--font-display); font-weight: var(--fw-bold); }
+.s-vis__pet-bond { flex: none; display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-display); font-weight: var(--fw-bold); color: var(--c-berry-ink); }
+.s-vis__twin .s-vis__pet { margin-top: 10px; justify-self: center; width: max-content; max-width: min(320px, 90vw); }
+
 /* sent */
 .s-vis__sent, .s-vis__done {
   display: flex;
