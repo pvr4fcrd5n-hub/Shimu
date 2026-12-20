@@ -53,26 +53,34 @@ function StyleTile({ o, surface, onPick }: { o: StyleOption; surface: 'wall' | '
   );
 }
 
-/** How big the casita is and what Castor can do about it. */
-function GrowCard({ info }: { info: RoomInfo }) {
+/** How big the casita is and what Castor can do about it; a tap goes to his workshop (while it can still grow). */
+function GrowCard({ info, onGo }: { info: RoomInfo; onGo: () => void }) {
   const e = info.expansion;
   let text: string;
   if (e.next === null) text = '¡Tu casita ya es de las más grandes!';
   else if (e.can) text = `¡Ya puedes! Castor puede hacer tu casita más grande por ${formatNumber(e.pearls)} perlas.`;
   else if (!e.levelOk) text = `Castor puede hacerla más grande cuando llegues al nivel ${e.level}.`;
   else text = `Castor puede hacerla más grande por ${formatNumber(e.pearls)} perlas. ¡Sigue juntando!`;
-  return (
-    <div class={cx('s-room__grow', e.can && 'is-ready')} data-grow={e.can ? 'ready' : e.next === null ? 'max' : 'later'}>
+  const body = (
+    <>
       <span class="s-room__grow-size" aria-hidden="true">
         <Icon name="home" size={30} />
         <b>{info.size}×{info.size}</b>
       </span>
-      <p class="s-room__grow-text">
+      <span class="s-room__grow-text">
         <span class="u-sr-only">Tu casita mide {info.size} por {info.size}. </span>
         {text}
-      </p>
+      </span>
       {e.next !== null && !e.can && e.levelOk && <span class="s-room__grow-pearl" aria-hidden="true"><Icon name="pearl" size={22} />{formatNumber(e.pearls)}</span>}
-    </div>
+    </>
+  );
+  if (e.next === null) return <div class="s-room__grow" data-grow="max">{body}</div>;
+  return (
+    <button type="button" class={cx('s-room__grow is-tap', e.can && 'is-ready')} data-grow={e.can ? 'ready' : 'later'} onClick={onGo}>
+      {body}
+      <span class="s-room__go" aria-hidden="true"><Icon name="next" size={22} mono /></span>
+      <span class="u-sr-only"> Ir al Taller de Castor.</span>
+    </button>
   );
 }
 
@@ -149,6 +157,14 @@ export function Tray({ info, onAdded }: TrayProps) {
     app.audio.sfx('equip');
   };
 
+  // the notes that say where more comes from are one tap away from that shop
+  const go = (to: 'expand' | 'styles' | 'furniture'): void => {
+    if (justOpened()) return;
+    uiSound('tap');
+    if (to === 'furniture') app.ui.open('shop', { tab: 'furniture' });
+    else app.ui.open('workshop', { tab: to });
+  };
+
   const tabInfo = TABS.find(t => t.id === tab)!;
 
   return (
@@ -178,10 +194,11 @@ export function Tray({ info, onAdded }: TrayProps) {
                 <StyleTile o={o} surface="floor" onPick={() => applyStyle(o, 'floor')} />
               </div>
             ))}
-            {info.walls.length + info.floors.length <= 2 && (
-              <p class="s-room__shelf-note">Castor vende papel tapiz y pisos nuevos cada día.</p>
-            )}
-            <GrowCard info={info} />
+            <button type="button" class="s-room__shelf-go" onClick={() => go('styles')} data-go="styles">
+              <span>Castor vende papel tapiz y pisos nuevos cada día.</span>
+              <b>Ir al Taller<Icon name="next" size={18} mono /></b>
+            </button>
+            <GrowCard info={info} onGo={() => go('expand')} />
           </>
         ) : items.length ? (
           <>
@@ -190,15 +207,19 @@ export function Tray({ info, onAdded }: TrayProps) {
                 <FurnitureTile t={t} onPick={() => add(t)} />
               </div>
             ))}
-            {/* everything of this kind already stands in the room: say where more comes from */}
-            {items.every(t => t.free <= 0) && (
-              <p class="s-room__shelf-note">Todo está en tu cuarto. Lo nuevo sale en las cajitas y con Tito.</p>
-            )}
+            {/* the end of the shelf says where more comes from (and when every piece of this kind already stands in the room) */}
+            <button type="button" class="s-room__shelf-go" onClick={() => go('furniture')} data-go="furniture">
+              <span>{items.every(t => t.free <= 0) ? 'Todo está en tu cuarto. Lo nuevo sale en las cajitas y con Tito.' : 'Lo nuevo sale en las cajitas y con Tito.'}</span>
+              <b>Ver Muebles<Icon name="next" size={18} mono /></b>
+            </button>
           </>
         ) : (
           <div class="s-room__empty">
             <span class="s-room__empty-art" aria-hidden="true">{tabInfo.art}</span>
-            <p class="s-room__empty-text"><b>{tabInfo.empty}</b> Salen en las cajitas, en los Muebles de Tito y en las Colecciones.</p>
+            <p class="s-room__empty-text"><b>{tabInfo.empty}</b> Salen en las cajitas, con Tito y en las Colecciones.</p>
+            <button type="button" class="s-room__shelf-go is-wide" onClick={() => go('furniture')} data-go="furniture" aria-label="Ver los Muebles de Tito">
+              <b>Ver Muebles<Icon name="next" size={18} mono /></b>
+            </button>
           </div>
         )}
       </div>

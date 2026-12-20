@@ -294,6 +294,37 @@
   box-shadow: inset 0 0 0 2px var(--c-sky);
 }
 .s-room__grow.is-ready { background: var(--c-leaf-soft); box-shadow: inset 0 0 0 2px var(--c-leaf); }
+/* while the casita can still grow the card is a button to Castor's workshop */
+.s-room__grow.is-tap { color: inherit; text-align: left; cursor: pointer; transition: transform var(--dur-press) var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.s-room__grow.is-tap:active { transform: translateY(var(--press)) scale(0.98); }
+.s-room__grow.is-tap:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.s-room__go { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--c-teal-ink); background: rgb(255 255 255 / 0.7); }
+.s-room__grow.is-ready .s-room__go { color: #fff; background: var(--c-moss); }
+/* "where more comes from", one tap away from that shop */
+.s-room__shelf-go {
+  flex: none;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 168px;
+  min-height: var(--tap);
+  padding: 10px 12px;
+  border-radius: var(--r-lg);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  text-align: left;
+  color: var(--ink-soft);
+  background: var(--surface-raised);
+  box-shadow: 0 3px 0 var(--c-paper-lip);
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.s-room__shelf-go b { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); color: var(--c-berry-ink, var(--ink)); white-space: nowrap; }
+.s-room__shelf-go:active { transform: translateY(var(--press)) scale(0.98); }
+.s-room__shelf-go:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.s-room__shelf-go.is-wide { flex: none; width: auto; align-items: center; justify-content: center; padding: 8px 14px; }
 .s-room__grow-size {
   flex: none;
   display: flex;
@@ -337,6 +368,13 @@
 .s-room__empty-art > * { transform: scale(1.35); }
 .s-room__empty-text { margin: 0; font-size: var(--fs-md); line-height: 1.3; color: var(--ink-soft); }
 .s-room__empty-text b { display: block; color: var(--ink); font-family: var(--font-display); font-weight: var(--fw-semi); }
+.s-room__empty-text { flex: 1 1 0; min-width: 0; }
+/* an upright phone: the words and the button share one short row (the tab above already shows the
+   drawing). After the base rules on purpose: the same selector written earlier would lose. */
+@media (max-width: 520px) and (max-aspect-ratio: 1/1) {
+  .s-room__empty-art { display: none; }
+  .s-room__empty { gap: 10px; }
+}
 
 /* the picked piece: its name, Girar, Guardar. Phones: in the sky above the room (under the top bar),
    where it never hides the floor; tablets: at the bottom of the free area. */
@@ -593,8 +631,10 @@
   }
   .s-room__shelf-h { grid-column: 1 / -1; flex-direction: row; width: 100%; justify-content: flex-start; padding: 6px 12px; }
   .s-room__shelf-note,
+  .s-room__shelf-go,
   .s-room__grow,
   .s-room__empty { grid-column: 1 / -1; width: 100%; }
+  .s-room__shelf-go.is-wide { width: auto; }
   .s-room__shelf-note { font-size: var(--fs-md); }
   .s-room__empty { flex-direction: column; text-align: center; padding: 20px 8px; }
   .s-room__picked {

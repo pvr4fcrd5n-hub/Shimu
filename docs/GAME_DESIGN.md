@@ -296,7 +296,10 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
   room with Decorar. **Taller de Castor** has two tabs: "Papel y pisos" (4 wallpapers/floors a
   day; after buying, "Ponerlo ahora" puts it up at once) and "Ampliar" (the two floors drawn to
   scale, what is needed — level and pearls — each with a tick or "Te faltan…", a confirm, then
-  "Ir a mi casita"); it opens on "Ampliar" when the upgrade can be done now. Gift boxes can hold
+  "Ir a mi casita"); it opens on "Ampliar" when the upgrade can be done now. From Decorar the
+  shops are one tap away: the end of each furniture shelf reads "Ver Muebles" (Tito's tab), the
+  Estilo shelf "Ir al Taller", and the card with the casita's size opens "Ampliar" while the
+  casita can still grow. Gift boxes can hold
   furniture (a piece not owned yet); furniture sets are **Colecciones** with a bonus; fiesta
   pieces are sold only in season.
 - Two showpieces move: the **Acuario de Arrecife** (fish swim, bubbles rise, its own cool glow at
