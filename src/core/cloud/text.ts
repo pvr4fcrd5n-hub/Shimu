@@ -185,6 +185,18 @@ export function unpackPlayer(text: unknown, id: ProfileId): TextResult<Profile> 
   return p ? { ok: true, value: p } : bad('invalid');
 }
 
+/** The save version a player's text was written with, or null when the text cannot be read. */
+export function playerTextVersion(text: unknown): number | null {
+  if (typeof text !== 'string' || !text) return null;
+  let json: string | null;
+  try { json = unpackText(text); } catch { json = null; }
+  if (json === null) return null;
+  try {
+    const raw: unknown = JSON.parse(json);
+    return isObj(raw) && typeof raw.v === 'number' && Number.isInteger(raw.v) && raw.v >= 0 ? raw.v : null;
+  } catch { return null; }
+}
+
 /** What brothers and sisters see before the data arrives. */
 export interface PlayerCard { name: string; stage: ProfileStage; avatar: AvatarSpec; outfit: EquippedOutfit; level: number }
 

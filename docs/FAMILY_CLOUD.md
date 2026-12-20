@@ -218,6 +218,13 @@ way, also when it is local there. The confirmation text says it is deleted on ev
   which tick every half minute while a child plays: `progressSum`), so a parent sees "Avance
   guardado" only for real progress; then the player becomes a copy. If that player was
   being played, the game returns to the title screen and says they now play on another device.
+- **A row written by an older version of the game** (its text says a lower save version) cannot
+  carry what that version does not know. If taking it would remove the pet this device still holds
+  of that player, the device's copy goes to `parked[id]` first (unless something is parked there
+  already), whether the player was local or a copy. An out-of-date device that forces its old
+  progress ("Usar este avance" there) can therefore never erase a pet for good: every up-to-date
+  device that had it offers it back. Between two devices of the same version nothing is parked:
+  that choice is the parent's.
 - A row with **our** device id and an unexpected revision is our own upload whose answer got lost:
   take the revision, forget the fingerprint, carry on.
 - **Parked progress** is offered to the parent in "Familia y dispositivos": "Usar este avance"

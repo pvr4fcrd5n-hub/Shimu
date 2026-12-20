@@ -515,6 +515,8 @@ export function badges(save: SaveFile, env: SelectorEnv, pid: ProfileId): Badges
 
 function petBadge(save: SaveFile, env: SelectorEnv, p: Profile): Badges['pet'] {
   const info = pet(save, env, p.id);
+  // a stored pet this version cannot show (a newer version's species): no button, and no new egg over it
+  if (info.state === 'none' && p.pet) return { show: false, dot: false };
   if (info.state === 'none') { const show = p.level >= 2 || questsDone(p) >= 1; return { show, dot: show }; }
   if (info.state === 'egg') return { show: true, dot: !!info.egg?.ready };
   return { show: true, dot: info.asks !== null || info.gift === 'ready' };

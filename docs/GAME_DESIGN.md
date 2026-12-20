@@ -369,7 +369,10 @@ game. A pet that was left alone is only sleepy and asks for what it needs.
   is all foam (a "Tallar" button does the same), then "¡Enjuagar!". On a visit, the sibling's card
   shows the sibling's pet with its name and Cariño level.
 - **Saved**: `Profile.pet` (`PetState`). Loading repairs a damaged pet (needs clamped to 0–100, an
-  outfit limited to owned items in the pet's slots) and drops one whose species is unknown.
+  outfit limited to owned items in the pet's slots) and drops only what is not a pet at all. A pet
+  of a species this version does not know (a newer version's, seen after a rollback) is kept
+  exactly as stored and not shown: no button, no new egg over it, until the game is updated again.
+  New species or colour variants therefore never need a save migration.
 
 ## 8. Brothers and sisters
 

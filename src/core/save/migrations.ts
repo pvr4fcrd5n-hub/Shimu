@@ -400,15 +400,28 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
   return out;
 }
 
+/** A pet of a species this version does not know is kept as stored up to this many characters of JSON. */
+const UNKNOWN_PET_MAX = 4000;
+
 /**
  * A stored pet made valid against its (already normalized) player, or null when it is not a pet
- * this version knows (no object, unknown species). Needs clamped to 0..100, `at` a finite time,
- * Cariño a whole number ≥ 0, the variant in range, the outfit only owned pieces in pet slots,
- * `today` well formed, and an egg never counting from more quests than the player has done.
- * Unknown fields are kept (a newer version's extra data).
+ * at all (no object, no species name). Needs clamped to 0..100, `at` a finite time, Cariño a whole
+ * number ≥ 0, the outfit only owned pieces in pet slots, `today` well formed, and an egg never
+ * counting from more quests than the player has done. Unknown fields are kept (a newer version's
+ * extra data), and so is a whole-number variant this version has no colours for (the look wraps).
+ *
+ * A pet of a species this version does not know is most likely a newer version's pet seen after a
+ * rollback: it is kept exactly as stored and simply not shown (every reader asks `isPetSpecies`),
+ * so going back a version can never delete a child's pet.
  */
 export function normalizePet(v: unknown, p: Profile, now: Ms): PetState | null {
-  if (!isObj(v) || !PET_SPECIES.includes(v.species as PetSpeciesId)) return null;
+  if (!isObj(v)) return null;
+  if (!PET_SPECIES.includes(v.species as PetSpeciesId)) {
+    if (typeof v.species !== 'string' || !/^[a-z][a-z0-9_]{1,31}$/.test(v.species)) return null;
+    let size = Infinity;
+    try { size = JSON.stringify(v).length; } catch { /* not plain data: not a pet */ }
+    return size <= UNKNOWN_PET_MAX ? (v as unknown as PetState) : null;
+  }
   const P = CONFIG.pet;
   const rawNeeds = isObj(v.needs) ? v.needs : {};
   const needs = {} as Record<PetNeed, number>;
@@ -428,7 +441,7 @@ export function normalizePet(v: unknown, p: Profile, now: Ms): PetState | null {
   const pet: PetState = {
     ...v,
     species: v.species as PetSpeciesId,
-    variant: variant >= 0 && variant < P.variants ? variant : 0,
+    variant: variant >= 0 && variant < 100 ? variant : 0,
     name: cleanText(v.name, P.nameMax),
     stage,
     eggFrom: Math.min(nonNegInt(v.eggFrom), done),

@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import * as sel from '../../src/core/selectors';
 import { SAVE_VERSION, type LifeQuest, type ProfileId } from '../../src/core/types';
-import { packText } from '../../src/core/util/codec';
+import { packText, unpackText } from '../../src/core/util/codec';
+import { unpackPlayer } from '../../src/core/cloud';
 import { CONFIG } from '../../src/core/config';
 import { expectOk, localMs } from './helpers';
 import { AV, Device, lifeQuests, passHours, Server } from './cloud_sim';
@@ -405,5 +406,56 @@ describe('Mi mascota travels with its player', () => {
     await rounds(srv, [tab2, tab, phone]);
     expect(tab.save.profiles[A].pet).toEqual(tab2.save.profiles[A].pet);
     expect(phone.save.profiles[A].pet!.bond).toBe(2);
+  });
+
+  it('an out-of-date device forces its old progress over a player with a pet: the pet is kept aside and comes back', async () => {
+    const { srv, tab, phone, A, code } = await family({ approval: false });
+    for (const title of ['Regar', 'Leer']) {
+      expectOk(tab.a.addTask({ title, icon: 'star', category: 'hogar', effort: 1, schedule: { kind: 'daily' }, needsApproval: false }));
+    }
+    expectOk(tab.a.selectProfile(A));
+    expectOk(tab.a.petChoose('pinguinito'));
+    for (const title of ['Tender la cama', 'Regar', 'Leer']) expectOk(tab.a.completeQuest(quest(tab, A, title)!.id));
+    expectOk(tab.a.petHatch());
+    expectOk(tab.a.petName('Copo'));
+    await rounds(srv, [tab, phone]);
+    const mine = JSON.parse(JSON.stringify(tab.save.profiles[A].pet));
+    expect(tab.save.cloud!.parked).toEqual({});
+
+    /** Another device writes Ana's row with force ("Usar este avance" there): her data without the pet, as save version `v`. */
+    const forceWithoutPet = async (v: number, device: string) => {
+      const row = (await srv.call('GET', `/api/v1/f/${code}/p/${A}`)).json;
+      const text = JSON.parse(unpackText(row.data)!);
+      delete text.profile.pet;
+      const data = packText(JSON.stringify({ ...text, v }));
+      expect((await srv.call('PUT', `/api/v1/f/${code}/p/${A}`, { rev: row.rev, device, card: row.card, data, force: true })).status).toBe(200);
+    };
+
+    // a device that still runs the previous version knows nothing about pets and cannot show what it erases
+    await forceWithoutPet(SAVE_VERSION - 1, 'dev_old');
+    await rounds(srv, [tab, phone]);
+    expect(sel.profileList(tab.save).find(c => c.id === A)!.here).toBe(false);
+    expect(tab.save.profiles[A].pet).toBeUndefined(); // the copy shows what the family has now
+    const parked = sel.cloudParked(tab.save, A)!;
+    expect(parked).not.toBeNull();
+    const kept = unpackPlayer(parked.data, A);
+    expect(kept.ok && kept.value.pet).toEqual(mine);
+    expect(sel.cloudInfo(tab.save).players.find(pl => pl.card.id === A)!.parkedAt).not.toBeNull();
+    // the phone only ever had a copy that was the same as the family's: it parks too (it held the pet), harmlessly
+    // the parent brings the kept progress back on the tablet: the pet is there again, everywhere
+    expectOk(await tab.bring(srv, A, { parked: true }));
+    expect(sel.cloudParked(tab.save, A)).toBeNull();
+    expect(tab.save.profiles[A].pet).toEqual(mine);
+    await rounds(srv, [tab, phone]);
+    expect(phone.save.profiles[A].pet).toEqual(mine);
+    expect(sel.pet(phone.save, phone.env(), A)).toMatchObject({ state: 'pet', name: 'Copo' });
+
+    // between two devices of this version it stays the parent's own choice: nothing is kept aside
+    if (sel.cloudParked(phone.save, A)) expectOk(phone.a.cloudDropParked(A));
+    await forceWithoutPet(SAVE_VERSION, 'dev_same');
+    await rounds(srv, [tab, phone]);
+    expect(tab.save.profiles[A].pet).toBeUndefined();
+    expect(sel.cloudParked(tab.save, A)).toBeNull();
+    expect(sel.cloudParked(phone.save, A)).toBeNull();
   });
 });

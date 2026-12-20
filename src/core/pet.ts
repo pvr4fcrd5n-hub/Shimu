@@ -258,7 +258,8 @@ export function petGiftReward(p: Profile, data: Catalogs, day: DayKey): Reward {
 function hatched(save: SaveFile, pid: ProfileId): Result<{ p: Profile; pet: PetState }> {
   const p = getProfile(save, pid);
   if (!p) return fail('not_found');
-  if (!p.pet) return fail('no_pet');
+  // a pet of a species this version does not know (a newer version's) is kept and left alone
+  if (!p.pet || !isPetSpecies(p.pet.species)) return fail('no_pet');
   if (p.pet.stage !== 'pet') return fail('egg');
   return ok({ p, pet: p.pet });
 }
@@ -287,7 +288,7 @@ export function hatchPet(save: SaveFile, ctx: Ctx, pid: ProfileId): Result<PetHa
   const p = getProfile(save, pid);
   if (!p) return fail('not_found');
   const pet = p.pet;
-  if (!pet) return fail('no_pet');
+  if (!pet || !isPetSpecies(pet.species)) return fail('no_pet');
   if (pet.stage !== 'egg') return fail('already_done');
   if (!eggProgress(p)?.ready) return fail('not_ready');
   pet.stage = 'pet';

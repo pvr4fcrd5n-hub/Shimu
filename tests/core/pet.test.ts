@@ -605,7 +605,7 @@ describe('saved data: Profile.pet', () => {
     const m = migrate(raw, h.now)!;
     const pet = m.profiles[h.pid()].pet!;
     expect(pet).toEqual({
-      species: 'ranita', variant: 0, name: 'Lola la rana', stage: 'egg', eggFrom: prof(h).stats[QUESTS_DONE_STAT],
+      species: 'ranita', variant: 9, name: 'Lola la rana', stage: 'egg', eggFrom: prof(h).stats[QUESTS_DONE_STAT],
       needs: { food: 100, clean: 0, fun: P.bornNeeds }, at: h.now, bond: 0, outfit: { head: 'st_cap' },
       today: { day: '', feed: 0, bath: 2, play: 0, pat: 0, gift: false }, extra: { keep: true },
     });
@@ -619,15 +619,65 @@ describe('saved data: Profile.pet', () => {
     expect(g.run((s, ctx) => patPet(s, ctx, h.pid())).ok).toBe(true);
   });
 
-  it('a pet of an unknown species (or not an object) is dropped; the player stays', () => {
+  it('what is not a pet at all is dropped; the player stays', () => {
     const h = withPet();
-    for (const bad of [{ ...petOf(h), species: 'unicornio' }, 'pet', 42, null, []]) {
+    const huge = { ...petOf(h), species: 'unicornio', junk: 'x'.repeat(5000) };
+    for (const bad of ['pet', 42, null, [], { ...petOf(h), species: 7 }, { ...petOf(h), species: 'Uni Cornio!' }, { ...petOf(h), species: 'x'.repeat(40) }, huge]) {
       const raw = JSON.parse(JSON.stringify(h.save));
       raw.profiles[h.pid()].pet = bad;
       const m = migrate(raw, h.now)!;
       expect('pet' in m.profiles[h.pid()]).toBe(false);
       expect(m.profiles[h.pid()].wallet).toEqual(prof(h).wallet);
     }
+  });
+
+  it('a variant this version has no colours for is kept (the look wraps); a broken one becomes 0', () => {
+    const h = withPet();
+    const load = (variant: unknown) => {
+      const raw = JSON.parse(JSON.stringify(h.save));
+      raw.profiles[h.pid()].pet.variant = variant;
+      return migrate(raw, h.now)!.profiles[h.pid()].pet!.variant;
+    };
+    expect(load(P.variants + 2)).toBe(P.variants + 2);
+    for (const broken of [-1, 1e9, 'x', null]) expect(load(broken)).toBe(0);
+    expect(load(1.7)).toBe(1);
+  });
+
+  it('a pet of a species this version does not know (a newer version’s) is kept as it is and left alone', () => {
+    const h = withPet();
+    const future = { ...JSON.parse(JSON.stringify(petOf(h))), species: 'unicornio', variant: 7, stage: 'pet', horn: { glow: true }, needs: { food: 50, clean: 50, fun: 50, magic: 9 } };
+    const raw = JSON.parse(JSON.stringify(h.save));
+    raw.profiles[h.pid()].pet = future;
+    // loading, saving and the family cloud's text all carry it unchanged
+    const m = migrate(raw, h.now)!;
+    expect(m.profiles[h.pid()].pet).toEqual(future);
+    const st = new MemoryStorage();
+    writeSave(st, m);
+    const back = loadSave(st, h.now + 1000);
+    expect(back.save.profiles[h.pid()].pet).toEqual(future);
+    const viaCloud = unpackPlayer(packPlayer(m.profiles[h.pid()]), h.pid());
+    expect(viaCloud.ok && viaCloud.value.pet).toEqual(future);
+    // this version shows no pet and no button, and nothing can touch or replace it
+    const g = createHarness({ profiles: 0, now: h.now });
+    g.save = m;
+    const e: SelectorEnv = { data: g.data, day: g.ctx().day, now: g.now };
+    expect(petView(g.save, e, h.pid()).state).toBe('none');
+    expect(badges(g.save, e, h.pid())!.pet).toEqual({ show: false, dot: false });
+    const before = JSON.stringify(g.save);
+    const pid = h.pid();
+    const tries = [
+      g.run((s, ctx) => choosePet(s, ctx, pid, 'pollito')),
+      g.run((s, ctx) => hatchPet(s, ctx, pid)),
+      g.run((s, ctx) => feedPet(s, ctx, pid, null)),
+      g.run((s, ctx) => bathePet(s, ctx, pid)),
+      g.run((s, ctx) => playPet(s, ctx, pid)),
+      g.run((s, ctx) => patPet(s, ctx, pid)),
+      g.run((s, ctx) => namePet(s, ctx, pid, 'Otro')),
+      g.run((s, ctx) => dressPet(s, ctx, pid, 'head', null)),
+      g.run((s, ctx) => petDailyGift(s, ctx, pid)),
+    ];
+    for (const r of tries) expect(r.ok).toBe(false);
+    expect(JSON.stringify(g.save)).toBe(before);
   });
 
   it('the family cloud\u2019s player text carries the pet unchanged', () => {

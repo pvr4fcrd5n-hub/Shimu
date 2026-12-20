@@ -13,7 +13,7 @@
  */
 import { CONFIG } from '../config';
 import { fail, ok, okVoid, type Ctx, type Result } from '../ctx';
-import type { CloudState, Ms, Profile, ProfileId, SaveFile } from '../types';
+import { SAVE_VERSION, type CloudState, type Ms, type Profile, type ProfileId, type SaveFile } from '../types';
 import { getProfile } from '../common';
 import { ensureDay, refreshAllLifeQuests } from '../quests';
 import { forgetInFamily, removePlayer } from '../family';
@@ -24,7 +24,7 @@ import { applyDoc, familyDoc, mergeDocs, mergeOrder } from './merge';
 import {
   clockAgrees, cloudDevice, emptyCloud, isCloudId, markFeedLettersReceived, normalizeCode, pruneOutbox, pruneParked,
 } from './state';
-import { packPlayer, profileSum, progressSum, stableStringify, unpackDoc, unpackPlayer, type FamilyDoc } from './text';
+import { packPlayer, playerTextVersion, profileSum, progressSum, stableStringify, unpackDoc, unpackPlayer, type FamilyDoc } from './text';
 
 // ───────────── what the server answered ─────────────
 
@@ -469,6 +469,13 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
       becomeLocal(save, ctx, r.id, r.rev, toDevice(snap, ctx, r.at), u.value, r.data);
       res.adopted.push(r.id);
       continue;
+    }
+    // A row written by an older version of the game cannot carry what that version does not know.
+    // If it would take away the pet this device still holds of the player, that copy is kept aside
+    // ("Avance guardado"): an out-of-date device must never be able to erase a pet for good.
+    const had = save.profiles[r.id];
+    if (had?.pet && !u.value.pet && !cloud.parked[r.id] && (playerTextVersion(r.data) ?? SAVE_VERSION) < SAVE_VERSION) {
+      cloud.parked[r.id] = { at: ctx.now, data: packPlayer(had) };
     }
     putProfile(save, u.value);
     cloud.seen[r.id] = { rev: r.rev, at: toDevice(snap, ctx, r.at), device: r.device };
