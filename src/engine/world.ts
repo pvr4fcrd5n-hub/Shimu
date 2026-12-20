@@ -864,8 +864,9 @@ class WorldImpl implements World {
    * the camera, `full` the distance from which both fit side by side.
    *
    * Of the candidates it takes one with as little as possible in the way (a lamp post, a tree, a
-   * house; something that only grazes a foot or the top of a head counts for little) and where the
-   * player does not cover the friend; then the nearest to `ideal`; then the one the camera has to
+   * house; something that only grazes a foot or the top of a head counts for little), with nothing
+   * right at the lens (a string of lights that crosses the picture) and where the player does not
+   * cover the friend; then the nearest to `ideal`; then the one the camera has to
    * travel least to reach. Something in the way from every side? It first looks from higher up, over
    * a planter or a table, and only then comes closer and turns to the friend (the player is then
    * partly out of the picture): a close friend beats a tree trunk.
@@ -877,6 +878,7 @@ class WorldImpl implements World {
     // the way the friend looks: at the player (or at the usual camera when the player is right on top)
     const front = sep > 0.05 ? Math.atan2(a.x - b.x, a.z - b.z) : 0;
     let best: { yaw: number; zoom: number; pitch: number } = { yaw: 0, zoom: 1, pitch: TALK_PITCH[0]! }, bestCost = Infinity;
+    const cam = this.stage?.camera, tanH = Math.tan(((cam?.fov ?? 32) * Math.PI) / 360), tanW = tanH * (cam?.aspect ?? 1);
     // Something in the way? First another side, or a look from higher up (over a planter, a table, a
     // bush) with both still in the picture; coming closer, which pushes the player out of it, is last.
     for (const zoom of [1, 0.82, 0.68]) {
@@ -892,6 +894,8 @@ class WorldImpl implements World {
             let cost = fixed + Math.abs(delta - ideal) * 0.7 + Math.abs(angleDelta(this.camYaw, yaw)) * 0.2;
             cost += (isl.blockedView(cx, cy, cz, a.x, t.y, a.z, true) * (zoom < 1 ? 0.5 : 1) + isl.blockedView(cx, cy, cz, b.x, t.y, b.z, true)) * 1.2;
             cost += isl.blockedView(cx, cy, cz, t.x, t.y, t.z, true) * 0.5;
+            // nothing right at the lens either, even when it covers nobody (a string of lights, a post)
+            cost += Math.min(2, isl.nearLens(cx, cy, cz, t.x, t.y, t.z, tanW, tanH)) * 0.9;
             // the one in front must not cover the other (least of all the friend's face); from higher up it covers less
             const ax = a.x - cx, az = a.z - cz, bx = b.x - cx, bz = b.z - cz;
             const da = Math.max(0.5, Math.hypot(ax, az)), db = Math.max(0.5, Math.hypot(bx, bz));

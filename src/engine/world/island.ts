@@ -16,6 +16,8 @@ import { buildTerrain, type Terrain } from './terrain';
 /** Something tall enough to get between the camera and a conversation: a circle from `bottom` to `top`. */
 /** `of` = which prop it is a piece of (a tree is several rings, a string of flags a row of pieces). */
 interface ViewBlocker { x: number; z: number; r: number; top: number; bottom: number; of: number }
+/** Nearer to the camera than this (metres), a thing inside the picture is in the way of the picture itself. */
+const LENS_NEAR = 2.4;
 
 export interface PropInst {
   def: PropPlacement;
@@ -345,8 +347,9 @@ export class Island {
         const h = cy + (ty - cy) * t;
         const over = h + 0.25 + 0.6 * t;
         if (b.bottom > over) continue; // it hangs above the view of the head
-        // a thin pole hides a sliver, a trunk or a wall hides the friend
-        let c = (1 + (1 - t) * 1.5) * Math.min(1, Math.max(0.3, b.r / 0.35));
+        // a thin pole beside the character hides a sliver, a trunk or a wall hides the friend; the
+        // same pole close to the lens is as wide on the screen as the character behind it
+        let c = (1 + (1 - t) * 1.5) * Math.min(1, Math.max(0.3, b.r / Math.max(t, 0.2) / 0.35));
         if (graded) {
           // How far up the one behind it does the thing reach, seen from this camera? (Its far edge
           // reaches highest.) Under a fifth of the body (the feet) is nothing; three fifths is all.
@@ -366,6 +369,35 @@ export class Island {
     };
     scan(this.blockers); inside(this.blockers);
     if (this.season === 'fiesta') { scan(this.festBlockers); inside(this.festBlockers); }
+    return cost;
+  }
+
+  /**
+   * How much stands right at the lens, inside the picture, whoever it covers: a string of lights, a
+   * post or a branch one step from the camera crosses half the screen. 0 with nothing nearer than
+   * `LENS_NEAR`, about 1 for one thing at the lens. The camera is at `c` and looks at `t`; `tanW` and
+   * `tanH` are half the picture's width and height per metre of distance.
+   */
+  nearLens(cx: number, cy: number, cz: number, tx: number, ty: number, tz: number, tanW: number, tanH: number): number {
+    const dx = tx - cx, dz = tz - cz, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+    const fall = (ty - cy) / len;
+    let cost = 0;
+    const scan = (list: ViewBlocker[]): void => {
+      // the pieces of one prop follow each other in the list: the nearest of them counts, not their sum
+      let of = 0, most = 0;
+      for (const b of list) {
+        const rx = b.x - cx, rz = b.z - cz, along = rx * ux + rz * uz;
+        if (along < 0.1 || along - b.r > LENS_NEAR) continue;
+        if (Math.abs(rx * uz - rz * ux) - b.r > along * tanW) continue; // beside the picture
+        const mid = cy + fall * along, half = along * tanH + 0.15;
+        if (b.bottom > mid + half || b.top < mid - half) continue; // above or below it
+        const c = 1 - Math.max(0, along - b.r) / LENS_NEAR;
+        if (b.of === of) { if (c > most) { cost += c - most; most = c; } }
+        else { cost += c; of = b.of; most = c; }
+      }
+    };
+    scan(this.blockers);
+    if (this.season === 'fiesta') scan(this.festBlockers);
     return cost;
   }
 
