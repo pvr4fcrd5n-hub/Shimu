@@ -1,0 +1,211 @@
+/* Taller de Castor: wallpaper and floor cards, and the "Ampliar mi casita" card with two little floors. */
+.s-wk.k-panel { max-width: none; height: 100%; }
+.s-wk .k-panel__body { display: flex; flex-direction: column; gap: var(--sp-4); }
+.s-wk__panel { display: flex; flex-direction: column; gap: var(--sp-5); }
+
+/* ── Papel y pisos ── */
+.s-wk__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-3); padding-top: var(--sp-2); }
+@media (min-width: 640px) { .s-wk__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-5) var(--sp-4); } }
+
+.s-wk__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 236px;
+  padding: var(--sp-5) var(--sp-3) var(--sp-3);
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-paper);
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+  transition: transform var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.s-wk__card:active { transform: translateY(var(--press)) scale(0.98); }
+.s-wk__card:focus-visible { outline: none; box-shadow: var(--ring-focus), var(--shadow-paper); }
+.s-wk__kind {
+  padding: 2px 12px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xs);
+  color: var(--c-peach-ink);
+  background: var(--c-peach-soft);
+}
+/* with the "Nuevo" ribbon across the corner the label moves to the other side */
+.s-wk__card.is-new .s-wk__kind { align-self: flex-end; }
+/* a swatch is a square of pattern: show it as a sample on a soft rounded plate, not on a round disc */
+.s-wk__pic.s-ppl__pic {
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--c-peach-soft) 55%, var(--surface-raised));
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--c-peach) 22%, transparent);
+}
+.s-wk__pic.s-ppl__pic img { width: 100%; height: 100%; border-radius: var(--r-lg); object-fit: cover; }
+.s-wk__name { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); line-height: var(--lh-snug); text-wrap: balance; }
+.s-wk__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 96px;
+  margin-top: auto;
+  padding: 4px 16px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  white-space: nowrap;
+  background: var(--c-honey-soft);
+  box-shadow: 0 3px 0 var(--c-honey-lip);
+}
+.s-wk__tag.is-short { font-size: var(--fs-sm); font-weight: var(--fw-semi); color: var(--ink-soft); background: var(--surface-sunken); box-shadow: 0 3px 0 var(--c-paper-lip); }
+.s-wk__tag.is-owned { font-size: var(--fs-md); font-weight: var(--fw-semi); color: var(--good-ink); background: var(--good-soft); box-shadow: 0 3px 0 var(--c-leaf); }
+.s-wk__card.is-short .s-wk__pic { filter: saturate(0.6); opacity: 0.88; }
+@media (max-width: 520px) { .s-wk__tag { padding: 4px 10px; min-width: 0; } }
+
+.s-wk__new {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: -34px;
+  width: 124px;
+  padding: 3px 0;
+  transform: rotate(-38deg);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #fff;
+  background: var(--c-berry);
+  box-shadow: 0 2px 5px rgb(var(--shadow-rgb) / 0.22);
+  pointer-events: none;
+}
+
+.s-wk__note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-xl);
+  background: var(--surface-sunken);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  color: var(--ink-soft);
+}
+.s-wk__note .k-icon { flex: none; }
+
+/* sheet */
+.s-wk__detail { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); padding-block: var(--sp-2) var(--sp-3); text-align: center; }
+.s-wk__detail .s-wk__pic { animation: k-pop-in var(--dur-4) var(--ease-spring) both; }
+.s-wk__got { animation: k-pop-in var(--dur-4) var(--ease-spring) both; }
+.s-wk__facts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin: 0; }
+.s-wk__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 2px 12px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  background: var(--c-peach-soft);
+}
+.s-wk__pill.is-owned { color: var(--good-ink); background: var(--good-soft); }
+.s-wk__about { max-width: 34ch; margin: 0; font-size: var(--fs-md); line-height: var(--lh-body); text-wrap: pretty; }
+.s-wk__yay { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-xl); color: var(--good-ink); }
+.s-wk__foot { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
+.s-wk__confirm b { display: inline-flex; align-items: center; gap: 3px; vertical-align: -5px; }
+
+/* ── Ampliar mi casita ── */
+.s-wk__grow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-4);
+  border-radius: var(--r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-paper);
+  text-align: center;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+}
+.s-wk__grow.is-ready { box-shadow: inset 0 0 0 3px var(--c-leaf), var(--shadow-paper); }
+.s-wk__grow.is-done { background: var(--good-soft); box-shadow: inset 0 0 0 3px var(--c-leaf), var(--shadow-paper); }
+.s-wk__sizes { display: flex; align-items: flex-end; justify-content: center; gap: var(--sp-4); min-height: 132px; }
+.s-wk__arrow { align-self: center; color: var(--ink-soft); }
+.s-wk__floor {
+  --cell: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+.s-wk__tiles {
+  width: calc(var(--n) * var(--cell));
+  height: calc(var(--n) * var(--cell));
+  border-radius: 8px;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.55) 1.5px, transparent 1.5px) 0 0 / var(--cell) var(--cell),
+    linear-gradient(90deg, rgb(255 255 255 / 0.55) 1.5px, transparent 1.5px) 0 0 / var(--cell) var(--cell),
+    var(--c-peach);
+  box-shadow: 0 4px 0 var(--c-peach-lip);
+}
+.s-wk__floor.is-next { color: var(--good-ink); }
+.s-wk__floor.is-next .s-wk__tiles,
+.s-wk__floor.is-pop .s-wk__tiles {
+  background:
+    linear-gradient(rgb(255 255 255 / 0.6) 1.5px, transparent 1.5px) 0 0 / var(--cell) var(--cell),
+    linear-gradient(90deg, rgb(255 255 255 / 0.6) 1.5px, transparent 1.5px) 0 0 / var(--cell) var(--cell),
+    var(--c-leaf);
+  box-shadow: 0 4px 0 var(--c-moss);
+}
+.s-wk__floor.is-pop { color: var(--good-ink); }
+.s-wk__floor.is-pop .s-wk__tiles { animation: k-pop-in var(--dur-4) var(--ease-spring) both; }
+.s-wk__floor.is-faded { opacity: 0.55; }
+.s-wk__floor b { font-weight: var(--fw-semi); }
+
+.s-wk__h { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); margin: 0; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-xl); line-height: var(--lh-snug); text-wrap: balance; }
+.s-wk__text { max-width: 36ch; margin: 0; font-size: var(--fs-md); line-height: var(--lh-body); text-wrap: pretty; }
+.s-wk__needs { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; max-width: 420px; margin: 0; padding: 0; list-style: none; }
+.s-wk__need {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 52px;
+  padding: 6px var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--surface-sunken);
+  font-size: var(--fs-md);
+  text-align: left;
+}
+.s-wk__need.is-ok { background: var(--good-soft); }
+.s-wk__need-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--ink-soft); background: var(--surface-raised); }
+.s-wk__need.is-ok .s-wk__need-mark { color: #fff; background: var(--c-moss); }
+.s-wk__need > .k-icon { flex: none; }
+.s-wk__need-text { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: var(--fw-semi); }
+.s-wk__need-state { flex: none; font-size: var(--fs-sm); color: var(--ink-soft); }
+.s-wk__need.is-ok .s-wk__need-state { font-weight: var(--fw-semi); color: var(--good-ink); }
+
+/* wide and short screens (a tablet, a phone held sideways): the floors beside the words */
+@media (min-width: 640px) {
+  /* the two floors and the words stand together in the middle of the card, not pushed to one side */
+  .s-wk__grow { display: grid; grid-template-columns: auto minmax(0, 460px); justify-content: center; column-gap: var(--sp-7, 40px); row-gap: var(--sp-3); justify-items: start; align-items: center; padding: var(--sp-5) var(--sp-6); text-align: left; }
+  .s-wk__sizes { grid-row: 1 / span 5; align-self: center; }
+  .s-wk__h { justify-content: flex-start; }
+  .s-wk__needs { max-width: 460px; }
+}
+/* a tablet has room for bigger floors (a phone held sideways does not: it is short) */
+@media (min-width: 640px) and (min-height: 600px) {
+  .s-wk__floor { --cell: 12px; }
+  .s-wk__grow { padding-block: var(--sp-6); }
+}

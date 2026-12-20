@@ -176,8 +176,11 @@
   margin-top: var(--sp-3);
   padding-bottom: var(--lip);
 }
+/* A long label never gets cut: when the two do not fit side by side, each takes a row of its own
+   (the "yes" on top, by wrap-reverse). */
 .k-confirm__actions > .k-btn {
   flex: 1 1 150px;
+  min-width: max-content;
 }
 
 /* A phone held sideways (short and wide): sheets may use nearly the whole height, and a confirm

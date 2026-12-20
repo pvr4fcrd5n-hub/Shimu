@@ -6,10 +6,12 @@
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
-import type { BoxTier, DayKey, ItemGrant, Profile, ProfileId, Reward, RewardReason, SaveFile } from './types';
-import { addItem, clone, getProfile, summaryFor } from './common';
+import type { Catalogs } from '../data/schema';
+import type { BoxTier, DayKey, ItemGrant, ItemId, Profile, ProfileId, Reward, RewardReason, SaveFile } from './types';
+import { addItem, clone, getProfile, owned, summaryFor } from './common';
 import { uid } from './util/id';
 import { addFriendPoints } from './friends';
+import { sendSystemLetter } from './mail';
 import { checkIslandUnlocks } from './world';
 import { familyStars } from './team';
 
@@ -54,10 +56,43 @@ export function levelProgress(xp: number): LevelProgress {
   return { level, into, needed, pct: Math.min(1, Math.max(0, into / needed)), max: false };
 }
 
-export function levelUpReward(level: number): Reward {
+/** The gift piece of a level (CONFIG.levels.gifts → `data.levelGifts`), when the catalog has it. */
+export function levelGiftItem(data: Pick<Catalogs, 'levelGifts' | 'items'>, level: number): ItemId | null {
+  const g = CONFIG.levels.gifts.find(x => x.level === level);
+  const id = g ? data.levelGifts?.[g.piece] : undefined;
+  return id && Object.prototype.hasOwnProperty.call(data.items, id) ? id : null;
+}
+
+/** What reaching `level` pays: a box and pearls, plus the level's gift piece when `data` is given and has one. */
+export function levelUpReward(level: number, data?: Pick<Catalogs, 'levelGifts' | 'items'>): Reward {
   const big = CONFIG.levels.bigLevels.includes(level);
   const r = big ? CONFIG.levels.bigReward : CONFIG.levels.reward;
-  return { pearls: r.pearls, boxes: r.boxes.slice() };
+  const out: Reward = { pearls: r.pearls, boxes: r.boxes.slice() };
+  const gift = data ? levelGiftItem(data, level) : null;
+  if (gift) out.items = [{ item: gift, qty: 1 }];
+  return out;
+}
+
+/**
+ * Gift pieces of levels the player already has but whose piece it does not own: given now, with a
+ * letter from Lumi. Happens when the level was reached on a version without the gift (a device that
+ * had not updated yet). The piece is owned once and never sold, so this runs any number of times.
+ */
+export function checkLevelGifts(save: SaveFile, ctx: Ctx, profileId: ProfileId): ItemId[] {
+  const p = getProfile(save, profileId);
+  if (!p) return [];
+  const given: ItemId[] = [];
+  for (const g of CONFIG.levels.gifts) {
+    if (g.level > p.level) continue;
+    const id = levelGiftItem(ctx.data, g.level);
+    if (!id || owned(p, id) > 0) continue;
+    addItem(ctx, p, id, 1);
+    announceCollections(ctx, p, id);
+    given.push(id);
+    sendSystemLetter(save, ctx, p.id, `¡Tu regalo del nivel ${g.level}!`,
+      `Llegaste al nivel ${g.level} y te guardé un regalo: ${ctx.data.items[id]!.name}. Ya está en tu Ropa. ¡Con cariño, Lumi!`);
+  }
+  return given;
 }
 
 // ───────────── rewards ─────────────
@@ -165,7 +200,12 @@ function addXp(save: SaveFile, ctx: Ctx, p: Profile, xp: number, day: DayKey): v
   const target = levelForXp(p.xp);
   while (p.level < target) {
     p.level += 1;
-    const reward = levelUpReward(p.level);
+    const reward = levelUpReward(p.level, ctx.data);
+    // a gift piece is owned once: one that arrived earlier (checkLevelGifts) is not given again
+    if (reward.items) {
+      reward.items = reward.items.filter(g => owned(p, g.item) <= 0);
+      if (!reward.items.length) delete reward.items;
+    }
     ctx.emit({ type: 'level_up', profile: p.id, level: p.level, reward: clone(reward) });
     // level rewards carry no XP, so this never recurses into another level-up
     grantReward(save, ctx, p.id, reward, 'level_up', undefined, { day, silent: true, boxSource: `level${p.level}` });

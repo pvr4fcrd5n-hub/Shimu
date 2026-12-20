@@ -1,0 +1,283 @@
+/**
+ * Taller de Castor (`workshop`, full): what the builder does for "Mi casita".
+ *   Papel y pisos  today's wallpapers and floors (`styleStock`: four a day; the ones of a shop tier
+ *                  that just opened wear a "Nuevo" ribbon). A card opens its sheet → `buy` →
+ *                  "¡Es tuyo!" and "Ponerlo ahora" (`setRoomStyle`). Each one is owned once.
+ *   Ampliar        "Ampliar mi casita" (`room.expansion`): the floor now and the next one drawn side
+ *                  by side, what it takes (level, pearls) with a tick or what is still missing, one
+ *                  big button → confirm → `expandRoom` → confetti and "Ir a mi casita".
+ * Castor hosts with a short line that changes with the tab and with what just happened.
+ */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { room as roomInfo, styleStock, type ShopEntry } from '../../core/selectors';
+import { defineScreen, type ScreenComponentProps } from '../app/screens';
+import { useApp, useProfile, useProfileId, useSave } from '../app/context';
+import { Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, Sheet, Tabs, confetti, cx, formatNumber } from '../kit';
+import { Host, ItemPic, Price, centerOf, plural, useOnce } from './shop/parts';
+import './Workshop.css';
+
+type TabId = 'styles' | 'expand';
+
+const KIND: Record<'wall' | 'floor', { label: string; about: string }> = {
+  wall: { label: 'Papel tapiz', about: 'Papel tapiz para las paredes de tu casita.' },
+  floor: { label: 'Piso', about: 'Un piso nuevo para tu casita.' },
+};
+const surfaceOf = (e: ShopEntry): 'wall' | 'floor' => (e.kind === 'floor' ? 'floor' : 'wall');
+
+function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
+  const app = useApp();
+  const pid = useProfileId();
+  const profile = useProfile();
+  const stock = useSave((s, env) => (pid ? styleStock(s, env, pid) : []), [pid]);
+  const info = useSave((s, env) => (pid ? roomInfo(s, env, pid) : null), [pid]);
+  const [tab, setTab] = useState<TabId>(() => props.tab ?? (info?.expansion.can ? 'expand' : 'styles'));
+  const [picked, setPicked] = useState<string | null>(null);
+  const [ask, setAsk] = useState(false);
+  /** The size the room had before it grew in this visit (the card celebrates until the screen closes). */
+  const [grewFrom, setGrewFrom] = useState<number | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const once = useOnce();
+
+  if (!profile || !info) return null;
+  const pearls = profile.wallet.pearls;
+  const e = info.expansion;
+  const entry = picked ? stock.find(x => x.item === picked) ?? null : null;
+  const allMine = stock.length > 0 && stock.every(x => x.owned > 0);
+
+  const line = said ?? (tab === 'styles'
+    ? 'Papel tapiz y pisos para tu casita. ¡Mañana traigo otros!'
+    : e.next === null ? '¡Tu casita ya es grandísima! Me quedó muy bien, ¿verdad?'
+    : e.can ? '¡Ya puedo hacer tu casita más grande! ¿Empezamos?'
+    : !e.levelOk ? `Cuando llegues al nivel ${e.level}, le pongo más espacio a tu casita.`
+    : 'Tú juntas las perlas y yo pongo los ladrillos.');
+
+  const switchTab = (t: TabId): void => { setTab(t); setSaid(null); };
+
+  const grow = once((): void => {
+    setAsk(false);
+    const before = info.size;
+    const r = app.ok(app.actions.expandRoom());
+    if (!r) return;
+    app.audio.sfx('levelUp');
+    confetti({ origin: centerOf(card.current), count: 120 });
+    setGrewFrom(before);
+    setSaid('¡Listo! Mira cuánto espacio nuevo tienes.');
+  });
+
+  const goHome = (): void => { app.ui.home(); app.ui.open('room', { edit: true }); };
+
+  return (
+    <Panel
+      title="Taller de Castor"
+      icon="home"
+      iconTone="peach"
+      onClose={close}
+      class="s-wk"
+      headerExtra={<Chip icon="pearl" value={pearls} label="Perlas" size="sm" fxTarget="pearl" />}
+      tabs={
+        <Tabs
+          items={[
+            { id: 'styles', label: 'Papel y pisos', icon: 'paint' },
+            { id: 'expand', label: 'Ampliar', icon: 'home', count: e.can ? 1 : undefined },
+          ]}
+          value={tab}
+          onChange={switchTab}
+          label="Taller de Castor"
+          tone="peach"
+          idBase="s-wk"
+        />
+      }
+    >
+      <Host npc="castor" text={line} />
+      <div role="tabpanel" id={`s-wk-panel-${tab}`} aria-labelledby={`s-wk-tab-${tab}`} class="s-wk__panel">
+        {tab === 'styles' ? (
+          stock.length ? (
+            <>
+              <div class="s-wk__grid">
+                {stock.map((x, i) => <StyleCard key={x.item} e={x} pearls={pearls} index={i} onPick={() => setPicked(x.item)} />)}
+              </div>
+              <p class="s-wk__note">
+                <Icon name={allMine ? 'trophy' : 'paint'} size={24} />
+                {allMine ? '¡Ya tienes todo lo de hoy! Mañana llegan otros.' : 'Lo que compras lo encuentras en tu casita: Decorar, Estilo.'}
+              </p>
+            </>
+          ) : (
+            <EmptyState icon="paint" title="Castor está mezclando pintura" text="Vuelve mañana: siempre hay papel tapiz y pisos nuevos." />
+          )
+        ) : (
+          <div class={cx('s-wk__grow', e.can && 'is-ready', grewFrom !== null && 'is-done')} ref={card} data-grow={grewFrom !== null ? 'done' : e.next === null ? 'max' : e.can ? 'ready' : 'later'}>
+            {grewFrom !== null ? (
+              <>
+                <div class="s-wk__sizes">
+                  <Floor cells={grewFrom} faded />
+                  <Icon name="next" size={34} class="s-wk__arrow" />
+                  <Floor cells={info.size} pop />
+                </div>
+                <h3 class="s-wk__h">¡Tu casita creció!</h3>
+                <p class="s-wk__text">Ahora mide {info.size}×{info.size}. Tus muebles siguen en su lugar.</p>
+                <Button variant="good" size="lg" icon="home" onClick={goHome}>Ir a mi casita</Button>
+              </>
+            ) : e.next === null ? (
+              <>
+                <div class="s-wk__sizes"><Floor cells={info.size} pop /></div>
+                <h3 class="s-wk__h">¡Tu casita ya es de las más grandes!</h3>
+                <p class="s-wk__text">Mide {info.size}×{info.size}. ¡Llénala de cosas bonitas!</p>
+                <Button variant="secondary" size="lg" icon="home" onClick={goHome}>Ir a mi casita</Button>
+              </>
+            ) : (
+              <>
+                <div class="s-wk__sizes">
+                  <Floor cells={info.size} />
+                  <Icon name="next" size={34} class="s-wk__arrow" />
+                  <Floor cells={e.next} next />
+                </div>
+                <h3 class="s-wk__h">Ampliar mi casita</h3>
+                <p class="s-wk__text">Castor la hace de {e.next}×{e.next}: más espacio para tus muebles.</p>
+                <ul class="s-wk__needs">
+                  <Need ok={e.levelOk} icon="xp" text={`Nivel ${e.level}`}
+                    missing={`Te ${e.level - profile.level === 1 ? 'falta' : 'faltan'} ${plural(Math.max(1, e.level - profile.level), 'nivel', 'niveles')}`} />
+                  <Need ok={e.canAfford} icon="pearl" text={`${formatNumber(e.pearls)} perlas`}
+                    missing={`Te faltan ${formatNumber(Math.max(0, e.pearls - pearls))}`} />
+                </ul>
+                <Button variant="good" size="lg" icon="home" disabled={!e.can} onClick={() => setAsk(true)}>
+                  {e.can ? 'Ampliar mi casita' : !e.levelOk ? `Desde el nivel ${e.level}` : 'Sigue juntando perlas'}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      <StyleSheet entry={entry} wall={info.wall} floor={info.floor} pearls={pearls} onSaid={setSaid} onClose={() => setPicked(null)} />
+      <ConfirmDialog
+        open={ask}
+        title="¿Ampliar tu casita?"
+        icon="home"
+        iconTone="peach"
+        message={<span class="s-wk__confirm">Castor la hace de {e.next ?? info.size}×{e.next ?? info.size} por <b><Icon name="pearl" size={24} />{formatNumber(e.pearls)}</b>. Tus muebles se quedan en su lugar.</span>}
+        confirmLabel="¡Sí, ampliar!"
+        confirmIcon="check"
+        confirmVariant="good"
+        cancelLabel="Todavía no"
+        onConfirm={grow}
+        onCancel={() => setAsk(false)}
+      />
+    </Panel>
+  );
+}
+
+/** A little floor of `cells` × `cells` squares, drawn to scale (8, 10 and 12 look different). */
+function Floor({ cells, next, faded, pop }: { cells: number; next?: boolean; faded?: boolean; pop?: boolean }) {
+  return (
+    <span class={cx('s-wk__floor', next && 'is-next', faded && 'is-faded', pop && 'is-pop')} style={{ '--n': String(cells) } as Record<string, string>}>
+      <span class="s-wk__tiles" aria-hidden="true" />
+      <b>{cells}×{cells}</b>
+    </span>
+  );
+}
+
+function Need({ ok, icon, text, missing }: { ok: boolean; icon: 'xp' | 'pearl'; text: string; missing: string }) {
+  return (
+    <li class={cx('s-wk__need', ok && 'is-ok')}>
+      <span class="s-wk__need-mark" aria-hidden="true"><Icon name={ok ? 'check' : 'lock'} size={22} mono={ok} /></span>
+      <Icon name={icon} size={26} />
+      <span class="s-wk__need-text">{text}</span>
+      <span class="s-wk__need-state">{ok ? '¡Listo!' : missing}</span>
+    </li>
+  );
+}
+
+function StyleCard({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number; index: number; onPick: () => void }) {
+  const owned = e.owned > 0;
+  const short = Math.max(0, e.price - pearls);
+  const kind = KIND[surfaceOf(e)];
+  return (
+    <button
+      type="button"
+      class={cx('s-wk__card', owned && 'is-owned', !owned && short > 0 && 'is-short', e.newTier && 'is-new')}
+      style={{ animationDelay: `${Math.min(index, 10) * 45}ms` }}
+      onClick={onPick}
+      data-item={e.item}
+      aria-label={`${e.name}, ${kind.label}, ${owned ? 'ya es tuyo' : `${e.price} perlas${short ? `, te faltan ${short}` : ''}`}${e.newTier ? ', nuevo' : ''}`}
+    >
+      {e.newTier && <span class="s-wk__new">Nuevo</span>}
+      <span class="s-wk__kind">{kind.label}</span>
+      <ItemPic item={e.item} size={112} tone="peach" class="s-wk__pic" />
+      <span class="s-wk__name">{e.name}</span>
+      {owned ? (
+        <span class="s-wk__tag is-owned"><Icon name="check" size={20} mono />¡Ya es tuyo!</span>
+      ) : short > 0 ? (
+        <span class="s-wk__tag is-short"><Icon name="lock" size={20} />Te faltan {formatNumber(short)}</span>
+      ) : (
+        <span class="s-wk__tag"><Price value={e.price} size={24} /></span>
+      )}
+    </button>
+  );
+}
+
+function StyleSheet({ entry, wall, floor, pearls, onSaid, onClose }: {
+  entry: ShopEntry | null; wall: string | null; floor: string | null; pearls: number; onSaid: (line: string) => void; onClose: () => void;
+}) {
+  const app = useApp();
+  const held = useRef<ShopEntry | null>(null);
+  if (entry) held.current = entry; // keep the content while the sheet closes
+  const e = held.current;
+  const [bought, setBought] = useState(false);
+  const pic = useRef<HTMLDivElement>(null);
+  const once = useOnce();
+  useEffect(() => { if (entry) setBought(false); }, [entry?.item]);
+  if (!e) return null;
+  const surface = surfaceOf(e);
+  const kind = KIND[surface];
+  const owned = e.owned > 0;
+  const on = (surface === 'wall' ? wall : floor) === e.item;
+  const short = Math.max(0, e.price - pearls);
+
+  const buy = once((): void => {
+    if (!app.ok(app.actions.buy(e.item, 1))) return;
+    app.audio.sfx('buy');
+    confetti({ origin: centerOf(pic.current), count: 60 });
+    setBought(true);
+    onSaid('¡Buena elección! Va a quedar muy bonito.');
+  });
+  const put = once((): void => {
+    if (!app.ok(app.actions.setRoomStyle(surface === 'wall' ? { wall: e.item } : { floor: e.item }))) return;
+    app.audio.sfx('equip');
+    onSaid('¡Ya está puesto! Ve a tu casita a verlo.');
+  });
+
+  const footer = owned ? (
+    on ? (
+      <Button variant="secondary" size="lg" block icon="check" onClick={onClose}>¡Ya está puesto!</Button>
+    ) : (
+      <div class="s-wk__foot">
+        <Button variant="good" size="lg" icon="paint" onClick={put} block data-autofocus="">Ponerlo ahora</Button>
+        <Button variant="secondary" size="lg" onClick={onClose} block>Seguir viendo</Button>
+      </div>
+    )
+  ) : (
+    <Button variant="good" size="lg" block icon="pearl" onClick={buy} disabled={short > 0} data-autofocus="">
+      {short > 0 ? `Te faltan ${formatNumber(short)}` : `Comprar por ${formatNumber(e.price)}`}
+    </Button>
+  );
+
+  return (
+    <Sheet open={!!entry} onClose={onClose} title={e.name} icon="paint" iconTone="peach" size="sm" class="s-wk__sheet" footer={footer}>
+      <div class="s-wk__detail">
+        <div ref={pic}><ItemPic item={e.item} size={176} tone="peach" class={cx('s-wk__pic', bought && 's-wk__got')} /></div>
+        {bought ? (
+          <p class="s-wk__yay"><Icon name="sparkle" size={30} />¡Es tuyo!</p>
+        ) : (
+          <p class="s-wk__facts">
+            <span class="s-wk__pill"><Icon name="paint" size={22} />{kind.label}</span>
+            {owned ? <span class="s-wk__pill is-owned"><Icon name="check" size={22} mono />Ya es tuyo</span> : <span class="s-wk__pill"><Price value={e.price} size={22} /></span>}
+          </p>
+        )}
+        <p class="s-wk__about">{on ? 'Ya está puesto en tu casita.' : owned ? 'Ponlo ahora o cámbialo cuando quieras en tu casita: Decorar, Estilo.' : kind.about}</p>
+      </div>
+    </Sheet>
+  );
+}
+
+defineScreen({ id: 'workshop', layout: 'full', component: WorkshopScreen });

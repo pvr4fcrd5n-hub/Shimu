@@ -8,7 +8,7 @@
  *
  * Sources: most pieces are sold by Tito (price inside CONFIG.prices.furniture for their rarity,
  * `minLevel` one of the shop tiers) and are also in the gift-box pool. Legendario pieces come only
- * from boxes. The five starter pieces are owned from the start and can be bought again. Fiesta pieces
+ * from boxes; the pieces of shop tiers 15 and 20 are sold only (a box never gives them early). The five starter pieces are owned from the start and can be bought again. Fiesta pieces
  * are sold only in the fiesta season. Wallpapers and floors are sold by Castor.
  */
 import type { Hex, ItemDef, ItemId, ItemSource, Rarity } from '../../core/types';
@@ -55,6 +55,8 @@ function fu(id: string, shape: string, name: string, colors: Hex[], rarity: Rari
 
 const STARTER_SRC: ItemSource[] = ['starter', 'shop'];
 const FIESTA_SRC: ItemSource[] = ['shop'];
+/** Pieces of shop tiers 15 and 20: bought at their level, never found in a box before it. */
+const HIGH_SRC: ItemSource[] = ['shop'];
 
 // ───────────────────────── the five starter pieces (also sold, for a second copy) ─────────────────────────
 
@@ -233,6 +235,20 @@ const MORE: ItemDef[] = [
   fu('fu_easel', 'fu_easel', 'Caballete de Arte', [X.tan, P.cloud, P.rose], 2, { shop: [100, 6] }),
   fu('fu_piano', 'fu_piano', 'Pianito Vertical', [X.chestnut, P.cream], 4, { desc: 'Suena bonito aunque sea chiquito.' }),
   fu('fu_snow_globe', 'fu_snow_globe', 'Esfera de Nieve', [X.cherry, P.sky], 3, { shop: [180, 1], sources: FIESTA_SRC, fiesta: true }),
+  // ── shop tier 15: the aquarium and a sea-at-night look (sold only) ──
+  fu('fu_aquarium', 'fu_aquarium', 'Acuario de Arrecife', [P.cream, P.aqua, X.tangerine], 3,
+    { shop: [300, 15], sources: HIGH_SRC, desc: 'Tres pececitos que nadan todo el día.' }),
+  fu('fu_wardrobe_medianoche', 'fu_wardrobe', 'Ropero de Medianoche', [X.night, P.lilac, P.lemon], 3, { shop: [240, 15], sources: HIGH_SRC }),
+  fu('fu_sofa_espuma', 'fu_sofa', 'Sofá Espuma de Mar', [X.seafoam, P.cloud, P.lilac], 3, { shop: [220, 15], sources: HIGH_SRC }),
+  fu('fu_lamp_floor_aurora', 'fu_lamp_floor', 'Lámpara de Aurora', [X.night, X.seafoam], 2, { shop: [150, 15], sources: HIGH_SRC }),
+  fu('fu_rug_cloud_aurora', 'fu_rug_cloud', 'Tapete Aurora', [X.seafoam, P.lilac], 2, { shop: [140, 15], sources: HIGH_SRC }),
+  // ── shop tier 20: the carousel and a day at the fair (sold only) ──
+  fu('fu_carousel', 'fu_carousel', 'Carrusel de Feria', [P.rose, P.sky, P.lemon], 3,
+    { shop: [320, 20], sources: HIGH_SRC, desc: 'Da vueltas y vueltas, como en la feria.' }),
+  fu('fu_tent_feria', 'fu_tent', 'Carpa de Feria', [X.rosaMexicano, P.lemon, P.aqua], 3, { shop: [300, 20], sources: HIGH_SRC }),
+  fu('fu_lights_feria', 'fu_lights', 'Lucecitas de Feria', [X.rosaMexicano, P.lemon, P.aqua], 3, { shop: [220, 20], sources: HIGH_SRC }),
+  fu('fu_toy_chest_feria', 'fu_toy_chest', 'Baúl de Feria', [X.rosaMexicano, P.lemon, P.aqua], 2, { shop: [150, 20], sources: HIGH_SRC }),
+  fu('fu_rug_round_feria', 'fu_rug_round', 'Tapete de Feria', [X.rosaMexicano, P.lemon], 2, { shop: [130, 20], sources: HIGH_SRC }),
 ];
 
 /** Every furniture item, starter pieces first. */
@@ -275,6 +291,8 @@ export const WALLPAPERS: ItemDef[] = [
   style('rw_rayas_lavanda', 'wall', 'Rayas Lavanda', 'stripes', [P.lilac, P.cloud], 1, 80, 9),
   style('rw_arcoiris', 'wall', 'Arcoíris Suave', 'rainbow', [P.peach, P.lemon, P.mint], 2, 160, 9),
   style('rw_noche_lila', 'wall', 'Noche Lila', 'stars', [P.lilac, P.lemon, P.cloud], 2, 180, 12),
+  style('rw_aurora', 'wall', 'Cielo de Aurora', 'waves', [X.night, X.seafoam, P.lilac], 2, 180, 15),
+  style('rw_feria', 'wall', 'Rayas de Feria', 'stripes', [P.cream, P.coral], 2, 170, 20),
 ];
 
 export const FLOORS: ItemDef[] = [
@@ -287,6 +305,8 @@ export const FLOORS: ItemDef[] = [
   style('rf_arena', 'floor', 'Arena de Playa', 'sand', [P.sand, P.vanilla, P.cream], 2, 120, 6),
   style('rf_panal', 'floor', 'Panal de Miel', 'hex', [P.vanilla, P.lemon, P.honey], 2, 140, 9),
   style('rf_nubes', 'floor', 'Piso de Nubes', 'clouds', [P.sky, P.cloud], 2, 150, 12),
+  style('rf_arrecife', 'floor', 'Piso de Arrecife', 'tiles', [X.seafoam, P.aqua, P.teal], 2, 170, 15),
+  style('rf_feria', 'floor', 'Piso de Feria', 'checks', [P.vanilla, P.coral], 2, 170, 20),
 ];
 
 export const ROOM_STYLES: ItemDef[] = [...WALLPAPERS, ...FLOORS];

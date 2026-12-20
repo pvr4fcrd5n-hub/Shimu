@@ -71,6 +71,9 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | furniture | **Muebles** | wallpaper "Papel tapiz", floor "Piso" |
 | put a piece away | **A la Mochila** (one piece), **Guardar todo** (all, with a confirm) | back to the Mochila, never lost; never a bare "Guardar" on a piece (it reads as "save") |
 | room upgrade | **Ampliar mi casita** | at Castor's |
+| Castor's shop | **Taller de Castor** | tabs "Papel y pisos" and "Ampliar"; the talk choice is "Taller" |
+| a piece of the newest shop tier | **Nuevo** | a ribbon on the card, in the three shops |
+| the level gifts | **Regalo del nivel 15** (20, 25, 30) | the set "Luces de Aurora" |
 | visiting | **Visitar** | |
 | an older player's own goals | **Mis metas** | |
 | rarity 1–4 | Común, Especial, Raro, Legendario | |
@@ -149,7 +152,8 @@ after claiming, and the day's ring and "N de M" still count every quest.
   Never spent. A profile's lifetime stars unlock islands. The family's total lights the
   **Faro de Estrellas** and reaches shared **team milestones** (each profile claims its copy of
   the reward): co-operation, never comparison. No rankings between profiles anywhere.
-- **Nivel**: XP from everything. Level-up pays a box and pearls and widens the shop.
+- **Nivel**: XP from everything. Level-up pays a box and pearls and widens the shops; levels 15,
+  20, 25 and 30 also give a piece of the set **Luces de Aurora** that nothing else gives (§10).
 - **Racha**: a day counts when at least one life/study quest was done (or is pending). The missed
   days of a gap are counted first: if the **Comodines** cover them all, that many are spent;
   otherwise none is spent and the streak restarts ("Tu racha descansó. ¡Hoy empieza una nueva!"
@@ -181,7 +185,13 @@ garden plots, orchard, beach with pier, balloon deck.
 - **Garden**: plant a seed in a plot, water once a day; each watered day advances a stage; ripe
   plants are harvested for produce. Not watering never kills a plant.
 - **Shops**: Boutique = daily rotation of outfit pieces (same for both twins, filtered by level
-  and season); Tiendita de Tito = seeds and treats (fixed stock) and buys finds.
+  and season); Tiendita de Tito = seeds and treats (fixed stock), the day's **Muebles** (its own
+  tab) and it buys finds; **Taller de Castor** = the day's wallpapers and floors ("Papel y pisos")
+  and **Ampliar mi casita**. Talking to Tito offers "Tiendita", talking to Castor "Taller".
+  *Lo nuevo primero*: in the three level-filtered shelves (clothes, furniture, wallpapers/floors)
+  the first places of the day go to pieces of the player's newest shop tier that it does not own
+  yet (2 clothes, 2 pieces of furniture, 1 wallpaper or floor), each with a **Nuevo** ribbon, so
+  a new tier is seen the day it opens; the rest of the shelf is the day's rotation.
 - **Buzón**: letters from parents (optionally with a gift), friends, the twin and the system.
 - **Globo**: fly to unlocked islands; locked ones show their star price; islands marked `soon`
   show as "Próximamente".
@@ -280,9 +290,17 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
   already placed.
 - Where furniture comes from: Tito's Tiendita sells 6 pieces a day (**Muebles** tab, same rotation
   for everyone, filtered by level) and, while a season is on, every in-season seasonal piece the
-  level allows (up to `room.shopSeasonMax` = 8) on top of those 6, so no fiesta piece can be missed; Castor sells the upgrades and 4 wallpapers/floors a day; gift
-  boxes can hold furniture (a piece not owned yet); furniture sets are **Colecciones** with a
-  bonus; fiesta pieces are sold only in season.
+  level allows (up to `room.shopSeasonMax` = 8) on top of those 6 ("De temporada" above "Muebles
+  de hoy"), so no fiesta piece can be missed; a card opens a sheet with the piece's size ("Ocupa
+  2×1"), where it goes and the buy button; what is bought goes to the Mochila and is put in the
+  room with Decorar. **Taller de Castor** has two tabs: "Papel y pisos" (4 wallpapers/floors a
+  day; after buying, "Ponerlo ahora" puts it up at once) and "Ampliar" (the two floors drawn to
+  scale, what is needed — level and pearls — each with a tick or "Te faltan…", a confirm, then
+  "Ir a mi casita"); it opens on "Ampliar" when the upgrade can be done now. Gift boxes can hold
+  furniture (a piece not owned yet); furniture sets are **Colecciones** with a bonus; fiesta
+  pieces are sold only in season.
+- Two showpieces move: the **Acuario de Arrecife** (fish swim, bubbles rise, its own cool glow at
+  night) and the **Carrusel de Feria** (the ponies turn and bob, its bulbs light at night).
 
 ## 9. Parent area (Zona de papás, 4-digit PIN)
 
@@ -331,7 +349,18 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
 
 **Levels**: XP needed from level L to L+1 = 50 + 25·(L−1). Max level 30.
 Level-up reward: Cajita + 15 pearls; levels 5, 10, 15, 20, 25, 30: Cajota + 40 pearls instead.
-Shop tiers (`minLevel`): 1, 3, 6, 9, 12.
+**Level gifts** (`levels.gifts` = 15, 20, 25, 30; the pieces are the catalog's `levelGifts`):
+Alas, Varita, Jorongo and Corona **de Aurora**, one per gift level, shown on the level-up card.
+They come only from levelling up (source `level`: never sold, never in a box) and complete the
+collection "Luces de Aurora" (bonus: a Cajota). A player whose level was reached before a gift
+existed (an update, a save from another device) receives the missing pieces on coming in, once,
+with a letter from Lumi. The menu shows the next gift ("Regalo del nivel 20 · Te faltan 5
+niveles"). The level-up card only promises what is true: "cosas nuevas en las tiendas" on the
+levels where a shop tier opens.
+Shop tiers (`minLevel`): 1, 3, 6, 9, 12, 15, 20. Tiers 15 ("Arrecife": diver clothes, the
+aquarium, sea-foam furniture, an aurora wallpaper) and 20 ("Feria": carousel clothes and
+furniture) are only ever bought (source `shop`), never found in a gift box, so they stay a reason
+to save pearls late in the vacation.
 
 **Islands** (profile lifetime stars): shimu 0 · coral 12 · bosque 40 · cumbre 130 ·
 numeros 280 (soon).

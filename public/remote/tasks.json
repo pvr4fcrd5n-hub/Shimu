@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "tasks": [],
   "letters": [
     {
@@ -16,6 +16,14 @@
       "from": "Lumi",
       "title": "¡Una isla nueva: Cumbre Estelar!",
       "body": "¡Hola! Hay una isla nueva sobre las nubes: Cumbre Estelar. Se abre con 130 estrellas. Allá te espera Estela, una borreguita que cuenta estrellas, y un Gran Telescopio para armar constelaciones. Te dejo una cajita de regalo. ¡A juntar estrellas!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-4",
+      "to": "all",
+      "from": "Lumi",
+      "title": "¡Tito y Castor tienen novedades!",
+      "body": "¡Hola! Tito ya vende muebles: busca Muebles en su Tiendita. Castor abrió su Taller: ahí hay papel tapiz, pisos nuevos, y él puede hacer tu casita más grande. Y desde el nivel 15 te esperan regalos muy especiales. Te dejo una cajita de regalo. ¡A decorar!",
       "gift": { "boxes": ["small"] }
     }
   ]

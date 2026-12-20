@@ -3,6 +3,10 @@
  *   Comprar  seeds and treats (`tiendita`) as big picture cards with their price; tap → a sheet
  *            with what it is for, how many (stepper, never more than the pearls allow) → `buy`.
  *            Not enough pearls: the price turns into "Te faltan N" and the card shakes gently.
+ *   Muebles  today's furniture (`furnitureStock`: the season's pieces first, then the day's six,
+ *            the pieces of a shop tier that just opened wear a "Nuevo" ribbon). Any card opens its
+ *            sheet (a big picture is worth saving for): where it goes, how much room it takes →
+ *            `buy` → it waits in the Mochila for "Decorar". Furniture can be bought again.
  *   Vender   the finds Tito buys (`sellable`): tap one → how many → `sell`; "Vender todo" shows the
  *            total in a confirm first → `sellMany`. Pearls fly into the Perlas chip. Tito's daily
  *            basket (`sellToday`) caps the pearls a day: a calm line with a bar; when it is full, or
@@ -11,25 +15,36 @@
  * Tito hosts with a short line that changes with the tab and what just happened.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { errorText, sellable, sellToday, tiendita, type SellEntry, type ShopEntry } from '../../core/selectors';
+import { errorText, furnitureStock, sellable, sellToday, tiendita, type SellEntry, type ShopEntry } from '../../core/selectors';
+import type { FurnitureSpec, Rarity } from '../../core/types';
 import type { Result } from '../../core/ctx';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
-import { Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, ProgressBar, Sheet, Stepper, Tabs, cx, formatNumber, rewardBurst, toast } from '../kit';
+import { Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, ProgressBar, RARITY_NAMES, Sheet, Stepper, Tabs, cx, formatNumber, rewardBurst, toast } from '../kit';
 import { Host, ItemPic, Price, ThumbTile, centerOf, plural, pluralName, useNope, useOnce } from './shop/parts';
 import './Shop.css';
 
-type TabId = 'buy' | 'sell';
+type TabId = 'buy' | 'furniture' | 'sell';
+
+/** Where a piece of furniture goes, in a child's words. */
+const GOES: Record<FurnitureSpec['kind'], string> = {
+  floor: 'Va en el piso de tu casita.',
+  rug: 'Es un tapete: va en el piso y puedes caminar encima.',
+  surface: 'Es un adorno: va sobre una mesa, un mueble o en el piso.',
+  wallhang: 'Se cuelga en la pared.',
+};
 
 function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
   const app = useApp();
   const pid = useProfileId();
   const profile = useProfile();
   const stock = useSave((s, env) => (pid ? tiendita(s, env, pid) : []), [pid]);
+  const furn = useSave((s, env) => (pid ? furnitureStock(s, env, pid) : []), [pid]);
   const sells = useSave((s, env) => (pid ? sellable(s, env, pid) : []), [pid]);
   const desk = useSave((s, env) => (pid ? sellToday(s, env, pid) : null), [pid]);
   const [tab, setTab] = useState<TabId>(props.tab ?? 'buy');
   const [buying, setBuying] = useState<ShopEntry | null>(null);
+  const [piece, setPiece] = useState<string | null>(null);
   const [selling, setSelling] = useState<SellEntry | null>(null);
   const [askAll, setAskAll] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -47,9 +62,13 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
   const partial = !!desk && desk.partial;
   const seeds = stock.filter(e => e.kind === 'seed');
   const treats = stock.filter(e => e.kind !== 'seed');
+  const inSeason = furn.filter(e => !!app.game.data.items[e.item]?.season);
+  const today = furn.filter(e => !app.game.data.items[e.item]?.season);
+  const pieceEntry = piece ? furn.find(e => e.item === piece) ?? null : null;
 
   const line = said ?? (tab === 'buy'
     ? 'Semillas para tu huerto y golosinas para tus amigos. ¡Escoge con calma!'
+    : tab === 'furniture' ? 'Muebles para tu casita. ¡Mañana traigo otros!'
     : closed ? '¡Mi canasta ya está llenita por hoy! Mañana te compro más.'
     : sells.length ? '¡Uy, qué cositas tan bonitas! Te las compro.' : 'Cuando encuentres conchas o frutas, tráemelas.');
 
@@ -71,6 +90,15 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
     app.audio.sfx('buy');
     toast({ text: `¡Listo! ${qty > 1 ? `${qty} × ` : ''}${e.name} en tu Mochila.`, icon: 'bag', tone: 'leaf' });
     setSaid(e.kind === 'seed' ? '¡Buena elección! Riégalas diario y verás.' : '¡A tus amigos les va a encantar!');
+  });
+
+  const doBuyPiece = once((e: ShopEntry): void => {
+    const r = app.ok(app.actions.buy(e.item, 1));
+    if (!r) return;
+    setPiece(null);
+    app.audio.sfx(e.rarity >= 3 ? 'rare' : 'buy');
+    toast({ text: `¡Listo! ${e.name} está en tu Mochila.`, icon: 'bag', tone: 'leaf' });
+    setSaid('¡Va a verse precioso! Ponlo en tu casita con Decorar.');
   });
 
   const doSell = once((e: SellEntry, qty: number, from?: { x: number; y: number }): void => {
@@ -107,6 +135,7 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
         <Tabs
           items={[
             { id: 'buy', label: 'Comprar', icon: 'shop' },
+            { id: 'furniture', label: 'Muebles', icon: 'sofa' },
             { id: 'sell', label: 'Vender', icon: 'pearl', count: sells.length || undefined },
           ]}
           value={tab}
@@ -138,6 +167,26 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
           ) : (
             <EmptyState icon="shop" title="La Tiendita está acomodando" text="Tito fue por más cosas. ¡Vuelve al rato!" />
           )
+        ) : tab === 'furniture' ? (
+          furn.length ? (
+            <>
+              {inSeason.length > 0 && (
+                <section class="s-shop__sec">
+                  <h3 class="s-shop__h"><Icon name="star" size={28} />De temporada</h3>
+                  <div class="s-shop__grid">{inSeason.map((e, i) => <Piece key={e.item} e={e} pearls={pearls} index={i} onPick={() => setPiece(e.item)} />)}</div>
+                </section>
+              )}
+              {today.length > 0 && (
+                <section class="s-shop__sec">
+                  <h3 class="s-shop__h"><Icon name="sofa" size={28} />Muebles de hoy</h3>
+                  <div class="s-shop__grid">{today.map((e, i) => <Piece key={e.item} e={e} pearls={pearls} index={i + inSeason.length} onPick={() => setPiece(e.item)} />)}</div>
+                </section>
+              )}
+              <p class="s-shop__note"><Icon name="home" size={24} />Lo que compras llega a tu Mochila. Ponlo en tu casita con Decorar.</p>
+            </>
+          ) : (
+            <EmptyState icon="sofa" title="Tito está acomodando los muebles" text="Vuelve mañana: siempre llegan muebles nuevos." />
+          )
         ) : sells.length ? (
           <>
             {basket && <Basket cap={basket.cap} sold={basket.sold} closed={closed} />}
@@ -168,6 +217,7 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
       </div>
 
       <BuySheet entry={buying} pearls={pearls} onBuy={doBuy} onClose={() => setBuying(null)} />
+      <PieceSheet entry={pieceEntry} pearls={pearls} onBuy={doBuyPiece} onClose={() => setPiece(null)} />
       <SellSheet entry={selling} room={basket?.left ?? 0} onSell={doSell} onClose={() => setSelling(null)} />
       <ConfirmDialog
         open={askAll}
@@ -233,6 +283,32 @@ function Product({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number; i
   );
 }
 
+/** One piece of furniture on Tito's shelf. Every card opens its sheet: a big picture is worth saving for. */
+function Piece({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number; index: number; onPick: () => void }) {
+  const short = Math.max(0, e.price - pearls);
+  const r = e.rarity as Rarity;
+  return (
+    <button
+      type="button"
+      class={cx('s-shop__card', 's-shop__card--piece', short > 0 && 'is-short')}
+      style={{ animationDelay: `${Math.min(index, 10) * 40}ms` }}
+      onClick={onPick}
+      data-item={e.item}
+      aria-label={`${e.name}, ${RARITY_NAMES[r]}, ${e.price} perlas${short ? `, te faltan ${short}` : ''}${e.newTier ? ', nuevo' : ''}`}
+    >
+      {e.newTier && <span class="s-shop__new">Nuevo</span>}
+      <ItemPic item={e.item} size={104} tone={PIECE_TONE[r]} />
+      <span class="s-shop__name">{e.name}</span>
+      {e.owned > 0 && <span class="s-shop__owned"><Icon name="bag" size={18} />Tienes {formatNumber(e.owned)}</span>}
+      <span class={cx('s-shop__tag', short > 0 && 'is-short')}>
+        {short > 0 ? <><Icon name="lock" size={20} />Te faltan {formatNumber(short)}</> : <Price value={e.price} size={24} />}
+      </span>
+    </button>
+  );
+}
+
+const PIECE_TONE: Record<Rarity, 'sky' | 'leaf' | 'lilac' | 'honey'> = { 1: 'sky', 2: 'leaf', 3: 'lilac', 4: 'honey' };
+
 function useHeld<T>(v: T | null): T | null {
   const ref = useRef<T | null>(v);
   if (v) ref.current = v;
@@ -277,6 +353,43 @@ function BuySheet({ entry, pearls, onBuy, onClose }: { entry: ShopEntry | null; 
         ) : (
           <p class="s-shop__one"><Price value={e.price} size={26} /> cada una</p>
         )}
+      </div>
+    </Sheet>
+  );
+}
+
+function PieceSheet({ entry, pearls, onBuy, onClose }: { entry: ShopEntry | null; pearls: number; onBuy: (e: ShopEntry) => void; onClose: () => void }) {
+  const app = useApp();
+  const e = useHeld(entry); // keep the content while the sheet closes
+  if (!e) return null;
+  const def = app.game.data.items[e.item];
+  const spec = def?.furniture;
+  const r = e.rarity as Rarity;
+  const short = Math.max(0, e.price - pearls);
+  return (
+    <Sheet
+      open={!!entry}
+      onClose={onClose}
+      title={e.name}
+      icon="sofa"
+      iconTone="honey"
+      size="sm"
+      class="s-shop__sheet"
+      footer={
+        <Button variant="good" size="lg" block icon="pearl" disabled={short > 0} onClick={() => onBuy(e)} data-autofocus="">
+          {short > 0 ? `Te faltan ${formatNumber(short)}` : `Comprar por ${formatNumber(e.price)}`}
+        </Button>
+      }
+    >
+      <div class="s-shop__detail">
+        <ItemPic item={e.item} size={168} tone={PIECE_TONE[r]} />
+        <p class="s-shop__facts">
+          <span class={cx('s-shop__pill', `tone-${PIECE_TONE[r]}`)}><Icon name="star" size={22} />{RARITY_NAMES[r]}</span>
+          {spec && <span class="s-shop__pill"><Icon name="home" size={22} />Ocupa {spec.w}×{spec.d}</span>}
+          {e.owned > 0 && <span class="s-shop__pill"><Icon name="bag" size={22} />Tienes {formatNumber(e.owned)}</span>}
+        </p>
+        <p class="s-shop__about">{def?.desc ? `${def.desc} ` : ''}{spec ? GOES[spec.kind] : 'Para tu casita.'}</p>
+        {short > 0 && <p class="s-shop__save"><Price value={e.price} size={24} /> Junta perlas con tus tareas y vuelve por él.</p>}
       </div>
     </Sheet>
   );

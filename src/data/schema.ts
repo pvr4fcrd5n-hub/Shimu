@@ -75,6 +75,11 @@ export interface Catalogs {
   /** The four fiesta-collection pieces, in piñata hit-day order. */
   fiestaPieces: ItemId[];
   reyesCrown: ItemId;
+  /**
+   * The level-gift pieces ("Luces de Aurora"), indexed by CONFIG.levels.gifts[].piece. Optional only
+   * so older fixture catalogs keep compiling; without it a level gives no gift piece.
+   */
+  levelGifts?: ItemId[];
   /** The three outfit pieces every new profile owns. */
   starterOutfit: ItemId[];
   /**

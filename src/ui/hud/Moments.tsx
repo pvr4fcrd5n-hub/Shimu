@@ -12,6 +12,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../core/config';
+import { levelNews } from '../../core/selectors';
 import type { BoxTier, ItemId, Reward } from '../../core/types';
 import { Button, Hearts, Icon, confetti, cx, formatNumber, type IconName, type Tone } from '../kit';
 import { IslandArt } from '../screens/map/IslandArt';
@@ -103,13 +104,22 @@ function useView(m: Moment): View {
   const e = m.event;
   const after = (fn: () => void) => () => { dismissMoment(app); fn(); };
   switch (e.type) {
-    case 'level_up':
+    case 'level_up': {
+      // say only what is true for this level: a gift piece, a shop tier that opened, a casita that can grow
+      const news = levelNews(e.level);
+      const gift = !!e.reward.items?.length;
+      const text = gift && news.shops ? '¡Un regalo especial para ti! Y hay cosas nuevas en las tiendas.'
+        : gift ? '¡Un regalo especial por llegar tan lejos!'
+        : news.shops && news.room ? 'Hay cosas nuevas en las tiendas. ¡Y tu casita ya puede crecer!'
+        : news.shops ? 'Hay cosas nuevas en las tiendas para ti.'
+        : news.room ? '¡Tu casita ya puede crecer! Pregúntale a Castor.'
+        : '¡Qué bien vas! Aquí está tu premio.';
       return {
-        eyebrow: '¡Subiste de nivel!', title: `¡Nivel ${e.level}!`, tone: 'lilac',
-        text: 'En la Boutique hay cosas nuevas para ti.',
+        eyebrow: '¡Subiste de nivel!', title: `¡Nivel ${e.level}!`, tone: 'lilac', text,
         art: <span class="m-art__level"><span class="m-art__levelword">Nivel</span><span class="m-art__levelnum">{e.level}</span></span>,
         reward: e.reward,
       };
+    }
     case 'day_complete':
       return { eyebrow: 'Mi día', title: '¡Día completo!', text: 'Cumpliste con tu día. ¡Bien hecho!', tone: 'honey', art: medal('trophy', 'honey'), reward: e.reward };
     case 'island_unlocked': {

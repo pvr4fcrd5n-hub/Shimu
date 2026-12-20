@@ -5,7 +5,8 @@
  *             little heart into the Amistad meter on top.
  *   lines     kit SpeechBubble, tap to continue.
  *   choices   on the last line: Regalar · the friend's service (Tito Tiendita, Brisa Volar,
- *             Mimi Buzón, Nana Coco Premios) · Saludar · Adiós.
+ *             Mimi Buzón, Nana Coco Premios) · the builder's "Taller" (Castor: wallpapers, floors
+ *             and Ampliar mi casita) · Saludar · Adiós.
  *   Regalar   a sheet with the Mochila things a friend can get (known loves marked with a heart,
  *             the thing an Aventura asks for flagged) → `giveGift` → the friend's reaction line;
  *             loved gifts make hearts fly and the friend cheers. Already gave today → a kind line.
@@ -14,7 +15,7 @@
  *             offers "Estudiar: <title>" as the first choice, which opens the lesson (`lesson`).
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { friendInfo, inventory, questLog, studyToday, type BagItem } from '../../core/selectors';
+import { friendInfo, inventory, npcServices, questLog, studyToday, type BagItem } from '../../core/selectors';
 import type { NpcId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
@@ -24,7 +25,7 @@ import { shortTitle, subjectIcon } from './lesson/shared';
 import { INVITE_LINES } from './lesson/text';
 import './Talk.css';
 
-type Choice = 'study' | 'gift' | 'service' | 'wave' | 'bye';
+type Choice = 'study' | 'gift' | 'service' | 'workshop' | 'wave' | 'bye';
 
 const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon'; open: 'shop' | 'map' | 'mail' | 'premios' }> = {
   shop: { label: 'Tiendita', icon: 'shop', open: 'shop' },
@@ -55,6 +56,9 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     const c = studyToday(s, env, pid)?.cards.find(cc => cc.npc === npc && cc.status === 'open');
     return c ? { id: c.id, title: c.title, subject: c.subject } : null;
   }, [pid, npc]);
+
+  // the builder's workshop (Castor): wallpapers and floors, and Ampliar mi casita
+  const builder = useSave((s, env) => (pid ? npcServices(s, env, pid, npc).some(x => x.id === 'styles' || x.id === 'expand') : false), [pid, npc]);
 
   const [queue, setQueue] = useState<string[]>([]);
   const [i, setI] = useState(0);
@@ -105,10 +109,11 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     list.push({ value: 'gift', label: 'Regalar', icon: 'gift', variant: lesson ? 'secondary' : 'primary', disabled: !!noGift, hint: noGift ?? undefined });
     const svc = def?.service ? SERVICE[def.service] : undefined;
     if (svc) list.push({ value: 'service', label: svc.label, icon: svc.icon, variant: 'good' });
+    if (builder) list.push({ value: 'workshop', label: 'Taller', icon: 'home', variant: 'good' });
     list.push({ value: 'wave', label: 'Saludar', icon: 'hand', variant: 'secondary' });
     list.push({ value: 'bye', label: 'Adiós', icon: 'close', variant: 'secondary' });
     return list;
-  }, [def?.service, noGift, lesson?.id, lesson?.title]);
+  }, [def?.service, builder, noGift, lesson?.id, lesson?.title]);
 
   const choose = (c: Choice): void => {
     if (c === 'study') {
@@ -131,6 +136,7 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
       if (svc) app.ui.open(svc.open, {});
       return;
     }
+    if (c === 'workshop') { app.ui.open('workshop', {}); return; }
     setGiving(true);
   };
 

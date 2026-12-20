@@ -26,8 +26,10 @@ export interface ScreenProps {
   box: { boxId?: string };
   /** Globo de Capitán Brisa: travel between islands. */
   map: Record<string, never>;
-  /** Tiendita de Tito: buy seeds/treats, sell finds. */
-  shop: { tab?: 'buy' | 'sell' };
+  /** Tiendita de Tito: buy seeds/treats, buy furniture (Muebles), sell finds. */
+  shop: { tab?: 'buy' | 'furniture' | 'sell' };
+  /** Taller de Castor: wallpapers and floors (Papel y pisos) and Ampliar mi casita. No `tab` = Ampliar when it can be done now. */
+  workshop: { tab?: 'styles' | 'expand' };
   /** Boutique: buy outfit pieces with pearls. */
   boutique: Record<string, never>;
   /** Premios: real-life coupons the parents offer (bought with pearls). */

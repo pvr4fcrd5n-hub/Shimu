@@ -4,9 +4,10 @@
  *
  * Pools (docs/GAME_DESIGN.md §6, §10):
  *  - box pool: source 'box' (every rarity; Legendario only ever comes from boxes).
- *  - boutique pool: source 'shop', priced inside its rarity band, `minLevel` tier 1/3/6/9/12.
+ *  - boutique pool: source 'shop', priced inside its rarity band, `minLevel` one of the shop tiers
+ *    (1/3/6/9/12 are also in the boxes; the pieces of tiers 15 and 20 are sold only).
  *  - special pieces never in those pools: starter, team ("Guardianes del Faro"), fiesta (piñata),
- *    the Reyes crown and each friend's two pieces.
+ *    the Reyes crown, each friend's two pieces and the level gifts ("Luces de Aurora").
  *
  * Item ids are saved in profiles: never rename or reuse one.
  */
@@ -15,7 +16,7 @@ import { OUTFIT_MODELS } from '../modelKit';
 import { P, X } from '../palette';
 
 /** Boutique listing: [price, minLevel]. */
-type Shop = readonly [number, 1 | 3 | 6 | 9 | 12];
+type Shop = readonly [number, 1 | 3 | 6 | 9 | 12 | 15 | 20];
 
 interface PieceOpts {
   /** Also sold at the boutique. */
@@ -333,6 +334,34 @@ export const FIESTA: ItemDef[] = set('col_fiesta', [
 export const REYES_CROWN: ItemDef = piece('o_reyes_crown', 'Corona de Reyes', 'hat_crown', [X.gold, P.berry], 3,
   { sources: ['event'], season: FIESTA_SEASON, desc: '¡Te salió en la rosca! Brilla como el 6 de enero.' });
 
+// ───────────────────────── level gifts: "Luces de Aurora" (levels 15, 20, 25, 30) ─────────────────────────
+
+/** In CONFIG.levels.gifts order: one piece at each of the big levels 15, 20, 25 and 30. Never sold, never in boxes. */
+export const LEVEL_GIFTS: ItemDef[] = set('col_aurora', [
+  piece('o_aurora_wings', 'Alas de Aurora', 'wings_butterfly', [X.jade, P.lilac], 3,
+    { sources: ['level'], desc: 'Tu regalo del nivel 15: verdes y lilas, como las luces del cielo.' }),
+  piece('o_aurora_wand', 'Varita de Aurora', 'wand_star', [X.seafoam, P.violet], 3,
+    { sources: ['level'], desc: 'Tu regalo del nivel 20: su estrella guarda un pedacito de aurora.' }),
+  piece('o_aurora_poncho', 'Jorongo de Aurora', 'poncho', [X.jade, P.lilac, P.lemon], 3,
+    { sources: ['level'], desc: 'Tu regalo del nivel 25: abriga como una noche de luces.' }),
+  piece('o_aurora_crown', 'Corona de Aurora', 'hat_crown', [X.seafoam, P.violet], 3,
+    { sources: ['level'], desc: 'Tu regalo del nivel 30: para quien llegó hasta arriba.' }),
+]);
+
+// ───────────────────────── boutique of the high levels (sold only, never in boxes) ─────────────────────────
+
+/** Tier 15 goes with the aquarium (a little diver), tier 20 with the carousel (a day at the fair). */
+export const HIGH_TIER: ItemDef[] = [
+  piece('o_diver_helmet', 'Casco de Buzo', 'hat_astro', [X.seafoam, P.sky, X.tangerine], 3,
+    { shop: [230, 15], sources: ['shop'], desc: 'Para saludar a los peces de cerca.' }),
+  piece('o_diver_suit', 'Traje de Buzo', 'spacesuit', [X.seafoam, X.tangerine, P.lemon], 3, { shop: [250, 15], sources: ['shop'] }),
+  piece('o_boots_reef', 'Botas de Arrecife', 'boots', [X.tangerine, X.seafoam], 2, { shop: [140, 15], sources: ['shop'] }),
+  piece('o_tutu_carousel', 'Tutú de Carrusel', 'tutu', [P.rose, P.lemon], 3,
+    { shop: [220, 20], sources: ['shop'], desc: 'Gira bonito, como los ponis del carrusel.' }),
+  piece('o_umbrella_fair', 'Sombrilla de Feria', 'umbrella', [X.rosaMexicano, P.lemon], 3, { shop: [200, 20], sources: ['shop'] }),
+  piece('o_bow_fair', 'Moño de Feria', 'hat_bow', [X.rosaMexicano, P.lemon], 2, { shop: [130, 20], sources: ['shop'] }),
+];
+
 // ───────────────────────── friends' pieces (heart levels 3 and 5) ─────────────────────────
 
 export const FRIEND_PIECES: Record<string, { piece1: ItemDef; piece2: ItemDef }> = {
@@ -408,8 +437,10 @@ export const OUTFITS: ItemDef[] = [
   ...STARTER,
   ...Object.values(POOL_SETS).flat(),
   ...LOOSE,
+  ...HIGH_TIER,
   ...TEAM,
   ...FIESTA,
   REYES_CROWN,
+  ...LEVEL_GIFTS,
   ...Object.values(FRIEND_PIECES).flatMap(f => [f.piece1, f.piece2]),
 ];

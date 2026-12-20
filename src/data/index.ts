@@ -7,7 +7,7 @@ import type {
   CollectionDef, Hex, IslandId, IslandMeta, ItemDef, ItemId, NpcDef, NpcId, OutfitSlot, Rarity,
 } from '../core/types';
 import type { Catalogs, IslandQuestTemplate, NpcDialogue } from './schema';
-import { OUTFITS, STARTER, TEAM, FIESTA, REYES_CROWN, FRIEND_PIECES } from './items/outfits';
+import { OUTFITS, STARTER, TEAM, FIESTA, REYES_CROWN, FRIEND_PIECES, LEVEL_GIFTS } from './items/outfits';
 import { FINDS, FIND_COLORS, TREE_TREASURES } from './items/finds';
 import { MISC, MISC_COLORS, CANDY, STICKERS, TIENDITA } from './items/misc';
 import { FURNITURE, ROOM_STYLES, STARTER_FURNITURE, STARTER_ROOM } from './items/furniture';
@@ -44,6 +44,7 @@ export const CATALOGS: Catalogs = {
   teamPieces: TEAM.map(p => p.id),
   fiestaPieces: FIESTA.map(p => p.id),
   reyesCrown: REYES_CROWN.id,
+  levelGifts: LEVEL_GIFTS.map(p => p.id),
   starterOutfit: STARTER.map(p => p.id),
   starterFurniture: [...STARTER_FURNITURE],
   starterRoom: STARTER_ROOM.map(p => ({ ...p })),

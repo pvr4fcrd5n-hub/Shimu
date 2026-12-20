@@ -10,3 +10,4 @@
 import './furniture/big';
 import './furniture/cozy';
 import './furniture/small';
+import './furniture/showpieces';

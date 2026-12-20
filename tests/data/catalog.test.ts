@@ -18,7 +18,11 @@ const OUTFIT_PRICE: Record<1 | 2 | 3, [number, number]> = { 1: [30, 60], 2: [80,
 const FIND_SELL: Record<Rarity, number> = { 1: 3, 2: 6, 3: 12, 4: 25 };
 const SEED_PRICE: [number, number] = [10, 20];
 const TREAT_PRICE: [number, number] = [12, 30];
-const SHOP_TIERS = [1, 3, 6, 9, 12];
+const SHOP_TIERS = [1, 3, 6, 9, 12, 15, 20];
+/** Pieces of the two high tiers are only ever bought: a gift box must not hand out the thing a player is saving for. */
+const HIGH_TIERS = [15, 20];
+/** One gift piece at each of these levels ("Luces de Aurora"). */
+const GIFT_LEVELS = [15, 20, 25, 30];
 const FURNITURE_PRICE: Record<1 | 2 | 3, [number, number]> = { 1: [20, 70], 2: [80, 160], 3: [180, 320] };
 const ROOM_STYLE_PRICE: [number, number] = [60, 180];
 const ISLAND_STARS: Record<string, number> = { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 280 };
@@ -56,7 +60,7 @@ const openIslands = new Set(C.islands.filter(i => !i.soon).map(i => i.id));
 const npcIds = new Set(C.npcList.map(n => n.id));
 
 const special = new Set<string>([
-  ...C.starterOutfit, ...C.teamPieces, ...C.fiestaPieces, C.reyesCrown,
+  ...C.starterOutfit, ...C.teamPieces, ...C.fiestaPieces, C.reyesCrown, ...(C.levelGifts ?? []),
   ...Object.values(C.friendGifts).flatMap(g => [g.piece1, g.piece2]),
 ]);
 
@@ -224,6 +228,52 @@ describe('special pieces', () => {
     expect(C.fiestaPieces).not.toContain(C.reyesCrown);
   });
 
+  it('level gifts "Luces de Aurora": one piece per gift level, four slots, only from levelling up', () => {
+    const gifts = C.levelGifts ?? [];
+    expect(CONFIG.levels.gifts.map(g => g.level)).toEqual(GIFT_LEVELS);
+    expect(gifts).toHaveLength(GIFT_LEVELS.length);
+    // every gift level points at its own piece, and is a level the card already celebrates
+    expect(CONFIG.levels.gifts.map(g => g.piece)).toEqual(gifts.map((_, i) => i));
+    for (const g of CONFIG.levels.gifts) expect(CONFIG.levels.bigLevels, `level ${g.level}`).toContain(g.level);
+    expect(Math.max(...GIFT_LEVELS)).toBeLessThanOrEqual(CONFIG.levels.max);
+    const col = C.collections.find(c => c.id === 'col_aurora')!;
+    expect(col.name).toBe('Luces de Aurora');
+    expect(col.pieces).toEqual(gifts);
+    expect(new Set(gifts.map(id => itemDef(id)!.outfit!.slot)).size).toBe(4);
+    for (const id of gifts) {
+      const d = itemDef(id)!;
+      expect(d.kind, id).toBe('outfit');
+      expect(d.sources, id).toEqual(['level']);
+      expect(d.price, id).toBeUndefined();
+      expect(d.minLevel, id).toBeUndefined();
+      expect(d.season, id).toBeUndefined();
+      expect(d.rarity, id).toBe(3); // Legendario stays a thing of the boxes
+      expect(d.desc, id).toMatch(/nivel (15|20|25|30)/);
+      expect(d.outfit!.collection, id).toBe('col_aurora');
+    }
+    // the only pieces that come from levelling up
+    expect(C.itemList.filter(i => i.sources.includes('level')).map(i => i.id).sort()).toEqual([...gifts].sort());
+  });
+
+  it('high tiers (levels 15 and 20): only ever bought, never in a gift box, in all three shops', () => {
+    const high = C.itemList.filter(i => i.minLevel !== undefined && HIGH_TIERS.includes(i.minLevel));
+    for (const i of high) {
+      expect(i.sources, i.id).toEqual(['shop']);
+      expect(i.price, i.id).toBeDefined();
+      expect(i.season, i.id).toBeUndefined();
+      expect(i.rarity, i.id).toBeGreaterThanOrEqual(2); // worth saving for
+    }
+    for (const t of HIGH_TIERS) {
+      // enough new things for "lo nuevo primero" to fill its places on the day the tier opens
+      expect(outfits.filter(o => o.minLevel === t).length, `outfits ${t}`).toBeGreaterThanOrEqual(CONFIG.prices.boutiqueNewFirst);
+      expect(furniture.filter(f => f.minLevel === t).length, `furniture ${t}`).toBeGreaterThanOrEqual(CONFIG.room.shopNewFirst);
+      expect(styles.filter(x => x.minLevel === t).length, `styles ${t}`).toBeGreaterThanOrEqual(CONFIG.room.styleShopNewFirst);
+    }
+    // one showpiece with moving parts per high tier
+    expect(itemDef('fu_aquarium')!.minLevel).toBe(15);
+    expect(itemDef('fu_carousel')!.minLevel).toBe(20);
+  });
+
   it('every friend has two own pieces, different from each other, only from friendship', () => {
     for (const n of C.npcList) {
       const g = C.friendGifts[n.id];
@@ -277,7 +327,8 @@ describe('collections', () => {
   });
 
   it('regular outfit collections can actually be completed from boxes', () => {
-    for (const c of outfitCollections.filter(c => c.id !== 'col_team' && c.id !== 'col_fiesta')) {
+    // Not from boxes on purpose: the team ladder, the season's shop, and the gifts of the high levels.
+    for (const c of outfitCollections.filter(c => !['col_team', 'col_fiesta', 'col_aurora'].includes(c.id))) {
       for (const id of c.pieces) expect(itemDef(id)!.sources, `${c.id} ${id}`).toContain('box');
     }
   });
@@ -386,7 +437,7 @@ describe('furniture (Muebles)', () => {
   const shape = new Map(FURNITURE_MODELS.map(m => [m.id, m]));
   const fiestaShapes = ['fu_fiesta_tree', 'fu_gifts', 'fu_nochebuena', 'fu_pinata', 'fu_wreath', 'fu_lantern_paper', 'fu_snow_globe'];
 
-  it('about 115 pieces with fu_ ids, each copying its shape from the model kit', () => {
+  it('about 130 pieces with fu_ ids, each copying its shape from the model kit', () => {
     expect(furniture.length).toBeGreaterThanOrEqual(100);
     expect(furniture.length).toBeLessThanOrEqual(140);
     expect(furnitureItems().map(i => i.id)).toEqual(furniture.map(i => i.id));
@@ -512,7 +563,7 @@ describe('wallpapers and floors (Papel tapiz, Piso)', () => {
   const walls = roomStyleItems('wall');
   const floors = roomStyleItems('floor');
 
-  it('about 12 wallpapers (rw_) and 9 floors (rf_) with known patterns and 2–3 colours', () => {
+  it('about 14 wallpapers (rw_) and 11 floors (rf_) with known patterns and 2–3 colours', () => {
     expect(walls.length).toBeGreaterThanOrEqual(10);
     expect(floors.length).toBeGreaterThanOrEqual(8);
     expect([...walls, ...floors].map(i => i.id).sort()).toEqual(styles.map(i => i.id).sort());

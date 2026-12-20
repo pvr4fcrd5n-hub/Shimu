@@ -105,8 +105,13 @@ export const CONFIG = {
     reward: { boxes: ['small'] as BoxTier[], pearls: 15 },
     bigLevels: [5, 10, 15, 20, 25, 30] as number[],
     bigReward: { boxes: ['big'] as BoxTier[], pearls: 40 },
-    /** Shop tiers (`ItemDef.minLevel` values used by the catalog). */
-    shopTiers: [1, 3, 6, 9, 12] as number[],
+    /**
+     * Gift pieces on top of the big-level reward ("Luces de Aurora"): `piece` is an index into
+     * `ctx.data.levelGifts`. Only levels nobody had reached when they were added, so no player missed one.
+     */
+    gifts: [{ level: 15, piece: 0 }, { level: 20, piece: 1 }, { level: 25, piece: 2 }, { level: 30, piece: 3 }] as { level: number; piece: number }[],
+    /** Shop tiers (`ItemDef.minLevel` values used by the catalog): reaching one opens new things in the three shops. */
+    shopTiers: [1, 3, 6, 9, 12, 15, 20] as number[],
   },
 
   // ── §10 Islands (profile lifetime stars). The catalog's IslandMeta.stars is what logic reads;
@@ -181,6 +186,11 @@ export const CONFIG = {
     /** Tito's daily basket: most pearls a player earns by selling in one game day (whole units only). */
     sellPearlsPerDay: 120,
     boutiqueSize: 8,
+    /**
+     * "Lo nuevo primero": the first places of a shop's shelf go to pieces of the player's newest shop
+     * tier that the player does not own yet (so a tier that just opened shows the same day).
+     */
+    boutiqueNewFirst: 2,
   },
 
   // ── §10 Friendship ──
@@ -236,8 +246,12 @@ export const CONFIG = {
     maxPlaced: 70,
     /** Furniture pieces in Tito's daily "Muebles" stock. */
     shopSize: 6,
+    /** Of those, places kept for unowned pieces of the player's newest shop tier (CONFIG.prices.boutiqueNewFirst). */
+    shopNewFirst: 2,
     /** Wallpapers and floors Castor shows every day. */
     styleShopSize: 4,
+    /** Of those, places kept for unowned wallpapers and floors of the player's newest shop tier. */
+    styleShopNewFirst: 1,
     /**
      * While a season is on, Tito sells every in-season seasonal piece the player's level allows (at
      * most this many, listed first) on top of the usual daily rotation of `shopSize` pieces.

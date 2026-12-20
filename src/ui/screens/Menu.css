@@ -57,6 +57,61 @@
   font-size: var(--fs-sm);
 }
 
+/* the next level gift: a small picture, what it is, how many levels to go */
+.mn-gift {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 8px 14px 8px 10px;
+  margin: calc(var(--sp-2) * -1) 0 var(--sp-4);
+  border-radius: var(--r-xl);
+  background: linear-gradient(180deg, var(--c-paper-hi), var(--c-honey-soft));
+  box-shadow: inset 0 0 0 2px var(--surface-line);
+}
+.mn-gift__pic {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: var(--r-lg);
+  background: var(--c-cloud);
+  box-shadow: inset 0 0 0 2px var(--surface-line), 0 3px 0 var(--surface-lip);
+  overflow: hidden;
+}
+.mn-gift__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.mn-gift__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: var(--lh-snug);
+}
+.mn-gift__eyebrow {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  color: var(--c-honey-ink);
+}
+.mn-gift__name {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-lg);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-gift__left {
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+
 .mn-rows {
   display: flex;
   flex-direction: column;

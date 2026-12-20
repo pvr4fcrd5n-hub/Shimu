@@ -9,11 +9,11 @@
  *
  * The design does not fix collection bonuses; they are set here: 20 pearls + 10 per rarity point
  * of the pieces, and 25 XP (a set of four Común pieces pays 60 pearls, a fancy set ~120; a furniture
- * set of six pays about 120–150). The team and fiesta outfit sets add a box because they take many
- * days to finish.
+ * set of six pays about 120–150). The team, fiesta and level-gift outfit sets add a box because they
+ * take many days to finish.
  */
 import type { CollectionDef, ItemDef, Reward } from '../core/types';
-import { FIESTA, POOL_SETS, TEAM } from './items/outfits';
+import { FIESTA, LEVEL_GIFTS, POOL_SETS, TEAM } from './items/outfits';
 import { FURNITURE_SETS } from './items/furniture';
 
 interface Meta { id: string; name: string; theme: string; extra?: Partial<Reward> }
@@ -43,6 +43,7 @@ const META: Meta[] = [
   { id: 'col_bosque', name: 'Paseo entre Hongos', theme: 'island:bosque' },
   { id: 'col_team', name: 'Guardianes del Faro', theme: 'team', extra: { boxes: ['big'] } },
   { id: 'col_fiesta', name: 'Noches de Posada', theme: 'fiesta', extra: { boxes: ['medium'] } },
+  { id: 'col_aurora', name: 'Luces de Aurora', theme: 'level', extra: { boxes: ['big'] } },
   // ── furniture sets (theme `room:<look>`) ──
   { id: 'col_room_nubes', name: 'Cuarto de Nubes', theme: 'room:nubes' },
   { id: 'col_room_marino', name: 'Cuarto Marino', theme: 'room:marino' },
@@ -52,7 +53,7 @@ const META: Meta[] = [
   { id: 'col_room_posada', name: 'Cuarto de Posada', theme: 'room:posada' },
 ];
 
-const PIECES: Record<string, ItemDef[]> = { ...POOL_SETS, col_team: TEAM, col_fiesta: FIESTA, ...FURNITURE_SETS };
+const PIECES: Record<string, ItemDef[]> = { ...POOL_SETS, col_team: TEAM, col_fiesta: FIESTA, col_aurora: LEVEL_GIFTS, ...FURNITURE_SETS };
 
 export const COLLECTION_BONUS = { base: 20, perRarity: 10, xp: 25 } as const;
 

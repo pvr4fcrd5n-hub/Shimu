@@ -77,6 +77,22 @@ tree, not after every small edit.
 - **A size rule above the base rule loses.** Same selector, same weight, later wins: a media block
   written above the base rule changes nothing, and half of it may still apply (the properties the
   base rule does not set), which looks like a stretched box. Put size rules after the base rules.
+- **A promise without a screen.** For three versions the game's own words sent children to two
+  shops that did not exist ("Castor vende papel tapiz y pisos", furniture "con Tito", "Castor puede
+  hacer tu casita más grande"): the rules, the numbers and their tests were all in the core, so
+  every check was green, and only the debug API ever called the action. No unit test can see a
+  missing screen. Two cheap guards: for each core action, search that some screen calls it; and for
+  each sentence that sends the player somewhere, walk it by tapping in a scenario that says ok/FAIL
+  per step (Shimu: `tools/scenarios/shops-flow.mjs`).
+- **One more tab pushed the last one off a phone.** A third tab made "Vender" slide out of view at
+  390 px, and the cut-off list calls a strip that scrolls "reachable". Open the picture of the last
+  tab on the narrowest phone (360 px too). The tab strip now keeps the chosen tab in view; a strip
+  whose tabs must all be seen shares the row instead of scrolling.
+- **A button that bobs never "stands still".** Automation waits for an element to stop moving
+  before tapping; an arrow that bounces for ever times out silently (the script then photographs
+  the first line of a dialogue ten times). Tap those with `force`.
+- **Editing source while a scenario runs** reloads the page under the script (dev server). Edit
+  docs and tests meanwhile, or wait.
 - **Headless 3D** needs software WebGL (`--use-angle=swiftshader --enable-unsafe-swiftshader`);
   without it the canvas is blank and the page looks "broken".
 - **Robots tap too fast.** A double-tap guard (650 ms) ignored scripted taps; wait between taps.

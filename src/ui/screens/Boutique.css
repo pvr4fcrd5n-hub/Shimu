@@ -60,6 +60,22 @@
   transform: rotate(-4deg);
   box-shadow: 0 2px 0 rgb(var(--shadow-rgb) / 0.18);
 }
+/* a piece of the player's newest shelf (levels 3, 6, 9… bring new clothes): a sticker on the other corner */
+.s-btq__new {
+  position: absolute;
+  top: -8px;
+  right: 12px;
+  padding: 3px 12px;
+  border-radius: var(--r-sm);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: var(--c-berry);
+  transform: rotate(4deg);
+  box-shadow: 0 2px 0 rgb(var(--shadow-rgb) / 0.18);
+}
 .s-btq__card--r1 .s-btq__rar { background: var(--rarity-1-soft); }
 .s-btq__card--r2 .s-btq__rar { background: var(--rarity-2-soft); }
 .s-btq__card--r3 .s-btq__rar { background: var(--rarity-3-soft); }

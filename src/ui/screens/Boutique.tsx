@@ -75,9 +75,10 @@ function Piece({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number; ind
       class={cx('s-btq__card', `s-btq__card--r${r}`, owned && 'is-owned', !owned && short > 0 && 'is-short', nope > 0 && 's-ppl-nope')}
       style={{ animationDelay: nope ? undefined : `${Math.min(index, 10) * 45}ms` }}
       onClick={() => (owned || short === 0 ? onPick() : shake())}
-      aria-label={`${e.name}, ${RARITY_NAMES[r]}, ${owned ? 'ya es tuya' : `${e.price} perlas`}`}
+      aria-label={`${e.name}, ${RARITY_NAMES[r]}, ${owned ? 'ya es tuya' : `${e.price} perlas`}${e.newTier ? ', nueva' : ''}`}
     >
       <span class="s-btq__rar">{RARITY_NAMES[r]}</span>
+      {e.newTier && <span class="s-btq__new">Nuevo</span>}
       <ItemPic item={e.item} size={112} tone={RARITY_TONE[r]} />
       <span class="s-btq__name">{e.name}</span>
       {owned ? (

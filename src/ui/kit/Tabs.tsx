@@ -1,5 +1,5 @@
 import type { TargetedKeyboardEvent } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, type IconName } from '../icons';
 import { Badge } from './Chip';
 import type { Tone } from './Button';
@@ -53,6 +53,16 @@ export function Tabs<T extends string>({ items, value, onChange, label, tone = '
       onChange(id);
     }
   };
+  // A strip wider than the screen scrolls sideways: keep the chosen tab in view (also when a screen
+  // opens on a tab that is off to the side), moving only the strip itself.
+  useLayoutEffect(() => {
+    const root = ref.current;
+    const el = root?.querySelector<HTMLElement>('.k-tab.is-on');
+    if (!root || !el || root.scrollWidth <= root.clientWidth + 1) return;
+    const box = root.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = 14;
+    if (r.left - pad < box.left) root.scrollLeft += r.left - pad - box.left;
+    else if (r.right + pad > box.right) root.scrollLeft += r.right + pad - box.right;
+  }, [value, items.length]);
   return (
     <div ref={ref} class={cx('k-tabs u-no-scrollbar', `tone-${tone}`, cls)} role="tablist" aria-label={label}>
       {items.map((t) => {

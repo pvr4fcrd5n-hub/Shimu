@@ -13,7 +13,7 @@
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
 import type { ItemDef, ItemId, NpcId, PlacedFurniture, Profile, ProfileId, RoomState, SaveFile } from './types';
-import { bumpStat, clone, getProfile, itemDef, itemInSeason, owned, spendPearls } from './common';
+import { bumpStat, clone, getProfile, itemDef, itemInSeason, owned, shelfFor, spendPearls } from './common';
 import { sendSystemLetter } from './mail';
 import { islandEvent } from './quests';
 import {
@@ -308,7 +308,7 @@ export function furnitureRotation(ctx: Pick<Ctx, 'data' | 'day'>): { seasonal: I
 
 /**
  * Tito's Muebles today for a player: CONFIG.room.shopSize pieces of the shared rotation that the
- * player's level allows; while a season is on, every in-season seasonal piece the level allows
+ * player's level allows, unowned pieces of its newest shop tier first (common.shelfFor); while a season is on, every in-season seasonal piece the level allows
  * (at most CONFIG.room.shopSeasonMax) comes first, then the usual rotation. Furniture can be bought again when owned (`owned` shows how many).
  */
 export function furnitureShopStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): StockEntry[] {
@@ -317,7 +317,7 @@ export function furnitureShopStock(save: SaveFile, ctx: Ctx, profileId: ProfileI
   const lvl = (d: ItemDef) => (d.minLevel ?? 1) <= p.level;
   const rot = furnitureRotation(ctx);
   const seasonal = rot.seasonal.filter(lvl).slice(0, CONFIG.room.shopSeasonMax);
-  const regular = rot.regular.filter(lvl).slice(0, CONFIG.room.shopSize);
+  const regular = shelfFor(rot.regular, p, CONFIG.room.shopSize, CONFIG.room.shopNewFirst);
   return [...seasonal, ...regular].map(d => ({ item: d.id, price: d.price!, owned: owned(p, d.id) }));
 }
 
@@ -327,13 +327,11 @@ export function styleRotation(ctx: Pick<Ctx, 'data' | 'day'>): ItemDef[] {
   return createRng(seedFrom('estilos', ctx.day)).shuffle(pool);
 }
 
-/** Castor's wallpapers and floors today for a player (CONFIG.room.styleShopSize, by level). Owned once. */
+/** Castor's wallpapers and floors today for a player (CONFIG.room.styleShopSize, by level, the newest tier first). Owned once. */
 export function styleShopStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): StockEntry[] {
   const p = getProfile(save, profileId);
   if (!p) return [];
-  return styleRotation(ctx)
-    .filter(d => (d.minLevel ?? 1) <= p.level)
-    .slice(0, CONFIG.room.styleShopSize)
+  return shelfFor(styleRotation(ctx), p, CONFIG.room.styleShopSize, CONFIG.room.styleShopNewFirst)
     .map(d => ({ item: d.id, price: d.price!, owned: owned(p, d.id) }));
 }
 

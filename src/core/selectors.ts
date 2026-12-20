@@ -15,8 +15,8 @@ import type {
   QuestId, QuestStatus, Rarity, Reward, RoomState, SaveFile, StudyMode, StudyQuest, SubjectId, TaskDef, AvatarSpec, Hex,
 } from './types';
 import { OUTFIT_SLOTS } from './types';
-import { getProfile } from './common';
-import { levelProgress, type LevelProgress } from './economy';
+import { getProfile, shopTierOf } from './common';
+import { levelGiftItem, levelProgress, type LevelProgress } from './economy';
 import {
   DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, passesLeft, sortTasks, storedDayTrusted, studyQuestCount, type DayCompleteStatus,
 } from './quests';
@@ -143,6 +143,31 @@ export interface LevelInfo extends LevelProgress { xp: number }
 
 export function levelInfo(p: Profile): LevelInfo {
   return { ...levelProgress(p.xp), level: p.level, xp: p.xp };
+}
+
+/** The next level gift a player can look forward to ("Regalo del nivel 15"). */
+export interface LevelGiftInfo { level: number; item: ItemId; name: string }
+
+/** The gift piece of the next gift level above the player's level; null after the last one. */
+export function nextLevelGift(save: SaveFile, env: Pick<SelectorEnv, 'data'>, pid: ProfileId): LevelGiftInfo | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  for (const g of [...CONFIG.levels.gifts].sort((a, b) => a.level - b.level)) {
+    if (g.level <= p.level) continue;
+    const item = levelGiftItem(env.data, g.level);
+    if (item) return { level: g.level, item, name: env.data.items[item]!.name };
+  }
+  return null;
+}
+
+/** What reaching `level` opens besides its reward (for the level-up card): a shop tier, a bigger casita. */
+export interface LevelNews { shops: boolean; room: boolean }
+
+export function levelNews(level: number): LevelNews {
+  return {
+    shops: level > 1 && CONFIG.levels.shopTiers.includes(level),
+    room: CONFIG.room.expansions.some(e => e.level === level),
+  };
 }
 
 export interface StreakInfo {
@@ -669,13 +694,20 @@ export interface ShopEntry extends StockEntry {
   affordable: boolean;
   /** Can be bought right now (affordable, and not an outfit piece, wallpaper or floor already owned). */
   canBuy: boolean;
+  /** A piece of the player's newest shop tier (above the first) that it does not own yet: the "Nuevo" ribbon. */
+  newTier: boolean;
 }
 
 function shopRows(p: Profile, env: SelectorEnv, stock: StockEntry[]): ShopEntry[] {
+  const tier = shopTierOf(p.level);
   return stock.map(e => {
     const def = itemOf(env, e.item)!;
     const affordable = p.wallet.pearls >= e.price;
-    return { ...e, name: def.name, kind: def.kind, rarity: def.rarity, affordable, canBuy: affordable && !(ownedOnce(def) && e.owned > 0) };
+    return {
+      ...e, name: def.name, kind: def.kind, rarity: def.rarity, affordable,
+      canBuy: affordable && !(ownedOnce(def) && e.owned > 0),
+      newTier: tier > 1 && (def.minLevel ?? 1) === tier && e.owned <= 0,
+    };
   });
 }
 

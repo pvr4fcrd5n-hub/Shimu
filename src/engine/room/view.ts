@@ -38,6 +38,10 @@ const SEAT_Y: Record<string, number> = {
 };
 
 const C_SHADOW = new THREE.Color('#5E4C9C'), C_GLOW = new THREE.Color('#FFB866'), C_GLOW2 = new THREE.Color('#FFD89A');
+/** Night glow of a shape that is not a lamp: its own tint and a smaller pool (the default is warm lamp light). */
+const GLOW_LOOK: Record<string, { pool: THREE.Color; halo: THREE.Color; size: number }> = {
+  fu_aquarium: { pool: new THREE.Color('#3FC4D6'), halo: new THREE.Color('#8FE6EE'), size: 0.62 },
+};
 const C_OK = new THREE.Color('#6FE0A8'), C_BAD = new THREE.Color('#FF8C7A'), C_SEL = new THREE.Color('#7FE8B8');
 const C_DAYSUN = new THREE.Color('#FFE6B0'), C_MOON = new THREE.Color('#9DB0FF');
 
@@ -784,12 +788,14 @@ export class RoomView {
           if (p.pose.yaw > 0.1) { gl.push(0.01, pos.y, pos.z, big, 1.3, Lay.Wall1, C_GLOW); gl.push(0.6, 0.03, pos.z, big, 1.2, Lay.Floor, C_GLOW); }
           else { gl.push(pos.x, pos.y, 0.01, big, 1.3, Lay.Wall0, C_GLOW); gl.push(pos.x, 0.03, 0.6, big, 1.2, Lay.Floor, C_GLOW); }
         } else {
-          const r = spec.kind === 'surface' ? 1.9 : 2.5;
-          gl.push(pos.x, 0.03, pos.z, r, r, Lay.Floor, C_GLOW);
-          gl.push(pos.x, pos.y + h * 0.75, pos.z, 0.95, 0.95, Lay.Camera, C_GLOW2);
-          // a warm wash on the nearest wall
-          if (pos.z < 1.4) gl.push(pos.x, Math.min(1.6, pos.y + h), 0.01, r * 0.9, r * 0.75, Lay.Wall0, C_GLOW);
-          if (pos.x < 1.4) gl.push(0.01, Math.min(1.6, pos.y + h), pos.z, r * 0.9, r * 0.75, Lay.Wall1, C_GLOW);
+          const look = GLOW_LOOK[p.info.shape];
+          const pool = look?.pool ?? C_GLOW, k = look?.size ?? 1;
+          const r = (spec.kind === 'surface' ? 1.9 : 2.5) * k;
+          gl.push(pos.x, 0.03, pos.z, r, r, Lay.Floor, pool);
+          gl.push(pos.x, pos.y + h * 0.75, pos.z, 0.95 * k, 0.95 * k, Lay.Camera, look?.halo ?? C_GLOW2);
+          // a wash of the same light on the nearest wall
+          if (pos.z < 1.4) gl.push(pos.x, Math.min(1.6, pos.y + h), 0.01, r * 0.9, r * 0.75, Lay.Wall0, pool);
+          if (pos.x < 1.4) gl.push(0.01, Math.min(1.6, pos.y + h), pos.z, r * 0.9, r * 0.75, Lay.Wall1, pool);
         }
       }
     }

@@ -100,7 +100,17 @@ export default async function ({ page, shot, s, wait, log }) {
   for (const tab of ['finds', 'collections', 'stickers']) { await open('album', { tab }); await check('07-album-' + tab); }
   await open('box'); await check('08-box', 1500);
   await open('map'); await check('09-map');
-  for (const tab of ['buy', 'sell']) { await open('shop', { tab }); await check('10-shop-' + tab); }
+  for (const tab of ['buy', 'furniture', 'sell']) { await open('shop', { tab }); await check('10-shop-' + tab, tab === 'furniture' ? 1800 : 900); }
+  if (wanted('10b-shop-piece')) {
+    await openNow('shop', { tab: 'furniture' }); await wait(1200);
+    if (await press(page.locator('.s-shop__card--piece'), 900)) await check('10b-shop-piece', 900); else log('?? no furniture card to tap');
+  }
+  for (const tab of ['styles', 'expand']) { await open('workshop', { tab }); await check('10c-workshop-' + tab, 1500); }
+  if (wanted('10d-workshop-style')) {
+    await openNow('workshop', { tab: 'styles' }); await wait(1200);
+    if (await press(page.locator('.s-wk__card'), 900)) await check('10d-workshop-style', 900); else log('?? no wallpaper card to tap');
+  }
+  await open('talk', { npc: 'castor' }); await check('10e-talk-castor', 2200);
   await open('boutique'); await check('11-boutique');
   await open('premios'); await check('12-premios');
   await open('mail'); await check('13-mail');

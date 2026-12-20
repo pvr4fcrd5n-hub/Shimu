@@ -1,8 +1,8 @@
 /**
- * Menu (`menu`, modal), behind the avatar in the HUD: who is playing (level, experiencia, racha)
- * and three big rows: Cambiar de jugador, Ajustes, Zona de papás.
+ * Menu (`menu`, modal), behind the avatar in the HUD: who is playing (level, experiencia, racha),
+ * the next level gift to look forward to, and three big rows: Cambiar de jugador, Ajustes, Zona de papás.
  */
-import { hud } from '../../core/selectors';
+import { hud, nextLevelGift } from '../../core/selectors';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { AvatarFrame, Icon, Panel, ProgressBar, cx, formatNumber, uiSound, type IconName, type Tone } from '../kit';
@@ -26,6 +26,8 @@ function MenuScreen({ close }: ScreenComponentProps<'menu'>) {
   const pid = useProfileId();
   const info = useSave((save, env) => (pid ? hud(save, env, pid) : null), [pid]);
   const others = useSave(save => save.order.length - 1);
+  const gift = useSave((save, env) => (pid ? nextLevelGift(save, env, pid) : null), [pid]);
+  const giftThumb = useThumb(gift ? { kind: 'item', item: gift.item, size: 128 } : null);
   const thumb = useThumb(info ? { kind: 'avatar', avatar: info.profile.avatar, outfit: info.profile.outfit, pose: 'bust', size: 192 } : null);
 
   const lv = info?.level;
@@ -54,6 +56,16 @@ function MenuScreen({ close }: ScreenComponentProps<'menu'>) {
               </p>
             )}
           </div>
+        </section>
+      )}
+      {gift && lv && (
+        <section class="mn-gift" aria-label="Tu próximo regalo de nivel">
+          <span class="mn-gift__pic" aria-hidden="true">{giftThumb ? <img src={giftThumb} alt="" /> : <Icon name="gift" size={36} />}</span>
+          <p class="mn-gift__text">
+            <span class="mn-gift__eyebrow">Regalo del nivel {gift.level}</span>
+            <b class="mn-gift__name">{gift.name}</b>
+            <span class="mn-gift__left">{gift.level - lv.level === 1 ? '¡Te falta 1 nivel!' : `Te faltan ${gift.level - lv.level} niveles`}</span>
+          </p>
         </section>
       )}
       <nav class="mn-rows" aria-label="Opciones">

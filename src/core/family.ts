@@ -10,7 +10,7 @@ import type {
 } from './types';
 import type { TaskTemplate } from '../data/schema';
 import { bumpDaily, clampInt, clone, cleanText, dailyCount, getProfile } from './common';
-import { grantReward } from './economy';
+import { checkLevelGifts, grantReward } from './economy';
 import { deliverLetter } from './mail';
 import { approveQuest, ensureDay, refreshAllLifeQuests } from './quests';
 import { newProfile } from './save/defaults';
@@ -439,6 +439,8 @@ export function setActiveProfile(save: SaveFile, ctx: Ctx, profileId: ProfileId 
   // an island that arrived in an update, whose price this player's lifetime stars already reach,
   // opens as they come in (otherwise it would wait, locked at "0 to go", for their next star)
   checkIslandUnlocks(save, ctx, profileId);
+  // the same for a level gift: a level reached on a version without the gift still gets its piece
+  checkLevelGifts(save, ctx, profileId);
   return okVoid;
 }
 

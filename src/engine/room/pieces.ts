@@ -112,6 +112,8 @@ export class Piece {
   private meshes: THREE.Mesh[] = [];
   private outline: THREE.Mesh[] = [];
   private dynUpdate: ((dt: number, t: number) => void) | null = null;
+  /** The moving part (fish, carousel ponies): its geometry belongs to this piece alone, materials are shared. */
+  private dynObj: THREE.Object3D | null = null;
 
   constructor(public uid: string, readonly item: ItemId, readonly info: PieceInfo, place: Placement, baseY: number, appear: boolean) {
     const { key, b } = getBuilt(info);
@@ -121,7 +123,7 @@ export class Piece {
     if (b.hard) { const m = new THREE.Mesh(b.hard, MAT.solid); m.castShadow = !flat; m.receiveShadow = true; this.meshes.push(m); }
     if (b.soft) { const m = new THREE.Mesh(b.soft, MAT.soft); m.castShadow = !flat; this.meshes.push(m); }
     this.inner.add(...this.meshes);
-    if (b.dyn) { const d = b.dyn(); this.inner.add(d.obj); this.dynUpdate = d.update ?? null; }
+    if (b.dyn) { const d = b.dyn(); this.dynObj = d.obj; this.inner.add(d.obj); this.dynUpdate = d.update ?? null; }
     this.root.add(this.inner);
     this.place = { ...place };
     poseOf(info, place, baseY, this.pose);
@@ -193,6 +195,8 @@ export class Piece {
   dispose(): void {
     this.setOutline(false);
     this.root.parent?.remove(this.root);
+    this.dynObj?.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+    this.dynObj = null; this.dynUpdate = null;
     release(this.key);
   }
 }

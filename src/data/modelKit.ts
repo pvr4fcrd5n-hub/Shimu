@@ -288,6 +288,9 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_piano', 'floor', 2, 1, 0.7, 'pianito vertical con teclas', 'piano', ['piano', 'teclas']),
   F('fu_telescope', 'floor', 1, 1, 0.95, 'telescopio en su tripié apuntando arriba', 'telescope', ['tubo', 'tripié', 'lente']),
   F('fu_tent', 'floor', 3, 3, 1.25, 'casita de tela (fuerte de cobijas) con la entrada abierta', 'play tent', ['tela', 'tela 2', 'banderín'], { seat: true }),
+  // ── showpieces of the high shop tiers: the only furniture with moving parts ──
+  F('fu_aquarium', 'floor', 2, 1, 0.85, 'acuario sobre un mueble: peces que nadan, algas, un coral y burbujas', 'aquarium', ['mueble', 'agua', 'peces'], { glow: true }),
+  F('fu_carousel', 'floor', 2, 2, 1.2, 'carrusel de juguete con toldo de rayas y cuatro ponis que giran', 'carousel', ['toldo', 'base', 'monturas'], { glow: true }),
   // ── fiesta (Dec 16 – Jan 6) ──
   F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),

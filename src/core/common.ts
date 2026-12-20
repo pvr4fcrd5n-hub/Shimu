@@ -1,4 +1,5 @@
 /** Small shared helpers for the logic modules (profile lookup, inventory, summaries, counters). */
+import { CONFIG } from './config';
 import type { Ctx } from './ctx';
 import type { DayKey, DaySummary, ItemDef, ItemId, Profile, ProfileId, SaveFile } from './types';
 import { inSeason } from './util/time';
@@ -55,6 +56,30 @@ export function itemInSeason(def: ItemDef, day: DayKey): boolean {
 export function owned(p: Profile, id: ItemId): number {
   const n = Object.prototype.hasOwnProperty.call(p.inventory, id) ? p.inventory[id] : 0;
   return typeof n === 'number' && Number.isFinite(n) ? n : 0;
+}
+
+/** The highest shop tier (CONFIG.levels.shopTiers) a level has reached: 1 for a new player. */
+export function shopTierOf(level: number): number {
+  let tier = 1;
+  for (const t of CONFIG.levels.shopTiers) if (t <= level && t > tier) tier = t;
+  return tier;
+}
+
+/**
+ * A level-filtered shop's shelf for a player: `size` pieces of the day's `rotation` that the
+ * player's level allows. "Lo nuevo primero": the first `newFirst` places go to pieces of the
+ * player's newest shop tier (above tier 1) that the player does not own yet, in the day's order;
+ * the rest follows the rotation as always. So a tier that just opened is on the shelf the same day,
+ * and stays there (changing daily) until its pieces are owned.
+ */
+export function shelfFor(rotation: ItemDef[], p: Profile, size: number, newFirst: number): ItemDef[] {
+  const allowed = rotation.filter(d => (d.minLevel ?? 1) <= p.level);
+  const tier = shopTierOf(p.level);
+  const fresh = tier > 1 && newFirst > 0
+    ? allowed.filter(d => (d.minLevel ?? 1) === tier && owned(p, d.id) <= 0).slice(0, Math.min(newFirst, size))
+    : [];
+  const rest = allowed.filter(d => !fresh.includes(d)).slice(0, Math.max(0, size - fresh.length));
+  return [...fresh, ...rest];
 }
 
 /**

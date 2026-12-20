@@ -1,12 +1,13 @@
 /**
- * Boutique (daily rotation of outfit pieces, same for every profile, filtered by level and season),
+ * Boutique (daily rotation of outfit pieces, same for every profile, filtered by level and season,
+ * the player's newest shop tier first),
  * Tiendita de Tito (fixed seeds and treats; buys finds; and the daily Muebles, see core/home.ts),
  * Castor's wallpapers and floors (core/home.ts) and Premios (real-life coupons).
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
 import type { CouponInstance, ItemDef, ItemId, ProfileId, SaveFile } from './types';
-import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, spendPearls } from './common';
+import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, shelfFor, spendPearls } from './common';
 import { grantReward } from './economy';
 import { furnitureShopStock, styleShopStock } from './home';
 import { ensureDay } from './quests';
@@ -25,13 +26,14 @@ export function boutiqueRotation(ctx: Ctx): ItemDef[] {
   return createRng(seedFrom('boutique', ctx.day)).shuffle(pool);
 }
 
-/** Today's 8 Boutique pieces for a profile (the shared rotation, keeping the pieces its level allows). */
+/**
+ * Today's 8 Boutique pieces for a profile: the shared rotation, keeping the pieces its level allows,
+ * with unowned pieces of its newest shop tier first (common.shelfFor).
+ */
 export function boutiqueStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): StockEntry[] {
   const p = getProfile(save, profileId);
   if (!p) return [];
-  return boutiqueRotation(ctx)
-    .filter(d => (d.minLevel ?? 1) <= p.level)
-    .slice(0, CONFIG.prices.boutiqueSize)
+  return shelfFor(boutiqueRotation(ctx), p, CONFIG.prices.boutiqueSize, CONFIG.prices.boutiqueNewFirst)
     .map(d => ({ item: d.id, price: d.price!, owned: p.inventory[d.id] ?? 0 }));
 }
 

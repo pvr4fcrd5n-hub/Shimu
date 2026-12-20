@@ -193,6 +193,10 @@ npm run typecheck    # tsc --noEmit — must be clean
 npm test             # vitest (core logic, content validation)
 npm run build        # production build into dist/ (relative base, works on any sub-path)
 node tools/shot.mjs --url <url> --out <png> [--preset phone|tablet] [--eval "js"]   # screenshots
+node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir> --preset phone|tablet|phone-land
+                     # play a script in a real browser against the dev server; the two general ones:
+                     #   screens-sweep  every screen, what is cut off, one picture each
+                     #   shops-flow     Tito's and Castor's shops by tapping, then level 15 (ok/FAIL per step)
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md
 npm run site:check   # bundle the Worker and its settings as a deploy would; uploads nothing
 ```
