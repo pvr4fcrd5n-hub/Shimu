@@ -201,6 +201,72 @@
   .t-card__pic { width: 92px; height: 92px; }
 }
 
+/* a phone held sideways (short and wide): tall cards cannot fit. The logo shrinks, every player
+   becomes a wide pill (picture left, name and level right) and the buttons share rows, so all of
+   it is on screen and a strip of the island still shows between the logo and the players. If a
+   very small screen still runs out, the screen scrolls: no button is ever out of reach. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .t-screen {
+    padding-top: calc(var(--safe-t) + 6px);
+    padding-bottom: calc(var(--safe-b) + 10px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .t-top { padding-top: 22px; }
+  .t-top .logo--lg { font-size: 54px; }
+  .t-top .logo__lumi { scale: 0.62; transform-origin: 50% 100%; }
+  .t-bottom,
+  .t-screen--away .t-bottom { gap: 8px; }
+  .t-who { padding: 3px 18px 5px; font-size: var(--fs-lg); }
+  .t-cards { gap: 12px; }
+  .t-cards .t-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    justify-items: start;
+    gap: 3px 12px;
+    flex: 0 1 auto;
+    max-width: 250px;
+    padding: 10px 22px 11px 12px;
+    border-radius: var(--r-pill);
+    text-align: left;
+  }
+  .t-cards .t-card__pic {
+    grid-row: 1 / span 2;
+    width: 58px;
+    height: 58px;
+    margin: 0;
+    box-shadow: 0 0 0 3px var(--ring, var(--tone-face)), 0 0 0 5px #fff, 0 3px 0 5px var(--tone-lip);
+  }
+  .t-cards .t-card__initial { font-size: 28px; }
+  .t-cards .t-card__name { align-self: end; }
+  .t-cards .t-card__lvl { align-self: start; }
+  .t-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 12px;
+    margin-top: 0;
+  }
+  /* Lumi (or the parents' medal) beside the greeting instead of above it */
+  .t-hello,
+  .t-hello--parents { flex-direction: row; gap: 10px; }
+  .t-parents__medal { width: 48px; height: 48px; }
+  .t-parents__medal svg { width: 28px; height: 28px; }
+  /* the family's players on other devices: one row while they fit */
+  .t-away { max-width: none; }
+  .t-away__item { flex: 0 1 230px; }
+}
+/* ...and a small one (under 700 wide): three players still share one row */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) and (max-width: 699px) {
+  .t-cards { gap: 10px; }
+  .t-cards .t-card { gap: 3px 10px; padding: 9px 16px 10px 10px; }
+  .t-cards .t-card__pic { width: 52px; height: 52px; }
+  .t-away__item { flex-basis: 198px; }
+}
+
 @keyframes t-drop {
   0% { opacity: 0; transform: translateY(-40px) scale(0.9); }
   100% { opacity: 1; transform: translateY(0) scale(1); }

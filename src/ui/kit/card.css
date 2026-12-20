@@ -111,3 +111,10 @@
     padding-inline: var(--sp-4);
   }
 }
+
+/* A phone held sideways (short and wide): every pixel of height counts. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .k-panel__head { min-height: 60px; padding-block: 4px; }
+  .k-panel__tabs { padding-top: var(--sp-2); }
+  .k-panel__body { padding-top: var(--sp-3); }
+}

@@ -146,6 +146,8 @@ function PinataScreen({ close }: ScreenComponentProps<'pinata'>) {
           )}
         </button>
 
+        {/* the words, prizes and the season's string: a column beside the piñata on a sideways phone */}
+        <div class="s-fst__side">
         {state === 'ready' && (
           <div class="s-fst__prompt">
             <p class="s-fst__say" key={taps}>{prompt}</p>
@@ -203,6 +205,7 @@ function PinataScreen({ close }: ScreenComponentProps<'pinata'>) {
         )}
 
         {info.active && <SeasonTrack hits={haul ? haul.hit : info.hits} next={haul ? CONFIG.fiesta.pieceHitDays.find(h => h > haul.hit) ?? null : info.nextPieceAt} />}
+        </div>
       </div>
     </Panel>
   );
@@ -311,6 +314,7 @@ function RoscaScreen({ close }: ScreenComponentProps<'rosca'>) {
           {state === 'off' && <span class="s-fst__cover" aria-hidden="true"><Icon name="calendar" size={56} /></span>}
         </div>
 
+        <div class="s-fst__side">
         {state === 'ready' && (
           <div class="s-fst__note">
             <h3 class="s-fst__big">¡Llegó la Rosca de Reyes!</h3>
@@ -334,6 +338,7 @@ function RoscaScreen({ close }: ScreenComponentProps<'rosca'>) {
             <p>La Rosca de Reyes llega el <b>{monthDay(CONFIG.fiesta.rosca.from)}</b>.</p>
           </div>
         )}
+        </div>
       </div>
     </Panel>
   );

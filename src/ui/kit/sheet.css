@@ -179,3 +179,29 @@
 .k-confirm__actions > .k-btn {
   flex: 1 1 150px;
 }
+
+/* A phone held sideways (short and wide): sheets may use nearly the whole height, and a confirm
+   dialog puts its drawing beside the words so the buttons are on screen without scrolling. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .k-sheet { max-height: calc(100dvh - var(--edge-t) - 6px); }
+  .k-sheet__head { min-height: 56px; padding-block: 2px; }
+  .k-sheet__body { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
+  .k-sheet__foot { padding-top: var(--sp-2); padding-bottom: calc(var(--sp-3) + var(--lip)); }
+  .k-sheet--sm { width: min(100%, 520px); }
+  .k-confirm .k-sheet__body { padding-top: var(--sp-4); }
+  .k-confirm__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--sp-4);
+    row-gap: var(--sp-1);
+    text-align: left;
+  }
+  .k-confirm__medal { grid-row: 1 / span 2; width: 68px; height: 65px; }
+  .k-confirm__medal svg { width: 40px; height: 40px; }
+  .k-confirm__title { align-self: end; }
+  /* no message under the title: the title sits beside the middle of the drawing */
+  .k-confirm__title:nth-last-child(2) { grid-row: 1 / span 2; align-self: center; }
+  .k-confirm__msg { align-self: start; max-width: none; }
+  .k-confirm__actions { grid-column: 1 / -1; margin-top: var(--sp-2); }
+}

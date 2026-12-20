@@ -206,6 +206,9 @@
 .h-step__act:empty {
   display: none;
 }
+.h-step__meta {
+  display: contents;
+}
 .h-step__rewards {
   display: flex;
   flex-wrap: wrap;
@@ -240,6 +243,88 @@
   }
   .h-step__act .k-btn__icon {
     display: none;
+  }
+}
+
+/* A phone held sideways: the card is the right half of the low bottom bar. One or two lines of
+   title, the note and the prizes on one line under it, and a button that keeps its 52 px. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .h-tl {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .h-wallet {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .h-tr {
+    align-items: center;
+  }
+  .h-next {
+    padding-top: 0;
+  }
+  /* Lumi sits on the corner, above the words */
+  .h-next__lumi {
+    left: -18px;
+    top: -42px;
+    scale: 0.8;
+  }
+  .h-step.k-card {
+    min-height: 73px;
+    padding: 6px 10px 6px 14px;
+    gap: 10px;
+  }
+  .h-step__medal {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--r-md);
+  }
+  .h-step__medal .k-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .h-step__title {
+    font-size: var(--fs-md);
+  }
+  .h-step__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    margin-top: 2px;
+  }
+  .h-step__sub,
+  .h-step__rewards {
+    margin-top: 0;
+  }
+  .h-step__prog {
+    margin-top: 4px;
+  }
+  .h-step__act .k-btn {
+    padding-inline: var(--sp-4);
+    font-size: var(--fs-md);
+  }
+  .h-done {
+    margin: 0 0 0 auto;
+  }
+}
+/* …and a small one: the picture of the step and the button's icon make room for the words. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) and (max-width: 759.98px) {
+  .h-step__medal {
+    display: none;
+  }
+  .h-step__act .k-btn__icon {
+    display: none;
+  }
+  .h-step__act .k-btn {
+    padding-inline: 14px;
+  }
+  .h-step.k-card {
+    padding-left: 22px;
   }
 }
 
@@ -422,4 +507,26 @@
   border-radius: 50%;
   background: radial-gradient(110% 90% at 35% 22%, #ffb9d3, var(--c-rose) 62%);
   box-shadow: var(--hud-outline), 0 4px 0 var(--c-berry), 0 8px 14px rgb(var(--shadow-rgb) / 0.3);
+}
+
+/* A phone held sideways: the player stands in the middle of this low screen, so what floats over
+   the island (the English word, the first hint) goes up under the top row and gets smaller. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .h-word {
+    top: 0;
+    gap: 10px;
+    padding: 6px 8px 6px 18px;
+  }
+  .h-word__en {
+    font-size: var(--fs-xl);
+  }
+  .h-word__es {
+    margin-top: 0;
+    font-size: var(--fs-sm);
+  }
+  .h-tip {
+    top: 2px;
+    bottom: auto;
+    padding-block: 5px;
+  }
 }

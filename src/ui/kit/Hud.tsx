@@ -23,6 +23,8 @@ export interface HudLayerProps {
  * through to the world; only the pieces you put in the slots catch them.
  * Phone portrait: two short rows on top, card + dock at the bottom.
  * Tablet/desktop: one top row, dock centred, action at the right of the dock.
+ * Phone held sideways: one low bar, dock at the left and card at the right, action above its
+ * right end (the player in the middle of the screen stays in view).
  */
 export function HudLayer({ topLeft, topRight, bottomCard, dock, action, children, class: cls }: HudLayerProps) {
   return (

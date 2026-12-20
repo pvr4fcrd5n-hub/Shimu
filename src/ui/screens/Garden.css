@@ -107,3 +107,11 @@
   .s-gdn.is-growing .s-gdn__stage,
   .s-gdn.is-ripe .s-gdn__stage { flex: 1 1 auto; display: grid; align-content: center; min-height: 260px; max-height: 460px; }
 }
+
+/* A phone held sideways: the panel is short, so the bed is drawn smaller and the words under it
+   are on screen without scrolling. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .s-gdn .k-panel__body { gap: var(--sp-2); }
+  .s-gdn__stage { align-self: center; width: 50%; }
+  .s-gdn__none { padding: var(--sp-1) var(--sp-2); }
+}

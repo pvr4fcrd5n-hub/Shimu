@@ -1213,3 +1213,18 @@
   .s-lesson.is-wide .s-lfeed { grid-template-areas: 'icon body btn'; }
   .s-lesson.is-wide .s-lfeed .s-lfeed__btn { width: auto; min-width: 170px; }
 }
+/* A phone held sideways: the answer starts at the top of its column and stays in view while a long
+   question scrolls beside it (centred, it could start under the fold). */
+@media (max-height: 520px) and (orientation: landscape) {
+  .s-lesson.is-wide:not(.has-side-reading) .s-lesson__stage { align-items: start; }
+  .s-lesson.is-wide .s-lesson__answer { position: sticky; top: 0; padding-top: 0; }
+}
+/* A small phone held sideways (560 to 760 px wide). The question column is about 280 px: the
+   teacher's picture gives its 60 px to the words (the name stays in the bubble). A number question
+   gives the pad a little more, so six keys a row are 52 px wide each. */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 760px) {
+  .s-lesson.is-wide .s-lteacher__pic { display: none; }
+  .s-lesson.is-wide .s-lbubble::before { display: none; }
+  .s-lesson.is-wide.is-w-number .s-lesson__stage { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+  .s-lesson.is-wide .s-lnum__pad { gap: 6px; }
+}

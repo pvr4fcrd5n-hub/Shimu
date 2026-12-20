@@ -31,6 +31,12 @@ is the part of the work that stays with the lead.
 - Dialogue camera: both speakers side-on, nothing between them and the camera, at every time of
   day and both screen shapes.
 - Look again after merging two helpers' work; conflicts in look do not show up as merge conflicts.
+- The world's own controls are part of the picture: at every screen shape the player (filmed a
+  little under the middle of the screen) must stand clear of cards, bars and hints. A phone held
+  sideways is low and wide, so its controls become one low bar: menu buttons at the left, the
+  next-step card at the right, the action button above it; what floats (a hint, a word bubble)
+  goes up under the top row. Judge it with the real 3D world, at the size of a small phone and of
+  a large one with its notch.
 
 ## For children who are new readers
 

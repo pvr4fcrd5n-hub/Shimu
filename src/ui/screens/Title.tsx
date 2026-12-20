@@ -139,7 +139,10 @@ defineScreen({
   id: 'title',
   layout: 'bare',
   world: 'cinematic',
-  // logo on top, cards at the bottom: frame the island in the band between them
-  insets: (w, h) => (w < h ? { top: Math.round(h * 0.2), bottom: Math.round(h * 0.38) } : { top: Math.round(h * 0.22), bottom: Math.round(h * 0.4) }),
+  // logo on top, cards at the bottom: frame the island in the band between them (a phone held
+  // sideways has pills instead of cards: the band is the strip between the logo and the pills)
+  insets: (w, h) => (w < h ? { top: Math.round(h * 0.2), bottom: Math.round(h * 0.38) }
+    : h <= 500 ? { top: Math.round(h * 0.2), bottom: Math.round(h * 0.5) }
+    : { top: Math.round(h * 0.22), bottom: Math.round(h * 0.4) }),
   component: TitleScreen,
 });

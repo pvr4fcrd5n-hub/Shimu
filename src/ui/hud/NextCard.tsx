@@ -32,12 +32,15 @@ function Step({ icon, tone, title, sub, action, mood = 'happy', progress, reward
         </span>
         <div class="h-step__text">
           <p class="h-step__title">{title}</p>
-          {sub && <p class="h-step__sub">{sub}</p>}
-          {rewards && rewards.length > 0 && (
-            <span class="h-step__rewards" aria-label={rewards.map(r => `${r.amount} ${r.label ?? ''}`).join(', ')}>
-              {rewards.map(r => <span key={r.icon} class="h-step__reward"><Icon name={r.icon} size={20} />{r.amount}</span>)}
-            </span>
-          )}
+          {/* the note and the prizes: stacked, or side by side where the screen is low */}
+          <div class="h-step__meta">
+            {sub && <p class="h-step__sub">{sub}</p>}
+            {rewards && rewards.length > 0 && (
+              <span class="h-step__rewards" aria-label={rewards.map(r => `${r.amount} ${r.label ?? ''}`).join(', ')}>
+                {rewards.map(r => <span key={r.icon} class="h-step__reward"><Icon name={r.icon} size={20} />{r.amount}</span>)}
+              </span>
+            )}
+          </div>
           {progress && (
             <span class="h-step__prog">
               <ProgressBar value={progress.value} max={progress.max} tone="sky" size="sm" ariaLabel="Avance" />

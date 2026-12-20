@@ -19,14 +19,16 @@
 .app-frame--full.is-top .app-frame__box { animation: app-rise var(--dur-4) var(--ease-out) both; }
 .app-frame--full.is-leaving { animation: app-fade-out var(--dur-3) var(--ease-in) both; }
 
-/* sheet: bottom 56% in portrait, 440 px right panel in landscape; world visible */
+/* sheet: bottom 56% in portrait, a right panel in landscape (42%, 330 to 440 px); world visible */
 .app-frame--sheet { align-items: flex-end; justify-content: stretch; }
 .app-frame--sheet .app-frame__box { width: 100%; height: 56%; padding: 0 calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px); }
 .app-frame--sheet.is-top .app-frame__box { animation: app-sheet-up var(--dur-4) var(--ease-spring) both; }
 .app-frame--sheet.is-leaving .app-frame__box { animation: app-sheet-down var(--dur-3) var(--ease-in) both; }
 @media (min-aspect-ratio: 1/1) {
   .app-frame--sheet { align-items: stretch; justify-content: flex-end; }
-  .app-frame--sheet .app-frame__box { width: 440px; max-width: 42%; height: auto; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) 0; }
+  /* 42% of the screen up to 440 px; on a small phone held sideways 42% is too narrow for the
+     panel's cards, so at least 330 px there (never more than 55%). Same numbers: bridge.ts defaultInsets. */
+  .app-frame--sheet .app-frame__box { width: min(440px, max(42%, 330px)); max-width: 55%; height: auto; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) 0; }
   .app-frame--sheet.is-top .app-frame__box { animation-name: app-sheet-side; }
   .app-frame--sheet.is-leaving .app-frame__box { animation-name: app-sheet-side-out; }
 }

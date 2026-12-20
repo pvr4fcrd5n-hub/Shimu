@@ -381,7 +381,8 @@
   gap: var(--sp-3);
   height: 100%;
   padding: var(--sp-3) var(--sp-2) var(--sp-2);
-  overflow-y: auto;
+  /* up and down only: the close button's tap area reaches 4 px past the corner */
+  overflow: hidden auto;
   animation: k-rise-in var(--dur-4) var(--ease-out) both;
 }
 .s-parent-gate__close {
@@ -1880,4 +1881,47 @@
   gap: 4px;
   font-size: var(--fs-sm);
   color: var(--ink-soft);
+}
+
+/* The gate on a phone held sideways: the words on the left, the PIN pad on the right (the pad
+   starts at the top instead of under the words). The pad is as short as it can be with keys of
+   full size: its title and dots share a line, and "forgot" moves under the words on the left. */
+.s-parent-gate__forgot { display: none; }
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .s-parent-gate {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: var(--sp-4);
+    padding-top: 0;
+  }
+  /* the pad's dots now sit in its top right corner: the close button goes to the free corner
+     above the words */
+  .s-parent-gate__close { right: auto; left: 0; }
+  .s-parent-gate__lead { padding: 0 var(--sp-2); gap: var(--sp-1); }
+  .s-parent-gate__medal { width: 56px; height: 56px; margin-bottom: var(--sp-1); }
+  .s-parent-gate__medal svg { width: 36px; height: 36px; }
+  /* choosing a PIN has more words and its two steps: the medal makes room for them */
+  .s-parent-gate.is-create .s-parent-gate__medal,
+  .s-parent-gate.is-repeat .s-parent-gate__medal,
+  .s-parent-gate.is-forgot .s-parent-gate__medal { display: none; }
+  .s-parent-gate__forgot { display: inline-flex; align-items: center; }
+  .s-parent-gate__card { align-self: center; padding: var(--sp-3); }
+  .s-parent-gate__card .k-pin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title dots' 'hint hint' 'keys keys';
+    align-items: center;
+    gap: 6px var(--sp-3);
+  }
+  .s-parent-gate__card .k-pin__head { display: contents; }
+  .s-parent-gate__card .k-pin__title { grid-area: title; text-align: left; }
+  .s-parent-gate__card .k-pin__hint { grid-area: hint; min-height: 1.4em; text-align: left; line-height: var(--lh-snug); }
+  .s-parent-gate__card .k-pin__dots { grid-area: dots; gap: var(--sp-3); padding: 0; }
+  .s-parent-gate__card .k-pin__keys { grid-area: keys; gap: 6px; }
+  .s-parent-gate__card .k-pin__key { height: 52px; }
+  .s-parent-gate__card .k-pin__forgot { display: none; }
+  /* the multiplication: the question and its field stay; the gaps close */
+  .s-parent-forgot { gap: var(--sp-2); padding: 0; }
+  .s-parent-forgot__q { padding: var(--sp-2); font-size: 1.75rem; }
+  .s-parent-forgot__blank { min-width: 48px; height: 40px; }
 }

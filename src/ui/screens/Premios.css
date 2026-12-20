@@ -126,6 +126,9 @@
 }
 @media (max-width: 699.98px) {
   .s-prem .k-tab { flex: 1 1 auto; justify-content: center; padding: 0 12px; }
+  /* two tabs that fill the row can be 300 px wide (a phone held sideways): the usual tilt and
+     growth of the chosen one would push its corners out of the strip */
+  .s-prem .k-tab.is-on { transform: rotate(-1deg) translateY(-2px) scale(1.02); }
   .s-prem__paper { min-height: 0; }
 }
 @media (max-width: 480px) {

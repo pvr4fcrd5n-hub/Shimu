@@ -577,3 +577,11 @@
 .s-family__final-yes[disabled] {
   opacity: 0.55;
 }
+
+/* A phone held sideways: the steps' big medal gives its room to the code and the buttons. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .s-cloud-join__medal,
+  .s-cloud-who__medal { display: none; }
+  .s-cloud-join,
+  .s-cloud-who { gap: var(--sp-3); }
+}

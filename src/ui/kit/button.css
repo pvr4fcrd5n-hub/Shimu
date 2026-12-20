@@ -392,6 +392,33 @@
   }
 }
 
+/* A phone held sideways: a low dock at the left of the bottom bar (see .k-hudlayer). */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .k-dock {
+    justify-content: flex-start;
+    gap: 0;
+    padding: 6px 6px 4px;
+  }
+  .k-nav {
+    flex: 0 0 auto;
+    width: 60px;
+    padding: 0 0 2px;
+  }
+  .k-nav__tile {
+    width: 52px;
+    height: 44px;
+    border-radius: 16px;
+  }
+  .k-nav__tile .k-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .k-nav__label {
+    font-size: var(--fs-xs);
+    font-stretch: 88%;
+  }
+}
+
 /* ── World action button ───────────────────────────────────────────────────── */
 .k-act {
   --d: var(--action-btn);

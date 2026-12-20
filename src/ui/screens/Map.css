@@ -124,3 +124,8 @@
 @media (prefers-reduced-motion: reduce) {
   .s-map__card, .s-map__card.is-open .s-map__art, .s-map__new { animation: none !important; }
 }
+
+/* A phone held sideways: three islands per row, so a whole card (picture, name, button) is in view. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .s-map__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+}

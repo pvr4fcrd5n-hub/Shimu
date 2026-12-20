@@ -199,7 +199,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   // ───────────── UI → world ─────────────
 
   function defaultInsets(layout: string, w: number, h: number): Partial<ViewInsets> {
-    if (layout === 'sheet') return w < h ? { bottom: Math.round(h * 0.56) } : { right: Math.min(440, Math.round(w * 0.42)) };
+    // the same numbers as root.css (.app-frame--sheet): bottom 56% upright; sideways 42% of the width,
+    // between 330 and 440 px and never more than 55%
+    if (layout === 'sheet') return w < h ? { bottom: Math.round(h * 0.56) } : { right: Math.round(Math.min(440, Math.max(w * 0.42, 330), w * 0.55)) };
     return {};
   }
 

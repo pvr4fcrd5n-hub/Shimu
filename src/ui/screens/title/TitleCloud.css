@@ -194,3 +194,23 @@
 /* the title is a bare screen (clicks pass through to the world): these layers take the taps */
 .app-frame__box > .t-flow,
 .app-frame__box > .t-gate { pointer-events: auto; }
+
+/* A phone held sideways: the picture beside the words (the reason and "Reintentar" stay in view),
+   and the join steps drop their big medal. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .t-sheet {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    column-gap: var(--sp-4);
+    row-gap: 4px;
+    text-align: left;
+    padding: 0 2px 2px;
+  }
+  .t-sheet__pic { grid-row: 1 / span 5; align-self: start; width: 76px; height: 76px; margin: 4px 0 0 4px; }
+  .t-sheet__pic .t-card__initial { font-size: 32px; }
+  .t-sheet__lead { font-size: var(--fs-lg); }
+  .t-sheet__text { margin-top: 0; }
+  .t-flow__body { padding-top: 0; }
+}

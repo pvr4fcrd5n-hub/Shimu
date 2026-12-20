@@ -24,7 +24,7 @@ import './Room.css';
 
 const DRAG_TIP = 'room_drag';
 /** Same rule as the CSS: landscape and wide enough → side panel; otherwise a bottom tray. */
-const SIDE_QUERY = '(orientation: landscape) and (min-width: 700px)';
+const SIDE_QUERY = '(orientation: landscape) and (min-width: 540px)';
 const CURTAIN_CLOSE_MS = 650;
 const CURTAIN_HOLD_MS = 500;
 
@@ -48,6 +48,9 @@ function useRoomInsets(root: { current: HTMLDivElement | null }): () => void {
   const measure = (): void => {
     const el = root.current;
     if (!el || !el.offsetWidth) return;
+    // a room that is closing (still mounted for its exit animation) no longer frames anything: if it
+    // kept measuring while another room opens, the two would overwrite each other's insets for ever
+    if (el.closest('.is-leaving')) return;
     const W = el.offsetWidth, H = el.offsetHeight;
     const side = window.matchMedia(SIDE_QUERY).matches;
     const ins: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };

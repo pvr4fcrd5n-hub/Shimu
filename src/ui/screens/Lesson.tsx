@@ -56,8 +56,9 @@ type Phase =
 
 /** Two columns (teacher + stimulus | answer) on wide landscape screens. */
 function useWide(): boolean {
-  // tablets in landscape, and phones held sideways (844 × 390) where one column would be a long scroll
-  const q = '(min-width: 700px) and (min-aspect-ratio: 5/4)';
+  // tablets in landscape, and phones held sideways (844 × 390 down to 568 × 320), where one column
+  // would be a long scroll with the answer under the fold
+  const q = '(min-width: 700px) and (min-aspect-ratio: 5/4), (min-width: 560px) and (max-height: 520px) and (orientation: landscape)';
   const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches);
   useEffect(() => {
     if (typeof matchMedia !== 'function') return;

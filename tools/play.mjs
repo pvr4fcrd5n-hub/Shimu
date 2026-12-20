@@ -3,7 +3,7 @@
  * Scripted play session with real taps, for playtests.
  *
  *   node tools/play.mjs --port 5173 --scenario tools/scenarios/first-day.mjs --out shots/play
- *                       [--preset phone|tablet|phone-land|tablet-small|tablet-port] [--time 11] [--dpr 1] [--keep-save]
+ *                       [--preset phone|tablet|phone-land|tablet-small|tablet-port | --size 667x375] [--time 11] [--dpr 1] [--keep-save]
  *                       [--stub] [--quality low|medium|high]
  *
  *   --stub       no 3D world (URL flag stub=1): the screens work the same and the page starts in
@@ -33,7 +33,8 @@ const dpr = +opt('dpr', 1);
 const scenarioPath = opt('scenario');
 if (!scenarioPath || scenarioPath === true) { console.error('usage: play.mjs --scenario <file.mjs> [--port --out --preset]'); process.exit(2); }
 const SIZES = { phone: [390, 844], tablet: [1180, 820], 'phone-land': [844, 390], 'tablet-small': [1024, 690], 'tablet-port': [820, 1180] };
-const [w, h] = SIZES[preset] ?? SIZES.phone;
+// --size 667x375 gives any other screen
+const [w, h] = typeof opt('size') === 'string' ? opt('size').split('x').map(Number) : SIZES[preset] ?? SIZES.phone;
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

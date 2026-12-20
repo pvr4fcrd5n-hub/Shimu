@@ -359,3 +359,13 @@
   .s-box__wear, .s-box__worn { justify-self: center; margin-top: auto; }
   .s-box__piece-burst { left: 50%; top: 66px; margin-left: -5px; }
 }
+
+/* A phone held sideways: the box beside its words (and, once open, the player beside the
+   surprises), so "tócala" and the buttons are on screen. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .s-box__show { flex-direction: row; justify-content: center; align-items: center; gap: var(--sp-5); }
+  .s-box__stage { flex: none; width: 210px; height: 190px; }
+  .s-box:not(.is-ready) .s-box__stage { width: 150px; height: 120px; }
+  .s-box__hero { flex: none; }
+  .s-box__loot { flex: 1 1 0; min-width: 0; }
+}

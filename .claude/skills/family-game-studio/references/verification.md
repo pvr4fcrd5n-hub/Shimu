@@ -55,7 +55,28 @@ tree, not after every small edit.
 ## Things that bit us
 
 - **Phone held sideways.** Celebration cards put their buttons below the screen at 844×390; it was
-  already online. Measure, do not eyeball: `scripts/fits.mjs` at 844×390, 667×375, 568×320.
+  already online. Measure, do not eyeball: `scripts/fits.mjs` at 844×390, 667×375, 568×320. One
+  query serves every screen: `@media (max-height: 500px) and (min-aspect-ratio: 1/1)`. For a whole
+  pass, a sweep that opens every screen and lists what is cut off (Shimu:
+  `tools/scenarios/screens-sweep.mjs`, run at 844×390 and 667×375, then one contact sheet per size).
+- **A sweep without the world cannot see the world.** The sweep runs without 3D, so it proved that
+  every button fits and missed that, sideways, the island's own card and dock stood in front of the
+  player and the action button pushed the dock off the screen (online for three versions). The
+  island's controls get their own check with the real world: every piece on the screen, nothing in
+  the player's box, every button 52 px (Shimu: `tools/scenarios/island-hud.mjs`; `HUD_SAFE=1` adds
+  a phone's notch and home bar, which take about 47 px at each side and 21 px below).
+- **Overflow sideways is not "can be scrolled to".** A button pushed out of its card sat in a box
+  that scrolls sideways, so the cut-off list called it reachable. List boxes whose content is wider
+  than they are as well, with a short allowlist for the ones meant to scroll (tab strips, shelves).
+- **A filter that skips the work.** A name filter must also skip *opening* the screens it leaves
+  out; ours photographed the island fifty times and said "ok". If a filtered run is too fast or
+  every picture looks alike, open one picture before believing the list.
+- **Two copies of a screen at once.** A closing screen stays mounted for its exit animation; code
+  that measures "the" element by selector (and feeds a camera or a layout) then sees two and can
+  loop until the page freezes. Ignore anything inside the leaving screen.
+- **A size rule above the base rule loses.** Same selector, same weight, later wins: a media block
+  written above the base rule changes nothing, and half of it may still apply (the properties the
+  base rule does not set), which looks like a stretched box. Put size rules after the base rules.
 - **Headless 3D** needs software WebGL (`--use-angle=swiftshader --enable-unsafe-swiftshader`);
   without it the canvas is blank and the page looks "broken".
 - **Robots tap too fast.** A double-tap guard (650 ms) ignored scripted taps; wait between taps.

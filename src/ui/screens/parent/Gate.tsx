@@ -77,8 +77,14 @@ export function Gate({ hasPin, setupDone, onUnlock, onClose, reason }: {
         ? { title: 'PIN de papás', text: reason }
         : { title: 'Solo para adultos', text: 'Aquí se agregan las tareas, se aprueba lo que hicieron y se guarda el respaldo.' };
 
+  // The pad's own "forgot" button stands under the keys. On a phone held sideways there is no room
+  // under them, so the same button also stands under the words on the left; the styles show one.
+  const forgot = step === 'enter' ? { label: 'Olvidé el PIN', run: () => go('forgot') }
+    : step === 'repeat' ? { label: 'Elegir otro PIN', run: () => { first.current = ''; go('create'); } }
+      : null;
+
   return (
-    <div class="s-parent-gate">
+    <div class={cx('s-parent-gate', `is-${step}`)}>
       <IconButton icon="close" label="Cerrar" size="md" class="s-parent-gate__close" sound="close" onClick={onClose} />
       <div class="s-parent-gate__lead">
         <span class="s-parent-gate__medal tone-honey" aria-hidden="true"><Icon name="parent" size={56} /></span>
@@ -92,6 +98,7 @@ export function Gate({ hasPin, setupDone, onUnlock, onClose, reason }: {
             <li class={cx(step === 'repeat' && 'is-on')}><span>2</span>Repite</li>
           </ol>
         )}
+        {forgot && <button type="button" class="k-pin__forgot s-parent-gate__forgot" onClick={forgot.run}>{forgot.label}</button>}
       </div>
 
       <div class="s-parent-gate__card" key={`${step}-${round}`}>
@@ -116,7 +123,8 @@ export function Gate({ hasPin, setupDone, onUnlock, onClose, reason }: {
               later(onUnlock, 380);
               return true;
             }}
-            onForgot={() => go('forgot')}
+            forgotLabel={forgot?.label}
+            onForgot={forgot?.run}
           />
         )}
         {step === 'create' && (
@@ -137,8 +145,8 @@ export function Gate({ hasPin, setupDone, onUnlock, onClose, reason }: {
             title="Repite tu PIN"
             hint="Escríbelo otra vez"
             errorText="No son iguales. Escríbelo otra vez."
-            forgotLabel="Elegir otro PIN"
-            onForgot={() => { first.current = ''; go('create'); }}
+            forgotLabel={forgot?.label}
+            onForgot={forgot?.run}
             onComplete={pin => {
               if (pin !== first.current) return false;
               first.current = '';

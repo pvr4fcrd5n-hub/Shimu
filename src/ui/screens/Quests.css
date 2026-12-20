@@ -277,14 +277,28 @@
   box-shadow: 0 0 0 2px var(--c-cream);
 }
 .s-quests__gift-check .k-icon { color: var(--c-cloud); }
-@media (min-width: 760px) {
+/* middle widths (a tablet held upright, a phone held sideways): the words and the button share the
+   first row and the week's strip gets a row of its own. Only a wide screen has room for all three
+   side by side (they need about 880 px inside the card: narrower, the button left the card).
+   From 600 px: a small phone held sideways (640 x 360) then has "¡Abrir!" in view, not under the fold. */
+@media (min-width: 600px) {
   .s-quests__gift {
-    grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.6fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'head action' 'strip strip';
     align-items: center;
-    gap: var(--sp-5);
+    gap: var(--sp-3) var(--sp-5);
     padding: var(--sp-4) var(--sp-5);
   }
-  .s-quests__gift-action { min-width: 180px; }
+  .s-quests__gift-head { grid-area: head; }
+  .s-quests__gift-strip { grid-area: strip; }
+  .s-quests__gift-action { grid-area: action; min-width: 180px; }
+}
+@media (min-width: 960px) {
+  .s-quests__gift {
+    grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.6fr) auto;
+    grid-template-areas: 'head strip action';
+    gap: var(--sp-5);
+  }
 }
 
 /* ── Mis metas (older players): own goals, the add tile and the add sheet ── */
@@ -543,4 +557,18 @@
   .s-quests .k-tabs { gap: 4px; padding-inline: 2px; }
   .s-quests .k-tab { padding: 0 8px; gap: 4px; font-size: var(--fs-sm); }
   .s-quests .k-tab .k-badge--count { min-width: 20px; height: 20px; padding: 0 4px; }
+}
+
+/* A phone held sideways: the list needs the height. The whole panel scrolls; the title bar and the
+   tabs stay in place (sticky) and the day's summary scrolls away with the list. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .s-quests.k-panel { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+  .s-quests.k-panel::-webkit-scrollbar { display: none; }
+  .s-quests > .k-panel__head { position: sticky; top: 0; z-index: 3; flex: none; background: var(--surface); }
+  .s-quests > .k-panel__head .k-panel__medal { margin: 0 0 0 -4px; }
+  .s-quests > .k-panel__tabs { display: contents; }
+  .s-quests__summary { flex: none; margin: var(--sp-3) var(--sp-4) 0; }
+  .s-quests .k-panel__tabs > .k-tabs { position: sticky; top: 60px; z-index: 2; flex: none; margin: 0; padding: var(--sp-2) var(--sp-4) 6px; background: var(--surface); }
+  .s-quests > .k-panel__body { flex: none; overflow: visible; }
+  .s-quests > .k-panel__foot { position: sticky; bottom: 0; z-index: 2; flex: none; }
 }

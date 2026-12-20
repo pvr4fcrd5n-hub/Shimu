@@ -3,7 +3,7 @@
  * and how big the casita is). A tile with a free copy pops the piece into the room, selected and
  * ready to drag; a tile whose copies all stand in the room reads "En tu cuarto" and picks that
  * piece in the room instead. "Nuevo" marks clear once their tab was looked at.
- * Phones: one horizontally scrolling row of big tiles. Tablets (landscape): a grid in a side panel.
+ * Upright phones: one horizontally scrolling row of big tiles. Landscape (tablets, a sideways phone): a grid in a side panel.
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';

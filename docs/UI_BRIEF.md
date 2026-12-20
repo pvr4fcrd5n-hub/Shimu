@@ -50,6 +50,11 @@ src/ui/screens/*.tsx    one module per screen, auto-loaded; each calls defineScr
   Never gendered ("¡Bien hecho!"). Glossary terms exactly (Perlas, Estrellas, Mochila, Ropa…).
 - Works at 390×844 (phone portrait) and 1180×820 (tablet landscape) and anything between;
   safe areas; touch targets ≥ 52 px; reading text ≥ 17 px; no hover-only affordances.
+- A phone held sideways is a size of its own (844×390, 667×375, 640×360): low and wide. Its rules
+  go in one block per file, after the base rules, under
+  `@media (max-height: 500px) and (min-aspect-ratio: 1/1)`: two columns instead of a tall stack,
+  smaller pictures, every button on the screen or one scroll away, and over the island nothing
+  in front of the player (who stands a little under the middle of the screen).
 - Kit components and tokens only (tones, radii, shadows). One CSS file next to the screen,
   classes prefixed with the screen (`.s-shop__…`). No raw hex colours except in illustrations.
 - Big item pictures, few words. Lists of things are grids of `ItemTile`s with thumbnails.
@@ -79,6 +84,17 @@ __shimu.dev.advanceDays(1); __shimu.dev.setTime(19.5);
 Look at every screenshot you take. A screen is done when each state listed below was seen at
 both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
 
+Two scenarios check sizes for you (`node tools/play.mjs --port <port> --scenario … --out <dir>
+--preset phone|tablet|… | --size 667x375`):
+
+- `tools/scenarios/screens-sweep.mjs` (with `--stub`): opens every screen, saves a picture of each
+  and lists the controls that are cut off with no way to scroll to them (CUT) and the boxes whose
+  content is wider than they are (WIDE). `SWEEP_ONLY='<regex on picture names>'` runs a part.
+- `tools/scenarios/island-hud.mjs` (with the 3D world): the island's own controls through the
+  states of the next-step card, next to a friend and with an English word up; fails when a piece
+  leaves the screen, stands in front of the player or has a button under 52 px. `HUD_SAFE=1` adds
+  the notch and home bar of a phone held sideways.
+
 ## Screens
 
 ### Shell: `src/ui/app/Root.tsx`, `src/ui/hud/*`, screens `Title`, `Creator`, `Menu`, `Settings`
@@ -96,6 +112,12 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
     claims it; `done` → a small "¡Todo listo por hoy!" pill. Lumi (below) sits on this card.
   - dock: Mi día (`quests`, badge), Mochila (`bag`), Ropa (`wardrobe`), Álbum (`album`),
     Amigos (`friends`).
+  - layout (`kit/hud.css`): phones upright stack the card over the dock; tablets centre both
+    with the action button beside the dock; a phone held sideways gets one low bar (the dock at
+    the left, the card at the right, compact: no step picture under 760 px wide, the note and the
+    prizes on one line) with the action button above its right end, the wallet in one row, and
+    the first hint and the word bubble up under the top row. Under 600 px wide, sideways, the card
+    is left out (the dock keeps the bar; the next step is in "Mi día").
   - action button (lower right) when `ui.near` is set: verb by target (friend "Hablar", tablón
     "Ver misiones", tienda "Entrar", árbol "Sacudir", huerto "Cuidar", buzón "Abrir", globo
     "Volar", faro "Ver el faro", casita "Entrar", piñata "¡Pegarle!", default "Ver") with the
@@ -202,8 +224,9 @@ both sizes, the page logs no errors, and `npx tsc --noEmit` prints nothing.
     `wardrobe` over the room). Tapping a piece: its word bubble (the screen draws the HUD's
     `WordBubble`, the HUD is hidden while a screen is open).
   - **Decorar**: "¡Listo!", the counter `count/max`, "Guardar todo" (broom, with a confirm). The
-    tray: phones a bottom strip (tabs + one sideways row of tiles), landscape ≥ 700 px a 340 px
-    side panel with a grid. Tabs Muebles, Tapetes, Adornos, Pared, Estilo. A tile: thumbnail,
+    tray: phones upright a bottom strip (tabs + one sideways row of tiles), landscape ≥ 540 px a
+    side panel with a grid (340 px, at most 47% of the width, so a phone held sideways keeps half
+    the screen for the room). Tabs Muebles, Tapetes, Adornos, Pared, Estilo. A tile: thumbnail,
     "×N" free copies, "Nuevo" dot, "En tu cuarto" (dimmed; a tap picks that piece in the room).
     A tile with a free copy → `world.roomAdd` (the piece pops in selected); no place → a kind toast.
     With a piece picked: a bar with its name, **Girar** (`roomRotate`; hidden for wall pieces) and
@@ -340,8 +363,10 @@ the learning engine exactly as docs/LEARNING.md §12 says and never checks an an
   "N de M a la primera", the grade for exams when `showGradeToChild`, rewards flying to counters,
   the teacher's closing line (three kind tones), "Para repasar" from `run.missed()`, "¡Listo!".
 - **Layout**: phone portrait one column with the button fixed above the safe area; wide screens
-  (min-width 700 px, landscape) two columns: teacher, prompt, stimulus or reading | widget and
-  button. Phones held sideways: number pad in two rows of six, feedback one row. Tablets, lying
+  (min-width 700 px, landscape; and phones held sideways from 560 px wide) two columns: teacher,
+  prompt, stimulus or reading | widget and button. Phones held sideways: number pad in two rows of
+  six, feedback one row, the answer column stays in view while the prompt scrolls, and under
+  760 px wide the teacher's picture is left out. Tablets, lying
   down (min-width 900 px and min-height 640 px) or standing up (min-width 700 px and min-height
   900 px): the lesson root gets the class `is-roomy` (`useRoomy()` in `lesson/visuals`, the block
   "tablets: a size up" in `Lesson.css`) and words, tiles, cards, keys, pictures, the teacher and
