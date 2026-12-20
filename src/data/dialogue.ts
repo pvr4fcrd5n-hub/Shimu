@@ -473,6 +473,7 @@ const brisa: NpcDialogue = {
     ['El aire caliente hace subir el globo.', 'Por eso lleva una llamita abajo. ¡Arriba, arriba!'],
     ['¡Ahoy! Tengo un mapa nuevo con las islas que conozco.', 'Todavía le faltan unas cuantas. ¡Ya iremos!'],
     ['Las nubes blancas y esponjosas avisan buen tiempo para volar.'],
+    ['Desde el globo vi sombras de peces junto al muelle.', 'Busca el letrero con un pez de madera. ¡Buena pesca!'],
     ['Mi silbato hace ¡fiuuu! Así aviso que el globo va a despegar.'],
     ['Atardecer desde el globo: el mar se pone naranja y rosa. ¡Precioso!'],
   ],
@@ -605,6 +606,7 @@ const olita: NpcDialogue = {
     ['¡Qué ola! Hoy la marea está bajita y las pozas brillan.'],
     ['¿Ya oíste a la caracola gigante?', 'Cuando sopla el viento, hace ¡uuuuuh!'],
     ['En las pozas viven cangrejitos. ¡Hay que mirarlos sin molestarlos!'],
+    ['¡Wuf! En el muelle del cayo nadan peces de colores.', 'Lanza el anzuelo y espera a que el flotador se hunda.'],
     ['¡Wuf! Corrí por toda la orilla. ¡Tres veces!', 'Ahora tengo arena hasta en las orejas.'],
     ['La marea sube y baja dos veces al día. ¡Es como si el mar respirara!'],
     ['Mi juego favorito: perseguir olas.', 'Mi segundo favorito: que las olas me persigan.'],
@@ -676,6 +678,7 @@ const pino: NpcDialogue = {
   daily: [
     ['Había una vez un hongo que quería ser sombrilla.', 'Un día llovió… y por fin pudo cuidar a un caracol.'],
     ['Shhh… ¿oyes? El bosque está susurrando. Dice que hoy es un buen día.'],
+    ['Había una vez un pececito dorado en el estanque del bosque.', 'Shhh… dicen que solo sale si pescas con mucha paciencia.'],
     ['Aaah… perdón, bostecé.', 'Anoche conté cuentos hasta que se durmieron las luciérnagas.'],
     ['Había una vez una bellota muy chiquita.', 'Esperó, esperó… y se volvió un árbol enorme. Fin.'],
     ['Muchos osos duermen casi todo el invierno.', 'Yo solo duermo… bastante.'],

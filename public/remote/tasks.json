@@ -25,6 +25,14 @@
       "title": "¡Tito y Castor tienen novedades!",
       "body": "¡Hola! Tito ya vende muebles: busca Muebles en su Tiendita. Castor abrió su Taller: ahí hay papel tapiz, pisos nuevos, y él puede hacer tu casita más grande. Y desde el nivel 15 te esperan regalos muy especiales. Te dejo una cajita de regalo. ¡A decorar!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-5",
+      "to": "all",
+      "from": "Capitán Brisa",
+      "title": "¡Ya se puede pescar!",
+      "body": "¡Ahoy! Desde mi globo vi peces junto a los muelles y en el estanque del bosque. Busca el letrero con un pez de madera y toca Pescar. Cuando el flotador se hunda, ¡jala! Cada día llegan peces nuevos. Te dejo una cajita. ¡Buena pesca!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }
