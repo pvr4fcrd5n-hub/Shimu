@@ -66,7 +66,17 @@ export default async function (api) {
   await shot('05-dos-lecciones');
   check('2 study quests today', (await studyQuests()) === 2, String(await studyQuests()));
 
-  // ── subjects: Inglés off, the last one stays on, Inglés on again ──
+  // ── subjects: the second-grade review off (real taps on the long list), then Inglés off, the
+  //    last one stays on, Inglés on again ──
+  for (const name of ['Sumas y restas de transformación', 'Series y problemas', 'Verbos de ayer', 'Adjetivos y oraciones', 'Lecturas cortas']) {
+    await sw(name).evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await press(sw(name));
+    await wait(300);
+  }
+  p = await plan();
+  check('the five review packs are off, the two first ones on', ['mate2-sumas-restas', 'mate2-series-problemas', 'esp2-verbos', 'esp2-palabras', 'esp2-lecturas'].every(id => Array.isArray(p.packs[id]) && !p.packs[id].length) && p.packs['mate-tablas'] === 'all' && p.packs['ingles-inicio'] === 'all', JSON.stringify(p.packs));
+  await wait(2300); // the toasts of the switches go
+  await sw('Inglés para empezar').evaluate(el => el.scrollIntoView({ block: 'center' }));
   await press(sw('Inglés para empezar'));
   await wait(400);
   p = await plan();

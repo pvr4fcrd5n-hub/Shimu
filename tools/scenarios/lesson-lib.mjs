@@ -121,7 +121,9 @@ export function lessonHelpers(api0) {
         }
         case 'number': {
           const v = wrong ? (R + 1) : R;
-          const str = String(v).replace('-', '−');
+          let str = String(v).replace('-', '−');
+          // a sum in columns is written in its boxes from the units to the left, as on paper
+          if (q.visual && q.visual.kind === 'column') str = [...str].reverse().join('');
           for (const ch of str) {
             const label = ch === '−' ? 'Menos' : ch === '.' ? 'Punto' : ch;
             await tap(page.locator(`.s-lkey[aria-label="${label}"]`), { after: 120 });

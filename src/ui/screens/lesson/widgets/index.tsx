@@ -23,6 +23,7 @@ export interface AnswerWidgetProps {
   onChange(answer: unknown): void;
   onSubmit(answer: unknown): void;
   speakChoice(c: ChoiceLike): void;
+  entryKey?: string;
 }
 
 export function AnswerWidget(props: AnswerWidgetProps) {

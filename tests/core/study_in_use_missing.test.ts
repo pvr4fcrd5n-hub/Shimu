@@ -15,15 +15,15 @@ import { correctAnswer, createLearning, createLibrary, type LearningEngine } fro
 import { createNullLearning } from '../../src/core/learning/null';
 import { createRng, seedFrom } from '../../src/core/util/rng';
 import { localMs, MemoryStorage, expectOk } from '../integration/helpers';
-import { shippedPacks } from '../learning/fixtures';
+import { shippedPacks, starterPacks } from '../learning/fixtures';
 
 const AV = { species: 'conejito', fur: '#F2B880', belly: '#FFF3E2', accent: '#F49AC1', eyes: 'dot' } as const;
 const START = localMs(2026, 12, 21, 9, 0);
 
 interface Rig { game: Game; learning: LearningEngine; clock: ReturnType<typeof createManualClock>; pid: ProfileId; pid2: ProfileId }
 
-function rig(stage: ProfileStage = 'grande', sessionsPerDay = 2): Rig {
-  const learning = createLearning(shippedPacks());
+function rig(stage: ProfileStage = 'grande', sessionsPerDay = 2, packs: ContentPack[] = shippedPacks()): Rig {
+  const learning = createLearning(packs);
   const clock = createManualClock(START);
   const game = createGame({ storage: new MemoryStorage(), data: CATALOGS, clock, seed: 5, scheduler: null, strict: true, learning });
   const pid = expectOk(game.actions.createProfile({ name: 'Mar', avatar: AV, stage }), 'createProfile');
@@ -157,15 +157,16 @@ describe('the lesson on screen (offerPacks({ inUse }))', () => {
   });
 
   it('the lesson on screen does not make the offer re-plan the day (it is not "stuck")', () => {
-    const r = rig('peque', 2);
+    const two = starterPacks(); // two packs for a 'peque'
+    const r = rig('peque', 2, two);
     const [a, b] = open(r);
     expect(a!.packId).not.toBe(b!.packId);
     // b's pack leaves and nothing can take its place: the day is one lesson short
-    r.learning.setPacks(without(b!.packId));
+    r.learning.setPacks(two.filter(p => p.id !== b!.packId));
     expectOk(r.game.actions.offerPacks(), 'offerPacks');
     expect(open(r).map(q => q.id)).toEqual([a!.id]);
     // b's pack is back while a's leaves, and the child is inside a: nothing is re-planned now
-    r.learning.setPacks(without(a!.packId));
+    r.learning.setPacks(two.filter(p => p.id !== a!.packId));
     const s = r.game.store.get().profiles[r.pid];
     expectOk(r.game.actions.offerPacks({ inUse: [a!.id] }), 'offerPacks');
     expect(r.game.store.get().profiles[r.pid]).toBe(s);

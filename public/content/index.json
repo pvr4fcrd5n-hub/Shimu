@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-20",
   "packs": [
     {
       "id": "mate-tablas",
@@ -20,6 +20,56 @@
       "default": true,
       "audience": "peque",
       "grade": "1.º a 3.º de primaria"
+    },
+    {
+      "id": "mate2-sumas-restas",
+      "file": "packs/mate2-sumas-restas.json",
+      "version": 1,
+      "title": "Sumas y restas de transformación",
+      "subject": "mate",
+      "default": true,
+      "audience": "peque",
+      "grade": "2.º de primaria"
+    },
+    {
+      "id": "mate2-series-problemas",
+      "file": "packs/mate2-series-problemas.json",
+      "version": 1,
+      "title": "Series y problemas",
+      "subject": "mate",
+      "default": true,
+      "audience": "peque",
+      "grade": "2.º de primaria"
+    },
+    {
+      "id": "esp2-verbos",
+      "file": "packs/esp2-verbos.json",
+      "version": 1,
+      "title": "Verbos de ayer, hoy y mañana",
+      "subject": "espanol",
+      "default": true,
+      "audience": "peque",
+      "grade": "2.º de primaria"
+    },
+    {
+      "id": "esp2-palabras",
+      "file": "packs/esp2-palabras.json",
+      "version": 1,
+      "title": "Adjetivos y oraciones",
+      "subject": "espanol",
+      "default": true,
+      "audience": "peque",
+      "grade": "2.º de primaria"
+    },
+    {
+      "id": "esp2-lecturas",
+      "file": "packs/esp2-lecturas.json",
+      "version": 1,
+      "title": "Lecturas cortas",
+      "subject": "espanol",
+      "default": true,
+      "audience": "peque",
+      "grade": "2.º de primaria"
     },
     {
       "id": "mate-grande",

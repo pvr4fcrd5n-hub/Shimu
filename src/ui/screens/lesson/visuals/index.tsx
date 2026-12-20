@@ -7,6 +7,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Visual as VisualSpec } from '../../../../core/types';
 import { cx } from '../../../kit';
 import { ClockVisual } from './Clock';
+import { ColumnVisual } from './Column';
 import { DotsVisual } from './Dots';
 import { FractionVisual } from './Fraction';
 import { NumberLineVisual } from './NumberLine';
@@ -46,6 +47,10 @@ export function Visual({ v, size = 'lg', class: cls }: { v: VisualSpec; size?: V
     case 'fraction': body = <FractionVisual shape={v.shape} parts={v.parts} filled={v.filled} px={px} />; break;
     case 'dots': body = <DotsVisual rows={v.rows} cols={v.cols} px={px} />; break;
     case 'numberline': body = <NumberLineVisual min={v.min} max={v.max} step={v.step} mark={v.mark} px={px} />; break;
+    case 'column':
+      // too small to read as columns in a list row: there it is the plain sum
+      body = size === 'sm' ? <TextVisual value={visualText(v)} px={px} /> : <ColumnVisual op={v.op} a={v.a} b={v.b} solved={v.solved} px={px} />;
+      break;
     case 'icon': body = <IconVisual id={v.id} px={px} />; break;
     default: return null;
   }
@@ -61,6 +66,7 @@ export function visualText(v: VisualSpec | undefined): string {
     case 'fraction': return `${v.filled}/${v.parts}`;
     case 'dots': return `${v.rows} × ${v.cols}`;
     case 'numberline': return typeof v.mark === 'number' ? String(v.mark) : '';
+    case 'column': return `${v.a} ${v.op === 'add' ? '+' : '−'} ${v.b}${v.solved ? ` = ${v.op === 'add' ? v.a + v.b : v.a - v.b}` : ''}`;
     default: return '';
   }
 }

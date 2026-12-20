@@ -267,6 +267,205 @@ describe('compare', () => {
   });
 });
 
+describe('column_op', () => {
+  const d = (n: number, p: number) => Math.floor(n / 10 ** p) % 10;
+  /** Independent count of the columns that carry (add) or borrow (sub), worked digit by digit. */
+  const regroupCols = (op: string, a: number, b: number): { u: boolean; t: boolean } => {
+    if (op === '+') {
+      const u = d(a, 0) + d(b, 0) > 9;
+      return { u, t: d(a, 1) + d(b, 1) + Number(u) > 9 };
+    }
+    const u = d(b, 0) > d(a, 0);
+    return { u, t: d(b, 1) > d(a, 1) - Number(u) };
+  };
+  const parse = (id: string) => {
+    const m = /^(\d+)([+-])(\d+)$/.exec(id)!;
+    return { a: Number(m[1]), op: m[2], b: Number(m[3]) };
+  };
+  const colRight = (q: Question, factId: string, value: unknown): boolean => {
+    const { a, op, b } = parse(factId);
+    expect(q.visual).toEqual({ kind: 'column', op: op === '+' ? 'add' : 'sub', a, b });
+    expect(q.tags).toEqual(['cuentas']);
+    expect(q.lang).toBe('es');
+    expect(q.hint).toBeTruthy();
+    if (q.type === 'mcq') for (const o of q.options) expect(Number(normalizeChoice(o).text)).toBeGreaterThanOrEqual(0);
+    const v = Number(typeof value === 'object' && value ? text(value as Choice) : value);
+    return v === (op === '+' ? a + b : a - b);
+  };
+  for (const op of ['add', 'sub'] as const) {
+    for (const digits of [2, 3] as const) {
+      for (const regroup of [true, false]) {
+        const spec: GeneratorSpec = { kind: 'column_op', id: 'col', op, digits, regroup };
+        it(`${op} ${digits} digits regroup ${regroup}: a fixed selection that obeys every rule`, () => {
+          const ids = generatorFacts(spec).map(f => f.id);
+          expect(generatorFacts({ ...spec, id: 'other' }).map(f => f.id)).toEqual(ids);
+          expect(ids.length).toBe(40);
+          expect(new Set(ids).size).toBe(40);
+          const pairs = new Set<string>();
+          const facts = ids.map(parse);
+          for (const { a, op: o, b } of facts) {
+            expect(o).toBe(op === 'add' ? '+' : '-');
+            expect(String(a).length).toBe(digits);
+            expect(String(b).length).toBe(digits);
+            expect(b % 10).not.toBe(0);
+            if (op === 'add') expect(a % 10).not.toBe(0);
+            expect(a).not.toBe(b);
+            if (op === 'add') expect(a + b).toBeLessThanOrEqual(digits === 2 ? 99 : 999);
+            else expect(a - b).toBeGreaterThanOrEqual(1);
+            const g = regroupCols(o, a, b);
+            expect(g.u || g.t, `${a}${o}${b}`).toBe(regroup);
+            const k = op === 'add' ? [a, b].sort().join('+') : `${a}-${b}`;
+            expect(pairs.has(k), `repeated ${k}`).toBe(false);
+            pairs.add(k);
+          }
+          if (digits === 3 && regroup) {
+            // stages: units only, then tens only, then both
+            const stage = facts.map(({ a, op: o, b }) => { const g = regroupCols(o, a, b); return g.u && g.t ? 2 : g.t ? 1 : 0; });
+            expect(stage).toEqual([...stage].sort());
+            expect(new Set(stage).size).toBe(3);
+          }
+          if (digits === 3 && op === 'sub') {
+            // a 0 in the tens of A only in the last quarter (and there, with regrouping)
+            const zero = facts.map(({ a }) => d(a, 1) === 0);
+            expect(zero.slice(0, 30).some(Boolean)).toBe(false);
+            if (regroup) expect(zero.slice(30).some(Boolean)).toBe(true);
+          }
+          if (digits === 2 || !regroup) {
+            // small numbers first: every quarter is no bigger than the next one
+            const size = facts.map(({ a, b }) => (op === 'add' ? a + b : a));
+            for (let i = 0; i < 3; i++) {
+              expect(Math.max(...size.slice(i * 10, i * 10 + 10))).toBeLessThanOrEqual(Math.min(...size.slice(i * 10 + 10, i * 10 + 20)));
+            }
+          }
+        });
+        it(`${op} ${digits} digits regroup ${regroup}: every fact, both forms, right answer`, () => {
+          const c = exhaust(spec, colRight, { seeds: 10 });
+          expect(c.mcq).toBeGreaterThan(0);
+          expect(c.other).toBeGreaterThan(c.mcq);
+        });
+      }
+    }
+  }
+  it('add never has both 38+47 and 47+38', () => {
+    for (const digits of [2, 3] as const) {
+      const ids = generatorFacts({ kind: 'column_op', id: 'c', op: 'add', digits }).map(f => f.id);
+      for (const id of ids) expect(ids).not.toContain(id.split('+').reverse().join('+'));
+    }
+  });
+  it('regroup defaults to true; labels, prompts, hints and explain', () => {
+    expect(generatorFacts({ kind: 'column_op', id: 'c', op: 'add', digits: 3 })).toEqual(generatorFacts({ kind: 'column_op', id: 'c', op: 'add', digits: 3, regroup: true }));
+    const add: GeneratorSpec = { kind: 'column_op', id: 'c', op: 'add', digits: 3 };
+    const sub: GeneratorSpec = { kind: 'column_op', id: 'c', op: 'sub', digits: 3 };
+    expect(factLabel(add, '156+278')).toBe('156 + 278');
+    expect(factLabel(sub, '503-247')).toBe('503 − 247');
+    const prompts = new Set<string>();
+    for (let s = 0; s < 40; s++) {
+      const q = makeFactQuestion(add, '156+278', createRng(s), CTX);
+      prompts.add(q.prompt);
+      expect(q.explain).toBe('156 + 278 = 434');
+      expect(q.hint).toBe('Empieza por las unidades. Si juntas 10 o más, lleva 1 a la columna de al lado.');
+      const r = makeFactQuestion(sub, '503-247', createRng(s), CTX);
+      expect(r.explain).toBe('503 − 247 = 256');
+      expect(r.hint).toBe('Empieza por las unidades. Si no alcanza, pide 1 prestado a la columna de al lado.');
+      expect(['Resuelve la resta.', '¿Cuál es el resultado?']).toContain(r.prompt);
+    }
+    expect([...prompts].sort()).toEqual(['Resuelve la suma.', '¿Cuál es el resultado?']);
+    const plain = makeFactQuestion({ kind: 'column_op', id: 'c', op: 'add', digits: 2, regroup: false }, '23+14', createRng(1), CTX);
+    expect(plain.hint).toBe('Empieza por las unidades y sigue con las decenas.');
+  });
+  it('choices start with the real mistakes: no carrying, smaller digit from the bigger', () => {
+    let addHits = 0, subHits = 0, total = 0;
+    for (let s = 0; s < 80; s++) {
+      const a = makeFactQuestion({ kind: 'column_op', id: 'c', op: 'add', digits: 3 }, '156+278', createRng(s), CTX);
+      const b = makeFactQuestion({ kind: 'column_op', id: 'c', op: 'sub', digits: 3 }, '503-247', createRng(s), CTX);
+      if (a.type !== 'mcq' || b.type !== 'mcq') continue;
+      total++;
+      if (a.options.map(o => normalizeChoice(o).text).includes('324')) addHits++; // 6+8=14→4, 5+7=12→2, 1+2=3
+      if (b.options.map(o => normalizeChoice(o).text).includes('344')) subHits++; // 7-3, 4-0, 5-2
+    }
+    expect(total).toBeGreaterThan(5);
+    expect(addHits).toBe(total);
+    expect(subHits).toBe(total);
+  });
+});
+
+describe('series', () => {
+  const seriesRight = (spec: { step: number; max: number }) => (q: Question, factId: string, value: unknown): boolean => {
+    const s = Number(factId);
+    const terms = [0, 1, 2, 3].map(i => s + i * spec.step);
+    expect(terms[3]).toBeLessThanOrEqual(spec.max);
+    expect(q.tags).toEqual(['series']);
+    expect(q.explain).toBe(`${terms.join(', ')}: avanza de ${spec.step} en ${spec.step}.`);
+    const shown = q.visual?.kind === 'text' ? q.visual.value : '';
+    const v = typeof value === 'object' && value ? text(value as Choice) : String(value);
+    if (q.prompt === '¿De cuánto en cuánto avanza?') {
+      expect(shown).toBe(terms.join(', '));
+      return v === `De ${spec.step} en ${spec.step}`;
+    }
+    if (q.type === 'mcq') for (const o of q.options) expect(Number(normalizeChoice(o).text)).toBeGreaterThanOrEqual(0);
+    const parts = shown.split(', ');
+    expect(parts.length).toBe(4);
+    const blank = parts.indexOf('___');
+    if (q.prompt.endsWith('¿Qué número sigue?')) expect(blank).toBe(3);
+    else expect([1, 2]).toContain(blank);
+    parts.forEach((p, i) => { if (i !== blank) expect(Number(p)).toBe(terms[i]); });
+    return Number(v) === terms[blank];
+  };
+  for (const step of [2, 5, 7, 10]) {
+    const spec: GeneratorSpec = { kind: 'series', id: 'ser', step, max: 200 };
+    it(`step ${step}, max 200: a fixed selection, first third on multiples, then spread`, () => {
+      const ids = generatorFacts(spec).map(f => f.id);
+      expect(generatorFacts({ ...spec, id: 'other' }).map(f => f.id)).toEqual(ids);
+      expect(ids.length).toBe(24);
+      expect(new Set(ids).size).toBe(24);
+      const starts = ids.map(Number);
+      expect(starts[0]).toBe(0);
+      for (const s of starts) expect(s + 3 * step).toBeLessThanOrEqual(200);
+      starts.slice(0, 8).forEach(s => expect(s % step).toBe(0));
+      starts.slice(8).forEach(s => expect(s % step).not.toBe(0));
+      // spread: some in the lower half, some in the upper half of the range
+      expect(starts.slice(8).some(s => s < 100 - 3 * step)).toBe(true);
+      expect(starts.slice(8).some(s => s > 100)).toBe(true);
+    });
+    it(`step ${step}, max 200: every fact, every form, right answer`, () => {
+      exhaust(spec, seriesRight({ step, max: 200 }), { seeds: 24 });
+    });
+  }
+  it('every form shows up', () => {
+    const spec: GeneratorSpec = { kind: 'series', id: 'ser', step: 5, max: 200 };
+    const seen = new Set<string>();
+    for (let s = 0; s < 60; s++) {
+      const q = makeFactQuestion(spec, '45', createRng(s), CTX);
+      seen.add(`${q.type}|${q.prompt}`);
+    }
+    expect([...seen].sort()).toEqual([
+      'mcq|Cuenta de 5 en 5. ¿Qué número sigue?', 'mcq|¿De cuánto en cuánto avanza?', 'mcq|¿Qué número falta?',
+      'number|Cuenta de 5 en 5. ¿Qué número sigue?', 'number|¿Qué número falta?',
+    ]);
+  });
+  it('few possible starts: all of them, multiples first', () => {
+    const ids = generatorFacts({ kind: 'series', id: 's', step: 2, max: 12 }).map(f => f.id);
+    expect(ids[0]).toBe('0');
+    expect([...ids].sort((a, b) => Number(a) - Number(b))).toEqual(['0', '1', '2', '3', '4', '5', '6']);
+    expect(ids.slice(0, 4).map(Number).every(n => n % 2 === 0)).toBe(true);
+    exhaust({ kind: 'series', id: 's', step: 2, max: 12 }, seriesRight({ step: 2, max: 12 }), { seeds: 30 });
+    exhaust({ kind: 'series', id: 's', step: 100, max: 1000 }, seriesRight({ step: 100, max: 1000 }), { seeds: 6 });
+  });
+  it('label, hints, never the right step twice', () => {
+    const spec: GeneratorSpec = { kind: 'series', id: 's', step: 2, max: 200 };
+    expect(factLabel(spec, '45')).toBe('de 2 en 2 desde 45');
+    for (let s = 0; s < 60; s++) {
+      const q = makeFactQuestion(spec, '45', createRng(s), CTX);
+      if (q.prompt.endsWith('sigue?')) expect(q.hint).toBe('Suma 2 al último número.');
+      else expect(q.hint).toBe('Mira cuánto aumenta de un número al siguiente.');
+      if (q.type === 'mcq' && q.prompt.startsWith('¿De cuánto')) {
+        const texts = q.options.map(o => normalizeChoice(o).text);
+        expect(texts.filter(t => t === 'De 2 en 2').length).toBe(1);
+      }
+    }
+  });
+});
+
 describe('the shipped generators', () => {
   it('every generator in the shipped packs makes valid questions for every fact', () => {
     for (const pack of shippedPacks()) {

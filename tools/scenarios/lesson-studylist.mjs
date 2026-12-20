@@ -69,6 +69,8 @@ export default async function (api) {
     await listo();
     await wait(500);
   }
+  // the last lesson of the day can bring a level-up over the list: the child taps it away
+  for (let i = 0; i < 3 && await page.getByRole('button', { name: '¡Genial!' }).count(); i++) await tap('¡Genial!', { after: 800 });
   await page.locator('.s-quests__body, .s-quests__scroll, .k-screen__body').first().evaluate(el => el.scrollTo({ top: 0 })).catch(() => {});
   await shot('estudio-done');
   h.check(await page.locator('.s-study__stars').count() === plan.length, 'every done card shows its stars');

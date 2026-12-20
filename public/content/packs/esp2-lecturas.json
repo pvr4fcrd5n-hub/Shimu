@@ -1,0 +1,759 @@
+{
+  "id": "esp2-lecturas",
+  "version": 1,
+  "title": "Lecturas cortas",
+  "subject": "espanol",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "2.º de primaria",
+  "description": "Cuentos y textos que informan, con preguntas para comprender lo que lees.",
+  "icon": "subject_espanol",
+  "color": "#8CC66D",
+  "audience": "peque",
+  "default": true,
+  "pace": "repaso",
+  "passages": [
+    {
+      "id": "papalote",
+      "title": "El papalote rojo",
+      "text": "Leo tenía un papalote rojo con cola larga. Una tarde fue a la playa a volarlo. El viento soplaba muy fuerte. De pronto, ¡zas!, el hilo se soltó y el papalote se fue volando hacia el faro.\n\nLeo corrió por la arena. Pasó junto a las barcas y subió la colina. Al llegar al faro, vio el papalote colgado de una reja.\n\nBeto, el cuidador del faro, lo bajó con una escalera.\n\n—Aquí está tu papalote —dijo sonriendo.\n\nLeo le dio las gracias. Después amarró bien el hilo, y los dos volaron el papalote hasta que salió la luna.",
+      "visual": {
+        "kind": "emoji",
+        "value": "🪁"
+      }
+    },
+    {
+      "id": "biblioteca",
+      "title": "Un día de lluvia",
+      "text": "Llovía mucho en la isla, así que Mía fue a la biblioteca con su paraguas amarillo. Adentro olía a libros y a canela. Tula, la tortuga bibliotecaria, le guiñó un ojo.\n\n—Hoy tengo un libro perfecto para ti —dijo.\n\nEra un libro de ballenas, con dibujos azules. Mía se sentó en un sillón y empezó a leer. Poco a poco llegaron más niños y un conejo con lentes. Todos se juntaron para escuchar.\n\nMía leyó en voz alta hasta que dejó de llover. Al salir, un arcoíris cruzaba el cielo sobre el mercado.",
+      "visual": {
+        "kind": "emoji",
+        "value": "☔"
+      }
+    },
+    {
+      "id": "cangrejo",
+      "title": "El cangrejo bebé",
+      "text": "Nico y Vale caminaban por la playa cuando oyeron un ruidito: clic, clic, clic. Era un cangrejo bebé, y estaba lejos del mar, en la arena seca.\n\n—Se perdió —dijo Vale.\n\nNico encontró una concha grande. Con mucho cuidado, Vale puso al cangrejito dentro. Luego caminaron despacito hasta la orilla, donde llegaban las olas.\n\nNico inclinó la concha. El cangrejito movió las pinzas, como si dijera adiós, y se metió en el agua.\n\nNico y Vale se rieron muy contentos. Esa tarde se mojaron los pies, pero no les importó.",
+      "visual": {
+        "kind": "emoji",
+        "value": "🦀"
+      }
+    },
+    {
+      "id": "picnic",
+      "title": "El picnic sorpresa",
+      "text": "Ana y Memo querían darle una sorpresa a su amigo Dani. Por la mañana llenaron una canasta con tres sándwiches, cuatro manzanas y una jarra de jugo de naranja. Luego extendieron una cobija a cuadros bajo un árbol grande del bosque.\n\n—Dani, ven a ver una cosa —le dijo Ana.\n\nDani caminó entre los árboles y vio la cobija, la canasta y un globo verde atado a una rama.\n\n—¡Un picnic! —gritó.\n\nComieron, rieron y jugaron a las escondidillas. Una ardilla curiosa se llevó una manzana cuando nadie la veía. ¡Todos se rieron aún más!",
+      "visual": {
+        "kind": "emoji",
+        "value": "🧺"
+      }
+    },
+    {
+      "id": "rana",
+      "title": "Cómo crece una rana",
+      "text": "Una rana no nace con patas. Primero es un huevo muy pequeño, que está en el agua.\n\nDel huevo sale un renacuajo. Tiene cola y nada como un pez.\n\nPasan los días y al renacuajo le salen patas. Su cola se hace cada vez más chiquita, hasta que desaparece.\n\nAl final, el renacuajo ya es una rana. Ahora puede saltar y salir del agua. Más adelante, la rana pone sus propios huevos, y todo empieza otra vez.",
+      "visual": {
+        "kind": "emoji",
+        "value": "🐸"
+      }
+    },
+    {
+      "id": "ajolote",
+      "title": "El ajolote",
+      "text": "El ajolote es un animal muy especial de México. Vive en el agua de lagos y canales. Su carita parece sonreír.\n\nA los lados de la cabeza tiene ramitas como plumas. Son sus branquias, y le ayudan a respirar en el agua. Las tiene afuera toda la vida.\n\nSi pierde una patita o la cola, ¡le vuelve a crecer! Come gusanos e insectos chiquitos.\n\nHoy quedan pocos ajolotes. Están en peligro, y por eso mucha gente los cuida.",
+      "visual": {
+        "kind": "emoji",
+        "value": "💧"
+      }
+    },
+    {
+      "id": "miel",
+      "title": "Cómo hacen miel las abejas",
+      "text": "Las abejas hacen la miel con ayuda de las flores. Primero vuelan de flor en flor y toman néctar, un jugo dulce.\n\nDespués llevan el néctar a su casa, que se llama colmena. Allí lo guardan en casitas de cera.\n\nAl principio, el néctar está muy aguado. Entonces las abejas mueven las alas muy rápido para darle aire. Así el néctar se hace espeso y se convierte en miel.\n\nLa miel es el alimento que las abejas guardan para comer después.",
+      "visual": {
+        "kind": "emoji",
+        "value": "🐝"
+      }
+    },
+    {
+      "id": "agua",
+      "title": "El viaje del agua",
+      "text": "El agua de la Tierra viaja en círculo. Todo empieza con el sol. Su calor calienta el agua de los ríos y del mar, y una parte sube al cielo como vapor. El vapor es agua que no se puede ver.\n\nArriba hace frío. El vapor se enfría y se junta en gotitas muy pequeñas. Así se forman las nubes.\n\nCuando las nubes tienen muchas gotitas, pesan demasiado y las gotas caen como lluvia. El agua regresa a los ríos y al mar.\n\nY el viaje empieza otra vez.",
+      "visual": {
+        "kind": "emoji",
+        "value": "🌧️"
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "cuentos",
+      "title": "Cuentos",
+      "description": "Cuentos cortos de la isla.",
+      "skills": [
+        {
+          "id": "cuentos-a",
+          "title": "Cuentos de la isla",
+          "goal": "Lee dos cuentos cortos y contesta quién, dónde y qué pasó.",
+          "teach": [
+            {
+              "title": "Lee con calma",
+              "text": "Lee el cuento completo. Luego contesta y vuelve a mirar el texto si lo necesitas.",
+              "example": "Pregúntate: ¿quién?, ¿dónde? y ¿qué pasó?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔎"
+              }
+            },
+            {
+              "title": "Primero, luego, al final",
+              "text": "Un cuento tiene un principio, una parte de en medio y un final.",
+              "example": "Primero Ana pintó. Luego secó el dibujo. Al final lo colgó.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🖼️"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "papalote-color",
+              "type": "mcq",
+              "passage": "papalote",
+              "prompt": "¿De qué color era el papalote de Leo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🪁"
+              },
+              "options": [
+                "Azul",
+                "Amarillo",
+                "Rojo",
+                "Verde"
+              ],
+              "answer": 2,
+              "hint": "Mira las primeras palabras del cuento.",
+              "explain": "El cuento dice que era un papalote rojo con cola larga."
+            },
+            {
+              "id": "papalote-donde",
+              "type": "fill",
+              "passage": "papalote",
+              "prompt": "Completa la frase.",
+              "text": "El papalote se fue volando hacia el ___.",
+              "answers": [
+                [
+                  "faro"
+                ]
+              ],
+              "bank": [
+                "mercado",
+                "faro",
+                "bosque"
+              ],
+              "explain": "El hilo se soltó y el papalote voló hacia el faro."
+            },
+            {
+              "id": "papalote-escalera",
+              "type": "tf",
+              "passage": "papalote",
+              "prompt": "Beto bajó el papalote con una escalera.",
+              "answer": true,
+              "explain": "Sí: Beto, el cuidador del faro, usó una escalera."
+            },
+            {
+              "id": "papalote-amarro",
+              "type": "mcq",
+              "passage": "papalote",
+              "prompt": "En el texto, «amarró» quiere decir…",
+              "options": [
+                "Ató con un nudo",
+                "Soltó",
+                "Cortó",
+                "Escondió"
+              ],
+              "answer": 0,
+              "hint": "Leo lo hizo para que el hilo no se soltara otra vez.",
+              "explain": "Amarrar es atar con un nudo, para que el hilo no se suelte."
+            },
+            {
+              "id": "papalote-orden",
+              "type": "order",
+              "passage": "papalote",
+              "prompt": "Pon en orden lo que pasó.",
+              "tokens": [
+                "El hilo se soltó.",
+                "Leo corrió por la arena.",
+                "Beto bajó el papalote.",
+                "Leo amarró bien el hilo."
+              ],
+              "explain": "Primero se soltó el hilo, luego Leo corrió, Beto bajó el papalote y al final Leo lo amarró."
+            },
+            {
+              "id": "biblioteca-libro",
+              "type": "mcq",
+              "passage": "biblioteca",
+              "prompt": "¿De qué era el libro que leyó Mía?",
+              "visual": {
+                "kind": "emoji",
+                "value": "📖"
+              },
+              "options": [
+                "De barcos",
+                "De ballenas",
+                "De conejos",
+                "De flores"
+              ],
+              "answer": 1,
+              "explain": "Era un libro de ballenas, con dibujos azules."
+            },
+            {
+              "id": "biblioteca-paraguas",
+              "type": "fill",
+              "passage": "biblioteca",
+              "prompt": "Completa la frase.",
+              "text": "Mía llevó un paraguas ___.",
+              "answers": [
+                [
+                  "amarillo"
+                ]
+              ],
+              "bank": [
+                "amarillo",
+                "rojo",
+                "verde"
+              ],
+              "explain": "Mía fue a la biblioteca con su paraguas amarillo."
+            },
+            {
+              "id": "biblioteca-guino",
+              "type": "mcq",
+              "passage": "biblioteca",
+              "prompt": "En el texto, «guiñó un ojo» quiere decir…",
+              "options": [
+                "Se frotó los ojos",
+                "Miró hacia otro lado",
+                "Cerró un ojo y lo abrió",
+                "Se tapó la cara"
+              ],
+              "answer": 2,
+              "hint": "Es un gesto amable, como un saludo.",
+              "explain": "Guiñar un ojo es cerrarlo un momento, como un saludo simpático."
+            },
+            {
+              "id": "biblioteca-orden",
+              "type": "order",
+              "passage": "biblioteca",
+              "prompt": "Pon en orden lo que pasó.",
+              "tokens": [
+                "Mía llegó con su paraguas.",
+                "Mía se sentó a leer.",
+                "Llegaron más niños a escuchar.",
+                "Salió un arcoíris."
+              ],
+              "explain": "Mía llegó, se sentó a leer, llegaron más niños y al final salió el arcoíris."
+            }
+          ]
+        },
+        {
+          "id": "cuentos-b",
+          "title": "Más cuentos de la isla",
+          "goal": "Lee dos cuentos más y busca detalles y palabras nuevas.",
+          "teach": [
+            {
+              "title": "Palabras nuevas",
+              "text": "Si no conoces una palabra, lee la frase de antes y la de después. Ahí hay pistas.",
+              "example": "Hacía frío y Pau tiritaba. Tiritar es temblar de frío.",
+              "visual": {
+                "kind": "emoji",
+                "value": "💡"
+              }
+            },
+            {
+              "title": "Busca los detalles",
+              "text": "En el texto hay nombres, lugares, colores y números. Búscalos con los ojos.",
+              "example": "Lupe compró tres peras rojas en el mercado.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍐"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "cangrejo-quien",
+              "type": "mcq",
+              "passage": "cangrejo",
+              "prompt": "¿A quién encontraron Nico y Vale en la arena?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🦀"
+              },
+              "options": [
+                "A un pez chiquito",
+                "A una tortuga",
+                "A un cangrejo bebé",
+                "A un caracol"
+              ],
+              "answer": 2,
+              "explain": "Oyeron clic, clic, clic: era un cangrejo bebé."
+            },
+            {
+              "id": "cangrejo-concha",
+              "type": "fill",
+              "passage": "cangrejo",
+              "prompt": "Completa la frase.",
+              "text": "Llevaron al cangrejito en una ___.",
+              "answers": [
+                [
+                  "concha"
+                ]
+              ],
+              "bank": [
+                "cubeta",
+                "concha",
+                "caja"
+              ],
+              "explain": "Nico encontró una concha grande, y Vale puso al cangrejito dentro."
+            },
+            {
+              "id": "cangrejo-orilla",
+              "type": "mcq",
+              "passage": "cangrejo",
+              "prompt": "En el texto, «orilla» quiere decir…",
+              "options": [
+                "La parte más honda del mar",
+                "El borde donde el mar toca la arena",
+                "Una casa en la playa",
+                "Una piedra grande"
+              ],
+              "answer": 1,
+              "hint": "El texto dice dónde llegaban las olas.",
+              "explain": "La orilla es donde llegan las olas, entre el mar y la arena."
+            },
+            {
+              "id": "cangrejo-queda",
+              "type": "tf",
+              "passage": "cangrejo",
+              "prompt": "El cangrejito se quedó a vivir con Nico y Vale.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌊"
+              },
+              "answer": false,
+              "explain": "No: lo llevaron a la orilla y se metió en el agua."
+            },
+            {
+              "id": "picnic-para",
+              "type": "mcq",
+              "passage": "picnic",
+              "prompt": "¿Para quién era la sorpresa?",
+              "options": [
+                "Para Memo",
+                "Para Ana",
+                "Para la ardilla",
+                "Para Dani"
+              ],
+              "answer": 3,
+              "explain": "Ana y Memo querían darle una sorpresa a su amigo Dani."
+            },
+            {
+              "id": "picnic-manzanas",
+              "type": "mcq",
+              "passage": "picnic",
+              "prompt": "¿Cuántas manzanas llevaron en la canasta?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍎"
+              },
+              "options": [
+                "Dos",
+                "Tres",
+                "Cuatro",
+                "Cinco"
+              ],
+              "answer": 2,
+              "shuffle": false,
+              "hint": "Busca el número de manzanas, no el de sándwiches.",
+              "explain": "Llevaron tres sándwiches y cuatro manzanas."
+            },
+            {
+              "id": "picnic-globo",
+              "type": "tf",
+              "passage": "picnic",
+              "prompt": "El globo de la rama era rojo.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎈"
+              },
+              "answer": false,
+              "explain": "No: era un globo verde, atado a una rama."
+            },
+            {
+              "id": "picnic-curiosa",
+              "type": "mcq",
+              "passage": "picnic",
+              "prompt": "En el texto, «curiosa» quiere decir…",
+              "options": [
+                "Que tiene mucho sueño",
+                "Que quiere ver y descubrir cosas",
+                "Que corre muy rápido",
+                "Que es muy pequeña"
+              ],
+              "answer": 1,
+              "hint": "Es la que se acerca a mirar todo.",
+              "explain": "Una persona o un animal curioso quiere mirar y descubrir todo."
+            },
+            {
+              "id": "picnic-ardilla",
+              "type": "fill",
+              "passage": "picnic",
+              "prompt": "Completa la frase.",
+              "text": "La ardilla se llevó una ___.",
+              "answers": [
+                [
+                  "manzana"
+                ]
+              ],
+              "bank": [
+                "manzana",
+                "jarra",
+                "cobija"
+              ],
+              "explain": "La ardilla curiosa se llevó una manzana cuando nadie la veía."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "informativos",
+      "title": "Textos que informan",
+      "description": "Textos con datos de animales y de la naturaleza.",
+      "skills": [
+        {
+          "id": "info-a",
+          "title": "Animales asombrosos",
+          "goal": "Lee textos que informan sobre animales y entiende sus datos.",
+          "teach": [
+            {
+              "title": "Textos que informan",
+              "text": "Un texto que informa cuenta cómo es algo de verdad. No es un cuento: tiene datos.",
+              "example": "Las abejas tienen seis patas.",
+              "visual": {
+                "kind": "emoji",
+                "value": "📚"
+              }
+            },
+            {
+              "title": "Pasos en orden",
+              "text": "Algunos textos cuentan lo que pasa paso a paso. Primero, después y al final te ayudan.",
+              "example": "Primero la oruga come. Después hace un capullo. Al final es mariposa.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐛"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "rana-empieza",
+              "type": "mcq",
+              "passage": "rana",
+              "prompt": "¿Cómo empieza la vida de una rana?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥚"
+              },
+              "options": [
+                "Como un huevo",
+                "Como un renacuajo",
+                "Como una rana chiquita",
+                "Como un pez"
+              ],
+              "answer": 0,
+              "hint": "Mira la primera parte del texto.",
+              "explain": "Primero es un huevo muy pequeño, en el agua."
+            },
+            {
+              "id": "rana-cola",
+              "type": "tf",
+              "passage": "rana",
+              "prompt": "El renacuajo tiene cola y nada como un pez.",
+              "answer": true,
+              "explain": "Sí: el renacuajo tiene cola y nada en el agua."
+            },
+            {
+              "id": "rana-desaparece",
+              "type": "mcq",
+              "passage": "rana",
+              "prompt": "En el texto, «desaparece» quiere decir…",
+              "options": [
+                "Crece mucho",
+                "Ya no se ve",
+                "Se pone verde",
+                "Cambia de lugar"
+              ],
+              "answer": 1,
+              "hint": "La cola se hace cada vez más chiquita.",
+              "explain": "Desaparecer es dejar de verse. La cola se hace chiquita y ya no está."
+            },
+            {
+              "id": "rana-orden",
+              "type": "order",
+              "passage": "rana",
+              "prompt": "Ordena cómo crece una rana.",
+              "tokens": [
+                "Un huevo en el agua",
+                "Un renacuajo con cola",
+                "Al renacuajo le salen patas",
+                "Una rana que ya salta"
+              ],
+              "explain": "Una rana crece así: huevo, renacuajo, renacuajo con patas y rana."
+            },
+            {
+              "id": "rana-salta",
+              "type": "fill",
+              "passage": "rana",
+              "prompt": "Completa la frase.",
+              "text": "La rana ya puede ___ y salir del agua.",
+              "answers": [
+                [
+                  "saltar"
+                ]
+              ],
+              "bank": [
+                "volar",
+                "saltar",
+                "dormir"
+              ],
+              "explain": "Cuando es rana, ya puede saltar y salir del agua."
+            },
+            {
+              "id": "ajolote-vive",
+              "type": "mcq",
+              "passage": "ajolote",
+              "prompt": "¿Dónde vive el ajolote?",
+              "visual": {
+                "kind": "emoji",
+                "value": "💧"
+              },
+              "options": [
+                "En el desierto",
+                "En el mar",
+                "En lagos y canales",
+                "En una cueva seca"
+              ],
+              "answer": 2,
+              "hint": "Es un animal que vive en el agua.",
+              "explain": "El ajolote vive en el agua de lagos y canales de México."
+            },
+            {
+              "id": "ajolote-come",
+              "type": "mcq",
+              "passage": "ajolote",
+              "prompt": "¿Qué come el ajolote?",
+              "options": [
+                "Gusanos e insectos chiquitos",
+                "Pasto y flores",
+                "Frutas y semillas",
+                "Pan"
+              ],
+              "answer": 0,
+              "explain": "El ajolote come gusanos e insectos chiquitos."
+            },
+            {
+              "id": "ajolote-branquias",
+              "type": "mcq",
+              "passage": "ajolote",
+              "prompt": "En el texto, «branquias» quiere decir…",
+              "options": [
+                "Sus ojos",
+                "Sus patitas",
+                "Su cola",
+                "Partes que ayudan a respirar en el agua"
+              ],
+              "answer": 3,
+              "hint": "Fíjate en lo que dice la frase que sigue.",
+              "explain": "Las branquias son las ramitas como plumas que le ayudan a respirar en el agua."
+            },
+            {
+              "id": "ajolote-cola",
+              "type": "tf",
+              "passage": "ajolote",
+              "prompt": "Si el ajolote pierde la cola, ya no le vuelve a crecer.",
+              "answer": false,
+              "explain": "Al contrario: ¡al ajolote le vuelve a crecer!"
+            }
+          ]
+        },
+        {
+          "id": "info-b",
+          "title": "Cómo funciona el mundo",
+          "goal": "Lee textos que explican cómo se hacen las cosas en la naturaleza.",
+          "teach": [
+            {
+              "title": "La idea principal",
+              "text": "La idea principal dice de qué trata todo el texto. Casi siempre está al principio.",
+              "example": "Un texto sobre el pan cuenta cómo se hace el pan.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍞"
+              }
+            },
+            {
+              "title": "Palabras difíciles",
+              "text": "Un texto suele explicar sus palabras nuevas con las frases de al lado.",
+              "example": "El agua está tibia, o sea, un poco caliente.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌡️"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "miel-nectar",
+              "type": "mcq",
+              "passage": "miel",
+              "prompt": "¿Qué toman las abejas de las flores?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌼"
+              },
+              "options": [
+                "Agua",
+                "Hojas",
+                "Néctar",
+                "Semillas"
+              ],
+              "answer": 2,
+              "hint": "Es un jugo dulce.",
+              "explain": "Las abejas toman néctar, un jugo dulce de las flores."
+            },
+            {
+              "id": "miel-casa",
+              "type": "fill",
+              "passage": "miel",
+              "prompt": "Completa la frase.",
+              "text": "La casa de las abejas se llama ___.",
+              "answers": [
+                [
+                  "colmena"
+                ]
+              ],
+              "bank": [
+                "colmena",
+                "cera",
+                "flor"
+              ],
+              "explain": "La casa de las abejas se llama colmena."
+            },
+            {
+              "id": "miel-espeso",
+              "type": "mcq",
+              "passage": "miel",
+              "prompt": "En el texto, «espeso» quiere decir…",
+              "options": [
+                "Más dulce",
+                "Menos aguado",
+                "Más frío",
+                "Más claro"
+              ],
+              "answer": 1,
+              "hint": "Es lo contrario de «aguado».",
+              "explain": "Espeso es lo contrario de aguado: el néctar ya no escurre tan fácil, como la miel."
+            },
+            {
+              "id": "miel-orden",
+              "type": "order",
+              "passage": "miel",
+              "prompt": "Ordena cómo se hace la miel.",
+              "tokens": [
+                "Toman néctar de las flores",
+                "Llevan el néctar a la colmena",
+                "Lo guardan en casitas de cera",
+                "Mueven las alas para darle aire"
+              ],
+              "explain": "Primero toman el néctar, lo llevan a la colmena, lo guardan en cera y mueven las alas para que se espese."
+            },
+            {
+              "id": "agua-sol",
+              "type": "mcq",
+              "passage": "agua",
+              "prompt": "¿Qué calienta el agua para que suba al cielo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "☀️"
+              },
+              "options": [
+                "La luna",
+                "El viento",
+                "Las nubes",
+                "El sol"
+              ],
+              "answer": 3,
+              "hint": "Todo empieza con él.",
+              "explain": "El calor del sol calienta el agua y una parte sube como vapor."
+            },
+            {
+              "id": "agua-vapor",
+              "type": "mcq",
+              "passage": "agua",
+              "prompt": "En el texto, «vapor» quiere decir…",
+              "options": [
+                "Una nube negra",
+                "Agua que sube y no se puede ver",
+                "Hielo muy duro",
+                "Una gota de lluvia"
+              ],
+              "answer": 1,
+              "hint": "El texto lo explica en la frase de al lado.",
+              "explain": "El vapor es agua que sube al aire y no se puede ver."
+            },
+            {
+              "id": "agua-nubes",
+              "type": "tf",
+              "passage": "agua",
+              "prompt": "Las nubes se forman con gotitas de agua muy pequeñas.",
+              "answer": true,
+              "explain": "Sí: el vapor se enfría, se junta en gotitas y forma las nubes."
+            },
+            {
+              "id": "agua-orden",
+              "type": "order",
+              "passage": "agua",
+              "prompt": "Ordena el viaje del agua.",
+              "tokens": [
+                "El sol calienta el agua",
+                "El vapor sube y forma nubes",
+                "La lluvia cae",
+                "El agua regresa a los ríos y al mar"
+              ],
+              "explain": "El agua sube con el sol, forma nubes, cae como lluvia y regresa a los ríos y al mar."
+            },
+            {
+              "id": "agua-cae",
+              "type": "fill",
+              "passage": "agua",
+              "prompt": "Completa la frase.",
+              "text": "Cuando las nubes pesan mucho, cae la ___.",
+              "answers": [
+                [
+                  "lluvia"
+                ]
+              ],
+              "bank": [
+                "arena",
+                "lluvia",
+                "hoja"
+              ],
+              "explain": "Cuando las nubes pesan demasiado, las gotas caen como lluvia."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -30,7 +30,9 @@ import { answerText, speakAll, stopSpeaking, subjectIcon, subjectTone } from './
 import { Summary, type SummaryData } from './lesson/Summary';
 import { TEXT } from './lesson/text';
 import { Visual, useRoomy } from './lesson/visuals';
+import { ColumnEntryPicture } from './lesson/visuals/ColumnEntry';
 import { AnswerWidget, selfSubmitting } from './lesson/widgets';
+import { columnEntryOf } from './lesson/widgets/NumberPad';
 import './Lesson.css';
 
 interface LessonCtx {
@@ -476,9 +478,13 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   }
 
   const sideReading = wide && !!passage;
+  // a sum in columns: the answer is written in the boxes of the picture itself
+  const boxes = q.type === 'number' ? columnEntryOf(q) : null;
   const stimulus = (q.visual || (q.say && !q.visual)) ? (
-    <div class={cx('s-lesson__stim', q.visual && `is-${q.visual.kind}`)}>
-      {q.visual && <Visual v={q.visual} size={q.visual.kind === 'emoji' ? 'xl' : 'lg'} />}
+    <div class={cx('s-lesson__stim', q.visual && `is-${q.visual.kind}`, boxes && 'is-entry')}>
+      {q.visual && (boxes
+        ? <ColumnEntryPicture entryKey={`q${seq}`} op={boxes.op} a={boxes.a} b={boxes.b} locked={!!o} result={result} />
+        : <Visual v={q.visual} size={q.visual.kind === 'emoji' ? 'xl' : 'lg'} />)}
       {q.say && (
         <button type="button" class={cx('s-lesson__listen', !q.visual && 'is-alone')} onClick={() => speakAll(app, [q.say!])} aria-label="Escuchar otra vez">
           <Icon name="speaker" size={q.visual ? 28 : 40} />
@@ -514,7 +520,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   );
 
   return (
-    <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', wide && 'is-wide', roomy && 'is-roomy', o && 'has-feedback', `is-w-${p.type}`, sideReading && 'has-side-reading')}>
+    <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', wide && 'is-wide', roomy && 'is-roomy', o && 'has-feedback', `is-w-${p.type}`, boxes && 'is-boxes', sideReading && 'has-side-reading')}>
       {top}
       <div class="s-lesson__scroll" ref={scrollRef}>
         <div class="s-lesson__stage" key={`q${seq}`}>
@@ -543,6 +549,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
               onChange={a => { pending.current = a; setReady(a !== null && a !== undefined); }}
               onSubmit={a => submit(a)}
               speakChoice={speakChoice}
+              entryKey={`q${seq}`}
             />
           </div>
         </div>

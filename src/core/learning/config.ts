@@ -23,17 +23,27 @@ export interface LearningConfig {
     maxNewPerSession: number;
     /** The same for a 'grande' player (10 or older): they read faster and are mostly reviewing school work. */
     maxNewPerSessionGrande: number;
+    /** The same in a pack with `pace: 'repaso'` (school work the child already saw), any player. */
+    maxNewPerSessionRepaso: number;
     /**
      * In a 'learn' session (the target brings a new skill) this share of the questions is kept for
      * new items, so due reviews cannot crowd the new skill out (at least room for its first passage group).
      */
     learnNewShare: number;
+    /** The same in a pack with `pace: 'repaso'`: the lesson on a skill is mostly that skill. */
+    learnNewShareRepaso: number;
     /**
      * In a 'review' session whose skills include one that is not opened yet (plan.openAfter), this
      * share of the questions is kept for its new items, so a pile of due reviews never stops the
      * child from moving forward a little every day.
      */
     reviewNewShare: number;
+    /**
+     * In a 'review' session of a pack with `pace: 'repaso'`, this share is kept for new items while
+     * the skills still have some (opened or not): practising a procedure means fresh exercises, not
+     * the same few sums again. A whole new passage always fits.
+     */
+    reviewNewShareRepaso: number;
     /** Hard bounds of a session's question count (buildSession clamps the target to these). */
     minQuestions: number;
     maxQuestions: number;
@@ -60,10 +70,17 @@ export interface LearningConfig {
      */
     openAfter: number;
     /**
+     * `openAfter` in a pack with `pace: 'repaso'`: one lesson opens a skill (a 'learn' lesson keeps
+     * `session.learnNewShareRepaso` of its questions for new items, so this must not be more than
+     * that share of `minQuestions`).
+     */
+    openAfterRepaso: number;
+    /**
      * New material keeps coming: when a pack's last finished lesson was a review and the pack
      * still has unseen items, its next lesson is an "Aprende" (the skill with new items leads),
      * unless more than this many lessons' worth of the pack's items are due (this × the questions
-     * per lesson; then reviews go first until the backlog shrinks).
+     * per lesson; then reviews go first until the backlog shrinks). A pack with `pace: 'repaso'`
+     * skips both conditions while it has a skill left to open: every lesson is an "Aprende".
      * Picked with tools/sim/planner.sim.test.ts.
      */
     newLeadMaxDueLessons: number;
@@ -121,6 +138,10 @@ export interface LearningConfig {
     mcqOptions: number;
     /** Facts of a `compare` generator (a fixed, seeded selection of pairs). */
     compareFacts: number;
+    /** Facts of a `column_op` generator (a fixed, seeded selection of sums or subtractions). */
+    columnFacts: number;
+    /** Facts (series starts) of a `series` generator (a fixed, seeded selection). */
+    seriesFacts: number;
   };
   /** Limits checked by validatePack (errors) and authoring advice (warnings). */
   validation: {
@@ -144,6 +165,10 @@ export interface LearningConfig {
     denominators: { min: number; max: number };
     numberWords: { min: number; max: number };
     compareMax: { min: number; max: number };
+    /** Biggest number of a `column` visual. */
+    columnMax: number;
+    /** `series` generator: step range, biggest `max`, and `max` ≥ step × minSteps. */
+    series: { stepMin: number; stepMax: number; max: number; minSteps: number };
     dotsMax: number;
     fractionPartsMax: number;
     numberlineMaxTicks: number;
@@ -162,8 +187,11 @@ export const LEARNING_CONFIG: LearningConfig = {
   session: {
     maxNewPerSession: 5,
     maxNewPerSessionGrande: 8,
+    maxNewPerSessionRepaso: 8,
     learnNewShare: 0.5,
+    learnNewShareRepaso: 0.75,
     reviewNewShare: 0.25,
+    reviewNewShareRepaso: 0.5,
     minQuestions: 1,
     maxQuestions: 40,
   },
@@ -174,6 +202,7 @@ export const LEARNING_CONFIG: LearningConfig = {
     maxSkillsPerTarget: 3,
     minDueToLead: 3,
     openAfter: 12,
+    openAfterRepaso: 4,
     newLeadMaxDueLessons: 1,
     learnWithinDays: 4,
     busyDueLessons: 5,
@@ -198,6 +227,8 @@ export const LEARNING_CONFIG: LearningConfig = {
   generators: {
     mcqOptions: 4,
     compareFacts: 30,
+    columnFacts: 40,
+    seriesFacts: 24,
   },
   validation: {
     idMaxLength: 40,
@@ -217,6 +248,8 @@ export const LEARNING_CONFIG: LearningConfig = {
     denominators: { min: 2, max: 12 },
     numberWords: { min: 0, max: 1000 },
     compareMax: { min: 10, max: 100000 },
+    columnMax: 9999,
+    series: { stepMin: 2, stepMax: 100, max: 1000, minSteps: 6 },
     dotsMax: 12,
     fractionPartsMax: 12,
     numberlineMaxTicks: 20,
@@ -232,6 +265,6 @@ export const SUBJECT_IDS = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'] as
 export const LANGS = ['es', 'en'] as const;
 export const AUDIENCES = ['peque', 'grande', 'all'] as const;
 export const QUESTION_TYPES = ['mcq', 'tf', 'match', 'order', 'fill', 'spell', 'number', 'sort', 'memory'] as const;
-export const GENERATOR_KINDS = ['times_table', 'add_sub', 'clock', 'fraction', 'number_words', 'compare'] as const;
+export const GENERATOR_KINDS = ['times_table', 'add_sub', 'clock', 'fraction', 'number_words', 'compare', 'column_op', 'series'] as const;
 /** Tag that makes Spanish accents count when checking a typed answer. */
 export const ACCENT_TAG = 'acentos';

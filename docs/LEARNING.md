@@ -12,7 +12,7 @@ Everything is exported from `src/core/learning/index.ts`. Every number lives in
 config.ts        LEARNING_CONFIG and the id/subject/type lists
 validate.ts      validatePack, validateIndex (also used by tools/validate-content.mjs)
 library.ts       createLibrary: validated packs, item keys, generated questions
-generators/      times_table, add_sub, clock, fraction, number_words, compare
+generators/      times_table, add_sub, clock, fraction, number_words, compare, column_op, series
 words.ts         number words (es/en), clock phrases (es-MX/en), text normalisation
 srs.ts           Leitner boxes (recordAnswer, masteryLevel)
 session.ts       planStudyTargets (the day's quests) and buildSession (one lesson)
@@ -237,6 +237,27 @@ every week while something is unseen.
   title with ":" or "y y".
 - Deterministic for the same (profile, day).
 
+### School review: `pace: 'repaso'`
+
+A pack with `"pace": "repaso"` holds school work the child already saw (a holiday review notebook).
+It follows the same plan with four differences, all in `session.ts` (`isRepaso`, `openAfterOf`):
+
+- **A skill is opened after `plan.openAfterRepaso` (4) items**, not 12: one lesson opens it.
+- **Every lesson is an "Aprende" while a skill is left to open**: `promoteNew` skips its two
+  conditions (the last lesson was a 'learn'; more than one lesson's worth is due) for such a pack.
+  Once every skill was started the usual turns are back (a review after an "Aprende"; reviews
+  first with a backlog), and the promoted skill is then the opened one with the fewest items seen
+  this morning (`seenMorning`, so a re-plan later the same day promotes the same skill).
+- **Lessons bring more that is new**: up to `session.maxNewPerSessionRepaso` (8) new items for any
+  player; a 'learn' lesson keeps `session.learnNewShareRepaso` (75 %) for them; a 'review' keeps
+  `session.reviewNewShareRepaso` (50 %) while the lesson's skills still have unseen items, opened
+  or not, and never less than its first new group (a new passage always fits).
+- **Fresh exercises go to the least practised skill of the lesson** (fewest items seen), then in
+  pack order, so the second skill of a unit is not left behind the first one's long tail.
+
+Packs without `pace` are untouched by all of this. The three-week run over the shipped packs in
+`tests/learning/content.test.ts` and `tests/learning/pace_repaso.test.ts` hold the numbers.
+
 ## 4. One lesson: `buildSession(profile, target, day, rng)`
 
 `target.questions` (clamped 1-40) items drawn from `target.skills` (unknown refs dropped; none left
@@ -294,6 +315,20 @@ to this session, before the questions ('learn'/'review' only).
 
 Generator facts become concrete questions with the session rng, so the same fact can look
 different another day. `plan.id` = `s_<day>_<packId>_<rng>`.
+
+### Generators
+
+Each generator (`generators/*.ts`, registry in `generators/index.ts`) lists its facts in teaching
+order and makes a question for one fact (`docs/CONTENT_FORMAT.md` §7 has the fields and forms).
+Most enumerate every fact of their range (`times_table`, `add_sub`, `clock`, `fraction`,
+`number_words`). Three use a fixed, seeded selection instead, cached per range and never depending
+on the generator's id, so every device agrees on the facts: `compare` (`compareFacts` pairs, seeded
+from `max`), `column_op` (`columnFacts` sums or subtractions, seeded from `op`, `digits`, `regroup`;
+3 digits with regrouping in stages: units only, tens only, both, and for subtraction a 0 in the
+tens of A only in the last quarter; otherwise growing size in four shuffled quarters) and `series`
+(`seriesFacts` starts, seeded from `step`, `max`; the first third on multiples of the step starting
+at 0, the rest on other numbers spread over the range; all possible starts when there are fewer).
+Changing those config numbers or the selection code changes the facts (new mastery keys).
 
 ## 5. The lesson flow: `createSessionRun(plan, opts)`
 
@@ -399,23 +434,26 @@ never touched.
 
 ```ts
 srs:        { maxBox: 4, knownBox: 2, missBox: 1, intervals: [0, 1, 2, 5, 12], levelByBox: [0, 1, 1, 2, 3] }
-session:    { maxNewPerSession: 5, maxNewPerSessionGrande: 8, learnNewShare: 0.5, reviewNewShare: 0.25,
+session:    { maxNewPerSession: 5, maxNewPerSessionGrande: 8, maxNewPerSessionRepaso: 8,
+              learnNewShare: 0.5, learnNewShareRepaso: 0.75, reviewNewShare: 0.25, reviewNewShareRepaso: 0.5,
               minQuestions: 1, maxQuestions: 40 }
 plan:       { minQuestions: 4, maxQuestions: 20, defaultQuestions: 8, maxSkillsPerTarget: 3, minDueToLead: 3,
-              openAfter: 12, newLeadMaxDueLessons: 1, learnWithinDays: 4, busyDueLessons: 5,
+              openAfter: 12, openAfterRepaso: 4, newLeadMaxDueLessons: 1, learnWithinDays: 4, busyDueLessons: 5,
               learnWithinDaysBusy: 7, fairDays: 7 }
 run:        { comebackGap: 3, maxComebacks: 2 }
 stars:      { three: 0.9, two: 0.7 }
 gradeScale: 10
 maxSessions: 60   maxPractice: 30
 report:     { troubleDays: 14, troubleMinWrong: 2, troubleMax: 10, recentSessions: 10, windowDays: 7 }
-generators: { mcqOptions: 4, compareFacts: 30 }
+generators: { mcqOptions: 4, compareFacts: 30, columnFacts: 40, seriesFacts: 24 }
 validation: { idMaxLength: 40, mcqMinOptions: 2, mcqMaxOptions: 6, minPairs: 2, maxPairs: 8,
               minGroups: 2, maxGroups: 4, maxExtraLetters: 8,
               peque: { promptMax: 140, optionMax: 60, passageWords: 120 }, grande: { passageWords: 350 },
               minItemsPerSkill: 4, minPassageQuestions: 3, timesTable: { min: 1, max: 12 }, addSubMax: 100,
               denominators: { min: 2, max: 12 }, numberWords: { min: 0, max: 1000 },
-              compareMax: { min: 10, max: 100000 }, dotsMax: 12, fractionPartsMax: 12, numberlineMaxTicks: 20 }
+              compareMax: { min: 10, max: 100000 }, columnMax: 9999,
+              series: { stepMin: 2, stepMax: 100, max: 1000, minSteps: 6 },
+              dotsMax: 12, fractionPartsMax: 12, numberlineMaxTicks: 20 }
 ```
 
 ## 11. Exported API (`src/core/learning/index.ts`)

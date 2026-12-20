@@ -512,6 +512,12 @@ export type Visual =
   | { kind: 'fraction'; shape: 'circle' | 'bar' | 'square'; parts: number; filled: number }
   | { kind: 'dots'; rows: number; cols: number }
   | { kind: 'numberline'; min: number; max: number; step: number; mark?: number }
+  /**
+   * A sum or subtraction written the school way: one number under the other, a column per place
+   * value (C D U). `solved` also shows the answer and the little carried / borrowed numbers
+   * (for teach cards); without it the answer row is empty.
+   */
+  | { kind: 'column'; op: 'add' | 'sub'; a: number; b: number; solved?: boolean }
   | { kind: 'icon'; id: string };
 
 export interface Choice { text?: string; visual?: Visual; say?: Speak }
@@ -575,7 +581,14 @@ export type GeneratorSpec =
   | { kind: 'clock'; id: string; lang: Lang; step: 60 | 30 | 15 | 5; ask?: ('read' | 'choose_clock')[] }
   | { kind: 'fraction'; id: string; denominators: number[]; shapes?: ('circle' | 'bar' | 'square')[] }
   | { kind: 'number_words'; id: string; lang: Lang; min: number; max: number }
-  | { kind: 'compare'; id: string; max: number };
+  | { kind: 'compare'; id: string; max: number }
+  /**
+   * Sums or subtractions of two numbers with `digits` digits each, shown in columns. `regroup`
+   * (default true): every fact needs carrying / borrowing ("de transformación"); false: none does.
+   */
+  | { kind: 'column_op'; id: string; op: 'add' | 'sub'; digits: 2 | 3; regroup?: boolean }
+  /** Number series counting on by `step` ("de 5 en 5"), with every number ≤ `max`. */
+  | { kind: 'series'; id: string; step: number; max: number };
 
 export interface Skill {
   id: string;
@@ -610,6 +623,12 @@ export interface ContentPack {
    * study plan. A parent can turn it off (the plan then keeps it as `[]`, so it is not offered again).
    */
   default?: boolean;
+  /**
+   * 'repaso': the child already worked on this at school (a holiday review). The pack moves on
+   * faster: a skill counts as opened after one lesson and every lesson brings the next skill while
+   * one is left to open (LEARNING_CONFIG `…Repaso` numbers). Unset: the pace for brand-new material.
+   */
+  pace?: 'repaso';
   /** Texts that questions point at with `passage`. */
   passages?: Passage[];
   units: Unit[];

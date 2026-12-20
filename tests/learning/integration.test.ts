@@ -39,7 +39,9 @@ describe('the real game with the learning engine', () => {
     // createProfile already offers the default packs that fit; offerPacks (the content loader calls it
     // after every load) adds nothing new and never re-adds a pack a parent turned off
     const packsOf = (pid: ProfileId) => Object.keys(game.store.get().profiles[pid].study.packs).sort();
-    expect(packsOf(peque)).toEqual(['ingles-inicio', 'mate-tablas']);
+    expect(packsOf(peque)).toEqual([
+      'esp2-lecturas', 'esp2-palabras', 'esp2-verbos', 'ingles-inicio', 'mate-tablas', 'mate2-series-problemas', 'mate2-sumas-restas',
+    ]);
     expect(packsOf(grande)).toEqual(['ingles-grande', 'lectura-grande', 'mate-grande']);
     expect(expectOk(game.actions.offerPacks()).added).toEqual({});
 
@@ -48,16 +50,16 @@ describe('the real game with the learning engine', () => {
     expectOk(game.actions.tick());
     const s = game.store.get();
     const qs = studyQuests(s, peque);
-    // 3 allowed, but a fresh pack has only one skill to offer (skills open in order): one quest per pack today
+    // 3 lessons a day, one per subject (a fresh pack has only one skill to offer: skills open in order)
     expect(Math.min(s.family.options.maxStudyQuestsPerDay, s.profiles[peque].study.sessionsPerDay)).toBe(3);
-    expect(qs.length).toBe(2);
+    expect(qs.length).toBe(3);
     for (const q of qs) {
       expect(q.npc).toBe(teacherOf(q.subject));
       expect(q.title).toMatch(/^(Aprende|Repasa): /);
       expect(q.status).toBe('open');
-      expect(['mate-tablas', 'ingles-inicio']).toContain(q.packId);
+      expect(packsOf(peque)).toContain(q.packId);
     }
-    expect(new Set(qs.map(q => q.subject))).toEqual(new Set(['mate', 'ingles']));
+    expect(new Set(qs.map(q => q.subject))).toEqual(new Set(['mate', 'espanol', 'ingles']));
     const gq = studyQuests(s, grande);
     expect(new Set(gq.map(q => q.packId))).toEqual(new Set(['mate-grande', 'lectura-grande', 'ingles-grande']));
     expect(gq.find(q => q.subject === 'espanol')!.npc).toBe(teacherOf('espanol'));
@@ -126,6 +128,6 @@ describe('the real game with the learning engine', () => {
     // tomorrow's plan builds on today: the reviews come back as due items later
     const report = learning.parentReport(after, day, game.store.get().family.options.dayStartHour);
     expect(report.sessionsLast7Days).toBe(1);
-    expect(report.packs.map(p => p.packId).sort()).toEqual(['ingles-inicio', 'mate-tablas']);
+    expect(report.packs.map(p => p.packId).sort()).toEqual(packsOf(peque));
   });
 });

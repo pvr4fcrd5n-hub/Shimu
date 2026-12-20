@@ -61,6 +61,7 @@ Castor, la Doctora Luna…).
 | `targetLang` | language of the answers / being learned. Options are read aloud in it by default. |
 | `audience`   | `peque` (7-9), `grande` (10+) or `all` (default `all`). |
 | `default`    | `true`: offered automatically to every player the audience fits (see §8). |
+| `pace`       | `"repaso"` for school work the child already saw (a holiday review notebook): every lesson opens the next skill and reviews keep bringing fresh exercises. Leave it out for brand-new material (a new English unit, the tables). See "Pace" below. |
 | `grade`, `description`, `icon`, `color` | optional; `color` is `"#RRGGBB"`. |
 | `passages`   | texts that questions point at (§5). |
 | `units`      | at least one; each with `id`, `title`, optional `description`, and `skills`. |
@@ -245,8 +246,19 @@ exact.
 { "kind": "fraction", "shape": "circle", "parts": 4, "filled": 3 }         // circle | bar | square; parts ≤ 12; filled ≤ parts
 { "kind": "dots", "rows": 3, "cols": 4 }                                   // 1-12 each: "3 groups of 4"
 { "kind": "numberline", "min": 0, "max": 20, "step": 2, "mark": 14 }       // at most 20 ticks; mark inside
+{ "kind": "column", "op": "sub", "a": 503, "b": 247 }                     // add | sub; 0-9999; for sub a ≥ b; "solved": true also shows the answer
 { "kind": "icon", "id": "subject_mate" }                                   // an icon of the app
 ```
+
+`column` writes a sum or subtraction the school way, one number under the other with a column per
+place (C D U). Use it for "sumas y restas en columna"; with `"solved": true` (teach cards, `explain`
+pictures) it also shows the answer and the little carried / borrowed numbers.
+
+A `number` question whose `visual` is a `column` (not `solved`) is answered **inside the picture**:
+the child taps the digits into the answer boxes one column at a time, starting at the units, as on
+paper (any box can be tapped to fix it). After a miss the picture shows the solved work (the carried
+1, the crossed-out digits). `column_op` questions do this by themselves; a hand-written one needs
+only `"type": "number"`, the `column` visual and `answer` = the result.
 
 Use them on questions (`visual`), options and pairs, teach cards and passages.
 
@@ -307,10 +319,12 @@ Distractors come from common mistakes and are never equal to the answer.
 | `fraction` | `denominators` (2-12), `shapes` | `"3-4"` = 3/4, numerators 1…D-1 | name the picture, pick the picture, a story with food |
 | `number_words` | `lang`, `min`, `max` (0-1000, min ≤ max) | `"16"` | write (number → word), read (word → number), listen, type the number, spell short words |
 | `compare` | `max` (10-100000) | `"47-74"`: 30 fixed pairs chosen from `max` | pick `<`, `>`, `=`; pick the bigger / smaller number |
+| `column_op` | `op` (`add`, `sub`), `digits` (2 or 3), `regroup` (default true: every fact carries / borrows; false: none does) | `"156+278"`, `"503-247"`: 40 fixed facts chosen from (op, digits, regroup), both numbers with `digits` digits | a `column` picture: number pad (3 in 5) or choose (2 in 5, wrong options are the real mistakes: no carrying, smaller digit from the bigger) |
+| `series` | `step` (2-100), `max` (≤ 1000, at least 6 × step) | `"45"` = 45, 47, 49, 51 for step 2: 24 fixed starts chosen from (step, max) | the next number, a missing number (2nd or 3rd), "¿De cuánto en cuánto avanza?" |
 
 **Generators and language.** `clock` and `number_words` are bilingual: their prompts follow the
 pack's `promptLang` (and the clock's explanation too: «1:00 se dice «one o'clock».»). The math
-generators (`times_table` word problems, `add_sub`, `fraction`, `compare`) write their prompts in
+generators (`times_table` word problems, `add_sub`, `fraction`, `compare`, `column_op`, `series`) write their prompts in
 Spanish only, which fits the current math packs; do not use them in a pack whose `promptLang` is
 `en` (the questions would mix languages). Numbers are shown the Mexican way (`19,704`) and minus as
 `−`; the voice reads them right.
@@ -334,9 +348,20 @@ Examples:
   { "kind": "number_words", "id": "nw20", "lang": "en", "min": 11, "max": 20 },
   { "kind": "fraction", "id": "fr", "denominators": [2, 3, 4] },
   { "kind": "add_sub", "id": "as20", "op": "mixed", "max": 20, "carry": false },
-  { "kind": "compare", "id": "cmp", "max": 1000 }
+  { "kind": "compare", "id": "cmp", "max": 1000 },
+  { "kind": "column_op", "id": "suma3", "op": "add", "digits": 3 },
+  { "kind": "series", "id": "de5", "step": 5, "max": 500 }
 ]
 ```
+
+When to use the newer ones:
+
+- `column_op`: "sumas y restas de transformación" (2nd grade): written sums and subtractions in
+  columns. The facts arrive in teaching order: for 3 digits, carrying / borrowing only in the units,
+  then only in the tens, then both (subtractions end with a 0 in the tens, like 503 − 247); for
+  2 digits, small numbers first. Use `"regroup": false` for the first step, before carrying.
+- `series`: counting on "de 2 en 2", "de 5 en 5", "de 10 en 10"…: one generator per step. The first
+  facts start on a multiple of the step (0, 5, 10…), the later ones anywhere up to `max`.
 
 Do not also write an authored item that asks exactly what a generator asks (a "Spell 40." item
 next to a `number_words` generator that covers 40): vary it (listen and spell, with no numeral) or
@@ -363,6 +388,25 @@ A parent turns on some packs (or some units of a pack) and sets how many lessons
   starts once 12 questions of the current one were seen (or all of it, if it is shorter).
 - **Nothing is lost.** Packs and units that are turned off stay off. The number of questions per
   lesson is the parent's setting. Exams work as before.
+
+**Pace: new material or school review.** The rules above suit things the child has never seen (a
+new English unit, the tables): slow, with many reviews. A holiday review notebook is different: the
+child worked on every topic at school and the notebook touches all of them in three weeks. Give
+such a pack `"pace": "repaso"` and:
+
+- every lesson of the pack opens its next skill ("Aprende: …", mostly questions of that skill plus
+  a couple of earlier ones from the same unit) until all its skills were started;
+- afterwards its reviews come back as usual, but half of every review is fresh exercises while the
+  skills still have some, and the least practised skill of the lesson gets them (as many
+  subtractions as sums);
+- so group skills that should be practised together in one **unit** (a lesson mixes up to three
+  skills of one unit), and keep one generator per skill.
+
+How many lessons a pack gets depends on the day: three lessons a day are one of each subject
+(mathematics, Spanish, English), and the packs of a subject take turns. With seven packs for the
+little ones each review pack has a lesson every third day: seven lessons in three weeks, enough to
+start every skill of a pack with up to seven skills (`tests/learning/content.test.ts` plays those
+three weeks). A parent who wants more of it raises the lessons per day or turns other packs off.
 
 The rules and numbers are in `docs/LEARNING.md` §3 and `src/core/learning/config.ts` (`plan`).
 
@@ -423,6 +467,9 @@ a card has taught them.
 
 The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of the week".
 
+0. Is it new for the child or a review of school work? A review notebook ("cuaderno de repaso")
+   becomes packs with `"pace": "repaso"`, a few skills each (`mate2-sumas-restas`, `esp2-verbos`
+   and the other second-grade packs are the model); new material keeps the default pace.
 1. One pack per school subject and topic; here the topic joins an existing pack, so add a **unit**
    `la-hora` ("La hora") to `ingles-inicio` and bump its `version`.
 2. Split the unit into **skills**, one idea each: "La hora en punto y la media hora" (a `clock`

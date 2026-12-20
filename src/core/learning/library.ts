@@ -46,7 +46,9 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 export function describeQuestion(q: Question): string {
   const parts = [q.prompt.trim()];
   if (q.type === 'fill') parts.push(q.text);
-  const shown = q.visual && (q.visual.kind === 'text' || q.visual.kind === 'emoji') ? q.visual.value : '';
+  const v = q.visual;
+  const shown = !v ? '' : v.kind === 'text' || v.kind === 'emoji' ? v.value
+    : v.kind === 'column' ? `${v.a} ${v.op === 'add' ? '+' : '−'} ${v.b}` : '';
   if (shown) parts.push(shown);
   if (q.type === 'spell') parts.push(`(${q.word})`);
   else if (!shown && q.say && !q.prompt.toLowerCase().includes(q.say.text.toLowerCase())) {

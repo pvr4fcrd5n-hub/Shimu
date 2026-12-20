@@ -1,0 +1,1193 @@
+{
+  "id": "esp2-verbos",
+  "version": 1,
+  "title": "Verbos de ayer, hoy y mañana",
+  "subject": "espanol",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "2.º de primaria",
+  "description": "Verbos en presente, pasado y futuro, con yo, tú, él y ella.",
+  "icon": "subject_espanol",
+  "color": "#8CC66D",
+  "audience": "peque",
+  "default": true,
+  "pace": "repaso",
+  "units": [
+    {
+      "id": "acciones",
+      "title": "Los verbos",
+      "skills": [
+        {
+          "id": "verbo-accion",
+          "title": "Verbos, palabras de acción",
+          "goal": "Saber que un verbo dice lo que alguien hace.",
+          "teach": [
+            {
+              "title": "¿Qué es un verbo?",
+              "text": "Un verbo es una palabra que dice lo que alguien hace.",
+              "example": "Leo corre. «Corre» es el verbo.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🏃"
+              }
+            },
+            {
+              "title": "Acciones y cosas",
+              "text": "Las cosas, como mesa o pelota, no son verbos. Los verbos son acciones.",
+              "example": "Saltar, comer y dormir son verbos.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🤸"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "acc-que-es",
+              "type": "mcq",
+              "prompt": "¿Qué es un verbo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🤔"
+              },
+              "options": [
+                "Una palabra que dice cómo se llama alguien",
+                "Una palabra que dice lo que alguien hace",
+                "Una palabra que dice de qué color es algo"
+              ],
+              "answer": 1,
+              "hint": "Piensa en algo que tú puedes hacer.",
+              "explain": "Un verbo dice lo que alguien hace: correr, comer, saltar."
+            },
+            {
+              "id": "acc-canta",
+              "type": "mcq",
+              "prompt": "Ana canta una canción. ¿Cuál es el verbo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎤"
+              },
+              "options": [
+                "canta",
+                "Ana",
+                "canción"
+              ],
+              "answer": 0,
+              "explain": "«Canta» dice lo que hace Ana."
+            },
+            {
+              "id": "acc-salta",
+              "type": "mcq",
+              "prompt": "El perro salta muy alto. ¿Cuál es el verbo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐕"
+              },
+              "options": [
+                "alto",
+                "perro",
+                "salta"
+              ],
+              "answer": 2,
+              "hint": "¿Qué hace el perro?",
+              "explain": "«Salta» dice lo que hace el perro."
+            },
+            {
+              "id": "acc-sort",
+              "type": "sort",
+              "prompt": "Pon cada palabra en su grupo.",
+              "groups": [
+                {
+                  "label": "Acciones",
+                  "items": [
+                    "correr",
+                    "saltar",
+                    "comer",
+                    "dormir"
+                  ]
+                },
+                {
+                  "label": "Cosas y animales",
+                  "items": [
+                    "mesa",
+                    "pelota",
+                    "gato",
+                    "casa"
+                  ]
+                }
+              ],
+              "hint": "Un verbo es algo que se hace.",
+              "explain": "Correr, saltar, comer y dormir se hacen. Mesa, pelota, gato y casa son cosas o animales."
+            },
+            {
+              "id": "acc-match",
+              "type": "match",
+              "prompt": "Une cada dibujo con su verbo.",
+              "pairs": [
+                {
+                  "left": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🏃"
+                    }
+                  },
+                  "right": {
+                    "text": "correr"
+                  }
+                },
+                {
+                  "left": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "🏊"
+                    }
+                  },
+                  "right": {
+                    "text": "nadar"
+                  }
+                },
+                {
+                  "left": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "😴"
+                    }
+                  },
+                  "right": {
+                    "text": "dormir"
+                  }
+                },
+                {
+                  "left": {
+                    "visual": {
+                      "kind": "emoji",
+                      "value": "📖"
+                    }
+                  },
+                  "right": {
+                    "text": "leer"
+                  }
+                }
+              ],
+              "explain": "Cada dibujo muestra una acción: correr, nadar, dormir y leer."
+            },
+            {
+              "id": "acc-tf-saltar",
+              "type": "tf",
+              "prompt": "«Saltar» es un verbo.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🤸"
+              },
+              "answer": true,
+              "explain": "Sí: saltar es algo que puedes hacer."
+            },
+            {
+              "id": "acc-tf-mesa",
+              "type": "tf",
+              "prompt": "«Mesa» es un verbo.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🪑"
+              },
+              "answer": false,
+              "hint": "¿Es algo que se hace o es una cosa?",
+              "explain": "Mesa es una cosa, no una acción. Por eso no es un verbo."
+            },
+            {
+              "id": "acc-come",
+              "type": "mcq",
+              "prompt": "Leo come una pera. ¿Cuál es el verbo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍐"
+              },
+              "options": [
+                "Leo",
+                "pera",
+                "come"
+              ],
+              "answer": 2,
+              "hint": "Busca la palabra de acción.",
+              "explain": "«Come» dice lo que hace Leo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presente",
+      "title": "Verbos en presente",
+      "skills": [
+        {
+          "id": "presente",
+          "title": "Verbos en presente",
+          "goal": "Usar el verbo de hoy con yo, tú, él y ella.",
+          "teach": [
+            {
+              "title": "Lo que pasa hoy",
+              "text": "El presente dice lo que pasa hoy, ahora.",
+              "example": "Yo como una manzana.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍎"
+              }
+            },
+            {
+              "title": "Yo, tú, él y ella",
+              "text": "El verbo cambia al final: yo como, tú comes, él o ella come.",
+              "example": "Yo canto, tú cantas, ella canta.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎵"
+              }
+            },
+            {
+              "title": "Jugar cambia un poco",
+              "text": "Con jugar decimos: yo juego, tú juegas, ella juega.",
+              "example": "Tú juegas con Beto.",
+              "visual": {
+                "kind": "emoji",
+                "value": "⚽"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "pres-yo-comer",
+              "type": "fill",
+              "prompt": "Completa con «yo».",
+              "text": "Yo ___ una manzana.",
+              "answers": [
+                [
+                  "como"
+                ]
+              ],
+              "bank": [
+                "comes",
+                "como",
+                "come"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🍎"
+              },
+              "hint": "Es yo, termina en o.",
+              "explain": "Con «yo» decimos «como»."
+            },
+            {
+              "id": "pres-tu-cantar",
+              "type": "mcq",
+              "prompt": "¿Cuál va con «tú»?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎵"
+              },
+              "options": [
+                "canta",
+                "canto",
+                "cantas"
+              ],
+              "answer": 2,
+              "hint": "Con tú, el verbo termina en s.",
+              "explain": "Con «tú» decimos «cantas»: tú cantas."
+            },
+            {
+              "id": "pres-ella-leer",
+              "type": "fill",
+              "prompt": "Completa la frase.",
+              "text": "Ana ___ un libro.",
+              "answers": [
+                [
+                  "lee"
+                ]
+              ],
+              "bank": [
+                "leo",
+                "lees",
+                "lee"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "📖"
+              },
+              "explain": "Con «ella» o Ana decimos «lee»."
+            },
+            {
+              "id": "pres-match-saltar",
+              "type": "match",
+              "prompt": "Une cada persona con su verbo.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "Yo"
+                  },
+                  "right": {
+                    "text": "salto"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Tú"
+                  },
+                  "right": {
+                    "text": "saltas"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Ella"
+                  },
+                  "right": {
+                    "text": "salta"
+                  }
+                }
+              ],
+              "hint": "El verbo cambia al final.",
+              "explain": "Yo salto, tú saltas, ella salta."
+            },
+            {
+              "id": "pres-sort",
+              "type": "sort",
+              "prompt": "¿Con quién va cada verbo?",
+              "groups": [
+                {
+                  "label": "Yo",
+                  "items": [
+                    "vivo",
+                    "escribo"
+                  ]
+                },
+                {
+                  "label": "Tú",
+                  "items": [
+                    "vives",
+                    "escribes"
+                  ]
+                },
+                {
+                  "label": "Él o ella",
+                  "items": [
+                    "vive",
+                    "escribe"
+                  ]
+                }
+              ],
+              "explain": "Yo termina en o, tú en s, y él o ella en e."
+            },
+            {
+              "id": "pres-tu-jugar",
+              "type": "fill",
+              "prompt": "Completa con «tú».",
+              "text": "Tú ___ con la pelota.",
+              "answers": [
+                [
+                  "juegas"
+                ]
+              ],
+              "bank": [
+                "juego",
+                "juegas",
+                "juega"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "⚽"
+              },
+              "hint": "Con tú, el verbo termina en s.",
+              "explain": "Jugar cambia un poco: tú juegas."
+            },
+            {
+              "id": "pres-ella-vivir",
+              "type": "mcq",
+              "prompt": "¿Cuál completa? Ella ___ en una casa azul.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🏠"
+              },
+              "options": [
+                "vive",
+                "vivo",
+                "vives"
+              ],
+              "answer": 0,
+              "explain": "Con «ella» decimos «vive»."
+            },
+            {
+              "id": "pres-tf-escribo",
+              "type": "tf",
+              "prompt": "Esta frase está bien: «Tú escribo una carta.»",
+              "visual": {
+                "kind": "emoji",
+                "value": "✉️"
+              },
+              "answer": false,
+              "hint": "Mira con quién va el verbo.",
+              "explain": "Con «tú» decimos «escribes»: tú escribes una carta."
+            },
+            {
+              "id": "pres-yo-jugar",
+              "type": "mcq",
+              "prompt": "¿Cuál va con «yo»?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎲"
+              },
+              "options": [
+                "juegas",
+                "juego",
+                "juega"
+              ],
+              "answer": 1,
+              "explain": "Yo juego: la palabra termina en o."
+            },
+            {
+              "id": "pres-order",
+              "type": "order",
+              "prompt": "Ordena la frase.",
+              "tokens": [
+                "Tú",
+                "corres",
+                "muy",
+                "rápido."
+              ],
+              "distractors": [
+                "corro"
+              ],
+              "hint": "Empieza con Tú.",
+              "explain": "Con «tú» decimos «corres»."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pasado",
+      "title": "Verbos en pasado",
+      "skills": [
+        {
+          "id": "pasado",
+          "title": "Verbos en pasado",
+          "goal": "Usar el verbo de ayer con yo, tú, él y ella.",
+          "teach": [
+            {
+              "title": "Lo que pasó ayer",
+              "text": "El pasado dice lo que ya pasó: ayer, anoche, la semana pasada.",
+              "example": "Ayer bailé con Mía.",
+              "visual": {
+                "kind": "emoji",
+                "value": "💃"
+              }
+            },
+            {
+              "title": "Yo, tú, él y ella",
+              "text": "Con -ar: bailé, bailaste, bailó. Con -er: bebí, bebiste, bebió.",
+              "example": "Ayer ella bebió agua.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥛"
+              }
+            },
+            {
+              "title": "El acento importa",
+              "text": "Yo bailo pasa hoy. Ella bailó pasó ayer, con acento en la ó.",
+              "example": "Hoy yo bailo. Ayer ella bailó.",
+              "visual": {
+                "kind": "emoji",
+                "value": "👆"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "pas-yo-bailar",
+              "type": "fill",
+              "prompt": "Completa. Pasó ayer.",
+              "text": "Ayer yo ___ en la fiesta.",
+              "answers": [
+                [
+                  "bailé"
+                ]
+              ],
+              "bank": [
+                "bailaste",
+                "bailé",
+                "bailó"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "💃"
+              },
+              "hint": "Ayer ya pasó. Con yo termina en é.",
+              "explain": "Con «yo» en pasado decimos «bailé»."
+            },
+            {
+              "id": "pas-ella-beber",
+              "type": "mcq",
+              "prompt": "Anoche ella ___ leche. ¿Cuál va?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥛"
+              },
+              "options": [
+                "bebí",
+                "bebiste",
+                "bebió"
+              ],
+              "answer": 2,
+              "explain": "Con «ella» decimos «bebió»."
+            },
+            {
+              "id": "pas-acento-abrir",
+              "type": "mcq",
+              "prompt": "¿Cuál está bien? Ayer él ___ la puerta.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🚪"
+              },
+              "options": [
+                "abrio",
+                "abrió"
+              ],
+              "answer": 1,
+              "hint": "Mira la última letra.",
+              "explain": "En pasado, «abrió» lleva acento en la ó."
+            },
+            {
+              "id": "pas-acento-saltar",
+              "type": "fill",
+              "prompt": "Ayer ya pasó. Elige.",
+              "text": "Ayer Tomás ___ muy alto.",
+              "answers": [
+                [
+                  "saltó"
+                ]
+              ],
+              "bank": [
+                "salto",
+                "saltó",
+                "saltaste"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🤸"
+              },
+              "hint": "El acento cambia el tiempo.",
+              "explain": "«Saltó» con acento pasó ayer. «Salto» sin acento pasa hoy."
+            },
+            {
+              "id": "pas-match-comer",
+              "type": "match",
+              "prompt": "Une cada persona con su verbo de ayer.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "Yo"
+                  },
+                  "right": {
+                    "text": "comí"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Tú"
+                  },
+                  "right": {
+                    "text": "comiste"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Ella"
+                  },
+                  "right": {
+                    "text": "comió"
+                  }
+                }
+              ],
+              "hint": "Todas hablan de ayer.",
+              "explain": "Ayer: yo comí, tú comiste, ella comió."
+            },
+            {
+              "id": "pas-sort",
+              "type": "sort",
+              "prompt": "¿Con quién va cada verbo de ayer?",
+              "groups": [
+                {
+                  "label": "Yo",
+                  "items": [
+                    "bailé",
+                    "abrí"
+                  ]
+                },
+                {
+                  "label": "Tú",
+                  "items": [
+                    "bailaste",
+                    "abriste"
+                  ]
+                },
+                {
+                  "label": "Él o ella",
+                  "items": [
+                    "bailó",
+                    "abrió"
+                  ]
+                }
+              ],
+              "explain": "Yo termina en é o í, tú en ste, y él o ella en ó o ió."
+            },
+            {
+              "id": "pas-tf-anoche",
+              "type": "tf",
+              "prompt": "«Anoche» habla de algo que ya pasó.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌙"
+              },
+              "answer": true,
+              "explain": "Sí: anoche fue ayer por la noche, ya pasó."
+            },
+            {
+              "id": "pas-tu-pintar",
+              "type": "mcq",
+              "prompt": "Ayer tú ___ un dibujo. ¿Cuál va?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎨"
+              },
+              "options": [
+                "pintaste",
+                "pinté",
+                "pintó"
+              ],
+              "answer": 0,
+              "hint": "Con tú, el verbo termina en ste.",
+              "explain": "Con «tú» en pasado decimos «pintaste»."
+            },
+            {
+              "id": "pas-order",
+              "type": "order",
+              "prompt": "Ordena. Empieza con «Ayer».",
+              "tokens": [
+                "Ayer",
+                "Pau",
+                "comió",
+                "una",
+                "pera."
+              ],
+              "distractors": [
+                "come"
+              ],
+              "explain": "Con «ayer» el verbo va en pasado: comió."
+            },
+            {
+              "id": "pas-tf-canto",
+              "type": "tf",
+              "prompt": "Esta frase está bien: «Ayer yo canto en el patio.»",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎤"
+              },
+              "answer": false,
+              "hint": "Ayer es pasado.",
+              "explain": "Ayer ya pasó, así que decimos «canté»."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "futuro",
+      "title": "Verbos en futuro",
+      "skills": [
+        {
+          "id": "futuro",
+          "title": "Verbos en futuro",
+          "goal": "Usar el verbo de mañana con yo, tú, él y ella.",
+          "teach": [
+            {
+              "title": "Lo que va a pasar",
+              "text": "El futuro dice lo que va a pasar: mañana, el próximo sábado.",
+              "example": "Mañana caminaré al parque.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🚶"
+              }
+            },
+            {
+              "title": "Yo, tú, él y ella",
+              "text": "Al final decimos: caminaré, caminarás, caminará.",
+              "example": "Yo viviré, tú vivirás, ella vivirá.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🏠"
+              }
+            },
+            {
+              "title": "Con acento",
+              "text": "Los tres llevan acento: caminaré, caminarás, caminará.",
+              "example": "Mañana comeré una fruta.",
+              "visual": {
+                "kind": "emoji",
+                "value": "👆"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "fut-yo-caminar",
+              "type": "fill",
+              "prompt": "Completa. Va a pasar mañana.",
+              "text": "Mañana yo ___ al parque.",
+              "answers": [
+                [
+                  "caminaré"
+                ]
+              ],
+              "bank": [
+                "caminé",
+                "caminaré",
+                "camino"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🚶"
+              },
+              "hint": "Mañana todavía no pasa.",
+              "explain": "Con «yo» en futuro decimos «caminaré»."
+            },
+            {
+              "id": "fut-tu-comer",
+              "type": "mcq",
+              "prompt": "Mañana tú ___ pan. ¿Cuál va?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍞"
+              },
+              "options": [
+                "comes",
+                "comerás",
+                "comiste"
+              ],
+              "answer": 1,
+              "explain": "Con «tú» en futuro decimos «comerás»."
+            },
+            {
+              "id": "fut-match-vivir",
+              "type": "match",
+              "prompt": "Une cada persona con su verbo de mañana.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "Yo"
+                  },
+                  "right": {
+                    "text": "viviré"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Tú"
+                  },
+                  "right": {
+                    "text": "vivirás"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "Ella"
+                  },
+                  "right": {
+                    "text": "vivirá"
+                  }
+                }
+              ],
+              "hint": "El acento va en la última vocal.",
+              "explain": "Mañana: yo viviré, tú vivirás, ella vivirá."
+            },
+            {
+              "id": "fut-sort",
+              "type": "sort",
+              "prompt": "¿Con quién va cada verbo de mañana?",
+              "groups": [
+                {
+                  "label": "Yo",
+                  "items": [
+                    "jugaré",
+                    "leeré"
+                  ]
+                },
+                {
+                  "label": "Tú",
+                  "items": [
+                    "jugarás",
+                    "leerás"
+                  ]
+                },
+                {
+                  "label": "Él o ella",
+                  "items": [
+                    "jugará",
+                    "leerá"
+                  ]
+                }
+              ],
+              "explain": "Yo termina en ré, tú en rás, y él o ella en rá."
+            },
+            {
+              "id": "fut-tf-manana",
+              "type": "tf",
+              "prompt": "«Mañana» habla de algo que va a pasar.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌅"
+              },
+              "answer": true,
+              "explain": "Sí: mañana todavía no llega."
+            },
+            {
+              "id": "fut-ella-leer",
+              "type": "fill",
+              "prompt": "Completa la frase.",
+              "text": "El próximo sábado Ana ___ un cuento.",
+              "answers": [
+                [
+                  "leerá"
+                ]
+              ],
+              "bank": [
+                "leyó",
+                "lee",
+                "leerá"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "📚"
+              },
+              "hint": "Todavía no pasa.",
+              "explain": "«El próximo sábado» es futuro: Ana leerá."
+            },
+            {
+              "id": "fut-cual-futuro",
+              "type": "mcq",
+              "prompt": "¿Cuál es del futuro?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎈"
+              },
+              "options": [
+                "Ella jugará",
+                "Ella jugó",
+                "Ella juega"
+              ],
+              "answer": 0,
+              "hint": "Busca el que termina en rá.",
+              "explain": "«Jugará» habla de mañana."
+            },
+            {
+              "id": "fut-order",
+              "type": "order",
+              "prompt": "Ordena. Empieza con «Mañana».",
+              "tokens": [
+                "Mañana",
+                "Memo",
+                "jugará",
+                "con",
+                "Vale."
+              ],
+              "distractors": [
+                "jugó"
+              ],
+              "explain": "Con «mañana» el verbo va en futuro: jugará."
+            },
+            {
+              "id": "fut-tf-comere",
+              "type": "tf",
+              "prompt": "Esta frase está bien: «Mañana tú comeré pan.»",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥖"
+              },
+              "answer": false,
+              "hint": "Mira con quién va el verbo.",
+              "explain": "Con «tú» decimos «comerás»: mañana tú comerás pan."
+            },
+            {
+              "id": "fut-acento-cantar",
+              "type": "mcq",
+              "prompt": "¿Cuál está bien? Mañana yo ___ una canción.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎶"
+              },
+              "options": [
+                "cantare",
+                "cantaré"
+              ],
+              "answer": 1,
+              "hint": "Mira la última letra.",
+              "explain": "«Cantaré» lleva acento en la é."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tiempos",
+      "title": "Ayer, hoy y mañana",
+      "skills": [
+        {
+          "id": "tiempos",
+          "title": "Pasado, presente y futuro",
+          "goal": "Saber cuándo pasa una frase.",
+          "teach": [
+            {
+              "title": "Ayer, hoy y mañana",
+              "text": "Ayer es pasado, hoy es presente y mañana es futuro.",
+              "example": "Ayer canté, hoy canto, mañana cantaré.",
+              "visual": {
+                "kind": "emoji",
+                "value": "📅"
+              }
+            },
+            {
+              "title": "Palabras pista",
+              "text": "Ayer y anoche ayudan a decir pasado. Hoy y ahora, presente. Mañana, futuro.",
+              "example": "Mañana jugaré con Tomás.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔎"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "tie-ayer-saltar",
+              "type": "mcq",
+              "prompt": "¿Cuándo pasa? Ayer salté la cuerda.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🪢"
+              },
+              "options": [
+                "Presente",
+                "Pasado",
+                "Futuro"
+              ],
+              "answer": 1,
+              "hint": "Busca la palabra ayer.",
+              "explain": "«Ayer» es pasado: ya pasó."
+            },
+            {
+              "id": "tie-manana-comer",
+              "type": "mcq",
+              "prompt": "¿Cuándo pasa? Mañana comeré una pera.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍐"
+              },
+              "options": [
+                "Futuro",
+                "Pasado",
+                "Presente"
+              ],
+              "answer": 0,
+              "explain": "«Mañana» es futuro: todavía no pasa."
+            },
+            {
+              "id": "tie-hoy-leer",
+              "type": "mcq",
+              "prompt": "¿Cuándo pasa? Hoy Leo lee un cuento.",
+              "visual": {
+                "kind": "emoji",
+                "value": "📖"
+              },
+              "options": [
+                "Pasado",
+                "Futuro",
+                "Presente"
+              ],
+              "answer": 2,
+              "hint": "Hoy es hoy.",
+              "explain": "«Hoy» es presente: pasa ahora."
+            },
+            {
+              "id": "tie-anoche-bailar",
+              "type": "mcq",
+              "prompt": "¿Cuándo pasa? Anoche Mía bailó mucho.",
+              "visual": {
+                "kind": "emoji",
+                "value": "💃"
+              },
+              "options": [
+                "Pasado",
+                "Presente",
+                "Futuro"
+              ],
+              "answer": 0,
+              "explain": "«Anoche» es pasado, y «bailó» lleva acento."
+            },
+            {
+              "id": "tie-ayer-jugar",
+              "type": "fill",
+              "prompt": "Ayer ya pasó. Elige.",
+              "text": "Ayer Caro ___ con Pau.",
+              "answers": [
+                [
+                  "jugó"
+                ]
+              ],
+              "bank": [
+                "juega",
+                "jugó",
+                "jugará"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🧩"
+              },
+              "hint": "Ayer es pasado.",
+              "explain": "Con «ayer» usamos el pasado: jugó."
+            },
+            {
+              "id": "tie-manana-escribir",
+              "type": "fill",
+              "prompt": "Mañana todavía no llega. Elige.",
+              "text": "Mañana yo ___ una carta.",
+              "answers": [
+                [
+                  "escribiré"
+                ]
+              ],
+              "bank": [
+                "escribí",
+                "escribo",
+                "escribiré"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "✉️"
+              },
+              "explain": "Con «mañana» usamos el futuro: escribiré."
+            },
+            {
+              "id": "tie-hoy-correr",
+              "type": "fill",
+              "prompt": "Hoy es ahora. Elige.",
+              "text": "Hoy tú ___ en el parque.",
+              "answers": [
+                [
+                  "corres"
+                ]
+              ],
+              "bank": [
+                "corriste",
+                "corres",
+                "correrás"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🏃"
+              },
+              "hint": "Hoy es presente.",
+              "explain": "Con «hoy» usamos el presente: corres."
+            },
+            {
+              "id": "tie-sort-formas",
+              "type": "sort",
+              "prompt": "¿Cuándo pasa? Pon cada verbo en su día.",
+              "groups": [
+                {
+                  "label": "Ayer",
+                  "items": [
+                    "canté",
+                    "comió"
+                  ]
+                },
+                {
+                  "label": "Hoy",
+                  "items": [
+                    "canto",
+                    "come"
+                  ]
+                },
+                {
+                  "label": "Mañana",
+                  "items": [
+                    "cantaré",
+                    "comerá"
+                  ]
+                }
+              ],
+              "explain": "Canté y comió ya pasaron. Canto y come pasan hoy. Cantaré y comerá pasarán mañana."
+            },
+            {
+              "id": "tie-sort-frases",
+              "type": "sort",
+              "prompt": "¿Cuándo pasa? Pon cada frase en su día.",
+              "groups": [
+                {
+                  "label": "Ayer",
+                  "items": [
+                    "Lupe bebió agua",
+                    "Yo abrí la caja"
+                  ]
+                },
+                {
+                  "label": "Hoy",
+                  "items": [
+                    "Nico corre rápido",
+                    "Tú escribes"
+                  ]
+                },
+                {
+                  "label": "Mañana",
+                  "items": [
+                    "Dani cantará",
+                    "Yo comeré pan"
+                  ]
+                }
+              ],
+              "hint": "Busca el verbo de cada frase.",
+              "explain": "Mira el verbo: bebió y abrí son pasado, corre y escribes son presente, cantará y comeré son futuro."
+            },
+            {
+              "id": "tie-match-cantar",
+              "type": "match",
+              "prompt": "Une cada forma con su día.",
+              "pairs": [
+                {
+                  "left": {
+                    "text": "canté"
+                  },
+                  "right": {
+                    "text": "Ayer"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "canto"
+                  },
+                  "right": {
+                    "text": "Hoy"
+                  }
+                },
+                {
+                  "left": {
+                    "text": "cantaré"
+                  },
+                  "right": {
+                    "text": "Mañana"
+                  }
+                }
+              ],
+              "hint": "Ayer, hoy y mañana.",
+              "explain": "Canté es ayer, canto es hoy y cantaré es mañana."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

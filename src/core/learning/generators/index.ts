@@ -8,6 +8,8 @@ import { clock } from './clock';
 import { fraction } from './fraction';
 import { numberWords } from './numberWords';
 import { compare } from './compare';
+import { columnOp } from './columnOp';
+import { series } from './series';
 
 export type { Fact, GenContext, Generator } from './common';
 export { clockMinutes } from './clock';
@@ -19,6 +21,8 @@ const REGISTRY: { [K in GeneratorSpec['kind']]: Generator<Extract<GeneratorSpec,
   fraction,
   number_words: numberWords,
   compare,
+  column_op: columnOp,
+  series,
 };
 
 function gen(spec: GeneratorSpec): Generator<GeneratorSpec> {

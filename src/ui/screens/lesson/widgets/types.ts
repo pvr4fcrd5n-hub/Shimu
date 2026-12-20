@@ -19,6 +19,8 @@ export interface WidgetProps<T extends Presentation['type']> {
   onSubmit(answer: unknown): void;
   /** Read an option aloud (its `say`, or its text in the target language). */
   speakChoice(c: ChoiceLike): void;
+  /** Changes with every question on screen (the sum in columns shares its boxes with the picture through it). */
+  entryKey?: string;
 }
 
 export const NOT_READY = null;

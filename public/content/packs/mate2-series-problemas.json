@@ -1,0 +1,622 @@
+{
+  "id": "mate2-series-problemas",
+  "version": 1,
+  "title": "Series y problemas",
+  "subject": "mate",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "2.º de primaria",
+  "description": "Series de números y problemas de suma, resta y multiplicación.",
+  "icon": "subject_mate",
+  "color": "#F2A541",
+  "audience": "peque",
+  "default": true,
+  "pace": "repaso",
+  "units": [
+    {
+      "id": "series-2-5",
+      "title": "Series de 2 en 2 y de 5 en 5",
+      "skills": [
+        {
+          "id": "serie-2",
+          "title": "Series de 2 en 2",
+          "goal": "Contar de 2 en 2 desde cualquier número.",
+          "teach": [
+            {
+              "title": "Contar de 2 en 2",
+              "text": "Sumas 2 cada vez. Los números van saltando de dos en dos.",
+              "example": "2, 4, 6, 8, 10",
+              "visual": {
+                "kind": "numberline",
+                "min": 0,
+                "max": 20,
+                "step": 2,
+                "mark": 10
+              }
+            },
+            {
+              "title": "Empieza donde quieras",
+              "text": "No hace falta empezar en 0. Sumas 2 al número donde estás.",
+              "example": "45, 47, 49, 51",
+              "visual": {
+                "kind": "emoji",
+                "value": "🦘"
+              }
+            }
+          ],
+          "items": [],
+          "generators": [
+            {
+              "kind": "series",
+              "id": "s2",
+              "step": 2,
+              "max": 200
+            }
+          ]
+        },
+        {
+          "id": "serie-5",
+          "title": "Series de 5 en 5",
+          "goal": "Contar de 5 en 5.",
+          "teach": [
+            {
+              "title": "Contar de 5 en 5",
+              "text": "Sumas 5 cada vez. Los números terminan en 0 o en 5.",
+              "example": "5, 10, 15, 20, 25",
+              "visual": {
+                "kind": "numberline",
+                "min": 0,
+                "max": 50,
+                "step": 5,
+                "mark": 25
+              }
+            }
+          ],
+          "items": [],
+          "generators": [
+            {
+              "kind": "series",
+              "id": "s5",
+              "step": 5,
+              "max": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "problemas-suma-resta",
+      "title": "Problemas de suma y resta",
+      "skills": [
+        {
+          "id": "prob-suma-resta",
+          "title": "Problemas de suma y resta",
+          "goal": "Resolver problemas de juntar y quitar con números hasta 99.",
+          "teach": [
+            {
+              "title": "Lee con calma",
+              "text": "Lee el problema y busca lo que pregunta. Luego mira los números.",
+              "example": "Ana tiene 5 conchas y junta 3. ¿Cuántas tiene? Pregunta: cuántas conchas tiene.",
+              "visual": {
+                "kind": "emoji",
+                "value": "📖"
+              }
+            },
+            {
+              "title": "¿Juntas o quitas?",
+              "text": "Si juntas o agregas, sumas. Si regalas, pierdes o gastas, restas.",
+              "example": "5 + 3 = 8 conchas. 5 − 3 = 2 conchas.",
+              "visual": {
+                "kind": "emoji",
+                "value": "➕➖"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "ps-conchas",
+              "type": "number",
+              "prompt": "Ana junta 34 conchas en la playa. Beto le da 25 más. ¿Cuántas conchas tiene ahora?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐚"
+              },
+              "answer": 59,
+              "unit": "conchas",
+              "hint": "Beto le da más: se junta.",
+              "explain": "Juntas 34 y 25: 34 + 25 = 59 conchas."
+            },
+            {
+              "id": "ps-galletas",
+              "type": "number",
+              "prompt": "Lupe hizo 48 galletas en la panadería y regaló 20. ¿Cuántas galletas le quedan?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍪"
+              },
+              "answer": 28,
+              "unit": "galletas",
+              "explain": "Regalar es quitar: 48 − 20 = 28 galletas."
+            },
+            {
+              "id": "ps-manzanas",
+              "type": "number",
+              "prompt": "En el mercado hay 36 manzanas rojas y 41 verdes. ¿Cuántas manzanas hay en total?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍎"
+              },
+              "answer": 77,
+              "unit": "manzanas",
+              "hint": "En total quiere decir juntar todo.",
+              "explain": "Juntas las rojas y las verdes: 36 + 41 = 77 manzanas."
+            },
+            {
+              "id": "ps-libros",
+              "type": "number",
+              "prompt": "Tomás tiene 62 libros en su estante y presta 17. ¿Cuántos libros le quedan?",
+              "visual": {
+                "kind": "emoji",
+                "value": "📚"
+              },
+              "answer": 45,
+              "unit": "libros",
+              "hint": "Prestar es sacar libros del estante.",
+              "explain": "Prestar es quitar: 62 − 17 = 45 libros."
+            },
+            {
+              "id": "ps-flores",
+              "type": "number",
+              "prompt": "Mía tiene 27 flores en el jardín. Planta 15 flores más. ¿Cuántas flores hay ahora?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌷"
+              },
+              "answer": 42,
+              "unit": "flores",
+              "explain": "Agregas flores: 27 + 15 = 42 flores."
+            },
+            {
+              "id": "ps-canicas",
+              "type": "number",
+              "prompt": "Nico tiene 53 canicas y Caro tiene 38. ¿Cuántas canicas más tiene Nico?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔵"
+              },
+              "answer": 15,
+              "unit": "canicas",
+              "hint": "Para saber cuántas más, compara y resta.",
+              "explain": "Para ver la diferencia restas: 53 − 38 = 15 canicas."
+            },
+            {
+              "id": "ps-estampas",
+              "type": "number",
+              "prompt": "Dani quiere 60 estampas para llenar su álbum. Ya tiene 47. ¿Cuántas le faltan?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🖼️"
+              },
+              "answer": 13,
+              "unit": "estampas",
+              "explain": "Lo que falta es lo que queda hasta llegar: 60 − 47 = 13 estampas."
+            },
+            {
+              "id": "ps-estrellas",
+              "type": "number",
+              "prompt": "Pau gana 19 estrellas el lunes y 25 el martes. ¿Cuántas estrellas gana en total?",
+              "visual": {
+                "kind": "emoji",
+                "value": "⭐"
+              },
+              "answer": 44,
+              "unit": "estrellas",
+              "hint": "Gana el lunes y gana el martes: junta.",
+              "explain": "Juntas los dos días: 19 + 25 = 44 estrellas."
+            },
+            {
+              "id": "ps-panes",
+              "type": "number",
+              "prompt": "En la panadería hay 84 panes. Se venden 36. ¿Cuántos panes quedan?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥖"
+              },
+              "answer": 48,
+              "unit": "panes",
+              "explain": "Vender es quitar: 84 − 36 = 48 panes."
+            },
+            {
+              "id": "ps-piedras",
+              "type": "number",
+              "prompt": "Caro pinta 45 piedras y Memo pinta 39. ¿Cuántas piedras pintan entre los dos?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎨"
+              },
+              "answer": 84,
+              "unit": "piedras",
+              "hint": "Entre los dos es juntar lo de cada uno.",
+              "explain": "Juntas lo de los dos: 45 + 39 = 84 piedras."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "series-10-7",
+      "title": "Series de 10 en 10 y de 7 en 7",
+      "skills": [
+        {
+          "id": "serie-10",
+          "title": "Series de 10 en 10",
+          "goal": "Contar de 10 en 10.",
+          "teach": [
+            {
+              "title": "Contar de 10 en 10",
+              "text": "Solo cambia el número de las decenas: sube 1 cada vez. El número del final se queda igual.",
+              "example": "23, 33, 43, 53",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔟"
+              }
+            }
+          ],
+          "items": [],
+          "generators": [
+            {
+              "kind": "series",
+              "id": "s10",
+              "step": 10,
+              "max": 200
+            }
+          ]
+        },
+        {
+          "id": "serie-7",
+          "title": "Series de 7 en 7",
+          "goal": "Contar de 7 en 7.",
+          "teach": [
+            {
+              "title": "Contar de 7 en 7",
+              "text": "Sumas 7 cada vez. Si te cuesta, suma 10 y quita 3.",
+              "example": "7, 14, 21, 28, 35",
+              "visual": {
+                "kind": "numberline",
+                "min": 0,
+                "max": 35,
+                "step": 7,
+                "mark": 21
+              }
+            }
+          ],
+          "items": [],
+          "generators": [
+            {
+              "kind": "series",
+              "id": "s7",
+              "step": 7,
+              "max": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "problemas-multiplicar",
+      "title": "Problemas de multiplicación",
+      "skills": [
+        {
+          "id": "prob-mult",
+          "title": "Problemas de multiplicación",
+          "goal": "Resolver problemas de grupos iguales con las tablas del 2 al 9.",
+          "teach": [
+            {
+              "title": "Grupos iguales",
+              "text": "Cuando hay grupos con la misma cantidad, puedes multiplicar.",
+              "example": "3 bolsas con 4 canicas: 3 × 4 = 12 canicas.",
+              "visual": {
+                "kind": "dots",
+                "rows": 3,
+                "cols": 4
+              }
+            },
+            {
+              "title": "Las veces",
+              "text": "«4 veces 5» quiere decir 4 grupos de 5. Se escribe 4 × 5.",
+              "example": "4 × 5 = 20.",
+              "visual": {
+                "kind": "dots",
+                "rows": 4,
+                "cols": 5
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "pm-canicas",
+              "type": "number",
+              "prompt": "Hay 4 bolsas con 6 canicas cada una. ¿Cuántas canicas hay?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔵"
+              },
+              "answer": 24,
+              "unit": "canicas",
+              "hint": "Son 4 grupos de 6.",
+              "explain": "4 grupos de 6: 4 × 6 = 24 canicas."
+            },
+            {
+              "id": "pm-manzanas",
+              "type": "number",
+              "prompt": "Lupe tiene 3 cestas con 5 manzanas en cada una. ¿Cuántas manzanas tiene?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍎"
+              },
+              "answer": 15,
+              "unit": "manzanas",
+              "explain": "3 grupos de 5: 3 × 5 = 15 manzanas."
+            },
+            {
+              "id": "pm-galletas",
+              "type": "number",
+              "prompt": "En la panadería hay 5 platos con 8 galletas cada uno. ¿Cuántas galletas hay?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍪"
+              },
+              "answer": 40,
+              "unit": "galletas",
+              "explain": "5 grupos de 8: 5 × 8 = 40 galletas."
+            },
+            {
+              "id": "pm-peces",
+              "type": "number",
+              "prompt": "Un pescador llena 7 cubetas con 9 peces en cada una. ¿Cuántos peces pescó?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐟"
+              },
+              "answer": 63,
+              "unit": "peces",
+              "hint": "Cuenta 7 grupos de 9.",
+              "explain": "7 grupos de 9: 7 × 9 = 63 peces."
+            },
+            {
+              "id": "pm-flores",
+              "type": "number",
+              "prompt": "En el jardín hay 6 macetas con 7 flores cada una. ¿Cuántas flores hay?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌻"
+              },
+              "answer": 42,
+              "unit": "flores",
+              "explain": "6 grupos de 7: 6 × 7 = 42 flores."
+            },
+            {
+              "id": "pm-sillas",
+              "type": "number",
+              "prompt": "Vale pone 8 mesas con 4 sillas en cada mesa. ¿Cuántas sillas pone?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🪑"
+              },
+              "answer": 32,
+              "unit": "sillas",
+              "hint": "Cada mesa es un grupo de 4.",
+              "explain": "8 grupos de 4: 8 × 4 = 32 sillas."
+            },
+            {
+              "id": "pm-panes",
+              "type": "number",
+              "prompt": "En el mercado hay 9 canastas con 9 panes cada una. ¿Cuántos panes hay?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥖"
+              },
+              "answer": 81,
+              "unit": "panes",
+              "explain": "9 grupos de 9: 9 × 9 = 81 panes."
+            },
+            {
+              "id": "pm-mangos",
+              "type": "number",
+              "prompt": "Dani llena 2 cajas con 8 mangos en cada caja. ¿Cuántos mangos son?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥭"
+              },
+              "answer": 16,
+              "unit": "mangos",
+              "hint": "Son 2 grupos de 8.",
+              "explain": "2 grupos de 8: 2 × 8 = 16 mangos."
+            },
+            {
+              "id": "pm-palmeras",
+              "type": "number",
+              "prompt": "En la playa hay 5 hileras con 6 palmeras cada una. ¿Cuántas palmeras hay?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌴"
+              },
+              "answer": 30,
+              "unit": "palmeras",
+              "explain": "5 grupos de 6: 5 × 6 = 30 palmeras."
+            },
+            {
+              "id": "pm-pasos",
+              "type": "number",
+              "prompt": "Beto da 9 pasos en la arena. Lo hace 4 veces. ¿Cuántos pasos da en total?",
+              "visual": {
+                "kind": "emoji",
+                "value": "👣"
+              },
+              "answer": 36,
+              "unit": "pasos",
+              "hint": "«4 veces» quiere decir 4 grupos de 9.",
+              "explain": "4 veces 9 es 4 × 9 = 36 pasos."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "que-operacion",
+      "title": "¿Suma, resta o multiplicación?",
+      "skills": [
+        {
+          "id": "que-operacion",
+          "title": "Elige la operación",
+          "goal": "Decidir si un problema se resuelve con suma, resta o multiplicación.",
+          "teach": [
+            {
+              "title": "Palabras clave",
+              "text": "Juntar o agregar: suma. Quitar o regalar: resta. Grupos iguales: multiplicación.",
+              "example": "3 bolsas con 5 canicas cada una: multiplicación.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🔑"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "qo-fresas",
+              "type": "mcq",
+              "prompt": "Mía tiene 12 fresas y Tomás le da 7 más. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍓"
+              },
+              "options": [
+                "Resta",
+                "Suma",
+                "Multiplicación"
+              ],
+              "answer": 1,
+              "hint": "Le dan más: se junta.",
+              "explain": "Es suma: 12 + 7 = 19 fresas."
+            },
+            {
+              "id": "qo-conchas",
+              "type": "mcq",
+              "prompt": "Dani tenía 30 conchas y regaló 9. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐚"
+              },
+              "options": [
+                "Suma",
+                "Multiplicación",
+                "Resta"
+              ],
+              "answer": 2,
+              "explain": "Es resta: 30 − 9 = 21 conchas."
+            },
+            {
+              "id": "qo-mesas",
+              "type": "mcq",
+              "prompt": "Hay 5 mesas y en cada mesa hay 4 niños. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🪑"
+              },
+              "options": [
+                "Multiplicación",
+                "Suma",
+                "Resta"
+              ],
+              "answer": 0,
+              "hint": "Son grupos con la misma cantidad.",
+              "explain": "Es multiplicación: 5 × 4 = 20 niños."
+            },
+            {
+              "id": "qo-panes",
+              "type": "mcq",
+              "prompt": "Leo vende 25 panes en la mañana y 30 en la tarde. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥖"
+              },
+              "options": [
+                "Suma",
+                "Resta",
+                "Multiplicación"
+              ],
+              "answer": 0,
+              "explain": "Es suma: 25 + 30 = 55 panes."
+            },
+            {
+              "id": "qo-libros",
+              "type": "mcq",
+              "prompt": "En la biblioteca hay 40 libros. Se prestan 15. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "📚"
+              },
+              "options": [
+                "Multiplicación",
+                "Resta",
+                "Suma"
+              ],
+              "answer": 1,
+              "hint": "Prestar es quitar.",
+              "explain": "Es resta: 40 − 15 = 25 libros."
+            },
+            {
+              "id": "qo-mangos",
+              "type": "mcq",
+              "prompt": "Caro pone 6 cajas con 3 mangos en cada caja. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥭"
+              },
+              "options": [
+                "Suma",
+                "Resta",
+                "Multiplicación"
+              ],
+              "answer": 2,
+              "explain": "Es multiplicación: 6 × 3 = 18 mangos."
+            },
+            {
+              "id": "qo-flores",
+              "type": "mcq",
+              "prompt": "Pau planta 4 filas con 7 flores en cada fila. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌷"
+              },
+              "options": [
+                "Resta",
+                "Multiplicación",
+                "Suma"
+              ],
+              "answer": 1,
+              "hint": "Cada fila tiene lo mismo.",
+              "explain": "Es multiplicación: 4 × 7 = 28 flores."
+            },
+            {
+              "id": "qo-piedras",
+              "type": "mcq",
+              "prompt": "Vale tiene 18 piedras y encuentra 6 más en la playa. ¿Qué operación lo resuelve?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🪨"
+              },
+              "options": [
+                "Multiplicación",
+                "Resta",
+                "Suma"
+              ],
+              "answer": 2,
+              "explain": "Es suma: 18 + 6 = 24 piedras."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

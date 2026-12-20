@@ -1,0 +1,918 @@
+{
+  "id": "esp2-palabras",
+  "version": 1,
+  "title": "Adjetivos y oraciones",
+  "subject": "espanol",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "2.º de primaria",
+  "description": "Palabras que describen y oraciones completas, con mayúscula y punto.",
+  "icon": "subject_espanol",
+  "color": "#8CC66D",
+  "audience": "peque",
+  "default": true,
+  "pace": "repaso",
+  "units": [
+    {
+      "id": "adjetivos",
+      "title": "Los adjetivos",
+      "skills": [
+        {
+          "id": "adj-como-es",
+          "title": "Adjetivos, palabras que describen",
+          "goal": "Reconocer los adjetivos: palabras que dicen cómo es algo o alguien.",
+          "teach": [
+            {
+              "title": "Palabras que describen",
+              "text": "Un adjetivo dice cómo es algo o alguien. Es una palabra que describe.",
+              "example": "El elefante es grande.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐘"
+              }
+            },
+            {
+              "title": "Un adjetivo y su pareja",
+              "text": "Algunos adjetivos dicen lo contrario de otros.",
+              "example": "Alto y bajo. Frío y caliente.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🧊"
+              }
+            },
+            {
+              "title": "Uno o muchos",
+              "text": "Si hablas de muchas cosas, el adjetivo también cambia.",
+              "example": "Una flor bonita. Dos flores bonitas.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌸"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "adj-dani-balon",
+              "type": "mcq",
+              "prompt": "«Dani tiene un balón rojo.» ¿Cuál palabra dice cómo es el balón?",
+              "hint": "Pregunta: ¿cómo es el balón?",
+              "options": [
+                "rojo",
+                "tiene",
+                "balón"
+              ],
+              "answer": 0,
+              "explain": "«Rojo» dice cómo es el balón."
+            },
+            {
+              "id": "adj-elefante",
+              "type": "mcq",
+              "prompt": "Mira la imagen. ¿Cuál palabra dice cómo es el elefante?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐘"
+              },
+              "options": [
+                "grande",
+                "pequeño",
+                "ácido"
+              ],
+              "answer": 0,
+              "explain": "El elefante es grande. «Pequeño» es el ratón."
+            },
+            {
+              "id": "adj-limon",
+              "type": "mcq",
+              "prompt": "Mira la imagen. ¿Cómo es el limón?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍋"
+              },
+              "hint": "Piensa en cómo sabe.",
+              "options": [
+                "dulce",
+                "caliente",
+                "ácido"
+              ],
+              "answer": 2,
+              "explain": "El limón es ácido."
+            },
+            {
+              "id": "adj-sort-dice",
+              "type": "sort",
+              "prompt": "¿La palabra dice cómo es o nombra algo?",
+              "groups": [
+                {
+                  "label": "Dice cómo es",
+                  "items": [
+                    "alegre",
+                    "rápido",
+                    "suave",
+                    "redondo"
+                  ]
+                },
+                {
+                  "label": "Nombra algo",
+                  "items": [
+                    "gato",
+                    "mesa",
+                    "flor",
+                    "casa"
+                  ]
+                }
+              ],
+              "explain": "Los adjetivos dicen cómo es algo. Gato, mesa, flor y casa son nombres."
+            },
+            {
+              "id": "adj-match-opuestos",
+              "type": "match",
+              "prompt": "Une cada palabra con su contrario.",
+              "pairs": [
+                {
+                  "left": "alto",
+                  "right": "bajo"
+                },
+                {
+                  "left": "frío",
+                  "right": "caliente"
+                },
+                {
+                  "left": "lento",
+                  "right": "rápido"
+                },
+                {
+                  "left": "limpio",
+                  "right": "sucio"
+                }
+              ],
+              "explain": "Alto y bajo, frío y caliente, lento y rápido, limpio y sucio son contrarios."
+            },
+            {
+              "id": "adj-flores",
+              "type": "mcq",
+              "prompt": "Las flores son ___.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌸"
+              },
+              "hint": "Son muchas flores.",
+              "options": [
+                "bonito",
+                "bonita",
+                "bonitas"
+              ],
+              "answer": 2,
+              "explain": "Son muchas flores: «las flores son bonitas»."
+            },
+            {
+              "id": "adj-conejo",
+              "type": "mcq",
+              "prompt": "«Un conejo blanco salta.» ¿Cuál palabra dice cómo es el conejo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐰"
+              },
+              "options": [
+                "conejo",
+                "blanco",
+                "salta"
+              ],
+              "answer": 1,
+              "explain": "«Blanco» dice cómo es el conejo. «Salta» dice qué hace."
+            },
+            {
+              "id": "adj-tf-gato",
+              "type": "tf",
+              "prompt": "En «El gato duerme», la palabra «duerme» dice cómo es el gato.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐱"
+              },
+              "answer": false,
+              "explain": "«Duerme» dice qué hace el gato, no cómo es."
+            },
+            {
+              "id": "adj-fill-hielo",
+              "type": "fill",
+              "prompt": "Elige la palabra que falta.",
+              "text": "El hielo es ___.",
+              "answers": [
+                [
+                  "frío"
+                ]
+              ],
+              "bank": [
+                "caliente",
+                "dulce",
+                "frío"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🧊"
+              },
+              "hint": "Piensa en cómo se siente al tocarlo.",
+              "explain": "El hielo es frío."
+            }
+          ]
+        },
+        {
+          "id": "adj-personajes",
+          "title": "Describe personajes",
+          "goal": "Elegir el adjetivo que describe cómo es un personaje por lo que hace.",
+          "teach": [
+            {
+              "title": "Lo que hace nos dice cómo es",
+              "text": "Mira lo que hace un personaje. Eso te dice cómo es.",
+              "example": "Mica comparte su comida: es generosa.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🦊"
+              }
+            },
+            {
+              "title": "Con -o o con -a",
+              "text": "Muchos adjetivos cambian su final: con -o para él y con -a para ella.",
+              "example": "Tato es cariñoso. Mica es cariñosa.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐻"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "per-mica",
+              "type": "mcq",
+              "prompt": "La zorra Mica comparte su comida con todos. ¿Cómo es Mica?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🦊"
+              },
+              "hint": "Piensa en lo que hace con su comida.",
+              "options": [
+                "dormilona",
+                "generosa",
+                "tímida"
+              ],
+              "answer": 1,
+              "explain": "Quien comparte con todos es generosa."
+            },
+            {
+              "id": "per-tato",
+              "type": "mcq",
+              "prompt": "El oso Tato siempre ayuda a cargar las bolsas. ¿Cómo es Tato?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐻"
+              },
+              "options": [
+                "amable",
+                "perezoso",
+                "miedoso"
+              ],
+              "answer": 0,
+              "explain": "Quien ayuda a los demás es amable."
+            },
+            {
+              "id": "per-zumi-no",
+              "type": "mcq",
+              "prompt": "La abeja Zumi trabaja todo el día. ¿Cuál palabra NO dice cómo es Zumi?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐝"
+              },
+              "hint": "Busca la que no va con «trabaja todo el día».",
+              "options": [
+                "trabajadora",
+                "activa",
+                "dormilona"
+              ],
+              "answer": 2,
+              "explain": "Zumi trabaja todo el día: es trabajadora y activa, no dormilona."
+            },
+            {
+              "id": "per-fill-nena",
+              "type": "fill",
+              "prompt": "Elige la palabra que falta.",
+              "text": "La gallina Nena cuenta cuentos que hacen reír a todos. Nena es ___.",
+              "answers": [
+                [
+                  "graciosa"
+                ]
+              ],
+              "bank": [
+                "callada",
+                "graciosa",
+                "enorme"
+              ],
+              "explain": "Si haces reír a todos, eres graciosa."
+            },
+            {
+              "id": "per-sort-pipo-tato",
+              "type": "sort",
+              "prompt": "Pipo es pequeño, alegre y rápido. Tato es grande, fuerte y lento. Pon cada palabra con quien describe.",
+              "groups": [
+                {
+                  "label": "Pipo",
+                  "items": [
+                    "pequeño",
+                    "alegre",
+                    "rápido"
+                  ]
+                },
+                {
+                  "label": "Tato",
+                  "items": [
+                    "grande",
+                    "fuerte",
+                    "lento"
+                  ]
+                }
+              ],
+              "explain": "Cada palabra dice cómo es Pipo o cómo es Tato."
+            },
+            {
+              "id": "per-chato",
+              "type": "mcq",
+              "prompt": "El burrito Chato cruza el río para buscar a su amiga, sin miedo. ¿Cómo es Chato?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐴"
+              },
+              "options": [
+                "miedoso",
+                "dormilón",
+                "valiente"
+              ],
+              "answer": 2,
+              "explain": "Quien no tiene miedo y ayuda a su amiga es valiente."
+            },
+            {
+              "id": "per-tf-pipo",
+              "type": "tf",
+              "prompt": "El pato Pipo canta y baila todo el día. Pipo es callado.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🦆"
+              },
+              "answer": false,
+              "hint": "¿Canta y baila... o está en silencio?",
+              "explain": "Pipo canta y baila: es alegre, no callado."
+            },
+            {
+              "id": "per-match-quien",
+              "type": "match",
+              "prompt": "Une lo que hace cada uno con cómo es.",
+              "pairs": [
+                {
+                  "left": "Tato carga cosas pesadas",
+                  "right": "fuerte"
+                },
+                {
+                  "left": "Lola camina despacio",
+                  "right": "lenta"
+                },
+                {
+                  "left": "Nuri guarda todo en su lugar",
+                  "right": "ordenada"
+                }
+              ],
+              "explain": "Lo que hace cada uno nos dice cómo es: fuerte, lenta y ordenada."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oraciones",
+      "title": "Las oraciones",
+      "skills": [
+        {
+          "id": "ora-partes",
+          "title": "Quién, qué hace y dónde",
+          "goal": "Encontrar en una oración quién, qué hace y dónde o cómo.",
+          "teach": [
+            {
+              "title": "Las partes de una oración",
+              "text": "Una oración dice ¿quién?, ¿qué hace? y ¿dónde? o ¿cómo?.",
+              "example": "El pato (¿quién?) nada (¿qué hace?) en el lago (¿dónde?).",
+              "visual": {
+                "kind": "emoji",
+                "value": "🦆"
+              }
+            },
+            {
+              "title": "También ¿cómo?",
+              "text": "A veces dice cómo lo hace.",
+              "example": "Leo camina muy despacio.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐢"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "par-quien-ana",
+              "type": "mcq",
+              "prompt": "«Ana nada en el río.» ¿Qué parte dice quién?",
+              "hint": "¿Quién hace la acción?",
+              "options": [
+                "nada",
+                "Ana",
+                "en el río"
+              ],
+              "answer": 1,
+              "explain": "«Ana» es quién nada."
+            },
+            {
+              "id": "par-que-gato",
+              "type": "mcq",
+              "prompt": "«El gato duerme en la cama.» ¿Qué parte dice qué hace?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐱"
+              },
+              "options": [
+                "El gato",
+                "en la cama",
+                "duerme"
+              ],
+              "answer": 2,
+              "explain": "«Duerme» dice qué hace el gato."
+            },
+            {
+              "id": "par-donde-peces",
+              "type": "mcq",
+              "prompt": "«Los peces nadan en el mar.» ¿Qué parte dice dónde?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐟"
+              },
+              "hint": "Busca el lugar.",
+              "options": [
+                "nadan",
+                "en el mar",
+                "Los peces"
+              ],
+              "answer": 1,
+              "explain": "«En el mar» dice dónde nadan."
+            },
+            {
+              "id": "par-como-leo",
+              "type": "mcq",
+              "prompt": "«Leo camina muy despacio.» ¿Qué parte dice cómo?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐢"
+              },
+              "options": [
+                "muy despacio",
+                "Leo",
+                "camina"
+              ],
+              "answer": 0,
+              "explain": "«Muy despacio» dice cómo camina Leo."
+            },
+            {
+              "id": "par-sort-1",
+              "type": "sort",
+              "prompt": "Pon cada parte en su lugar.",
+              "groups": [
+                {
+                  "label": "¿Quién?",
+                  "items": [
+                    "La abeja",
+                    "Lupe"
+                  ]
+                },
+                {
+                  "label": "¿Qué hace?",
+                  "items": [
+                    "come",
+                    "salta"
+                  ]
+                },
+                {
+                  "label": "¿Dónde?",
+                  "items": [
+                    "en el río",
+                    "en la casa"
+                  ]
+                }
+              ],
+              "explain": "Quién es la persona o el animal, qué hace es la acción y dónde es el lugar."
+            },
+            {
+              "id": "par-sort-2",
+              "type": "sort",
+              "prompt": "¿Cada parte dice quién, qué hace o dónde?",
+              "groups": [
+                {
+                  "label": "¿Quién?",
+                  "items": [
+                    "Los pollitos",
+                    "Mía"
+                  ]
+                },
+                {
+                  "label": "¿Qué hace?",
+                  "items": [
+                    "pintan",
+                    "baila"
+                  ]
+                },
+                {
+                  "label": "¿Dónde?",
+                  "items": [
+                    "debajo de la mesa",
+                    "en el jardín"
+                  ]
+                }
+              ],
+              "hint": "Las acciones son palabras como correr o saltar.",
+              "explain": "Quién es la persona o el animal, qué hace es la acción y dónde es el lugar."
+            },
+            {
+              "id": "par-falta-tomas",
+              "type": "mcq",
+              "prompt": "«Tomás en la playa.» ¿Qué parte falta?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🏖️"
+              },
+              "options": [
+                "¿Quién?",
+                "¿Qué hace?",
+                "¿Dónde?"
+              ],
+              "answer": 1,
+              "explain": "Ya dice quién y dónde, pero no qué hace Tomás."
+            },
+            {
+              "id": "par-falta-pajaro",
+              "type": "mcq",
+              "prompt": "Elige lo que falta: «___ canta en el árbol.»",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐦"
+              },
+              "hint": "Falta decir quién canta.",
+              "options": [
+                "En el árbol",
+                "Canta bien",
+                "El pájaro"
+              ],
+              "answer": 2,
+              "explain": "Falta quién canta: el pájaro."
+            },
+            {
+              "id": "par-fill-rana",
+              "type": "fill",
+              "prompt": "¿Dónde salta? Completa la oración.",
+              "text": "La rana salta ___.",
+              "answers": [
+                [
+                  "en el estanque"
+                ]
+              ],
+              "bank": [
+                "en el estanque",
+                "bonita",
+                "el sol"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🐸"
+              },
+              "explain": "«En el estanque» dice dónde salta la rana."
+            }
+          ]
+        },
+        {
+          "id": "ora-arma",
+          "title": "Arma oraciones completas",
+          "goal": "Ordenar palabras para formar oraciones completas.",
+          "teach": [
+            {
+              "title": "Una oración completa",
+              "text": "Dice quién y qué hace. Tiene sentido por sí sola.",
+              "example": "Mía lee un cuento en su cuarto.",
+              "visual": {
+                "kind": "emoji",
+                "value": "📖"
+              }
+            },
+            {
+              "title": "Cómo ordenar",
+              "text": "Busca primero quién es. Luego, qué hace. Al final, dónde.",
+              "example": "Un pato / nada / en el lago.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🦆"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "arm-pato",
+              "type": "order",
+              "prompt": "Ordena las palabras para armar la oración.",
+              "tokens": [
+                "Un",
+                "pato",
+                "nada",
+                "en",
+                "el",
+                "lago."
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🦆"
+              },
+              "explain": "Primero quién (un pato), luego qué hace (nada) y dónde (en el lago)."
+            },
+            {
+              "id": "arm-ana",
+              "type": "order",
+              "prompt": "Ordena las palabras para armar la oración.",
+              "tokens": [
+                "Ana",
+                "pinta",
+                "un",
+                "dibujo",
+                "bonito."
+              ],
+              "distractors": [
+                "pintan"
+              ],
+              "hint": "Empieza con el nombre de quién pinta.",
+              "explain": "Ana pinta un dibujo bonito."
+            },
+            {
+              "id": "arm-ninos",
+              "type": "order",
+              "prompt": "Ordena las palabras para armar la oración.",
+              "tokens": [
+                "Los",
+                "niños",
+                "juegan",
+                "en",
+                "el",
+                "parque."
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🛝"
+              },
+              "explain": "Los niños juegan en el parque."
+            },
+            {
+              "id": "arm-cual-perro",
+              "type": "mcq",
+              "prompt": "¿Cuál es una oración completa?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐶"
+              },
+              "hint": "Busca quién y qué hace.",
+              "options": [
+                "En el jardín",
+                "Mi perro come sus huesos.",
+                "El perro grande"
+              ],
+              "answer": 1,
+              "explain": "Dice quién (mi perro) y qué hace (come sus huesos)."
+            },
+            {
+              "id": "arm-perro-cama",
+              "type": "order",
+              "prompt": "Ordena las palabras para armar la oración.",
+              "tokens": [
+                "Mi",
+                "perro",
+                "duerme",
+                "en",
+                "la",
+                "cama."
+              ],
+              "distractors": [
+                "duermen"
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🛏️"
+              },
+              "explain": "Mi perro duerme en la cama."
+            },
+            {
+              "id": "arm-cual-mia",
+              "type": "mcq",
+              "prompt": "¿Cuál es una oración completa?",
+              "visual": {
+                "kind": "emoji",
+                "value": "📚"
+              },
+              "options": [
+                "Mía lee un cuento en su cuarto.",
+                "Una casa grande",
+                "Con la pelota roja"
+              ],
+              "answer": 0,
+              "explain": "Solo la primera dice quién y qué hace."
+            },
+            {
+              "id": "arm-abeja",
+              "type": "order",
+              "prompt": "Ordena las palabras para armar la oración.",
+              "tokens": [
+                "La",
+                "abeja",
+                "vuela",
+                "sobre",
+                "las",
+                "flores."
+              ],
+              "visual": {
+                "kind": "emoji",
+                "value": "🐝"
+              },
+              "hint": "Quién es la abeja. ¿Qué hace?",
+              "explain": "La abeja vuela sobre las flores."
+            },
+            {
+              "id": "arm-cual-pau",
+              "type": "mcq",
+              "prompt": "¿Cuál es una oración completa?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🤸"
+              },
+              "options": [
+                "Salta alto",
+                "Pau",
+                "Pau salta la cuerda en el patio."
+              ],
+              "answer": 2,
+              "explain": "Dice quién (Pau), qué hace (salta la cuerda) y dónde (en el patio)."
+            }
+          ]
+        },
+        {
+          "id": "ora-mayus-punto",
+          "title": "Mayúscula y punto",
+          "goal": "Escribir bien una oración: mayúscula al inicio, punto al final y mayúscula en los nombres.",
+          "teach": [
+            {
+              "title": "La mayúscula al inicio",
+              "text": "Una oración empieza con letra mayúscula.",
+              "example": "La luna sale.",
+              "visual": {
+                "kind": "emoji",
+                "value": "🌙"
+              }
+            },
+            {
+              "title": "El punto final",
+              "text": "Cuando la oración termina, ponemos un punto.",
+              "example": "El sol brilla.",
+              "visual": {
+                "kind": "emoji",
+                "value": "☀️"
+              }
+            },
+            {
+              "title": "Los nombres",
+              "text": "Los nombres de personas siempre empiezan con mayúscula.",
+              "example": "Ana y Leo juegan.",
+              "visual": {
+                "kind": "emoji",
+                "value": "👧"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "may-gato",
+              "type": "mcq",
+              "prompt": "¿Cuál oración está bien escrita?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🐱"
+              },
+              "hint": "Mira el inicio y el final.",
+              "options": [
+                "el gato duerme en la cama.",
+                "El gato duerme en la cama.",
+                "El gato duerme en la cama"
+              ],
+              "answer": 1,
+              "explain": "Empieza con mayúscula y termina con punto."
+            },
+            {
+              "id": "may-ana",
+              "type": "mcq",
+              "prompt": "¿Cuál oración está bien escrita?",
+              "visual": {
+                "kind": "emoji",
+                "value": "📘"
+              },
+              "options": [
+                "Ana lee un libro",
+                "ana lee un libro.",
+                "Ana lee un libro."
+              ],
+              "answer": 2,
+              "explain": "Empieza con mayúscula y termina con punto."
+            },
+            {
+              "id": "may-leo",
+              "type": "mcq",
+              "prompt": "¿Cuál oración está bien escrita?",
+              "hint": "Los nombres llevan mayúscula.",
+              "options": [
+                "Hoy juego con Leo.",
+                "Hoy juego con leo.",
+                "Hoy juego con Leo"
+              ],
+              "answer": 0,
+              "explain": "Leo es un nombre: lleva mayúscula. Y la oración termina con punto."
+            },
+            {
+              "id": "may-tf-nico",
+              "type": "tf",
+              "prompt": "Esta oración está bien escrita: «Nico y Dani comen fruta.»",
+              "visual": {
+                "kind": "emoji",
+                "value": "🍎"
+              },
+              "answer": true,
+              "explain": "Tiene mayúscula al inicio, los nombres con mayúscula y punto final."
+            },
+            {
+              "id": "may-tf-lupe",
+              "type": "tf",
+              "prompt": "Esta oración está bien escrita: «Lupe y vale pintan un mural.»",
+              "visual": {
+                "kind": "emoji",
+                "value": "🎨"
+              },
+              "answer": false,
+              "hint": "Mira cómo está escrito el segundo nombre.",
+              "explain": "Vale es un nombre y debe empezar con mayúscula: «Vale»."
+            },
+            {
+              "id": "may-falta-sol",
+              "type": "mcq",
+              "prompt": "«el sol brilla hoy.» ¿Qué le falta a esta oración?",
+              "visual": {
+                "kind": "emoji",
+                "value": "☀️"
+              },
+              "options": [
+                "La mayúscula al inicio",
+                "El punto final",
+                "Nada, está bien"
+              ],
+              "answer": 0,
+              "explain": "Debe empezar con mayúscula: «El sol brilla hoy.»"
+            },
+            {
+              "id": "may-falta-memo",
+              "type": "mcq",
+              "prompt": "«Memo toca el tambor» ¿Qué le falta a esta oración?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🥁"
+              },
+              "hint": "Mira el final de la oración.",
+              "options": [
+                "La mayúscula al inicio",
+                "El punto final",
+                "Nada, está bien"
+              ],
+              "answer": 1,
+              "explain": "Al final va un punto: «Memo toca el tambor.»"
+            },
+            {
+              "id": "may-falta-pau",
+              "type": "mcq",
+              "prompt": "«Pau barre el patio.» ¿Qué le falta a esta oración?",
+              "visual": {
+                "kind": "emoji",
+                "value": "🧹"
+              },
+              "options": [
+                "La mayúscula al inicio",
+                "El punto final",
+                "Nada, está bien"
+              ],
+              "answer": 2,
+              "explain": "Tiene mayúscula y punto: está bien escrita."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

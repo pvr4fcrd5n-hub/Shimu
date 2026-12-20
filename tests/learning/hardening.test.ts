@@ -220,4 +220,8 @@ describe('describeQuestion (parents\' trouble list)', () => {
     expect(describeQuestion({ ...q, visual: { kind: 'text', value: 'fourteen' } })).toBe('Escucha. ¿Qué número es? fourteen');
     expect(describeQuestion(mcq('m'))).toBe('Pregunta m');
   });
+  it('a sum in columns shows its numbers', () => {
+    const q: Question = { id: 'c', type: 'number', prompt: 'Resuelve la resta.', visual: { kind: 'column', op: 'sub', a: 503, b: 247 }, answer: 256 };
+    expect(describeQuestion(q)).toBe('Resuelve la resta. 503 − 247');
+  });
 });

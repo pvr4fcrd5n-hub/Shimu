@@ -93,6 +93,16 @@ export function shippedPacks(): ContentPack[] {
   });
 }
 
+/**
+ * The packs the game first shipped with: two for 'peque' (tables, starter English) and three for
+ * 'grande'. For scenarios that need a player with exactly two packs (one pack leaves and nothing
+ * can take its place); everything else uses the whole shipped set.
+ */
+export function starterPacks(): ContentPack[] {
+  const ids = ['mate-tablas', 'ingles-inicio', 'mate-grande', 'lectura-grande', 'ingles-grande'];
+  return shippedPacks().filter(p => ids.includes(p.id));
+}
+
 /** Every pack file in public/content/packs (listed or not), by file name. */
 export function packFiles(): Record<string, unknown> {
   const out: Record<string, unknown> = {};

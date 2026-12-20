@@ -4,6 +4,8 @@
 import { render, type ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import '@/ui/styles/index.css';
+import '@/ui/screens/Lesson.css';
+import { Visual } from '@/ui/screens/lesson/visuals';
 import {
   ActionButton,
   AvatarFrame,
@@ -579,6 +581,32 @@ function FormsSection() {
 }
 
 /* ── Items ─────────────────────────────────────────────────────────────────── */
+/** The pictures a study pack can ask for (docs/CONTENT_FORMAT.md §4), at the sizes the lesson uses. */
+function LessonVisualsSection() {
+  return (
+    <Section id="lesson-visuals" title="Dibujos de lección">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px', alignItems: 'flex-end' }}>
+        <Visual v={{ kind: 'column', op: 'add', a: 47, b: 38 }} />
+        <Visual v={{ kind: 'column', op: 'add', a: 47, b: 38, solved: true }} />
+        <Visual v={{ kind: 'column', op: 'add', a: 156, b: 278, solved: true }} />
+        <Visual v={{ kind: 'column', op: 'sub', a: 52, b: 27 }} />
+        <Visual v={{ kind: 'column', op: 'sub', a: 52, b: 27, solved: true }} />
+        <Visual v={{ kind: 'column', op: 'sub', a: 503, b: 247, solved: true }} />
+        <Visual v={{ kind: 'column', op: 'add', a: 1250, b: 875, solved: true }} size="md" />
+        <Visual v={{ kind: 'column', op: 'sub', a: 640, b: 318 }} size="md" />
+        <Visual v={{ kind: 'column', op: 'add', a: 47, b: 38 }} size="sm" />
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px', alignItems: 'flex-end', marginTop: '18px' }}>
+        <Visual v={{ kind: 'dots', rows: 3, cols: 4 }} />
+        <Visual v={{ kind: 'fraction', shape: 'circle', parts: 4, filled: 3 }} />
+        <Visual v={{ kind: 'clock', h: 3, m: 30 }} />
+        <Visual v={{ kind: 'numberline', min: 0, max: 20, step: 2, mark: 14 }} />
+        <Visual v={{ kind: 'text', value: '45, 47, 49, ___' }} />
+      </div>
+    </Section>
+  );
+}
+
 function ItemsSection() {
   const [sel, setSel] = useState('hat');
   const items: Array<{ id: string; icon: IconName; label: string; rarity: 1 | 2 | 3 | 4; count?: number; isNew?: boolean; locked?: boolean; owned?: boolean; price?: number }> = [
@@ -779,6 +807,7 @@ function App() {
         <DialogSection />
         <FormsSection />
         <ItemsSection />
+        <LessonVisualsSection />
         <HudMock />
       </main>
       <ToastHost />

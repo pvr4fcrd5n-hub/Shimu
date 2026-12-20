@@ -1,0 +1,182 @@
+{
+  "id": "mate2-sumas-restas",
+  "version": 1,
+  "title": "Sumas y restas de transformación",
+  "subject": "mate",
+  "promptLang": "es",
+  "targetLang": "es",
+  "grade": "2.º de primaria",
+  "description": "Sumas llevando y restas pidiendo prestado, en columnas, con dos y tres cifras.",
+  "icon": "subject_mate",
+  "color": "#F2A541",
+  "audience": "peque",
+  "default": true,
+  "pace": "repaso",
+  "units": [
+    {
+      "id": "dos-cifras",
+      "title": "Con dos cifras",
+      "skills": [
+        {
+          "id": "suma-2",
+          "title": "Sumas llevando con dos cifras",
+          "goal": "Sumar en columnas números de dos cifras, llevando 1 a las decenas.",
+          "teach": [
+            {
+              "title": "Suma en columnas",
+              "text": "Acomoda un número debajo del otro: unidades con unidades y decenas con decenas.",
+              "example": "U es de unidades y D es de decenas.",
+              "visual": {
+                "kind": "column",
+                "op": "add",
+                "a": 47,
+                "b": 38
+              }
+            },
+            {
+              "title": "Empieza por las unidades",
+              "text": "7 + 8 = 15. Escribe el 5 abajo y lleva 1 a las decenas.",
+              "example": "1 + 4 + 3 = 8 decenas. ¡Son 85!",
+              "visual": {
+                "kind": "column",
+                "op": "add",
+                "a": 47,
+                "b": 38,
+                "solved": true
+              }
+            }
+          ],
+          "generators": [
+            {
+              "kind": "column_op",
+              "id": "cs2",
+              "op": "add",
+              "digits": 2
+            }
+          ]
+        },
+        {
+          "id": "resta-2",
+          "title": "Restas pidiendo prestado con dos cifras",
+          "goal": "Restar en columnas números de dos cifras, pidiendo prestado a las decenas.",
+          "teach": [
+            {
+              "title": "Resta en columnas",
+              "text": "Empieza por las unidades. A 2 no le puedes quitar 7: hay que pedir prestado.",
+              "example": "El número grande va arriba.",
+              "visual": {
+                "kind": "column",
+                "op": "sub",
+                "a": 52,
+                "b": 27
+              }
+            },
+            {
+              "title": "Pide prestado",
+              "text": "Una decena le presta 10 a las unidades: el 5 se vuelve 4 y el 2 se vuelve 12.",
+              "example": "12 − 7 = 5 y 4 − 2 = 2. ¡Son 25!",
+              "visual": {
+                "kind": "column",
+                "op": "sub",
+                "a": 52,
+                "b": 27,
+                "solved": true
+              }
+            }
+          ],
+          "generators": [
+            {
+              "kind": "column_op",
+              "id": "cr2",
+              "op": "sub",
+              "digits": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tres-cifras",
+      "title": "Con tres cifras",
+      "skills": [
+        {
+          "id": "suma-3",
+          "title": "Sumas llevando con tres cifras",
+          "goal": "Sumar en columnas números de tres cifras, llevando a las decenas y a las centenas.",
+          "teach": [
+            {
+              "title": "Ahora hay centenas",
+              "text": "Suma igual: primero las unidades, luego las decenas y al final las centenas.",
+              "example": "C es de centenas.",
+              "visual": {
+                "kind": "column",
+                "op": "add",
+                "a": 156,
+                "b": 278
+              }
+            },
+            {
+              "title": "Lleva cada vez que juntes 10",
+              "text": "6 + 8 = 14: escribe 4 y lleva 1. Luego 1 + 5 + 7 = 13: escribe 3 y lleva 1.",
+              "example": "1 + 1 + 2 = 4 centenas. ¡Son 434!",
+              "visual": {
+                "kind": "column",
+                "op": "add",
+                "a": 156,
+                "b": 278,
+                "solved": true
+              }
+            }
+          ],
+          "generators": [
+            {
+              "kind": "column_op",
+              "id": "cs3",
+              "op": "add",
+              "digits": 3
+            }
+          ]
+        },
+        {
+          "id": "resta-3",
+          "title": "Restas pidiendo prestado con tres cifras",
+          "goal": "Restar en columnas números de tres cifras, pidiendo prestado a las decenas y a las centenas.",
+          "teach": [
+            {
+              "title": "Pide prestado dos veces",
+              "text": "Las unidades piden a las decenas, y las decenas piden a las centenas.",
+              "example": "12 − 8 = 4, 13 − 6 = 7 y 2 − 1 = 1. ¡Son 174!",
+              "visual": {
+                "kind": "column",
+                "op": "sub",
+                "a": 342,
+                "b": 168,
+                "solved": true
+              }
+            },
+            {
+              "title": "Cuando hay un cero",
+              "text": "El 0 no tiene nada que prestar: primero pide a las centenas y se vuelve 10. Luego presta 1 y queda en 9.",
+              "example": "13 − 7 = 6, 9 − 4 = 5 y 4 − 2 = 2. ¡Son 256!",
+              "visual": {
+                "kind": "column",
+                "op": "sub",
+                "a": 503,
+                "b": 247,
+                "solved": true
+              }
+            }
+          ],
+          "generators": [
+            {
+              "kind": "column_op",
+              "id": "cr3",
+              "op": "sub",
+              "digits": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

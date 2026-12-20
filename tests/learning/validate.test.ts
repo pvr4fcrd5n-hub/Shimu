@@ -216,6 +216,20 @@ describe('validatePack: visuals', () => {
     expectError(vis({ kind: 'numberline', min: 0, max: 10, step: 1, mark: 11 }), 'mark must be between');
   });
   it('icon needs an id', () => expectError(vis({ kind: 'icon' }), 'visual icon needs'));
+  it('column: op, whole numbers 0-9999, a >= b for sub, solved boolean, unknown keys', () => {
+    for (const ok of [{ kind: 'column', op: 'add', a: 156, b: 278 }, { kind: 'column', op: 'sub', a: 503, b: 247, solved: true }, { kind: 'column', op: 'sub', a: 0, b: 0 }]) {
+      const p = clone(testPack()) as AnyObj;
+      item(p).visual = ok;
+      expect(validatePack(p)).toMatchObject({ ok: true, warnings: [] });
+    }
+    expectError(vis({ kind: 'column', op: 'mul', a: 1, b: 2 }), 'column visual: op must be');
+    expectError(vis({ kind: 'column', op: 'add', a: 10000, b: 2 }), 'column visual: a must be a whole number 0-9999');
+    expectError(vis({ kind: 'column', op: 'add', a: 12, b: -1 }), 'column visual: b must be');
+    expectError(vis({ kind: 'column', op: 'add', a: 1.5, b: 2 }), 'column visual: a must be');
+    expectError(vis({ kind: 'column', op: 'sub', a: 247, b: 503 }), 'for "sub" a (247) may not be smaller than b (503)');
+    expectError(vis({ kind: 'column', op: 'add', a: 1, b: 2, solved: 'yes' }), 'solved must be true or false');
+    expectWarning(vis({ kind: 'column', op: 'add', a: 1, b: 2, answer: 3 }), 'unknown field "answer"');
+  });
   it('visual inside an option is checked too', () =>
     expectError(p => { item(p).options = ['uno', { visual: { kind: 'clock', h: 25, m: 0 } }]; }, 'clock visual: h must be', 'units[0].skills[0].items[0] (id "a1").options[1]'));
 });
@@ -270,6 +284,34 @@ describe('validatePack: generators', () => {
   });
   it('compare', () => {
     expectError(p => { p.units[0].skills[1].generators[0] = { kind: 'compare', id: 'g', max: 5 }; }, 'max must be a whole number 10-100000');
+  });
+  it('column_op', () => {
+    const set = (g: AnyObj) => (p: AnyObj) => { p.units[0].skills[1].generators[0] = g; };
+    for (const g of [{ kind: 'column_op', id: 'g', op: 'add', digits: 2 }, { kind: 'column_op', id: 'g', op: 'sub', digits: 3, regroup: false }]) {
+      const p = clone(testPack()) as AnyObj;
+      set(g)(p);
+      expect(validatePack(p)).toMatchObject({ ok: true, warnings: [] });
+    }
+    expectError(set({ kind: 'column_op', id: 'g', op: 'mixed', digits: 2 }), 'op must be "add" or "sub"');
+    expectError(set({ kind: 'column_op', id: 'g', op: 'add', digits: 4 }), 'digits must be 2 or 3, not 4');
+    expectError(set({ kind: 'column_op', id: 'g', op: 'add' }), 'digits must be 2 or 3');
+    expectError(set({ kind: 'column_op', id: 'g', op: 'add', digits: 2, regroup: 'si' }), 'regroup must be true or false');
+    expectWarning(set({ kind: 'column_op', id: 'g', op: 'add', digits: 2, carry: true }), 'unknown field "carry"');
+  });
+  it('series', () => {
+    const set = (g: AnyObj) => (p: AnyObj) => { p.units[0].skills[1].generators[0] = g; };
+    for (const g of [{ kind: 'series', id: 'g', step: 5, max: 200 }, { kind: 'series', id: 'g', step: 100, max: 1000 }, { kind: 'series', id: 'g', step: 2, max: 12 }]) {
+      const p = clone(testPack()) as AnyObj;
+      set(g)(p);
+      expect(validatePack(p)).toMatchObject({ ok: true, warnings: [] });
+    }
+    expectError(set({ kind: 'series', id: 'g', step: 1, max: 100 }), 'step must be a whole number 2-100');
+    expectError(set({ kind: 'series', id: 'g', step: 101, max: 1000 }), 'step must be a whole number 2-100');
+    expectError(set({ kind: 'series', id: 'g', step: 2.5, max: 100 }), 'step must be');
+    expectError(set({ kind: 'series', id: 'g', step: 10, max: 50 }), 'max (50) must be at least 6 × step (60)');
+    expectError(set({ kind: 'series', id: 'g', step: 10, max: 1001 }), 'max must be a whole number 1-1000');
+    expectError(set({ kind: 'series', id: 'g', step: 10 }), 'max must be');
+    expectWarning(set({ kind: 'series', id: 'g', step: 5, max: 100, start: 3 }), 'unknown field "start"');
   });
   it('generator id charset', () => expectError(p => { gen(p).id = 'T3'; }, 'generator id "T3" may only use'));
 });

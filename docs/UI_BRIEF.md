@@ -353,7 +353,11 @@ the learning engine exactly as docs/LEARNING.md §12 says and never checks an an
   `matchAnswer`, `sortAnswer`, `orderAnswer`, `spellAnswer`, `fillAnswer`, `memoryMatch` convert):
   every one has an undo by tapping again (selected option, a pair, a tile in the row or a slot, an
   item in a basket, the erase key); the number pad is the game's own (never the device keyboard);
-  typing fields only where the presentation says (grande). After a revealed answer the widget shows
+  typing fields only where the presentation says (grande). A `number` question with a `column`
+  picture is answered in the picture's own boxes (`lesson/columnEntry.ts` shares the digits between
+  the picture and the pad through the question key): one digit per box from the units leftwards,
+  tap a box to fix it, erase steps back; after a miss the picture shows the solved work and the pad
+  hides on upright screens so the whole operation stays in view. After a revealed answer the widget shows
   the right answer itself (pool hidden, tiles in place, right option glowing).
 - **Feedback** slides up: right = mint + cheer + confetti; wrong = peach "Casi…", the right answer
   (a line for mcq/tf/fill/spell/number; match/sort/order show it in the widget), `feedback` /
@@ -385,5 +389,6 @@ the learning engine exactly as docs/LEARNING.md §12 says and never checks an an
   marker over that teacher.
 - Scenarios (real taps): `tools/scenarios/lesson-smoke.mjs` (one pack, env PACK/WHO/N/WRONG/MODE),
   `lesson-flow.mjs` (Talk → lesson → leave → reload → resume → double taps → paid once; needs
-  `--keep-save`), `lesson-widgets.mjs` (every widget with undo, hint, exam), `lesson-long.mjs`
+  `--keep-save`), `lesson-widgets.mjs` (every widget with undo, hint, exam), `lesson-columns.mjs` (sums and
+  subtractions in columns answered in the boxes of the picture, a miss with the solved work, series), `lesson-long.mjs`
   (12-letter name, longest prompt and option per pack), `lesson-studylist.mjs` (Mi día; `--keep-save`).

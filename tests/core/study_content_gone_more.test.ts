@@ -12,7 +12,7 @@ import { createLearning, type LearningEngine } from '../../src/core/learning';
 import { createNullLearning } from '../../src/core/learning/null';
 import { createRng, seedFrom } from '../../src/core/util/rng';
 import { localMs, MemoryStorage, expectOk } from '../integration/helpers';
-import { shippedPacks } from '../learning/fixtures';
+import { shippedPacks, starterPacks } from '../learning/fixtures';
 
 const AV = { species: 'conejito', fur: '#F2B880', belly: '#FFF3E2', accent: '#F49AC1', eyes: 'dot' } as const;
 const START = localMs(2026, 12, 21, 9, 0);
@@ -195,7 +195,7 @@ describe('Día completo when the lessons of the day drop', () => {
   it('peque, 1 of 2 lessons finished, the other pack leaves: nothing replaces it and Día completo is ready', async () => {
     const { correctAnswer } = await import('../../src/core/learning');
     const { dayCompleteStatus } = await import('../../src/core/quests');
-    const learning = createLearning(shippedPacks());
+    const learning = createLearning(starterPacks()); // two packs for a 'peque'
     const clock = createManualClock(START);
     const game = createGame({ storage: new MemoryStorage(), data: CATALOGS, clock, seed: 5, scheduler: null, strict: true, learning });
     const pid = expectOk(game.actions.createProfile({ name: 'Luna', avatar: AV, stage: 'peque' }), 'createProfile');
@@ -217,7 +217,7 @@ describe('Día completo when the lessons of the day drop', () => {
     expectOk(game.actions.finishStudy(a!.id, learning.summarize(plan, run.answers(), run.startedAt, clock.now())), 'finishStudy');
     const ctx = { day: game.env().day } as never;
     expect(dayCompleteStatus(game.store.get(), ctx, pid).ready).toBe(false);
-    learning.setPacks(shippedPacks().filter(p => p.id !== b!.packId));
+    learning.setPacks(starterPacks().filter(p => p.id !== b!.packId));
     expectOk(game.actions.offerPacks(), 'offerPacks');
     const now = studyOf(game.store.get(), pid);
     expect(now.map(q => q.id)).toEqual([a!.id]); // the day is now 1 lesson: the plan had none to give in its place

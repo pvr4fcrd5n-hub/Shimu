@@ -4,14 +4,44 @@
  */
 import { useState } from 'preact/hooks';
 import { Icon, cx, formatNumber, uiSound } from '../../../kit';
+import { useColumnEntry } from '../columnEntry';
+import { columnWork } from '../visuals/Column';
 import type { WidgetProps } from './types';
 
 const MAX = 9;
 
-export function NumberWidget({ p, q, big, locked, result, onChange }: WidgetProps<'number'>) {
+/** A sum or subtraction in columns with a whole answer: it is written in the boxes of the picture. */
+export function columnEntryOf(q: { answer: number; visual?: { kind: string } }): { op: 'add' | 'sub'; a: number; b: number } | null {
+  const v = q.visual as { kind: string; op?: 'add' | 'sub'; a?: number; b?: number } | undefined;
+  if (!v || v.kind !== 'column' || v.op === undefined || v.a === undefined || v.b === undefined) return null;
+  return Number.isInteger(q.answer) && q.answer >= 0 && String(q.answer).length <= columnWork(v.op, v.a, v.b).cols ? { op: v.op, a: v.a, b: v.b } : null;
+}
+
+export function NumberWidget({ p, q, big, locked, result, onChange, entryKey }: WidgetProps<'number'>) {
   const [text, setText] = useState('');
+  const col = columnEntryOf(q);
+  const entry = useColumnEntry(col && entryKey ? entryKey : null, col ? columnWork(col.op, col.a, col.b).cols : 0);
   const minus = q.answer < 0;
   const dot = !Number.isInteger(q.answer);
+  if (entry) {
+    const keyIn = (k: string): void => {
+      if (locked) return;
+      uiSound('tap');
+      if (k === 'del') entry.erase(); else entry.type(k);
+      onChange(entry.value());
+    };
+    const mine = entry.text();
+    return (
+      <div class={cx('s-lnum', 's-lnum--boxes', big && 's-lnum--big')}>
+        {result && !result.ok && mine && <p class="s-lwidget-note">Tú pusiste: <span>{mine}</span></p>}
+        <div class="s-lnum__pad" role="group" aria-label="Teclado de números">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k, i) => k === ''
+            ? <span key={i} class="s-lnum__gap" />
+            : <PadKey key={i} k={k} onKey={keyIn} disabled={locked} />)}
+        </div>
+      </div>
+    );
+  }
   const set = (v: string): void => {
     setText(v);
     onChange(/\d/.test(v) && !/[.]$/.test(v) ? v.replace('−', '-') : null);

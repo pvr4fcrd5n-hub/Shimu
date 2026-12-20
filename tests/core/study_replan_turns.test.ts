@@ -30,6 +30,9 @@ function rig(): Harness {
       }
     }
   });
+  // the lessons planned before that history existed could not be dealt the same way again: only
+  // the first one stays, the others are dealt (and dealt again) with the history in place
+  expect(h.run((s, ctx) => setStudyPlan(s, ctx, h.pid(), { sessionsPerDay: 1 })).ok).toBe(true);
   return h;
 }
 const study = (h: Harness): StudyQuest[] =>

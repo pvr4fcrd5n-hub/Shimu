@@ -66,6 +66,7 @@ const VISUAL_KEYS: Record<string, readonly string[]> = {
   emoji: ['kind', 'value'], text: ['kind', 'value'], clock: ['kind', 'h', 'm'],
   fraction: ['kind', 'shape', 'parts', 'filled'], dots: ['kind', 'rows', 'cols'],
   numberline: ['kind', 'min', 'max', 'step', 'mark'], icon: ['kind', 'id'],
+  column: ['kind', 'op', 'a', 'b', 'solved'],
 };
 
 function checkVisual(r: Report, path: string, v: unknown) {
@@ -106,6 +107,16 @@ function checkVisual(r: Report, path: string, v: unknown) {
       } else if (mark !== undefined && (typeof mark !== 'number' || mark < min || mark > max)) {
         r.err(path, 'numberline visual: mark must be between min and max');
       }
+      break;
+    }
+    case 'column': {
+      const { op, a, b } = v;
+      if (op !== 'add' && op !== 'sub') r.err(path, 'column visual: op must be "add" or "sub"');
+      const okA = isInt(a) && a >= 0 && a <= V.columnMax, okB = isInt(b) && b >= 0 && b <= V.columnMax;
+      if (!okA) r.err(path, `column visual: a must be a whole number 0-${V.columnMax}, not ${JSON.stringify(a)}`);
+      if (!okB) r.err(path, `column visual: b must be a whole number 0-${V.columnMax}, not ${JSON.stringify(b)}`);
+      if (okA && okB && op === 'sub' && a < b) r.err(path, `column visual: for "sub" a (${a}) may not be smaller than b (${b})`);
+      if (v.solved !== undefined && typeof v.solved !== 'boolean') r.err(path, 'column visual: solved must be true or false');
       break;
     }
   }
@@ -408,6 +419,22 @@ function checkGenerator(c: PackCtx, path0: string, raw: unknown) {
       r.unknownKeys(raw, path, ['kind', 'id', 'max']);
       intRange('max', V.compareMax.min, V.compareMax.max, true);
       break;
+    case 'column_op':
+      r.unknownKeys(raw, path, ['kind', 'id', 'op', 'digits', 'regroup']);
+      if (raw.op !== 'add' && raw.op !== 'sub') r.err(path, 'op must be "add" or "sub"');
+      if (raw.digits !== 2 && raw.digits !== 3) r.err(path, `digits must be 2 or 3, not ${JSON.stringify(raw.digits)}`);
+      if (raw.regroup !== undefined && typeof raw.regroup !== 'boolean') r.err(path, 'regroup must be true or false');
+      break;
+    case 'series': {
+      const S = V.series;
+      r.unknownKeys(raw, path, ['kind', 'id', 'step', 'max']);
+      intRange('step', S.stepMin, S.stepMax, true);
+      intRange('max', 1, S.max, true);
+      if (isInt(raw.step) && isInt(raw.max) && raw.max < raw.step * S.minSteps) {
+        r.err(path, `max (${raw.max}) must be at least ${S.minSteps} × step (${raw.step * S.minSteps})`);
+      }
+      break;
+    }
   }
 }
 
@@ -439,7 +466,7 @@ function checkPack(raw: unknown): PackValidation {
   const r = new Report();
   if (!isObj(raw)) return { ok: false, errors: ['pack: must be a JSON object'], warnings: [] };
   const P = 'pack';
-  r.unknownKeys(raw, P, ['id', 'version', 'title', 'subject', 'promptLang', 'targetLang', 'grade', 'description', 'icon', 'color', 'audience', 'default', 'passages', 'units']);
+  r.unknownKeys(raw, P, ['id', 'version', 'title', 'subject', 'promptLang', 'targetLang', 'grade', 'description', 'icon', 'color', 'audience', 'default', 'pace', 'passages', 'units']);
   checkId(r, P, raw.id, 'pack id');
   if (!isInt(raw.version) || raw.version < 1) r.err(P, `version must be a positive whole number, not ${JSON.stringify(raw.version)}`);
   if (!nonEmpty(raw.title)) r.err(P, 'title is empty');
@@ -449,6 +476,7 @@ function checkPack(raw: unknown): PackValidation {
   for (const f of ['grade', 'description', 'icon'] as const) if (raw[f] !== undefined && !isStr(raw[f])) r.err(P, `${f} must be a text`);
   if (raw.color !== undefined && (!isStr(raw.color) || !/^#[0-9a-fA-F]{6}$/.test(raw.color))) r.err(P, 'color must be "#RRGGBB"');
   if (raw.audience !== undefined && !AUDIENCES.includes(raw.audience as never)) r.err(P, `audience must be "peque", "grande" or "all", not ${JSON.stringify(raw.audience)}`);
+  if (raw.pace !== undefined && raw.pace !== 'repaso') r.err(P, `pace must be "repaso" (or left out), not ${JSON.stringify(raw.pace)}`);
   if (raw.default !== undefined && typeof raw.default !== 'boolean') r.err(P, 'default must be true or false');
   const forPeque = audienceIncludesPeque(raw.audience);
   const c: PackCtx = { r, forPeque, passages: new Set(), usedPassages: new Set(), itemIds: new Map(), skill: '', passageUse: new Map() };

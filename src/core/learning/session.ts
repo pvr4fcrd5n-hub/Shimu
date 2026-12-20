@@ -247,6 +247,16 @@ function emptyPlan(target: SessionTargetInput, mode: StudyMode, pack?: ContentPa
   };
 }
 
+/** A pack of school work the child already saw (`pace: 'repaso'`): it moves on faster. */
+function isRepaso(pack: ContentPack | undefined): boolean {
+  return pack?.pace === 'repaso';
+}
+
+/** Items of a skill that must be seen before the next skill may start (see plan.openAfter). */
+function openAfterOf(pack: ContentPack | undefined): number {
+  return isRepaso(pack) ? LEARNING_CONFIG.plan.openAfterRepaso : LEARNING_CONFIG.plan.openAfter;
+}
+
 export function buildSession(lib: Library, profile: Profile, target: SessionTargetInput, day: DayKey, rng: Rng): SessionPlan {
   const mode: StudyMode = MODES.includes(target?.mode) ? target.mode : 'review';
   const pack = target ? lib.pack(target.packId) : undefined;
@@ -277,25 +287,39 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
     const bringsNew = (g: Group) => g.status === 'new' || (g.status === 'progress' && g.newCount > 0);
     // a skill that is not opened yet (plan.openAfter) comes before the left-over new items of the
     // long skills before it, so the skill being learned is never crowded out by them
-    const openAfter = LEARNING_CONFIG.plan.openAfter;
+    const openAfter = openAfterOf(pack);
+    const repaso = isRepaso(pack);
     const opened = new Map<SkillRef, number>();
+    const seenOf = new Map<SkillRef, number>();
     for (const ref of refs) {
       const keys = lib.itemKeys(ref);
       let seen = 0;
       for (const k of keys) if (!isNew(items[k])) seen++;
       opened.set(ref, seen >= Math.min(keys.length, openAfter) ? 1 : 0);
+      seenOf.set(ref, seen);
     }
-    const fresh = pool.filter(bringsNew).sort((a, b) => ((opened.get(a.skill) ?? 0) - (opened.get(b.skill) ?? 0)) || a.order - b.order);
+    // school review: among the skills of the lesson, the least practised one gets the fresh
+    // exercises first (as many subtractions as sums), instead of the first one in pack order
+    const least = (g: Group) => (repaso ? seenOf.get(g.skill) ?? 0 : 0);
+    const fresh = pool.filter(bringsNew).sort((a, b) =>
+      ((opened.get(a.skill) ?? 0) - (opened.get(b.skill) ?? 0)) || least(a) - least(b) || a.order - b.order);
     const progress = sortWithTies(pool.filter(g => g.status === 'progress' && !bringsNew(g)), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-    const cap = profile?.stage === 'grande' ? LEARNING_CONFIG.session.maxNewPerSessionGrande : LEARNING_CONFIG.session.maxNewPerSession;
+    const cap = isRepaso(pack) ? LEARNING_CONFIG.session.maxNewPerSessionRepaso
+      : profile?.stage === 'grande' ? LEARNING_CONFIG.session.maxNewPerSessionGrande : LEARNING_CONFIG.session.maxNewPerSession;
     // 'learn': keep room for the new skill so due reviews cannot crowd it out
+    const S = LEARNING_CONFIG.session;
     let reserve = 0;
     if (mode === 'learn' && fresh.length) {
-      const share = Math.min(cap, Math.ceil(n * LEARNING_CONFIG.session.learnNewShare));
+      const share = Math.min(cap, Math.ceil(n * (repaso ? S.learnNewShareRepaso : S.learnNewShare)));
+      reserve = Math.min(n, Math.max(share, fresh[0].keys.length));
+    } else if (fresh.length && repaso) {
+      // 'review' of school work: half of it is fresh exercises while the skills have some left,
+      // and a new passage (never split) always has room
+      const share = Math.min(cap, Math.ceil(n * S.reviewNewShareRepaso));
       reserve = Math.min(n, Math.max(share, fresh[0].keys.length));
     } else if (fresh.length && !opened.get(fresh[0].skill)) {
       // 'review' with a skill still being opened: a few places stay free for its new items
-      reserve = Math.min(n, cap, Math.ceil(n * LEARNING_CONFIG.session.reviewNewShare));
+      reserve = Math.min(n, cap, Math.ceil(n * S.reviewNewShare));
     }
     const dueLeft: Group[] = [];
     for (const g of due) { if (count + g.keys.length <= n - reserve) take(g); else dueLeft.push(g); }
@@ -443,7 +467,7 @@ function skillStats(
     }
   }
   // the frontier: the first skill, in pack order, that is not opened yet (see plan.openAfter)
-  const openAfter = LEARNING_CONFIG.plan.openAfter;
+  const openAfter = openAfterOf(pack);
   const nextNew = stats.find(s => s.fresh > 0 && s.seen < Math.min(s.total, openAfter));
   const lead = LEARNING_CONFIG.plan.minDueToLead;
   for (const s of stats) {
@@ -555,12 +579,20 @@ function dayNumber(day: DayKey): number {
  */
 function promoteNew(pp: PackPlan, served: Served | undefined, questions: number, force: boolean): boolean {
   if (!force) {
-    if (served?.mode === 'learn') return false;
-    // the backlog as it was this morning, so a lesson finished today cannot turn the pack's next one into an "Aprende"
-    const due = pp.stats.reduce((a, s) => a + s.dueStart, 0);
-    if (due > LEARNING_CONFIG.plan.newLeadMaxDueLessons * questions) return false;
+    // school review (`pace: 'repaso'`): a new skill every lesson while one is left to open,
+    // whatever the last lesson was and whatever is due (its reviews lead once all are open)
+    const quick = isRepaso(pp.pack) && pp.ranked.some(s => s.tier === 1 || s.tier === 2);
+    if (!quick) {
+      if (served?.mode === 'learn') return false;
+      // the backlog as it was this morning, so a lesson finished today cannot turn the pack's next one into an "Aprende"
+      const due = pp.stats.reduce((a, s) => a + s.dueStart, 0);
+      if (due > LEARNING_CONFIG.plan.newLeadMaxDueLessons * questions) return false;
+    }
   }
-  const lead = pp.ranked.find(s => s.tier === 1 || s.tier === 2) ?? pp.ranked.filter(s => s.fresh > 0).sort((a, b) => a.index - b.index)[0];
+  // (school review: of the opened skills with exercises left, the least practised this morning)
+  const least = (s: SkillStat) => (isRepaso(pp.pack) ? s.seenMorning : 0);
+  const lead = pp.ranked.find(s => s.tier === 1 || s.tier === 2)
+    ?? pp.ranked.filter(s => s.fresh > 0).sort((a, b) => least(a) - least(b) || a.index - b.index)[0];
   if (!lead) return false;
   pp.ranked.splice(pp.ranked.indexOf(lead), 1);
   pp.ranked.unshift(lead);
