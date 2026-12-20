@@ -1,0 +1,317 @@
+/* Pesca — drawn over the live world (bare). Prefix .s-fish.
+   Upright: the place chip on top, the hint and the big button at the bottom centre; the card of a
+   catch is a sheet at the bottom.
+   A tablet sideways: the hint along the bottom and the button in the bottom-right corner, over open
+   water; the card is a panel on the right.
+   A phone sideways (height < 560 px): the hint and the button in a right column, so the scene keeps
+   the whole height; the card lies across the screen.
+   The insets and the cover in Fishing.tsx must match these areas. */
+
+.s-fish {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  /* the bare frame turns taps off for the screen root; its layers opt back in */
+}
+.s-fish__scene { position: absolute; inset: 0; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+
+/* ── top: Salir + the place chip with today's fish ── */
+.s-fish__top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px);
+  pointer-events: none;
+}
+.s-fish__exit { pointer-events: auto; flex: none; }
+.s-fish__chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto;
+  padding: 6px 16px 8px;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-hud);
+  min-width: 0;
+  max-width: 100%;
+}
+.s-fish__place {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.s-fish__place-ic { display: grid; place-items: center; flex: none; }
+/* a long place name on a narrow phone: the name alone (the pips below already show fish) */
+@media (max-width: 440px) { .s-fish__place-ic { display: none; } .s-fish__chip { padding-inline: 12px; } }
+.s-fish__pips { display: flex; align-items: center; gap: 4px; }
+.s-fish__pip {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--c-sky-soft);
+}
+.s-fish__pip.is-caught { background: var(--c-leaf); color: #fff; }
+.s-fish__left { margin-left: 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--c-teal-ink); white-space: nowrap; }
+
+/* ── bottom: the hint and the big button ── */
+.s-fish__controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 calc(var(--safe-r) + 12px) calc(var(--safe-b) + 22px) calc(var(--safe-l) + 12px);
+  pointer-events: none;
+}
+.s-fish__hint {
+  margin: 0;
+  max-width: min(100%, 460px);
+  padding: 8px 18px;
+  border-radius: var(--r-pill);
+  background: rgb(255 251 244 / 0.94);
+  color: var(--c-ink-deep);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: var(--shadow-hud);
+  animation: s-fish-hint 260ms var(--ease-out) both;
+}
+@keyframes s-fish-hint { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.s-fish.is-bite .s-fish__hint { background: var(--c-berry-soft, #ffe0ec); color: var(--c-berry-ink, #8a2350); }
+
+.s-fish__btn {
+  --d: 120px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.s-fish__btn .k-act__label { font-size: var(--fs-lg); }
+.s-fish__btn.is-waiting { opacity: 0.88; }
+.s-fish__btn.is-bite { animation: s-fish-pulse 520ms var(--ease-in-out) infinite; }
+@keyframes s-fish-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
+.s-fish__ring {
+  position: absolute;
+  inset: -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  pointer-events: none;
+  overflow: visible;
+}
+.s-fish__ring circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.s-fish__ring-track { stroke: transparent; }
+.s-fish.is-reel .s-fish__ring-track { stroke: rgb(255 255 255 / 0.7); }
+.s-fish__ring-fill { stroke: var(--c-honey); transition: stroke-dashoffset 180ms var(--ease-out); }
+.s-fish:not(.is-reel) .s-fish__ring-fill { opacity: 0; }
+.s-fish__done { pointer-events: auto; min-width: 200px; }
+
+/* ── the card ── */
+.s-fish__cardwrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: calc(var(--safe-t) + 92px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 12px);
+  pointer-events: none;
+}
+.s-fish__card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  width: min(100%, 460px);
+  max-height: 100%;
+  min-height: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 4px 0 var(--c-paper-lip), 0 12px 28px rgb(var(--shadow-rgb) / 0.35);
+  animation: s-fish-card-up var(--dur-4) var(--ease-spring) both;
+}
+@keyframes s-fish-card-up { from { opacity: 0; transform: translateY(60px) scale(0.96); } to { opacity: 1; transform: none; } }
+.s-fish__pic {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #fff 0%, var(--tone-soft) 70%);
+}
+.s-fish__pic img { width: 92%; height: 92%; object-fit: contain; }
+.s-fish__new {
+  position: absolute;
+  top: 4px;
+  right: -14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 10px 3px 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-honey);
+  color: var(--c-ink-deep);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+  box-shadow: 0 3px 0 rgb(var(--shadow-rgb) / 0.25);
+  rotate: 8deg;
+}
+.s-fish__text { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; min-height: 0; flex: 1 1 auto; }
+.s-fish__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.s-fish__name { margin: 0; font-family: var(--font-display); font-size: var(--fs-2xl); line-height: 1.1; color: var(--c-ink-deep); }
+.s-fish__tags { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-2); }
+.s-fish__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--r-pill);
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.s-fish__en {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: 6px 18px 6px 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--c-lilac-soft);
+  color: var(--c-violet-ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--c-lilac);
+}
+.s-fish__en:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--c-lilac); }
+.s-fish__en-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; }
+.s-fish__fact { margin: 0; font-size: var(--fs-md); line-height: 1.35; max-width: 34ch; }
+.s-fish__rewards { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-2); }
+.s-fish__reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-honey-soft);
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--c-honey-ink);
+}
+.s-fish__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: var(--c-sky-soft);
+  color: var(--c-teal-ink);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.s-fish__actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+.s-fish__main { flex: 1 1 180px; }
+.s-fish__leave { flex: 0 1 auto; }
+
+/* short screens (phones upright with little height, tablets sideways stay as they are) */
+@media (max-height: 760px) and (orientation: portrait) {
+  .s-fish__pic { width: 120px; height: 120px; }
+  .s-fish__name { font-size: var(--fs-xl); }
+}
+
+/* ── a tablet sideways: the hint along the bottom, the button in the corner (where the thumb already
+   is: the HUD's "Pescar" sits there); the card is a panel on the right and the catch stays in view ── */
+@media (orientation: landscape) and (min-height: 560px) {
+  .s-fish__controls { padding-bottom: calc(var(--safe-b) + 26px); }
+  .s-fish__hint { max-width: min(100% - 440px, 520px); }
+  .s-fish__btn, .s-fish__done { position: absolute; right: calc(var(--safe-r) + 28px); bottom: calc(var(--safe-b) + 28px); }
+  .s-fish__btn { --d: 148px; }
+  .s-fish__btn .k-act__label { font-size: var(--fs-xl); }
+  .s-fish__done { min-width: 180px; }
+
+  .s-fish__cardwrap { align-items: center; justify-content: flex-end; padding-right: calc(var(--safe-r) + 28px); }
+  .s-fish__card { width: min(46%, 440px); animation-name: s-fish-card-in; }
+  .s-fish__pic { width: 176px; height: 176px; }
+}
+@keyframes s-fish-card-in { from { opacity: 0; transform: translateX(60px) scale(0.96); } to { opacity: 1; transform: none; } }
+
+/* ── a phone held sideways: the hint and the button in a right column, the card picture left / text right ── */
+@media (orientation: landscape) and (max-height: 559px) {
+  .s-fish__top { padding-top: calc(var(--safe-t) + 8px); }
+  .s-fish__chip { padding: 4px 14px 6px; }
+  .s-fish__controls {
+    left: auto;
+    top: 64px;
+    width: 176px;
+    justify-content: flex-end;
+    gap: var(--sp-2);
+    padding: 0 calc(var(--safe-r) + 14px) calc(var(--safe-b) + 16px) 0;
+  }
+  .s-fish__hint { font-size: var(--fs-md); padding: 6px 12px; border-radius: var(--r-lg); }
+  .s-fish__btn { --d: 108px; }
+  .s-fish__done { min-width: 0; }
+
+  .s-fish__cardwrap { align-items: center; padding: calc(var(--safe-t) + 66px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 12px); }
+  .s-fish__card {
+    flex-direction: row;
+    align-items: center;
+    width: min(100%, 720px);
+    padding: var(--sp-3) var(--sp-4);
+    gap: var(--sp-4);
+    text-align: left;
+  }
+  .s-fish__pic { width: 150px; height: 150px; }
+  .s-fish__text { align-self: stretch; justify-content: center; }
+  .s-fish__body { align-items: flex-start; gap: 6px; }
+  .s-fish__name { font-size: var(--fs-xl); }
+  .s-fish__tags, .s-fish__rewards, .s-fish__actions { justify-content: flex-start; }
+  .s-fish__fact { font-size: 16px; line-height: 1.25; }
+  .s-fish__en { min-height: var(--tap); font-size: 19px; }
+  .s-fish__reward { font-size: 16px; padding: 2px 10px 2px 4px; }
+  .s-fish__count { font-size: 15px; padding: 3px 10px; }
+  .s-fish__main.k-btn--lg { --h: var(--ctl-md); font-size: 1.25rem; }
+}
+
+/* reduced motion: no pulse, no slide, same rules */
+.s-fish.is-reduced .s-fish__btn,
+.s-fish.is-reduced .s-fish__card,
+.s-fish.is-reduced .s-fish__hint { animation: none; }
+.s-fish.is-reduced .s-fish__ring-fill { transition: none; }

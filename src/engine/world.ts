@@ -15,6 +15,7 @@ import { FX, MAT } from './kit/material';
 import { TAU, angleDelta, clamp, damp, smoothstep } from './kit/math';
 import { Stage, type Quality } from './render/stage';
 import { Actor, wearParts } from './world/actor';
+import { FishingScene } from './world/fishing';
 import { Ambient, Markers, Particles, Rings, SNOW_FLAKES, Snow } from './world/fx';
 import { Island } from './world/island';
 import { Thumbs } from './world/thumbs';
@@ -82,6 +83,7 @@ class WorldImpl implements World {
   private friends: Friend[] = [];
   private visitorDefs: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit }[] = [];
   private particles = new Particles();
+  private fish = new FishingScene(this.particles);
   private markers = new Markers();
   private rings = new Rings();
   private ambient: Ambient | null = null;
@@ -171,7 +173,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -201,6 +203,7 @@ class WorldImpl implements World {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     this.clearIsland();
+    this.fish.dispose();
     this.particles.dispose();
     this.thumbs?.dispose();
     this.player.critter.dispose();
@@ -241,6 +244,7 @@ class WorldImpl implements World {
     this.friends = [];
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
     if (this.snow) { this.snow.group.parent?.remove(this.snow.group); this.snow.dispose(); this.snow = null; }
+    this.fish.setIsland(null);
     this.isl?.dispose();
     this.isl = null; this.islId = null;
     this.near = null; this.nearKey = '';
@@ -264,6 +268,7 @@ class WorldImpl implements World {
     isl.setState(this.state);
     for (const [pid, params] of Object.entries(this.propParams)) isl.setPropParams(pid, params);
     isl.setFinds(this.day, this.collected);
+    this.fish.setIsland(isl);
     let seed = 11;
     for (const n of def.npcs) {
       const d = npcDef(n.npc);
@@ -396,6 +401,10 @@ class WorldImpl implements World {
       this.pinch = null; this.roomZoom = this.roomZoomTo = 1; this.roomPan.set(0, 0); this.roomPanTo.set(0, 0);
     }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
+    // Pesca: the player takes the rod out on the spot, and puts it away when the mode ends
+    const spot = mode === 'fishing' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id && q.def.service === 'fishing') : undefined;
+    if (spot && this.isl) { this.player.critter.stop(); this.fish.enter(spot, this.isl, this.player); }
+    else if (this.fish.active) this.fish.exit();
     this.syncStudio();
     if (prev === 'paused') this.last = performance.now();
   }
@@ -404,9 +413,9 @@ class WorldImpl implements World {
 
   setViewInsets(insets: Partial<ViewInsets>): void { Object.assign(this.insets, insets); }
 
-  fishing(_cue: FishingCue): void { /* the fishing scene: see world/fishing.ts */ }
+  fishing(cue: FishingCue): void { if (this.modeV === 'fishing') this.fish.cue(cue); }
 
-  setFishing(_schools: Record<string, FishShadow[]>): void { /* the fishing scene: see world/fishing.ts */ }
+  setFishing(schools: Record<string, FishShadow[]>): void { this.fish.setSchools(schools); }
 
   turn(dx: number): void { this.studioYaw += dx * 0.011; }
 
@@ -615,6 +624,7 @@ class WorldImpl implements World {
       this.snow?.update(t, p.x, p.y, p.z, SNOW_FLAKES[stage.quality], stage.camera.position);
       this.markers.update(t);
       this.rings.update(dt, t);
+      this.fish.update(dt, t, stage.camera, this.camYaw, FX.uGlow.value);
       const moving = p.speed > 0.4;
       if (moving !== this.wasMoving) { this.wasMoving = moving; this.emit('moving', { moving }); }
       if (p.speed > 3.6) {
@@ -627,8 +637,12 @@ class WorldImpl implements World {
     this.updateCamera(dt);
     // a window through the house or tree the player has walked behind
     const cam = stage.camera;
-    const hidden = !!isl && this.modeV === 'explore' && !this.free && isl.blockedView(cam.position.x, cam.position.y, cam.position.z, p.x, p.y + 0.55, p.z) > 0;
-    this.hole = this.modeV === 'explore' ? damp(this.hole, hidden ? 1 : 0, hidden ? 7 : 4, dt) : 0; // only while walking
+    // while fishing the camera stands where the spot was planned for: only something that really hides
+    // the player opens the window (a post that grazes the view does not)
+    const fishing = this.modeV === 'fishing';
+    const walkCam = this.modeV === 'explore' || fishing;
+    const hidden = !!isl && walkCam && !this.free && isl.blockedView(cam.position.x, cam.position.y, cam.position.z, p.x, p.y + 0.55, p.z, fishing) > (fishing ? 0.6 : 0);
+    this.hole = walkCam ? damp(this.hole, hidden ? 1 : 0, hidden ? 7 : 4, dt) : 0; // only while walking or fishing
     if (this.hole > 0.02) {
       cam.updateMatrixWorld();
       const v = this.holeV.set(p.x, p.y + 0.55, p.z);
@@ -864,6 +878,11 @@ class WorldImpl implements World {
       tx = sp.x; tz = sp.z - 7; ty = 1.4;
       dist = portrait ? 34 : 27; pitch = 0.5; range = 26;
       yaw = Math.sin(this.time * 0.07) * 0.5;
+    } else if (mode === 'fishing' && this.fish.active) {
+      // Pesca: the player on one side and the float on the other, seen from the side the rod is on
+      const v = this.fish.view(portrait);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 11;
+      dist = clamp(Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH)), 5, 17);
     } else if (talk) {
       // A two-shot from behind the player's shoulder: the two side by side on the screen, the friend's
       // face toward us. A narrow (upright) screen looks more along the pair so it can come in close; a

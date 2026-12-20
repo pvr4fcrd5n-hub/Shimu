@@ -306,6 +306,15 @@ export class Critter {
   private earSpring = new Spring(0, 150, 9); private tailSpring = new Spring(0, 90, 8); private squashSpring = new Spring(0, 260, 14);
   private prevY = 0; private prevYaw = 0; private frame = 0;
   private holdMode: OutfitPart['hold'] | null = null;
+  private handMesh: THREE.Mesh | null = null;
+  private toolObj: THREE.Object3D | null = null;
+  /**
+   * How a held tool stands while `setTool` has one in the hand; the activity eases these each frame.
+   * Arm swings as in the pose (rad: 0 hangs, 1.57 points ahead; `armR`/`armLr` out to the side, a
+   * negative `armLr` reaches across), `tip` = how far the tool tips forward from upright, `lean` is
+   * added to the body's lean, and `w` blends it all in (0 = as if nothing were held).
+   */
+  readonly toolPose = { armS: 1.1, armR: 0.15, armLs: 0, armLr: 0.3, tip: 0.5, lean: 0, w: 0 };
   private earRest: [THREE.Euler, THREE.Euler] = [new THREE.Euler(), new THREE.Euler()];
   private tailRest = new THREE.Euler();
   private tuck = false;
@@ -355,6 +364,20 @@ export class Critter {
     this.outfit = parts;
     this.rebuild();
   }
+
+  /**
+   * Hold `obj` in the right hand for an activity (the fishing rod) instead of the outfit's hand item;
+   * null puts it away. Tool space: the grip at the origin, +y along the tool (see `toolPose`).
+   */
+  setTool(obj: THREE.Object3D | null): void {
+    if (this.toolObj) this.hand.remove(this.toolObj);
+    this.toolObj = obj;
+    if (obj) this.hand.add(obj);
+    if (this.handMesh) this.handMesh.visible = !obj;
+    if (!obj) { this.toolPose.w = 0; this.hand.quaternion.identity(); }
+  }
+
+  get tool(): THREE.Object3D | null { return this.toolObj; }
 
   private put(parent: THREE.Object3D, g: Geo, cast: boolean, mat: THREE.Material = MAT.soft): THREE.Mesh {
     const m = new THREE.Mesh(g.build(), mat);
@@ -472,9 +495,10 @@ export class Critter {
       }
     }
     // hand item
-    this.holdMode = null;
+    this.holdMode = null; this.handMesh = null;
     if (o.hand?.hand) {
-      this.put(this.hand, o.hand.hand, true);
+      this.handMesh = this.put(this.hand, o.hand.hand, true);
+      this.handMesh.visible = !this.toolObj; // a tool in the hand (the fishing rod) takes its place
       this.holdMode = o.hand.hold ?? 'front';
     }
 
@@ -587,7 +611,7 @@ export class Critter {
     P.wag += s * 0.3 * m;
 
     // held item: carry arm stays up
-    if (this.holdMode) {
+    if (this.holdMode && !this.toolObj) {
       const hold = this.holdMode;
       P.armRs = lerp(P.armRs * 0.25, hold === 'up' ? 2.5 : hold === 'low' ? 0.5 : 1.25, 1) + P.armRs * 0.2;
       P.armRr = hold === 'up' ? 0.25 : 0.2;
@@ -602,6 +626,14 @@ export class Critter {
       P.legLs = P.legRs = 0.4;
       P.lean = 0.12 + 0.2 * m;
       P.roll = 0; P.twist = 0;
+    }
+
+    // a tool held for an activity (the fishing rod): both arms and the lean follow `toolPose`
+    if (this.toolObj) {
+      const T = this.toolPose, w = T.w;
+      P.armRs = lerp(P.armRs, T.armS, w); P.armRr = lerp(P.armRr, T.armR, w);
+      P.armLs = lerp(P.armLs, T.armLs, w); P.armLr = lerp(P.armLr, T.armLr, w);
+      P.lean += T.lean * w;
     }
 
     // emote overlay (with cross-fade)
@@ -786,7 +818,12 @@ export class Critter {
     this.armR.rotation.set(-P.armRs, 0, -P.armRr);
     this.legL.rotation.set(-P.legLs, 0, P.legLr);
     this.legR.rotation.set(-P.legRs, 0, -P.legRr);
-    if (this.holdMode) {
+    if (this.toolObj) {
+      // the tool keeps its own tilt whatever the arm does
+      _q.copy(this.armR.quaternion).invert();
+      this.hand.quaternion.copy(_q);
+      this.hand.rotateX(this.toolPose.tip);
+    } else if (this.holdMode) {
       // keep the held item upright whatever the arm does
       _q.copy(this.armR.quaternion).invert();
       this.hand.quaternion.copy(_q);

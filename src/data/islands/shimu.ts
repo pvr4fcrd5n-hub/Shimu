@@ -220,7 +220,7 @@ export const SHIMU: IslandDef = {
     { model: 'parasol', x: 7.4, z: 18.4, rot: -0.5, params: { c0: '#FF9CC0', c1: '#FFE27A' }, label: L('sombrilla', 'umbrella') },
     { model: 'sandcastle', x: 3.6, z: 17.0, label: L('castillo de arena', 'sandcastle') },
     { model: 'beach_ball', x: -2.8, z: 18.8, label: L('pelota', 'ball') },
-    { model: 'rowboat', x: 2.7, z: 26.6, y: 0, rot: 1.25, solid: 0, label: L('bote', 'boat') },
+    { model: 'rowboat', x: 3.9, z: 25.6, y: 0, rot: 1.05, solid: 0, label: L('bote', 'boat') },
     { model: 'fishing_sign', x: 1.75, z: 22.2, label: L('pesca', 'fishing') },
     { model: 'rock_big', x: -16.4, z: 16.6 }, { model: 'rock_big', x: 15.8, z: 17.2, rot: 2 },
   ],
@@ -270,8 +270,8 @@ export const SHIMU: IslandDef = {
     { id: 'garden', service: 'none', x: -10.8, z: 0.65, r: 3.0, label: 'Huerto' },
     { id: 'orchard', service: 'none', x: -16.6, z: -12.8, r: 3.2, label: 'Huerta de frutas' },
     { id: 'pier', service: 'none', x: 0, z: 27.6, r: 2.4, label: 'Muelle' },
-    // Pesca: the open end of the pier; the float lands east of it, clear of the rowboat
-    { id: 'sh_fish_pier', service: 'fishing', x: 0.5, z: 28.3, r: 1.3, label: 'Lugar de pesca', cast: { x: 4.3, z: 28.7 }, top: 1.5 },
+    // Pesca: the open end of the pier (clear of its corner posts, seen from the south); the float lands east of it
+    { id: 'sh_fish_pier', service: 'fishing', x: 0.5, z: 27.9, r: 1.3, label: 'Lugar de pesca', cast: { x: 4.3, z: 28.3 }, top: 1.5 },
     // fiesta season
     { id: 'pinata', service: 'pinata', x: 4.3, z: 6.1, r: 1.5, label: 'Piñata', prop: 'pinata', season: 'fiesta' },
     { id: 'rosca', service: 'rosca', x: -4.4, z: 6.5, r: 1.5, label: 'Rosca de Reyes', season: 'fiesta', top: 1.5 },

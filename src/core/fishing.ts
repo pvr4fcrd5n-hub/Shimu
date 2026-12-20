@@ -30,15 +30,17 @@ export function fishingSpot(data: Catalogs, spot: string): FishingSpotDef | null
 
 /**
  * The catches of a spot on a day, slot by slot: drawn from the pool without repeats (while the pool
- * allows), the same for every player.
+ * allows), the same for every player. At most one of them is not a fish (the old boot, a treasure):
+ * a "pesca N peces" Aventura can always count on the rest.
  */
 export function schoolOf(data: Catalogs, day: DayKey, spot: string): ItemId[] {
   const def = fishingSpot(data, spot);
   if (!def) return [];
   const pool = def.pool.filter(e => e.weight > 0 && !!data.items[e.item]);
   if (!pool.length) return [];
+  const isFish = (item: ItemId): boolean => data.items[item]?.find?.tag === 'pez';
   const rng = createRng(seedFrom('fishing', day, spot));
-  const left = pool.slice();
+  let left = pool.slice();
   const out: ItemId[] = [];
   for (let i = 0; i < CONFIG.fishing.perSpot; i++) {
     const from = left.length ? left : pool;
@@ -46,6 +48,8 @@ export function schoolOf(data: Catalogs, day: DayKey, spot: string): ItemId[] {
     out.push(pick.item);
     const at = left.indexOf(pick);
     if (at >= 0) left.splice(at, 1);
+    // after something that is not a fish, only fish (while the pool has any left)
+    if (!isFish(pick.item) && left.some(e => isFish(e.item))) left = left.filter(e => isFish(e.item));
   }
   return out;
 }

@@ -1,8 +1,10 @@
 /**
  * Island quests ("Aventuras"). The daily picker chooses a few (seeded by day + profile), only on
  * islands the profile has unlocked, never yesterday's. They pay pearls and XP, never stars.
- * Collect goals use find tags (concha, bicho, fruta, flor, tesoro). Visit goals use the spot ids
- * the lead creates on Isla Shimu (see SHIMU_SPOTS).
+ * Collect goals use find tags (concha, bicho, fruta, flor, tesoro, pez). Visit goals use the spot ids
+ * the lead creates on Isla Shimu (see SHIMU_SPOTS). Fish (tag 'pez') only come from fishing
+ * (src/core/fishing.ts): a fishing spot holds `CONFIG.fishing.perSpot` catches a day, so a 'pez'
+ * Aventura never asks for more than the fishing spots of the islands it needs can hold.
  */
 import type { IslandGoal } from '../core/types';
 import type { IslandQuestTemplate } from './schema';
@@ -199,6 +201,18 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'deliver', item: 'f_pinecone', npc: 'pino' }, npc: 'pino' },
   { id: 'q_bosque_cherry_pino', title: 'Cerezas para Pino', subtitle: 'Sacude un cerezo del bosque.', icon: 'fruit', island: 'bosque',
     goal: { type: 'deliver', item: 'f_cherry', npc: 'pino' }, npc: 'pino' },
+
+  // ───────── Pesca ───────── (fish only come from the fishing spots: 3 a day at each)
+  { id: 'q_fish2', title: 'Pesca 2 peces', subtitle: 'Lanza el anzuelo en el muelle de la isla.', icon: 'fish', island: 'shimu',
+    goal: { type: 'collect', tag: 'pez', count: 2 } },
+  { id: 'q_coral_fish2', title: 'Peces del arrecife', subtitle: 'Pesca 2 peces en el muelle del cayo.', icon: 'fish', island: 'coral',
+    goal: { type: 'collect', tag: 'pez', count: 2 } },
+  { id: 'q_coral_fish3', title: 'Pesca 3 peces', subtitle: 'En el muelle de la isla o en el del cayo.', icon: 'fish', island: 'coral',
+    goal: { type: 'collect', tag: 'pez', count: 3 } },
+  { id: 'q_bosque_fish2', title: 'Peces del estanque', subtitle: 'Pesca 2 en el estanque. ¡Hay renacuajos!', icon: 'fish', island: 'bosque',
+    goal: { type: 'collect', tag: 'pez', count: 2 } },
+  { id: 'q_bosque_fish4', title: 'Gran día de pesca', subtitle: 'Pesca 4 peces en los muelles o en el estanque.', icon: 'fish', island: 'bosque',
+    goal: { type: 'collect', tag: 'pez', count: 4 } },
 
   // ───────── Cumbre Estelar ───────── (visit goals use the island's own spot ids: CUMBRE_SPOTS)
   { id: 'q_cumbre_flowers3', title: 'Flores de la montaña', subtitle: 'Busca en el prado y entre la nieve.', icon: 'flower', island: 'cumbre',

@@ -161,8 +161,8 @@ export const CORAL: IslandDef = {
     { id: 'olita_hut', service: 'none', x: -11, z: -6.2, r: 1.8, label: 'Cabaña de Olita' },
     { id: 'tide_pools', service: 'none', x: -11.5, z: 0.8, r: 4.2, label: 'Pozas de marea' },
     { id: 'pier', service: 'none', x: 22.6, z: -1, r: 1.8, label: 'Muelle' },
-    // Pesca: the open end of the pier, casting north (the rowboat floats on the south side)
-    { id: 'co_fish_pier', service: 'fishing', x: 22.3, z: -1.5, r: 1.3, label: 'Lugar de pesca', cast: { x: 22.5, z: -5.3 }, top: 1.5 },
+    // Pesca: the open end of the pier (clear of its corner posts, seen from the east), casting north (the rowboat floats on the south side)
+    { id: 'co_fish_pier', service: 'fishing', x: 21.7, z: -1.5, r: 1.3, label: 'Lugar de pesca', cast: { x: 21.9, z: -5.3 }, top: 1.5 },
     ...TREES.map(t => ({ id: t.id, service: 'tree' as const, x: t.x, z: t.z, r: 1.5, label: 'Árbol frutal', prop: t.id, item: t.item })),
   ],
 

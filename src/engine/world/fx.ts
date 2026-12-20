@@ -91,6 +91,17 @@ export class Particles {
     for (let i = 0; i < 2; i++) this.add('puff', color, { x: x + rand(-0.08, 0.08), y: y + 0.05, z: z + rand(-0.08, 0.08), vx: rand(-0.4, 0.4), vy: rand(0.4, 0.8), vz: rand(-0.4, 0.4), grav: 0.3, drag: 3, max: rand(0.35, 0.5), size: rand(0.6, 1), grow: 0.08 });
   }
 
+  /** Water thrown up by a splash: drops that arc and fall back under `water` (the surface height). */
+  spray(x: number, y: number, z: number, n: number, power = 1, water = -100): void {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), sp = rand(0.35, 1.5) * power;
+      this.add('puff', i % 3 ? '#FFFFFF' : '#CFF4FF', {
+        x: x + Math.cos(a) * 0.05, y, z: z + Math.sin(a) * 0.05, vx: Math.cos(a) * sp, vy: rand(2, 3.6) * Math.sqrt(power), vz: Math.sin(a) * sp,
+        grav: -9.5, drag: 0.6, max: rand(0.45, 0.75), size: rand(0.22, 0.42), grow: 0.04, floor: water - 0.25,
+      });
+    }
+  }
+
   /** Twinkle of little stars (picking something up, a new thing appearing). */
   sparkle(x: number, y: number, z: number, n = 10, color?: string): void {
     for (let i = 0; i < n; i++) {

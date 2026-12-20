@@ -60,11 +60,22 @@ ever kept out by a tab left open somewhere.
   (`setPlayer`), visitors (the twin), collected finds, quest markers and world state.
 - Modes (`setMode`): `explore` (free roam), `dialogue`, `wardrobe` and `creator` (studio backdrop
   with the avatar), `lesson` (small stage with the teacher NPC reacting), `cinematic`, `room`,
-  `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
+  `fishing` (the player with a rod at a 'fishing' spot, camera on the player and the water, input
+  off), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
   framed in the free area.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
   and core `GameEvent`s into world effects (`celebrate`, `emote`, markers).
+- Pesca: `setFishing(schools)` gives the fish still in the water today by fishing spot id (slot
+  and shadow size, `FishShadow`); their shadows swim around each spot's `cast` point in `explore`
+  and `fishing` alike, and each call replaces the previous list. In `fishing` mode
+  `fishing(cue)` shows the next moment of a catch (`cast` with a slot, `nibble`, `bite`, `reel`
+  with how far in, `catch` with the item, `miss`, `idle`). The fishing screen owns the rules and
+  the timing; the world only draws, so any cue is safe at any time and in any order. Setting the
+  mode again for the same spot (the covered area changed) keeps the scene as it is.
+- `ui.cover` (UiState): a `bare` screen over the live world sets it while something covers more of
+  the scene than its fixed `insets` say (the card of a catch); the bridge merges it into the insets
+  and the camera frames the subject in what is left. The screen that sets it clears it.
 - `renderThumb` returns cached PNG thumbnails of items, avatars and NPCs for the UI grids.
 - `src/engine/stub.ts` is a no-3D `WorldApi` (placeholder thumbnails, `fire()` to simulate
   events) so UI screens can be built and screenshot-tested without WebGL.

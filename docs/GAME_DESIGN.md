@@ -31,7 +31,7 @@ play style with their own goals.
 learning engine in `core/learning`, content packs in `public/content`, the lesson player) and the
 parents' "Estudio" page (lessons per day, subjects, how each child is doing).
 
-**Later layers (do not build yet unless asked):** fishing; more islands (Laguna Cristal is marked
+**Later layers (do not build yet unless asked):** more islands (Laguna Cristal is marked
 `soon`); the family cloud is built but switched off (`docs/DEPLOY.md` §4): a
 family code so siblings on different devices see each other and the parent manages tasks from their
 own phone.
@@ -79,6 +79,10 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | rarity 1–4 | Común, Especial, Raro, Legendario | |
 | the summit telescope | **Gran Telescopio** | Cumbre Estelar, spot `cu_telescope` |
 | daily constellation | **Constelación del día** | "Mis constelaciones" (the row), "Repaso" (after all 12) |
+| fishing | **Pesca** | the activity and its Álbum section |
+| a fishing spot | **Lugar de pesca** | one per island: Muelle de Isla Shimu, Muelle de Cayo Coral, Estanque de Bosque Susurro |
+| the float | **flotador** | |
+| the pull button | **¡Jala!** | press it when the flotador goes under |
 
 Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
 can be avoided (the twins may be any gender): "¡Bien hecho!", not "¡Qué buen niño!".
@@ -239,6 +243,43 @@ mountain above the clouds), and one marked `soon`: `numeros` Laguna Cristal.
   discovery), like finds: no save field of its own; it frees up the next day.
   Constellation items are `find`s with tag `constelacion`: they never spawn and are drawn as a
   small star map, not a 3D model.
+
+### Pesca
+
+Rules in `src/core/fishing.ts`, pools in `src/data/fishing.ts`, numbers in `CONFIG.fishing`.
+- **Three places** (spot ids are fixed; each is a spot with service `fishing` and a `cast` point
+  in the water): `sh_fish_pier` Muelle de Isla Shimu (sea fish), `co_fish_pier` Muelle de Cayo
+  Coral (reef fish), `bo_fish_pond` Estanque de Bosque Susurro (pond life). Every pool has the same
+  shape: two common fish, two uncommon, one rare, one legendary, the Bota vieja and one small
+  treasure that was already in the game (Botella con mensaje, Moneda antigua, Llave vieja).
+- **The day's school**: each place holds 3 catches a day, drawn from its pool by weight without
+  repeats, seeded by day and place: the same for every player, like finds. At most one of the three
+  is not a fish (the boot or the treasure), so every place gives at least 2 fish a day. Each one can be caught
+  once a day per player; the next day brings a new school. "Caught today" is the per-day marker
+  `world.collected['fish:<spot>:<slot>']`: no save field of its own.
+- **The mini-game** lives in the fishing screen: cast → wait → bite → pull (¡Jala!, then a few
+  pulls to bring it in; rarer fish give a little less time and need more pulls). It can never lose
+  a fish for good: a missed bite only means casting again, and each miss gives more time for the
+  next bite. Core is told only when a catch is out of the water.
+- **Shadows** hint at what bites: each fish in the water shows a shadow of its size (1 small,
+  2 medium, 3 big; `find.size`), in the world as much as on the screen. A fish's name is never
+  shown before it is caught.
+- **The picture**: while fishing the camera stands at the side of the rod hand (a wide screen) or
+  behind that shoulder (an upright one), with the player on one side and the float on the other.
+  When the catch is out, the camera comes round to the player's face for the card (picture, name,
+  English word said aloud, rarity, one true fact, what was paid, "Pesca: N de 18").
+- **A catch is a find**: it goes to the Mochila and the Álbum (fish in the section "Pesca"; the
+  Bota vieja and the treasures with the Tesoros), the first of a kind pays the first-find XP, it
+  can be sold to Tito or given to a friend like any find, it counts as a find, and it counts for
+  "collect" Aventuras with its tag (fish `pez`, the boot `tesoro`). Each catch also pays +2 XP.
+  Catches (items with a `find.size`) come only from fishing: no spawn, tree, box or shop gives one.
+- **Milestones**: the catch that brings the different fish in the Álbum to 5 and 10 adds a
+  Cajita, to 15 a Cajota (once each; the boot and the treasures do not count). Never stars.
+- Aventuras: Pesca 2 peces (`q_fish2`, Isla Shimu), Peces del arrecife and Pesca 3 peces
+  (`q_coral_fish2`, `q_coral_fish3`, Cayo Coral), Peces del estanque and Gran día de pesca
+  (`q_bosque_fish2`, `q_bosque_fish4`, Bosque Susurro). Like every Aventura they are only offered
+  once their island is unlocked, and a fish counts wherever it was caught; none asks for more fish
+  than the places open by then hold in a day.
 
 ## 8. Brothers and sisters
 
@@ -408,6 +449,14 @@ sticker.
 **World**: first time a find type is collected +5 XP. Tree shake: 80% 1–2 fruit, 15% 3 pearls,
 5% a treasure find. Watering +3 XP; flowers ripen after 2 watered days, fruit/vegetables after 3;
 harvest gives 2–3 produce. Six plots.
+
+**Pesca**: 3 catches a day at each fishing spot (`perSpot`); +2 XP per catch (`catchXp`, plus
+the +5 XP of a first find); 5 different fish → Cajita · 10 → Cajita · 15 → Cajota
+(`milestoneBoxes`). Pool weights add up to 100 per place: common 24–30, uncommon 14–16, rare 7–8,
+legendary 2, the boot 3–4, the treasure 2–3. Catches sell like any find (3 / 6 / 12 / 25). The
+screen's timing (`feel`): the bite comes 1.8–4.2 s after the cast, after 0–2 nibbles; the time to
+press ¡Jala! is 2.4 / 2.1 / 1.8 / 1.6 s by rarity and grows ×1.35 after each miss (up to ×2.2);
+3 / 4 / 6 / 8 pulls bring it in.
 
 **Piñata**: 15 pearls + 1 candy per day; fiesta collection pieces on hit days 1, 4, 8 and 12.
 

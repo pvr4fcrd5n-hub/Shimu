@@ -10,9 +10,9 @@
 import { itemColors, itemDef, npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type { SpotDef } from '../data/islandDef';
-import { errorText, fiesta, garden, hiddenSpawns, houses, mailbox, otherProfiles, placeCheck, questLog, roomState, worldState } from '../core/selectors';
+import { errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, placeCheck, questLog, roomState, worldState } from '../core/selectors';
 import type { GameEvent, IslandId, Profile, ProfileId, SaveFile } from '../core/types';
-import type { InteractTarget, MarkerKind, RoomScene, ViewInsets, WorldMode } from '../engine/api';
+import type { FishShadow, InteractTarget, MarkerKind, RoomScene, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
 import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
@@ -55,7 +55,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let mounted = false;
   let loading: IslandId | null = null;
   let shown: { island: IslandId | null; profile: string | null } = { island: null, profile: null };
-  const keys = { look: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '' };
+  const keys = { look: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '' };
   let wordSeq = 1;
   /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
   let roomKey: number | null = null;
@@ -89,7 +89,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       ui.set({ curtain: null, worldReady: true });
     }
     loading = null;
-    keys.collected = keys.markers = keys.state = '';
+    keys.collected = keys.markers = keys.state = keys.fish = '';
     sync();
   }
 
@@ -132,6 +132,16 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       const hidden = p ? hiddenSpawns(save, env, p.id, layout.finds) : [];
       const cKey = env.day + '|' + hidden.join(',');
       if (cKey !== keys.collected) { keys.collected = cKey; world.setCollected(hidden); }
+      // fish still in the water today at every fishing spot (their shadows swim there)
+      const schools: Record<string, FishShadow[]> = {};
+      if (p) {
+        for (const s of layout.spots) {
+          if (s.service !== 'fishing') continue;
+          schools[s.id] = fishing(save, env, p.id, s.id).slots.filter(f => !f.caught).map(f => ({ slot: f.slot, size: f.size }));
+        }
+      }
+      const fKey = JSON.stringify(schools);
+      if (fKey !== keys.fish) { keys.fish = fKey; world.setFishing(schools); }
     }
 
     // season, lighthouse, garden and house colours
@@ -217,7 +227,12 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // inside a casita the room screen measures the area its controls cover; fingers reach the room
     const inRoom = top?.id === 'room';
     if (inRoom) { mode = 'room'; Object.assign(insets, s.room?.insets ?? {}); }
-    const target = top?.id === 'talk' ? { npc: (top.props as { npc: string }).npc } : top?.id === 'visitor' ? { target: { kind: 'visitor', id: (top.props as { profile: string }).profile } as InteractTarget } : {};
+    // a screen over the live world says when more of it gets covered (the card of a catch)
+    if (top && s.cover) Object.assign(insets, s.cover);
+    const target = top?.id === 'talk' ? { npc: (top.props as { npc: string }).npc }
+      : top?.id === 'visitor' ? { target: { kind: 'visitor', id: (top.props as { profile: string }).profile } as InteractTarget }
+      : top?.id === 'fishing' ? { target: { kind: 'spot', id: (top.props as { spot: string }).spot, service: 'fishing' } as InteractTarget }
+      : {};
     const input = (!top || inRoom) && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
@@ -387,6 +402,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'rosca': ui.open('rosca', {}); break;
       case 'cafe': ui.open('talk', { npc: 'coco' }); break;
       case 'bench': world.emote('sit'); break;
+      case 'fishing': ui.open('fishing', { spot: target.id }); break;
       // looking through it is the visit ("Mira por el Gran Telescopio"), not walking past it
       case 'telescope': ui.open('telescope', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       default: break;

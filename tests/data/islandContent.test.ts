@@ -14,6 +14,7 @@ import type { IslandDef } from '../../src/data/islandDef';
 import { Nav, type Collider } from '../../src/engine/world/nav';
 import { heightFromField, landField } from '../../src/engine/world/terrain';
 import type { IslandQuestTemplate } from '../../src/data/schema';
+import { CONFIG } from '../../src/core/config';
 
 const data = CATALOGS;
 
@@ -53,6 +54,15 @@ describe('Aventura templates against the catalogs', () => {
   });
 });
 
+const LAYOUTS: IslandDef[] = [SHIMU, CORAL, BOSQUE, CUMBRE];
+
+/** Fishing catches a day on `island` and on every island that opens no later than it. */
+function fishingSlotsBy(island: string): number {
+  const stars = (id: string) => data.islands.find(i => i.id === id)?.stars ?? Infinity;
+  return LAYOUTS.filter(d => stars(d.id) <= stars(island))
+    .reduce((n, d) => n + d.spots.filter(s => s.service === 'fishing').length * CONFIG.fishing.perSpot, 0);
+}
+
 /** Checks an island layout must pass once it is filled in. */
 function checkLayout(def: IslandDef): string[] {
   const problems: string[] = [];
@@ -70,7 +80,9 @@ function checkLayout(def: IslandDef): string[] {
       // spawns that are always there count fully; a spawn with chance < 1 may be empty on a given day
       const sure = def.finds.filter(f => f.tag === g.tag && (f.chance ?? 1) >= 1).length;
       const maybe = def.finds.filter(f => f.tag === g.tag && (f.chance ?? 1) < 1).length;
-      const extra = g.tag === 'fruta' ? trees : 0; // a shaken tree usually drops fruit
+      // a shaken tree usually drops fruit; fish only come from fishing spots (on this island and on
+      // the islands that open before it: a 'pez' catch counts wherever it was fished)
+      const extra = g.tag === 'fruta' ? trees : g.tag === 'pez' ? fishingSlotsBy(def.id) : 0;
       if (sure + maybe + extra < g.count) problems.push(`${t.id}: ${g.count} ${g.tag} wanted, ${sure + maybe + extra} sources`);
     }
   }

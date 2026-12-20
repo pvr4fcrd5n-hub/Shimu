@@ -102,6 +102,11 @@ export interface UiState {
    * in the free part); the bridge writes `selected` (the piece picked in the 3D room while decorating).
    */
   room: RoomUi | null;
+  /**
+   * More of the scene is covered right now than the top screen's fixed `insets` say (a card slid in
+   * over a `bare` screen): the 3D picture is framed in what is left. The screen that sets it clears it.
+   */
+  cover?: Partial<ViewInsets> | null;
 }
 
 export interface RoomUi {
