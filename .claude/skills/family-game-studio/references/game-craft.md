@@ -66,6 +66,18 @@ is the part of the work that stays with the lead.
 - Plan content for the whole season the family will play (here: a school holiday), then check the
   simulation never shows a week with nothing new.
 
+## Late game: something to look forward to
+
+- A level that only pays "a box and some pearls" stops mattering. Give a few high levels a piece
+  nothing else gives (one set, one piece per gift level), show it on the level-up card, and let the
+  menu name the next one ("Regalo del nivel 20 · Te faltan 5 niveles").
+- Keep the last shop tiers sold-only (never in a gift box), so pearls still have a use late.
+- New things must be seen the day they open: the first places of each daily shelf go to unowned
+  pieces of the player's newest tier, with a "Nuevo" mark. A big rotation hides a new tier for days.
+- A gift added by an update is owed to players who already passed that level: give it once on
+  coming in, with a letter. Never promise on a card what did not really open.
+- Where a note says where more comes from ("X vende…"), make the note a button to that shop.
+
 ## Originality and privacy
 
 - In the spirit of a genre, never a copy: no existing game's characters, names, art, music, map

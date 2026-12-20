@@ -15,6 +15,10 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     await cdp.detach();
   };
   await wait(800);
+  // a site with the family cloud asks a new device first who plays (create a character or join the
+  // family); without it the creator opens at once
+  await page.getByRole('button', { name: /Crear mi personaje|Conejito/ }).first().waitFor({ timeout: 15000 });
+  if (await page.getByRole('button', { name: /Crear mi personaje/ }).count()) { await tap('Crear mi personaje'); await wait(900); }
   await tap('Conejito');
   await tap('Siguiente');
   await tap(page.locator('.app-frame.is-top button').filter({ hasNotText: /./ }).nth(9)).catch(() => log('no swatch tapped'));
