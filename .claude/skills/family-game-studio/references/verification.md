@@ -91,6 +91,14 @@ tree, not after every small edit.
 - **A button that bobs never "stands still".** Automation waits for an element to stop moving
   before tapping; an arrow that bounces for ever times out silently (the script then photographs
   the first line of a dialogue ten times). Tap those with `force`.
+- **Fractions added one by one never reach 1.** Seven rubs of one seventh each made
+  0.9999999999999998, so "¡Enjuagar!" never showed. Count whole steps and divide once.
+- **A card that opens under a hurried finger.** A reward card slid in while the child was still
+  tapping the pet; the next tap hit the card's scrim and closed it unread. A card that opens by
+  itself ignores a close for its first 700 ms. Script it: tap once more right as the card appears.
+- **Only the short name was tested.** A name pill looked fine with four letters and cut twelve on
+  a phone. Photograph every text box with the longest value the rules allow, and with the text it
+  shows before there is a value.
 - **Editing source while a scenario runs** reloads the page under the script (dev server). Edit
   docs and tests meanwhile, or wait.
 - **Headless 3D** needs software WebGL (`--use-angle=swiftshader --enable-unsafe-swiftshader`);
