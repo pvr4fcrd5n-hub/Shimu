@@ -11,3 +11,4 @@ import './items/treasures';
 import './items/treats';
 import './items/icons';
 import './items/cumbre';
+import './items/fish';
