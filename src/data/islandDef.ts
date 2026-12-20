@@ -17,6 +17,8 @@ export type SpotService =
   | 'telescope'
   /** A place to fish (Pesca): the player stands on the spot and casts to `cast`. */
   | 'fishing'
+  /** Doctora Luna's games table (Juegos de pensar). */
+  | 'games'
   /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
   | 'none';
 

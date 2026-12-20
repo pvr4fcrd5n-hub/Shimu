@@ -13,7 +13,7 @@ import { FIESTA_SEASON } from './items/outfits';
 /** Spot ids that exist on Isla Shimu and may be used by 'visit' goals. */
 export const SHIMU_SPOTS = [
   'lighthouse', 'fountain', 'pier', 'quest_board', 'orchard', 'garden', 'balloon_deck', 'cafe',
-  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita',
+  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita', 'sh_games',
 ] as const;
 
 /**
@@ -89,6 +89,10 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'visit', spot: 'quest_board' } },
   { id: 'q_visit_orchard', title: 'Pasea por el huerto', subtitle: 'Huele a naranjas y manzanas.', icon: 'apple', island: 'shimu',
     goal: { type: 'visit', spot: 'orchard' } },
+  { id: 'q_visit_games', title: 'Juega en la mesa de juegos', subtitle: 'La Doctora Luna tiene juegos nuevos. ¡Ve a jugar!', icon: 'puzzle', island: 'shimu',
+    goal: { type: 'visit', spot: 'sh_games' }, npc: 'luna' },
+  { id: 'q_visit_games_think', title: 'Un rato de juegos de pensar', subtitle: 'Parejas, luces y patrones. ¡A pensar con la Doctora Luna!', icon: 'puzzle', island: 'shimu',
+    goal: { type: 'visit', spot: 'sh_games' }, npc: 'luna', minLevel: 3 },
 
   // ───────── Isla Shimu: talk ─────────
   { id: 'q_talk_plaza', title: 'Saluda a 3 amigos', subtitle: 'Nana Coco, Tito y Mimi.', icon: 'heart', island: 'shimu',

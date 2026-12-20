@@ -73,6 +73,11 @@ ever kept out by a tab left open somewhere.
   with how far in, `catch` with the item, `miss`, `idle`). The fishing screen owns the rules and
   the timing; the world only draws, so any cue is safe at any time and in any order. Setting the
   mode again for the same spot (the covered area changed) keeps the scene as it is.
+- Juegos de pensar: no world API of its own. The games table is a prop (`games_table`, model in
+  `src/engine/models/props/games.ts`) with a spot of service `games` (`sh_games`); the bridge opens
+  the screen `games` (`src/ui/screens/Games.tsx`, its parts in `src/ui/screens/games/`) and counts
+  the visit. Rules and rounds are pure in `src/core/games.ts`; the screen reads the selector
+  `games()` and reports only a win, through the action `winGame(id, level)`.
 - `ui.cover` (UiState): a `bare` screen over the live world sets it while something covers more of
   the scene than its fixed `insets` say (the card of a catch); the bridge merges it into the insets
   and the camera frames the subject in what is left. The screen that sets it clears it.

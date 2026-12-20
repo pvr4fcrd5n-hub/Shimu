@@ -47,6 +47,7 @@ import { cloudStatus, type CloudStatus } from './cloud/select';
 import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } from './telescope';
 import type { ConstellationDef } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
+import { GAME_IDS, gameInfo, type GameInfo } from './games';
 
 export { cloudAcks, cloudDocPush, cloudNeeds, cloudOutbox, cloudParked, cloudRequest, cloudStatus, cloudUploads } from './cloud/select';
 export type { CloudOutgoing, CloudParkedInfo, CloudPlayerInfo, CloudRequest, CloudStatus, CloudUpload } from './cloud/select';
@@ -1420,4 +1421,23 @@ export function cloudInfo(save: SaveFile, _env?: SelectorEnv): CloudInfo {
     ...st,
     players: st.players.map(pl => ({ card: cardOf(save, save.profiles[pl.id]), here: pl.here, seenAt: pl.seenAt, parkedAt: pl.parkedAt })),
   };
+}
+
+// ───────────── Juegos de pensar ─────────────
+
+export interface GamesInfo {
+  /** The three games in their fixed order, each with the player's level and whether today's reward is paid. */
+  games: GameInfo[];
+  /** Today's reward (the same for every game). */
+  daily: Reward;
+  /** Wins ever, of any game. */
+  wins: number;
+}
+
+/** The games screen: levels and today's rewards for this player. */
+export function games(save: SaveFile, env: SelectorEnv, pid: ProfileId): GamesInfo {
+  const p = getProfile(save, pid);
+  const daily: Reward = { pearls: CONFIG.games.daily.pearls, xp: CONFIG.games.daily.xp };
+  if (!p) return { games: GAME_IDS.map(id => ({ id, best: 0, level: 1, max: CONFIG.games.maxLevel, paidToday: false })), daily, wins: 0 };
+  return { games: GAME_IDS.map(id => gameInfo(p, env.day, id)), daily, wins: Math.max(0, Math.floor(p.stats.games ?? 0)) };
 }

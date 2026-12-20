@@ -63,6 +63,8 @@ export interface ScreenProps {
   telescope: { preview?: string };
   /** Pesca at the fishing spot `spot` (a spot id with service 'fishing'). */
   fishing: { spot: string };
+  /** Juegos de pensar (Doctora Luna's games table): the hub, or straight into `game`. */
+  games: { game?: 'parejas' | 'luces' | 'patron' };
   /**
    * A study lesson (full screen). `quest` = one of today's study quests; `practice` = extra practice without a quest.
    * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.

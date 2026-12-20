@@ -46,6 +46,7 @@ import * as home from './home';
 import * as cloud from './cloud';
 import * as telescope from './telescope';
 import * as fishing from './fishing';
+import * as games from './games';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
 import { createRng, seedFrom } from './util/rng';
@@ -216,6 +217,8 @@ export interface GameActions {
   observeConstellation(id: string): Result<telescope.TelescopeResult>;
   /** Pesca: the catch in `slot` of the fishing spot is out of the water (once a day per slot; written at once). */
   catchFish(spot: string, slot: number): Result<fishing.CatchResult>;
+  /** Juegos de pensar: a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
+  winGame(id: games.GameId, level: number): Result<games.GameResult>;
   /** Fly the balloon to an unlocked island (in season). */
   travel(island: IslandId): Result;
   /** Remember where the player stands (call on pause / every few seconds while walking). */
@@ -623,6 +626,7 @@ export function createGame(opts: GameOptions): Game {
     cutRosca: () => mine('cutRosca', (s, ctx, pid) => world.cutRosca(s, ctx, pid), true),
     observeConstellation: id => mine('observeConstellation', (s, ctx, pid) => telescope.observeConstellation(s, ctx, pid, id), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
+    winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
     travel: island => mine('travel', (s, ctx, pid) => world.travel(s, ctx, pid, island)),
     savePosition: pos => mine('savePosition', (s, ctx, pid) => world.setPosition(s, ctx, pid, pos)),
 

@@ -83,6 +83,11 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | a fishing spot | **Lugar de pesca** | one per island: Muelle de Isla Shimu, Muelle de Cayo Coral, Estanque de Bosque Susurro |
 | the float | **flotador** | |
 | the pull button | **¡Jala!** | press it when the flotador goes under |
+| the thinking mini-games | **Juegos de pensar** | three games with Doctora Luna |
+| the place to play them | **Mesa de juegos** | Isla Shimu, spot `sh_games` |
+| the memory game | **Parejas** | find the pairs |
+| the sequence game | **Luces de Lumi** | repeat the lanterns |
+| the pattern game | **¿Qué sigue?** | complete the pattern |
 
 Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
 can be avoided (the twins may be any gender): "¡Bien hecho!", not "¡Qué buen niño!".
@@ -281,6 +286,29 @@ Rules in `src/core/fishing.ts`, pools in `src/data/fishing.ts`, numbers in `CONF
   once their island is unlocked, and a fish counts wherever it was caught; none asks for more fish
   than the places open by then hold in a day.
 
+### Juegos de pensar
+
+Rules and round generators in `src/core/games.ts`, numbers in `CONFIG.games`. Doctora Luna's
+Mesa de juegos stands on Isla Shimu (spot `sh_games`, service `games`); using it opens the games
+screen and counts as visiting the spot. Three games, each with 10 levels:
+- **Parejas**: turn the cards two at a time and find the pairs. The cards are finds of the islands;
+  on some levels a pair is a picture and its English word, never two pairs with the same word.
+- **Luces de Lumi**: the lanterns light up one after another; tap them in the same order. A round
+  shows the sequence growing to its full length, and forgives a couple of mistakes.
+- **¿Qué sigue?**: a row with a hole; choose what goes there. Shapes first (repeating units,
+  sizes, shape and colour at once), numbers from level 5 (counting on by the same jump, doubling,
+  jumps that grow, two rows taking turns, up and down, squares). Every puzzle has exactly one
+  right choice.
+- **Levels**: a win at a level opens the next one; any level reached can be replayed. Losing a round
+  costs nothing and is never told to core: only a win counts.
+- **Rewards**: the first win of each game on a game day pays Perlas and XP (once per game, so up to
+  three a day); the first clear of levels 3, 6 and 10 of a game adds a box. After that, playing is
+  for the fun and the levels. Never stars.
+- **Saved**: no save field of its own. The highest level cleared is `stats['game:<id>']`, the wins
+  ever `stats.games`, and "paid today" the per-day marker `world.collected['game:<id>']`.
+- Aventuras: Juega en la mesa de juegos (`q_visit_games`) and Un rato de juegos de pensar
+  (`q_visit_games_think`, from level 3), both visits to `sh_games` with Doctora Luna.
+
 ## 8. Brothers and sisters
 
 Up to four profiles, separate economies. Text never assumes how many siblings there are or their
@@ -457,6 +485,15 @@ legendary 2, the boot 3–4, the treasure 2–3. Catches sell like any find (3 /
 screen's timing (`feel`): the bite comes 1.8–4.2 s after the cast, after 0–2 nibbles; the time to
 press ¡Jala! is 2.4 / 2.1 / 1.8 / 1.6 s by rarity and grows ×1.35 after each miss (up to ×2.2);
 3 / 4 / 6 / 8 pulls bring it in.
+
+**Juegos de pensar** (`CONFIG.games`): 10 levels per game (`maxLevel`); the first win of each game
+on a game day +5 pearls, +5 XP (`daily`); first clear of level 3 → Cajita · 6 → Cajita · 10 → Caja
+(`levelBoxes`). Parejas pairs by level 3 / 4 / 5 / 6 / 6 / 8 / 8 / 10 / 10 / 12, picture-and-word
+on levels 5, 7, 9 and 10, words of at most 10 letters (`wordMax`). Luces de Lumi: 4 lanterns on
+levels 1–3, 5 on 4–6, 6 on 7–10; sequence length 3 / 4 / 5 / 5 / 6 / 7 / 7 / 8 / 9 / 10; 720 ms per
+light at level 1 down to 540 at level 10; a round grows from length − 2 (`grow`) and forgives 2
+mistakes (`lives`). ¿Qué sigue?: 6 puzzles a round, 5 right to win (`pass`), 3 choices on levels
+1–3 and 4 from level 4; numbers stay at most three digits.
 
 **Piñata**: 15 pearls + 1 candy per day; fiesta collection pieces on hit days 1, 4, 8 and 12.
 

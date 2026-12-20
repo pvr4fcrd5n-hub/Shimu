@@ -321,6 +321,39 @@ export const CONFIG = {
     },
   },
 
+  // ── Juegos de pensar: short thinking games at Doctora Luna's games table (memory, sequences, patterns). ──
+  games: {
+    /** Levels of every game: a win at level N opens level N + 1. */
+    maxLevel: 10,
+    /** The first win of each game on a game day pays this; after it, playing is for the fun and the levels. */
+    daily: { pearls: 5, xp: 5 },
+    /** Clearing these levels of a game for the first time pays a box. */
+    levelBoxes: { 3: ['small'], 6: ['small'], 10: ['medium'] } as Record<number, BoxTier[]>,
+    /** Parejas: pairs on the table by level, and the levels whose pairs are a picture and its English word. */
+    parejas: {
+      pairs: [3, 4, 5, 6, 6, 8, 8, 10, 10, 12],
+      words: [false, false, false, false, true, false, true, false, true, true],
+      /** Longest English word that fits on a card. */
+      wordMax: 10,
+    },
+    /** Luces de Lumi: lanterns, sequence length and pace (ms per light) by level. */
+    luces: {
+      lamps: [4, 4, 4, 5, 5, 5, 6, 6, 6, 6],
+      length: [3, 4, 5, 5, 6, 7, 7, 8, 9, 10],
+      stepMs: [720, 700, 680, 660, 640, 620, 600, 580, 560, 540],
+      /** A round shows the sequence growing from (length - grow) lights to the whole of it. */
+      grow: 2,
+      /** Mistakes a round forgives (the same lights play again). */
+      lives: 2,
+    },
+    /** ¿Qué sigue?: puzzles in a round, how many must be right to win, and choices offered by level. */
+    patron: {
+      puzzles: 6,
+      pass: 5,
+      options: [3, 3, 3, 4, 4, 4, 4, 4, 4, 4],
+    },
+  },
+
   // ── §10 Pacing targets (for balance tests and catalog checks; logic does not read them) ──
   // A typical child WITH lessons (4 home tasks of mixed effort at ~85%, 3 lessons a day at ~80%
   // right, 2 Aventuras, finds sold): the six-week simulation of the released game (days 1–21),

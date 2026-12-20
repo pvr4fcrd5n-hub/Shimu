@@ -403,6 +403,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'cafe': ui.open('talk', { npc: 'coco' }); break;
       case 'bench': world.emote('sit'); break;
       case 'fishing': ui.open('fishing', { spot: target.id }); break;
+      // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
+      case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // looking through it is the visit ("Mira por el Gran Telescopio"), not walking past it
       case 'telescope': ui.open('telescope', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       default: break;
