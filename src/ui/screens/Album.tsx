@@ -81,13 +81,16 @@ function FindCard({ item, name, english, found, islands, index }: { item: string
   return (
     <button type="button" class="s-album__find" style={delay} onClick={say} aria-label={english ? `${name}. En inglés: ${english}. Escuchar` : name}>
       <span class={cx('s-album__find-tile', hop > 0 && 'is-hop')} key={hop}><ThingTile item={item} size="md" count={found > 1 ? found : undefined} /></span>
-      <span class="s-album__find-name">{name}</span>
+      <span class={cx('s-album__find-name', name.split(/\s+/).some(w => w.length >= 11) && 'is-long')}>{name}</span>
       {english && (
-        <span class="s-album__find-en" lang="en"><Icon name="speaker" size={18} mono />{english}</span>
+        <span class={cx('s-album__find-en', longWord(english) && 'is-long')} lang="en"><Icon name="speaker" size={longWord(english) ? 16 : 18} mono />{english}</span>
       )}
     </button>
   );
 }
+
+/** A single word too long for the chip at its usual size ("parrotfish"): it gets the compact chip. Two words wrap instead. */
+const longWord = (english: string): boolean => english.split(/\s+/).some(w => w.length >= 9);
 
 function FindsTab({ section }: { section?: string }) {
   const pid = useProfileId();

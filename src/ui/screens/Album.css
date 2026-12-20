@@ -67,7 +67,7 @@
 }
 .s-album__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
   gap: 10px 8px;
 }
 .s-album__find {
@@ -113,6 +113,17 @@ button.s-album__find:focus-visible { outline: none; box-shadow: var(--ring-focus
   background: var(--c-sky-soft);
 }
 .s-album__find-en .k-icon { flex: none; }
+/* a name with one very long word ("Huachinango"): a little smaller instead of breaking the word */
+.s-album__find-name.is-long { margin-inline: -4px; font-size: 0.84rem; letter-spacing: -0.2px; }
+/* one long word ("parrotfish") cannot wrap: a tighter chip that may reach the tile's edge */
+.s-album__find-en.is-long {
+  gap: 2px;
+  max-width: calc(100% + 8px);
+  margin-inline: -4px;
+  padding: 2px 7px 3px 5px;
+  font-size: 0.78rem;
+  letter-spacing: -0.15px;
+}
 .s-album__find.is-missing {
   background: var(--surface-sunken);
   box-shadow: inset 0 0 0 2px var(--c-paper-line);
