@@ -33,6 +33,14 @@
       "title": "¡Ya se puede pescar!",
       "body": "¡Ahoy! Desde mi globo vi peces junto a los muelles y en el estanque del bosque. Busca el letrero con un pez de madera y toca Pescar. Cuando el flotador se hunda, ¡jala! Cada día llegan peces nuevos. Te dejo una cajita. ¡Buena pesca!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-6",
+      "to": "all",
+      "from": "Doctora Luna",
+      "title": "¡Mesa de juegos nueva!",
+      "body": "¡Hola! Puse una mesa de juegos cerca de mi observatorio. Búscala por su letrero de rompecabezas y sus farolitos. Hay tres juegos para pensar: Parejas, Luces de Lumi y ¿Qué sigue? Tu primera victoria del día en cada juego tiene premio. Te dejo una cajita. ¡A jugar!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

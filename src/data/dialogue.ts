@@ -255,6 +255,8 @@ const luna: NpcDialogue = {
     ['Medí la sombra de un árbol en la mañana y al mediodía.', '¡Al mediodía era mucho más corta!'],
     ['Hoy observé un caracol con mi lupa.', 'Lleva su casita en la espalda a todos lados. ¡Qué práctico!'],
     ['Comprobado: el hielo se derrite con el calor y vuelve a ser agua.'],
+    ['¿Ya viste mi mesa de juegos? Está junto al camino, con un letrero de rompecabezas.', '¡Jugar también es entrenar la mente!'],
+    ['¡Dato curioso! Tu memoria se hace más fuerte cada vez que la usas.', 'Por eso me encanta jugar a las parejas en mi mesa de juegos.'],
   ],
   levels: {
     1: ['Resultado del experimento: ¡tenemos amistad! Está comprobado.'],
