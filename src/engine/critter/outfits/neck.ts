@@ -1,7 +1,7 @@
 /** Neck slot: bandanas, ties, necklaces (neck space or root space, see ../outfits.ts). */
 import * as THREE from 'three';
 import { Geo, type V3 } from '../../kit/geo';
-import { col, lighten, shade } from '../../kit/palette';
+import { col, lighten, mix, shade, type ColorLike } from '../../kit/palette';
 import { TORSO_Z } from '../rig';
 import { def, ellipse, flowerGeo, lerpY, onTorso, pick, sheet, torsoFront, torsoR } from './fit';
 
@@ -149,5 +149,31 @@ def('neck', 'lei', colors => {
     g.ball(0.013, { at: [p.at[0] + n2.x, p.at[1] + n2.y, p.at[2] + n2.z], c: i % 2 ? '#FF9E8A' : '#FFF6E4' }, 5);
   }
   fl.dispose();
+  return { torso: g };
+});
+
+// a shawl of overlapping leaves over the shoulders, closed with a berry (leaves the tail in view)
+def('neck', 'leaf_shawl', colors => {
+  const leaf = pick(colors, 0, '#74C98A'), light = pick(colors, 1, '#B7E89A'), berry = pick(colors, 2, '#D9568A');
+  const g = new Geo();
+  const on = (a: number, r: number, y: number): V3 => [Math.sin(a) * r, y, Math.cos(a) * r * TORSO_Z];
+  const row = (n: number, off: number, neck: [number, number], mid: [number, number], tip: [number, number], w: number, tint: (i: number) => ColorLike): void => {
+    for (let i = 0; i < n; i++) {
+      const a = off + (i / n) * Math.PI * 2, out: V3 = [Math.sin(a) * 0.75, 0.66, Math.cos(a) * 0.75];
+      const path: V3[] = [on(a, ...neck), on(a, ...mid), on(a, ...tip)];
+      g.blade(path, t => 0.012 + w * Math.pow(Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.84)), 0.72), 0.0085, { c: { y: [lighten(tint(i), 0.12), shade(tint(i), 0.14)] }, sway: [0.25, 0] }, 12, out);
+      g.tube(path.map((p, k): V3 => [p[0] + out[0] * 0.0095, p[1] + out[1] * 0.0095 - (k === 2 ? 0.004 : 0), p[2] + out[2] * 0.0095]), 0.0032, { c: lighten(tint(i), 0.4), sway: [0.25, 0] }, 8, 4);
+    }
+  };
+  row(9, Math.PI / 9, [0.118, 0.452], [0.2, 0.402], [0.254, 0.312], 0.074, () => leaf);
+  row(8, 0, [0.112, 0.462], [0.168, 0.428], [0.208, 0.366], 0.058, i => (i % 2 ? light : mix(light, leaf, 0.35)));
+  // the berry that closes it, on two tiny leaves
+  const z = torsoFront(0, 0.43) + 0.05;
+  for (const s of [-1, 1]) g.ball(1, { at: [s * 0.036, 0.432, z - 0.004], rot: [-0.4, 0, s * -1.1], s: [0.016, 0.036, 0.009], c: shade(leaf, 0.2) }, 8);
+  g.ball(0.021, { at: [0, 0.43, z], c: shade(berry, 0.25) }, 8);
+  for (let i = 0; i < 11; i++) {
+    const y = 1 - (i + 0.5) / 5.5, a = i * 2.4, k = Math.sqrt(Math.max(0, 1 - y * y));
+    g.ball(0.0115, { at: [Math.cos(a) * k * 0.019, 0.43 + y * 0.021, z + Math.sin(a) * k * 0.019], c: i % 3 ? berry : lighten(berry, 0.25) }, 6);
+  }
   return { torso: g };
 });

@@ -823,4 +823,84 @@ const estela: NpcDialogue = {
   ],
 };
 
-export const DIALOGUE: Record<NpcId, NpcDialogue> = { tula, robin, castor, luna, coco, tito, brisa, mimi, olita, pino, estela };
+// Mora, the little skunk witch of the woods (Isla Shimu): playful, a bit mischievous, proud of her
+// sweet-smelling potions, counts her stirs. Never cooks animals (they are her friends).
+const mora: NpcDialogue = {
+  first: [
+    '¡Blup, blup! Soy Mora, brujita de las pociones. ¡Y huelo a vainilla!',
+    'Soy zorrillita, pero mis pociones huelen a pastel recién hecho. ¿A que sí?',
+    'Mi caldero hace magia con flores, conchas y frutas. Jamás con animalitos: son mis amigos.',
+    'Ven cuando quieras a mezclar. ¡Una vuelta, dos vueltas… y a ver qué sale!',
+  ],
+  daily: [
+    ['Hoy mi caldero hizo blup, blup, blup.', 'Eso significa que está feliz. ¡O que tiene hambre de flores!'],
+    ['Para revolver cuento las vueltas: una vuelta, dos vueltas…', 'Si me pierdo, empiezo otra vez. ¡Más vueltas, más diversión!'],
+    ['¿Sabías que una zorrillita puede oler a vainilla?', 'Yo sí. Es un secreto de familia. Shhh.'],
+    ['Un montoncito de flores y una pizca de risa…', '¡Eso nunca falla en una buena poción!'],
+    ['Mi sombrero puntiagudo tiene moritas.', 'Si me da hambre, me como una. ¡Sin que nadie me vea!'],
+    ['Las conchas hacen burbujas en el caldero.', 'Pop, pop, pop. Me río cada vez.'],
+    ['Bubble quiere decir burbuja. ¡Bubble, bubble!', 'Es mi palabra en inglés favorita. Suena a caldero.'],
+    ['Una vez el caldero estornudó.', '¡Salieron chispitas de colores por todo el bosque!'],
+    ['Las plumas hacen que todo sea más ligerito.', 'Si le pones una pluma a una poción, ¡casi flota!'],
+    ['Mi escoba y yo estamos aprendiendo a volar.', 'Por ahora solo brincamos bajito. ¡Pero con mucho estilo!'],
+    ['Las frutas dulces hacen pociones de sabor rico.', 'Aunque nadie las bebe de postre… bueno, yo un poquito.'],
+    ['Small es pequeño. Big es grande.', 'Mi caldero es big, y mis pociones chiquitas se llaman small. ¡Blup!'],
+    ['Cuando revuelvo a la derecha, la poción sale alegre.', 'Y a la izquierda, juguetona. ¿Cuál probamos hoy?'],
+    ['Los honguitos del bosque brillan en la noche.', 'Los cuido mucho. Yo solo tomo los que me regalan.'],
+    ['En mi cuarto tengo frasquitos de todos los colores.', 'Los pongo en fila: rosa, azul, verde… ¡un arcoíris de botellas!'],
+    ['Hoy me llegó un olor a pino.', 'Una piña de pino hace pociones que huelen a bosque. ¡Delicioso!'],
+    ['Light es luz. Cloud es nube. Snow es nieve.', 'Las tres palabras salen en mis pociones. ¡Blup, blup!'],
+    ['Una poción no es para asustar a nadie.', 'Es para jugar un ratito con colores, burbujas y flores.'],
+    ['Mi mamá zorrillo decía: «huele rico y sé amable».', 'Hago las dos cosas. ¡Y con mucho brillo!'],
+    ['Hoy conté cuarenta vueltas de cuchara.', '¡Me mareé! Pero la poción quedó espumosa.'],
+    ['Si no sabes qué mezclar, empieza con una flor.', 'Las flores siempre son buena idea. ¡Y huelen rico!'],
+  ],
+  levels: {
+    1: ['¡Ya somos amigos! Voy a guardar un frasquito con tu nombre.'],
+    2: ['Dos corazones. ¡Mi caldero hizo blup de alegría!'],
+    3: ['¡Te hice un sombrero de moritas, como el mío!', 'Es puntiagudo y huele a vainilla. ¡Póntelo!'],
+    4: ['¡Cuatro corazones! Contigo hasta las burbujas bailan.', 'Una vuelta, dos vueltas… ¡y una risa!'],
+    5: ['Cinco corazones, ¡qué poción tan linda es esta amistad!', 'Toma mi capita. Por dentro es verde como una hoja nueva.'],
+  },
+  giftLoved: [
+    '¡Eso va directo al caldero! Blup, blup, ¡qué felicidad!',
+    '¡Justo lo que quería! Hoy mi poción va a oler a gloria.',
+    '¡Para mí! Lo guardo en mi frasco más bonito.',
+  ],
+  giftLiked: [
+    '¡Gracias! Huele rico. Lo pongo en mi repisa de frascos.',
+    '¡Qué detalle! Blup, blup, me hiciste sonreír.',
+    'Gracias, de verdad. Lo voy a usar en una poción.',
+  ],
+  thanks: [
+    '¡Mil gracias! Tu ayuda es mi ingrediente favorito.',
+    '¡Blup, blup! Todo salió perfecto. Una vuelta de cuchara para ti.',
+    '¡Gracias! Hoy mi bosque huele más rico gracias a ti.',
+  ],
+  cheerTodo: [
+    '¿Tareas hoy? Empieza por una. Después otra. ¡Como vueltas de cuchara!',
+    'Una tarea, dos tareas… Cuéntalas conmigo y verás que no son tantas.',
+    'Mezcla un poquito de ganas y una pizca de risa. ¡Y a empezar!',
+    'Mi caldero se espera. Primero tus tareas, después la magia.',
+  ],
+  cheerDone: [
+    '¡Tareas listas! Esto merece un blup, blup de fiesta.',
+    '¡Día completo! Conté tus tareas: ¡ni una se escapó!',
+    'Hoy hiciste todo. ¡Eso es pura magia buena!',
+    '¡Qué gran día! Brindo con una poción de burbujas.',
+  ],
+  fiesta: [
+    ['En diciembre mi caldero huele a ponche.', '¡Huele tan rico que me dan ganas de bañarme en él!'],
+    ['Hice una piñata con forma de caldero.', 'Cuando se rompe, salen estrellitas. ¡Y una sorpresa!'],
+    ['En las posadas canto villancicos mientras revuelvo.', 'Una vuelta, dos vueltas… ¡Campana sobre campana!'],
+    ['Me puse un gorro de fiesta sobre el sombrero.', 'Quedé como un pastel con punta. ¡Blup!'],
+    ['Para Año Nuevo pido un deseo bonito.', 'Esta vez fue: «que todos huelan a vainilla».'],
+    ['Las luces de la isla parecen burbujitas de colores.', '¡Pop, pop, pop! Qué bonito se ve el bosque.'],
+    ['El 6 de enero se parte la rosca.', 'Yo busco el muñequito oliendo la masa. ¡Soy zorrillita!'],
+    ['Preparé una poción de chispas para las fiestas.', 'Salen estrellitas de la cuchara. ¡Ven a verlas!'],
+    ['En diciembre hace frío en el bosque.', 'Mi caldero es mi estufita. ¡Blup, calientito!'],
+    ['Las fiestas son la mejor receta: amigos, risas y algo rico.', 'Revuélvelo todo con cariño. ¡Listo!'],
+  ],
+};
+
+export const DIALOGUE: Record<NpcId, NpcDialogue> = { tula, robin, castor, luna, coco, tito, brisa, mimi, olita, pino, estela, mora };

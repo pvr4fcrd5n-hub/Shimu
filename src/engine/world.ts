@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
+  BrewCue, CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -16,7 +16,9 @@ import { TAU, angleDelta, clamp, damp, smoothstep } from './kit/math';
 import { Stage, type Quality } from './render/stage';
 import { Actor, wearParts } from './world/actor';
 import { FishingScene } from './world/fishing';
+import { BrewScene } from './world/brew';
 import { PET_AT, PetFollower, PetScene } from './world/pet';
+import { PotionFx, type PotionLook } from './world/potion';
 import { Ambient, Markers, Particles, Rings, SNOW_FLAKES, Snow } from './world/fx';
 import { Island } from './world/island';
 import { Thumbs } from './world/thumbs';
@@ -90,7 +92,12 @@ class WorldImpl implements World {
   /** Mi mascota: the pet's corner ('pet' mode), and the player's own pet walking behind them. */
   private petScene = new PetScene(this.particles);
   private petLook: PetLook | null = null;
+  /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
+  private brewScene = new BrewScene(this.particles);
+  private potion = new PotionFx(this.particles);
   private follower: PetFollower | null = null;
+  /** Where round the pot the stirring finger was last (rad; null = too near the middle to tell). */
+  private stirA: number | null = null;
   /** px a finger has moved over the pet since the last 'rub'. */
   private rubbed = 0;
   private markers = new Markers();
@@ -182,7 +189,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.potion.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -389,6 +396,21 @@ class WorldImpl implements World {
 
   pet(cue: PetCue): void { if (this.modeV === 'pet') this.petScene.cue(cue); }
 
+  brew(cue: BrewCue): void {
+    if (this.modeV !== 'brew') return;
+    // a find thrown from a chip on the screen starts where the finger was, a little in front of the pot
+    if (cue.op === 'drop' && cue.from) {
+      const r = this.rayAt(cue.from.x, cue.from.y);
+      if (r) this.brewScene.setHand(r.at(this.camD * 0.62, new THREE.Vector3()));
+    }
+    this.brewScene.cue(cue);
+  }
+
+  setPotion(potion: PotionLook | null, opts: { puff?: boolean } = {}): void {
+    this.potion.set(potion, this.player);
+    if (potion && opts.puff) { this.potion.puff(this.player, potion.colors); this.player.critter.play('spin'); }
+  }
+
   // ── spot overrides (casita lots) and the inside of a casita ──
   setSpots(overrides: Record<string, { off?: boolean; label?: string }>): void {
     this.spotOv = { ...overrides };
@@ -438,7 +460,8 @@ class WorldImpl implements World {
     this.modeV = mode;
     this.talk = opts.target ?? (opts.npc ? { kind: 'npc', id: opts.npc } : null);
     if (mode !== 'dialogue' && mode !== 'lesson') this.talkPick = null;
-    if (mode !== 'explore') { this.releaseStick(); this.player.cancel(false); }
+    // (walking round to their side of the cauldron goes on when only the covered area changed)
+    if (mode !== 'explore') { this.releaseStick(); if (mode !== 'brew' || prev !== 'brew') this.player.cancel(false); }
     if (mode === 'dialogue' || mode === 'lesson') {
       const i = this.talk ? this.info(this.talk) : null;
       if (i) this.player.face(i.x, i.z);
@@ -456,6 +479,10 @@ class WorldImpl implements World {
       if (mode === 'pet') this.petScene.enter();
     }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
+    // Pociones: Mora's cauldron comes to life, and goes back to its own when the mode ends
+    const pot = mode === 'brew' ? this.isl?.spots.find(q => q.def.service === 'potions' && (this.talk?.kind !== 'spot' || q.def.id === this.talk.id)) : undefined;
+    if (pot && this.isl) { if (prev !== 'brew') this.ptr = null; this.brewScene.enter(pot, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === 'mora')?.actor ?? null); }
+    else if (this.brewScene.active) this.brewScene.exit();
     // Pesca: the player takes the rod out on the spot, and puts it away when the mode ends
     const spot = mode === 'fishing' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id && q.def.service === 'fishing') : undefined;
     if (spot && this.isl) { this.player.critter.stop(); this.fish.enter(spot, this.isl, this.player); }
@@ -531,7 +558,7 @@ class WorldImpl implements World {
       const path = isl.nav.path(p.x, p.z, gx, gz);
       if (!path) { resolve(false); return; }
       if (p.critter.emoting) p.critter.stop();
-      p.follow(path, 4.8, ok => {
+      p.follow(path, 4.8 * this.potion.speed, ok => {
         if (ok && tgt) {
           const i = this.info(tgt);
           if (i) p.face(i.x, i.z);
@@ -690,6 +717,9 @@ class WorldImpl implements World {
       this.markers.update(t);
       this.rings.update(dt, t);
       this.fish.update(dt, t, stage.camera, this.camYaw, FX.uGlow.value);
+      this.brewScene.update(dt, t);
+      this.brewScene.billboard(stage.camera, t);
+      this.potion.update(dt, t, p, isl, this.modeV === 'explore', p.critter.root.visible);
       const moving = p.speed > 0.4;
       if (moving !== this.wasMoving) { this.wasMoving = moving; this.emit('moving', { moving }); }
       if (p.speed > 3.6) {
@@ -759,7 +789,7 @@ class WorldImpl implements World {
     }
     const mag = this.inputOn && this.modeV === 'explore' ? Math.min(1, Math.hypot(sx, sy)) : 0;
     if (mag > 0.14) {
-      const sp = 2.3 + 2.9 * smoothstep(0.4, 0.85, mag);
+      const sp = (2.3 + 2.9 * smoothstep(0.4, 0.85, mag)) * this.potion.speed;
       p.wishX = (sx / mag) * sp; p.wishZ = (sy / mag) * sp;
     } else { p.wishX = 0; p.wishZ = 0; }
   }
@@ -773,6 +803,7 @@ class WorldImpl implements World {
       if (!out) continue;
       const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz);
       const talking = !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore';
+      if (this.brewScene.watch(a, dt)) { a.update(dt, t, isl); continue; }
       if (d < 2.9 || talking) {
         if (a.walking) a.cancel(false);
         if (a.critter.emoting === 'sit') a.critter.stop();
@@ -951,6 +982,10 @@ class WorldImpl implements World {
       tx = sp.x; tz = sp.z - 7; ty = 1.4;
       dist = portrait ? 34 : 27; pitch = 0.5; range = 26;
       yaw = Math.sin(this.time * 0.07) * 0.5;
+    } else if (mode === 'brew' && this.brewScene.active) {
+      const v = this.brewScene.view(portrait);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 9;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'fishing' && this.fish.active) {
       // Pesca: the player on one side and the float on the other, seen from the side the rod is on
       const v = this.fish.view(portrait);
@@ -990,7 +1025,7 @@ class WorldImpl implements World {
     } else {
       // how many world units fit across the screen: a phone held upright is narrow, so it comes in closer
       const W = portrait ? 5.4 : clamp(11 + aspect * 2.6, 13, 17);
-      dist = clamp(W / (2 * tanH * aspect), 12, 26);
+      dist = clamp(W / (2 * tanH * aspect), 12, 26) * (1 + (this.potion.size - 1) * 0.24); // a giant gets more room, a tiny one is seen closer
       tx = p.x + p.vx * 0.22; tz = p.z + p.vz * 0.22; ty = p.y + 0.6;
       pitch = 0.68; offY = 0.07; range = clamp(dist * 0.8, 14, 20);
     }
@@ -1068,6 +1103,15 @@ class WorldImpl implements World {
     }
     const studio = STUDIO_MODES.includes(this.modeV);
     const petMode = this.modeV === 'pet';
+    if (this.modeV === 'brew') {
+      // a finger going round the pot turns the spoon
+      if (!this.inputOn || !this.brewScene.canStir) return;
+      const r = this.rayAt(e.clientX, e.clientY);
+      this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: e.timeStamp, stick: false };
+      this.stirA = r ? this.brewScene.angleAt(r) : null;
+      try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      return;
+    }
     if (!studio && !petMode && (!this.inputOn || this.modeV !== 'explore')) return;
     if (petMode && !this.inputOn) return;
     this.rubbed = 0;
@@ -1098,6 +1142,21 @@ class WorldImpl implements World {
       return;
     }
     if (STUDIO_MODES.includes(this.modeV)) { this.turn(e.clientX - q.x); q.x = e.clientX; q.stick = true; return; }
+    if (this.modeV === 'brew') {
+      // every point the finger went through, not only one per frame: on a slow device a quick stir
+      // covers more than half a turn between two frames, and its direction could not be told
+      const steps = e.getCoalescedEvents?.() ?? [];
+      for (const m of steps.length ? steps : [e]) {
+        q.x = m.clientX; q.y = m.clientY;
+        const r = this.rayAt(q.x, q.y), a = r ? this.brewScene.angleAt(r) : null;
+        if (a !== null && this.stirA !== null && this.brewScene.canStir) {
+          const d = angleDelta(this.stirA, a);
+          if (d) { this.brewScene.push(d); this.emit('brewStir', { by: -d / TAU }); }
+        }
+        this.stirA = a;
+      }
+      return;
+    }
     if (this.modeV === 'pet') {
       // a finger moving over the pet rubs it (soap in the bath, a caress any other time)
       const step = Math.hypot(e.clientX - q.x, e.clientY - q.y);
@@ -1149,6 +1208,7 @@ class WorldImpl implements World {
       }
       return;
     }
+    if (this.modeV === 'brew') return;
     if (this.modeV === 'pet') {
       if (!q.stick && e.type === 'pointerup' && e.timeStamp - q.t0 < 600) {
         const r = this.rayAt(q.x, q.y);
@@ -1303,6 +1363,6 @@ class WorldImpl implements World {
     if (!path) return;
     this.rings.tapAt(open[0], isl.heightAt(open[0], open[1]), open[1]);
     if (this.player.critter.emoting) this.player.critter.stop();
-    this.player.follow(path, 4.8);
+    this.player.follow(path, 4.8 * this.potion.speed);
   }
 }

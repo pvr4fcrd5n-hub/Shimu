@@ -1,20 +1,21 @@
 /**
- * Mochila (`bag`, full): Hallazgos, Semillas, Cajas, Otros. Things are big tiles with their count;
+ * Mochila (`bag`, full): Hallazgos, Semillas, Cajas, Pociones (once Mora taught one), Otros. Things are big tiles with their count;
  * tapping one opens its card (picture, name, the English word with a speaker, rarity, how many,
  * what it is for). Boxes are opened in `box`. Ropa lives in its own screen (a card in Otros says so).
  * "Nuevo" marks clear when the kid leaves a tab (or closes the Mochila) after seeing them.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { boxList, inventory, type BagItem } from '../../core/selectors';
+import { boxList, inventory, potionBook, type BagItem, type PotionBagItem } from '../../core/selectors';
 import type { BoxTier, Rarity } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, EmptyState, Icon, Panel, Sheet, Tabs, cx, formatNumber, uiSound, type TabItem } from '../kit';
 import { RarityTag, TIER_INFO, ThingTile } from './bag/things';
 import { BoxArt } from './box/BoxArt';
+import { BottlePic, drink } from './potions/shared';
 import './Bag.css';
 
-type Tab = 'finds' | 'seeds' | 'boxes' | 'other';
+type Tab = 'finds' | 'seeds' | 'boxes' | 'potions' | 'other';
 const TIERS: BoxTier[] = ['big', 'medium', 'small'];
 
 /** The card of one thing: big picture, English word, rarity, count and what it is for. */
@@ -87,21 +88,42 @@ function BoxRow({ tier, count, onOpen, index }: { tier: BoxTier; count: number; 
   );
 }
 
+function PotionRow({ it, index }: { it: PotionBagItem; index: number }) {
+  const app = useApp();
+  const def = app.game.data.items[it.item];
+  return (
+    <li class="s-bag__potion" style={{ animationDelay: `${index * 50}ms` }} data-item={it.item}>
+      <span class="s-bag__potion-pic"><BottlePic item={it.item} size={76} /><b aria-label={`Tienes ${it.qty}`}>×{it.qty}</b></span>
+      <div class="s-bag__potion-text">
+        <span class="s-bag__potion-name">{it.name}</span>
+        {def?.potion && (
+          <button type="button" class="s-bag__potion-en" lang="en" onClick={() => { uiSound('tap'); app.say(def.potion!.english, 'en'); }} aria-label={`En inglés: ${def.potion.english}. Escuchar`}>
+            <Icon name="speaker" size={20} mono />{def.potion.english}
+          </button>
+        )}
+        <span class="s-bag__potion-desc">{def?.desc}</span>
+      </div>
+      <Button variant="primary" icon="glass" onClick={() => drink(app, it.item)} class="s-bag__potion-go">Tomar</Button>
+    </li>
+  );
+}
+
 function BagScreen({ props, close }: ScreenComponentProps<'bag'>) {
   const app = useApp();
   const pid = useProfileId();
   const inv = useSave((s, env) => (pid ? inventory(s, env, pid) : null), [pid]);
   const boxes = useSave(s => (pid ? boxList(s, pid) : null), [pid]);
+  const brewed = useSave((s, env) => (pid ? potionBook(s, env, pid).brewed : 0), [pid]);
   const [tab, setTab] = useState<Tab>(props.tab ?? 'finds');
   const [open, setOpen] = useState<BagItem | null>(null);
   const seen = useRef(new Set<string>());
 
-  const lists: Record<Exclude<Tab, 'boxes'>, BagItem[]> = {
+  const lists: Record<Exclude<Tab, 'boxes' | 'potions'>, BagItem[]> = {
     finds: inv?.finds ?? [],
     seeds: inv?.seeds ?? [],
     other: [...(inv?.gifts ?? []), ...(inv?.stickers ?? []), ...(inv?.other ?? [])],
   };
-  const list = tab === 'boxes' ? [] : lists[tab];
+  const list = tab === 'boxes' || tab === 'potions' ? [] : lists[tab];
 
   useEffect(() => { for (const it of list) if (it.fresh) seen.current.add(it.item); }, [tab, inv]);
   const flushSeen = (): void => {
@@ -117,6 +139,7 @@ function BagScreen({ props, close }: ScreenComponentProps<'bag'>) {
     { id: 'finds', label: 'Hallazgos', icon: 'shell', dot: tab !== 'finds' && fresh(lists.finds) },
     { id: 'seeds', label: 'Semillas', icon: 'seed', dot: tab !== 'seeds' && fresh(lists.seeds) },
     { id: 'boxes', label: 'Cajas', icon: 'gift', count: boxes?.boxes.length || undefined },
+    ...(brewed > 0 || inv?.potions.length || tab === 'potions' ? [{ id: 'potions' as const, label: 'Pociones', icon: 'potion' as const }] : []),
     { id: 'other', label: 'Otros', icon: 'sparkle', dot: tab !== 'other' && fresh(lists.other) },
   ];
   const pick = (t: Tab): void => { flushSeen(); setTab(t); };
@@ -134,7 +157,7 @@ function BagScreen({ props, close }: ScreenComponentProps<'bag'>) {
       iconTone="honey"
       onClose={close}
       class="s-bag"
-      tabs={<Tabs items={tabs} value={tab} onChange={pick} label="Qué ver" tone="honey" idBase="s-bag" class="t-tabs-fit" />}
+      tabs={<Tabs items={tabs} value={tab} onChange={pick} label="Qué ver" tone="honey" idBase="s-bag" class={cx('t-tabs-fit', tabs.length > 4 && 't-tabs-fit--many')} />}
     >
       <div role="tabpanel" id={`s-bag-panel-${tab}`} aria-labelledby={`s-bag-tab-${tab}`} class="s-bag__panel" key={tab}>
         {tab === 'boxes' ? (
@@ -148,6 +171,16 @@ function BagScreen({ props, close }: ScreenComponentProps<'bag'>) {
           ) : (
             <EmptyState icon="gift" title="Aún no tienes cajas"
               text="Las ganas al completar tu día, al subir de nivel y con tu racha." />
+          )
+        ) : tab === 'potions' ? (
+          inv?.potions.length ? (
+            <>
+              <p class="s-bag__lead"><Icon name="sparkle" size={26} />Tómate una y mira qué pasa. El efecto dura 10 minutos.</p>
+              <ul class="s-bag__potions">{inv.potions.map((it, i) => <PotionRow key={it.item} it={it} index={i} />)}</ul>
+            </>
+          ) : (
+            <EmptyState icon="potion" title="Ya no te quedan pociones"
+              text="Prepara más con Mora, en su claro del bosquecito." />
           )
         ) : list.length ? (
           <>

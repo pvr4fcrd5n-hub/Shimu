@@ -235,6 +235,9 @@ const MORE: ItemDef[] = [
   fu('fu_easel', 'fu_easel', 'Caballete de Arte', [X.tan, P.cloud, P.rose], 2, { shop: [100, 6] }),
   fu('fu_piano', 'fu_piano', 'Pianito Vertical', [X.chestnut, P.cream], 4, { desc: 'Suena bonito aunque sea chiquito.' }),
   fu('fu_snow_globe', 'fu_snow_globe', 'Esfera de Nieve', [X.cherry, P.sky], 3, { shop: [180, 1], sources: FIESTA_SRC, fiesta: true }),
+  // ── Mora's prizes: a page of her recipe book brewed (never sold, never in a box) ──
+  fu('fu_cauldron', 'fu_cauldron', 'Caldero Burbujeante', ['#5B4A86', '#8CE0B0', '#F6FF9E'], 3, { sources: ['friend'], desc: 'Regalo de Mora. Hace blup, blup, blup.' }),
+  fu('fu_potions', 'fu_potions', 'Repisa de Pociones', [X.chestnut, '#8E7BEA', '#8CE0B0'], 3, { sources: ['friend'], desc: 'Los frascos brillan cuando se hace de noche.' }),
   // ── shop tier 15: the aquarium and a sea-at-night look (sold only) ──
   fu('fu_aquarium', 'fu_aquarium', 'Acuario de Arrecife', [P.cream, P.aqua, X.tangerine], 3,
     { shop: [300, 15], sources: HIGH_SRC, desc: 'Tres pececitos que nadan todo el día.' }),

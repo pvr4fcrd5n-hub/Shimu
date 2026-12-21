@@ -33,7 +33,7 @@ const FRIEND_SPECIES: Record<string, string> = {
   tula: 'tortuga', robin: 'petirrojo', castor: 'castor', luna: 'ajolote',
   coco: 'capibara', tito: 'mapache', brisa: 'pelicano', mimi: 'colibri',
 };
-const NPC_SPECIES = ['tortuga', 'castor', 'petirrojo', 'capibara', 'mapache', 'pelicano', 'colibri', 'borreguito'];
+const NPC_SPECIES = ['tortuga', 'castor', 'petirrojo', 'capibara', 'mapache', 'pelicano', 'colibri', 'borreguito', 'zorrillo'];
 
 const ICONS = new Set(('explore quests boxes bag outfits fly map home shop pearl star heart xp streak freeze check ' +
   'close back next plus minus edit trash lock unlock speaker mute music settings mail gift parent calendar clock ' +
@@ -170,8 +170,8 @@ describe('outfits', () => {
     const box = boxPool();
     expect(box.length).toBeGreaterThanOrEqual(95);
     for (const r of [1, 2, 3, 4] as Rarity[]) expect(box.filter(o => o.rarity === r).length, `rarity ${r}`).toBeGreaterThan(4);
-    // The one exception: the team ladder's last piece (earned together, never sold or boxed).
-    for (const o of outfits.filter(o => o.rarity === 4 && o.id !== 'o_team_crown')) expect(o.sources, o.id).toEqual(['box']);
+    // The exceptions: the team ladder's last piece (earned together) and Mora's page prize (earned brewing); never sold or boxed.
+    for (const o of outfits.filter(o => o.rarity === 4 && o.id !== 'o_team_crown' && o.id !== 'o_potion_broom')) expect(o.sources, o.id).toEqual(['box']);
     // Enough Común/Especial so a 21-day break (55–65 pieces, mostly low rarity) never runs dry of new ones.
     expect(box.filter(o => o.rarity <= 2).length).toBeGreaterThanOrEqual(65);
   });

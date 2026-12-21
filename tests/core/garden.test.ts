@@ -629,8 +629,8 @@ describe('Aventuras', () => {
     const solo = make();
     solo.run(s => { s.profiles[solo.pid()].inventory = { ga_swing: 1 }; });
     const offered = new Set<string>();
-    for (let d = 0; d < 40; d++) {
-      const day = `2027-01-${String(1 + (d % 28)).padStart(2, '0')}`;
+    for (let d = 0; d < 84; d++) { // 84 distinct days: the Aventura catalog keeps growing
+      const day = `2027-0${1 + Math.floor(d / 28)}-${String(1 + (d % 28)).padStart(2, '0')}`;
       for (const q of pickIslandQuests(solo.ctx(), prof(solo), day, [], 0, { siblings: false })) offered.add(q.template);
     }
     expect(offered.has('q_home_decorate')).toBe(true);

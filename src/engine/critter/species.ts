@@ -512,6 +512,61 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
   // ── Pets (Mi mascota): small critters, one inside each kind of egg ──
 
   /** Chick: downy and round, a little beak, stubby wings, three feathers on top. */
+  // ── Mora, the little skunk witch: a cream stripe from her brow over her head, and a plume of a tail ──
+  zorrillo: base({
+    nose: 'dot', noseColor: 'accent', mouth: 'w', wag: true,
+    face: { eyeX: 0.12, eyeY: -0.02, eyeS: 1.04, blushX: 0.182, blushY: -0.09, noseY: -0.055, mouthY: -0.09 },
+    muzzle: { w: 0.098, h: 0.062, y: -0.084, d: 0.046 },
+    ear(side, g, c, H) {
+      g.ball(1, { at: [0, 0.052, 0], s: [0.078, 0.084, 0.042], c: { y: [c.fur, mix(c.fur, c.belly, 0.12)] } }, 14);
+      g.ball(1, { at: [0, 0.05, 0.026], s: [0.05, 0.056, 0.022], c: '#FFB3C9' }, 12);
+      return { at: H.D(side * 0.7, 0.68, 0.04, -0.035), rot: [-0.05, side * 0.2, -side * 0.55] };
+    },
+    tail(g, c) {
+      // held high behind her: plum at the sides, a wide cream stripe down the middle, a cream curl at the tip
+      const fur = mix(c.fur, c.fur, 0), lo = mix(c.fur, c.dark, 0.16), cream = mix(c.belly, c.belly, 0);
+      const out = new THREE.Color();
+      const path: V3[] = [[0, 0, 0], [0, -0.01, -0.11], [0.03, 0.08, -0.25], [0.07, 0.28, -0.33], [0.09, 0.5, -0.33], [0.07, 0.68, -0.27], [0.02, 0.76, -0.17], [-0.02, 0.72, -0.09]];
+      // a few soft puffs along it, so it reads as thick hair and not as a tube
+      const girth = (t: number): number => (0.036 + 0.116 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.05 + t * 0.95)), 0.62)) * (1 + 0.042 * Math.sin(t * 25 + 0.6) * smooth(0.14, 0.32, t));
+      const spine = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.5).getSpacedPoints(60);
+      g.taper(path, girth, {
+        c: { fn: p => {
+          let k = 0;
+          for (let i = 1; i < spine.length; i++) if (spine[i].distanceToSquared(p) < spine[k].distanceToSquared(p)) k = i;
+          const t = k / 60, across = Math.abs(p.x - spine[k].x) / Math.max(0.02, girth(t));
+          return out.copy(lo).lerp(fur, Math.min(1, t * 2.4)).lerp(cream, Math.max(smooth(0.66, 0.5, across) * smooth(0.08, 0.2, t), smooth(0.76, 0.84, t)));
+        } },
+      }, 60, 30);
+      return { at: [0, 0.16, -0.13] };
+    },
+    headExtras(g, c, H) {
+      // the stripe is its own thin skin over the skull, so its edge stays clean: a rounded point
+      // between the eyes, wide over the crown, down to the nape
+      const V = 40, U = 12, pos: number[] = [], idx: number[] = [];
+      for (let j = 0; j <= V; j++) {
+        const v = j / V, a = 1.42 - v * 3.55; // angle from the front (z) over the top (y) to the back
+        const w = 0.34 * Math.sqrt(Math.min(1, v / 0.3)) * (0.42 + 0.58 * smooth(0.02, 0.4, v)) * (1 - 0.35 * smooth(0.6, 1, v)) * Math.sqrt(Math.min(1, (1 - v) / 0.1));
+        for (let i = 0; i <= U; i++) {
+          const u = (i / U) * 2 - 1;
+          pos.push(...H.D(u * w, Math.cos(a), Math.sin(a), 0.0065 - 0.0105 * u * u * u * u));
+        }
+      }
+      for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) {
+        const a = j * (U + 1) + i, b = a + U + 1;
+        idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+      const skin = new THREE.BufferGeometry();
+      skin.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      skin.setIndex(idx);
+      skin.computeVertexNormals();
+      g.add(skin, { c: c.belly });
+    },
+    torsoExtras(g, c) {
+      // the stripe goes on down her back
+      g.ball(1, { at: [0, 0.29, -0.118], s: [0.062, 0.16, 0.05], c: c.belly }, 14);
+    },
+  }),
   pollito: base({
     scale: 0.5,
     head: { a: 0.302, b: 0.276, c: 0.28, y: 0.2, z: 0.012 },

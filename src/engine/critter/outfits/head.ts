@@ -1,7 +1,7 @@
 /** Head slot: hats, crowns and headbands (skull space, see ../outfits.ts). */
 import * as THREE from 'three';
 import { Geo, type V3 } from '../../kit/geo';
-import { col, lighten, shade } from '../../kit/palette';
+import { col, lighten, shade, type ColorLike } from '../../kit/palette';
 import { SK, SKZ, capShell, def, ellipse, extrudeGeo, flowerGeo, softPoly, headBand, knit, latheFn, onSkull, openShell, pick, qYawUp, sectorsY, skullR } from './fit';
 
 /** A fluffy pom-pom: a ball with a few soft bumps. */
@@ -164,6 +164,64 @@ def('head', 'hat_explorer', colors => {
 });
 
 // ── wizard hat ──
+/** A blackberry: a cluster of shiny beads with a little green cap. */
+function berryAt(g: Geo, at: V3, r: number, c: ColorLike): void {
+  g.ball(r * 0.8, { at, c: shade(c, 0.3) }, 8);
+  for (let i = 0; i < 13; i++) {
+    const y = 1 - (i + 0.5) / 6.5, a = i * 2.4, k = Math.sqrt(Math.max(0, 1 - y * y));
+    g.ball(r * 0.4, { at: [at[0] + Math.cos(a) * k * r * 0.72, at[1] + y * r * 0.8, at[2] + Math.sin(a) * k * r * 0.72], c: i % 3 ? c : lighten(c, 0.22) }, 6);
+  }
+  for (let i = 0; i < 4; i++) g.ball(1, { at: [at[0] + Math.cos(i * 1.57) * r * 0.42, at[1] + r * 0.92, at[2] + Math.sin(i * 1.57) * r * 0.42], s: [r * 0.36, r * 0.12, r * 0.36], c: '#8FD48A' }, 6);
+}
+
+// Mora's hat: a brim like a big leaf, a soft plum cone that flops to one side, blackberries on the vine
+def('head', 'hat_mora', colors => {
+  const hat = pick(colors, 0, '#B49CF2'), leaf = pick(colors, 1, '#74C98A'), berry = pick(colors, 2, '#D9568A');
+  const g = new Geo();
+  const N = 6;
+  const wave = (v: THREE.Vector3, phi: number): void => {
+    const r = Math.hypot(v.x, v.z), edge = Math.min(1, Math.max(0, (r - 0.24) / 0.2)), lobe = Math.pow(Math.abs(Math.cos((phi * N) / 2)), 0.7);
+    const k = 1 + edge * (0.13 * lobe - 0.07);
+    v.x *= k; v.z *= k * SKZ * 1.03;
+    v.y += edge * (0.03 * lobe - 0.012);
+  };
+  latheFn(g, [[0.2, 0.162], [0.29, 0.158], [0.38, 0.142], [0.436, 0.122], [0.434, 0.111], [0.38, 0.124], [0.29, 0.142], [0.2, 0.148]], { c: { y: [shade(leaf, 0.16), lighten(leaf, 0.16)] } }, 60, wave);
+  // the ribs of the leaf
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, dir = (r: number, y: number): V3 => [Math.sin(a) * r, y, Math.cos(a) * r * SKZ * 1.03];
+    g.tube([dir(0.262, 0.163), dir(0.35, 0.154), dir(0.446, 0.1415)], 0.0052, { c: lighten(leaf, 0.42) }, 8, 5);
+  }
+  // the cone: up, over, and down again at the tip
+  const cone = new Geo();
+  const path: V3[] = [[0, 0.145, 0], [0, 0.28, -0.004], [0.012, 0.41, -0.022], [0.055, 0.525, -0.05], [0.135, 0.585, -0.07], [0.215, 0.565, -0.075], [0.262, 0.495, -0.07]];
+  cone.taper(path, t => 0.244 * Math.pow(1 - t, 0.95) + 0.016, { c: { y: [shade(hat, 0.08), lighten(hat, 0.16)] } }, 26, 20, false);
+  g.merge(cone, { s: [1, 1, SKZ] });
+  // soft folds where it bends
+  g.tube([[-0.09, 0.42, 0.1 * SKZ], [0.0, 0.405, 0.125 * SKZ], [0.09, 0.42, 0.085 * SKZ]], 0.009, { c: shade(hat, 0.14) }, 10, 6);
+  g.tube([[-0.035, 0.52, 0.06 * SKZ], [0.05, 0.488, 0.078 * SKZ], [0.12, 0.505, 0.03 * SKZ]], 0.008, { c: shade(hat, 0.14) }, 10, 6);
+  berryAt(g, [0.268, 0.452, -0.07 * SKZ], 0.032, berry);
+  // the vine round the cone, leaves and three berries at the front
+  const vine: V3[] = [];
+  for (let i = 0; i <= 26; i++) { const a = (i / 26) * Math.PI * 2; vine.push([Math.sin(a) * 0.243, 0.196 + 0.01 * Math.sin(a * 5), Math.cos(a) * 0.243 * SKZ]); }
+  g.tube(vine, 0.013, { c: shade(leaf, 0.22) }, 52, 6);
+  const on = (a: number, y: number, r = 0.25): V3 => [Math.sin(a) * r, y, Math.cos(a) * r * SKZ];
+  for (const [a, y, roll] of [[-0.62, 0.215, 0.7], [0.3, 0.225, -0.8], [1.5, 0.205, 0.5], [-1.6, 0.21, -0.4], [2.6, 0.205, 0.6], [-2.7, 0.21, -0.5]] as const)
+    g.ball(1, { at: on(a, y, 0.255), q: qYawUp(a, 0.15, roll), s: [0.03, 0.055, 0.012], c: { y: [shade(leaf, 0.1), lighten(leaf, 0.2)] } }, 10);
+  berryAt(g, on(-0.34, 0.2, 0.27), 0.036, berry);
+  berryAt(g, on(-0.08, 0.186, 0.278), 0.034, lighten(berry, 0.12));
+  berryAt(g, on(-0.2, 0.243, 0.262), 0.031, shade(berry, 0.08));
+  // a patch she sewed herself
+  const patchAt = on(0.95, 0.31, 0.195);
+  g.box(0.075, 0.075, 0.014, { at: patchAt, q: qYawUp(0.95, 0.42, 0.18), c: lighten(berry, 0.45) }, 0.012);
+  for (const [x, y] of [[-0.03, 0.03], [0.03, 0.03], [0.03, -0.03], [-0.03, -0.03]] as const) {
+    const v = new THREE.Vector3(x, y, 0.009).applyQuaternion(qYawUp(0.95, 0.42, 0.18));
+    g.ball(0.0055, { at: [patchAt[0] + v.x, patchAt[1] + v.y, patchAt[2] + v.z], c: '#FFFFFF' }, 5);
+  }
+  const out = new Geo();
+  out.merge(g, { rot: [-0.09, 0, 0.04] });
+  return { head: out };
+});
+
 def('head', 'hat_wizard', colors => {
   const hat = pick(colors, 0, '#9B84DC'), band = pick(colors, 1, '#FFE27A'), star = pick(colors, 2, '#FFE27A');
   const g = new Geo();

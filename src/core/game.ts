@@ -46,6 +46,7 @@ import * as home from './home';
 import * as cloud from './cloud';
 import * as telescope from './telescope';
 import * as fishing from './fishing';
+import * as potions from './potions';
 import * as games from './games';
 import * as pet from './pet';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
@@ -218,6 +219,12 @@ export interface GameActions {
   observeConstellation(id: string): Result<telescope.TelescopeResult>;
   /** Pesca: the catch in `slot` of the fishing spot is out of the water (once a day per slot; written at once). */
   catchFish(spot: string, slot: number): Result<fishing.CatchResult>;
+  /** Pociones de Mora: brew a potion from the finds dropped in the cauldron (one entry per unit; written at once). */
+  brewPotion(item: ItemId, used: ItemId[]): Result<potions.BrewResult>;
+  /** Drink a bottle from the Mochila: its effect lasts 10 minutes (written at once). */
+  drinkPotion(item: ItemId): Result<potions.DrinkResult>;
+  /** End the potion's effect now (written at once). */
+  stopPotion(): Result<null>;
   /** Juegos de pensar: a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
   winGame(id: games.GameId, level: number): Result<games.GameResult>;
   // ── Mi mascota (core/pet.ts) ──
@@ -649,6 +656,9 @@ export function createGame(opts: GameOptions): Game {
     hitPinata: () => mine('hitPinata', (s, ctx, pid) => world.hitPinata(s, ctx, pid), true),
     cutRosca: () => mine('cutRosca', (s, ctx, pid) => world.cutRosca(s, ctx, pid), true),
     observeConstellation: id => mine('observeConstellation', (s, ctx, pid) => telescope.observeConstellation(s, ctx, pid, id), true),
+    brewPotion: (item, used) => mine('brewPotion', (s, ctx, pid) => potions.brewPotion(s, ctx, pid, item, used), true),
+    drinkPotion: item => mine('drinkPotion', (s, ctx, pid) => potions.drinkPotion(s, ctx, pid, item), true),
+    stopPotion: () => mine('stopPotion', (s, ctx, pid) => potions.stopPotion(s, ctx, pid), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
     petChoose: species => mine('petChoose', (s, ctx, pid) => pet.choosePet(s, ctx, pid, species), true),

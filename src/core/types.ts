@@ -248,6 +248,8 @@ export interface Profile {
   stats: Record<string, number>;
   /** Mi mascota: absent until the player chooses an egg. */
   pet?: PetState;
+  /** Pociones de Mora: absent until the player brews the first one. */
+  potions?: PotionState;
   /** Aventuras: island quest template id → the last day it was offered (least recent comes first; v4). */
   questSeen: Record<string, DayKey>;
   /**
@@ -263,7 +265,7 @@ export type SpeciesId = 'gatito' | 'conejito' | 'osito' | 'zorrito' | 'ajolote' 
 export const SPECIES: readonly SpeciesId[] = ['gatito', 'conejito', 'osito', 'zorrito', 'ajolote', 'perrito', 'panda', 'unicornio'];
 
 /** Species only friends (NPCs) can be. They share the critter rig with the player species. */
-export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri' | 'borreguito';
+export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri' | 'borreguito' | 'zorrillo';
 /** Species only pets can be (Mi mascota). Small critters on the same rig; one hatches from each kind of egg. */
 export type PetSpeciesId = 'pollito' | 'dragoncito' | 'pinguinito' | 'ranita';
 export const PET_SPECIES: readonly PetSpeciesId[] = ['pollito', 'dragoncito', 'pinguinito', 'ranita'];
@@ -294,6 +296,26 @@ export const PET_NEEDS: readonly PetNeed[] = ['food', 'clean', 'fun'];
 export const PET_SLOTS: readonly OutfitSlot[] = ['head', 'face', 'neck'];
 /** Tricks a pet learns as Cariño grows. */
 export type PetTrick = 'spin' | 'dance';
+
+/**
+ * What a potion does to its player for a while. It only changes how the player looks and moves on the
+ * islands (drawn by src/engine/world/potion.ts): never what anything costs, pays or needs.
+ */
+export type PotionEffect =
+  | 'bubbles' | 'tiny' | 'swift' | 'giant' | 'rainbow' | 'flowers'
+  | 'butterflies' | 'glow' | 'cloud' | 'snow' | 'colors' | 'stars';
+
+/** Pociones de Mora (rules in src/core/potions.ts, recipes in src/data/potions.ts). The bottles themselves are items in the Mochila. */
+export interface PotionState {
+  /** How many of each potion were ever brewed: the recipe book. */
+  made: Record<ItemId, number>;
+  /** The potion working now; one at a time. Over once `until` passed. */
+  on: { item: ItemId; until: Ms } | null;
+  /** Pages of the recipe book whose prize was paid (indexes). */
+  prizes: number[];
+  /** Brews that already paid XP on a day. */
+  paid: { day: DayKey; n: number } | null;
+}
 
 /** A player's pet (rules in src/core/pet.ts, looks in src/data/pets.ts). */
 export interface PetState {
@@ -508,7 +530,8 @@ export type IslandGoal =
   | { type: 'emote'; npc: NpcId }
   | { type: 'wear'; slot?: OutfitSlot }
   | { type: 'decorate' }                                    // put any piece of furniture in your room
-  | { type: 'visit_home' };                                 // visit a sibling's casita
+  | { type: 'visit_home' }                                  // visit a sibling's casita
+  | { type: 'brew'; count: number };                        // brew potions at Mora's cauldron
 
 export interface IslandQuest extends QuestBase {
   kind: 'island';
@@ -768,7 +791,7 @@ export interface SessionPlan {
 
 // ───────────────────────────── catalogs (static game data, not saved) ─────────────────────────────
 
-export type ItemKind = 'outfit' | 'furniture' | 'wall' | 'floor' | 'fence' | 'ground' | 'find' | 'seed' | 'gift' | 'material' | 'sticker';
+export type ItemKind = 'outfit' | 'furniture' | 'wall' | 'floor' | 'fence' | 'ground' | 'find' | 'seed' | 'gift' | 'material' | 'sticker' | 'potion';
 export type Rarity = 1 | 2 | 3 | 4; // común, especial, raro, legendario
 export type ItemSource = 'starter' | 'shop' | 'box' | 'quest' | 'friend' | 'collection' | 'event' | 'find' | 'level';
 
@@ -798,6 +821,8 @@ export interface ItemDef {
     size?: 1 | 2 | 3;
   };
   seed?: { grows: ItemId; days: number; model: string };
+  /** Pociones de Mora (kind 'potion'): what it does, its English name and the colours of the brew (deep, light, sparkle). */
+  potion?: { effect: PotionEffect; english: string; colors: [Hex, Hex, Hex] };
   /** 3D model id used for thumbnails / world display when not covered above. */
   model?: string;
 }
@@ -844,7 +869,7 @@ export interface NpcDef {
   loves: ItemId[];
   /** Short personality note for dialogue writers. */
   voice: string;
-  service?: 'shop' | 'boutique' | 'balloon' | 'mail' | 'quests' | 'cafe';
+  service?: 'shop' | 'boutique' | 'balloon' | 'mail' | 'quests' | 'cafe' | 'potions';
 }
 
 export interface IslandMeta {

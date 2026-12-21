@@ -381,8 +381,18 @@ export class Critter {
 
   get tool(): THREE.Object3D | null { return this.toolObj; }
 
+  private skin: THREE.Material | null = null;
+  /** Another material for the whole body and what it wears (a potion's rainbow); null = its own again. */
+  setSkin(mat: THREE.Material | null): void {
+    for (const m of this.meshes) if (m.material === (this.skin ?? MAT.soft)) m.material = mat ?? MAT.soft;
+    this.skin = mat;
+  }
+
+  /** How high the body floats over the ground (own units): its round shadow stays down there. */
+  float = 0;
+
   private put(parent: THREE.Object3D, g: Geo, cast: boolean, mat: THREE.Material = MAT.soft): THREE.Mesh {
-    const m = new THREE.Mesh(g.build(), mat);
+    const m = new THREE.Mesh(g.build(), mat === MAT.soft && this.skin ? this.skin : mat);
     m.castShadow = cast && this.shadows;
     parent.add(m);
     this.meshes.push(m);
@@ -866,7 +876,8 @@ export class Critter {
 
     if (this.blob) {
       const k = (def.hover ? 0.2 : 0.3) * (1 - clamp01((y - hover * 0.6) * 1.6) * 0.45);
-      this.blob.scale.setScalar(k);
+      this.blob.scale.setScalar(k * (1 - Math.min(0.3, this.float * 0.4)));
+      this.blob.position.y = 0.025 - this.float;
     }
   }
 

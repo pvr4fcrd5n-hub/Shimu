@@ -19,7 +19,7 @@ export interface ScreenProps {
   /** Ropero: dress the avatar (3D studio behind). */
   wardrobe: { slot?: string };
   /** Mochila: finds, gifts, seeds, gift boxes. */
-  bag: { tab?: 'finds' | 'seeds' | 'boxes' | 'other' };
+  bag: { tab?: 'finds' | 'seeds' | 'boxes' | 'potions' | 'other' };
   /** Álbum: finds by kind with their English word, collections, stickers. */
   album: { tab?: 'finds' | 'collections' | 'stickers'; /** Hallazgos: scroll to this find tag's section ('constelacion'). */ section?: string };
   /** Opening one gift box (interactive shake → loot). No boxId = the next unopened box. */
@@ -67,6 +67,8 @@ export interface ScreenProps {
   fishing: { spot: string };
   /** Mi mascota (bare, world mode 'pet'): choose an egg, wait for it to open, care for the pet. */
   pet: Record<string, never>;
+  /** Pociones (bare, world mode 'brew'): Mora's recipe book and her cauldron. */
+  potions: Record<string, never>;
   /** Juegos de pensar (Doctora Luna's games table): the hub, or straight into `game`. */
   games: { game?: 'parejas' | 'luces' | 'patron' };
   /**

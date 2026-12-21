@@ -92,6 +92,10 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | care actions | **Comer**, **Bañar**, **Jugar**, **Vestir** | and a caress by touching it |
 | free pet food | **Croquetas** | always there, so a pet can always eat |
 | where the pet is cared for | **Rincón de la mascota** | the pet screen |
+| the friendly little witch | **Mora** | "Brujita de las pociones", a skunk (zorrillo) with a leaf cape |
+| where she lives | **El Claro de Mora** | Isla Shimu, next to the Faro; her cauldron is the spot `sh_cauldron` |
+| what she teaches | **Pociones** | also the fifth tab of the Mochila |
+| the recipes | **Libro de pociones** | four pages: Para empezar, Del mar, Del bosque, De la cumbre |
 | the memory game | **Parejas** | find the pairs |
 | the sequence game | **Luces de Lumi** | repeat the lanterns |
 | the pattern game | **¿Qué sigue?** | complete the pattern |
@@ -374,6 +378,37 @@ game. A pet that was left alone is only sleepy and asks for what it needs.
   exactly as stored and not shown: no button, no new egg over it, until the game is updated again.
   New species or colour variants therefore never need a save migration.
 
+### Pociones de Mora
+
+Rules in `src/core/potions.ts`, recipes in `src/data/potions.ts`, numbers in `CONFIG.potions`, looks
+in `src/engine/world/potion.ts`. Mora is kind and a little forgetful; nothing in her clearing is
+scary, and **no brew can fail**: a wrong step is only asked again.
+
+- **What goes in.** Kinds of finds, not exact ones: conchas, flores, frutas, plumas, cocos,
+  honguitos, piñas de pino, cristales de hielo. Never an animal (bugs, fish, starfish): Mora does not
+  cook her friends. The game picks which finds to use: never a rare one when a common one will do,
+  then the one the player has most of.
+- **Making one** (screen `potions`), three short steps that are also practice:
+  1. *Echar*: the player taps each find to throw it in, counted aloud in English ("two shells").
+  2. *Revolver*: "Revuelve 3 vueltas a la izquierda", with a finger round the pot or the button
+     "Revolver" (a quarter turn each). Going the wrong way does not count and gets a hint.
+  3. *La palabra mágica*: the English word of the potion among three. A wrong one shows what it means
+     and stays out; there is no limit of tries.
+  The finds are used only when the potion is done: leaving halfway loses nothing.
+- **Twelve potions, four pages.** A page opens with its island. Para empezar: Burbujas, Chiquita, Pies
+  Ligeros. Del mar: Grandota, Arcoíris, Pasitos de Flor. Del bosque: Mariposas, Luciérnaga, Nubecita.
+  De la cumbre: Nevadita, de Colores, Polvo de Estrellas. Brewing all three of a page gives its prize
+  once: Caldero Burbujeante, Varita de Mora, Repisa de Pociones, Escoba Voladora, plus a Cajita.
+- **Drinking one** works for 10 minutes of real time, in every island, and only changes how the
+  player looks or moves; drinking another takes its place. A round button under the player's name
+  shows the minutes left and can take the potion off. A potion never touches rewards, quests or
+  lessons. Bottles wait in the Mochila (at most 5 of each).
+- **Pays** XP only: 15 the first time a recipe is made, then 3 for the first 3 brews of a day.
+- **Aventuras**: Prepara una poción, Prepara 2 pociones (level 4), Junta 3 flores para Mora, Lleva una
+  pluma a Mora.
+- **Saved**: `Profile.potions` (`PotionState`, absent until the first brew or drink). Loading drops
+  what it cannot read; the bottles are ordinary Mochila items.
+
 ## 8. Brothers and sisters
 
 Up to four profiles, separate economies. Text never assumes how many siblings there are or their
@@ -605,6 +640,10 @@ bath to 100, not at 90 or more (`cleanAt`); game +45, not at 95 or more (`played
 (`bond`); levels at 0, 20, 50, 90, 140, 200, 270, 350, 440, 540 (`levels`); gift from level 3,
 4-8 Perlas or a common find (`gift`); tricks at levels 2 and 5 (`tricks`); name of at most 12
 characters, as a player's.
+
+**Pociones** (`CONFIG.potions`): a potion works 10 minutes (`lastsMs`); at most 5 bottles of each
+(`maxEach`); 15 XP the first time a recipe is made (`firstXp`), then 3 XP (`xp`) for up to 3 brews a
+day (`xpPerDay`); a whole page gives its prize and a small box (`pageBoxes`).
 
 **Piñata**: 15 pearls + 1 candy per day; fiesta collection pieces on hit days 1, 4, 8 and 12.
 

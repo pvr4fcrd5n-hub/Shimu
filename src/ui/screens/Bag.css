@@ -252,3 +252,30 @@
   background: var(--c-paper-hi);
   flex: none;
 }
+
+/* Pociones: one row per bottle, "Tomar" at hand */
+.s-bag__potions { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 900px) and (min-height: 560px) { .s-bag__potions { grid-template-columns: 1fr 1fr; } }
+.s-bag__potion {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 14px 12px 10px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--c-lilac-soft), 0 4px 0 var(--c-paper-lip);
+  animation: s-bag-in 320ms var(--ease-out) both;
+}
+@keyframes s-bag-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.s-bag__potion-pic { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 24px; background: radial-gradient(circle at 50% 42%, #fff, var(--c-lilac-soft) 78%); }
+.s-bag__potion-pic b { position: absolute; right: -5px; bottom: -4px; padding: 1px 9px 2px; border-radius: var(--r-pill); background: var(--c-violet); color: #fff; font-family: var(--font-display); font-size: var(--fs-md); }
+.s-bag__potion-text { display: grid; justify-items: start; min-width: 0; }
+.s-bag__potion-name { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: var(--fs-lg); line-height: 1.1; color: var(--c-ink-deep); }
+.s-bag__potion-en { appearance: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 8px 0 0; border: 0; background: none; color: var(--c-violet-ink); font: inherit; font-weight: 700; font-size: var(--fs-md); cursor: pointer; }
+.s-bag__potion-desc { font-size: var(--fs-md); line-height: 1.25; }
+@media (max-width: 480px) {
+  .s-bag__potion { grid-template-columns: auto 1fr; }
+  .s-bag__potion-go { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .s-bag__potion { animation: none; } }

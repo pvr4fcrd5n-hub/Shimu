@@ -74,7 +74,7 @@ export type AnyIslandGoal = IslandGoal;
 function goalTarget(t: IslandQuestTemplate): number {
   const g = t.goal;
   switch (g.type) {
-    case 'collect': case 'water': case 'shake': return Math.max(1, Math.floor(g.count));
+    case 'collect': case 'water': case 'shake': case 'brew': return Math.max(1, Math.floor(g.count));
     case 'talk': return Math.max(1, g.npcs.length);
     default: return 1;
   }
@@ -121,6 +121,18 @@ function hasFurniture(ctx: Ctx, p: Profile): boolean {
 }
 
 /**
+ * A "brew" Aventura makes sense when the player can brew something now: a recipe whose finds it
+ * owns, or at least the book's first page is open (Mora's cauldron is there to be visited).
+ * (Kept apart from core/potions to avoid an import cycle: potions feeds events back here.)
+ */
+function canBrewSomething(ctx: Ctx, p: Profile): boolean {
+  const book = ctx.data.potions;
+  if (!book || !book.recipes.length) return false;
+  const first = book.pages[0];
+  return !!first && p.islands.unlocked.includes(first.island);
+}
+
+/**
  * Two goals that one action could advance together ("visit the fountain" twice, a talk round that
  * includes the same friend, two wear goals…): the day's Aventuras should not repeat themselves.
  */
@@ -150,6 +162,7 @@ export function pickIslandQuests(
   const roomOk = (g: AnyIslandGoal): boolean =>
     g.type === 'visit_home' ? !!opts.siblings
     : g.type === 'decorate' ? hasFurniture(ctx, p)
+    : g.type === 'brew' ? canBrewSomething(ctx, p)
     : true;
   const eligible = ctx.data.questTemplates.filter(t =>
     islandOpenFor(ctx, p, t.island, day) &&
@@ -753,7 +766,9 @@ export type IslandWorldEvent =
   /** A piece of furniture was put in the room or the garden. */
   | { type: 'decorate'; item: ItemId }
   /** The player walked into a sibling's casita. */
-  | { type: 'visit_home'; owner: ProfileId };
+  | { type: 'visit_home'; owner: ProfileId }
+  /** A potion was brewed at Mora's cauldron. */
+  | { type: 'brew'; item: ItemId };
 
 /**
  * Feed a world event to today's open Aventuras. Quests that reach their target complete and pay.
@@ -786,6 +801,7 @@ export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: 
       case 'wear': if (ev.type === 'wear' && (!g.slot || g.slot === ev.slot)) progress = q.target; break;
       case 'decorate': if (ev.type === 'decorate') progress = q.target; break;
       case 'visit_home': if (ev.type === 'visit_home') progress = q.target; break;
+      case 'brew': if (ev.type === 'brew') progress += 1; break;
     }
     if (progress === q.progress) continue;
     q.progress = Math.min(progress, q.target);

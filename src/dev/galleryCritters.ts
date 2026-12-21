@@ -32,6 +32,7 @@ export const DEMO_LOOKS: Record<AnySpeciesId, CritterLook> = {
   pelicano: { species: 'pelicano', fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFB04A', eyes: 'dot' },
   colibri: { species: 'colibri', fur: '#4FCBA8', belly: '#F2FBF5', accent: '#E0508C', eyes: 'dot' },
   borreguito: { species: 'borreguito', fur: '#FFF7EC', belly: '#FFE1CF', accent: '#B9A4F0', eyes: 'sparkle' },
+  zorrillo: { species: 'zorrillo', fur: '#6B589C', belly: '#FFF3E4', accent: '#E8709A', eyes: 'sparkle' },
   pollito: { species: 'pollito', fur: '#FFE27A', belly: '#FFF6D2', accent: '#FFA54A', eyes: 'dot' },
   dragoncito: { species: 'dragoncito', fur: '#A8E6CF', belly: '#FFF6DC', accent: '#FF9CB8', eyes: 'sparkle' },
   pinguinito: { species: 'pinguinito', fur: '#8FA6D6', belly: '#FFFFFF', accent: '#FFB04A', eyes: 'dot' },

@@ -431,7 +431,19 @@ export const FRIEND_PIECES: Record<string, { piece1: ItemDef; piece2: ItemDef }>
     piece2: piece('o_friend_estela_scarf', 'Bufanda de Constelaciones', 'scarf', ['#3B3A7A', P.lemon], 3,
       { sources: ['friend'], desc: 'Azul de noche, con rayitas amarillas de estrella fugaz.' }),
   },
+  mora: {
+    piece1: piece('o_friend_mora_hat', 'Sombrero de Moritas', 'hat_mora', ['#B49CF2', '#74C98A', '#D9568A'], 2,
+      { sources: ['friend'], desc: 'La punta se dobla solita cuando piensa.' }),
+    piece2: piece('o_friend_mora_shawl', 'Chal de Hojas', 'leaf_shawl', ['#74C98A', '#B7E89A', '#D9568A'], 3,
+      { sources: ['friend'], desc: 'Huele a bosque después de la lluvia.' }),
+  },
 };
+
+/** Mora's prizes: a page of her recipe book brewed (src/data/potions.ts). Never sold, never in a box. */
+export const POTION_PIECES: ItemDef[] = [
+  piece('o_potion_wand', 'Varita de Burbujas', 'bubble_wand', [P.lilac, P.aqua], 3, { sources: ['friend'], desc: 'Regalo de Mora. Siempre tiene una burbuja lista.' }),
+  piece('o_potion_broom', 'Escoba Estelar', 'broom', [X.chestnut, P.lemon, P.violet], 4, { sources: ['friend'], desc: 'Regalo de Mora. Barre las estrellas que se caen.' }),
+];
 
 export const OUTFITS: ItemDef[] = [
   ...STARTER,
@@ -443,4 +455,5 @@ export const OUTFITS: ItemDef[] = [
   REYES_CROWN,
   ...LEVEL_GIFTS,
   ...Object.values(FRIEND_PIECES).flatMap(f => [f.piece1, f.piece2]),
+  ...POTION_PIECES,
 ];

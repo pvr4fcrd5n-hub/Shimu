@@ -15,6 +15,8 @@ export type SpotService =
   | 'tree' | 'plot' | 'flower' | 'bench' | 'sign' | 'pinata' | 'rosca' | 'cafe'
   /** The Gran Telescopio on Cumbre Estelar: opens the constellation of the day. */
   | 'telescope'
+  /** Mora's cauldron (Pociones): opens the recipe book. */
+  | 'potions'
   /** A place to fish (Pesca): the player stands on the spot and casts to `cast`. */
   | 'fishing'
   /** Doctora Luna's games table (Juegos de pensar). */

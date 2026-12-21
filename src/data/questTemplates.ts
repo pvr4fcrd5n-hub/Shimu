@@ -206,6 +206,16 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
   { id: 'q_bosque_cherry_pino', title: 'Cerezas para Pino', subtitle: 'Sacude un cerezo del bosque.', icon: 'fruit', island: 'bosque',
     goal: { type: 'deliver', item: 'f_cherry', npc: 'pino' }, npc: 'pino' },
 
+  // ───────── Pociones de Mora ───────── (brew: the cauldron is on Isla Shimu, in the woods)
+  { id: 'q_mora_brew', title: 'Prepara una poción', subtitle: 'Mora te presta su caldero. ¡Blup, blup!', icon: 'sparkle', island: 'shimu',
+    goal: { type: 'brew', count: 1 }, npc: 'mora' },
+  { id: 'q_mora_brew2', title: 'Prepara 2 pociones', subtitle: 'Junta cositas y llévalas al caldero de Mora.', icon: 'sparkle', island: 'shimu',
+    goal: { type: 'brew', count: 2 }, npc: 'mora', minLevel: 4 },
+  { id: 'q_mora_flowers3', title: 'Junta 3 flores para Mora', subtitle: 'Para el caldero de Mora. Huelen a gloria.', icon: 'flower', island: 'shimu',
+    goal: { type: 'collect', tag: 'flor', count: 3 }, npc: 'mora' },
+  { id: 'q_mora_feather', title: 'Lleva una pluma a Mora', subtitle: 'Caen de los árboles. A Mora le encantan.', icon: 'gift', island: 'shimu',
+    goal: { type: 'deliver', item: 'f_feather', npc: 'mora' }, npc: 'mora' },
+
   // ───────── Pesca ───────── (fish only come from the fishing spots: 3 a day at each)
   { id: 'q_fish2', title: 'Pesca 2 peces', subtitle: 'Lanza el anzuelo en el muelle de la isla.', icon: 'fish', island: 'shimu',
     goal: { type: 'collect', tag: 'pez', count: 2 } },

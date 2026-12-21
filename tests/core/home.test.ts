@@ -441,8 +441,8 @@ describe('room Aventuras', () => {
     const two = make(2);
     const offered = (h: Harness, siblings: boolean) => {
       const out = new Set<string>();
-      for (let d = 0; d < 40; d++) {
-        const day = `2027-01-${String(1 + (d % 28)).padStart(2, '0')}`;
+      for (let d = 0; d < 84; d++) { // 84 distinct days: the Aventura catalog keeps growing
+        const day = `2027-0${1 + Math.floor(d / 28)}-${String(1 + (d % 28)).padStart(2, '0')}`;
         for (const q of pickIslandQuests(h.ctx(), prof(h), day, [], 0, { siblings })) out.add(q.template);
       }
       return out;

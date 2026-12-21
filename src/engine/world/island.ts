@@ -57,7 +57,7 @@ function strHash(s: string): number {
   return (h >>> 0) / 4294967296;
 }
 
-function modelBounds(m: Model): THREE.Box3 {
+export function modelBounds(m: Model): THREE.Box3 {
   const b = new THREE.Box3();
   if (m.hard?.vertexCount) b.union(m.hard.bounds());
   if (m.soft?.vertexCount) b.union(m.soft.bounds());

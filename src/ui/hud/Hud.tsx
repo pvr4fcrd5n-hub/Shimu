@@ -1,17 +1,19 @@
 /**
  * The HUD over the island (only while no screen is open):
  *   top-left   the player (bust + level) → menu; under it Mi mascota (the pet's face, or its egg)
+ *              and the potion working now, with its minutes left
  *   top-right  Perlas, Estrellas, Racha (2+ days), mail when there is something unread
  *   bottom     the next-step card with Lumi, the dock, the world action button
  *   floating   joystick, the English word bubble, the first-run "how to walk" hint
  */
-import { useEffect } from 'preact/hooks';
-import { hud, pet as petOf } from '../../core/selectors';
+import { useEffect, useState } from 'preact/hooks';
+import { activePotion, hud, pet as petOf } from '../../core/selectors';
 import type { InteractTarget } from '../../engine/api';
-import { ActionButton, AvatarFrame, Badge, Chip, Dock, HudLayer, Icon, IconButton, LevelChip, NavButton, cx, type IconName, type Tone } from '../kit';
+import { ActionButton, AvatarFrame, Badge, Chip, ConfirmDialog, Dock, HudLayer, Icon, IconButton, LevelChip, NavButton, cx, uiSound, type IconName, type Tone } from '../kit';
 import { useApp, useProfileId, useSave, useThumb, useUi } from '../app/context';
 import type { ScreenId } from '../app/uiState';
 import { petLookOf } from '../screens/pet/model';
+import { minutesLeft } from '../screens/potions/shared';
 import { Joystick } from './Joystick';
 import { NextCard } from './NextCard';
 import { WordBubble } from './WordBubble';
@@ -44,6 +46,7 @@ export function actionFor(t: InteractTarget): { verb: string; icon: IconName; to
     case 'telescope': return { verb: 'Mirar', icon: 'telescope', tone: 'lilac' };
     case 'fishing': return { verb: 'Pescar', icon: 'fish', tone: 'sky' };
     case 'games': return { verb: 'Jugar', icon: 'puzzle', tone: 'lilac' };
+    case 'potions': return { verb: 'Preparar', icon: 'potion', tone: 'lilac' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }
@@ -90,6 +93,28 @@ function PetButton({ dot, onClick }: { dot: boolean; onClick: () => void }) {
   );
 }
 
+/** The potion working now: its bottle and the minutes left. A tap asks whether to stop it. */
+function PotionButton() {
+  const app = useApp();
+  const pid = useProfileId();
+  const on = useSave((save, env) => (pid ? activePotion(save, env, pid) : null), [pid]);
+  const thumb = useThumb(on ? { kind: 'item', item: on.item, size: 96 } : null);
+  const [ask, setAsk] = useState(false);
+  if (!on) return null;
+  const min = minutesLeft(on.leftMs), left = min === 1 ? 'Queda 1 minuto' : `Quedan ${min} minutos`;
+  return (
+    <>
+      <button type="button" class="h-potion" onClick={() => { uiSound('tap'); setAsk(true); }} aria-label={`${on.name}. ${left}. Quitar el efecto`} title={on.name}>
+        <AvatarFrame src={thumb} size={52} tone="lilac" hud class="h-potion__frame"><Icon name="potion" size={32} /></AvatarFrame>
+        <span class="h-potion__left">{min} min</span>
+      </button>
+      <ConfirmDialog open={ask} title={on.name} message={`${left} de efecto. ¿Quieres quitarlo ya?`} icon="potion" iconTone="lilac"
+        confirmLabel="Quitar" confirmVariant="secondary" cancelLabel="Seguir así"
+        onConfirm={() => { setAsk(false); app.audio.sfx('bubble'); app.actions.stopPotion(); }} onCancel={() => setAsk(false)} />
+    </>
+  );
+}
+
 export function Hud() {
   const app = useApp();
   const { ui } = app;
@@ -126,6 +151,7 @@ export function Hud() {
           <div class="h-tl">
             <Me onClick={() => ui.open('menu', {})} />
             {b.pet.show && <PetButton dot={b.pet.dot} onClick={() => ui.open('pet', {})} />}
+            <PotionButton />
             {!wide && mail}
           </div>
         }

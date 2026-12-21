@@ -27,11 +27,12 @@ import './Talk.css';
 
 type Choice = 'study' | 'gift' | 'service' | 'workshop' | 'wave' | 'bye';
 
-const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon'; open: 'shop' | 'map' | 'mail' | 'premios' }> = {
+const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon' | 'potion'; open: 'shop' | 'map' | 'mail' | 'premios' | 'potions' }> = {
   shop: { label: 'Tiendita', icon: 'shop', open: 'shop' },
   balloon: { label: 'Volar', icon: 'balloon', open: 'map' },
   mail: { label: 'Buzón', icon: 'mail', open: 'mail' },
   cafe: { label: 'Premios', icon: 'coupon', open: 'premios' },
+  potions: { label: 'Pociones', icon: 'potion', open: 'potions' },
 };
 
 const WAVE_BACK = ['¡Hola, hola! ¡Qué bonito saludo!', '¡Hola! Me alegra mucho verte.', '¡Hola! ¡Qué gusto que vinieras!', '¡Eso! Un saludo así me pone de buenas.'];

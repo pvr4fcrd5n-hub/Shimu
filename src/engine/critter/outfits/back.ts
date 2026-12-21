@@ -149,6 +149,34 @@ def('back', 'jetpack', colors => {
 });
 
 // ── little guitar slung on the back ──
+// a flying broom across the back, bristles up, with a bow and a little star
+def('back', 'broom', colors => {
+  const stick = pick(colors, 0, '#A9714B'), straw = pick(colors, 1, '#FFE27A'), bow = pick(colors, 2, '#B7A5F2');
+  const b = new Geo();
+  // modelled upright: handle down, bristles up
+  b.taper([[0.006, -0.3, 0], [-0.006, -0.12, 0.004], [0.004, 0.06, -0.003], [0, 0.2, 0]], () => 0.0145, { c: { y: [shade(stick, 0.18), lighten(stick, 0.1)] } }, 14, 8);
+  b.ball(0.021, { at: [0.006, -0.305, 0], c: shade(stick, 0.2) }, 8);
+  b.lathe([[0.02, 0.17], [0.034, 0.2], [0.075, 0.27], [0.094, 0.35], [0.09, 0.4], [0.06, 0.415], [0, 0.42]], { s: [1, 1, 0.72], c: { y: [shade(straw, 0.24), lighten(straw, 0.12)] } }, 18);
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a) * 0.72;
+    b.tube([[x * 0.032, 0.2, z * 0.032], [x * 0.08, 0.29, z * 0.08], [x * 0.093, 0.37, z * 0.093], [x * 0.085, 0.435 + (i % 3) * 0.012, z * 0.085]], 0.0085, { c: i % 2 ? shade(straw, 0.12) : lighten(straw, 0.2) }, 8, 5);
+  }
+  b.cyl(0.037, 0.03, 0.05, { at: [0, 0.198, 0], s: [1, 1, 0.8], c: bow }, 14);
+  for (const s of [-1, 1]) {
+    b.ball(1, { at: [s * 0.05, 0.2, -0.034], rot: [0, 0, s * 0.35], s: [0.042, 0.028, 0.014], c: { y: [shade(bow, 0.12), lighten(bow, 0.12)] } }, 10);
+    b.blade([[s * 0.012, 0.19, -0.034], [s * 0.034, 0.13, -0.036], [s * 0.028, 0.075, -0.03]], t => 0.014 - t * 0.005, 0.005, { c: bow, sway: 0.4 }, 8);
+  }
+  b.ball(0.017, { at: [0, 0.2, -0.04], c: lighten(bow, 0.25) }, 8);
+  b.star(0.036, 0.017, { at: [0.02, 0.33, -0.078], rot: [0, Math.PI, 0.2], c: '#FFF3B8', glow: 0.7 });
+  const g = new Geo();
+  const bz = -torsoFront(0, 0.25) - 0.05;
+  g.merge(b, { at: [0.015, 0.22, bz], rot: [0.03, 0, -0.62], s: 1.12 });
+  // the ribbon that holds it, from shoulder to hip
+  const fz = (x: number, y: number): number => torsoFront(x, y) + 0.016;
+  g.tube([[0.07, 0.36, bz + 0.03], [0.1, 0.43, -0.05], [0.1, 0.44, 0.04], [0.06, 0.39, fz(0.06, 0.39)], [-0.05, 0.29, fz(0.05, 0.29)], [-0.15, 0.2, fz(0.15, 0.2)], [-0.19, 0.17, -0.03], [-0.12, 0.15, bz + 0.04]], 0.0135, { c: bow }, 40, 7);
+  return { torso: g };
+});
+
 def('back', 'guitar', colors => {
   const wood = pick(colors, 0, '#E39A5C'), top = pick(colors, 1, '#F6D9A0');
   const gt = new Geo();

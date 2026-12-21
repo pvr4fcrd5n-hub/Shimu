@@ -27,6 +27,8 @@ export class Actor {
   faceYaw: number | null = null;
   /** Real planar speed this frame. */
   speed = 0;
+  /** A potion at work: drawn this much bigger, floating this high, gliding without moving the legs. */
+  grow = 1; hover = 0; glide = false;
   private path: [number, number][] | null = null;
   private pathSpeed = 4.6;
   private done: ((ok: boolean) => void) | null = null;
@@ -77,7 +79,10 @@ export class Actor {
   face(x: number, z: number): void { this.faceYaw = Math.atan2(x - this.x, z - this.z); }
 
   private sync(): void {
-    this.critter.root.position.set(this.x, this.y, this.z);
+    const c = this.critter, sc = c.def.scale * c.scale * this.grow;
+    c.root.position.set(this.x, this.y + this.hover, this.z);
+    if (c.root.scale.x !== sc) c.root.scale.setScalar(sc);
+    c.float = this.hover / sc;
     this.critter.root.rotation.y = this.yaw;
   }
 
@@ -115,7 +120,7 @@ export class Actor {
     }
     if (island) this.y = damp(this.y, island.heightAt(this.x, this.z), 20, dt);
     this.sync();
-    this.critter.speed = this.speed;
+    this.critter.speed = this.glide ? 0 : this.speed;
     if (animate) this.critter.update(dt, t);
   }
 }

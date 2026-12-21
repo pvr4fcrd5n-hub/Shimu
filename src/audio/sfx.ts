@@ -17,6 +17,7 @@ export const SFX_NAMES = [
   'typewriter', 'talkOpen', 'letter',
   'whoosh', 'balloon', 'splash', 'treeShake', 'fruitDrop', 'water', 'butterfly',
   'pinataHit', 'pinataBreak', 'chime', 'notification', 'unlock', 'gift', 'sticker',
+  'bubble', 'magic', 'drink',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -294,6 +295,33 @@ const RECIPES: Record<SfxName, Recipe> = {
     glide(c.ctx, c.out, { freq: 900 * c.p, to: 420 * c.p, time: c.t, dur: 0.05, gain: 0.26, attack: 0.003 }),
     n(c, glock, 88, 0.05, 0.4, 0.2),
   ),
+
+  // ── potions ──
+  /** Three bubbles come up through something thick and pop. */
+  bubble: (c) => {
+    let end = c.t;
+    [[210, 0], [290, 0.09], [250, 0.2]].forEach(([f, dt], i) => {
+      end = Math.max(end, glide(c.ctx, c.out, { freq: f! * c.p, to: f! * 2.7 * c.p, time: c.t + dt!, dur: 0.11, gain: 0.24 - i * 0.04, attack: 0.008, pan: (i - 1) * 0.3 }));
+    });
+    return end;
+  },
+  /** The magic word: a soft breath, a pad that opens and stars running up. */
+  magic: (c) => Math.max(
+    noiseSweep(c.ctx, c.out, { freq: 500 * c.p, to: 4200 * c.p, time: c.t, dur: 0.75, gain: 0.13, q: 1.2, attack: 0.35 }),
+    chord(c, pad, [62, 69, 74, 78], 0.05, 1.3, 0.05),
+    run(c, glock, [[74, 0.1], [78, 0.18], [81, 0.26], [86, 0.34], [90, 0.42], [93, 0.5], [98, 0.6]], 0.7, 0.16, 1),
+    run(c, musicBox, [[86, 0.72], [93, 0.86]], 1, 0.2, 0.8),
+  ),
+  /** Glug, glug, glug… and a tingle. */
+  drink: (c) => {
+    let end = c.t;
+    [0, 0.17, 0.33].forEach((dt, i) => {
+      const f = (330 - i * 26) * c.p;
+      end = Math.max(end, glide(c.ctx, c.out, { freq: f, to: f * 0.52, time: c.t + dt, dur: 0.1, gain: 0.3, attack: 0.012 }));
+      end = Math.max(end, glide(c.ctx, c.out, { freq: f * 0.6, to: f * 1.5, time: c.t + dt + 0.085, dur: 0.05, gain: 0.14, attack: 0.006 }));
+    });
+    return Math.max(end, run(c, glock, [[81, 0.58], [86, 0.66], [90, 0.74], [93, 0.82]], 0.6, 0.16, 1));
+  },
 };
 
 /** Per-sfx level trims (set by measurement: see the audio lab). */

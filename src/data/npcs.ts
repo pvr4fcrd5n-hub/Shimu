@@ -1,7 +1,8 @@
 /**
  * The friends. Eight live on Isla Shimu (docs/GAME_DESIGN.md §7); Olita lives on Cayo Coral and
  * Pino in Bosque Susurro (both use player species, so no new 3D work is needed); Estela, a lamb
- * (friend species `borreguito`), lives on Cumbre Estelar.
+ * (friend species `borreguito`), lives on Cumbre Estelar. Mora, a little skunk witch (friend species
+ * `zorrillo`), brews potions in the woods of Isla Shimu.
  * Each friend wears their own first friendship piece, so the kid can match them at heart level 3.
  */
 import type { NpcDef, NpcId } from '../core/types';
@@ -91,6 +92,14 @@ export const NPC_LIST: NpcDef[] = [
     outfit: wear('estela'),
     loves: ['f_ice_crystal', 'f_blueberry', 't_hot_chocolate'],
     voice: 'Borreguita curiosa que cuenta todo: estrellas, escalones, copos. Habla con asombro. "¡Una, dos, tres… mil estrellas!"',
+  },
+  {
+    id: 'mora', name: 'Mora', role: 'Brujita de las pociones', island: 'shimu', service: 'potions',
+    // fur = plum coat, belly = cream belly, stripe and tail tip, accent = berry (nose, paw pads)
+    avatar: { species: 'zorrillo', fur: '#6B589C', belly: '#FFF3E4', accent: '#E8709A', eyes: 'sparkle' },
+    outfit: { ...wear('mora'), neck: 'o_friend_mora_shawl' },
+    loves: ['f_feather', 'f_mushroom', 't_honey'],
+    voice: 'Zorrillita brujita, traviesa y muy amable. Presume que sus pociones huelen riquísimo. Nunca cocina animalitos: son sus amigos. "¡Blup, blup, magia!"',
   },
 ];
 

@@ -121,6 +121,52 @@ export interface Catalogs {
    * older fixture catalogs keep compiling; without it nobody fishes.
    */
   fishing?: FishingSpotDef[];
+  /**
+   * Mora's recipe book (docs/GAME_DESIGN.md "Pociones"). Optional only so older fixture catalogs keep
+   * compiling; without it nobody brews.
+   */
+  potions?: PotionCatalog;
+}
+
+export interface PotionCatalog {
+  /** The ingredients recipes ask for. */
+  parts: PotionPartDef[];
+  /** The book's pages, in order; `PotionRecipeDef.page` is an index here. */
+  pages: PotionPageDef[];
+  recipes: PotionRecipeDef[];
+}
+
+/** An ingredient: any of its finds will do ("2 conchas"). Never an animal: Mora does not cook her friends. */
+export interface PotionPartDef {
+  id: string;
+  /** "concha" / "conchas". */
+  one: string;
+  many: string;
+  /** "shell" / "shells". */
+  english: [string, string];
+  /** Finds that count as this ingredient, most common first (the first one is its picture). */
+  items: ItemId[];
+}
+
+export interface PotionPageDef {
+  /** "Para empezar", "Del mar"… */
+  name: string;
+  /** The page opens with this island. */
+  island: IslandId;
+  /** Given once, when every recipe of the page was brewed. */
+  prize: ItemId;
+}
+
+export interface PotionRecipeDef {
+  /** The potion it makes (kind 'potion'; never rename: saves are keyed by it). */
+  item: ItemId;
+  page: number;
+  /** What goes into the cauldron, in this order. Each part appears once. */
+  parts: { part: string; n: number }[];
+  /** How to stir: whole turns, and to which side the spoon goes. */
+  stir: { turns: number; dir: 'right' | 'left' };
+  /** The magic word in English, what it means, and two other words to choose from. */
+  word: { en: string; es: string; others: [{ en: string; es: string }, { en: string; es: string }] };
 }
 
 /** One fishing place: an island spot with service 'fishing' and the catches of its water. */

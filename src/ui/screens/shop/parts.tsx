@@ -13,7 +13,7 @@ import './parts.css';
 /** Each friend's colour (name tag, portrait ring, host bubble). */
 export const NPC_TONE: Record<string, Tone> = {
   tula: 'leaf', robin: 'coral', castor: 'peach', luna: 'berry', coco: 'honey',
-  tito: 'lilac', brisa: 'sky', mimi: 'leaf', olita: 'coral', pino: 'leaf',
+  tito: 'lilac', brisa: 'sky', mimi: 'leaf', olita: 'coral', pino: 'leaf', mora: 'lilac',
 };
 export const npcTone = (npc: NpcId | undefined): Tone => (npc && NPC_TONE[npc]) || 'lilac';
 

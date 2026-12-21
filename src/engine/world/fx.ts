@@ -9,8 +9,8 @@ import { FX, softMaterial } from '../kit/material';
 import { TAU, clamp01, hash01 } from '../kit/math';
 import type { CelebrateKind, MarkerKind } from '../api';
 
-type Shape = 'rect' | 'heart' | 'star' | 'puff';
-const CAP: Record<Shape, number> = { rect: 240, heart: 48, star: 110, puff: 70 };
+type Shape = 'rect' | 'heart' | 'star' | 'puff' | 'streak';
+const CAP: Record<Shape, number> = { rect: 240, heart: 48, star: 110, puff: 70, streak: 40 };
 const PARTY = ['#FF9CC0', '#FFE27A', '#B6ECC4', '#A8DDF5', '#C9B4F4', '#FF9E8A', '#FFFFFF'];
 
 interface Part {
@@ -36,6 +36,7 @@ export class Particles {
       heart: whiteGeo(g => g.heart(0.2, 0.06, { c: '#FFFFFF' })),
       star: whiteGeo(g => g.star(0.11, 0.045, { c: '#FFFFFF' })),
       puff: whiteGeo(g => g.ball(0.1, { c: '#FFFFFF' }, 8)),
+      streak: whiteGeo(g => g.ball(1, { s: [0.3, 0.012, 0.016], c: '#FFFFFF' }, 8)),
     };
     for (const k of Object.keys(geos) as Shape[]) {
       const mesh = new THREE.InstancedMesh(geos[k], mat, CAP[k]);
@@ -131,6 +132,17 @@ export class Particles {
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU), r = Math.sqrt(Math.random()) * spread;
       this.add('puff', i % 2 ? '#BFEBFF' : '#E6F8FF', { x: x + Math.cos(a) * r, y: y + rand(-0.04, 0.04), z: z + Math.sin(a) * r, vy: rand(-1.4, -0.8), grav: -7, drag: 0.2, max: rand(0.4, 0.6), size: rand(0.16, 0.26), grow: 0.03, floor });
+    }
+  }
+
+  /** A streak of air left behind by somebody very fast; (vx, vz) = where it blows. */
+  wind(x: number, y: number, z: number, vx: number, vz: number): void {
+    const yaw = Math.atan2(-vz, vx);
+    for (let i = 0; i < 2; i++) {
+      this.add('streak', i ? '#FFFFFF' : '#BFE9FF', {
+        x: x + rand(-0.26, 0.26), y: y + rand(-0.12, 0.22), z: z + rand(-0.26, 0.26), vx: vx * 0.1, vy: 0.03, vz: vz * 0.1,
+        rx: 0, ry: yaw, rz: 0, grav: 0, drag: 0.6, max: rand(0.4, 0.7), size: rand(0.8, 1.7), grow: 0.05,
+      });
     }
   }
 

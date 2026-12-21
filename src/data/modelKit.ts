@@ -29,6 +29,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'hat_chef', slot: 'head', es: 'gorro de chef', colors: ['gorro', 'banda'] },
   { id: 'hat_explorer', slot: 'head', es: 'sombrero de explorador', colors: ['sombrero', 'banda'] },
   { id: 'hat_wizard', slot: 'head', es: 'sombrero de mago con estrellas', colors: ['sombrero', 'banda', 'estrellas'] },
+  { id: 'hat_mora', slot: 'head', es: 'sombrero puntiagudo de ala de hoja con moritas', colors: ['sombrero', 'ala', 'moras'] },
   { id: 'hat_headphones', slot: 'head', es: 'audífonos', colors: ['diadema', 'orejeras'] },
   { id: 'hat_sprout', slot: 'head', es: 'brotecito de dos hojas', colors: ['hojas', 'tallo'] },
   { id: 'hat_antennae', slot: 'head', es: 'diadema con antenitas de estrella', colors: ['diadema', 'estrellas'] },
@@ -54,6 +55,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'medal', slot: 'neck', es: 'medalla con listón', colors: ['listón', 'medalla'] },
   { id: 'bell', slot: 'neck', es: 'collar con cascabel', colors: ['collar', 'cascabel'] },
   { id: 'lei', slot: 'neck', es: 'collar de flores', colors: ['flores', 'flores 2'] },
+  { id: 'leaf_shawl', slot: 'neck', es: 'chal de hojas con broche de mora', colors: ['hojas', 'hojas claras', 'broche'] },
   // ── body ──
   { id: 'shirt', slot: 'body', es: 'playera', colors: ['playera', 'orilla', 'emblema'] },
   { id: 'sweater', slot: 'body', es: 'suéter de rayas', colors: ['suéter', 'rayas'] },
@@ -66,6 +68,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'spacesuit', slot: 'body', es: 'traje espacial', colors: ['traje', 'detalles', 'luz'] },
   { id: 'vest', slot: 'body', es: 'chaleco de explorador', colors: ['chaleco', 'bolsas'] },
   // ── back ──
+  { id: 'broom', slot: 'back', es: 'escoba voladora con moño', colors: ['palo', 'cerdas', 'moño'] },
   { id: 'backpack', slot: 'back', es: 'mochila', colors: ['mochila', 'bolsa', 'correas'] },
   { id: 'wings_fairy', slot: 'back', es: 'alas de hada', colors: ['alas', 'brillo'] },
   { id: 'wings_butterfly', slot: 'back', es: 'alas de mariposa', colors: ['alas', 'manchas'] },
@@ -74,6 +77,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'jetpack', slot: 'back', es: 'mochila cohete', colors: ['cohete', 'detalles', 'fuego'] },
   { id: 'guitar', slot: 'back', es: 'guitarrita a la espalda', colors: ['guitarra', 'tapa'] },
   // ── hand ──
+  { id: 'bubble_wand', slot: 'hand', es: 'varita para hacer burbujas', colors: ['varita', 'burbujas'] },
   { id: 'balloon', slot: 'hand', es: 'globo', colors: ['globo'] },
   { id: 'wand_star', slot: 'hand', es: 'varita de estrella', colors: ['estrella', 'mango'] },
   { id: 'flower', slot: 'hand', es: 'flor grande', colors: ['pétalos', 'centro'] },
@@ -187,6 +191,11 @@ export const MISC_MODELS: readonly ThingModel[] = [
   { id: 'star', es: 'estrella', en: 'star', colors: [] },
   { id: 'heart', es: 'corazón', en: 'heart', colors: [] },
   { id: 'sticker', es: 'calcomanía', en: 'sticker', colors: ['fondo', 'dibujo'] },
+  // Pociones de Mora: one bottle shape per page of the recipe book
+  { id: 'potion_0', es: 'poción en frasco redondo', en: 'potion', colors: ['fondo', 'arriba', 'chispas'] },
+  { id: 'potion_1', es: 'poción en frasco de gota', en: 'potion', colors: ['fondo', 'arriba', 'chispas'] },
+  { id: 'potion_2', es: 'poción en frasco de corazón', en: 'potion', colors: ['fondo', 'arriba', 'chispas'] },
+  { id: 'potion_3', es: 'poción en frasco de estrella', en: 'potion', colors: ['fondo', 'arriba', 'chispas'] },
 ];
 
 /**
@@ -310,6 +319,8 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   // ── showpieces of the high shop tiers: the only furniture with moving parts ──
   F('fu_aquarium', 'floor', 2, 1, 0.85, 'acuario sobre un mueble: peces que nadan, algas, un coral y burbujas', 'aquarium', ['mueble', 'agua', 'peces'], { glow: true }),
   F('fu_carousel', 'floor', 2, 2, 1.2, 'carrusel de juguete con toldo de rayas y cuatro ponis que giran', 'carousel', ['toldo', 'base', 'monturas'], { glow: true }),
+  F('fu_cauldron', 'floor', 1, 1, 0.75, 'caldero panzón sobre tres patas con poción que hace burbujas', 'cauldron', ['caldero', 'poción', 'burbujas'], { glow: true }),
+  F('fu_potions', 'floor', 2, 1, 1.3, 'repisa de madera con frascos de pociones que brillan', 'potion shelf', ['madera', 'pociones', 'pociones 2'], { glow: true }),
   // ── fiesta (Dec 16 – Jan 6) ──
   F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),

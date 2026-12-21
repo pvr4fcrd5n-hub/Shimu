@@ -3,7 +3,7 @@
  * The engine never mutates the save: it emits events; src/app/bridge.ts turns them into core actions.
  * A no-3D implementation lives in src/engine/stub.ts so UI can be built and tested without WebGL.
  */
-import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, ProfileId, RoomState, Vec2 } from '../core/types';
+import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
 
 export type { SpotService };
@@ -20,9 +20,12 @@ export type { SpotService };
  *           the player and the water; input off. What happens there is driven by `fishing(cue)`
  * pet       the pet's corner (Mi mascota): the pet given by `setPetScene` on its cushion, close up;
  *           input goes to the pet (`petTouch`). What happens there is driven by `pet(cue)`
+ * brew      at Mora's cauldron (`opts.target` = a 'potions' spot): the player walks round to one side of the
+ *           pot, the camera comes close; a finger circling the pot stirs (`brewStir`) while the scene lets
+ *           it. What happens there is driven by `brew(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -49,6 +52,31 @@ export type FishingCue =
   | { op: 'reel'; pull: number }
   | { op: 'catch'; item: ItemId }
   | { op: 'miss' }
+  | { op: 'idle' };
+
+/**
+ * What Mora's cauldron shows next ('brew' mode). The UI owns the rules, the counting and the timing
+ * (src/ui/screens/Potions.tsx); the world only draws, so every cue is safe at any time and in any order.
+ *
+ *   start   clear water in the pot, ready for `drops` finds; the brew will end in `colors`
+ *           [deep, light, sparkle], the bottle in shape `kind` (0 round, 1 drop, 2 heart, 3 star)
+ *   drop    `item` flies into the pot (from `from`, CSS px, when it was tapped on the screen): plop, and
+ *           the colour comes 1/`drops` closer to the recipe's
+ *   stir    the finger may turn the spoon; arrows show which way. `dir: null` = no more stirring
+ *   turn    the spoon turns by itself: `by` turns, + to the right (a tap instead of a finger)
+ *   power   0 … 1: how much the brew sparkles
+ *   word    the magic word was right: a wave of sparks
+ *   finish  the bottle rises out of the pot and stays, turning; everybody cheers
+ *   idle    the cauldron at rest, with whatever colour it has
+ */
+export type BrewCue =
+  | { op: 'start'; colors: [string, string, string]; kind: 0 | 1 | 2 | 3; drops: number }
+  | { op: 'drop'; item: ItemId; from?: { x: number; y: number } }
+  | { op: 'stir'; dir: 'left' | 'right' | null }
+  | { op: 'turn'; by: number }
+  | { op: 'power'; to: number }
+  | { op: 'word' }
+  | { op: 'finish' }
   | { op: 'idle' };
 
 /**
@@ -144,6 +172,8 @@ export interface WorldEvents {
   petTouch: { kind: 'tap' | 'rub' };
   /** 'explore': the player's own pet, walking behind them, was tapped. */
   petTap: undefined;
+  /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
+  brewStir: { by: number };
 }
 
 /** A character shown inside a room. */
@@ -193,6 +223,11 @@ export interface WorldApi {
   setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; pet?: PetLook }[]): void;
   /** The player's own pet: once hatched it walks behind the player in 'explore'. null = none. */
   setPet(pet: PetLook | null): void;
+  /**
+   * The potion at work on the player: how it shows and moves on the islands (null = none). `puff` = it
+   * was drunk just now, so it starts with a puff of its colours.
+   */
+  setPotion(potion: { effect: PotionEffect; colors: [string, string, string] } | null, opts?: { puff?: boolean }): void;
   /** What 'pet' mode shows on the cushion: the player's pet or egg, or an egg being looked at while choosing. */
   setPetScene(pet: PetLook | null): void;
   /** Find spawn ids already collected today (hidden). */
@@ -242,6 +277,8 @@ export interface WorldApi {
   fishing(cue: FishingCue): void;
   /** 'pet' mode: show the next moment of caring for the pet (see `PetCue`). Ignored in other modes. */
   pet(cue: PetCue): void;
+  /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
+  brew(cue: BrewCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */
   turn(dx: number): void;
 

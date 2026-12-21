@@ -48,6 +48,8 @@
     font-size: clamp(13px, 3.75vw, 15px);
     line-height: 1.1;
   }
+  /* five of them: each as wide as its word needs */
+  .t-tabs-fit--many .k-tab { flex: 1 1 auto; padding-inline: 3px; }
   .t-tabs-fit .k-tab__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-tabs-fit .k-tab__badge { position: absolute; top: 2px; right: 6px; }
 }

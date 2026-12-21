@@ -12,3 +12,4 @@ import './items/treats';
 import './items/icons';
 import './items/cumbre';
 import './items/fish';
+import './items/potions';

@@ -46,6 +46,41 @@
 .h-pet__frame .k-avatar__disc img { object-fit: contain; transform: scale(1.5) translateY(6%); }
 .h-pet__frame.is-egg .k-avatar__disc img { transform: scale(1.12); }
 .h-pet__dot { position: absolute; top: -2px; right: -2px; }
+/* the potion working now: its bottle, the minutes left on a small tag */
+.h-potion {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-left: 5px;
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  cursor: pointer;
+  animation: h-potion-in 420ms var(--ease-spring) both;
+}
+@keyframes h-potion-in { from { transform: scale(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
+.h-potion:active { transform: translateY(2px) scale(0.96); }
+.h-potion:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.h-potion__frame .k-avatar__disc img { object-fit: contain; transform: scale(1.06); }
+.h-potion__left {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  translate: -50% 0;
+  padding: 1px 8px 2px;
+  border-radius: var(--r-pill);
+  background: var(--c-violet-ink);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) { .h-potion { animation: none; } }
 .h-me {
   appearance: none;
   border: 0;

@@ -61,7 +61,8 @@ ever kept out by a tab left open somewhere.
 - Modes (`setMode`): `explore` (free roam), `dialogue`, `wardrobe` and `creator` (studio backdrop
   with the avatar), `lesson` (small stage with the teacher NPC reacting), `cinematic`, `room`,
   `fishing` (the player with a rod at a 'fishing' spot, camera on the player and the water, input
-  off), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
+  off), `brew` (the player and Mora at a 'potions' spot, camera on the cauldron, input on so a finger
+  can stir), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
   framed in the free area.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
@@ -87,6 +88,15 @@ ever kept out by a tab left open somewhere.
   calls the `pet*` actions. Events: `petTouch` (`tap` or `rub`, a finger on the pet in `pet` mode)
   and `petTap` (the player's own follower was tapped in `explore`; the bridge opens the screen).
   The HUD shows the pet button from the selector's `badges().pet` (`show`, `dot`).
+- Pociones: in `brew` mode `brew(cue)` shows the next moment at the cauldron (`start` with the
+  potion's colours, bottle and number of finds, `drop` with the find and where on the screen it was
+  tapped, `stir` with the way the arrows go round, `turn`, `power`, `word`, `finish`, `idle`), drawn by
+  `BrewScene` (`src/engine/world/brew.ts`). A finger going round the pot comes back as the event
+  `brewStir {by}` in turns (+ = to the right). The screen `potions` (`src/ui/screens/Potions.tsx`) owns
+  the steps and calls `brewPotion` only at the end. `setPotion(look)` shows the potion working on the
+  player (`PotionFx`, `src/engine/world/potion.ts`: size, speed, hover, a skin, things that follow);
+  the bridge sets it when no screen covers the island and ends it on time. As with Pesca, setting the
+  mode again for the same spot keeps the scene as it is.
 - `ui.cover` (UiState): a `bare` screen over the live world sets it while something covers more of
   the scene than its fixed `insets` say (the card of a catch); the bridge merges it into the insets
   and the camera frames the subject in what is left. The screen that sets it clears it.

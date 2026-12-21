@@ -321,6 +321,20 @@ export const CONFIG = {
     repeatPearls: 3,
   },
 
+  // ── Pociones de Mora: finds become a potion; a potion changes how the player looks and moves for a while. ──
+  potions: {
+    /** How long a potion works, in real time. Drinking another one takes its place. */
+    lastsMs: 10 * 60_000,
+    /** Most bottles of one potion a player can have. */
+    maxEach: 5,
+    /** XP the first time a recipe is brewed; after that `xp`, for up to `xpPerDay` brews a day. */
+    firstXp: 15,
+    xp: 3,
+    xpPerDay: 3,
+    /** Extra box with the prize of a whole page. */
+    pageBoxes: ['small'] as BoxTier[],
+  },
+
   // ── Pesca: each fishing spot has a small school a day; a catch is a find (Mochila + Álbum). ──
   fishing: {
     /** Catches each spot holds per day (the same ones for every player, like finds). */

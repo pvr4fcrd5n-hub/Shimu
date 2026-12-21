@@ -10,13 +10,15 @@
 import { itemColors, itemDef, npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type { SpotDef } from '../data/islandDef';
-import { errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, questLog, roomState, worldState } from '../core/selectors';
+import { CONFIG } from '../core/config';
+import { errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, potionBook, questLog, roomState, worldState } from '../core/selectors';
 import type { GameEvent, IslandId, Profile, ProfileId, SaveFile } from '../core/types';
 import type { FishShadow, InteractTarget, MarkerKind, RoomScene, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
 import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
 import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
+import { potionOn } from '../core/potions';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
 import { toast } from '../ui/kit';
@@ -57,7 +59,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let mounted = false;
   let loading: IslandId | null = null;
   let shown: { island: IslandId | null; profile: string | null } = { island: null, profile: null };
-  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '' };
+  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '', potion: '' };
   let wordSeq = 1;
   /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
   let roomKey: number | null = null;
@@ -193,6 +195,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       };
       const spot = (id: string, kind: MarkerKind): void => { const s = layout.spots.find(q => q.id === id); if (s) add({ kind: 'spot', id, service: s.service }, kind); };
       const npc = (id: string, kind: MarkerKind): void => { if (layout.npcs.some(n => n.npc === id)) add({ kind: 'npc', id }, kind); };
+      const pot = layout.spots.find(q => q.service === 'potions');
+      const cauldron = (): void => { if (pot) spot(pot.id, 'island'); };
       const log = questLog(save, env, p.id);
       for (const q of log?.island ?? []) {
         if (q.status !== 'open' || q.island !== wantIsland) continue;
@@ -200,7 +204,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
         if (g.type === 'talk') g.npcs.forEach(n => npc(n, 'island'));
         else if (g.type === 'deliver' || g.type === 'emote') npc(g.npc, 'island');
         else if (g.type === 'visit') spot(g.spot, 'island');
+        else if (g.type === 'brew') cauldron();
       }
+      if (pot && !p.potions && potionBook(save, env, p.id).ready > 0) cauldron(); // the first potion can be made now
       for (const q of log?.study ?? []) if (q.status === 'open') npc(q.npc, 'study');
       if (mailbox(save, p.id).unread > 0) { const m = layout.spots.find(s => s.service === 'mailbox'); if (m) spot(m.id, 'mail'); }
       if ((log?.life ?? []).some(r => r.quest.status === 'open')) { const b = layout.spots.find(s => s.service === 'questboard'); if (b) spot(b.id, 'life'); }
@@ -211,6 +217,31 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     }
     const mKey = JSON.stringify(marks);
     if (mKey !== keys.markers) { keys.markers = mKey; world.setMarkers(marks); }
+    syncPotion();
+  }
+
+  let potionTimer = 0;
+  /**
+   * The potion working now shows on the player once nothing covers the island (a puff when it was just
+   * drunk, so whoever drank it sees it start), and it ends on time: out of the world and the save together.
+   */
+  function syncPotion(): void {
+    if (disposed || !mounted || loading) return;
+    const p = active(game.store.get());
+    const on = p ? potionOn(p, game.data, game.clock.now()) : null;
+    if (p?.potions?.on && !on) {
+      const name = itemDef(p.potions.on.item)?.name;
+      actions.stopPotion();
+      if (keys.potion && name) { audio.sfx('bubble'); toast({ text: `Se acabó la ${name}.`, icon: 'potion', tone: 'lilac', id: 'potion' }); }
+    }
+    if (ui.get().stack.length) return;
+    const key = p && on ? `${p.id}|${on.item}|${on.until}` : '';
+    if (key === keys.potion) return;
+    keys.potion = key;
+    window.clearTimeout(potionTimer);
+    const colors = on ? itemDef(on.item)?.potion?.colors : undefined;
+    world.setPotion(on && colors ? { effect: on.effect, colors } : null, { puff: !!on && on.left > CONFIG.potions.lastsMs - 30_000 });
+    if (on) potionTimer = window.setTimeout(syncPotion, on.left + 60);
   }
 
   // ───────────── UI → world ─────────────
@@ -240,8 +271,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       : top?.id === 'visitor' ? { target: { kind: 'visitor', id: (top.props as { profile: string }).profile } as InteractTarget }
       : top?.id === 'fishing' ? { target: { kind: 'spot', id: (top.props as { spot: string }).spot, service: 'fishing' } as InteractTarget }
       : {};
-    // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg)
-    const input = (!top || inRoom || top.id === 'pet') && s.moments.length === 0;
+    // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg); at the cauldron they stir
+    const input = (!top || inRoom || top.id === 'pet' || top.id === 'potions') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -249,6 +280,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       world.setMode(mode, target);
       world.setInputEnabled(input);
     }
+    if (!top) syncPotion();
     music();
   }
 
@@ -417,6 +449,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'cafe': ui.open('talk', { npc: 'coco' }); break;
       case 'bench': world.emote('sit'); break;
       case 'fishing': ui.open('fishing', { spot: target.id }); break;
+      case 'potions': ui.open('potions', {}); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // looking through it is the visit ("Mira por el Gran Telescopio"), not walking past it
@@ -552,6 +585,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     dispose(): void {
       disposed = true;
       window.clearInterval(everyHalfMinute);
+      window.clearTimeout(potionTimer);
       for (const t of timers) window.clearTimeout(t);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onHide);

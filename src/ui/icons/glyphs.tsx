@@ -1064,4 +1064,16 @@ export const GLYPHS = {
       <path class="spark" d={SPARK(19.6, 3.6, 1.9)} />
     </>
   ),
+  potion: () => (
+    <>
+      {P('M9.6 4.6v3.1a6.9 6.9 0 1 0 4.8 0V4.6Z', K.cloud)}
+      {F('M6 13.2c2-1.3 4 .9 6 .2s4-1.5 6-.2a6.1 6.1 0 1 1-12 0Z', K.lilac)}
+      {P('M9.6 4.6v3.1a6.9 6.9 0 1 0 4.8 0V4.6Z')}
+      {R(8.6, 2.2, 6.8, 2.9, 1.2, K.wood)}
+      <circle class="fl" cx={10.2} cy={16.6} r={1.25} fill={K.lilacHi} />
+      <circle class="fl" cx={13.9} cy={17.9} r={0.9} fill={K.lilacHi} />
+      <circle class="fl" cx={13.6} cy={14.9} r={0.7} fill={K.lilacHi} />
+      {HiP('M7.9 12.2c.3-.9.9-1.6 1.7-2.1')}
+    </>
+  ),
 } satisfies Record<string, Glyph>;

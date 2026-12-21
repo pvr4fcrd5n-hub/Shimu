@@ -9,7 +9,7 @@
 import { CONFIG } from '../config';
 import type {
   BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter,
-  Ms, OutfitSlot, PetNeed, PetSpeciesId, PetState, PlacedFurniture, PlantState, Profile, ProfileStage, Quest, QuestKind, QuestStatus,
+  Ms, OutfitSlot, PetNeed, PetSpeciesId, PetState, PlacedFurniture, PlantState, PotionState, Profile, ProfileStage, Quest, QuestKind, QuestStatus,
   RoomState, SaveFile, StudyMode, SubjectId, TaskDef, TaskCategory,
 } from '../types';
 import { OUTFIT_SLOTS, PET_NEEDS, PET_SLOTS, PET_SPECIES, PROFILE_STAGES, SAVE_VERSION } from '../types';
@@ -402,7 +402,30 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
   // Mi mascota: absent stays absent; a damaged pet is repaired, one that cannot be is dropped
   const pet = 'pet' in v ? normalizePet(v.pet, out, now) : null;
   if (pet) out.pet = pet; else delete out.pet;
+  // Pociones de Mora: absent stays absent; a damaged one is repaired field by field
+  if ('potions' in v && v.potions !== undefined && v.potions !== null) out.potions = normalizePotions(v.potions);
+  else delete out.potions;
   return out;
+}
+
+/**
+ * Mora's recipe book made valid: counts are whole numbers ≥ 0 under non-empty ids (an id this version
+ * does not know is kept: a newer version may), `on` is a potion with a finite end or null, `prizes`
+ * are unique whole numbers ≥ 0 and `paid` a day with a count or null. Never throws, and a bad part
+ * only loses itself.
+ */
+export function normalizePotions(v: unknown): PotionState {
+  const s = isObj(v) ? v : {};
+  const on = isObj(s.on) && typeof s.on.item === 'string' && s.on.item !== '' && typeof s.on.until === 'number' && Number.isFinite(s.on.until)
+    ? { item: s.on.item, until: s.on.until } : null;
+  const prizes = Array.isArray(s.prizes)
+    ? [...new Set(s.prizes.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0))] : [];
+  const paid = isObj(s.paid) && isDayKey(s.paid.day) && typeof s.paid.n === 'number' && Number.isFinite(s.paid.n)
+    ? { day: s.paid.day, n: Math.max(0, Math.floor(s.paid.n)) } : null;
+  return {
+    made: recordOf(s.made, (val, key) => (key !== '' && typeof val === 'number' && Number.isInteger(val) && val >= 0 ? val : null)),
+    on, prizes, paid,
+  };
 }
 
 /** A pet of a species this version does not know is kept as stored up to this many characters of JSON. */
@@ -624,7 +647,7 @@ const KINDS: readonly QuestKind[] = ['life', 'study', 'island'];
 const STATUSES: readonly QuestStatus[] = ['open', 'pending', 'done', 'passed', 'rejected'];
 // 'decorate' and 'visit_home' are the Mi casita Aventuras (core/quests.RoomGoal): without them a
 // reload dropped today's room Aventura, done or not.
-const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home'];
+const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home', 'brew'];
 const MODES: readonly StudyMode[] = ['learn', 'review', 'exam'];
 const SUBJECTS: readonly SubjectId[] = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'];
 

@@ -10,7 +10,7 @@
  *   SW  the casita neighbourhood: casas 1 and 2 by the garden and the mailbox, casas 3 and 4 in the
  *       meadow south of them, fronts to the beach (see LOTS)
  *   W   Nana Coco's teapot café with its terrace
- *   NW  Tula's library and the orchard hill
+ *   NW  Tula's library and the orchard hill; behind them, in the woods, Mora's clearing with her cauldron
  * Buildings stand north of their path so their doors face the camera; nothing tall stands just
  * south of a walkway (it would hide the player).
  */
@@ -88,6 +88,7 @@ export const SHIMU: IslandDef = {
     { x: 19.5, z: -4.5, r: 6.5 },
     { x: -9, z: 18, r: 6.5 },
     { x: 10, z: 18, r: 6.5 },
+    { x: -8.8, z: -21.6, r: 6.8 },   // El Claro de Mora
   ],
   hills: [
     { x: 0, z: -20, r: 8, h: 1.35, soft: 0.75 },
@@ -131,6 +132,7 @@ export const SHIMU: IslandDef = {
     { kind: 'stone', w: 1.3, pts: [[11.4, -11.5], [13, -12.9]] },                                  // → observatory
     { kind: 'stone', w: 1.4, pts: [[-10.2, -10.8], [-13.6, -9.2], [-15.6, -6.4], [-17.4, -2.6]] },
     { kind: 'stone', w: 1.3, pts: [[-13.6, -9.2], [-15.6, -10.8], [-16.6, -12.6]] },               // → orchard hill
+    { kind: 'stone', w: 1.4, pts: [[-0.3, -14.4], [-2.6, -16.3], [-5.2, -17.6], [-7.6, -18.9], [-8.1, -20.4]] }, // → Mora's clearing
   ],
   pads: [
     { x: 0, z: -2, r: 5.4, kind: 'plaza' },
@@ -201,8 +203,8 @@ export const SHIMU: IslandDef = {
     ...FRUIT_TREES.map((t): PropPlacement => ({ id: t.id, model: 'tree_fruit', x: t.x, z: t.z, params: { fruit: t.fruit }, label: L(t.es, t.en) })),
 
     // ── trees: the north rim is the backdrop ──
-    tree('tree_pine', -4.6, -20.9, 1.1), tree('tree_pine', 4.7, -21.1, 1.05), tree('tree_pine', -6.4, -18.4), tree('tree_round', 5.6, -18.6),
-    tree('tree_round', -10.2, -17.7, 1.1), tree('tree_puff', -7.2, -17.0), tree('tree_round', -4.4, -15.2), tree('tree_round', -3.6, -11.2, 0.95),
+    tree('tree_pine', -4.0, -24.3, 1.1), tree('tree_pine', 4.7, -21.1, 1.05), tree('tree_pine', -12.3, -25.0, 1.05), tree('tree_round', 5.6, -18.6),
+    tree('tree_puff', -14.4, -21.7), tree('tree_round', -6.0, -12.3, 0.9), tree('tree_round', -3.6, -11.2, 0.95),
     tree('tree_pine', 3.4, -16.0), tree('tree_round', 11.4, -18.0), tree('tree_pine', 17.5, -17.1, 0.95), tree('tree_round', 3.9, -12.2),
     tree('tree_puff', -7.6, -5.3), tree('tree_round', 7.6, -5.3, 0.95), tree('tree_round', -11.6, -6.2),
     tree('tree_puff', 20.9, -10.7), tree('tree_round', 22.3, -6.6, 0.9),
@@ -211,6 +213,15 @@ export const SHIMU: IslandDef = {
     { model: 'log', x: 5.2, z: -14.4, rot: 0.6, label: L('tronco', 'log') },
     { model: 'stump', x: 7.4, z: -17.9 },
     { model: 'mushrooms', x: 6.4, z: -16.6, label: L('hongos', 'mushrooms') },
+
+    // ── El Claro de Mora: the little witch's hut and her cauldron, in the northern woods ──
+    { model: 'witch_hut', x: -8.6, z: -22.7, rot: 0.12, label: L('cabaña de Mora', "Mora's hut") },
+    { id: 'mora_cauldron', model: 'cauldron_big', x: -4.9, z: -20.2, rot: 0.1, label: L('caldero', 'cauldron') },
+    { model: 'potion_table', x: -11.9, z: -20.3, rot: 0.45, label: L('mesa de pociones', 'potion table') },
+    { model: 'herb_rack', x: -12.6, z: -22.4, rot: 0.35, label: L('hierbas', 'herbs') },
+    { model: 'potion_sign', x: -2.3, z: -14.9, rot: 0.1, label: L('pociones', 'potions') },
+    { model: 'mushroom_small_glow', x: -6.3, z: -21.4 }, { model: 'mushroom_small_glow', x: -3.4, z: -18.6, s: 0.85 }, { model: 'mushroom_small_glow', x: -10.4, z: -18.6, s: 0.9 },
+    { model: 'bush_berry', x: -6.2, z: -23.6, s: 1.1, label: L('zarzamoras', 'blackberries') }, { model: 'bush_berry', x: -9.9, z: -17.2, label: L('zarzamoras', 'blackberries') },
 
     // ── beach ──
     { model: 'palm', x: -9.2, z: 20.8, label: L('palmera', 'palm tree') }, { model: 'palm', x: -16.2, z: 18.6, s: 1.1 },
@@ -276,6 +287,8 @@ export const SHIMU: IslandDef = {
     { id: 'sh_fish_pier', service: 'fishing', x: 0.5, z: 27.9, r: 1.3, label: 'Lugar de pesca', cast: { x: 4.3, z: 28.3 }, top: 1.5 },
     // Juegos de pensar: sit at the table to play (Parejas, Luces de Lumi, ¿Qué sigue?)
     { id: 'sh_games', service: 'games', x: 10.4, z: -9.4, r: 1.8, label: 'Mesa de juegos', prop: 'games_table', top: 2.2 },
+    // Pociones: Mora's cauldron
+    { id: 'sh_cauldron', service: 'potions', x: -4.9, z: -18.75, r: 1.6, label: 'Caldero de Mora', prop: 'mora_cauldron', top: 2.2 },
     // fiesta season
     { id: 'pinata', service: 'pinata', x: 4.3, z: 6.1, r: 1.5, label: 'Piñata', prop: 'pinata', season: 'fiesta' },
     { id: 'rosca', service: 'rosca', x: -4.4, z: 6.5, r: 1.5, label: 'Rosca de Reyes', season: 'fiesta', top: 1.5 },
@@ -290,6 +303,7 @@ export const SHIMU: IslandDef = {
     { npc: 'coco', x: -21.3, z: -2.5, face: 0.3 },
     { npc: 'tito', x: 15.7, z: 6.3, face: -0.3 },
     { npc: 'brisa', x: 20.3, z: 3.6, face: 0.3 },
+    { npc: 'mora', x: -6.24, z: -20.7, face: 0.45 },
   ],
 
   finds: [

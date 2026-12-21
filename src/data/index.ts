@@ -22,8 +22,9 @@ import { ROUTINES, TASK_SUGGESTIONS } from './routines';
 import { COUPONS } from './coupons';
 import { CONSTELLATIONS, CONSTELLATION_ITEMS } from './constellations';
 import { FISHING } from './fishing';
+import { POTIONS, POTION_CATALOG } from './potions';
 
-const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES];
+const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
 
 const ITEMS: Record<ItemId, ItemDef> = {};
 for (const item of ITEM_LIST) {
@@ -60,6 +61,7 @@ export const CATALOGS: Catalogs = {
   taskSuggestions: TASK_SUGGESTIONS,
   coupons: COUPONS,
   constellations: CONSTELLATIONS,
+  potions: POTION_CATALOG,
   fishing: FISHING,
 };
 
@@ -90,7 +92,7 @@ export function itemModel(id: ItemId): string | undefined {
  */
 export function itemColors(id: ItemId): Hex[] {
   const it = ITEMS[id];
-  return it?.outfit?.colors ?? it?.furniture?.colors ?? it?.style?.colors ?? ITEM_COLORS[id] ?? [];
+  return it?.outfit?.colors ?? it?.furniture?.colors ?? it?.style?.colors ?? it?.potion?.colors ?? ITEM_COLORS[id] ?? [];
 }
 
 const FURNITURE_MODEL = new Map<string, FurnitureModel>(ALL_FURNITURE_MODELS.map(m => [m.id, m]));

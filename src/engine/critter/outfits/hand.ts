@@ -12,6 +12,28 @@ function lean(g: Geo, z = 0.12, x = 0): Geo {
 }
 
 // ── star wand ──
+// a bubble wand: a twisted stick, a heart-shaped loop with a film of soap, bubbles that just left it
+def('hand', 'bubble_wand', colors => {
+  const stick = pick(colors, 0, '#C9B4F4'), soap = pick(colors, 1, '#9BE7F0');
+  const g = new Geo();
+  const a = col(stick), b = col('#FFFFFF');
+  g.capsule(0.0125, 0.22, { at: [0, 0.07, 0], c: { fn: p => ((p.y * 26 + Math.atan2(p.x, p.z) / 6.28 + 100) % 1 < 0.42 ? b : a) } }, 12);
+  g.ball(0.02, { at: [0, -0.05, 0], c: shade(stick, 0.14) }, 8);
+  const heart: V3[] = [];
+  for (let i = 0; i <= 28; i++) {
+    const t = (i / 28) * Math.PI * 2, x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    heart.push([x * 0.0052, 0.27 + y * 0.0052, 0]);
+  }
+  g.tube(heart, 0.0115, { c: { y: [shade(stick, 0.06), lighten(stick, 0.2)] } }, 60, 7);
+  g.ball(1, { at: [0, 0.275, 0], s: [0.066, 0.062, 0.006], c: { y: [lighten(soap, 0.35), lighten('#FFB3D9', 0.2)] }, glow: 0.35 }, 14);
+  g.ball(1, { at: [-0.026, 0.3, 0.006], rot: [0, 0, 0.5], s: [0.008, 0.02, 0.003], c: '#FFFFFF', glow: 0.8 }, 6);
+  for (const [x, y, r] of [[0.105, 0.36, 0.03], [0.06, 0.42, 0.019], [-0.09, 0.4, 0.023]] as V3[]) {
+    g.ball(r, { at: [x, y, 0.012], c: { y: [lighten(soap, 0.2), lighten('#FFB3D9', 0.45)] }, glow: 0.4, sway: 0.5 }, 12);
+    g.ball(r * 0.26, { at: [x - r * 0.36, y + r * 0.42, 0.012 + r * 0.78], c: '#FFFFFF', glow: 0.8, sway: 0.5 }, 6);
+  }
+  return { hand: lean(g, 0.3), hold: 'front' };
+});
+
 def('hand', 'wand_star', colors => {
   const star = pick(colors, 0, '#FFE27A'), stick = pick(colors, 1, '#C9B4F4');
   const g = new Geo();

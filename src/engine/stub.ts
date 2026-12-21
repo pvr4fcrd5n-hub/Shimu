@@ -63,6 +63,8 @@ export function createStubWorld(): StubWorld {
     setPet(look) { note('setPet ' + (look ? look.stage + ' ' + look.species : 'null')); },
     setPetScene(look) { note('setPetScene ' + (look ? look.stage + ' ' + look.species : 'null')); },
     pet(cue) { note('pet ' + cue.op); },
+    brew(cue) { note('brew ' + cue.op); },
+    setPotion(p) { note('setPotion ' + (p ? p.effect : 'null')); },
     setSpots(o) { note('setSpots ' + Object.keys(o).length); },
     setRoom(scene) {
       note('setRoom ' + (scene ? scene.room.placed.length : 'null'));

@@ -13,7 +13,7 @@ import type {
   BoxInstance, BoxTier, CouponInstance, DayKey, DaySummary, EquippedOutfit, FurnitureSpec, IslandId, IslandQuest, ItemDef,
   ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, PackId, PlacedFurniture, Profile, ProfileId, ProfileStage, Quest,
   QuestId, QuestStatus, Rarity, Reward, RoomState, SaveFile, StudyMode, StudyQuest, SubjectId, TaskDef, AvatarSpec, Hex,
-  PetNeed, PetSpeciesId, PetTrick, HomePlace,
+  PetNeed, PetSpeciesId, PetTrick, HomePlace, PotionEffect,
 } from './types';
 import { OUTFIT_SLOTS } from './types';
 import { getProfile, shopTierOf } from './common';
@@ -48,6 +48,8 @@ import { cloudStatus, type CloudStatus } from './cloud/select';
 import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } from './telescope';
 import type { ConstellationDef } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
+import { owned } from './common';
+import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady } from './potions';
 import { GAME_IDS, gameInfo, type GameInfo } from './games';
 import {
   asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
@@ -487,6 +489,8 @@ export interface Badges {
   /** Mi mascota: `show` once its button belongs on screen (a pet or an egg, or a first finished
    *  quest); `dot` while something waits there (an egg to choose or to open, a wish, its gift). */
   pet: { show: boolean; dot: boolean };
+  /** Pociones de Mora: 1 only as a first invitation (nothing brewed yet and a recipe is ready), else 0. */
+  potions: number;
 }
 
 export function badges(save: SaveFile, env: SelectorEnv, pid: ProfileId): Badges | null {
@@ -514,7 +518,14 @@ export function badges(save: SaveFile, env: SelectorEnv, pid: ProfileId): Badges
     dailyGift: today && !p.day.dailyGiftClaimed,
     dayComplete: dayCompleteStatus(save, ctx, pid).ready,
     pet: petBadge(save, env, p),
+    potions: potionsBadge(p, env),
   };
+}
+
+function potionsBadge(p: Profile, env: SelectorEnv): number {
+  const book = env.data.potions;
+  if (!book || Object.values(p.potions?.made ?? {}).some(n => n > 0)) return 0;
+  return book.recipes.some(r => recipeReady(p, env.data, r)) ? 1 : 0;
 }
 
 function petBadge(save: SaveFile, env: SelectorEnv, p: Profile): Badges['pet'] {
@@ -663,6 +674,9 @@ export interface FurnitureBagItem extends BagItem { placed: number; free: number
 /** A wallpaper, floor, fence or ground row of the Mochila (owned once); `on` = it is the current one of the room (the garden for fences and grounds). */
 export interface StyleBagItem extends BagItem { on: boolean }
 
+/** A potion bottle of the Mochila. */
+export interface PotionBagItem { item: ItemId; name: string; qty: number; effect: PotionEffect }
+
 export interface Inventory {
   finds: BagItem[];
   /** Treats and gifts for friends (includes the piñata candy). */
@@ -671,6 +685,8 @@ export interface Inventory {
   stickers: BagItem[];
   /** Anything else (furniture and the wallpaper, floor, fence and ground styles have their own lists). */
   other: BagItem[];
+  /** Potion bottles (Pociones de Mora), with what each does. */
+  potions: PotionBagItem[];
   /** Outfit pieces owned (they live in Ropa). */
   outfits: number;
   /** Muebles owned (standing in the room or the garden, or not). */
@@ -681,7 +697,7 @@ export interface Inventory {
 
 /** Mochila grouped by kind. */
 export function inventory(save: SaveFile, env: SelectorEnv, pid: ProfileId): Inventory {
-  const out: Inventory = { finds: [], gifts: [], seeds: [], stickers: [], other: [], outfits: 0, furniture: [], styles: [] };
+  const out: Inventory = { finds: [], gifts: [], seeds: [], stickers: [], other: [], potions: [], outfits: 0, furniture: [], styles: [] };
   const p = getProfile(save, pid);
   if (!p) return out;
   const room = roomView(p, env);
@@ -691,6 +707,7 @@ export function inventory(save: SaveFile, env: SelectorEnv, pid: ProfileId): Inv
     const def = itemOf(env, id);
     if (!def) continue;
     if (def.kind === 'outfit') { out.outfits++; continue; }
+    if (def.kind === 'potion' && def.potion) { out.potions.push({ item: id, name: def.name, qty, effect: def.potion.effect }); continue; }
     const row: BagItem = { item: id, name: def.name, kind: def.kind, rarity: def.rarity, qty, fresh: p.fresh.includes(id), sell: sellPrice(def) };
     if (def.kind === 'furniture') {
       const placed = Math.min(qty, placedCount(room, id) + placedCount(garden, id));
@@ -708,6 +725,7 @@ export function inventory(save: SaveFile, env: SelectorEnv, pid: ProfileId): Inv
   }
   const sort = (a: BagItem, b: BagItem) => Number(b.fresh) - Number(a.fresh) || a.name.localeCompare(b.name, 'es');
   for (const k of ['finds', 'gifts', 'seeds', 'stickers', 'other', 'furniture', 'styles'] as const) out[k].sort(sort);
+  out.potions.sort((a, b) => a.name.localeCompare(b.name, 'es'));
   return out;
 }
 
@@ -945,6 +963,108 @@ export function fishing(save: SaveFile, env: SelectorEnv, pid: ProfileId, spot: 
     });
   }
   return { spot, label: def.label, slots, left: slots.filter(s => !s.caught).length, species: fishSpecies(p, env.data), speciesTotal };
+}
+
+// ───────────── Pociones de Mora ─────────────
+
+export interface PotionPartInfo {
+  id: string;
+  one: string;
+  many: string;
+  english: [string, string];
+  need: number;
+  /** Owned finds that fit this part. */
+  have: number;
+  /** Picture of the part: its first (commonest) find. */
+  icon: ItemId;
+  /** Owned finds of this part, most owned first. */
+  options: { item: ItemId; name: string; english: string; qty: number; rarity: Rarity }[];
+}
+
+export interface PotionRecipeInfo {
+  item: ItemId;
+  name: string;
+  english: string;
+  desc: string;
+  effect: PotionEffect;
+  /** Times brewed so far (0 = the recipe is still a secret page of the book). */
+  made: number;
+  /** Bottles owned. */
+  bottles: number;
+  /** At `maxEach` bottles: no more room. */
+  full: boolean;
+  /** `brewPotion` would accept some choice of finds right now. */
+  ready: boolean;
+  parts: PotionPartInfo[];
+  stir: { turns: number; dir: 'right' | 'left' };
+  word: { en: string; es: string; others: [{ en: string; es: string }, { en: string; es: string }] };
+}
+
+export interface PotionPageInfo {
+  name: string;
+  island: IslandId;
+  islandName: string;
+  open: boolean;
+  prize: ItemId;
+  prizeName: string;
+  prizeWon: boolean;
+  /** Recipes of the page brewed at least once, and how many it has. */
+  brewed: number;
+  total: number;
+  recipes: PotionRecipeInfo[];
+}
+
+export interface PotionBook { pages: PotionPageInfo[]; brewed: number; total: number; /** Recipes that can be brewed now. */ ready: number }
+
+/** Mora's recipe book for a player: pages, recipes, what is owned for each ingredient and what is ready. */
+export function potionBook(save: SaveFile, env: SelectorEnv, pid: ProfileId): PotionBook {
+  const p = getProfile(save, pid);
+  const book = env.data.potions;
+  const out: PotionBook = { pages: [], brewed: 0, total: 0, ready: 0 };
+  if (!p || !book) return out;
+  const maxEach = CONFIG.potions.maxEach;
+  book.pages.forEach((pg, page) => {
+    const recipes: PotionRecipeInfo[] = [];
+    for (const r of book.recipes.filter(x => x.page === page)) {
+      const def = itemOf(env, r.item);
+      if (!def?.potion) continue;
+      const parts: PotionPartInfo[] = partsStatus(p, env.data, r).map(s => {
+        const part = partOf(env.data, s.part)!;
+        return {
+          id: part.id, one: part.one, many: part.many, english: part.english, need: s.need, have: s.have, icon: part.items[0],
+          options: s.options.map(o => ({
+            item: o.item, name: itemOf(env, o.item)?.name ?? o.item, english: itemOf(env, o.item)?.find?.english ?? '', qty: o.qty, rarity: o.rarity as Rarity,
+          })),
+        };
+      });
+      const bottles = owned(p, r.item);
+      recipes.push({
+        item: r.item, name: def.name, english: def.potion.english, desc: def.desc ?? '', effect: def.potion.effect,
+        made: madeOf(p, r.item), bottles, full: bottles >= maxEach, ready: recipeReady(p, env.data, r),
+        parts, stir: r.stir, word: r.word,
+      });
+    }
+    const prize = itemOf(env, pg.prize);
+    out.pages.push({
+      name: pg.name, island: pg.island, islandName: env.data.islands.find(i => i.id === pg.island)?.name ?? pg.island,
+      open: pageOpen(p, env.data, page), prize: pg.prize, prizeName: prize?.name ?? pg.prize, prizeWon: !!p.potions?.prizes.includes(page),
+      brewed: recipes.filter(x => x.made > 0).length, total: recipes.length, recipes,
+    });
+  });
+  for (const pg of out.pages) { out.brewed += pg.brewed; out.total += pg.total; out.ready += pg.recipes.filter(x => x.ready).length; }
+  return out;
+}
+
+export interface ActivePotion { item: ItemId; name: string; effect: PotionEffect; colors: [Hex, Hex, Hex]; until: Ms; leftMs: Ms }
+
+/** The potion working now (null when none, or it ran out). `env.now` moves in steps: good enough for a countdown. */
+export function activePotion(save: SaveFile, env: SelectorEnv, pid: ProfileId): ActivePotion | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  const on = env.now === undefined ? null : potionOn(p, env.data, env.now);
+  const def = on ? itemOf(env, on.item) : undefined;
+  if (!on || !def?.potion) return null;
+  return { item: on.item, name: def.name, effect: on.effect, colors: def.potion.colors, until: on.until, leftMs: Math.min(on.left, CONFIG.potions.lastsMs) };
 }
 
 // ───────────── mail ─────────────
