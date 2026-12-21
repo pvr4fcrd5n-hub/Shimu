@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20",
+  "updated": "2026-12-21",
   "tasks": [],
   "letters": [
     {
@@ -48,6 +48,22 @@
       "from": "Lumi",
       "title": "¡Un huevo para ti!",
       "body": "¡Hola! Encontré cuatro huevos misteriosos y uno es para ti. Cuando veas el botón de la huellita junto a tu nombre, tócalo y elige el tuyo. Adentro hay una mascota sorpresa: nace cuando cumples 3 misiones. Dale de comer, báñala, juega con ella y ponle sombreros. Te dejo una cajita. ¡La vas a querer mucho!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-8",
+      "to": "all",
+      "from": "Castor",
+      "title": "¡Tu casita puede crecer!",
+      "body": "¡Hola! Ya tengo los planos listos: tu casita puede crecer y crecer hasta ser una mansión con dos torres y una estrella dorada. Junta perlas, ven a mi Taller y toca Ampliar. Cada vez que tu casa crece, tu jardín también. Te dejo una cajita para celebrar. ¡A construir!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-9",
+      "to": "all",
+      "from": "Mora",
+      "title": "¡Blup, blup! ¿Hacemos pociones?",
+      "body": "¡Hola! Soy Mora, brujita de las pociones. Vivo en el claro que está junto al Faro. Trae flores, conchas y frutas, y las mezclamos en mi caldero. Unas pociones sacan burbujas, otras te encogen como ratoncito y otras dejan un arcoíris por donde caminas. ¡Hay doce por descubrir! Te dejo una cajita. ¡Te espero!",
       "gift": { "boxes": ["small"] }
     }
   ]

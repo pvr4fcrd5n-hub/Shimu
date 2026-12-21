@@ -840,7 +840,7 @@ const mora: NpcDialogue = {
     ['Mi sombrero puntiagudo tiene moritas.', 'Si me da hambre, me como una. ¡Sin que nadie me vea!'],
     ['Las conchas hacen burbujas en el caldero.', 'Pop, pop, pop. Me río cada vez.'],
     ['Bubble quiere decir burbuja. ¡Bubble, bubble!', 'Es mi palabra en inglés favorita. Suena a caldero.'],
-    ['Una vez el caldero estornudó.', '¡Salieron chispitas de colores por todo el bosque!'],
+    ['Una vez el caldero estornudó.', '¡Salieron chispitas de colores por todo el claro!'],
     ['Las plumas hacen que todo sea más ligerito.', 'Si le pones una pluma a una poción, ¡casi flota!'],
     ['Mi escoba y yo estamos aprendiendo a volar.', 'Por ahora solo brincamos bajito. ¡Pero con mucho estilo!'],
     ['Las frutas dulces hacen pociones de sabor rico.', 'Aunque nadie las bebe de postre… bueno, yo un poquito.'],
