@@ -221,7 +221,7 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
                       {phase === 'done' && (
                         // clothes can be worn right here; a piece for the room waits in Decorar
                         def?.kind !== 'outfit'
-                          ? <span class="s-box__worn s-box__home"><Icon name="home" size={22} mono />Para tu casita</span>
+                          ? <span class="s-box__worn s-box__home">{def?.furniture?.outdoor || def?.kind === 'fence' || def?.kind === 'ground' ? <><Icon name="flower" size={22} />Para tu jardín</> : <><Icon name="home" size={22} mono />Para tu casita</>}</span>
                           : worn[g.item]
                             ? <span class="s-box__worn"><Icon name="check" size={22} mono />¡Puesto!</span>
                             : <Button size="sm" icon="outfits" onClick={() => wear(g.item)} class="s-box__wear">Ponérmelo</Button>

@@ -6,9 +6,9 @@
 import type { FurnitureSpec, Hex, ItemDef, ItemId } from '../../core/types';
 import type { ItemLookup } from '../../core/room';
 import { CATALOGS, itemDef } from '../../data';
-import { FURNITURE_MODELS, type FurnitureModel } from '../../data/modelKit';
+import { ALL_FURNITURE_MODELS, type FurnitureModel } from '../../data/modelKit';
 
-const MODELS = new Map<string, FurnitureModel>(FURNITURE_MODELS.map(m => [m.id, m]));
+const MODELS = new Map<string, FurnitureModel>(ALL_FURNITURE_MODELS.map(m => [m.id, m]));
 
 /** The modelKit entry of a furniture shape (English word, height, colour slots…). */
 export const furnitureModel = (shape: string): FurnitureModel | undefined => MODELS.get(shape);
@@ -42,11 +42,13 @@ export function pieceInfo(id: ItemId): PieceInfo | null {
   return { spec, shape: spec.model, model, colors: spec.colors ?? [], es: def.name, en: model?.en ?? '' };
 }
 
-/** Wallpaper / floor look of an item (null = not a style item). */
+const STYLE_KINDS = new Set(['wall', 'floor', 'fence', 'ground']);
+
+/** Wallpaper / floor / fence / ground look of an item (null = not a style item). */
 export function styleOf(id: ItemId | null): { pattern: string; colors: Hex[] } | null {
   if (!id) return null;
   const def = roomItem(id);
-  return def && (def.kind === 'wall' || def.kind === 'floor') && def.style ? def.style : null;
+  return def && STYLE_KINDS.has(def.kind) && def.style ? def.style : null;
 }
 
 const short = (es: string): string => { const s = es.split(/[,:(]/)[0].trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -61,15 +63,16 @@ export function devFurnitureItem(shape: string, colors: Hex[] = []): ItemId {
     if (m.top !== undefined) furniture.top = m.top;
     if (m.glow) furniture.glow = true;
     if (m.seat) furniture.seat = true;
+    if (shape.startsWith('ga_')) furniture.outdoor = true;
     dev[id] = { id, kind: 'furniture', name: short(m.es), rarity: 1, sources: [], furniture };
     merged = null;
   }
   return id;
 }
 
-/** Dev only: a wallpaper ('wall') or floor ('floor') item with this pattern and colours. */
-export function devStyleItem(kind: 'wall' | 'floor', pattern: string, colors: Hex[]): ItemId {
+/** Dev only: a wallpaper, floor, fence or ground item with this pattern and colours. */
+export function devStyleItem(kind: 'wall' | 'floor' | 'fence' | 'ground', pattern: string, colors: Hex[]): ItemId {
   const id = `dev_${kind}_${pattern}_${colors.map(c => c.replace('#', '')).join('')}`;
-  if (!dev[id]) { dev[id] = { id, kind, name: `${kind === 'wall' ? 'Papel' : 'Piso'} ${pattern}`, rarity: 1, sources: [], style: { pattern, colors } }; merged = null; }
+  if (!dev[id]) { dev[id] = { id, kind, name: `${{ wall: 'Papel', floor: 'Piso', fence: 'Cerca', ground: 'Suelo' }[kind]} ${pattern}`, rarity: 1, sources: [], style: { pattern, colors } }; merged = null; }
   return id;
 }

@@ -24,6 +24,18 @@ const DOOR_W = 0.78, DOOR_H = 1.52;
 
 const CURTAIN = '#FFC4D6', CURTAIN_D = '#F7A8C2', TIE = '#FFE27A', FRAME = '#FFFAF2', WOOD = '#DDA06E', GOLD = '#FFD25E';
 
+/** What the view needs of a place, the inside of a house or its garden (./garden.ts). */
+export interface PlaceShell {
+  readonly group: THREE.Group;
+  /** Cells per side, and the same in world units. */
+  size: number; S: number;
+  setSize(size: number): void;
+  /** Wallpaper and floor; or, in a garden, fence and ground. */
+  setStyles(wall: { pattern: string; colors: Hex[] } | null, floor: { pattern: string; colors: Hex[] } | null): void;
+  /** What a finger may touch to go through the door. */
+  doorBoxes(): THREE.Box3[];
+}
+
 const arch = (w: number, h: number): THREE.Shape => {
   const r = w / 2, sh = new THREE.Shape();
   sh.moveTo(-r, 0); sh.lineTo(r, 0); sh.lineTo(r, h - r); sh.absarc(0, h - r, r, 0, Math.PI, false); sh.lineTo(-r, 0);
@@ -63,7 +75,7 @@ void main() {
 }
 `;
 
-export class Shell {
+export class Shell implements PlaceShell {
   readonly group = new THREE.Group();
   readonly wallMat = patternMaterial('wall');
   readonly floorMat = patternMaterial('floor');
@@ -200,6 +212,11 @@ export class Shell {
   windowRect(): { x: number; y: number; w: number; h: number } {
     const f = roomFeatures(this.size).window;
     return { x: ((f.from + f.to) / 2) * CELL, y: WIN_Y, w: WIN_W, h: WIN_H };
+  }
+
+  doorBoxes(): THREE.Box3[] {
+    const d = roomFeatures(this.size).door;
+    return [new THREE.Box3(new THREE.Vector3(-WALL_T, 0, d.from * CELL - 0.1), new THREE.Vector3(0.24, DOOR_H + 0.12, d.to * CELL + 0.1))];
   }
 
   private clear(): void {

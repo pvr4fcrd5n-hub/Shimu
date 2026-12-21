@@ -11,6 +11,7 @@ import { rng } from '../kit/geo';
 import { MAT } from '../kit/material';
 import { Spring, damp, dampAngle, easeOutBack } from '../kit/math';
 import { buildModel, type Dyn } from '../models';
+import type { Ride } from '../models/types';
 import type { PieceInfo } from './catalog';
 import { CELL } from './shell';
 
@@ -112,6 +113,8 @@ export class Piece {
   private meshes: THREE.Mesh[] = [];
   private outline: THREE.Mesh[] = [];
   private dynUpdate: ((dt: number, t: number) => void) | null = null;
+  /** A seat that moves: where it carries the one sitting on it. */
+  readonly ride: Ride | undefined;
   /** The moving part (fish, carousel ponies): its geometry belongs to this piece alone, materials are shared. */
   private dynObj: THREE.Object3D | null = null;
 
@@ -123,7 +126,7 @@ export class Piece {
     if (b.hard) { const m = new THREE.Mesh(b.hard, MAT.solid); m.castShadow = !flat; m.receiveShadow = true; this.meshes.push(m); }
     if (b.soft) { const m = new THREE.Mesh(b.soft, MAT.soft); m.castShadow = !flat; this.meshes.push(m); }
     this.inner.add(...this.meshes);
-    if (b.dyn) { const d = b.dyn(); this.dynObj = d.obj; this.inner.add(d.obj); this.dynUpdate = d.update ?? null; }
+    if (b.dyn) { const d = b.dyn(); this.dynObj = d.obj; this.inner.add(d.obj); this.dynUpdate = d.update ?? null; this.ride = d.ride; }
     this.root.add(this.inner);
     this.place = { ...place };
     poseOf(info, place, baseY, this.pose);

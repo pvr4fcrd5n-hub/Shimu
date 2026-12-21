@@ -3,7 +3,7 @@
  * celebration "moments", and what the 3D world tells the HUD (nearby target, joystick, tapped word).
  * Screens never talk to each other: they open/close through this API.
  */
-import type { GameEvent, ItemId, NpcId, PackId, ProfileId, QuestId, StudyMode } from '../../core/types';
+import type { GameEvent, HomePlace, ItemId, NpcId, PackId, ProfileId, QuestId, StudyMode } from '../../core/types';
 import type { InteractTarget, ViewInsets } from '../../engine/api';
 
 /** Every screen of the game and the props it takes. A screen module registers itself with `defineScreen`. */
@@ -27,8 +27,9 @@ export interface ScreenProps {
   /** Globo de Capitán Brisa: travel between islands. */
   map: Record<string, never>;
   /** Tiendita de Tito: buy seeds/treats, buy furniture (Muebles), sell finds. */
-  shop: { tab?: 'buy' | 'furniture' | 'sell' };
-  /** Taller de Castor: wallpapers and floors (Papel y pisos) and Ampliar mi casita. No `tab` = Ampliar when it can be done now. */
+  /** `section: 'garden'` = Muebles, scrolled to "Para tu jardín". */
+  shop: { tab?: 'buy' | 'furniture' | 'sell'; section?: 'garden' };
+  /** Taller de Castor: Estilos (wallpapers, floors, fences, grounds) and Ampliar mi casita. No `tab` = Ampliar when it can be done now. */
   workshop: { tab?: 'styles' | 'expand' };
   /** Boutique: buy outfit pieces with pearls. */
   boutique: Record<string, never>;
@@ -49,8 +50,9 @@ export interface ScreenProps {
   /**
    * Inside a casita (bare, world mode 'room'). No `owner` = the active player's own room;
    * `owner` = visiting that sibling's room (read-only). `edit` opens straight into "Decorar".
+   * `place: 'garden'` starts out in the garden instead of inside the house.
    */
-  room: { owner?: ProfileId; edit?: boolean };
+  room: { owner?: ProfileId; edit?: boolean; place?: HomePlace };
   /** Fiesta: the piñata and the Rosca de Reyes. */
   pinata: Record<string, never>;
   rosca: Record<string, never>;
@@ -114,6 +116,8 @@ export interface UiState {
 }
 
 export interface RoomUi {
+  /** Inside the house or out in its garden (the screen's button and the 3D door switch it: screens/room/place.ts). */
+  place: HomePlace;
   edit: boolean;
   selected: { uid: string; item: ItemId } | null;
   insets: Partial<ViewInsets>;

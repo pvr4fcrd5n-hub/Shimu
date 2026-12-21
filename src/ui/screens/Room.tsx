@@ -1,7 +1,9 @@
 /**
- * Inside a casita (`room`, bare, world 'room'): drawn over the live 3D room.
+ * Inside a casita, and out in its garden (`room`, bare, world 'room'): drawn over the live 3D room.
  *   my room      "Salir", "Mi casita", and two big buttons: Decorar and Ropa (the wardrobe opens over
  *                the room and comes back to it). Tapping a piece shows its English word.
+ *   the garden   the button on the right ("Jardín" / "Casita"), or the door itself, walks from one to
+ *                the other (room/place.ts); everything else works the same in both, visits included.
  *   Decorar      "¡Listo!", the piece counter, "Guardar todo", the tray (bottom row on phones, a
  *                side panel on tablets) and, with a piece picked, a little bar with Girar / Guardar.
  *   a visit      "Salir", "Casita de <name>" and the "Su avance" card with the Cariñito button.
@@ -18,11 +20,14 @@ import type { RoomUi } from '../app/uiState';
 import { Badge, Button, ConfirmDialog, Icon, IconButton, cx, toast, uiSound } from '../kit';
 import { isMomentShowing } from '../hud/Moments';
 import { WordBubble } from '../hud/WordBubble';
+import { goPlace } from './room/place';
 import { Tray } from './room/Tray';
 import { VisitPanel } from './room/VisitPanel';
 import './Room.css';
 
 const DRAG_TIP = 'room_drag';
+/** Been out in the garden: until then its button wears a little mark. */
+const GARDEN_TIP = 'garden_door';
 /** Same rule as the CSS: landscape and wide enough → side panel; otherwise a bottom tray. */
 const SIDE_QUERY = '(orientation: landscape) and (min-width: 540px)';
 const CURTAIN_CLOSE_MS = 650;
@@ -64,7 +69,7 @@ function useRoomInsets(root: { current: HTMLDivElement | null }): () => void {
     });
     const cur = app.ui.get().room;
     if (cur && sameInsets(cur.insets, ins)) return;
-    app.ui.set({ room: { edit: false, selected: null, ...cur, insets: ins } });
+    app.ui.set({ room: { place: 'house', edit: false, selected: null, ...cur, insets: ins } });
   };
   useLayoutEffect(measure);
   useEffect(() => {
@@ -99,12 +104,15 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
   const visiting = !!props.owner && !!pid && props.owner !== pid;
   const ownerId = visiting ? props.owner! : pid;
   const roomUi = useUi(s => s.room);
+  const place = roomUi?.place ?? 'house', outdoor = place === 'garden';
   const edit = !visiting && !!roomUi?.edit;
   const selected = edit ? roomUi?.selected ?? null : null;
-  const info = useSave((s, env) => (pid && !visiting ? roomOf(s, env, pid) : null), [pid, visiting]);
+  const info = useSave((s, env) => (pid && !visiting ? roomOf(s, env, pid, place) : null), [pid, visiting, place]);
   const ownerName = useSave(s => (ownerId ? s.profiles[ownerId]?.name ?? '' : ''), [ownerId]);
-  const newCount = useSave((s, env) => (pid && !visiting ? badges(s, env, pid)?.room ?? 0 : 0), [pid, visiting]);
+  const news = useSave((s, env) => (pid && !visiting ? badges(s, env, pid) : null), [pid, visiting]);
+  const newCount = (outdoor ? news?.garden : news?.room) ?? 0, newThere = (outdoor ? news?.room : news?.garden) ?? 0;
   const tipSeen = useSave(s => !!s.settings.seenTips?.[DRAG_TIP]);
+  const gardenSeen = useSave(s => !!s.settings.seenTips?.[GARDEN_TIP]);
   const root = useRef<HTMLDivElement>(null);
   const remeasure = useRoomInsets(root);
   const [folded, setFolded] = useState(false);
@@ -119,11 +127,12 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
 
   const setRoomUi = (patch: Partial<RoomUi>): void => {
     const cur = app.ui.get().room;
-    app.ui.set({ room: { edit: false, selected: null, insets: {}, ...cur, ...patch } });
+    app.ui.set({ room: { place: 'house', edit: false, selected: null, insets: {}, ...cur, ...patch } });
   };
   // a visit never decorates
   useEffect(() => { if (visiting && app.ui.get().room?.edit) setRoomUi({ edit: false }); }, [visiting]);
-  useLayoutEffect(() => { remeasure(); }, [edit, folded, visiting]);
+  useLayoutEffect(() => { remeasure(); }, [edit, folded, visiting, place]);
+  useEffect(() => { if (outdoor && !gardenSeen) app.actions.markTipSeen(GARDEN_TIP); }, [outdoor, gardenSeen]);
 
   // the first-time hint goes away after the first real drag (a turn is not a drag)
   useEffect(() => {
@@ -193,39 +202,49 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
   };
   const storeAll = (): void => {
     setAskStoreAll(false);
-    const r = app.ok(app.actions.storeAllFurniture());
+    const r = app.ok(app.actions.storeAllFurniture(place));
     if (!r) return;
     app.audio.sfx('whoosh');
     toast({ text: r.stored ? '¡Listo! Todo está guardado en tu Mochila.' : 'No había nada que guardar.', icon: 'bag', tone: 'honey', id: 'room-store' });
   };
 
-  const title = visiting ? `Casita de ${ownerName}` : 'Mi casita';
+  const title = visiting ? `${outdoor ? 'Jardín' : 'Casita'} de ${ownerName}` : outdoor ? 'Mi jardín' : 'Mi casita';
+  const go = (): void => goPlace(app.ui, outdoor ? 'house' : 'garden', n => app.audio.sfx(n));
 
   return (
-    <div class={cx('s-room', edit && 'is-edit', visiting && 'is-visit')} ref={root}>
+    <div class={cx('s-room', edit && 'is-edit', visiting && 'is-visit', outdoor && 'is-garden')} ref={root} data-place={place}>
       <header class="s-room__top" data-inset="top">
         {edit
           ? <Button variant="good" icon="check" hud class="s-room__exit" onClick={done}>¡Listo!</Button>
           : <Button variant="secondary" icon="back" hud class="s-room__exit" onClick={() => leave()}>Salir</Button>}
         <h1 class="s-room__title k-hud">
-          <Icon name={edit ? 'sofa' : 'home'} size={26} />
+          <Icon name={outdoor ? 'flower' : edit ? 'sofa' : 'home'} size={26} />
           {edit && info
-            ? <span class="s-room__count" aria-label={`Decorar: ${info.count} de ${info.max} muebles`}>{info.count}/{info.max}</span>
-            : <span class={cx('s-room__title-t', title.length > 15 && 'is-long')}>{title}</span>}
+            ? <span class="s-room__count" aria-label={`Decorar: ${info.count} de ${info.max} ${outdoor ? 'cosas en tu jardín' : 'muebles'}`}>{info.count}/{info.max}</span>
+            : <span class={cx('s-room__title-t', (visiting || title.length > 15) && 'is-long')}>{title}</span>}
         </h1>
         {edit && (info && info.count > 0
           ? <IconButton icon="broom" label="Guardar todo" size="md" hud class="s-room__all" onClick={() => setAskStoreAll(true)} />
           : <span class="s-room__top-pad" aria-hidden="true" />)}
+        {!edit && (
+          <span class="s-room__act s-room__door">
+            <Button variant="secondary" icon={outdoor ? 'home' : 'flower'} hud onClick={go}
+              aria-label={outdoor ? `Entrar a la casita${newThere ? ', hay algo nuevo' : ''}` : `Ir al jardín${newThere || !gardenSeen ? ', hay algo nuevo' : ''}`}>
+              {outdoor ? 'Casita' : 'Jardín'}
+            </Button>
+            {!visiting && (newThere > 0 ? <Badge count={newThere} class="s-room__badge" /> : !outdoor && !gardenSeen && <Badge variant="new" class="s-room__badge" />)}
+          </span>
+        )}
       </header>
 
       {edit && !tipSeen && !picked && (
-        <p class="s-room__tip k-hud" role="status"><Icon name="hand" size={26} />Toca un mueble y arrástralo con tu dedo</p>
+        <p class="s-room__tip k-hud" role="status"><Icon name="hand" size={26} />{outdoor ? 'Toca algo y arrástralo con tu dedo' : 'Toca un mueble y arrástralo con tu dedo'}</p>
       )}
 
       {visiting && <VisitPanel ownerId={ownerId} folded={folded} onFold={fold} />}
 
       {!visiting && !edit && (
-        <nav class="s-room__actions" data-inset="bottom" aria-label="Mi casita">
+        <nav class="s-room__actions" data-inset="bottom" aria-label={title}>
           <span class="s-room__act">
             <Button icon="sofa" size="lg" class="s-room__decorate" onClick={startEdit}>Decorar</Button>
             {newCount > 0 && <Badge count={newCount} class="s-room__badge" />}
@@ -236,14 +255,14 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
 
       {edit && info && (
         <div class="s-room__dock" data-inset="dock">
-          <Tray info={info} />
+          <Tray info={info} key={place} />
         </div>
       )}
       {edit && picked && <PickedBar key={picked.uid} name={picked.name} wall={picked.kind === 'wallhang'} onTurn={turn} onStore={store} />}
 
       <WordBubble />
 
-      <ConfirmDialog open={askStoreAll} title="¿Guardar todos los muebles?" message="Todo regresa a tu Mochila. No se pierde nada y luego lo puedes volver a poner."
+      <ConfirmDialog open={askStoreAll} title={outdoor ? '¿Guardar todo lo de tu jardín?' : '¿Guardar todos los muebles?'} message="Todo regresa a tu Mochila. No se pierde nada y luego lo puedes volver a poner."
         icon="bag" iconTone="honey" confirmLabel="Sí, guardar" onConfirm={storeAll} onCancel={() => setAskStoreAll(false)} />
     </div>
   );

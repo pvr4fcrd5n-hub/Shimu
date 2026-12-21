@@ -58,13 +58,15 @@ export function cloudGeo(seed: number): THREE.BufferGeometry {
   const r = rng(seed);
   const g = new Geo();
   const n = 4 + Math.floor(r() * 3);
-  let x = -n * 0.55;
+  let x = -n * 0.55, end = x;
   for (let i = 0; i < n; i++) {
     const s = 0.9 + r() * 0.9 - Math.abs(i - (n - 1) / 2) * 0.16;
     g.ball(1, { at: [x, s * 0.42, (r() - 0.5) * 0.7], s: [s * 1.15, s * 0.78, s], c: { y: ['#E9E4FA', '#FFFFFF'], pow: 0.6 } }, 12);
+    end = x;
     x += 0.95 + r() * 0.35;
   }
-  g.ball(1, { at: [0, 0.05, 0], s: [n * 0.62, 0.42, 1.0], c: '#EDE8FB' }, 12);
+  // the flat belly, tucked in under the outer puffs
+  g.ball(1, { at: [(end - n * 0.55) / 2, 0.05, 0], s: [(end + n * 0.55) / 2 + 0.5, 0.42, 1.0], c: '#EDE8FB' }, 12);
   return g.build();
 }
 

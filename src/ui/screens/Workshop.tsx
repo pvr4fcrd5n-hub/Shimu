@@ -1,8 +1,9 @@
 /**
  * Taller de Castor (`workshop`, full): what the builder does for "Mi casita".
- *   Papel y pisos  today's wallpapers and floors (`styleStock`: four a day; the ones of a shop tier
- *                  that just opened wear a "Nuevo" ribbon). A card opens its sheet → `buy` →
- *                  "¡Es tuyo!" and "Ponerlo ahora" (`setRoomStyle`). Each one is owned once.
+ *   Estilos        today's wallpapers and floors for the house (`styleStock`: four a day) and fences and
+ *                  grounds for the garden (`gardenStyleStock`); the ones of a shop tier that just
+ *                  opened wear a "Nuevo" ribbon. A card opens its sheet → `buy` → "¡Es tuyo!" and
+ *                  "Ponerlo ahora" (`setRoomStyle`). Each one is owned once.
  *   Ampliar        "Ampliar mi casita" (`room.expansion`): the player's own house now and the next one
  *                  side by side (same scale), what it takes (level, pearls) with a tick or what is
  *                  still missing, one big button → confirm → `expandRoom` → confetti and "Ir a mi
@@ -11,7 +12,8 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { HOUSE_NAMES, houseStage } from '../../core/home';
-import { houses, room as roomInfo, styleStock, type ShopEntry } from '../../core/selectors';
+import { gardenStyleStock, houses, room as roomInfo, styleStock, type ShopEntry } from '../../core/selectors';
+import type { HomePlace } from '../../core/types';
 import { islandLayout } from '../../data/islands';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
@@ -21,17 +23,22 @@ import './Workshop.css';
 
 type TabId = 'styles' | 'expand';
 
-const KIND: Record<'wall' | 'floor', { label: string; about: string }> = {
-  wall: { label: 'Papel tapiz', about: 'Papel tapiz para las paredes de tu casita.' },
-  floor: { label: 'Piso', about: 'Un piso nuevo para tu casita.' },
+type StyleKind = 'wall' | 'floor' | 'fence' | 'ground';
+const KIND: Record<StyleKind, { label: string; about: string; place: HomePlace; slot: 'wall' | 'floor' }> = {
+  wall: { label: 'Papel tapiz', about: 'Papel tapiz para las paredes de tu casita.', place: 'house', slot: 'wall' },
+  floor: { label: 'Piso', about: 'Un piso nuevo para tu casita.', place: 'house', slot: 'floor' },
+  fence: { label: 'Cerca', about: 'Una cerca nueva para tu jardín.', place: 'garden', slot: 'wall' },
+  ground: { label: 'Suelo', about: 'Un suelo nuevo para todo tu jardín.', place: 'garden', slot: 'floor' },
 };
-const surfaceOf = (e: ShopEntry): 'wall' | 'floor' => (e.kind === 'floor' ? 'floor' : 'wall');
+const kindOf = (e: ShopEntry): (typeof KIND)[StyleKind] => KIND[(e.kind in KIND ? e.kind : 'wall') as StyleKind];
 
 function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
   const app = useApp();
   const pid = useProfileId();
   const profile = useProfile();
-  const stock = useSave((s, env) => (pid ? styleStock(s, env, pid) : []), [pid]);
+  const inside = useSave((s, env) => (pid ? styleStock(s, env, pid) : []), [pid]);
+  const outside = useSave((s, env) => (pid ? gardenStyleStock(s, env, pid) : []), [pid]);
+  const garden = useSave((s, env) => (pid ? roomInfo(s, env, pid, 'garden') : null), [pid]);
   const info = useSave((s, env) => (pid ? roomInfo(s, env, pid) : null), [pid]);
   const [tab, setTab] = useState<TabId>(() => props.tab ?? (info?.expansion.can ? 'expand' : 'styles'));
   const [picked, setPicked] = useState<string | null>(null);
@@ -44,13 +51,15 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
 
   if (!profile || !info) return null;
   const pearls = profile.wallet.pearls;
+  const stock = [...inside, ...outside];
+  const on = [info.wall, info.floor, garden?.wall, garden?.floor];
   const e = info.expansion;
   const entry = picked ? stock.find(x => x.item === picked) ?? null : null;
   const stage = houseStage(info.size);
   const allMine = stock.length > 0 && stock.every(x => x.owned > 0);
 
   const line = said ?? (tab === 'styles'
-    ? 'Papel tapiz y pisos para tu casita. ¡Mañana traigo otros!'
+    ? 'Estilos para tu casita y para tu jardín. ¡Mañana traigo otros!'
     : e.next === null ? '¡Tu casita ya es grandísima! Me quedó muy bien, ¿verdad?'
     : e.can ? '¡Ya puedo hacer tu casita más grande! ¿Empezamos?'
     : !e.levelOk ? `Cuando llegues al nivel ${e.level}, le pongo más espacio a tu casita.`
@@ -82,7 +91,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
       tabs={
         <Tabs
           items={[
-            { id: 'styles', label: 'Papel y pisos', icon: 'paint' },
+            { id: 'styles', label: 'Estilos', icon: 'paint' },
             { id: 'expand', label: 'Ampliar', icon: 'home', count: e.can ? 1 : undefined },
           ]}
           value={tab}
@@ -98,12 +107,17 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
         {tab === 'styles' ? (
           stock.length ? (
             <>
-              <div class="s-wk__grid">
-                {stock.map((x, i) => <StyleCard key={x.item} e={x} pearls={pearls} index={i} onPick={() => setPicked(x.item)} />)}
-              </div>
+              {[{ list: inside, icon: 'home' as const, title: 'Para tu casita' }, { list: outside, icon: 'flower' as const, title: 'Para tu jardín' }].map((sec, k) => sec.list.length > 0 && (
+                <section class="s-wk__sec" key={sec.title} data-section={k ? 'garden' : 'house'}>
+                  <h3 class="s-wk__sec-h"><Icon name={sec.icon} size={28} />{sec.title}</h3>
+                  <div class="s-wk__grid">
+                    {sec.list.map((x, i) => <StyleCard key={x.item} e={x} pearls={pearls} index={i + k * inside.length} onPick={() => setPicked(x.item)} />)}
+                  </div>
+                </section>
+              ))}
               <p class="s-wk__note">
                 <Icon name={allMine ? 'trophy' : 'paint'} size={24} />
-                {allMine ? '¡Ya tienes todo lo de hoy! Mañana llegan otros.' : 'Lo que compras lo encuentras en tu casita: Decorar, Estilo.'}
+                {allMine ? '¡Ya tienes todo lo de hoy! Mañana llegan otros.' : 'Lo que compras lo encuentras en Decorar, Estilo: en tu casita o en tu jardín.'}
               </p>
             </>
           ) : (
@@ -117,7 +131,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
                   <House stage={stage} big pop />
                 </div>
                 <h3 class="s-wk__h">¡Tu casita creció!</h3>
-                <p class="s-wk__text">Ahora es una <b>{info.house}</b> de {info.size}×{info.size}. Tus muebles siguen en su lugar.</p>
+                <p class="s-wk__text">Ahora es una <b>{info.house}</b> de {info.size}×{info.size}. Tus muebles siguen en su lugar y tu jardín también creció.</p>
                 <Button variant="good" size="lg" icon="home" onClick={goHome}>Ir a mi casita</Button>
               </>
             ) : e.next === null ? (
@@ -135,7 +149,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
                   <House stage={stage + 1} name={e.name ?? ''} next />
                 </div>
                 <h3 class="s-wk__h">Ampliar mi casita</h3>
-                <p class="s-wk__text">Castor la convierte en una <b>{e.name}</b> de {e.next}×{e.next}: crece por dentro y por fuera.</p>
+                <p class="s-wk__text">Castor la convierte en una <b>{e.name}</b> de {e.next}×{e.next}: crece por dentro y por fuera, y tu jardín también.</p>
                 <ul class="s-wk__needs">
                   <Need ok={e.levelOk} icon="xp" text={`Nivel ${e.level}`}
                     missing={`Te ${e.level - profile.level === 1 ? 'falta' : 'faltan'} ${plural(Math.max(1, e.level - profile.level), 'nivel', 'niveles')}`} />
@@ -152,7 +166,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
         )}
       </div>
 
-      <StyleSheet entry={entry} wall={info.wall} floor={info.floor} pearls={pearls} onSaid={setSaid} onClose={() => setPicked(null)} />
+      <StyleSheet entry={entry} on={!!entry && on.includes(entry.item)} pearls={pearls} onSaid={setSaid} onClose={() => setPicked(null)} />
       <ConfirmDialog
         open={ask}
         title="¿Ampliar tu casita?"
@@ -226,7 +240,7 @@ function Need({ ok, icon, text, missing }: { ok: boolean; icon: 'xp' | 'pearl'; 
 function StyleCard({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number; index: number; onPick: () => void }) {
   const owned = e.owned > 0;
   const short = Math.max(0, e.price - pearls);
-  const kind = KIND[surfaceOf(e)];
+  const kind = kindOf(e);
   return (
     <button
       type="button"
@@ -251,8 +265,8 @@ function StyleCard({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number;
   );
 }
 
-function StyleSheet({ entry, wall, floor, pearls, onSaid, onClose }: {
-  entry: ShopEntry | null; wall: string | null; floor: string | null; pearls: number; onSaid: (line: string) => void; onClose: () => void;
+function StyleSheet({ entry, on: isOn, pearls, onSaid, onClose }: {
+  entry: ShopEntry | null; on: boolean; pearls: number; onSaid: (line: string) => void; onClose: () => void;
 }) {
   const app = useApp();
   const held = useRef<ShopEntry | null>(null);
@@ -260,13 +274,15 @@ function StyleSheet({ entry, wall, floor, pearls, onSaid, onClose }: {
   const e = held.current;
   const [bought, setBought] = useState(false);
   const pic = useRef<HTMLDivElement>(null);
+  const wasOn = useRef(false);
   const once = useOnce();
   useEffect(() => { if (entry) setBought(false); }, [entry?.item]);
   if (!e) return null;
-  const surface = surfaceOf(e);
-  const kind = KIND[surface];
+  const kind = kindOf(e);
+  const home = kind.place === 'garden' ? 'tu jardín' : 'tu casita';
   const owned = e.owned > 0;
-  const on = (surface === 'wall' ? wall : floor) === e.item;
+  const on = entry ? isOn : wasOn.current;
+  wasOn.current = on;
   const short = Math.max(0, e.price - pearls);
 
   const buy = once((): void => {
@@ -277,9 +293,9 @@ function StyleSheet({ entry, wall, floor, pearls, onSaid, onClose }: {
     onSaid('¡Buena elección! Va a quedar muy bonito.');
   });
   const put = once((): void => {
-    if (!app.ok(app.actions.setRoomStyle(surface === 'wall' ? { wall: e.item } : { floor: e.item }))) return;
+    if (!app.ok(app.actions.setRoomStyle(kind.slot === 'wall' ? { wall: e.item } : { floor: e.item }, kind.place))) return;
     app.audio.sfx('equip');
-    onSaid('¡Ya está puesto! Ve a tu casita a verlo.');
+    onSaid(`¡Ya está puesto! Ve a ${home} a verlo.`);
   });
 
   const footer = owned ? (
@@ -309,7 +325,7 @@ function StyleSheet({ entry, wall, floor, pearls, onSaid, onClose }: {
             {owned ? <span class="s-wk__pill is-owned"><Icon name="check" size={22} mono />Ya es tuyo</span> : <span class="s-wk__pill"><Price value={e.price} size={22} /></span>}
           </p>
         )}
-        <p class="s-wk__about">{on ? 'Ya está puesto en tu casita.' : owned ? 'Ponlo ahora o cámbialo cuando quieras en tu casita: Decorar, Estilo.' : kind.about}</p>
+        <p class="s-wk__about">{on ? `Ya está puesto en ${home}.` : owned ? `Ponlo ahora o cámbialo cuando quieras en ${home}: Decorar, Estilo.` : kind.about}</p>
       </div>
     </Sheet>
   );

@@ -2,6 +2,7 @@
  * The soft space the room floats in: a screen-space vertical gradient taken from the sky of the hour
  * (creamy by day, peach at sunset, indigo with a few soft stars at night), a handful of slow puffy
  * clouds around and under the room, and a soft lilac shadow under the slab. No island, no sea.
+ * Around a garden the same space is a real sky: bluer, with the clouds further out.
  */
 import * as THREE from 'three';
 import { cloudGeo } from '../render/sky';
@@ -80,15 +81,19 @@ export class Backdrop {
     this.group.add(this.shadow);
   }
 
-  /** Lay the clouds and the slab shadow out around a room of side S (room-local), seen along `yaw`. */
-  layout(S: number, yaw: number): void {
-    const cx = S / 2, cz = S / 2;
-    this.shadow.position.set(cx + 0.15, -1.05, cz + 0.15);
-    this.shadow.scale.set(S * 1.55, 1, S * 1.55);
+  private outdoor = false;
+
+  /** Lay the clouds and the slab shadow out around a room (or a garden) of side S (room-local), seen along `yaw`. */
+  layout(S: number, yaw: number, outdoor = false): void {
+    this.outdoor = outdoor;
+    const cx = S / 2 - (outdoor ? 0.5 : 0), cz = S / 2;
+    this.shadow.position.set(cx + 0.15, outdoor ? -2.5 : -1.05, cz + 0.15);
+    this.shadow.scale.set(S * (outdoor ? 1.5 : 1.55), 1, S * (outdoor ? 1.4 : 1.55));
     const bx = Math.sin(yaw), bz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     for (const c of this.clouds) {
-      c.mesh.userData.base = [cx + rx * c.sx * S - bx * c.depth * S * 0.5, c.sy * (S / 4), cz + rz * c.sx * S - bz * c.depth * S * 0.5];
-      c.mesh.scale.setScalar(c.scale * (0.7 + S * 0.08));
+      const far = outdoor ? 1.12 : 1, side = c.sx * far * S, back = c.depth * far * S * 0.5 + (outdoor && c.sy > 0 ? 2.5 : 0);
+      c.mesh.userData.base = [cx + rx * side - bx * back, c.sy * (S / 4) - (outdoor && c.sy < 0 ? 0.7 : 0), cz + rz * side - bz * back];
+      c.mesh.scale.setScalar(c.scale * (0.7 + S * 0.08) * (outdoor ? 1.15 : 1));
       c.mesh.rotation.y = yaw;
       c.mesh.userData.r = [rx, rz, S];
     }
@@ -99,8 +104,9 @@ export class Backdrop {
     const cream = new THREE.Color('#FFF4E2');
     // by day pale and creamy; at night keep the deep indigo of the sky
     const k = 1 - night;
-    this.u.uTop.value.copy(horizon).lerp(top, 0.35 + 0.45 * night).lerp(cream, 0.5 * k);
-    this.u.uBot.value.copy(horizon).lerp(cream, 0.62 * k).lerp(top, 0.15 * night);
+    const o = this.outdoor;
+    this.u.uTop.value.copy(horizon).lerp(top, (o ? 0.78 : 0.35) + (o ? 0.1 : 0.45) * night).lerp(cream, (o ? 0.06 : 0.5) * k);
+    this.u.uBot.value.copy(horizon).lerp(cream, (o ? 0.3 : 0.62) * k).lerp(top, 0.15 * night);
     this.u.uGlowC.value.copy(horizon).multiplyScalar(0.18 * k + 0.1 * night);
     this.u.uStars.value = stars;
     this.cloudMat.color.setRGB(1, 1, 1).lerp(new THREE.Color('#C6C2F0'), night * 0.5);

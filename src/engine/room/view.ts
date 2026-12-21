@@ -1,22 +1,27 @@
 /**
- * RoomView: the inside of a casita behind WorldApi's 'room' mode (docs/GAME_DESIGN.md §8b).
- * A dollhouse corner floating in soft space; pieces placed by the room rules (src/core/room.ts);
- * the owner's critter living there, a guest on visits; finger-driven decorating in edit mode.
+ * RoomView: the inside of a casita and its garden, behind WorldApi's 'room' mode (docs/GAME_DESIGN.md
+ * §8b, §8c). A dollhouse corner, or a floating piece of meadow with the house on it, in soft space;
+ * pieces placed by the room rules (src/core/room.ts); the owner's critter and pet living there, a guest
+ * on visits; finger-driven decorating in edit mode.
  * It never keeps changes: it emits `roomPlace` / `roomSelect` / `roomTap` / `label` and shows what
  * the next `setScene` says (a pending move is shown until then).
  */
 import * as THREE from 'three';
 import type { ItemId, PlacedFurniture, RoomState } from '../../core/types';
 import { canPlace, cellsOf, firstFreeSpot, footprint, freeCells, roomFeatures, seats, surfaceHeight, type Placement } from '../../core/room';
+import { petLook } from '../../data/pets';
 import type { RoomScene, ViewInsets, WorldEvents } from '../api';
 import { FX } from '../kit/material';
 import { clamp } from '../kit/math';
+import { Ambient, Rings } from '../world/fx';
+import { petScale } from '../world/pet';
 import { Backdrop } from './backdrop';
 import { pieceInfo, roomItems, styleOf, type PieceInfo } from './catalog';
 import { Decals, Lay } from './decals';
 import { Dweller, type DwellCtx, type SeatSpot } from './dwellers';
+import { GardenShell } from './garden';
 import { Piece, outlineMat, poseOf, samePlace } from './pieces';
-import { CELL, SLAB_H, Shell, WALL_H, WALL_T } from './shell';
+import { CELL, SLAB_H, Shell, WALL_H, WALL_T, type PlaceShell } from './shell';
 import { panesTex, radialTex, softRectTex, tileTex } from './textures';
 
 /** Where rooms live in the world (far from islands and the studio). */
@@ -35,6 +40,7 @@ const BEDS = new Set(['fu_bed', 'fu_bed_cloud', 'fu_bed_canopy', 'fu_bed_shell',
 const SEAT_Y: Record<string, number> = {
   fu_chair: 0.36, fu_pouf: 0.33, fu_armchair: 0.37, fu_sofa: 0.37, fu_beanbag: 0.3, fu_rocker: 0.38, fu_mushroom_stool: 0.39,
   fu_cushion: 0.13, fu_tent: 0.03, fu_rocking_horse: 0.43, fu_hammock: 0.5, fu_bed: 0.42, fu_bed_cloud: 0.44, fu_bed_canopy: 0.44, fu_bed_shell: 0.4,
+  ga_swing: 0.4, ga_trampoline: 0.34, ga_bench: 0.38,
 };
 
 const C_SHADOW = new THREE.Color('#5E4C9C'), C_GLOW = new THREE.Color('#FFB866'), C_GLOW2 = new THREE.Color('#FFD89A');
@@ -82,7 +88,14 @@ const _sph = new THREE.Sphere();
 
 export class RoomView {
   readonly group = new THREE.Group();
-  private shell = new Shell();
+  private house = new Shell();
+  private garden: GardenShell | null = null;
+  /** Out in the garden (false = inside the house). */
+  private outdoor = false;
+  /** Butterflies by day, fireflies by night (garden). */
+  private life: Ambient | null = null;
+  /** The soft ring where a tap sends my character, as on the island. */
+  private rings = new Rings();
   private backdrop = new Backdrop();
   private pieceGroup = new THREE.Group();
   private pieces = new Map<string, Piece>();
@@ -93,9 +106,11 @@ export class RoomView {
   private pending: { piece: Piece; place: Placement } | null = null;
   private selected: string | null = null;
   private drag: Drag | null = null;
-  private down: { kind: 'piece' | 'critter' | 'none'; who?: Dweller; piece?: Piece; x0: number; y0: number; moved: boolean } | null = null;
+  private down: { kind: 'piece' | 'critter' | 'door' | 'none'; who?: Dweller; piece?: Piece; x0: number; y0: number; moved: boolean } | null = null;
   private owner: Dweller | null = null;
   private guest: Dweller | null = null;
+  private pet: Dweller | null = null;
+  private petKey = '';
   private ctx: DwellCtx;
   private walkDirty = true;
   private shown = false;
@@ -119,7 +134,7 @@ export class RoomView {
 
   constructor(private emit: Emit, private burst: Burst) {
     this.group.position.copy(ROOM_ORIGIN);
-    this.group.add(this.backdrop.group, this.shell.group, this.pieceGroup, this.shadows.mesh, this.glows.mesh, this.tiles.mesh, this.tilesX.mesh);
+    this.group.add(this.backdrop.group, this.house.group, this.rings.group, this.pieceGroup, this.shadows.mesh, this.glows.mesh, this.tiles.mesh, this.tilesX.mesh);
     // the patch of light the window throws on the floor
     const sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const p = sg.getAttribute('position') as THREE.BufferAttribute;
@@ -139,8 +154,28 @@ export class RoomView {
 
   get active(): RoomScene | null { return this.scene; }
   get selection(): string | null { return this.selected; }
+  /** The place on screen: the inside of the house, or the garden. */
+  private get shell(): PlaceShell { return this.outdoor ? this.garden! : this.house; }
+
+  /** Through the door: the other place, with its own pieces. */
+  private changePlace(outdoor: boolean): void {
+    for (const p of [...this.pieces.values(), ...this.dying]) p.dispose();
+    this.pieces.clear(); this.dying = [];
+    this.pending?.piece.dispose(); this.pending = null;
+    this.drag = null; this.down = null;
+    this.setSelected(null);
+    this.outdoor = outdoor;
+    if (outdoor && !this.garden) { this.garden = new GardenShell(); this.group.add(this.garden.group); }
+    this.house.group.visible = !outdoor;
+    if (this.garden) this.garden.group.visible = outdoor;
+    this.sun.visible = !outdoor;
+    this.shown = false;
+    this.camKey = '';
+  }
 
   setScene(scene: RoomScene | null): void {
+    const moved = !!scene && !!scene.room.outdoor !== this.outdoor;
+    if (moved) this.changePlace(!!scene.room.outdoor);
     const first = !this.scene || !this.shown;
     this.scene = scene;
     this.overrides.clear();
@@ -152,20 +187,29 @@ export class RoomView {
       this.setSelected(null);
       this.owner?.dispose(); this.owner = null;
       this.guest?.dispose(); this.guest = null;
+      this.pet?.dispose(); this.pet = null; this.petKey = '';
       this.eff = null;
       this.shown = false;
       return;
     }
     const room = scene.room;
-    const resized = room.size !== this.shell.size;
+    const resized = moved || room.size !== this.shell.size;
     this.shell.setSize(room.size);
+    if (this.outdoor) this.garden!.setHouse(scene.owner.avatar.accent);
     this.shell.setStyles(styleOf(room.wall), styleOf(room.floor));
     if (resized) {
-      this.backdrop.layout(this.shell.S, ROOM_YAW);
-      this.grid.scale.set(this.shell.S, 1, this.shell.S);
-      this.grid.position.set(this.shell.S / 2, 0.024, this.shell.S / 2);
+      const S = this.shell.S;
+      this.backdrop.layout(S, ROOM_YAW, this.outdoor);
+      if (this.outdoor && this.life?.group.userData.S !== S) {
+        if (this.life) { this.group.remove(this.life.group); this.life.dispose(); }
+        this.life = new Ambient([[0.3, 0.32], [0.72, 0.5], [0.42, 0.8]].map(([x, z]) => ({ x: x * S, y: 0.15, z: z * S })), 5, true);
+        this.life.group.userData.S = S;
+        this.group.add(this.life.group);
+      }
+      this.grid.scale.set(S, 1, S);
+      this.grid.position.set(S / 2, 0.024, S / 2);
       this.gridU.uN.value = room.size;
-      const w = this.shell.windowRect();
+      const w = this.house.windowRect();
       this.sun.position.set(w.x - 0.05, 0.027, 0.95);
       this.sun.scale.set(w.w * 1.05, 1, 1.25);
       this.camKey = '';
@@ -259,7 +303,26 @@ export class RoomView {
       if (!this.guest) { this.guest = new Dweller(scene.guest.avatar, scene.guest.outfit, 'guest', 9); this.group.add(this.guest.critter.root); first = true; }
       else this.guest.setLook(scene.guest.avatar, scene.guest.outfit);
     } else if (this.guest) { this.guest.dispose(); this.guest = null; }
+    // the pet that lives here (a new look or a new size makes it again)
+    const look = scene.pet?.stage === 'pet' ? scene.pet : null;
+    const key = look ? `${look.species}:${look.variant}:${petScale(look.grow).toFixed(3)}` : '';
+    if (key !== this.petKey) {
+      const old = this.pet;
+      this.petKey = key;
+      this.pet = look ? new Dweller(petLook(look.species, look.variant), look.outfit, 'pet', 17, petScale(look.grow)) : null;
+      if (this.pet) { this.group.add(this.pet.critter.root); if (old) this.pet.place(old.x, old.z, old.yaw); else if (!first) this.placePet(); }
+      old?.dispose();
+    } else if (look && this.pet) this.pet.setLook(petLook(look.species, look.variant), look.outfit);
     if (first) this.placeDwellers();
+  }
+
+  /** The pet waits a step from its owner. */
+  private placePet(): void {
+    const o = this.owner, p = this.pet;
+    if (!o || !p) return;
+    this.updateWalk();
+    const spot = this.nearestFree(o.x + 0.62, o.z - 0.28, o) ?? this.nearestFree(o.x, o.z);
+    if (spot) p.place(spot[0], spot[1], o.yaw);
   }
 
   /** Put the critters where a room opens: the owner in the middle, a guest just inside the door. */
@@ -267,19 +330,26 @@ export class RoomView {
     const scene = this.scene;
     if (!scene || !this.owner) return;
     this.updateWalk();
-    const n = scene.room.size, door = roomFeatures(n).door;
+    const n = scene.room.size, door = roomFeatures(n, this.outdoor).door;
     const dz = ((door.from + door.to) / 2) * CELL;
     if (this.guest) {
-      this.guest.place(0.42, dz, Math.PI / 2);
-      this.guest.home = { x: 0.42, z: dz, yaw: Math.PI / 2 };
-      const spot = this.nearestFree(1.55, dz - 0.15) ?? this.nearestFree(n * CELL * 0.5, n * CELL * 0.5);
+      const gx = this.outdoor ? 0.78 : 0.42;
+      this.guest.place(gx, dz, Math.PI / 2);
+      this.guest.home = { x: gx, z: dz, yaw: Math.PI / 2 };
+      const spot = this.nearestFree(gx + 1.13, dz - 0.15) ?? this.nearestFree(n * CELL * 0.5, n * CELL * 0.5);
       if (spot) this.owner.place(spot[0], spot[1], -Math.PI / 2);
       this.greet();
+    } else if (this.outdoor) {
+      // out of the door and into the garden
+      const spot = this.nearestFree(0.85, dz), to = this.nearestFree(n * CELL * 0.46, n * CELL * 0.62);
+      if (spot) this.owner.place(spot[0], spot[1], Math.PI / 2);
+      if (to) this.owner.walkTo(this.ctx, Math.floor(to[0] / CELL), Math.floor(to[1] / CELL));
     } else {
       const spot = this.nearestFree(n * CELL * 0.55, n * CELL * 0.58);
       if (spot) this.owner.place(spot[0], spot[1], ROOM_YAW);
       this.tuck = true;
     }
+    this.placePet();
   }
 
   private greet(): void {
@@ -293,18 +363,19 @@ export class RoomView {
   enter(): void {
     this.camKey = '';
     if (this.guest) this.placeDwellers();
-    else this.tuck = true;
+    else this.tuck = !this.outdoor;
   }
   /** At night the owner is already asleep in bed when the room opens. */
   private tuck = false;
   private decalList: Piece[] = [];
 
-  private nearestFree(x: number, z: number): [number, number] | null {
+  private nearestFree(x: number, z: number, not?: { x: number; z: number }): [number, number] | null {
     const n = this.ctx.size, w = this.ctx.walk;
     let best: [number, number] | null = null, bd = Infinity;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       if (!w[j * n + i]) continue;
       const cx = (i + 0.5) * CELL, cz = (j + 0.5) * CELL, d = (cx - x) ** 2 + (cz - z) ** 2;
+      if (not && Math.abs(cx - not.x) + Math.abs(cz - not.z) < 0.4) continue;
       if (d < bd) { bd = d; best = [cx, cz]; }
     }
     return best;
@@ -341,7 +412,8 @@ export class RoomView {
       }
       cand.sort((a, b) => Number(b.front) - Number(a.front) || a.d - b.d);
       if (!cand.length) continue;
-      list.push({ uid: s.piece.uid, x: sx, y: sy, z: sz, yaw: pose.yaw, bed, cx: pose.x, cz: pose.z, px: -Math.sin(pose.yaw), pz: -Math.cos(pose.yaw), from: cand });
+      const ride = this.pieces.get(s.piece.uid)?.ride;
+      list.push({ uid: s.piece.uid, x: ride ? pose.x : sx, y: sy, z: ride ? pose.z : sz, yaw: pose.yaw, bed, cx: pose.x, cz: pose.z, px: -Math.sin(pose.yaw), pz: -Math.cos(pose.yaw), from: cand, ride });
     }
     this.ctx.size = n; this.ctx.walk = walk; this.ctx.seats = list;
   }
@@ -350,6 +422,7 @@ export class RoomView {
   private plan = (d: Dweller): void => {
     const ctx = this.ctx, scene = this.scene;
     if (!scene) return;
+    if (d.who === 'pet') { this.planPet(d); return; }
     if (d.who === 'guest') {
       const h = d.home;
       if (h && Math.hypot(d.x - h.x, d.z - h.z) > 0.2) { const c = this.cellAt(h.x, h.z); if (c) d.walkTo(ctx, c[0], c[1]); return; }
@@ -379,11 +452,36 @@ export class RoomView {
     }
     const r = Math.random();
     const chairs = ctx.seats.filter(s => !s.bed || Math.random() < 0.25);
-    if (r < 0.32 && chairs.length && d.sitOn(ctx, chairs[Math.floor(Math.random() * chairs.length)])) return;
+    if (r < (this.outdoor ? 0.5 : 0.32) && chairs.length && d.sitOn(ctx, chairs[Math.floor(Math.random() * chairs.length)])) return;
     if (r < 0.85 && d.wander(ctx, 4)) return;
     d.face(this.shell.S * 1.2, this.shell.S * 1.2);
     d.critter.play((['think', 'dance', 'spin', 'wave'] as const)[Math.floor(Math.random() * 4)]);
   };
+
+  /** The pet keeps near its owner, plays on its own, and at night curls up by the bed or by its little house. */
+  private planPet(d: Dweller): void {
+    const ctx = this.ctx, o = this.owner, c = d.critter;
+    if (!o) return;
+    if (ctx.night && !ctx.edit) {
+      if (c.emoting === 'sleep') return;
+      const home = [...this.pieces.values()].find(p => p.info.shape === 'ga_pethouse');
+      const by = home ? { x: home.pose.x + Math.sin(home.pose.yaw) * 0.7, z: home.pose.z + Math.cos(home.pose.yaw) * 0.7 } : ctx.seats.find(s => s.bed) ?? o;
+      const at = this.nearestFree(by.x + (home ? 0 : 0.5), by.z + (home ? 0 : 0.5), o);
+      if (at && Math.hypot(at[0] - d.x, at[1] - d.z) > 0.3 && d.walkTo(ctx, Math.floor(at[0] / CELL), Math.floor(at[1] / CELL))) return;
+      d.face(d.x + 1, d.z + 1);
+      c.play('sleep', { hold: true });
+      return;
+    }
+    if (c.emoting === 'sleep') c.stop();
+    if (Math.hypot(o.x - d.x, o.z - d.z) > 1.7) {
+      const at = this.nearestFree(o.x + (Math.random() - 0.5) * 1.6, o.z + (Math.random() - 0.5) * 1.6, o);
+      if (at && d.walkTo(ctx, Math.floor(at[0] / CELL), Math.floor(at[1] / CELL))) return;
+    }
+    const r = Math.random();
+    if (r < 0.42 && d.wander(ctx, 3)) return;
+    d.face(o.x, o.z);
+    if (r > 0.6) { c.play(r > 0.8 ? 'spin' : 'hop'); c.boing(0.08); }
+  }
 
   private cellAt(x: number, z: number): [number, number] | null {
     const p = this.nearestFree(x, z);
@@ -506,9 +604,10 @@ export class RoomView {
   private pick(ray: THREE.Ray, piecesFirst = false): { piece?: Piece; who?: Dweller; d: number } | null {
     let best: { piece?: Piece; who?: Dweller; d: number } | null = null;
     let critter: { who: Dweller; d: number } | null = null;
-    for (const d of [this.owner, this.guest]) {
+    for (const d of [this.owner, this.guest, this.pet]) {
       if (!d) continue;
-      _sph.center.set(d.x, d.y + (d.sitting ? 0.35 : 0.5), d.z); _sph.radius = 0.4;
+      const small = d.who === 'pet';
+      _sph.center.set(d.x, d.y + (small ? 0.27 : d.sitting ? 0.35 : 0.5), d.z); _sph.radius = small ? 0.32 : 0.4;
       if (ray.intersectSphere(_sph, _hit)) { const dist = _hit.distanceTo(ray.origin); if (!critter || dist < critter.d) critter = { who: d, d: dist }; }
     }
     const pieces = [...this.pieces.values()];
@@ -540,12 +639,21 @@ export class RoomView {
     return r;
   }
 
+  /** How far along a room-local ray the door (or, outside, the house) is; null = not there. */
+  private doorHit(ray: THREE.Ray): number | null {
+    let best: number | null = null;
+    for (const b of this.shell.doorBoxes()) if (ray.intersectBox(b, _hit)) { const d = _hit.distanceTo(ray.origin); if (best === null || d < best) best = d; }
+    return best;
+  }
+
   /** A finger lands. Says what it got: a critter, a piece it now drags (edit mode), a piece to tap, or nothing. */
   pointerDown(world: THREE.Ray, px: number, py: number): 'critter' | 'drag' | 'piece' | 'none' {
     const scene = this.scene;
     if (!scene) return 'none';
     const ray = this.localRay(world);
     const hit = this.pick(ray, scene.edit);
+    const door = scene.edit ? null : this.doorHit(ray);
+    if (door !== null && (!hit || door < hit.d)) { this.down = { kind: 'door', x0: px, y0: py, moved: false }; return 'none'; }
     if (hit?.who) { this.down = { kind: 'critter', who: hit.who, x0: px, y0: py, moved: false }; return 'critter'; }
     if (hit?.piece && scene.edit && hit.piece !== this.pending?.piece) {
       const p = hit.piece;
@@ -606,15 +714,31 @@ export class RoomView {
       return;
     }
     if (dn.moved || cancelled) return;
-    void world;
+    if (dn.kind === 'door') { this.emit('roomDoor', { to: this.outdoor ? 'house' : 'garden' }); return; }
     if (dn.kind === 'critter' && dn.who) { this.tapCritter(dn.who); return; }
     const piece = dn.piece;
     if (dn.kind === 'piece' && piece && !scene.edit) {
       piece.wiggle = 1;
       this.emit('label', { es: piece.info.es, en: piece.info.en });
+      // something to sit or play on: my character goes (on a visit, the one who came)
+      const seat = this.ctx.seats.find(s => s.uid === piece.uid), me = this.guest ?? this.owner;
+      const other = this.guest ? this.owner : null;
+      if (seat && me && other?.seatUid !== seat.uid) me.goSit(this.ctx, seat);
       return;
     }
-    if (dn.kind === 'none' && scene.edit) this.setSelected(null);
+    if (dn.kind === 'none' && scene.edit) { this.setSelected(null); return; }
+    if (dn.kind === 'none' && world) this.walkMe(world);
+  }
+
+  /** A tap on the floor or the grass: my character walks there, as on the island. */
+  private walkMe(world: THREE.Ray): void {
+    const ray = this.localRay(world), me = this.guest ?? this.owner, S = this.shell.S;
+    if (!me || ray.direction.y > -1e-4) return;
+    ray.at(-ray.origin.y / ray.direction.y, _hit);
+    const x = _hit.x, z = _hit.z;
+    if (x < -0.1 || z < -0.1 || x > S + 0.1 || z > S + 0.1 || !me.goTo(this.ctx, x, z)) return;
+    if (me === this.guest) me.home = { x, z, yaw: me.home?.yaw ?? 0 };
+    this.rings.tapAt(x, 0, z);
   }
 
   /** Which wall a room-local ray points at, and how far along it. */
@@ -656,7 +780,7 @@ export class RoomView {
   cameraFor(fov: number, aspect: number, w: number, h: number, ins: ViewInsets): RoomCam {
     this.view.w = w; this.view.h = h; this.view.ins = ins;
     const edit = !!this.scene?.edit;
-    const key = [fov, aspect.toFixed(3), w, h, ins.top, ins.right, ins.bottom, ins.left, edit, this.shell.S].join(',');
+    const key = [fov, aspect.toFixed(3), w, h, ins.top, ins.right, ins.bottom, ins.left, edit, this.outdoor, this.shell.S].join(',');
     if (key === this.camKey) return this.cam;
     this.camKey = key;
     const S = this.shell.S || 4;
@@ -669,7 +793,7 @@ export class RoomView {
     const r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const u = new THREE.Vector3().crossVectors(b, r);
     const x0 = -WALL_T, x1 = S + 0.13, top = WALL_H + 0.1, bot = -SLAB_H - 0.02;
-    const pts: [number, number, number][] = [
+    const pts: [number, number, number][] = this.outdoor && this.garden ? this.garden.frame(edit) : [
       [x0, bot, x1], [x1, bot, x0], [x1, bot, x1], [x1, 0, x1], [x0, top, x0], [x1 - 0.1, top, x0], [x0, top, x1 - 0.1],
     ];
     const C = new THREE.Vector3(S / 2, 0.8, S / 2);
@@ -692,7 +816,7 @@ export class RoomView {
       const k = dist / (dist - z);
       halfW = Math.max(halfW, Math.abs(x - ox) * k); halfH = Math.max(halfH, Math.abs(y - oy) * k);
     }
-    this.cam = { tx: tgt.x, ty: tgt.y, tz: tgt.z, dist, pitch, yaw, range: S * 0.85 + 1.6, halfW, halfH };
+    this.cam = { tx: tgt.x, ty: tgt.y, tz: tgt.z, dist, pitch, yaw, range: S * 0.85 + (this.outdoor ? 2.8 : 1.6), halfW, halfH };
     return this.cam;
   }
 
@@ -704,14 +828,21 @@ export class RoomView {
     const night = (this.night = FX.uGlow.value);
     const sky = stage.sky.uniforms;
     this.backdrop.setColors(sky.uTop.value, sky.uHorizon.value, night, sky.uStars.value);
-    this.shell.setSky(sky.uTop.value, sky.uHorizon.value, night);
+    this.house.setSky(sky.uTop.value, sky.uHorizon.value, night);
+    this.ctx.night = hour >= 21 || hour < 6.5;
+    if (this.outdoor) {
+      // out in the open: the sun or the moon of the hour, from the open side so that shadows fall away from the camera
+      stage.sunDir.set(0.86, 1.0, 0.6).normalize();
+      stage.sun.intensity *= 1.12;
+      stage.hemi.intensity = Math.max(stage.hemi.intensity, 1.62);
+      return;
+    }
     // a warm key light from the open front-right, high enough that shadows tuck under the pieces
     stage.sunDir.set(0.5, 1.15, 0.72).normalize();
     stage.sun.intensity = 1.05 + (stage.sun.intensity - 1.05) * 0.6;
     // indoors at night: a little dim and blue, never dark
     stage.hemi.intensity = Math.max(stage.hemi.intensity, 1.7);
     if (night > 0.01) stage.hemi.color.lerp(new THREE.Color('#B5B4F0'), 0.45 * night);
-    this.ctx.night = hour >= 21 || hour < 6.5;
   }
 
   // ───────────────────────── frame ─────────────────────────
@@ -747,13 +878,16 @@ export class RoomView {
         if (bed && !this.owner.sitting) this.owner.tuckIn(bed);
       }
       this.owner.update(dt, t, ctx, this.plan);
-      if (this.guest) {
+      if (this.guest || this.pet) {
         ctx.other = this.owner;
         ctx.look = this.look.set(this.owner.x, this.owner.y + 0.6, this.owner.z);
+        this.pet?.update(dt, t, ctx, this.plan);
         ctx.edit = false;
-        this.guest.update(dt, t, ctx, this.plan);
+        this.guest?.update(dt, t, ctx, this.plan);
       }
     }
+    this.rings.update(dt, t);
+    if (this.life) { this.life.group.visible = this.outdoor && !!scene; if (this.life.group.visible) this.life.update(t); }
   }
 
   private updateDecals(): void {
@@ -794,11 +928,13 @@ export class RoomView {
           gl.push(pos.x, 0.03, pos.z, r, r, Lay.Floor, pool);
           gl.push(pos.x, pos.y + h * 0.75, pos.z, 0.95 * k, 0.95 * k, Lay.Camera, look?.halo ?? C_GLOW2);
           // a wash of the same light on the nearest wall
+          if (this.outdoor) continue;
           if (pos.z < 1.4) gl.push(pos.x, Math.min(1.6, pos.y + h), 0.01, r * 0.9, r * 0.75, Lay.Wall0, pool);
           if (pos.x < 1.4) gl.push(0.01, Math.min(1.6, pos.y + h), pos.z, r * 0.9, r * 0.75, Lay.Wall1, pool);
         }
       }
     }
+    if (this.outdoor && night > 0.02) for (const [x, z, r] of this.garden!.glows()) gl.push(x, 0.028, z, r, r, Lay.Floor, C_GLOW);
     gl.mat.opacity = Math.min(1, night * 1.05) * 0.85;
     // footprint tiles of the selected / dragged piece
     const sel = this.selected ? this.pieces.get(this.selected) : null;
@@ -829,8 +965,10 @@ export class RoomView {
   }
 
   /** Dev / test: what is where (pieces in room-local units, critters, selection). */
-  debugInfo(): { pieces: { uid: string; item: string; x: number; y: number; z: number }[]; owner: { x: number; z: number; sitting: boolean } | null; selected: string | null; camera: RoomCam } {
+  debugInfo(): { outdoor: boolean; door: { x: number; y: number; z: number }; pet: { x: number; z: number } | null; pieces: { uid: string; item: string; x: number; y: number; z: number }[]; owner: { x: number; z: number; sitting: boolean } | null; selected: string | null; camera: RoomCam } {
+    const door = this.shell.doorBoxes()[0].getCenter(new THREE.Vector3());
     return {
+      outdoor: this.outdoor, door: { x: door.x, y: door.y, z: door.z }, pet: this.pet ? { x: this.pet.x, z: this.pet.z } : null,
       pieces: [...this.pieces.values()].map(p => ({ uid: p.uid, item: p.item, x: p.pose.x, y: p.pose.y, z: p.pose.z })),
       owner: this.owner ? { x: this.owner.x, z: this.owner.z, sitting: this.owner.sitting } : null,
       selected: this.selected, camera: this.cam,
@@ -849,7 +987,7 @@ export class RoomView {
     this.setScene(null);
     for (const p of this.dying) p.dispose();
     this.dying = [];
-    this.shell.dispose(); this.backdrop.dispose();
+    this.house.dispose(); this.garden?.dispose(); this.life?.dispose(); this.backdrop.dispose();
     this.shadows.dispose(); this.glows.dispose(); this.tiles.dispose(); this.tilesX.dispose();
     this.sun.geometry.dispose(); (this.sun.material as THREE.Material).dispose();
     this.grid.geometry.dispose(); (this.grid.material as THREE.Material).dispose();

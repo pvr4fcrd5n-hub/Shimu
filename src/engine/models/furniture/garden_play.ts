@@ -19,12 +19,12 @@ const LEAF_L = '#9BDB8C', STEM = '#5FBE80';
 // ───────────────────────── shared bits ─────────────────────────
 
 /** A round post with a softly lit top. */
-const post = (g: Geo, x: number, z: number, h: number, r: number, c: ColorLike, y = 0): void => {
+export const post = (g: Geo, x: number, z: number, h: number, r: number, c: ColorLike, y = 0): void => {
   g.cyl(r * 0.94, r, h, { at: [x, y + h / 2, z], c: { y: [shade(c, 0.2), lighten(c, 0.08)] } }, 8);
 };
 
 /** A straight bar between two points. */
-function bar(g: Geo, a: V3, b: V3, r: number, c: ColorLike, seg = 7): void {
+export function bar(g: Geo, a: V3, b: V3, r: number, c: ColorLike, seg = 7): void {
   g.taper([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], b], () => r, { c: { y: [shade(c, 0.16), lighten(c, 0.08)] } }, 2, seg);
 }
 
@@ -39,7 +39,7 @@ function garland(s: Geo, at: (t: number) => V3, n: number, leaf: ColorLike, c: C
 }
 
 /** Glowing little bulbs hanging on a sagging string from a to b. */
-function bulbs(h: Geo, a: V3, b: V3, sag: number, n: number, colours: ColorLike[] = [LAMP, '#FFC4DC', '#BFE9FF', '#FFE27A']): void {
+export function bulbs(h: Geo, a: V3, b: V3, sag: number, n: number, colours: ColorLike[] = [LAMP, '#FFC4DC', '#BFE9FF', '#FFE27A']): void {
   const at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * PI) * sag, a[2] + (b[2] - a[2]) * t];
   h.tube([at(0), at(0.25), at(0.5), at(0.75), at(1)], 0.006, { c: '#8D7BA6' }, 10, 4);
   for (let i = 0; i < n; i++) {

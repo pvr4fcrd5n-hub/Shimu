@@ -31,14 +31,14 @@ export const DIM = {
 export const TORSO: [number, number][] = [[0, 0.068], [0.09, 0.074], [0.16, 0.115], [0.192, 0.19], [0.19, 0.262], [0.17, 0.328], [0.14, 0.39], [0.106, 0.445], [0.08, 0.482]];
 export const TORSO_Z = 0.9;
 
-export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water';
+export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce';
 
 interface EmoteDef { dur: number; hold?: boolean; upper?: boolean }
 const EMOTES: Record<EmoteId, EmoteDef> = {
   wave: { dur: 1.7, upper: true }, cheer: { dur: 1.5 }, dance: { dur: 3.2 }, sit: { dur: 0, hold: true }, think: { dur: 2.2, upper: true },
   sad: { dur: 2.4 }, spin: { dur: 0.9 }, talk: { dur: 1.6, upper: true }, nod: { dur: 0.9, upper: true }, surprise: { dur: 0.9 },
   pick: { dur: 0.75 }, push: { dur: 0.95 }, hop: { dur: 0.45 }, give: { dur: 1.0, upper: true }, sleep: { dur: 0, hold: true }, eat: { dur: 1.3, upper: true },
-  water: { dur: 1.3 },
+  water: { dur: 1.3 }, bounce: { dur: 0, hold: true },
 };
 
 /** What an outfit piece adds to each body part (geometry in that part's space). */
@@ -274,6 +274,8 @@ export class Critter {
   readonly scale: number;
   def: SpeciesDef;
   look: CritterLook;
+  /** How high it is in the middle of a 'bounce', 0 … 1. */
+  air = 0;
   /** Gallery override: freeze the walk phase / emote time. */
   dbg: { tau?: number; phase?: number; move?: number; run?: number } | null = null;
 
@@ -696,6 +698,16 @@ export class Critter {
         to('legLr', Math.max(0, sw) * 0.35); to('legRr', Math.max(0, -sw) * 0.35);
         to('headZ', -sw * 0.14); add('wag', Math.sin(t * 15) * 0.4);
         if (Math.sin(b / 4) > 0) face('happy', 'open'); else face('open', 'open');
+        break;
+      }
+      case 'bounce': {
+        // on a trampoline: what is under it does the lifting (`air` 0 … 1)
+        const j = this.air;
+        to('armLr', 0.9 + j * 1.7 + Math.sin(tau * 16) * 0.1 * j); to('armRr', 0.9 + j * 1.7 - Math.sin(tau * 16) * 0.1 * j);
+        to('armLs', 0.15); to('armRs', 0.15);
+        to('legLs', 0.75 * j); to('legRs', 0.5 * j); to('legLr', 0.3 * j); to('legRr', 0.3 * j);
+        add('squash', (j - 0.4) * 0.12); to('headX', -0.14 * j); add('ears', 0.3 - j * 0.6); add('wag', Math.sin(t * 15) * 0.5);
+        face('happy', 'open');
         break;
       }
       case 'sit': {

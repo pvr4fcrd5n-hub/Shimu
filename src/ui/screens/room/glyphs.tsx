@@ -1,6 +1,7 @@
 /**
- * Little drawings for the Decorar tabs the icon set has no picture for (a rug, a picture frame) and
- * the plain wallpaper / floor swatches. Illustrations: they use the palette tokens.
+ * Little drawings for the Decorar tabs the icon set has no picture for (a rug, a picture frame, a path
+ * of stones, a garden table) and the plain wallpaper / floor / fence / ground swatches. Illustrations:
+ * they use the palette tokens.
  */
 
 /** An oval rug with a fringe. */
@@ -30,8 +31,38 @@ export function FrameGlyph({ size = 30 }: { size?: number }) {
   );
 }
 
-/** The plain default wallpaper or floor, drawn as a little sample. */
-export function PlainSwatch({ surface }: { surface: 'wall' | 'floor' }) {
+/** Stepping stones through the grass. */
+export function PathGlyph({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M3 17 C6 7 26 5 29 15 C31 25 8 30 3 17 Z" fill="var(--c-leaf)" />
+      {([[22.5, 10.5, 4.4, 2.6], [15, 14.6, 4.9, 3], [19.6, 20.4, 5, 3.1], [10.2, 21.4, 4.2, 2.6]] as const).map(([x, y, rx, ry]) => (
+        <g key={`${x}`}>
+          <ellipse cx={x} cy={y + 1.4} rx={rx} ry={ry} fill="var(--c-violet)" opacity="0.75" />
+          <ellipse cx={x} cy={y} rx={rx} ry={ry} fill="var(--c-lilac-soft)" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** The plain default wallpaper, floor, fence or ground, drawn as a little sample. */
+export function PlainSwatch({ surface }: { surface: 'wall' | 'floor' | 'fence' | 'ground' }) {
+  if (surface === 'fence') return (
+    <svg viewBox="0 0 64 64" width="84%" height="84%" aria-hidden="true">
+      <path d="M4 50 C14 45 50 45 60 50 L60 55 C48 60 16 60 4 55 Z" fill="var(--c-leaf)" />
+      <rect x="5" y="28" width="54" height="5" rx="2.5" fill="var(--c-vanilla)" />
+      <rect x="5" y="41" width="54" height="5" rx="2.5" fill="var(--c-vanilla)" />
+      {[7, 19, 31, 43].map(x => <path key={x} d={`M${x} 52 V25 L${x + 4.5} 18 L${x + 9} 25 V52 Z`} fill="var(--c-cloud)" stroke="var(--c-paper-lip)" stroke-width="1.6" stroke-linejoin="round" />)}
+    </svg>
+  );
+  if (surface === 'ground') return (
+    <svg viewBox="0 0 64 64" width="82%" height="82%" aria-hidden="true">
+      <path d="M6 30 L6 38 L32 56 L58 38 L58 30 L32 48 Z" fill="var(--c-honey-lip)" />
+      <path d="M32 11 L59 30 L32 49 L5 30 Z" fill="var(--c-leaf)" stroke="var(--c-moss)" stroke-width="2" stroke-linejoin="round" />
+      {[[22, 27], [36, 22], [41, 33], [29, 38]].map(([x, y]) => <path key={x} d={`M${x} ${y} l-2.4 -4 M${x} ${y} v-5 M${x} ${y} l2.4 -4`} stroke="var(--c-moss)" stroke-width="1.7" stroke-linecap="round" fill="none" />)}
+    </svg>
+  );
   return surface === 'wall' ? (
     <svg viewBox="0 0 64 64" width="78%" height="78%" aria-hidden="true">
       <rect x="10" y="6" width="44" height="46" rx="6" fill="var(--c-cream)" stroke="var(--c-paper-lip)" stroke-width="2" />

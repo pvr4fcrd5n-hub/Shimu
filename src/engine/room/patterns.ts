@@ -1,21 +1,33 @@
 /**
- * Wallpaper and floor patterns: one small Lambert material per surface kind with the pattern drawn
- * procedurally in the fragment shader (crisp at any zoom, no textures). Geometry carries `aPat`, the
- * position in room cells (floor: x, z; walls: along the wall, up), so patterns line up with the grid.
+ * Wallpaper, floor and garden ground patterns: one small Lambert material per surface kind with the
+ * pattern drawn procedurally in the fragment shader (crisp at any zoom, no textures). Geometry carries
+ * `aPat`, the position in cells (floor and ground: x, z; walls: along the wall, up), so patterns line
+ * up with the grid.
  * Colours come from `ItemDef.style.colors` ([base, motif, accent]); the shader keeps motifs soft so
  * furniture reads against them. Lit like everything else (shadows, time of day).
  */
 import * as THREE from 'three';
 import type { Hex } from '../../core/types';
-import { FLOOR_PATTERNS, WALL_PATTERNS } from '../../data/modelKit';
+import { FLOOR_PATTERNS, GROUND_PATTERNS, WALL_PATTERNS } from '../../data/modelKit';
+import { FX } from '../kit/material';
 
-export type Surface = 'wall' | 'floor';
+export type Surface = 'wall' | 'floor' | 'ground';
 
-/** The look of a room with `wall: null` / `floor: null`: warm cream walls, light wooden planks. */
+/** The look of a place with nothing chosen: warm cream walls, light wooden planks, a mown lawn. */
 export const DEFAULT_STYLE: Record<Surface, { pattern: string; colors: Hex[] }> = {
   wall: { pattern: 'plain', colors: ['#FFF0DA', '#FBE3C8', '#F6D2B4'] },
   floor: { pattern: 'planks', colors: ['#F0CD9C', '#D9AC7A', '#E8BE88'] },
+  ground: { pattern: 'lawn', colors: ['#A6DC8E', '#7FC98A', '#C9EDA8'] },
 };
+
+const LIST: Record<Surface, readonly string[]> = { wall: WALL_PATTERNS, floor: FLOOR_PATTERNS, ground: GROUND_PATTERNS };
+/** Grounds that are grass from edge to edge; the others are laid on a lawn and end softly on it. */
+const GRASSY = new Set(['lawn', 'meadow', 'clover', 'stardust']);
+/** The colour of the grass around (and dripping over the side of) a garden with this ground. */
+export function grassOf(style: { pattern: string; colors: Hex[] } | null): Hex {
+  const s = style ?? DEFAULT_STYLE.ground;
+  return (GRASSY.has(s.pattern) ? s.colors[0] : null) ?? DEFAULT_STYLE.ground.colors[0];
+}
 
 const GLSL_COMMON = /* glsl */ `
 uniform int uPat;
@@ -195,24 +207,221 @@ vec3 roomPattern( vec2 q ) {
 }
 `;
 
+/**
+ * Garden grounds: q in cells (x, z). The mesh is the whole top of the land, a little bigger than the
+ * uN × uN cells where things stand. Motifs are drawn upright for the camera, which looks along -x -z.
+ */
+const GLSL_GROUND = /* glsl */ `
+uniform float uN;
+uniform float uGlow;
+uniform float uTime;
+uniform vec3 uGrass;
+vec3 gGlow = vec3( 0.0 );
+vec2 hash22( vec2 p ) { return vec2( hash12( p ), hash12( p + 57.3 ) ); }
+float vn( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( hash12( i ), hash12( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash12( i + vec2( 0.0, 1.0 ) ), hash12( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+}
+/** Cells → a frame seen upright on screen: x to the right, y away from the camera (stretched, since the view looks down at a slant). */
+vec2 facing( vec2 q ) { return vec2( q.x - q.y, -( q.x + q.y ) * 0.72 ) * 0.70710678; }
+/** Mown grass: soft light and dark drifts, and little tufts of three strokes. */
+vec3 lawn( vec2 q, vec3 g ) {
+  vec3 dark = g * vec3( 0.74, 0.87, 0.86 ), light = mix( g, vec3( 1.0, 0.98, 0.68 ), 0.36 );
+  float n = vn( q * 0.42 ) * 0.62 + vn( q * 1.25 + 9.0 ) * 0.38;
+  vec3 c = mix( g, light, smoothstep( 0.52, 0.9, n ) * 0.42 );
+  c = mix( c, dark, smoothstep( 0.46, 0.1, n ) * 0.3 );
+  vec2 id;
+  vec2 p = stag( facing( q ), 0.56, id );
+  vec2 h = hash22( id );
+  p -= ( h - 0.5 ) * 0.26;
+  float d = 1e3;
+  for ( int i = 0; i < 3; i ++ ) {
+    vec2 r = rot2( ( float( i ) - 1.0 ) * 0.52 + ( h.x - 0.5 ) * 0.3 ) * p;
+    d = min( d, sdVesica( r - vec2( 0.0, 0.062 ), 0.085, 0.07 ) );
+  }
+  return mix( c, h.x > 0.55 ? light : dark, fill( d ) * step( 0.3, h.y ) * 0.5 );
+}
+/** A round flower with k petals: 1 on the petals, y = 1 on its heart. */
+vec2 bloom( vec2 p, float r, float k, float turn ) {
+  float a = atan( p.y, p.x ) + turn, l = length( p );
+  return vec2( fill( l - r * ( 0.74 + 0.26 * cos( a * k ) ) ), fill( l - r * 0.34 ) );
+}
+/** Rounded stones side by side: distance to the gap around the stone under p, and where its middle is. */
+vec3 stones( vec2 p ) {
+  vec2 n = floor( p ), f = fract( p ), mr = vec2( 0.0 );
+  float md = 8.0;
+  for ( int j = -1; j <= 1; j ++ ) for ( int i = -1; i <= 1; i ++ ) {
+    vec2 g = vec2( float( i ), float( j ) ), r = g + hash22( n + g ) * 0.62 + 0.19 - f;
+    float d = dot( r, r );
+    if ( d < md ) { md = d; mr = r; }
+  }
+  md = 8.0;
+  for ( int j = -1; j <= 1; j ++ ) for ( int i = -1; i <= 1; i ++ ) {
+    vec2 g = vec2( float( i ), float( j ) ), r = g + hash22( n + g ) * 0.62 + 0.19 - f, e = r - mr;
+    if ( dot( e, e ) > 1e-4 ) {
+      float d = dot( 0.5 * ( mr + r ), normalize( e ) );
+      // round the corners where three stones meet
+      float k = clamp( 0.5 + 0.5 * ( md - d ) / 0.12, 0.0, 1.0 );
+      md = mix( md, d, k ) - 0.12 * k * ( 1.0 - k );
+    }
+  }
+  return vec3( md, p + mr );
+}
+/** Cells inside the place where things stand (it reaches the fences at the back), with a soft wobble. */
+float within( vec2 q ) {
+  float d = min( min( q.x + 0.55, q.y + 0.55 ), min( uN - q.x, uN - q.y ) + 0.2 );
+  // the corners are round
+  vec2 k = max( vec2( 1.6 ) - vec2( uN + 0.2 - q.x, uN + 0.2 - q.y ), 0.0 );
+  if ( k.x > 0.0 && k.y > 0.0 ) d = min( d, 1.6 - length( k ) );
+  return d + ( vn( q * 0.85 + 3.0 ) - 0.5 ) * 0.42;
+}
+vec3 roomPattern( vec2 q ) {
+  vec2 id, s = facing( q );
+  vec3 c = lawn( q, uGrass );
+  if ( uPat == 1 ) { // a meadow with little flowers
+    vec2 p = stag( s, 1.02, id );
+    vec2 h = hash22( id );
+    p -= ( h - 0.5 ) * 0.5;
+    float r = 0.125 + 0.05 * h.x;
+    vec2 b = bloom( p, r, h.y > 0.5 ? 6.0 : 5.0, h.x * 6.0 );
+    float on = step( 0.24, hash12( id + 4.0 ) );
+    c = mix( c, c * vec3( 0.72, 0.84, 0.86 ), fill( length( p + vec2( -0.02, 0.05 ) ) - r * 0.95 ) * on * 0.7 );
+    c = mix( c, uC1, b.x * on ); c = mix( c, uC2, b.y * on );
+    // buds between them
+    p = stag( s + 0.37, 0.7, id );
+    p -= ( hash22( id + 2.0 ) - 0.5 ) * 0.34;
+    c = mix( c, mix( uC1, uC2, step( 0.6, hash12( id ) ) ), fill( length( p ) - 0.042 ) * step( 0.42, hash12( id + 8.0 ) ) );
+  } else if ( uPat == 2 ) { // clover
+    vec2 p = stag( s, 0.6, id );
+    vec2 h = hash22( id );
+    p = rot2( ( h.x - 0.5 ) * 1.6 ) * ( p - ( h - 0.5 ) * 0.16 );
+    float r = 0.1 + 0.035 * h.y, d = 1e3;
+    for ( int i = 0; i < 3; i ++ ) {
+      vec2 l = rot2( float( i ) * 2.0944 ) * p;
+      d = min( d, sdHeart( ( l + vec2( 0.0, -0.012 ) ) / r ) * r );
+    }
+    float on = step( 0.14, hash12( id + 4.0 ) );
+    c = mix( c, mix( uC1, uC0, 0.2 + 0.35 * h.x ), fill( d ) * on * 0.85 );
+    c = mix( c, mix( uC0, vec3( 1.0 ), 0.35 ), fill( abs( d + r * 0.42 ) - 0.008 ) * fill( d ) * on * 0.5 );
+    p = stag( s + 0.9, 2.3, id );
+    p -= ( hash22( id + 6.0 ) - 0.5 ) * 1.1;
+    vec2 b = bloom( p, 0.12, 9.0, 0.0 );
+    c = mix( c, vec3( 1.0, 0.97, 0.98 ), b.x ); c = mix( c, vec3( 0.98, 0.8, 0.88 ), b.y );
+  } else if ( uPat == 8 ) { // moonlit grass with stars that wake at night
+    vec2 p = stag( s, 1.15, id );
+    vec2 h = hash22( id );
+    p = rot2( h.x * 1.2 - 0.6 ) * ( p - ( h - 0.5 ) * 0.5 );
+    float r = 0.075 + 0.06 * h.y, on = step( 0.3, hash12( id + 4.0 ) );
+    float st = fill( sdStar5( p, r, 0.46 ) - 0.02 ) * on;
+    float tw = 0.62 + 0.38 * sin( uTime * ( 0.9 + h.x * 1.6 ) + h.y * 40.0 );
+    c = mix( c, uC1, exp( - dot( p, p ) * 26.0 ) * on * 0.4 );
+    c = mix( c, uC2, st );
+    gGlow += uC2 * ( st * 0.55 + exp( - dot( p, p ) * 30.0 ) * on * 0.16 ) * tw * uGlow;
+    p = stag( s + 0.6, 0.62, id );
+    p -= ( hash22( id + 3.0 ) - 0.5 ) * 0.4;
+    float dt = fill( length( p ) - 0.022 ) * step( 0.4, hash12( id + 9.0 ) );
+    c = mix( c, mix( uC1, vec3( 1.0 ), 0.45 ), dt );
+    gGlow += uC1 * dt * 0.5 * uGlow;
+  } else if ( uPat == 3 ) { // sand with ripples, shells and starfish
+    float e = within( q );
+    float w = sin( s.y * 5.2 + sin( s.x * 1.1 + vn( s * 0.6 ) * 4.0 ) * 1.5 );
+    vec3 k = mix( uC0, uC1, smoothstep( 0.2, 1.0, w ) * 0.55 );
+    k *= 1.0 - 0.05 * smoothstep( -0.4, -1.0, w );
+    vec2 p = stag( s, 0.21, id );
+    float h = hash12( id );
+    k = mix( k, h > 0.5 ? uC1 : uC0 * 0.86, fill( length( p + ( h - 0.5 ) * 0.09 ) - 0.017 ) * step( 0.5, hash12( id + 5.0 ) ) * 0.7 );
+    p = stag( s, 1.75, id );
+    vec2 h2 = hash22( id );
+    p = rot2( h2.x * 5.0 ) * ( p - ( h2 - 0.5 ) * 0.9 );
+    if ( h2.y > 0.62 ) k = mix( k, mix( uC2, uC0, 0.15 ), fill( sdStar5( p, 0.13, 0.42 ) - 0.03 ) );
+    else if ( h2.y > 0.22 ) { // a fan shell with its ribs
+      vec2 u = p + vec2( 0.0, 0.07 );
+      float a = atan( u.x, u.y ), fan = max( length( u ) - 0.165 - 0.012 * cos( a * 9.0 ), abs( a ) - 1.05 );
+      k = mix( k, mix( uC2, vec3( 1.0, 0.97, 0.94 ), 0.55 ), fill( min( fan * 1.0, length( u - vec2( 0.0, 0.012 ) ) - 0.035 ) ) );
+      k = mix( k, uC2, fill( abs( fract( a * 1.75 + 0.5 ) - 0.5 ) - 0.12 ) * fill( fan + 0.02 ) * 0.55 );
+    }
+    float in1 = fill( -e );
+    c *= 1.0 - 0.13 * smoothstep( -0.34, 0.0, e );
+    c = mix( c, k * ( 0.93 + 0.07 * smoothstep( 0.0, 0.3, e ) ), in1 );
+  } else if ( uPat == 4 || uPat == 6 ) { // river pebbles; big flat stones with grass between
+    float z = uPat == 4 ? 2.15 : 0.78;
+    vec3 v = stones( q * z + 5.0 );
+    vec2 mid = ( v.yz - 5.0 ) / z;
+    float e = within( mid ), h = hash12( floor( v.yz * 13.0 ) );
+    float gap = uPat == 4 ? 0.045 : 0.075;
+    vec3 k;
+    if ( uPat == 4 ) k = h < 0.42 ? uC0 : h < 0.74 ? uC1 : uC2;
+    else k = uC0 * ( 0.955 + 0.075 * h );
+    // a round top: brighter toward the light, darker into the gap
+    vec2 to = ( q - mid ) * z;
+    k *= 0.93 + 0.12 * smoothstep( 0.0, 0.3, v.x ) - 0.10 * dot( to, vec2( -0.45, -0.75 ) );
+    if ( uPat == 6 ) k *= 0.985 + 0.03 * vn( q * 7.0 );
+    float st = fill( gap - v.x ) * step( 0.12, e );
+    if ( uPat == 4 ) c = mix( c, uC1 * vec3( 0.7, 0.66, 0.74 ), step( 0.12, e ) * 0.75 );
+    else c = mix( c, uC1 * 0.95, 0.25 * step( 0.12, e ) );
+    c = mix( c, c * 0.84, fill( gap * 0.2 - v.x ) * step( 0.12, e ) * 0.4 );
+    c = mix( c, k, st );
+  } else if ( uPat == 5 ) { // a wooden deck with a border board
+    float d = sdBox( q - vec2( uN * 0.5 - 0.1 ), vec2( uN * 0.5 + 0.2 ), 0.42 );
+    float row = floor( q.y * 1.5 ), len = 4.0;
+    float xo = q.x + hash12( vec2( row, 3.0 ) ) * len, pl = floor( xo / len ), h = hash12( vec2( row, pl ) );
+    vec3 k = mix( uC0, mix( uC0, uC1, 0.35 ), h );
+    k *= 1.0 + 0.022 * sin( ( q.y * 1.5 - row ) * 22.0 + sin( xo * 1.9 + h * 6.0 ) * 1.6 );
+    float sy = abs( fract( q.y * 1.5 ) - 0.5 ), sx = abs( fract( xo / len ) - 0.5 ) * len;
+    k = mix( k, uC1 * 0.86, max( fill( 0.468 - sy ), fill( len * 0.5 - 0.03 - sx ) ) * 0.85 );
+    k = mix( k, uC1 * 0.8, fill( length( vec2( len * 0.5 - 0.14 - sx, sy - 0.26 ) / vec2( 1.0, 1.5 ) ) - 0.03 ) );
+    float b = fill( - d - 0.36 );
+    k = mix( k, mix( uC0, vec3( 1.0, 0.95, 0.84 ), 0.3 ), b );
+    k = mix( k, uC1 * 0.86, fill( abs( d + 0.36 ) - 0.03 ) * 0.9 );
+    c *= 1.0 - 0.2 * smoothstep( 0.5, 0.0, d );
+    c = mix( c, k, fill( d ) );
+  } else if ( uPat == 7 ) { // fallen leaves
+    float e = within( q ), dens = smoothstep( -0.5, 1.1, e );
+    c = mix( c, uC0, smoothstep( 0.3, 0.62, vn( q * 0.55 + 2.0 ) * 0.7 + 0.3 * dens ) * dens * 0.85 );
+    for ( int i = 0; i < 2; i ++ ) {
+      float k = float( i );
+      vec2 p = stag( s + k * vec2( 0.41, 0.33 ), 0.66 + k * 0.17, id );
+      vec2 h = hash22( id + k * 31.0 );
+      p = rot2( h.x * 6.2832 ) * ( p - ( h - 0.5 ) * 0.3 );
+      float on = step( 0.98 - dens * 0.72, h.y );
+      float leaf = sdVesica( p, 0.155, 0.085 );
+      vec3 lc = h.x < 0.34 ? uC1 : h.x < 0.7 ? uC2 : mix( uC0, vec3( 1.0, 0.86, 0.45 ), 0.7 );
+      c = mix( c, c * 0.84, fill( sdVesica( p + vec2( 0.02, 0.03 ), 0.155, 0.085 ) ) * on * 0.6 );
+      c = mix( c, lc, fill( leaf ) * on );
+      c = mix( c, lc * 0.82, fill( max( abs( p.x ) - 0.01, abs( p.y ) - 0.17 ) ) * on * 0.8 );
+    }
+  }
+  // shade at the foot of the house and along the two fences
+  float hd = max( sdBox( q - vec2( -3.34, 3.76 ), vec2( 2.9, 3.5 ), 0.2 ), 0.0 );
+  c *= 1.0 - 0.2 * exp( - hd * 2.4 );
+  c *= 1.0 - 0.1 * exp( - abs( q.y + 0.2 ) * 2.2 ) - 0.1 * exp( - abs( q.x + 0.2 ) * 2.2 ) * smoothstep( 7.2, 7.8, q.y );
+  return c;
+}
+`;
+
 export interface PatternUniforms {
   uPat: { value: number };
   uC0: { value: THREE.Color }; uC1: { value: THREE.Color }; uC2: { value: THREE.Color };
+  /** Ground only: cells per side of the place where things stand, and the colour of the grass around it. */
+  uN: { value: number }; uGrass: { value: THREE.Color };
 }
 
-/** A material that draws the room's wallpaper ('wall') or floor ('floor'); geometry needs `aPat`. */
+/** A material that draws wallpaper ('wall'), a floor ('floor') or a garden's ground ('ground'); geometry needs `aPat`. */
 export function patternMaterial(surface: Surface): THREE.MeshLambertMaterial & { userData: { u: PatternUniforms } } {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const u: PatternUniforms = { uPat: { value: 0 }, uC0: { value: new THREE.Color() }, uC1: { value: new THREE.Color() }, uC2: { value: new THREE.Color() } };
+  const u: PatternUniforms = { uPat: { value: 0 }, uC0: { value: new THREE.Color() }, uC1: { value: new THREE.Color() }, uC2: { value: new THREE.Color() }, uN: { value: 10 }, uGrass: { value: new THREE.Color(DEFAULT_STYLE.ground.colors[0]) } };
   m.userData.u = u;
   m.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, u);
+    if (surface === 'ground') { shader.uniforms.uGlow = FX.uGlow; shader.uniforms.uTime = FX.uTime; }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aPat;\nvarying vec2 vPat;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = aPat;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GLSL_COMMON + (surface === 'wall' ? GLSL_WALL : GLSL_FLOOR))
+      .replace('#include <common>', '#include <common>\n' + GLSL_COMMON + (surface === 'wall' ? GLSL_WALL : surface === 'floor' ? GLSL_FLOOR : GLSL_GROUND))
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= roomPattern( vPat );');
+    if (surface === 'ground') shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;');
   };
   m.customProgramCacheKey = () => 'shimu-room-' + surface;
   return m as THREE.MeshLambertMaterial & { userData: { u: PatternUniforms } };
@@ -221,13 +430,13 @@ export function patternMaterial(surface: Surface): THREE.MeshLambertMaterial & {
 /** Point a pattern material at a style (unknown pattern names fall back to the first one). */
 export function setPattern(u: PatternUniforms, surface: Surface, style: { pattern: string; colors: Hex[] } | null): void {
   const s = style ?? DEFAULT_STYLE[surface];
-  const list = surface === 'wall' ? WALL_PATTERNS : FLOOR_PATTERNS;
-  u.uPat.value = Math.max(0, list.indexOf(s.pattern));
+  u.uPat.value = Math.max(0, LIST[surface].indexOf(s.pattern));
   const base = DEFAULT_STYLE[surface].colors;
   const c0 = s.colors[0] ?? base[0];
   u.uC0.value.set(c0);
   u.uC1.value.set(s.colors[1] ?? s.colors[0] ?? base[1]);
   u.uC2.value.set(s.colors[2] ?? s.colors[1] ?? s.colors[0] ?? base[2]);
+  if (surface === 'ground') u.uGrass.value.set(grassOf(style));
 }
 
 /** Flat rectangle with `aPat` filled from its corners: (u0, v0) at `a`, growing along `du` and `dv`. */

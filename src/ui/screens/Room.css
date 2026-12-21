@@ -32,14 +32,23 @@
   left: var(--edge-l);
   right: var(--edge-r);
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
   animation: k-enter var(--dur-4) var(--ease-out) both;
 }
 .s-room.is-edit .s-room__top { grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(52px, auto); }
 .s-room__exit { min-height: var(--tap); }
+/* the way out to the garden, or back into the house */
+.s-room__door { justify-self: end; }
+.s-room__door .k-btn { min-height: var(--tap); }
+.s-room__door .s-room__badge { top: -9px; right: -4px; }
+@media (max-width: 460px) {
+  .s-room__door .k-btn, .s-room__exit.k-btn { padding-inline: 12px 14px; }
+  .s-room:not(.is-edit) .s-room__title { padding: 6px 12px; }
+  .s-room:not(.is-edit) .s-room__title .k-icon { display: none; }
+}
 .s-room__title {
   justify-self: center;
   display: inline-flex;
@@ -249,6 +258,8 @@
 .s-room__tile.is-in-room .k-item { opacity: 0.5; filter: saturate(0.6); }
 .s-room__tile.is-in-room .s-room__tile-cap { color: var(--ink-soft); font-weight: var(--fw-medium); }
 .s-room__tile.is-on .s-room__tile-cap { color: var(--c-moss-ink); }
+/* the ring of the style in use reaches below its picture */
+.s-room__tile.is-on { gap: 7px; }
 .s-room__plain { display: grid; place-items: center; width: 100%; height: 100%; }
 
 .s-room__shelf-h {
@@ -643,12 +654,14 @@
     left: auto;
     right: calc(var(--side-w) + var(--edge-r) + 16px);
     translate: none;
-    max-width: none;
+    /* never past the left edge: a long name wraps into two short lines instead */
+    max-width: calc(100vw - var(--side-w) - var(--edge-l) - var(--edge-r) - 30px);
     display: flex;
     padding: 6px 6px 6px 18px;
     border-radius: var(--r-pill);
   }
-  .s-room__picked-name { max-width: 220px; }
+  .s-room__picked .k-btn { flex: none; }
+  .s-room__picked-name { flex: 0 1 auto; max-width: 220px; white-space: normal; line-height: 1.1; text-wrap: balance; }
 
   .s-room__visit {
     top: var(--edge-t);
@@ -686,4 +699,11 @@
   .s-room { --tray-d: 76px; }
   .s-room__stats { gap: 6px; }
   .s-room__stat { padding: 6px 2px 4px; }
+}
+
+/* a phone lying down: the picked piece's bar shares a short strip with the tray */
+@media (orientation: landscape) and (max-height: 480px) {
+  .s-room__picked { padding-left: 14px; gap: 6px; }
+  .s-room__picked .k-btn { padding-inline: 14px; }
+  .s-room__picked-name { font-size: var(--fs-sm); }
 }

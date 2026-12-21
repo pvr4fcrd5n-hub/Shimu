@@ -396,7 +396,12 @@ class WorldImpl implements World {
   }
   private spotOn(s: { def: { id: string }; active: boolean }): boolean { return s.active && !this.spotOv[s.def.id]?.off; }
 
-  setRoom(scene: RoomScene | null): void { this.roomScene = scene; this.room?.setScene(scene); }
+  setRoom(scene: RoomScene | null): void {
+    // out of the door or back in: the light of the other place, at once
+    if (!!scene?.room.outdoor !== !!this.roomScene?.room.outdoor) this.clockT = 99;
+    this.roomScene = scene;
+    this.room?.setScene(scene);
+  }
   roomAdd(item: ItemId): boolean { return this.room?.add(item) ?? false; }
   roomSelect(uid: string | null): void { this.room?.select(uid); }
   roomRotate(): boolean { return this.room?.rotate() ?? false; }

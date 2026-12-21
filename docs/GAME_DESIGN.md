@@ -71,7 +71,7 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | furniture | **Muebles** | wallpaper "Papel tapiz", floor "Piso" |
 | put a piece away | **A la Mochila** (one piece), **Guardar todo** (all, with a confirm) | back to the Mochila, never lost; never a bare "Guardar" on a piece (it reads as "save") |
 | room upgrade | **Ampliar mi casita** | at Castor's |
-| Castor's shop | **Taller de Castor** | tabs "Papel y pisos" and "Ampliar"; the talk choice is "Taller" |
+| Castor's shop | **Taller de Castor** | tabs "Estilos" and "Ampliar"; the talk choice is "Taller" |
 | a piece of the newest shop tier | **Nuevo** | a ribbon on the card, in the three shops |
 | the level gifts | **Regalo del nivel 15** (20, 25, 30) | the set "Luces de Aurora" |
 | visiting | **Visitar** | |
@@ -202,7 +202,7 @@ garden plots, orchard, beach with pier, balloon deck.
   plants are harvested for produce. Not watering never kills a plant.
 - **Shops**: Boutique = daily rotation of outfit pieces (same for both twins, filtered by level
   and season); Tiendita de Tito = seeds and treats (fixed stock), the day's **Muebles** (its own
-  tab) and it buys finds; **Taller de Castor** = the day's wallpapers and floors ("Papel y pisos")
+  tab) and it buys finds; **Taller de Castor** = the day's wallpapers, floors, fences and grounds ("Estilos")
   and **Ampliar mi casita**. Talking to Tito offers "Tiendita", talking to Castor "Taller".
   *Lo nuevo primero*: in the three level-filtered shelves (clothes, furniture, wallpapers/floors)
   the first places of the day go to pieces of the player's newest shop tier that it does not own
@@ -431,8 +431,8 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
   level allows (up to `room.shopSeasonMax` = 8) on top of those 6 ("De temporada" above "Muebles
   de hoy"), so no fiesta piece can be missed; a card opens a sheet with the piece's size ("Ocupa
   2×1"), where it goes and the buy button; what is bought goes to the Mochila and is put in the
-  room with Decorar. **Taller de Castor** has two tabs: "Papel y pisos" (4 wallpapers/floors a
-  day; after buying, "Ponerlo ahora" puts it up at once) and "Ampliar" (the two floors drawn to
+  room with Decorar. **Taller de Castor** has two tabs: "Estilos" (4 wallpapers/floors a
+  day, and the garden's below; after buying, "Ponerlo ahora" puts it up at once) and "Ampliar" (the two floors drawn to
   scale, what is needed — level and pearls — each with a tick or "Te faltan…", a confirm, then
   "Ir a mi casita"); it opens on "Ampliar" when the upgrade can be done now. From Decorar the
   shops are one tap away: the end of each furniture shelf reads "Ver Muebles" (Tito's tab), the
@@ -442,6 +442,37 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
   pieces are sold only in season.
 - Two showpieces move: the **Acuario de Arrecife** (fish swim, bubbles rise, its own cool glow at
   night) and the **Carrusel de Feria** (the ponies turn and bob, its bulbs light at night).
+
+## 8c. Mi jardín (the outside)
+
+Behind the casita, one step through its door: a small floating island of grass with the player's own
+house standing on it at its real stage and roof colour. It is the same kind of place as the room and
+follows the same rules (cells, drag, Girar, A la Mochila, every move saved at once); this section
+says only what differs.
+
+- **In and out**: the round "Jardín" / "Casita" button at the top right, or a tap on the 3D door
+  (inside) or on the house (outside). Clouds cover the change. "Jardín" carries "Nuevo" until the
+  first visit and a count while there are new outdoor things to place.
+- **It grows with the house, for free**: 10, 12, 14, 16 and 18 cells per side, one size per stage of
+  **Ampliar mi casita**. The door and the path that leads to it never move, so nothing the player
+  placed is ever displaced. Up to `garden.maxPlaced` = 70 pieces, counted apart from the room's.
+- **What stands there**: 46 outdoor pieces (trees, flower beds, a pond, fountains, paths, a swing, a
+  slide, a trampoline, a treehouse, a kiosk…) and any floor piece, rug or small thing from the house;
+  never something that hangs on a wall. Outdoor pieces (`furniture.outdoor`) never go in the house. A
+  copy stands in one place at a time: the tray says "En tu jardín" / "En tu casita", and a tap on a
+  piece whose copies are all in the other place says so kindly.
+- **Estilo**: a **Cerca** (`kind: 'wall'` + `outdoor`; plain = the white picket fence, 7 more) and a
+  **Suelo** (`kind: 'floor'` + `outdoor`; plain = grass, 9 more). "Pasto de Luna" lights its stars at
+  night, "Cerca con Lucecitas" its bulbs.
+- **It is for playing**: a tap on the grass (or the floor of the house) walks the character there; a
+  tap on a bench, a chair, the swing or the trampoline sends it up, and a second tap brings it down.
+  On a visit the one who came is the one who moves. The owner's pet comes along and has its own
+  little house. Butterflies by day, fireflies at night.
+- **Welcome garden**: seven starter pieces already placed (three stepping stones, a tree, a bench, a
+  lamp and a flower bed). Players from before the garden get it once, with a letter from Castor.
+- **Where the pieces come from**: Tito's "Para tu jardín" (4 a day, on top of the furniture, new
+  shop tiers first), Castor's "Para tu jardín" (2 fences or grounds a day), and gift boxes.
+- **Visits**: the same button takes a visitor to the sibling's garden; nothing can be moved there.
 
 ## 9. Parent area (Zona de papás, 4-digit PIN)
 

@@ -12,12 +12,13 @@ import { outfitParts } from '../critter/outfits';
 import { Critter, DIM } from '../critter/rig';
 import { SPECIES_DEFS } from '../critter/species';
 import { FX, MAT } from '../kit/material';
-import { rng } from '../kit/geo';
+import { Geo, rng } from '../kit/geo';
 import { buildModel, modelObject } from '../models';
 import { wearParts } from './actor';
 import { petScale } from './pet';
 import { pieceInfo, roomItem, styleOf } from '../room/catalog';
-import { patternMaterial, setPattern } from '../room/patterns';
+import { fenceRun } from '../room/garden';
+import { grassOf, patternMaterial, setPattern, type Surface } from '../room/patterns';
 
 interface Job { req: ThumbRequest; resolve: (url: string) => void }
 
@@ -75,11 +76,30 @@ function roundRect(w: number, h: number, r: number): THREE.Shape {
   return s;
 }
 
+/** A stretch of fence on a strip of grass, built like the garden's own. */
+function fenceSample(style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
+  const g = new THREE.Group(), L = 1.7, run = fenceRun(style, L, 5);
+  const land = new Geo();
+  land.box(L + 0.2, 0.16, 0.66, { at: [L / 2, -0.08, 0.02], c: { y: ['#7CC987', '#A6DC8E'] } }, 0.08);
+  land.box(L + 0.14, 0.14, 0.6, { at: [L / 2, -0.2, 0.02], c: '#C08A62' }, 0.06);
+  const geos: THREE.BufferGeometry[] = [];
+  for (const [geo, mat] of [[land, MAT.soft], [run.hard, MAT.solid], [run.soft, MAT.soft]] as const) {
+    if (!geo.vertexCount) continue;
+    const b = geo.build();
+    geos.push(b);
+    const m = new THREE.Mesh(b, mat);
+    m.position.x = -L / 2;
+    g.add(m);
+  }
+  return { obj: g, dispose: () => geos.forEach(x => x.dispose()) };
+}
+
 /**
- * A little sample of a wallpaper (a standing panel with a baseboard on a floor ledge) or a floor
- * (a thick rounded tile), drawn with the room's own pattern shader, so it looks just like the room.
+ * A little sample of a wallpaper (a standing panel with a baseboard on a floor ledge), a floor (a thick
+ * rounded tile) or a garden's ground (the same tile, of earth), drawn with the room's own pattern
+ * shader, so it looks just like the room.
  */
-function swatch(surface: 'wall' | 'floor', style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
+function swatch(surface: Surface, style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
   const g = new THREE.Group();
   const mats: THREE.Material[] = [], geos: THREE.BufferGeometry[] = [];
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, f?: (m: THREE.Mesh) => void): THREE.Mesh => {
@@ -101,7 +121,16 @@ function swatch(surface: 'wall' | 'floor', style: { pattern: string; colors: str
   };
   const body = (w: number, h: number, r: number, depth: number): THREE.BufferGeometry =>
     new THREE.ExtrudeGeometry(roundRect(w - 0.06, h - 0.06, Math.max(0.01, r - 0.03)), { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 6 });
-  if (surface === 'floor') {
+  if (surface === 'ground') {
+    // a tiny garden: the edge of grass shows around sand, planks and stones
+    const W = 1.6, N = 4.4, grass = new THREE.Color(grassOf(style));
+    (pat.userData.u.uN as { value: number }).value = N;
+    const edge = new THREE.MeshLambertMaterial({ color: grass.multiplyScalar(0.9) });
+    const soil = new THREE.MeshLambertMaterial({ color: '#C08A62' });
+    add(face(W, W, 0.3, N + 0.4, [-0.3, -0.3]), pat, m => { m.rotation.x = -Math.PI / 2; m.position.y = 0.0015; });
+    add(body(W, W, 0.3, 0.07), edge, m => { m.rotation.x = -Math.PI / 2; m.position.y = -0.1; });
+    add(body(W - 0.06, W - 0.06, 0.28, 0.13), soil, m => { m.rotation.x = -Math.PI / 2; m.position.y = -0.25; });
+  } else if (surface === 'floor') {
     const W = 1.5;
     add(face(W, W, 0.2, 3, [2, 2]), pat, m => { m.rotation.x = -Math.PI / 2; m.position.y = 0.0015; });
     add(body(W, W, 0.2, 0.14), side, m => { m.rotation.x = -Math.PI / 2; m.position.y = -0.17; });
@@ -296,11 +325,12 @@ export class Thumbs {
       eye.copy(look).addScaledVector(fwd, d);
       dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
     } else if (req.kind === 'item' && styleOf(req.item)) {
-      // a wallpaper or a floor: a small rounded swatch of the pattern
-      const wall = roomItem(req.item)?.kind === 'wall';
-      const sw = swatch(wall ? 'wall' : 'floor', styleOf(req.item)!);
+      // a wallpaper, a floor or a garden's ground: a small rounded swatch of the pattern; a fence: a stretch of it
+      const kind = roomItem(req.item)?.kind, wall = kind === 'wall', fence = kind === 'fence';
+      const sw = fence ? fenceSample(styleOf(req.item)!) : swatch(wall ? 'wall' : kind === 'ground' ? 'ground' : 'floor', styleOf(req.item)!);
       obj = sw.obj;
-      if (wall) { look.set(0, 0.72, 0); eye.set(Math.sin(0.36) * 5.4, 0.72 + 5.4 * Math.sin(0.12), Math.cos(0.36) * 5.4); }
+      if (fence) { look.set(0, 0.24, 0); eye.set(Math.sin(0.42) * 5.3, 0.24 + 5.3 * Math.sin(0.3), Math.cos(0.42) * 5.3); }
+      else if (wall) { look.set(0, 0.72, 0); eye.set(Math.sin(0.36) * 5.4, 0.72 + 5.4 * Math.sin(0.12), Math.cos(0.36) * 5.4); }
       else { look.set(0, 0.04, 0); eye.set(Math.sin(0.5) * 3.9, 3.9 * 1.05, Math.cos(0.5) * 3.9); }
       dispose = sw.dispose;
     } else if (req.kind === 'item') {

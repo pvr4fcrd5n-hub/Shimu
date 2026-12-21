@@ -18,6 +18,7 @@ import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
 import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
 import { petLookOf } from '../ui/screens/pet/model';
+import { goPlace } from '../ui/screens/room/place';
 import { toast } from '../ui/kit';
 
 export interface BridgeOptions {
@@ -301,19 +302,22 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const visiting = !!owner && !!me && owner.id !== me.id;
     const edit = !visiting && !!s.room?.edit;
     // no work when nothing that the room shows changed
-    const inKey = `${entry.key}|${save.updatedAt}|${save.activeProfile}|${edit}`;
+    const place = s.room?.place ?? 'house';
+    const inKey = `${entry.key}|${save.updatedAt}|${save.activeProfile}|${edit}|${place}`;
     if (inKey === keys.roomIn && roomShown) return;
     keys.roomIn = inKey;
-    const room = owner ? roomState(save, env, owner.id) : null;
+    const room = owner ? roomState(save, env, owner.id, place) : null;
     if (!owner || !room) {
       if (roomShown) { roomShown = false; world.setRoom(null); }
       keys.room = '';
       return;
     }
+    const pet = petLookOf(petOf(save, env, owner.id));
     const scene: RoomScene = {
       room,
       owner: { name: owner.name, avatar: owner.avatar, outfit: owner.outfit },
       ...(visiting && me ? { guest: { name: me.name, avatar: me.avatar, outfit: me.outfit } } : {}),
+      ...(pet ? { pet } : {}),
       edit,
     };
     const key = JSON.stringify(scene);
@@ -331,7 +335,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const me = active(save);
     const visit = entry.props.owner && me && entry.props.owner !== me.id ? entry.props.owner : null;
     // (a word tapped on the island must not pop up again inside)
-    ui.set({ room: { edit: !visit && !!entry.props.edit, selected: null, insets: ui.get().room?.insets ?? {} }, word: null });
+    ui.set({ room: { place: entry.props.place ?? 'house', edit: !visit && !!entry.props.edit, selected: null, insets: ui.get().room?.insets ?? {} }, word: null });
     if (!visit) return;
     // a visit: the rules pay the first one of the day and leave the owner a note
     const r = actions.visitSibling(visit);
@@ -379,13 +383,16 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const me = active(save);
     if (!entry || !me || (entry.props.owner && entry.props.owner !== me.id) || !ui.get().room?.edit) { resendRoom(); return; }
     const at = { x: e.x, z: e.z, rot: e.rot, ...(e.wall !== undefined ? { wall: e.wall } : {}) };
-    const r = e.uid === null ? actions.placeFurniture(e.item, at) : actions.moveFurniture(e.uid, at);
+    const where = ui.get().room?.place ?? 'house';
+    const r = e.uid === null ? actions.placeFurniture(e.item, at, where) : actions.moveFurniture(e.uid, at);
     if (r.ok) { audio.sfx('land'); syncRoom(); return; }
-    const check = placeCheck(save, env, me.id, e.item, at, e.uid ?? undefined);
+    const check = placeCheck(save, env, me.id, e.item, at, e.uid ?? undefined, where);
     audio.sfx('error');
     toast({ text: check.ok ? errorText(r.error, e.uid === null ? 'placeFurniture' : 'moveFurniture') : check.text, icon: 'sofa', tone: 'peach', id: 'room-place' });
     resendRoom();
   }));
+  // a tap on the door: out to the garden, or back in
+  off.push(world.on('roomDoor', e => goPlace(ui, e.to, n => audio.sfx(n))));
   off.push(world.on('roomSelect', sel => {
     const cur = ui.get().room;
     if (!cur) return;

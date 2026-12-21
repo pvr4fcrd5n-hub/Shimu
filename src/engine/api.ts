@@ -137,7 +137,9 @@ export interface WorldEvents {
   /** Room, edit mode: the selected piece changed (null = nothing selected). */
   roomSelect: { uid: string; item: ItemId } | null;
   /** Room: a character was tapped (the engine already plays a little reaction). */
-  roomTap: { who: 'owner' | 'guest' };
+  roomTap: { who: 'owner' | 'guest' | 'pet' };
+  /** 'room' mode, never while decorating: the door between the house and its garden was tapped (or the house itself, from the garden). */
+  roomDoor: { to: 'house' | 'garden' };
   /** 'pet' mode: the pet (or the egg) was tapped, or rubbed with a finger (one event per short stroke). */
   petTouch: { kind: 'tap' | 'rub' };
   /** 'explore': the player's own pet, walking behind them, was tapped. */
@@ -147,13 +149,18 @@ export interface WorldEvents {
 /** A character shown inside a room. */
 export interface RoomActor { name: string; avatar: AvatarSpec; outfit: EquippedOutfit }
 
-/** Everything 'room' mode shows. Plain data: the same shape for my own room and for a visit. */
+/**
+ * Everything 'room' mode shows. Plain data: the same shape for my own room and for a visit. A room with
+ * `outdoor` is the garden: the owner's house stands in it, in the owner's own roof colour, as grown as the garden is big.
+ */
 export interface RoomScene {
   room: RoomState;
   /** Who lives here: idles, wanders between free cells, sits on seats. */
   owner: RoomActor;
   /** The visiting player, standing near the door (visits only). */
   guest?: RoomActor;
+  /** The owner's pet once it hatched: it follows, plays and naps on its own. */
+  pet?: PetLook;
   /** The player may move things (their own room while decorating). */
   edit: boolean;
 }

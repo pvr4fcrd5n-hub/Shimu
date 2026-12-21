@@ -1,13 +1,14 @@
 /**
- * The critters inside a room: the owner lives there (strolls between free cells, sits on seats,
- * naps on the bed at night, steps aside to watch while decorating); a visiting guest stands just
- * inside the door. Movement is on the room's cell grid (never through floor pieces), with short hops
+ * The critters inside a room or a garden: the owner lives there (strolls between free cells, sits on
+ * seats, rides the swing, naps on the bed at night, steps aside to watch while decorating); a visiting
+ * guest stands just inside the door; the owner's pet trots around them. Movement is on the room's cell grid (never through floor pieces), with short hops
  * onto and off seats. Everything is in room-local coordinates (the critters are children of the room).
  */
 import * as THREE from 'three';
 import type { CritterLook, EquippedOutfit } from '../../core/types';
 import { Critter } from '../critter/rig';
-import { damp, dampAngle } from '../kit/math';
+import { clamp01, damp, dampAngle } from '../kit/math';
+import type { Ride } from '../models/types';
 import { wearParts } from '../world/actor';
 import { CELL } from './shell';
 
@@ -22,6 +23,8 @@ export interface SeatSpot {
   px: number; pz: number;
   /** Walkable cells to step on and off from, best first. */
   from: { x: number; z: number }[];
+  /** A seat that moves (swing, trampoline): where it carries the one sitting on it (around cx, cz). */
+  ride?: Ride;
 }
 
 export interface DwellCtx {
@@ -57,8 +60,8 @@ export class Dweller {
   /** Fixed spot (the guest by the door). */
   home: { x: number; z: number; yaw: number } | null = null;
 
-  constructor(look: CritterLook, outfit: EquippedOutfit | undefined, readonly who: 'owner' | 'guest', seed: number) {
-    this.critter = new Critter(look, { seed, shadows: true, detail: 0.85 });
+  constructor(look: CritterLook, outfit: EquippedOutfit | undefined, readonly who: 'owner' | 'guest' | 'pet', seed: number, scale = 1) {
+    this.critter = new Critter(look, { seed, shadows: true, detail: 0.85, scale });
     this.setLook(look, outfit, true);
   }
 
@@ -86,7 +89,9 @@ export class Dweller {
     this.critter.boing(0.2);
     if (this.lying) return 'hearts';
     const r = rnd();
-    if (this.seat) { this.critter.play('wave'); return r < 0.5 ? 'hearts' : 'wave'; }
+    // (sitting: a wave would stand it up on its seat)
+    if (this.seat) { this.critter.happy = 1; return 'hearts'; }
+    if (this.critter.emoting === 'sleep') { this.critter.happy = 1; return 'hearts'; }
     if (this.path.length) this.path = [];
     if (r < 0.34) { this.critter.play('cheer'); return 'hop'; }
     if (r < 0.67) { this.critter.play('wave'); return 'wave'; }
@@ -172,6 +177,35 @@ export class Dweller {
     return true;
   }
 
+  /** The child points at a place on the floor: go there and stay a while. */
+  goTo(ctx: DwellCtx, x: number, z: number): boolean {
+    if (this.lying || this.hop) return false;
+    const w = this.nearestWalkable(ctx, x, z);
+    if (!w || Math.hypot(cellC(w[0]) - x, cellC(w[1]) - z) > 0.9) return false;
+    if (this.seat) { this.leaveSeat(true, ctx); this.sync(); }
+    this.critter.stop(); this.pending = null; this.faceTo = null;
+    if (!this.walkTo(ctx, w[0], w[1])) return false;
+    this.wait = 7 + rnd() * 4;
+    return true;
+  }
+
+  /** The child points at a seat, a swing, a trampoline: over there and up. On it already: down again. */
+  goSit(ctx: DwellCtx, s: SeatSpot): boolean {
+    if (this.lying || this.hop) return false;
+    if (this.seat) {
+      const same = this.seat.uid === s.uid;
+      this.leaveSeat(!same, ctx);
+      if (same) { this.wait = 2.5; return true; }
+      this.sync();
+    }
+    this.critter.stop(); this.pending = null; this.faceTo = null;
+    this.path.length = 0;
+    return this.sitOn(ctx, s);
+  }
+
+  /** The seat it is on (or on its way to). */
+  get seatUid(): string | null { return this.seat?.uid ?? this.pending?.uid ?? null; }
+
   // ───────── seats ─────────
 
   sitOn(ctx: DwellCtx, s: SeatSpot): boolean {
@@ -188,9 +222,9 @@ export class Dweller {
     this.critter.stop();
     const lie = s.bed && night && this.who === 'owner';
     this.hop = { t: 0, dur: 0.42, x0: this.x, y0: this.y, z0: this.z, x1: s.x, y1: s.y, z1: s.z, yaw: s.yaw, then: () => {
-      this.seat = s; this.seatTime = 6 + rnd() * 8;
+      this.seat = s; this.seatTime = (s.ride ? 10 : 6) + rnd() * 8;
       if (lie) this.lieDown(s);
-      else this.critter.play('sit', { hold: true });
+      else this.critter.play(s.ride?.pose === 'jump' ? 'bounce' : 'sit', { hold: true });
     } };
   }
 
@@ -216,6 +250,15 @@ export class Dweller {
     this.critter.play('sleep', { hold: true });
   }
 
+  /** Carried by the seat: along its arc on a swing, up and down on a trampoline. */
+  private ridden(s: SeatSpot, r: Ride): void {
+    r.busy = true;
+    this.x = s.cx + Math.sin(s.yaw) * r.z; this.z = s.cz + Math.cos(s.yaw) * r.z; this.y = r.y;
+    this.critter.root.rotation.set(r.tilt, this.yaw, 0, 'YXZ');
+    if (r.pose === 'jump') this.critter.air = clamp01((r.y - s.y) / 0.34);
+    this.critter.happy = Math.max(this.critter.happy, 0.7);
+  }
+
   private setBlob(on: boolean): void {
     const blob = (this.critter as unknown as { blob: THREE.Object3D | null }).blob;
     if (blob) blob.visible = on;
@@ -227,6 +270,7 @@ export class Dweller {
     if (!s) return;
     this.seat = null;
     this.critter.stop();
+    if (s.ride) { s.ride.busy = false; this.critter.root.rotation.set(0, this.yaw, 0, 'XYZ'); }
     if (this.lying) {
       this.lying = false;
       this.critter.root.rotation.set(0, this.yaw, 0, 'XYZ');
@@ -262,6 +306,7 @@ export class Dweller {
         const wantOff = ctx.edit || (this.lying ? !ctx.night : this.seatTime <= 0 && !(s.bed && ctx.night && this.who === 'owner'));
         if (wantOff) this.leaveSeat(false, ctx);
         else if (!this.lying && s.bed && ctx.night && this.who === 'owner') this.lieDown(s);
+        else if (this.seat.ride) this.ridden(this.seat, this.seat.ride);
       }
       c.speed = 0;
     } else {
@@ -291,7 +336,7 @@ export class Dweller {
         c.speed = 0;
         if (this.faceTo !== null) this.yaw = dampAngle(this.yaw, this.faceTo, 8, dt);
         this.wait -= dt;
-        if (this.wait <= 0) { this.wait = 3 + rnd() * 5; plan(this); }
+        if (this.wait <= 0) { this.wait = this.who === 'pet' ? 1.6 + rnd() * 3 : 3 + rnd() * 5; plan(this); }
       }
       this.y = damp(this.y, 0, 18, dt);
     }

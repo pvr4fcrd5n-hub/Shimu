@@ -91,6 +91,13 @@ ever kept out by a tab left open somewhere.
   the scene than its fixed `insets` say (the card of a catch); the bridge merges it into the insets
   and the camera frames the subject in what is left. The screen that sets it clears it.
 - `renderThumb` returns cached PNG thumbnails of items, avatars and NPCs for the UI grids.
+- **Mi casita and Mi jardín** are one `RoomView` (`src/engine/room/view.ts`) with two shells that
+  implement `PlaceShell`: `RoomShell` (`shell.ts`) and `GardenShell` (`garden.ts`, built the first
+  time it is needed). `RoomState.outdoor` picks one. Same grid, pieces, picking and dragging; the
+  shell only supplies walls or fences, the ground, `doorBoxes()` and the camera frame. The view emits
+  `roomDoor {to}` when the door is tapped and `src/app/bridge.ts` changes `ui.room.place`.
+- A model that carries a character (`Ride` in `src/engine/models/types.ts`: swing,
+  trampoline) says where its seat is every frame; `Dweller.goSit` / `goTo` are the taps.
 - `src/engine/stub.ts` is a no-3D `WorldApi` (placeholder thumbnails, `fire()` to simulate
   events) so UI screens can be built and screenshot-tested without WebGL.
 
