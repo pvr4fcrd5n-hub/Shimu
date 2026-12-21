@@ -1,11 +1,12 @@
 /**
- * Inicio: what needs the adult now (approvals, Premios to hand over), one card per child
- * (`parentOverview`: today, racha, stars this week, the last 7 days) and quick buttons.
+ * Inicio: what needs the adult now (approvals, Premios to hand over, devices to link), what they can
+ * do (six tiles: stars, a letter with a gift, a task, a Premio…) and one card per child
+ * (`parentOverview`: today, racha, stars this week, the last 7 days).
  */
 import { parentOverview, profileList, type ChildOverview } from '../../../core/selectors';
 import { weekdayOf } from '../../../core/util/time';
 import { useApp, useSave } from '../../app/context';
-import { Button, EmptyState, Icon, Ring, confetti, cx, formatNumber } from '../../kit';
+import { Button, EmptyState, Icon, Ring, confetti, cx, formatNumber, uiSound, type IconName, type Tone } from '../../kit';
 import { ChildAvatar, Note, Section, WEEKDAYS, shortDate, type Go, notify } from './common';
 import { playsElsewhere } from '../../cloud/elsewhere';
 import { agoText } from '../../cloud/model';
@@ -13,10 +14,11 @@ import { useNow } from '../../cloud/useCloud';
 
 const LONG_DAY = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-export function HomePage({ go }: { go: Go }) {
+export function HomePage({ go, cloud }: { go: Go; cloud: boolean }) {
   const app = useApp();
   const kids = useSave((save, env) => parentOverview(save, env));
   const today = useSave((_, env) => env.day);
+  const linked = useSave(save => !!save.cloud);
   const taskCount = useSave(save => Object.values(save.family.tasks).filter(t => t.active).length);
   const pending = kids.reduce((n, k) => n + k.pendingApprovals, 0);
   const toDeliver = kids.reduce((n, k) => n + k.premiosToDeliver, 0);
@@ -42,13 +44,16 @@ export function HomePage({ go }: { go: Go }) {
     );
   }
 
+  // one player on this device, and the site offers the family cloud: the others may be playing somewhere else
+  const alone = cloud && !linked && kids.length === 1;
+
   return (
     <div class="s-parent__stack">
       <p class="s-parent__today">
         <Icon name="calendar" size={24} />Hoy es {LONG_DAY[weekdayOf(today)]} {shortDate(today)}
       </p>
 
-      {(pending > 0 || toDeliver > 0 || taskCount === 0) && (
+      {(pending > 0 || toDeliver > 0 || taskCount === 0 || alone) && (
         <div class="s-parent__alerts">
           {taskCount === 0 && (
             <Note icon="quests" tone="sky" class="s-parent__alert"
@@ -76,27 +81,49 @@ export function HomePage({ go }: { go: Go }) {
               <b>{toDeliver === 1 ? '1 premio por entregar' : `${toDeliver} premios por entregar`}</b>
             </Note>
           )}
+          {alone && (
+            <Note icon="cloud" tone="sky" class="s-parent__alert"
+              actions={<Button variant="secondary" size="sm" iconRight="next" onClick={() => go('family')}>Enlazar dispositivos</Button>}>
+              <b>¿Alguien más juega en otro dispositivo?</b> Enlázalos con un código: podrán visitar sus casitas y tú podrás poner tareas desde tu teléfono.
+            </Note>
+          )}
         </div>
       )}
 
-      <div class="s-parent__kids">
-        {kids.map(k => <KidCard key={k.id} k={k} today={today} onLetter={() => go('letters', { letterTo: k.id })} />)}
-      </div>
-
-      <Section title="Atajos" icon="sparkle" tone="honey">
+      <Section title="¿Qué quieres hacer?" icon="sparkle" tone="honey">
         <div class="s-parent__quick">
-          <Button variant="good" size="md" icon="check" disabled={!pending} onClick={approveAll}>
-            {pending ? `Aprobar todo (${pending})` : 'Nada por aprobar'}
-          </Button>
-          <Button variant="primary" size="md" icon="plus" onClick={() => go('tasks', { newTask: true })}>Nueva tarea</Button>
-          <Button variant="secondary" size="md" icon="mail" onClick={() => go('letters')}>Escribir carta</Button>
+          <QuickTile icon="star" tone="honey" label="Dar estrellas" onClick={() => go('letters', { stars: true })} />
+          <QuickTile icon="mail" tone="berry" label="Carta con regalo" onClick={() => go('letters')} />
+          <QuickTile icon="quests" tone="leaf" label="Nueva tarea" onClick={() => go('tasks', { newTask: true })} />
+          <QuickTile icon="coupon" tone="lilac" label="Nuevo premio" onClick={() => go('premios', { newPremio: true })} />
+          <QuickTile icon="estudio" tone="sky" label="Lecciones" onClick={() => go('study')} />
+          {cloud
+            ? <QuickTile icon="cloud" tone="peach" label="Código de familia" onClick={() => go('family')} />
+            : <QuickTile icon="settings" tone="peach" label="Opciones" onClick={() => go('options')} />}
         </div>
       </Section>
+
+      <div class="s-parent__kids">
+        {kids.map(k => (
+          <KidCard key={k.id} k={k} today={today}
+            onStars={() => go('letters', { stars: k.id })} onLetter={() => go('letters', { letterTo: k.id })} />
+        ))}
+      </div>
     </div>
   );
 }
 
-function KidCard({ k, today, onLetter }: { k: ChildOverview; today: string; onLetter: () => void }) {
+/** One thing a parent can do: a coloured medal over two short words. */
+function QuickTile({ icon, tone, label, onClick }: { icon: IconName; tone: Tone; label: string; onClick: () => void }) {
+  return (
+    <button type="button" class="s-parent__tile" onClick={() => { uiSound('tap'); onClick(); }}>
+      <span class={cx('s-parent__tile-medal', `tone-${tone}`)} aria-hidden="true"><Icon name={icon} size={30} /></span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function KidCard({ k, today, onStars, onLetter }: { k: ChildOverview; today: string; onStars: () => void; onLetter: () => void }) {
   // family cloud: a child who plays on another device, and when that device last saved
   const away = useSave(save => { const c = profileList(save).find(p => p.id === k.id); return c && !c.here ? c.seenAt ?? -1 : null; }, [k.id]);
   const now = useNow();
@@ -161,11 +188,11 @@ function KidCard({ k, today, onLetter }: { k: ChildOverview; today: string; onLe
       </div>
 
       <footer class="s-parent__kid-foot">
-        <span class="s-parent__kid-bonus">
-          <Icon name="sparkle" size={20} />
-          {k.bonusStarsLeft > 0 ? `Puedes darle ${k.bonusStarsLeft} estrellas extra hoy` : 'Ya recibió todas sus estrellas extra de hoy'}
-        </span>
+        <Button variant="primary" tone="honey" size="sm" icon="star" onClick={onStars}>Dar estrellas</Button>
         <Button variant="secondary" size="sm" icon="mail" onClick={onLetter}>Carta</Button>
+        <span class="s-parent__kid-bonus">
+          {k.bonusStarsLeft > 0 ? `Hoy le puedes dar ${k.bonusStarsLeft} ${k.bonusStarsLeft === 1 ? 'estrella' : 'estrellas'} extra` : 'Ya recibió todas sus estrellas extra de hoy'}
+        </span>
       </footer>
     </article>
   );

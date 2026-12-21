@@ -42,6 +42,22 @@ export async function firstScreenOfNewDevice(app: Host, waitMs = FIRST_PING_WAIT
   return pickerScreen(app);
 }
 
+/**
+ * The ping answered after the creator had to open (a slow first load on a parent's phone): `swap` is
+ * called once if the site offers the cloud, nobody has touched the screen yet and there is still
+ * nobody here. So "Ya tenemos familia" is found on the first visit too, not only after a reload.
+ */
+export function onLateOffer(app: Host, swap: () => void, page: Pick<Window, 'addEventListener' | 'removeEventListener'> = window): void {
+  let touched = false;
+  const touch = (): void => { touched = true; };
+  const kinds = ['pointerdown', 'keydown'] as const;
+  for (const k of kinds) page.addEventListener(k, touch, true);
+  void askOfferOnce(app).then(offered => {
+    for (const k of kinds) page.removeEventListener(k, touch, true);
+    if (offered && !touched && pickerScreen(app) === 'title') swap();
+  });
+}
+
 /** The picker for a device where nobody plays now: the title when there is anyone to show or the cloud to offer. */
 export function pickerScreen(app: Host): 'title' | 'creator' {
   const save = app.game.store.get();

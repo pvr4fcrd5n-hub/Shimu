@@ -169,11 +169,11 @@ function ParentScreen({ props, close }: ScreenComponentProps<'parent'>) {
           ))}
         </nav>
         <div class="s-parent__page" key={page} role="tabpanel" id={`s-parent-panel-${page}`} aria-labelledby={`s-parent-tab-${page}`}>
-          {page === 'home' && <HomePage go={go} />}
+          {page === 'home' && <HomePage go={go} cloud={cloudShown} />}
           {page === 'tasks' && <TasksPage intent={intent} />}
           {page === 'study' && <StudyPage />}
           {page === 'approvals' && <ApprovalsPage />}
-          {page === 'premios' && <PremiosPage />}
+          {page === 'premios' && <PremiosPage intent={intent} />}
           {page === 'letters' && <LettersPage intent={intent} />}
           {page === 'players' && <PlayersPage />}
           {page === 'family' && <FamilyPage />}

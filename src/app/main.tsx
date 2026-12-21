@@ -18,7 +18,7 @@ import { createUi } from '../ui/app/uiState';
 import { Root } from '../ui/app/Root';
 import { loadScreens } from '../ui/screens';
 import { setUiSoundHandler, toast } from '../ui/kit';
-import { firstScreenOfNewDevice } from '../ui/cloud/launch';
+import { firstScreenOfNewDevice, onLateOffer } from '../ui/cloud/launch';
 import { startBridge } from './bridge';
 import { createCloudClient } from './cloud';
 import { createContentLoader, createLessonDrafts, lessonsOnScreen, onLessonLeft } from './content';
@@ -153,7 +153,11 @@ startBridge(app, canvas, time !== null && time !== '' && !Number.isNaN(Number(ti
 const save = game.store.get();
 const firstScreen: Promise<void> = save.activeProfile ? Promise.resolve()
   : save.order.length || save.cloud ? Promise.resolve(ui.open('title', {}))
-  : firstScreenOfNewDevice(app).then(id => { if (!ui.get().stack.length && !game.store.get().activeProfile) ui.open(id, {}); });
+  : firstScreenOfNewDevice(app).then(id => {
+    if (ui.get().stack.length || game.store.get().activeProfile) return;
+    ui.open(id, {});
+    if (id === 'creator') onLateOffer(app, () => { if (ui.top()?.id === 'creator' && ui.get().stack.length === 1) ui.replace('title', {}); });
+  });
 
 const root = document.getElementById('app')!;
 void Promise.all([loadScreens(), firstScreen]).then(() => {

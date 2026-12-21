@@ -9,7 +9,7 @@ import type { CloudClient, CloudClientStatus, CloudResult } from '../../src/core
 import type { ProfileCard } from '../../src/core/selectors';
 import type { SaveFile } from '../../src/core/types';
 import { titleModel } from '../../src/ui/screens/title/model';
-import { askOfferOnce, firstScreenOfNewDevice, pickerScreen } from '../../src/ui/cloud/launch';
+import { askOfferOnce, firstScreenOfNewDevice, onLateOffer, pickerScreen } from '../../src/ui/cloud/launch';
 import { isLinkedSave, playsElsewhere, reachesLater } from '../../src/ui/cloud/elsewhere';
 
 const card = (id: string, here: boolean): ProfileCard => ({
@@ -90,6 +90,23 @@ describe('the one ping of a device without players (launch.ts)', () => {
     expect(await firstScreenOfNewDevice(host({ answer: async () => ({ ok: true, value: false }) }).app, 1000)).toBe('creator');
     // the site does not answer in time: the creator, as before the cloud
     expect(await firstScreenOfNewDevice(host({ answer: () => new Promise(() => {}) }).app, 20)).toBe('creator');
+  });
+  it('an answer after the creator opened brings the title, unless someone is already making a character', async () => {
+    const late = async (touch: boolean, offered: boolean): Promise<number> => {
+      let answer: (r: { ok: true; value: boolean }) => void = () => {};
+      const h = host({ answer: () => new Promise(r => { answer = r; }) });
+      const page = new EventTarget() as unknown as Window;
+      expect(await firstScreenOfNewDevice(h.app, 5)).toBe('creator');
+      let swaps = 0;
+      onLateOffer(h.app, () => { swaps++; }, page);
+      if (touch) page.dispatchEvent(new Event('pointerdown'));
+      answer({ ok: true, value: offered });
+      await new Promise(r => setTimeout(r, 5));
+      return swaps;
+    };
+    expect(await late(false, true)).toBe(1);
+    expect(await late(true, true)).toBe(0);
+    expect(await late(false, false)).toBe(0);
   });
   it('the picker for a device where nobody plays now', () => {
     expect(pickerScreen(host({ players: 1, available: false }).app)).toBe('title');

@@ -9,18 +9,20 @@ import { premiosToDeliver } from '../../../core/selectors';
 import type { CouponDef } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, ConfirmDialog, EmptyState, Icon, Sheet, Stepper, TextField, Toggle, confetti, cx, formatNumber, uiSound, type IconName } from '../../kit';
-import { COUPON_ICONS, ChildAvatar, Choices, Section, icon, notify } from './common';
+import { COUPON_ICONS, ChildAvatar, Choices, Section, icon, notify, type PageIntent } from './common';
 import { playsElsewhere } from '../../cloud/elsewhere';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const when = (ms: number): string => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 const limitText = (n: number): string => (n === 0 ? 'Sin límite' : n === 1 ? '1 vez por semana' : `${n} veces por semana`);
 
-export function PremiosPage() {
+export function PremiosPage({ intent }: { intent: PageIntent }) {
   const app = useApp();
   const toGive = useSave(save => premiosToDeliver(save));
   const coupons = useSave(save => Object.values(save.family.coupons));
   const [edit, setEdit] = useState<{ open: boolean; c: CouponDef | null }>({ open: false, c: null });
+  // from Inicio: "Nuevo premio" opens the form at once
+  useEffect(() => { if (intent.newPremio) setEdit({ open: true, c: null }); }, [intent.key]);
 
   const on = coupons.filter(c => c.active).sort((a, b) => a.price - b.price);
   const off = coupons.filter(c => !c.active).sort((a, b) => a.price - b.price);

@@ -3,7 +3,7 @@
  * pearls and/or a Cajita (`sendLetter`); give bonus stars with a short note (`grantBonusStars`,
  * 1–5 at a time, 10 per child per day: what is left today is shown).
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
 import { parentOverview } from '../../../core/selectors';
 import type { ProfileId } from '../../../core/types';
@@ -22,14 +22,21 @@ const PEARLS = [0, 10, 20, 50, 100];
 
 export function LettersPage({ intent }: { intent: PageIntent }) {
   const kids = useSave((save, env) => parentOverview(save, env));
+  // from Inicio → "Dar estrellas": the page opens at the stars (of that child), not at the letter
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!intent.stars) return;
+    const at = root.current?.querySelector<HTMLElement>(intent.stars === true ? '.s-parent__stars' : `[data-bonus="${intent.stars}"]`);
+    at?.scrollIntoView({ block: intent.stars === true ? 'start' : 'center' });
+  }, [intent.key]);
   if (!kids.length) return <EmptyState icon="mail" title="Aún no hay jugadores" text="Cuando haya jugadores podrás escribirles cartas aquí." />;
   return (
-    <div class="s-parent__stack s-parent__letters">
+    <div class="s-parent__stack s-parent__letters" ref={root}>
       <LetterForm intent={intent} />
-      <Section title="Estrellas extra" icon="star" tone="honey">
+      <Section title="Estrellas extra" icon="star" tone="honey" class="s-parent__stars">
         <p class="s-parent__muted">Para un esfuerzo especial. Hasta {CONFIG.parentBonus.maxStars} a la vez y {CONFIG.parentBonus.maxPerDay} por día. Iluminan el Faro y abren islas.</p>
         <ul class="s-parent__bonus-list">
-          {kids.map(k => <BonusRow key={k.id} pid={k.id} name={k.name} left={k.bonusStarsLeft} />)}
+          {kids.map(k => <BonusRow key={k.id} pid={k.id} name={k.name} left={k.bonusStarsLeft} picked={intent.stars === k.id} />)}
         </ul>
       </Section>
     </div>
@@ -108,7 +115,7 @@ function LetterForm({ intent }: { intent: PageIntent }) {
   );
 }
 
-function BonusRow({ pid, name, left }: { pid: ProfileId; name: string; left: number }) {
+function BonusRow({ pid, name, left, picked }: { pid: ProfileId; name: string; left: number; picked: boolean }) {
   const app = useApp();
   const max = Math.min(CONFIG.parentBonus.maxStars, left);
   const [n, setN] = useState(1);
@@ -126,7 +133,7 @@ function BonusRow({ pid, name, left }: { pid: ProfileId; name: string; left: num
   };
 
   return (
-    <li class={cx('s-parent__bonus', left === 0 && 'is-done')}>
+    <li class={cx('s-parent__bonus', left === 0 && 'is-done', picked && 'is-picked')} data-bonus={pid}>
       <header class="s-parent__bonus-head">
         <ChildAvatar pid={pid} size={52} />
         <b>{name}</b>
@@ -139,7 +146,7 @@ function BonusRow({ pid, name, left }: { pid: ProfileId; name: string; left: num
       ) : (
         <div class="s-parent__bonus-form">
           <Stepper label="Estrellas" value={value} onChange={setN} min={1} max={max} format={x => `${x}`} />
-          <TextField label="¿Por qué? (opcional)" value={note} onInput={setNote} placeholder="Por ayudar sin que se lo pidieran" maxLength={CONFIG.limits.letterTitleMax} />
+          <TextField label="¿Por qué? (opcional)" value={note} onInput={setNote} placeholder="Por ayudar en casa" maxLength={CONFIG.limits.letterTitleMax} />
           <Button variant="primary" tone="honey" size="md" icon="star" onClick={give}>{value === 1 ? 'Dar 1 estrella' : `Dar ${value} estrellas`}</Button>
         </div>
       )}

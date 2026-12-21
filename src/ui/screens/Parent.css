@@ -204,14 +204,52 @@
   color: var(--ink);
 }
 .s-parent__bar-actions,
-.s-parent__quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
-}
-.s-parent__bar-actions > .k-btn,
-.s-parent__quick > .k-btn {
+.s-parent__bar-actions > .k-btn {
   flex: 1 1 200px;
+}
+/* What a parent can do, on the first screen: a medal over two short words. */
+.s-parent__quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+@media (min-width: 1000px) {
+  .s-parent__quick {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.s-parent__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 108px;
+  padding: var(--sp-3) 4px;
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 2px var(--surface-line);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+  color: var(--ink);
+  text-align: center;
+  text-wrap: balance;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.s-parent__tile:active {
+  transform: scale(0.96);
+}
+.s-parent__tile-medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--tone-face);
+  color: var(--tone-on);
+  box-shadow: inset 0 -4px 0 var(--tone-lip);
 }
 .s-parent__empty-actions {
   display: flex;
@@ -903,9 +941,9 @@
 }
 .s-parent__kid-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-2) var(--sp-3);
   padding-top: var(--sp-3);
   border-top: var(--seam);
 }
@@ -917,15 +955,12 @@
   font-size: var(--fs-sm);
   color: var(--ink-soft);
 }
-.s-parent__kid-bonus svg {
-  flex: none;
-}
+/* The two buttons share the row; the note has its own line under them. */
 .s-parent__kid-bonus {
-  flex: 1 1 auto;
+  flex: 1 0 100%;
 }
-/* The button keeps its own width: the note wraps instead (the button used to be squeezed and cut). */
 .s-parent__kid-foot > .k-btn {
-  flex: none;
+  flex: 1 1 auto;
 }
 
 /* ── Tareas ── */
@@ -1604,6 +1639,9 @@
   border-radius: var(--r-lg);
   background: var(--surface-raised);
   box-shadow: inset 0 0 0 2px var(--surface-line);
+}
+.s-parent__bonus.is-picked {
+  box-shadow: inset 0 0 0 3px var(--c-honey);
 }
 .s-parent__bonus-head {
   display: flex;

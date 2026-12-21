@@ -15,7 +15,11 @@ import { AvatarFrame, Icon, cx, formatNumber, isIconName, toast, uiSound, type I
 export type ParentPage = 'home' | 'tasks' | 'study' | 'approvals' | 'premios' | 'letters' | 'players' | 'family' | 'options' | 'backup';
 
 /** What a page should do on arrival (e.g. Inicio → "Nueva tarea" opens the editor). */
-export interface PageIntent { key: number; newTask?: boolean; ideas?: boolean; letterTo?: string }
+export interface PageIntent {
+  key: number; newTask?: boolean; ideas?: boolean; newPremio?: boolean; letterTo?: string;
+  /** Cartas: straight to "Estrellas extra" (of one child, or the whole list). */
+  stars?: string | true;
+}
 
 export type Go = (page: ParentPage, intent?: Omit<PageIntent, 'key'>) => void;
 
