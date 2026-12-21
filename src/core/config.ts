@@ -238,10 +238,14 @@ export const CONFIG = {
   room: {
     /** World units per room cell (the engine draws with the same number). */
     cell: 0.5,
-    /** Cells per side: the starting room and its two "Ampliar mi casita" upgrades. */
-    sizes: [8, 10, 12] as number[],
+    /**
+     * Cells per side: the starting room and its "Ampliar mi casita" upgrades. The house outside grows
+     * with it, one stage per size (core/home.HOUSE_NAMES): casita, casita amplia, casa, casa grande,
+     * mansión.
+     */
+    sizes: [8, 10, 12, 14, 16] as number[],
     /** Price and level of each upgrade at Castor's: expansions[i] takes the room to sizes[i + 1]. */
-    expansions: [{ pearls: 400, level: 4 }, { pearls: 1200, level: 9 }] as { pearls: number; level: number }[],
+    expansions: [{ pearls: 400, level: 4 }, { pearls: 1200, level: 9 }, { pearls: 2000, level: 12 }, { pearls: 4000, level: 17 }] as { pearls: number; level: number }[],
     /** Most pieces standing in one room. */
     maxPlaced: 70,
     /** Furniture pieces in Tito's daily "Muebles" stock. */

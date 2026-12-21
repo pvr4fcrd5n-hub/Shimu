@@ -203,7 +203,7 @@ describe('migrate v1 → v2', () => {
     const sizeOf = (room: unknown, v = 2) => migrate({ v, profiles: { p: { world: { room } } } }, NOW)!.profiles.p.world.room.size;
     expect(sizeOf({ size: 'big' })).toBe(8);
     expect(sizeOf({ size: 3 })).toBe(8);
-    expect(sizeOf({ size: 99 })).toBe(12);
+    expect(sizeOf({ size: 99 })).toBe(16);
     expect(sizeOf({})).toBe(8);
     // a missing or broken size grows to reach the pieces already standing there
     expect(sizeOf({ placed: [{ uid: 'u', item: 'i', x: 9, z: 0, rot: 0 }] })).toBe(10);

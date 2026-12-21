@@ -112,19 +112,22 @@ describe('exploits: nothing is created by repeating an action', () => {
     expect(sel.room(t.s(), t.env(), pid)!.tray.every(x => x.free === 0 && x.owned === 1)).toBe(true);
   });
 
-  it('expandRoom twice in a row charges each upgrade once; a third says already_done', () => {
+  it('expandRoom twice in a row charges each upgrade once; a fifth says already_done', () => {
     const t = newGame(1);
     const [pid] = t.ids as [string];
-    const [e1, e2] = CONFIG.room.expansions as [{ pearls: number; level: number }, { pearls: number; level: number }];
+    const [e1, e2, e3, e4] = CONFIG.room.expansions as [{ pearls: number; level: number }, { pearls: number; level: number }, { pearls: number; level: number }, { pearls: number; level: number }];
     expectOk(t.a.devGrant({ xp: 20000 }));
-    const pearls = e1.pearls + e2.pearls + 7;
+    expect(p(t, pid).level).toBeGreaterThanOrEqual(e4.level);
+    const pearls = e1.pearls + e2.pearls + e3.pearls + e4.pearls + 7;
     expectOk(t.a.devGrant({ pearls: pearls - p(t, pid).wallet.pearls }));
     expect(p(t, pid).wallet.pearls).toBe(pearls);
     expect(expectOk(t.a.expandRoom())).toMatchObject({ size: 10, spent: e1.pearls });
     expect(expectOk(t.a.expandRoom())).toMatchObject({ size: 12, spent: e2.pearls });
+    expect(expectOk(t.a.expandRoom())).toMatchObject({ size: 14, spent: e3.pearls });
+    expect(expectOk(t.a.expandRoom())).toMatchObject({ size: 16, spent: e4.pearls });
     expect(t.a.expandRoom()).toEqual({ ok: false, error: 'already_done' });
     expect(p(t, pid).wallet.pearls).toBe(7);
-    expect(p(t, pid).world.room.size).toBe(12);
+    expect(p(t, pid).world.room.size).toBe(16);
     // the pieces are all still there
     expect(sel.room(t.s(), t.env(), pid)!.placed).toHaveLength(5);
   });
@@ -473,8 +476,8 @@ describe('docs/GAME_DESIGN.md §8, §8b and §10, line by line', () => {
     expect(CONFIG.carinito).toEqual({ receiverPearls: 5, receiverXp: 2, senderXp: 2 });
     expect(CONFIG.familyOptions.selfTasksNeedApproval).toBe(true);
     expect(CONFIG.room.cell).toBe(0.5);
-    expect(CONFIG.room.sizes).toEqual([8, 10, 12]);
-    expect(CONFIG.room.expansions).toEqual([{ pearls: 400, level: 4 }, { pearls: 1200, level: 9 }]);
+    expect(CONFIG.room.sizes).toEqual([8, 10, 12, 14, 16]);
+    expect(CONFIG.room.expansions).toEqual([{ pearls: 400, level: 4 }, { pearls: 1200, level: 9 }, { pearls: 2000, level: 12 }, { pearls: 4000, level: 17 }]);
     expect(CONFIG.room.maxPlaced).toBe(70);
     expect(CONFIG.room.shopSize).toBe(6);
     expect(CONFIG.room.shopSeasonMax).toBe(8);
@@ -495,10 +498,10 @@ describe('docs/GAME_DESIGN.md §8, §8b and §10, line by line', () => {
     for (const pid of [a, b]) for (const task of r!.tasks) expect(titles(pid)).not.toContain(task.title);
   });
 
-  it('Ampliar: locked one level below, open at the level (4, then 9)', () => {
+  it('Ampliar: locked one level below, open at the level (4, 9, 12, 17)', () => {
     const t = newGame(1);
     const [pid] = t.ids as [string];
-    expectOk(t.a.devGrant({ pearls: 5000 }));
+    expectOk(t.a.devGrant({ pearls: 8000 }));
     const toLevel = (lvl: number) => {
       while (p(t, pid).level < lvl) expectOk(t.a.devGrant({ xp: 5 }));
       expect(p(t, pid).level).toBe(lvl);
@@ -511,6 +514,14 @@ describe('docs/GAME_DESIGN.md §8, §8b and §10, line by line', () => {
     expect(t.a.expandRoom()).toEqual({ ok: false, error: 'locked' });
     toLevel(9);
     expect(expectOk(t.a.expandRoom()).size).toBe(12);
+    toLevel(11);
+    expect(t.a.expandRoom()).toEqual({ ok: false, error: 'locked' });
+    toLevel(12);
+    expect(expectOk(t.a.expandRoom()).size).toBe(14);
+    toLevel(16);
+    expect(t.a.expandRoom()).toEqual({ ok: false, error: 'locked' });
+    toLevel(17);
+    expect(expectOk(t.a.expandRoom()).size).toBe(16);
     expect(sel.npcServices(t.s(), t.env(), pid, 'castor').find(x => x.id === 'expand')!.available).toBe(false);
   });
 

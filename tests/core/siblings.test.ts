@@ -296,7 +296,7 @@ describe('casitas', () => {
     expect(list.map(x => x.mine)).toEqual([false, false, true, false]);
     expect(list.map(x => x.dayComplete)).toEqual([false, true, false, false]);
     expect(list[0].roof).toBe(AVATAR.accent);
-    expect(list[3]).toEqual({ lot: 3, profile: null, mine: false, roof: null, dayComplete: false });
+    expect(list[3]).toEqual({ lot: 3, profile: null, mine: false, roof: null, dayComplete: false, stage: 0 });
     // the lot follows the player list: deleting the first player moves the others up
     h.run((s, ctx) => deleteProfile(s, ctx, a));
     expect(sel.houses(h.save, env(h), c).map(x => x.profile?.id ?? null)).toEqual([b, c, null, null]);

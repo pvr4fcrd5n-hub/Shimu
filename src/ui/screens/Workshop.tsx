@@ -115,14 +115,14 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
                   <Floor cells={info.size} pop />
                 </div>
                 <h3 class="s-wk__h">¡Tu casita creció!</h3>
-                <p class="s-wk__text">Ahora mide {info.size}×{info.size}. Tus muebles siguen en su lugar.</p>
+                <p class="s-wk__text">Ahora es una <b>{info.house}</b> de {info.size}×{info.size}. Tus muebles siguen en su lugar.</p>
                 <Button variant="good" size="lg" icon="home" onClick={goHome}>Ir a mi casita</Button>
               </>
             ) : e.next === null ? (
               <>
                 <div class="s-wk__sizes"><Floor cells={info.size} pop /></div>
-                <h3 class="s-wk__h">¡Tu casita ya es de las más grandes!</h3>
-                <p class="s-wk__text">Mide {info.size}×{info.size}. ¡Llénala de cosas bonitas!</p>
+                <h3 class="s-wk__h">¡Tu casita ya es una {info.house}!</h3>
+                <p class="s-wk__text">Mide {info.size}×{info.size}: es la más grande. ¡Llénala de cosas bonitas!</p>
                 <Button variant="secondary" size="lg" icon="home" onClick={goHome}>Ir a mi casita</Button>
               </>
             ) : (
@@ -133,7 +133,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
                   <Floor cells={e.next} next />
                 </div>
                 <h3 class="s-wk__h">Ampliar mi casita</h3>
-                <p class="s-wk__text">Castor la hace de {e.next}×{e.next}: más espacio para tus muebles.</p>
+                <p class="s-wk__text">Castor la convierte en una <b>{e.name}</b> de {e.next}×{e.next}: crece por dentro y por fuera.</p>
                 <ul class="s-wk__needs">
                   <Need ok={e.levelOk} icon="xp" text={`Nivel ${e.level}`}
                     missing={`Te ${e.level - profile.level === 1 ? 'falta' : 'faltan'} ${plural(Math.max(1, e.level - profile.level), 'nivel', 'niveles')}`} />
@@ -155,7 +155,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
         title="¿Ampliar tu casita?"
         icon="home"
         iconTone="peach"
-        message={<span class="s-wk__confirm">Castor la hace de {e.next ?? info.size}×{e.next ?? info.size} por <b><Icon name="pearl" size={24} />{formatNumber(e.pearls)}</b>. Tus muebles se quedan en su lugar.</span>}
+        message={<span class="s-wk__confirm">Castor la convierte en una {e.name ?? info.house} de {e.next ?? info.size}×{e.next ?? info.size} por <b><Icon name="pearl" size={24} />{formatNumber(e.pearls)}</b>. Tus muebles se quedan en su lugar.</span>}
         confirmLabel="¡Sí, ampliar!"
         confirmIcon="check"
         confirmVariant="good"

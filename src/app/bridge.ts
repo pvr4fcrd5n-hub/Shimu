@@ -171,7 +171,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       const h = homes[i];
       const owner = h?.profile ?? null;
       const propId = spot.prop ?? spot.id;
-      props[propId] = owner && h.roof ? { roof: h.roof, hidden: false } : { hidden: true };
+      props[propId] = owner && h.roof ? { roof: h.roof, stage: h.stage, hidden: false } : { hidden: true };
       for (const q of layout!.props) if (q.id && q.id !== propId && lotOfProp(q.id, lots) === spot.id) props[q.id] = { hidden: !owner };
       spots[spot.id] = owner ? { label: h.mine ? 'Mi casita' : lotLabel(owner.name) } : { off: true };
     });

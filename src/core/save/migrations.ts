@@ -44,6 +44,10 @@ const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
   // v5 → v6 (Mi mascota): players may have `pet` (absent = no egg chosen yet, so nothing is added
   // here). Normalization repairs a damaged pet and drops one of an unknown species.
   { to: 6, up: raw => raw },
+  // v6 → v7 (the house grows into a mansion): rooms may have the two new sizes. Nothing is added to
+  // a save; the number only tells a version from before them, which would shrink such a room to
+  // its own biggest size, to ask for an update instead of taking the player over (cloud/pull).
+  { to: 7, up: raw => raw },
 ];
 
 function upToV5(raw: Raw): Raw {

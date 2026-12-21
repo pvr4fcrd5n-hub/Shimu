@@ -27,7 +27,7 @@ import {
   type CouponView, type SellBasket, type SellManyResult, type StockEntry,
 } from './shop';
 import {
-  checkSpot, expansionInfo, freeCopies, furnitureShopStock, npcServices as npcServiceList, PLACE_ERROR_TEXT, roomView,
+  checkSpot, expansionInfo, freeCopies, furnitureShopStock, houseName, houseStage, npcServices as npcServiceList, PLACE_ERROR_TEXT, roomView,
   styleShopStock, type ExpansionInfo, type FurnitureSpot, type NpcService,
 } from './home';
 import { placedCount, roomFeatures, type PlaceError, type RoomFeatures } from './room';
@@ -979,6 +979,8 @@ export interface HouseInfo {
   mine: boolean;
   /** Roof colour: the owner's accent colour (null for an empty lot). */
   roof: Hex | null;
+  /** How far the house has grown (core/home.houseStage of the owner's room): 0 casita … 4 mansión. */
+  stage: number;
   /** The owner's day is ¡Día completo! today. */
   dayComplete: boolean;
 }
@@ -990,8 +992,8 @@ export function houses(save: SaveFile, env: SelectorEnv, pid: ProfileId | null):
   return Array.from({ length: CONFIG.limits.maxProfiles }, (_, lot) => {
     const id = owners[lot];
     const p = id ? save.profiles[id] : undefined;
-    if (!p) return { lot, profile: null, mine: false, roof: null, dayComplete: false };
-    return { lot, profile: cardOf(save, p), mine: p.id === pid, roof: roofOf(p), dayComplete: dayCompleteToday(save, ctx, p.id) };
+    if (!p) return { lot, profile: null, mine: false, roof: null, stage: 0, dayComplete: false };
+    return { lot, profile: cardOf(save, p), mine: p.id === pid, roof: roofOf(p), stage: houseStage(roomView(p, ctx).size), dayComplete: dayCompleteToday(save, ctx, p.id) };
   });
 }
 
@@ -1069,8 +1071,10 @@ export interface RoomInfo {
   tray: TrayItem[];
   walls: StyleOption[];
   floors: StyleOption[];
-  /** Ampliar mi casita: `can` = next size exists, level ok and affordable. */
-  expansion: ExpansionInfo & { can: boolean };
+  /** Ampliar mi casita: `can` = next size exists, level ok and affordable; `name` = what the bigger house is called. */
+  expansion: ExpansionInfo & { can: boolean; name: string | null };
+  /** What the house is called at this size ("Casita", "Casa grande", "Mansión"). */
+  house: string;
   /** The window, the door and the doorway of this size. */
   features: RoomFeatures;
 }
@@ -1127,7 +1131,8 @@ export function room(save: SaveFile, env: SelectorEnv, pid: ProfileId): RoomInfo
   const exp = expansionInfo(p, env);
   return {
     size: r.size, wall: r.wall, floor: r.floor, placed, count: placed.length, max: CONFIG.room.maxPlaced, tray, walls, floors,
-    expansion: { ...exp, can: exp.next !== null && exp.levelOk && exp.canAfford },
+    expansion: { ...exp, can: exp.next !== null && exp.levelOk && exp.canAfford, name: exp.next === null ? null : houseName(exp.next) },
+    house: houseName(r.size),
     features: roomFeatures(r.size),
   };
 }

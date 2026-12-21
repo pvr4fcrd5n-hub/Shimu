@@ -168,24 +168,103 @@ function bushes(soft: Geo, list: [number, number, number][], c: ColorLike = PAL.
 
 // ───────────────────────── buildings ─────────────────────────
 
-/** A cottage. Params: roof, wall, door (hex colours), variant 0|1 (mirrors the front). */
+/**
+ * A player's house. It grows with the room inside (`stage` 0–4, core/home.HOUSE_NAMES): a casita;
+ * a casita amplia with a porch; a casa with a second floor; a casa grande with a round tower; a
+ * mansión with two towers, a balcony and gold on top. Every stage stands on the same ground and
+ * keeps its door in the same place, so the lot, the door spot and the walkable grid never change:
+ * the house grows upward. Params: roof, wall, door (hex colours), variant 0|1 (mirrors the front),
+ * stage.
+ */
 function casita(p: Params): Model {
   const roof = colorP(p, 'roof', '#F08F7A'), wall = colorP(p, 'wall', CREAM), dc = colorP(p, 'door', '#6FD3D8');
   const m = Number(p.variant ?? 0) ? -1 : 1;
+  const stage = Math.max(0, Math.min(4, Math.floor(Number(p.stage ?? 0)) || 0));
   const g = new Geo(), s = new Geo();
+  const up = stage >= 2 ? 1.35 : 0;   // the second floor
+  const top = 2.04 + up;              // where the walls end and the roof begins
+  const dx = -0.62 * m;               // the door
+  const blooms = m > 0 ? [PAL.coral, PAL.lilac] : [PAL.rose, PAL.lemon];
   stoneBase(g, 3.5, 2.9);
-  g.box(3.1, 1.95, 2.5, { at: [0, 1.2, 0], c: { y: [shade(wall, 0.12), wall] } }, 0.26);
-  gableEnd(g, 3.02, 2.46, 2.04, 1.42, wall);
-  gableRoof(g, 3.02, 2.46, 2.04, 1.42, roof, { thick: 0.28 });
-  door(g, 0.86, 1.36, [-0.62 * m, 0.26, 1.27], 0, dc);
-  step(g, -0.62 * m, 0.26, 1.6);
-  boxWindow(g, 0.64, 0.64, [0.72 * m, 1.32, 1.27], 0, '#FFFFFF', s, m > 0 ? [PAL.coral, PAL.lilac] : [PAL.rose, PAL.lemon]);
-  roundWindow(g, 0.27, [0, 2.66, 1.25]);
+  g.box(3.1, 1.95 + up, 2.5, { at: [0, 1.2 + up / 2, 0], c: { y: [shade(wall, 0.12), wall] } }, 0.26);
+  gableEnd(g, 3.02, 2.46, top, 1.42, wall);
+  gableRoof(g, 3.02, 2.46, top, 1.42, roof, { thick: 0.28 });
+  door(g, 0.86, 1.36, [dx, 0.26, 1.27], 0, dc);
+  step(g, dx, 0.26, 1.6);
+  boxWindow(g, 0.64, 0.64, [0.72 * m, 1.32, 1.27], 0, '#FFFFFF', s, blooms);
+  roundWindow(g, stage >= 4 ? 0.36 : 0.27, [0, top + 0.62, 1.25]);
   roundWindow(g, 0.3, [1.57, 1.36, 0], Math.PI / 2);
   roundWindow(g, 0.3, [-1.57, 1.36, 0], -Math.PI / 2);
-  chimney(g, [0.95 * m, 2.5, -0.55]);
-  lamp(g, [-1.3 * m, 1.62, 1.36]);
-  bushes(s, [[-1.95 * m, 1.1, 0.36], [1.95 * m, 1.0, 0.4]]);
+  // the chimney: on the window side, or on the door side once a tower stands behind the window
+  chimney(g, [(stage >= 4 ? -0.95 : 0.95) * m, top + 0.46, -0.55]);
+  if (stage < 3) lamp(g, [-1.3 * m, 1.62, 1.36]);
+
+  if (stage >= 1) {
+    // two white posts by the door: they hold a little porch roof, or the mansion's balcony
+    const postTop = stage >= 4 ? 2.16 : 1.78;
+    for (const sx of [-0.56, 0.56]) g.cyl(0.055, 0.065, postTop - 0.26, { at: [dx + sx, (postTop + 0.26) / 2, 1.8], c: '#FFFFFF' }, 10);
+    if (stage < 4) {
+      const porch = new Geo();
+      gableEnd(porch, 1.3, 0.08, 1.78, 0.4, wall, 0.27);
+      gableRoof(porch, 1.36, 0.62, 1.78, 0.4, roof, { over: 0.14, overZ: 0.06, thick: 0.16, tiles: 0 });
+      g.merge(porch, { at: [dx, 0, 1.56] });
+    }
+  }
+  if (stage >= 2) {
+    // upstairs: a white band around the house and windows over the door and over the window
+    g.box(3.18, 0.1, 2.58, { at: [0, 2.24, 0], c: '#FFFFFF' }, 0.04);
+    boxWindow(g, 0.58, 0.62, [0.72 * m, 2.88, 1.27], 0, '#FFFFFF', s, [blooms[1]!, blooms[0]!]);
+    if (stage < 4) boxWindow(g, 0.58, 0.62, [dx, 2.88, 1.27], 0);
+    roundWindow(g, 0.27, [1.57, 2.82, 0.2], Math.PI / 2);
+    roundWindow(g, 0.27, [-1.57, 2.82, 0.2], -Math.PI / 2);
+  }
+  /** A round tower with a cone roof; `flag` flies a pennant in the door's colour. */
+  const tower = (x: number, z: number, r: number, wallTop: number, flag: boolean): void => {
+    g.cyl(r, r * 1.06, wallTop - 0.2, { at: [x, (wallTop + 0.2) / 2, z], c: { y: [shade(wall, 0.14), lighten(wall, 0.03)] } }, 22);
+    g.cyl(r * 1.14, r * 1.2, 0.5, { at: [x, 0.25, z], c: grad(STONE, 0.2) }, 22);
+    g.ring(r + 0.02, 0.06, { at: [x, wallTop - 0.04, z], c: '#FFFFFF' }, 24, 7);
+    const h = r * 2.3, apex = wallTop + h;
+    coneRoof(g, r + 0.27, h, wallTop, roof, [x, z]);
+    if (flag) {
+      g.cyl(0.022, 0.022, 0.62, { at: [x, apex + 0.34, z], c: '#FFFFFF' }, 6);
+      g.extrude([[0, 0], [0.4 * m, 0.11], [0, 0.22]], 0.03, { at: [x, apex + 0.4, z], c: dc }, 0.008, 2);
+    }
+  };
+  if (stage >= 3) {
+    // the tower at the front corner on the door's side (the far side from the neighbour's house)
+    const tx = -1.78 * m, tz = 0.95, r = 0.56, wt = top + 0.86;
+    tower(tx, tz, r, wt, stage >= 4);
+    for (const y of [1.5, 2.9, wt - 0.5]) roundWindow(g, 0.19, [tx, y, tz + r + 0.012]);
+    lamp(g, [tx + 0.5 * m, 1.66, tz + 0.52]);
+  }
+  if (stage >= 4) {
+    // a second, taller tower behind the window side, peeking over the roof
+    const bx = 1.46 * m, bz = -0.85, br = 0.5, bt = top + 1.62;
+    tower(bx, bz, br, bt, true);
+    roundWindow(g, 0.18, [bx, bt - 0.5, bz + br + 0.012]);
+    roundWindow(g, 0.18, [bx + (br + 0.012) * m, bt - 1.3, bz], (m * Math.PI) / 2);
+    // the balcony over the door, with a little door of its own
+    const by = 2.22, bzf = 1.27 + 0.62;
+    g.box(1.56, 0.12, 0.72, { at: [dx, by, 1.27 + 0.33], c: '#FFFFFF' }, 0.045);
+    for (let i = 0; i < 6; i++) g.cyl(0.03, 0.03, 0.34, { at: [dx - 0.7 + i * 0.28, by + 0.23, bzf], c: '#FFFFFF' }, 6);
+    for (const sx of [-0.7, 0.7]) g.cyl(0.03, 0.03, 0.34, { at: [dx + sx, by + 0.23, 1.27 + 0.32], c: '#FFFFFF' }, 6);
+    g.box(1.5, 0.06, 0.07, { at: [dx, by + 0.42, bzf], c: '#FFFFFF' }, 0.02);
+    for (const sx of [-0.7, 0.7]) { g.box(0.07, 0.06, 0.62, { at: [dx + sx, by + 0.42, 1.27 + 0.33], c: '#FFFFFF' }, 0.02); g.ball(0.07, { at: [dx + sx, by + 0.5, bzf], c: GOLD }, 8); }
+    door(g, 0.56, 0.98, [dx, by + 0.06, 1.27], 0, dc);
+    // a gold star on top of the gable
+    g.cyl(0.03, 0.03, 0.3, { at: [0, top + 1.42 + 0.42, 1.3], c: GOLD }, 6);
+    g.star(0.3, 0.1, { at: [0, top + 1.42 + 0.84, 1.25], c: GOLD, glow: 0.45 });
+  }
+  // plants: a bush at each side; the tower takes the place of one, the mansion has two trimmed ones
+  if (stage < 3) bushes(s, [[-1.95 * m, 1.1, 0.36], [1.95 * m, 1.0, 0.4]]);
+  else if (stage === 3) bushes(s, [[1.95 * m, 1.0, 0.4]]);
+  else {
+    for (const [x, z] of [[1.95 * m, 1.05], [0.62 * m, 1.72]] as [number, number][]) {
+      s.cyl(0.07, 0.08, 0.3, { at: [x, 0.3, z], c: grad(WOOD) }, 8);
+      s.ball(0.36, { at: [x, 0.74, z], c: { y: [shade(PAL.leaf, 0.2), lighten(PAL.leaf, 0.1)] }, sway: [0, 0.1] }, 12);
+      s.ball(0.25, { at: [x, 1.22, z], c: { y: [shade(PAL.leaf, 0.12), lighten(PAL.leaf, 0.14)] }, sway: [0, 0.14] }, 10);
+    }
+  }
   return { hard: g, soft: s, radius: 2.2 };
 }
 

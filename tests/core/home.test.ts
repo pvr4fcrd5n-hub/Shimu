@@ -222,7 +222,7 @@ describe('Ampliar mi casita', () => {
     const h = make();
     const pid = h.pid();
     const [first, second] = CONFIG.room.expansions;
-    expect(sel.room(h.save, env(h), pid)!.expansion).toEqual({ next: 10, pearls: first!.pearls, level: first!.level, levelOk: false, canAfford: false, can: false });
+    expect(sel.room(h.save, env(h), pid)!.expansion).toEqual({ next: 10, pearls: first!.pearls, level: first!.level, levelOk: false, canAfford: false, can: false, name: 'Casita amplia' });
     expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toEqual({ ok: false, error: 'locked' });
     h.run(s => { s.profiles[pid].level = first!.level; });
     expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toEqual({ ok: false, error: 'not_enough_pearls' });
@@ -243,13 +243,75 @@ describe('Ampliar mi casita', () => {
     for (const x of before) expect(room.placed).toContainEqual(x);
     expect(room.placed).toHaveLength(before.length + 2);
     expect(normalizeRoom(room, data.items).removed).toEqual([]);
-    // the second upgrade, then nothing more
+    // the second upgrade (the other two are tested below)
     expect(sel.room(h.save, env(h), pid)!.expansion).toMatchObject({ next: 12, pearls: second!.pearls, level: second!.level, levelOk: false });
     h.run(s => { s.profiles[pid].level = second!.level; s.profiles[pid].wallet.pearls = second!.pearls; });
     expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toMatchObject({ ok: true, value: { size: 12 } });
-    expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toEqual({ ok: false, error: 'already_done' });
-    expect(sel.room(h.save, env(h), pid)!.expansion).toEqual({ next: null, pearls: 0, level: 0, levelOk: false, canAfford: false, can: false });
+    expect(sel.room(h.save, env(h), pid)!.expansion).toMatchObject({ next: 14, name: 'Casa grande' });
     expect(prof(h).stats.roomExpansions).toBe(2);
+  });
+
+  it('the two big upgrades: 12 → 14 at level 12 for 2000 pearls, 14 → 16 at level 17 for 4000, then already_done', () => {
+    const h = make();
+    const pid = h.pid();
+    const [, , third, fourth] = CONFIG.room.expansions;
+    expect([third, fourth]).toEqual([{ pearls: 2000, level: 12 }, { pearls: 4000, level: 17 }]);
+    h.run(s => { s.profiles[pid].world.room.size = 12; s.profiles[pid].wallet.pearls = 10000; s.profiles[pid].level = 11; });
+    give(h, { fu_clock: 1, fu_lamp_floor: 1 });
+    expect(h.run((s, ctx) => home.placeFurniture(s, ctx, pid, 'fu_lamp_floor', { x: 3, z: 3, rot: 0 })).ok).toBe(true);
+    const before = prof(h).world.room.placed.map(x => ({ ...x }));
+    expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toEqual({ ok: false, error: 'locked' });
+    h.run(s => { s.profiles[pid].level = 12; });
+    expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toMatchObject({ ok: true, value: { size: 14, spent: 2000 } });
+    expect(prof(h).world.room.size).toBe(14);
+    expect(prof(h).wallet.pearls).toBe(8000);
+    for (const x of before) expect(prof(h).world.room.placed).toContainEqual(x);
+    h.run(s => { s.profiles[pid].level = 16; });
+    expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toEqual({ ok: false, error: 'locked' });
+    h.run(s => { s.profiles[pid].level = 17; });
+    expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toMatchObject({ ok: true, value: { size: 16, spent: 4000 } });
+    expect(prof(h).world.room.size).toBe(16);
+    expect(prof(h).wallet.pearls).toBe(4000);
+    for (const x of before) expect(prof(h).world.room.placed).toContainEqual(x);
+    expect(h.run((s, ctx) => home.expandRoom(s, ctx, pid))).toEqual({ ok: false, error: 'already_done' });
+    expect(sel.room(h.save, env(h), pid)!.expansion).toEqual({ next: null, pearls: 0, level: 0, levelOk: false, canAfford: false, can: false, name: null });
+    expect(prof(h).stats.roomExpansions).toBe(2);
+  });
+
+  it('houseStage and houseName: one stage and one name per size, unknown sizes count as the size below', () => {
+    expect(home.HOUSE_NAMES).toHaveLength(CONFIG.room.sizes.length);
+    expect(CONFIG.room.expansions).toHaveLength(CONFIG.room.sizes.length - 1);
+    const names = ['Casita', 'Casita amplia', 'Casa', 'Casa grande', 'Mansión'];
+    expect([...home.HOUSE_NAMES]).toEqual(names);
+    CONFIG.room.sizes.forEach((size, i) => {
+      expect(home.houseStage(size)).toBe(i);
+      expect(home.houseName(size)).toBe(names[i]);
+    });
+    expect([home.houseStage(11), home.houseName(11)]).toEqual([1, 'Casita amplia']);
+    expect([home.houseStage(99), home.houseName(99)]).toEqual([4, 'Mansión']);
+  });
+
+  it('the room info names the house and the next one', () => {
+    const h = make();
+    const pid = h.pid();
+    h.run(s => { s.profiles[pid].world.room.size = 14; });
+    const at14 = sel.room(h.save, env(h), pid)!;
+    expect(at14.house).toBe('Casa grande');
+    expect(at14.expansion).toMatchObject({ next: 16, name: 'Mansión' });
+    h.run(s => { s.profiles[pid].world.room.size = 16; });
+    const at16 = sel.room(h.save, env(h), pid)!;
+    expect(at16.house).toBe('Mansión');
+    expect(at16.expansion).toMatchObject({ next: null, name: null });
+  });
+
+  it('houses(): stage 0 for an empty lot and a small house, 3 for a room of size 14', () => {
+    const h = make(2);
+    const [a, b] = [h.pid(0), h.pid(1)];
+    h.run(s => { s.profiles[a].world.room.size = 14; });
+    const list = sel.houses(h.save, env(h), b);
+    expect(list.map(x => x.stage)).toEqual([3, 0, 0, 0]);
+    expect(list[1]!.profile?.id).toBe(b);
+    expect(list[2]!.profile).toBeNull();
   });
 });
 
@@ -321,7 +383,7 @@ describe('Tito\'s Muebles and Castor\'s wallpapers and floors', () => {
     expect(sel.npcServices(h.save, env(h), pid, 'brisa')).toEqual([{ id: 'balloon', label: 'Volar', available: true }]);
     expect(sel.npcServices(h.save, env(h), pid, 'tula')).toEqual([]);
     expect(sel.npcServices(h.save, env(h), pid, 'ghost')).toEqual([]);
-    h.run(s => { s.profiles[pid].world.room.size = 12; });
+    h.run(s => { s.profiles[pid].world.room.size = 16; });
     expect(sel.npcServices(h.save, env(h), pid, 'castor')[0]).toMatchObject({ id: 'expand', available: false });
   });
 });

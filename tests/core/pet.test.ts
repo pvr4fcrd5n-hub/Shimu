@@ -589,8 +589,7 @@ describe('saved data: Profile.pet', () => {
     const old = JSON.parse(JSON.stringify(now));
     old.v = 5;
     const m = migrate(old, h.now)!;
-    expect(SAVE_VERSION).toBe(6);
-    expect(m).toEqual({ ...now, v: 6 });
+    expect(m).toEqual({ ...now, v: SAVE_VERSION });
     for (const id of m.order) expect('pet' in m.profiles[id]).toBe(false);
   });
 

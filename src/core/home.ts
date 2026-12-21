@@ -226,6 +226,18 @@ export interface ExpansionInfo {
   canAfford: boolean;
 }
 
+/**
+ * What a house of each size is called, in CONFIG.room.sizes order: it grows from a casita into a
+ * mansion. ("Mi casita" stays the name of the place in menus and buttons, whatever its size.)
+ */
+export const HOUSE_NAMES: readonly string[] = ['Casita', 'Casita amplia', 'Casa', 'Casa grande', 'Mansión'];
+
+/** How far a house has grown: 0 = the first casita … CONFIG.room.sizes.length - 1 = the mansion. */
+export function houseStage(size: number): number { return sizeIndex(size); }
+
+/** The name of a house whose room has this size ("Casa grande"). */
+export function houseName(size: number): string { return HOUSE_NAMES[Math.min(sizeIndex(size), HOUSE_NAMES.length - 1)]!; }
+
 /** Index in CONFIG.room.sizes of a room's size (an unknown size counts as the largest one below it). */
 function sizeIndex(size: number): number {
   const sizes = CONFIG.room.sizes;

@@ -433,7 +433,18 @@ export class Island {
     if (next.userData.update) this.dyn.push(next.userData.update as (dt: number, t: number) => void);
     inst.obj = next;
     next.visible = !inst.hidden;
-    inst.height = modelBounds(m).max.y * (inst.def.s ?? 1);
+    const bounds = modelBounds(m), sc = inst.def.s ?? 1;
+    inst.height = bounds.max.y * sc;
+    // What the camera has to look around changes with the model (a house that grew a floor and a
+    // tower). Only round things: a row (a fence, a string of lights) never changes its model.
+    const own = inst.own, first = own.blockers[0];
+    const rings = first && own.blockers.every(b => b.x === inst.x && b.z === inst.z) ? modelRings(m, bounds) : [];
+    if (first && rings.length) {
+      const list = this.festBlockers.includes(first) ? this.festBlockers : this.blockers;
+      for (const b of own.blockers) { const i = list.indexOf(b); if (i >= 0) list.splice(i, 1); }
+      own.blockers = rings.map(ring => ({ x: inst.x, z: inst.z, r: Math.max(0.1, ring.r * sc), top: inst.y + ring.top * sc, bottom: inst.y + ring.bottom * sc, of: first.of }));
+      if (!inst.hidden) list.push(...own.blockers);
+    }
   }
 
   private setHidden(inst: PropInst, hidden: boolean): void {

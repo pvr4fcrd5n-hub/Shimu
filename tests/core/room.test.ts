@@ -463,7 +463,7 @@ describe('normalizeRoom', () => {
     expect(normalizeRoom(base(0, [pc('flags', 7, 0, 0, 0)]), ITEMS).room.size).toBe(12);
     expect(normalizeRoom(base(11, [pc('gone', 11, 11)]), ITEMS).room.size).toBe(8); // unknown items do not count
     const huge = normalizeRoom(base(99, [pc('chair', 1, 1), pc('chair', 30, 1)]), ITEMS);
-    expect(huge.room.size).toBe(12);
+    expect(huge.room.size).toBe(16);
     expect(huge.room.placed).toHaveLength(1);
     expect(huge.removed).toHaveLength(1);
     // a known size never shrinks or grows: pieces outside it go back to the Mochila

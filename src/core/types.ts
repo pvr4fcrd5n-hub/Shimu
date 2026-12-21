@@ -31,7 +31,7 @@ export interface Vec2 { x: number; z: number }
 
 // ───────────────────────────── save root ─────────────────────────────
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface SaveFile {
   v: number;

@@ -409,8 +409,12 @@ can change it in Zona de papás):
 ## 8b. Mi casita (the inside)
 
 A cozy cut-away room seen from a corner: a square of 8×8 cells (0.5 units each) that grows to
-10×10 and 12×12 with **Ampliar mi casita** at Castor's (400 pearls from level 4; 1200 pearls from
-level 9). Two walls show (a window on one, the door on the other); the light follows the time of
+10×10, 12×12, 14×14 and 16×16 with **Ampliar mi casita** at Castor's (400 pearls from level 4;
+1200 from level 9; 2000 from level 12; 4000 from level 17). The house on the island grows with
+it, one stage per size: **Casita**, **Casita amplia** (a porch), **Casa** (a second floor),
+**Casa grande** (a round tower) and **Mansión** (two towers, a balcony, a gold star). It grows
+upward on the same lot: the door, the door spot and the paths never move. Siblings see each
+other's house at its stage. "Mi casita" stays the name of the place in every menu. Two walls show (a window on one, the door on the other); the light follows the time of
 day and lamps glow at night. The owner's animal lives there: it wanders, sits and naps.
 
 - **Muebles** are items (`kind: 'furniture'`, `ItemDef.furniture`): floor pieces block their cells,
@@ -530,7 +534,9 @@ wallpapers and floors 60–180; furniture cannot be sold. Tito shows 6 furniture
 (while a season is on, every in-season seasonal piece the level allows is also on sale, up to 8: `shopSeasonMax`), Castor 4 wallpapers/floors a day.
 
 **Mi casita**: room 8×8 cells; "Ampliar mi casita" → 10×10 for 400 pearls from level 4, →
-12×12 for 1200 pearls from level 9. At most 70 pieces standing in a room.
+12×12 for 1200 pearls from level 9, → 14×14 for 2000 pearls from level 12, → 16×16 for 4000
+pearls from level 17 (about day 8–10 and day 16–20 of playing every day; the mansion is the long
+goal of a holiday). At most 70 pieces standing in a room.
 
 **Friendship**: first talk of the day +4 while that friend is below 3 hearts, +2 from 3 hearts on
 (and 4 XP); a friend never repeats a line until every line was heard (fiesta season: fiesta lines
