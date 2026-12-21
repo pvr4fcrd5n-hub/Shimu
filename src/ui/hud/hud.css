@@ -81,6 +81,8 @@
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) { .h-potion { animation: none; } }
+/* its minutes hang below the button: room for them above the mail */
+@media (orientation: portrait) { .h-potion { margin-bottom: 7px; } }
 .h-me {
   appearance: none;
   border: 0;

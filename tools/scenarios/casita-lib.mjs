@@ -1,5 +1,7 @@
 // Helpers shared by the casita scenarios: real finger touches on the 3D room through CDP (as
 // tools/dev/room-touch.mjs does), where pieces are on screen, free spots by the real rules.
+// The free spots come from the source files, so these scenarios need the dev server (`npm run dev`),
+// not the built site (`npm run site:dev`).
 export function roomHelpers({ page, s, wait, log }) {
   let cdp = null;
   const session = async () => (cdp ??= await page.context().newCDPSession(page));

@@ -11,6 +11,8 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   const inState = p => until(x => document.querySelector('.s-brew')?.dataset.state === x, p);
   const click = sel => page.locator(sel).first().click({ force: true, timeout: 8000 });
   const qty = it => page.evaluate(i => { const g = window.__shimu.store.get(); return g.profiles[g.activeProfile].inventory[i] ?? 0; }, it);
+  /** Taps until it counts: the words do not listen for a moment after they come up. */
+  const pick = async (sel, done) => { for (let i = 0; i < 20 && !(await done()); i++) { await click(sel).catch(() => {}); await wait(400); } };
   const part = process.env.PART ?? '';
   const settle = () => wait(900);
 
@@ -79,9 +81,10 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   if (hurried) throw new Error('a hurried tap answered the word');
   await inState('word'); await settle();
   await shot('word');
-  await click('.s-brew__word:not([data-right])'); await wait(500);
+  await pick('.s-brew__word:not([data-right])', () => page.locator('.s-brew__word.is-no').count());
+  await wait(500);
   await shot('word-wrong');
-  await click('.s-brew__word[data-right]');
+  await pick('.s-brew__word[data-right]', async () => await state() !== 'word' || await page.locator('.s-brew__word.is-yes').count());
   await inState('magic'); await wait(1500);
   await shot('magic');
   await inState('done'); await settle();
@@ -109,7 +112,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   for (let i = 0; i < 3; i++) { await click('.s-brew__find:not(.is-in)'); await wait(300); }
   await inState('stir');
   for (let i = 0; i < 16 && await state() === 'stir'; i++) { await click('.s-brew__stirbtn').catch(() => {}); await wait(170); }
-  await inState('word'); await wait(900); await click('.s-brew__word[data-right]');
+  await inState('word'); await pick('.s-brew__word[data-right]', async () => await state() !== 'word' || await page.locator('.s-brew__word.is-yes').count());
   await inState('done'); await settle();
   await shot('page-done');
   await click('.s-brew__card-go .k-btn:has-text("Guardar")'); await inState('book'); await settle();

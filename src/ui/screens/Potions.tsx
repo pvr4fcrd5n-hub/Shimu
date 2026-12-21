@@ -183,7 +183,6 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
         const x = recRef.current;
         if (!x) return;
         setPhase('word');
-        shownAt.current = performance.now();
         tell(`La palabra mágica: ¿cómo se dice «${x.word.es}» en inglés?`, undefined, true);
       });
     }
@@ -240,6 +239,13 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
 
   // the pot is framed in what the book, the controls or the card leave free
   const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // counted from the first picture that shows them, so it holds on a slow device too
+    shownAt.current = Infinity;
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => { shownAt.current = performance.now(); }); });
+    return () => cancelAnimationFrame(raf);
+  }, [phase]);
+
   useLayoutEffect(() => {
     const measure = (): void => {
       const el = panel.current, w = window.innerWidth, h = window.innerHeight;

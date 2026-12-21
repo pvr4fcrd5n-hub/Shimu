@@ -96,6 +96,14 @@ tree, not after every small edit.
 - **A card that opens under a hurried finger.** A reward card slid in while the child was still
   tapping the pet; the next tap hit the card's scrim and closed it unread. A card that opens by
   itself ignores a close for its first 700 ms. Script it: tap once more right as the card appears.
+  The pause counts from the first *painted* frame (two `requestAnimationFrame`s after the change), not
+  from the line that changed the state: under load the magic words of a potion came up 700 ms late,
+  after the pause was over, and a finger still stirring answered one of them.
+- **Setting the same mode again restarted the scene.** The covered area changed between two steps, the
+  app told the world "brew" once more, and the cauldron forgot it was being stirred: the arrows were
+  missing on phone and tablet and there on the phone lying down. Entering a mode twice must do nothing.
+- **One pointer event per frame is not enough for a gesture.** A quick finger circle covers half a turn
+  between two slow frames and its direction is lost. Read `getCoalescedEvents()`.
 - **Only the short name was tested.** A name pill looked fine with four letters and cut twelve on
   a phone. Photograph every text box with the longest value the rules allow, and with the text it
   shows before there is a value.
