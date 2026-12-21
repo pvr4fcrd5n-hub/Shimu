@@ -1,7 +1,7 @@
 /** `window.__shimu`: the debug API used by automated playtests and by hand in the console. */
 import * as selectors from '../core/selectors';
 import type { ManualClock } from '../core/game';
-import type { AvatarSpec, IslandId, ItemDef, PackId, ProfileStage, Reward, StudyMode } from '../core/types';
+import type { AvatarSpec, HomePlace, IslandId, ItemDef, PackId, ProfileStage, Reward, StudyMode } from '../core/types';
 import type { LearningEngine } from '../core/learning';
 import { CONFIG } from '../core/config';
 import type { CloudClientStatus, CloudJoinResult, CloudResult, CloudSyncReport } from '../core/cloud';
@@ -59,8 +59,11 @@ export interface DebugApi {
      * mixed kinds and rarities), places every one that fits (nearest free spot), and puts on a
      * wallpaper and a floor. `size` (10 or 12) also grants the level and pearls and expands the room
      * first. Returns how many pieces stand in the room.
+     * With `where: 'garden'` it buys nothing: it just gives `n` outdoor pieces (every shape before any
+     * repeats) and places them in "Mi jardín" (`size` still means the house size). Returns how many
+     * pieces stand in the garden.
      */
-    furnish(n?: number, opts?: { size?: number }): number;
+    furnish(n?: number, opts?: { size?: number; where?: HomePlace }): number;
     give(reward: Reward): void;
     /** Freeze the clock at an ISO date-time, or move today to a decimal hour. */
     setTime(isoOrHour: string | number): void;
@@ -162,8 +165,20 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
             actions.expandRoom();
           }
         }
+        if (opts.where === 'garden') {
+          // every shape once before any repeats, the rarest first; then the outdoor pieces again
+          const outdoor = game.data.itemList.filter((d: ItemDef) => d.kind === 'furniture' && d.furniture?.outdoor)
+            .sort((a: ItemDef, b: ItemDef) => b.rarity - a.rarity || a.id.localeCompare(b.id));
+          const seen = new Set<string>();
+          const first: ItemDef[] = [], again: ItemDef[] = [];
+          for (const d of outdoor) (seen.has(d.furniture!.model) ? again : first).push(d), seen.add(d.furniture!.model);
+          const gpick = [...first, ...again].slice(0, n);
+          actions.devGrant({ items: gpick.map(d => ({ item: d.id, qty: 1 })) });
+          for (const d of gpick) actions.placeFurniture(d.id, undefined, 'garden');
+          return game.store.get().profiles[p.id].world.garden.placed.length;
+        }
         // a varied pick: round-robin over the kinds (floor, rug, surface, wallhang), rarest first in each
-        const all = game.data.itemList.filter((d: ItemDef) => d.kind === 'furniture' && d.furniture);
+        const all = game.data.itemList.filter((d: ItemDef) => d.kind === 'furniture' && d.furniture && !d.furniture.outdoor);
         const byKind = ['floor', 'rug', 'surface', 'wallhang'].map(k => all.filter(d => d.furniture!.kind === k).sort((a, b) => b.rarity - a.rarity || a.id.localeCompare(b.id)));
         const pick: ItemDef[] = [];
         for (let i = 0; pick.length < n && byKind.some(l => l.length > i); i++) for (const l of byKind) if (l[i] && pick.length < n) pick.push(l[i]!);

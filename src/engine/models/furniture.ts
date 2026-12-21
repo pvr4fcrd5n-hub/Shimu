@@ -11,3 +11,5 @@ import './furniture/big';
 import './furniture/cozy';
 import './furniture/small';
 import './furniture/showpieces';
+import './furniture/garden_plants';
+import './furniture/garden_play';

@@ -205,7 +205,7 @@ describe('Mi casita through the game', () => {
       const card = sel.visitCard(t.s(), t.env(), b!)!;
       expect(card.room).toEqual(sel.roomState(t.s(), t.env(), b!));
       expect(card.room.placed.find(x => x.item === 'fu_plant')).toMatchObject({ x: 7, z: 7 });
-      expect(card.stats.furniturePieces).toBe(5);
+      expect(card.stats.furniturePieces).toBe(5 + 5); // five indoor starters + the five different pieces of the welcome garden
       expect(expectOk(t.a.visitSibling(b!))).toEqual({ first: true });
       expect(expectOk(t.a.visitSibling(b!))).toEqual({ first: false });
     }

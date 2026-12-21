@@ -3,11 +3,11 @@ import { CONFIG } from '../config';
 import type { Ctx } from '../ctx';
 import type {
   AvatarSpec, DayState, DeviceSettings, EquippedOutfit, Family, FamilyOptions, LearningState,
-  Profile, ProfileId, ProfileStage, SaveFile, StreakState, Ms, IslandId, DayKey, ItemId,
+  Profile, ProfileId, ProfileStage, RoomState, SaveFile, StreakState, Ms, IslandId, DayKey, ItemId,
 } from '../types';
 import { SAVE_VERSION } from '../types';
-import { clone, wornKey } from '../common';
-import { canPlace, firstFreeSpot, furnitureOf, placedCount, placePiece, type Placement } from '../room';
+import { clone, freeCopies, gardenSizeFor, wornKey } from '../common';
+import { canPlace, firstFreeSpot, furnitureOf, placePiece, type Placement } from '../room';
 import { uid } from '../util/id';
 
 export function defaultFamilyOptions(): FamilyOptions {
@@ -63,6 +63,11 @@ export const DEFAULT_AVATAR: AvatarSpec = {
 
 export const HOME_ISLAND: IslandId = 'shimu';
 
+/** An empty "Mi jardín" of the size that goes with a house whose room has `houseSize` cells. */
+export function emptyGarden(houseSize: number): RoomState {
+  return { size: gardenSizeFor(houseSize), wall: null, floor: null, placed: [], outdoor: true };
+}
+
 /**
  * A profile with every field present and nothing granted. Used by migrations to fill gaps; new
  * players get `newProfile` (starter pearls, box and outfit).
@@ -101,6 +106,7 @@ export function blankProfile(id: ProfileId, name: string, avatar: AvatarSpec, no
       collected: {},
       plants: {},
       room: { size: CONFIG.room.sizes[0], wall: null, floor: null, placed: [] },
+      garden: emptyGarden(CONFIG.room.sizes[0]),
       flags: {},
     },
     album: { finds: {}, stickers: [] },
@@ -141,6 +147,7 @@ export function newProfile(input: { id: ProfileId; name: string; avatar: AvatarS
   for (const id of Object.values(outfit)) if (id) p.stats[wornKey(id)] = 1;
   p.boxes = CONFIG.newProfile.boxes.map(tier => ({ id: uid('box', ctx.rng), tier, source: 'welcome', at: ctx.now }));
   furnishStarterRoom(p, ctx);
+  furnishStarterGarden(p, ctx);
   return p;
 }
 
@@ -151,45 +158,62 @@ export function newProfile(input: { id: ProfileId; name: string; avatar: AvatarS
 export const ROOM_STARTER_FLAG = 'roomStarter';
 
 /**
- * The starter furniture (docs/GAME_DESIGN.md §8b): the pieces of `ctx.data.starterFurniture` owned and
- * standing as `ctx.data.starterRoom`. Idempotent (`ROOM_STARTER_FLAG`) and careful with older saves:
- * a room that already has pieces is never touched (only the flag is set), and a starter piece the
- * player already owns is placed instead of given again. A spot that no longer fits falls back to the
- * nearest free one; a piece with no room at all stays in the Mochila. Returns true when it furnished
- * the room. Does nothing (and sets no flag) when the catalog has no starter furniture.
+ * `world.flags` key: the player already got the welcome garden (same rule as ROOM_STARTER_FLAG).
  */
-export function furnishStarterRoom(p: Profile, ctx: Ctx): boolean {
-  if (p.world.flags[ROOM_STARTER_FLAG]) return false;
-  const starter = ctx.data.starterFurniture;
+export const GARDEN_STARTER_FLAG = 'gardenStarter';
+
+/**
+ * The welcome furniture of one place (docs/GAME_DESIGN.md §8b): the pieces of `starter` owned and
+ * standing at `spots`. Idempotent (`flag`) and careful with older saves: a place that already has
+ * pieces is never touched (only the flag is set), and a starter piece the player already owns and
+ * has free is placed instead of given again. A spot that no longer fits falls back to the nearest
+ * free one; a piece with no room at all stays in the Mochila. Returns true when it furnished the
+ * place. Does nothing (and sets no flag) when the catalog has no starter pieces.
+ */
+function furnishStarter(p: Profile, ctx: Ctx, room: RoomState, flag: string, starter: ItemId[] | undefined, spotList: { item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3; wall?: 0 | 1 }[] | undefined): boolean {
+  if (p.world.flags[flag]) return false;
   if (!starter || !starter.length) return false;
-  p.world.flags[ROOM_STARTER_FLAG] = true;
-  const room = p.world.room;
+  p.world.flags[flag] = true;
   if (room.placed.length > 0) return false;
   const items = ctx.data.items;
   const want = new Map<ItemId, number>();
   for (const id of starter) if (furnitureOf(items, id)) want.set(id, (want.get(id) ?? 0) + 1);
   for (const [id, n] of want) {
-    const have = p.inventory[id] ?? 0;
-    if (have < n) p.inventory[id] = n;
+    const free = freeCopies(p, id);
+    if (free < n) p.inventory[id] = (p.inventory[id] ?? 0) + (n - free);
   }
-  const spots = (ctx.data.starterRoom ?? []).filter(s => want.has(s.item));
-  // pieces listed in starterFurniture but without a spot go to the nearest free spot
+  const spots = (spotList ?? []).filter(s => want.has(s.item));
+  // pieces listed as starters but without a spot go to the nearest free spot
   for (const [id, n] of want) {
     const listed = spots.filter(s => s.item === id).length;
     for (let i = listed; i < n; i++) spots.push({ item: id, x: -1, z: -1, rot: 0 });
   }
   for (const s of spots) {
-    if (placedCount(room, s.item) >= (p.inventory[s.item] ?? 0)) continue;
+    if (freeCopies(p, s.item) <= 0) continue;
     const at: Placement = { item: s.item, x: s.x, z: s.z, rot: s.rot, ...(s.wall !== undefined ? { wall: s.wall } : {}) };
     const spot = canPlace(room, items, at).ok ? at : firstFreeSpot(room, items, s.item);
-    if (spot) placePiece(room, items, spot, newPieceUid(room, ctx));
+    if (spot) placePiece(room, items, spot, newPieceUid(p, ctx));
   }
   return true;
 }
 
-/** A fresh piece uid (unique in the room) from the action's rng. */
-export function newPieceUid(room: { placed: { uid: string }[] }, ctx: Ctx): string {
+/**
+ * The starter furniture of the room: the pieces of `ctx.data.starterFurniture` owned and standing as
+ * `ctx.data.starterRoom` (see `furnishStarter` for the careful rules).
+ */
+export function furnishStarterRoom(p: Profile, ctx: Ctx): boolean {
+  return furnishStarter(p, ctx, p.world.room, ROOM_STARTER_FLAG, ctx.data.starterFurniture, ctx.data.starterRoom);
+}
+
+/** The welcome garden: `ctx.data.starterGarden` owned and standing as `ctx.data.starterGardenSpots`, once per player. */
+export function furnishStarterGarden(p: Profile, ctx: Ctx): boolean {
+  return furnishStarter(p, ctx, p.world.garden, GARDEN_STARTER_FLAG, ctx.data.starterGarden, ctx.data.starterGardenSpots);
+}
+
+/** A fresh piece uid from the action's rng, unique across the house and the garden. */
+export function newPieceUid(p: Pick<Profile, 'world'>, ctx: Ctx): string {
+  const used = (id: string) => p.world.room.placed.some(o => o.uid === id) || (p.world.garden?.placed.some(o => o.uid === id) ?? false);
   let id = uid('fu', ctx.rng);
-  while (room.placed.some(o => o.uid === id)) id = uid('fu', ctx.rng);
+  while (used(id)) id = uid('fu', ctx.rng);
   return id;
 }

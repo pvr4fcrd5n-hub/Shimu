@@ -265,6 +265,30 @@ export const CONFIG = {
     builderNpc: 'castor',
   },
 
+  // ── §8c Mi jardín ──
+  garden: {
+    /**
+     * Cells per side, one per house stage (the order of room.sizes): the garden grows for free with
+     * "Ampliar mi casita".
+     */
+    sizes: [10, 12, 14, 16, 18] as number[],
+    /**
+     * First of the two cells along wall 1 where the door of the house opens. The house stands behind
+     * that wall and only grows upward, so the door (and the path that leads to it) never moves.
+     */
+    doorFrom: 4,
+    /** Most pieces standing in one garden (counted apart from the room's). */
+    maxPlaced: 70,
+    /** Garden pieces in Tito's daily "Para tu jardín", on top of the furniture. */
+    shopSize: 4,
+    /** Of those, places kept for unowned pieces of the player's newest shop tier. */
+    shopNewFirst: 1,
+    /** Fences and grounds Castor shows every day, on top of the wallpapers and floors. */
+    styleShopSize: 2,
+    /** Of those, places kept for unowned ones of the player's newest shop tier. */
+    styleShopNewFirst: 1,
+  },
+
   // ── §8 Brothers and sisters ──
   siblings: {
     /** XP for the first visit of the day to each sibling's casita. */

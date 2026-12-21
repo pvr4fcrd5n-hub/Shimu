@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIES, OUTFIT_SLOTS, type ItemDef, type Rarity } from '../../src/core/types';
 import {
-  FIND_MODELS, FLOOR_PATTERNS, FURNITURE_MODELS, MISC_MODELS, OUTFIT_MODELS, PRODUCE_FOR_GARDEN, WALL_PATTERNS,
+  FENCE_PATTERNS, FIND_MODELS, FLOOR_PATTERNS, FURNITURE_MODELS, GARDEN_MODELS, GROUND_PATTERNS, MISC_MODELS, OUTFIT_MODELS, PRODUCE_FOR_GARDEN, WALL_PATTERNS,
 } from '../../src/data/modelKit';
 import {
-  CATALOGS, ITEM_COLORS, boxPool, collectionOfItem, furnitureItems, furnitureModel, furnitureWord, itemColors, itemDef,
+  CATALOGS, ITEM_COLORS, boxPool, collectionOfItem, furnitureItems, gardenItems, gardenStyleItems, furnitureModel, furnitureWord, itemColors, itemDef,
   itemEnglish, itemModel, rarityName, roomStyleItems, shopPool,
 } from '../../src/data/index';
 import { isFurnitureCollection } from '../../src/data/collections';
@@ -48,10 +48,14 @@ const outfits = C.itemList.filter(i => i.kind === 'outfit');
 // Island finds. The Gran Telescopio's constellations (tag 'constelacion') are finds of the Álbum only:
 // they never spawn and are not sold; tests/data/constellations.test.ts checks them.
 const finds = C.itemList.filter(i => i.kind === 'find' && i.find?.tag !== 'constelacion');
-const furniture = C.itemList.filter(i => i.kind === 'furniture');
+// indoor pieces (the garden has its own checks below)
+const furniture = C.itemList.filter(i => i.kind === 'furniture' && !i.furniture?.outdoor);
+const garden = C.itemList.filter(i => i.kind === 'furniture' && i.furniture?.outdoor);
+const gardenStyles = C.itemList.filter(i => i.kind === 'fence' || i.kind === 'ground');
 const styles = C.itemList.filter(i => i.kind === 'wall' || i.kind === 'floor');
 const outfitCollections = C.collections.filter(c => !isFurnitureCollection(c));
-const furnitureCollections = C.collections.filter(c => isFurnitureCollection(c));
+const furnitureCollections = C.collections.filter(c => isFurnitureCollection(c) && c.theme?.startsWith('room:'));
+const gardenCollections = C.collections.filter(c => isFurnitureCollection(c) && c.theme?.startsWith('garden:'));
 const outfitModel = new Map(OUTFIT_MODELS.map(m => [m.id, m]));
 const findModel = new Map(FIND_MODELS.map(m => [m.id, m]));
 const miscModel = new Map(MISC_MODELS.map(m => [m.id, m]));
@@ -376,7 +380,7 @@ describe('finds and other things', () => {
   });
 
   it('non-outfit, non-find, non-room items use misc models from the kit', () => {
-    const room = new Set(['furniture', 'wall', 'floor']);
+    const room = new Set(['furniture', 'wall', 'floor', 'fence', 'ground']);
     for (const i of C.itemList.filter(i => i.kind !== 'outfit' && i.kind !== 'find' && !room.has(i.kind))) {
       expect(miscModel.has(i.model ?? ''), `${i.id} ${i.model}`).toBe(true);
     }
@@ -593,6 +597,156 @@ describe('wallpapers and floors (Papel tapiz, Piso)', () => {
       expect(s.season, s.id).toBeUndefined();
     }
     expect(styles.filter(s => s.minLevel === 1).length).toBeGreaterThanOrEqual(CONFIG.room.styleShopSize);
+  });
+});
+
+describe('garden (Mi jardín): pieces, fences and grounds', () => {
+  const shape = new Map(GARDEN_MODELS.map(m => [m.id, m]));
+  const fences = gardenStyleItems('fence');
+  const grounds = gardenStyleItems('ground');
+
+  it('every garden piece is outdoor furniture (ga_ ids) copying its shape from the garden kit', () => {
+    expect(garden.length).toBeGreaterThanOrEqual(40);
+    expect(gardenItems().map(i => i.id)).toEqual(garden.map(i => i.id));
+    for (const g of garden) {
+      expect(g.id, g.id).toMatch(/^ga_[a-z0-9_]+$/);
+      const spec = g.furniture!;
+      expect(spec.outdoor, g.id).toBe(true);
+      const m = shape.get(spec.model);
+      expect(m, `${g.id} shape ${spec.model}`).toBeDefined();
+      expect({ kind: spec.kind, w: spec.w, d: spec.d, top: spec.top, glow: !!spec.glow, seat: !!spec.seat }, g.id)
+        .toEqual({ kind: m!.kind, w: m!.w, d: m!.d, top: m!.top, glow: !!m!.glow, seat: !!m!.seat });
+      expect(spec.kind, g.id).not.toBe('wallhang'); // nothing hangs outdoors
+      expect(spec.colors?.length, g.id).toBe(m!.colors.length);
+      for (const h of spec.colors!) expect(h, g.id).toMatch(HEX);
+      expect(g.sell, g.id).toBeUndefined();
+    }
+    // and no indoor piece is marked outdoor
+    for (const f of furniture) expect(f.furniture!.outdoor, f.id).toBeUndefined();
+  });
+
+  it('uses every garden shape at least once; two pieces never look identical', () => {
+    const used = new Set(garden.map(g => g.furniture!.model));
+    expect(GARDEN_MODELS.filter(m => !used.has(m.id)).map(m => m.id)).toEqual([]);
+    const seen = new Map<string, string>();
+    for (const g of garden) {
+      const key = `${g.furniture!.model}|${g.furniture!.colors!.join(',').toUpperCase()}`;
+      expect(seen.get(key), `${g.id} looks like ${seen.get(key)}`).toBeUndefined();
+      seen.set(key, g.id);
+    }
+  });
+
+  it('fences and grounds: known patterns (or the plain default), 2–3 colours, no model', () => {
+    expect(fences.length).toBeGreaterThanOrEqual(5);
+    expect(grounds.length).toBeGreaterThanOrEqual(6);
+    expect([...fences, ...grounds].map(i => i.id).sort()).toEqual(gardenStyles.map(i => i.id).sort());
+    for (const f of fences) {
+      expect(f.id).toMatch(/^fe_[a-z0-9_]+$/);
+      expect(FENCE_PATTERNS, f.id).toContain(f.style!.pattern);
+    }
+    for (const g of grounds) {
+      expect(g.id).toMatch(/^gr_[a-z0-9_]+$/);
+      expect(GROUND_PATTERNS, g.id).toContain(g.style!.pattern);
+    }
+    for (const x of gardenStyles) {
+      expect(x.style!.colors.length, x.id).toBeGreaterThanOrEqual(2);
+      expect(x.style!.colors.length, x.id).toBeLessThanOrEqual(3);
+      expect(itemColors(x.id), x.id).toEqual(x.style!.colors);
+      expect(itemModel(x.id), x.id).toBeUndefined();
+    }
+    // every pattern the shader draws is used by something (the plain default needs no item)
+    const used = new Set(fences.map(f => f.style!.pattern));
+    expect(FENCE_PATTERNS.filter(x => x !== FENCE_PATTERNS[0] && !used.has(x))).toEqual([]);
+    const usedG = new Set(grounds.map(f => f.style!.pattern));
+    expect(GROUND_PATTERNS.filter(x => x !== GROUND_PATTERNS[0] && !usedG.has(x))).toEqual([]);
+  });
+
+  it('prices inside the rarity band and a shop tier; Legendario only from boxes', () => {
+    for (const g of garden) {
+      if (g.rarity === 4) {
+        expect(g.price, g.id).toBeUndefined();
+        expect(g.minLevel, g.id).toBeUndefined();
+        expect(g.sources, g.id).toEqual(['box']);
+        continue;
+      }
+      expect(g.price !== undefined, g.id).toBe(g.sources.includes('shop'));
+      expect(inBand(g.price, FURNITURE_PRICE[g.rarity as 1 | 2 | 3]), `${g.id} ${g.price}`).toBe(true);
+      expect(SHOP_TIERS, g.id).toContain(g.minLevel);
+    }
+    for (const x of gardenStyles) {
+      expect(x.sources, x.id).toEqual(['shop']);
+      expect(inBand(x.price, ROOM_STYLE_PRICE), `${x.id} ${x.price}`).toBe(true);
+      expect([1, 2], x.id).toContain(x.rarity);
+      expect(SHOP_TIERS, x.id).toContain(x.minLevel);
+      expect(x.season, x.id).toBeUndefined();
+    }
+  });
+
+  it('tiers 15 and 20 are only bought, never in a box; every tier has something new for the garden', () => {
+    for (const x of [...garden, ...gardenStyles].filter(i => i.minLevel !== undefined && HIGH_TIERS.includes(i.minLevel))) {
+      expect(x.sources, x.id).toEqual(['shop']);
+      expect(x.season, x.id).toBeUndefined();
+    }
+    for (const t of HIGH_TIERS) {
+      expect(garden.filter(g => g.minLevel === t).length, `garden ${t}`).toBeGreaterThanOrEqual(CONFIG.garden.shopNewFirst);
+    }
+    // no level gap: Tito has a garden piece of every tier, and enough at level 1 to fill the shelf twice
+    for (const t of SHOP_TIERS) expect(garden.some(g => g.minLevel === t), `tier ${t}`).toBe(true);
+    expect(garden.filter(g => g.minLevel === 1 && !g.season).length).toBeGreaterThanOrEqual(CONFIG.garden.shopSize * 2);
+    // Castor has fences and grounds from level 1 up to the tier 15
+    for (const t of SHOP_TIERS.filter(t => t <= 15)) expect(gardenStyles.some(x => x.minLevel === t), `styles ${t}`).toBe(true);
+    expect(gardenStyles.filter(x => x.minLevel === 1).length).toBeGreaterThanOrEqual(CONFIG.garden.styleShopSize);
+    expect(gardenStyles.filter(x => x.minLevel === 15).length).toBeGreaterThanOrEqual(CONFIG.garden.styleShopNewFirst);
+  });
+
+  it('boxes hold garden pieces too, but no fence or ground', () => {
+    const boxed = garden.filter(g => g.sources.includes('box'));
+    expect(boxed.length / garden.length).toBeGreaterThan(0.5);
+    for (const g of boxed) { expect(g.season, g.id).toBeUndefined(); expect(g.sources, g.id).not.toContain('starter'); }
+    for (const x of gardenStyles) expect(x.sources, x.id).not.toContain('box');
+  });
+
+  it('the welcome garden: five pieces owned from the start, three stretches of path, also sold', () => {
+    expect(C.starterGarden).toEqual(['ga_tree', 'ga_bench', 'ga_tulips', 'ga_lamp', 'ga_path_stone', 'ga_path_stone', 'ga_path_stone']);
+    for (const id of new Set(C.starterGarden!)) {
+      const d = itemDef(id)!;
+      expect(d.furniture!.outdoor, id).toBe(true);
+      expect(d.rarity, id).toBe(1);
+      expect(d.sources, id).toEqual(['starter', 'shop']);
+      expect(d.price, id).toBeDefined();
+      expect(d.furniture!.collection, id).toBeUndefined();
+    }
+  });
+
+  it('the welcome garden stands piece by piece (canPlace) at every garden size', () => {
+    for (const size of CONFIG.garden.sizes) {
+      const room: RoomState = { size, wall: null, floor: null, placed: [], outdoor: true };
+      expect(C.starterGardenSpots!.map(p => p.item).sort()).toEqual([...C.starterGarden!].sort());
+      C.starterGardenSpots!.forEach((p, i) => {
+        expect(canPlace(room, C.items, p), `${p.item} in ${size}`).toEqual({ ok: true });
+        room.placed.push({ uid: `s${i}`, ...p });
+      });
+      expect(normalizeRoom(room, C.items).removed).toEqual([]);
+    }
+  });
+
+  it('two garden sets of 5 pieces, tagged, outdoor, no piece in two sets', () => {
+    expect(gardenCollections.map(c => c.name)).toEqual(['Jardín de Cuento', 'Patio de Juegos']);
+    const all = [...furnitureCollections, ...gardenCollections].flatMap(c => c.pieces);
+    expect(new Set(all).size).toBe(all.length);
+    for (const c of gardenCollections) {
+      expect(c.pieces.length, c.id).toBeGreaterThanOrEqual(5);
+      expect(c.pieces.length, c.id).toBeLessThanOrEqual(6);
+      const defs = c.pieces.map(id => itemDef(id)!);
+      for (const d of defs) {
+        expect(d.kind, d.id).toBe('furniture');
+        expect(d.furniture!.outdoor, d.id).toBe(true);
+        expect(d.furniture!.collection, d.id).toBe(c.id);
+      }
+      const sum = defs.reduce((n, d) => n + d.rarity, 0);
+      expect(c.bonus, c.id).toEqual({ pearls: 20 + 10 * sum, xp: 25 });
+      for (const d of defs) expect(d.sources.includes('box') || d.price !== undefined, d.id).toBe(true);
+    }
   });
 });
 

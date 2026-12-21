@@ -389,24 +389,35 @@ export interface WorldState {
   /** plotId → plant. */
   plants: Record<string, PlantState>;
   room: RoomState;
+  /** "Mi jardín": the player's own place outdoors, decorated like the room (`outdoor: true`). */
+  garden: RoomState;
   flags: Record<string, number | string | boolean>;
 }
 
 export interface PlantState { seed: ItemId; plantedDay: DayKey; wateredDay: DayKey | null; stage: number }
 
+/** Which of a player's two places: inside the house, or "Mi jardín". */
+export type HomePlace = 'house' | 'garden';
+
 /**
  * The inside of a player's casita: a square room of `size` × `size` cells (CONFIG.room.cell world
  * units each). Cell (0,0) is the back corner where the two visible walls meet; +x runs along wall 0,
  * +z along wall 1 (toward the camera on each side).
+ *
+ * "Mi jardín" has the same shape with `outdoor: true`: a fence runs along wall 0 and wall 1 (the
+ * house stands behind wall 1, its door at CONFIG.garden.doorFrom), nothing hangs, and pieces that
+ * live outdoors (`FurnitureSpec.outdoor`) may stand there and only there.
  */
 export interface RoomState {
-  /** Cells per side: one of CONFIG.room.sizes (grows with "Ampliar mi casita"). */
+  /** Cells per side: one of CONFIG.room.sizes (grows with "Ampliar mi casita"); outdoors one of CONFIG.garden.sizes (grows with the house). */
   size: number;
-  /** Wallpaper item (kind 'wall'); null = the plain default wall. */
+  /** Wallpaper item (kind 'wall'); outdoors the fence (kind 'fence'); null = the plain default one. */
   wall: ItemId | null;
-  /** Floor item (kind 'floor'); null = the plain default floor. */
+  /** Floor item (kind 'floor'); outdoors the ground (kind 'ground'); null = the plain default one. */
   floor: ItemId | null;
   placed: PlacedFurniture[];
+  /** This is the garden, not the inside of the house. */
+  outdoor?: true;
 }
 
 /**
@@ -757,7 +768,7 @@ export interface SessionPlan {
 
 // ───────────────────────────── catalogs (static game data, not saved) ─────────────────────────────
 
-export type ItemKind = 'outfit' | 'furniture' | 'wall' | 'floor' | 'find' | 'seed' | 'gift' | 'material' | 'sticker';
+export type ItemKind = 'outfit' | 'furniture' | 'wall' | 'floor' | 'fence' | 'ground' | 'find' | 'seed' | 'gift' | 'material' | 'sticker';
 export type Rarity = 1 | 2 | 3 | 4; // común, especial, raro, legendario
 export type ItemSource = 'starter' | 'shop' | 'box' | 'quest' | 'friend' | 'collection' | 'event' | 'find' | 'level';
 
@@ -778,7 +789,7 @@ export interface ItemDef {
   season?: { from: string; to: string };
   outfit?: { slot: OutfitSlot; collection?: string; model: string; colors?: Hex[] };
   furniture?: FurnitureSpec;
-  /** Wallpaper / floor look (kinds 'wall' and 'floor'): a procedural pattern and its colours. */
+  /** Wallpaper / floor / fence / garden ground look (kinds 'wall', 'floor', 'fence', 'ground'): a procedural pattern and its colours. */
   style?: { pattern: string; colors: Hex[] };
   /** 'constelacion' = a constellation of the Gran Telescopio: Álbum only, never spawned, never in the Mochila. */
   find?: {
@@ -814,6 +825,8 @@ export interface FurnitureSpec {
   glow?: boolean;
   /** A character can sit or lie on it (chairs, sofas, poufs, beds). */
   seat?: boolean;
+  /** Lives outdoors: stands in the garden and only there (trees, ponds, swings, paths). */
+  outdoor?: boolean;
 }
 
 export interface CollectionDef { id: string; name: string; pieces: ItemId[]; bonus: Reward; theme?: string }

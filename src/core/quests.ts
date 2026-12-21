@@ -12,7 +12,7 @@ import type { IslandQuestTemplate } from '../data/schema';
 import { bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, summaryFor, syncDaySummary, wornKey } from './common';
 import { grantReward } from './economy';
 import { emptyDay } from './save/defaults';
-import { ensureStarterRoom } from './home';
+import { ensureStarterGarden, ensureStarterRoom } from './home';
 import { ctxFor } from './cloud/state';
 import { scheduledTasks, settleMissedDays, touchStreak } from './streak';
 import { createRng, seedFrom } from './util/rng';
@@ -112,7 +112,7 @@ export function hasUnwornPiece(ctx: Ctx, p: Profile, slot?: OutfitSlot): boolean
   return false;
 }
 
-/** The player owns at least one furniture piece (a "decorate" Aventura makes sense). */
+/** The player owns at least one furniture piece, for the room or the garden (a "decorate" Aventura makes sense). */
 function hasFurniture(ctx: Ctx, p: Profile): boolean {
   for (const [id, qty] of Object.entries(p.inventory)) {
     if (qty > 0 && Object.prototype.hasOwnProperty.call(ctx.data.items, id) && ctx.data.items[id].kind === 'furniture') return true;
@@ -547,6 +547,8 @@ export function ensureDay(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Res
   const today = ctx.day;
   // a player from an older save gets the starter furniture once (cheap no-op after that)
   ensureStarterRoom(save, ctx, profileId);
+  // the same for the welcome garden (and a garden as big as the house)
+  ensureStarterGarden(save, ctx, profileId);
   trackClockBehind(save, p, ctx.now);
   if (p.day.day === today) return ok({ rolled: false });
   let clockError = false;
@@ -748,7 +750,7 @@ export type IslandWorldEvent =
   | { type: 'visit'; spot: string }
   | { type: 'emote'; npc: NpcId }
   | { type: 'wear'; slot: OutfitSlot; item: ItemId }
-  /** A piece of furniture was put in the room. */
+  /** A piece of furniture was put in the room or the garden. */
   | { type: 'decorate'; item: ItemId }
   /** The player walked into a sibling's casita. */
   | { type: 'visit_home'; owner: ProfileId };

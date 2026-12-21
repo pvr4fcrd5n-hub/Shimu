@@ -9,7 +9,7 @@ import { fail, ok, type Ctx, type Result } from './ctx';
 import type { CouponInstance, ItemDef, ItemId, ProfileId, SaveFile } from './types';
 import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, shelfFor, spendPearls } from './common';
 import { grantReward } from './economy';
-import { furnitureShopStock, styleShopStock } from './home';
+import { furnitureShopStock, gardenShopStock, gardenStyleShopStock, styleShopStock } from './home';
 import { ensureDay } from './quests';
 import { uid } from './util/id';
 import { createRng, seedFrom } from './util/rng';
@@ -45,12 +45,12 @@ export function tienditaStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): S
     .map(d => ({ item: d.id, price: d.price!, owned: p?.inventory[d.id] ?? 0 }));
 }
 
-/** Kinds that can be owned only once: outfit pieces, wallpapers and floors. */
-export const ownedOnce = (def: ItemDef): boolean => def.kind === 'outfit' || def.kind === 'wall' || def.kind === 'floor';
+/** Kinds that can be owned only once: outfit pieces, wallpapers, floors, fences and garden grounds. */
+export const ownedOnce = (def: ItemDef): boolean => def.kind === 'outfit' || def.kind === 'wall' || def.kind === 'floor' || def.kind === 'fence' || def.kind === 'ground';
 
 /**
- * Buy from today's Boutique, the Tiendita, Tito's Muebles or Castor's wallpapers and floors.
- * Outfit pieces, wallpapers and floors can be owned only once; furniture any number of times.
+ * Buy from today's Boutique, the Tiendita, Tito's Muebles, Tito's garden pieces or Castor's wallpapers, floors, fences and grounds.
+ * Outfit pieces, wallpapers, floors, fences and grounds can be owned only once; furniture any number of times.
  */
 export function buyItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: ItemId, qty = 1): Result<{ spent: number }> {
   const p = getProfile(save, profileId);
@@ -60,7 +60,9 @@ export function buyItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: It
   const entry = boutiqueStock(save, ctx, profileId).find(e => e.item === item)
     ?? tienditaStock(save, ctx, profileId).find(e => e.item === item)
     ?? furnitureShopStock(save, ctx, profileId).find(e => e.item === item)
-    ?? styleShopStock(save, ctx, profileId).find(e => e.item === item);
+    ?? gardenShopStock(save, ctx, profileId).find(e => e.item === item)
+    ?? styleShopStock(save, ctx, profileId).find(e => e.item === item)
+    ?? gardenStyleShopStock(save, ctx, profileId).find(e => e.item === item);
   if (!entry) return fail('not_found');
   const def = itemDef(ctx, item)!;
   if (ownedOnce(def) && (n > 1 || (p.inventory[item] ?? 0) > 0)) return fail('already_done');

@@ -14,7 +14,7 @@ import type {
 } from '../types';
 import { OUTFIT_SLOTS, PET_NEEDS, PET_SLOTS, PET_SPECIES, PROFILE_STAGES, SAVE_VERSION } from '../types';
 import { levelForXp, normalizeReward } from '../economy';
-import { cleanText, wornKey } from '../common';
+import { cleanText, gardenSizeFor, wornKey } from '../common';
 import { isDayKey } from '../util/time';
 import { blankProfile, defaultFamily, defaultSettings, emptyDay, HOME_ISLAND } from './defaults';
 import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str, TASK_CATEGORIES } from './validate';
@@ -44,9 +44,10 @@ const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
   // v5 → v6 (Mi mascota): players may have `pet` (absent = no egg chosen yet, so nothing is added
   // here). Normalization repairs a damaged pet and drops one of an unknown species.
   { to: 6, up: raw => raw },
-  // v6 → v7 (the house grows into a mansion): rooms may have the two new sizes. Nothing is added to
-  // a save; the number only tells a version from before them, which would shrink such a room to
-  // its own biggest size, to ask for an update instead of taking the player over (cloud/pull).
+  // v6 → v7 (the house grows into a mansion; Mi jardín): rooms may have the two new sizes and a
+  // player's world may have `garden`. Nothing is added here (normalization gives an empty garden of
+  // the right size); the number only tells a version from before them, which would shrink such a
+  // room to its own biggest size, to ask for an update instead of taking the player over (cloud/pull).
   { to: 7, up: raw => raw },
 ];
 
@@ -385,7 +386,7 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
       pos: { x: num(pos.x, 0), z: num(pos.z, 0) },
       collected: recordOf(world.collected, val => dayOrNull(val)),
       plants: recordOf(world.plants, normalizePlant),
-      room: normalizeStoredRoom(world.room),
+      ...storedPlaces(world),
       flags: recordOf(world.flags, val => (typeof val === 'number' || typeof val === 'string' || typeof val === 'boolean' ? val : null)),
     },
     album: {
@@ -470,9 +471,9 @@ export function normalizePet(v: unknown, p: Profile, now: Ms): PetState | null {
  * (a room that was paid for is never made smaller than a size the game knows), grown if needed to
  * the smallest listed size whose cells reach every stored piece's corner cell.
  */
-export function normalizeStoredRoom(v: unknown): RoomState {
+export function normalizeStoredRoom(v: unknown, outdoor = false): RoomState {
   const room = isObj(v) ? v : {};
-  const sizes = CONFIG.room.sizes.slice().sort((a, b) => a - b);
+  const sizes = (outdoor ? CONFIG.garden.sizes : CONFIG.room.sizes).slice().sort((a, b) => a - b);
   const raw = num(room.size, NaN);
   const seen = new Set<string>();
   const placed = arrOf(room.placed, (val): PlacedFurniture | null => {
@@ -494,13 +495,42 @@ export function normalizeStoredRoom(v: unknown): RoomState {
     const notAbove = [...sizes].reverse().find(x => x <= raw) ?? sizes[0];
     size = Math.max(notAbove, sizes.find(x => x >= reach) ?? sizes[sizes.length - 1]);
   }
+  const { outdoor: _drop, ...rest } = room;
   return {
-    ...room,
+    ...rest,
     size,
     wall: typeof room.wall === 'string' ? room.wall : null,
     floor: typeof room.floor === 'string' ? room.floor : null,
     placed,
+    ...(outdoor ? { outdoor: true as const } : {}),
   };
+}
+
+/**
+ * The room and the garden of a stored world. A missing or broken garden is an empty one of the size
+ * that goes with the house. Piece uids are unique across both places: a garden piece that repeats a
+ * house piece exactly is the same piece twice and is dropped; one that only shares the uid keeps its
+ * place under a new uid. (A piece left out here would still be a copy in the inventory: nothing is lost.)
+ */
+function storedPlaces(world: Raw): { room: RoomState; garden: RoomState } {
+  const room = normalizeStoredRoom(world.room);
+  if (!isObj(world.garden)) return { room, garden: { size: gardenSizeFor(room.size), wall: null, floor: null, placed: [], outdoor: true } };
+  const garden = normalizeStoredRoom(world.garden, true);
+  const used = new Set(room.placed.map(o => o.uid));
+  const same = (a: PlacedFurniture, b: PlacedFurniture) => a.item === b.item && a.x === b.x && a.z === b.z && a.rot === b.rot && a.wall === b.wall;
+  const kept: PlacedFurniture[] = [];
+  for (const piece of garden.placed) {
+    if (used.has(piece.uid)) {
+      if (room.placed.some(o => o.uid === piece.uid && same(o, piece))) continue;
+      let n = 2, id = `${piece.uid}-g`;
+      while (used.has(id) || garden.placed.some(o => o.uid === id)) id = `${piece.uid}-g${n++}`;
+      piece.uid = id;
+    }
+    used.add(piece.uid);
+    kept.push(piece);
+  }
+  garden.placed = kept;
+  return { room, garden };
 }
 
 function normalizeOutfit(v: unknown): Profile['outfit'] {

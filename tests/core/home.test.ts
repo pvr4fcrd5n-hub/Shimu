@@ -194,7 +194,8 @@ describe('Decorar', () => {
     expect(prof(h).world.room.placed).toEqual([]);
     expect(prof(h).inventory).toEqual(inv);
     const bag = sel.inventory(h.save, env(h), pid);
-    expect(bag.furniture.map(f => [f.item, f.qty, f.placed, f.free]).sort()).toEqual(STARTER.map(id => [id, 1, 0, 1]).sort());
+    // the welcome garden's pieces stand in the garden (not in this room) and stay put
+    expect(bag.furniture.filter(f => !f.outdoor).map(f => [f.item, f.qty, f.placed, f.free]).sort()).toEqual(STARTER.map(id => [id, 1, 0, 1]).sort());
     expect(bag.other.some(x => x.kind === 'furniture')).toBe(false);
   });
 
@@ -498,11 +499,11 @@ describe('selectors stay safe with odd saves', () => {
     expect(r.placed.map(x => x.item).sort()).toEqual([...STARTER].sort());
     expect(r.placed.every(x => typeof x.name === 'string' && x.model)).toBe(true);
     expect(sel.roomState(h.save, env(h), b)).toMatchObject({ size: 8, wall: null, floor: null });
-    expect(sel.inventory(h.save, env(h), b).furniture).toHaveLength(5);
+    expect(sel.inventory(h.save, env(h), b).furniture.filter(f => !f.outdoor)).toHaveLength(5);
     const card = sel.visitCard(h.save, env(h), b)!;
     expect(card.room.placed).toHaveLength(5);
     expect(card.room).toEqual(sel.roomState(h.save, env(h), b));
-    expect(card.stats.furniturePieces).toBe(5);
+    expect(card.stats.furniturePieces).toBe(5 + 5); // the five indoor starters and the five different pieces of the welcome garden
     expect(JSON.parse(JSON.stringify(card))).toEqual(card);
     expect(sel.room(h.save, env(h), 'ghost')).toBeNull();
     expect(sel.roomState(h.save, env(h), 'ghost')).toBeNull();

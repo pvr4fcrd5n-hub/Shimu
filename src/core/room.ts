@@ -6,6 +6,10 @@
  *
  * Coordinates: a room is `size` × `size` cells. Cell (0,0) is the back corner where the two walls
  * meet; wall 0 runs along +x (at z = 0), wall 1 runs along +z (at x = 0). See `PlacedFurniture`.
+ *
+ * "Mi jardín" is the same thing with `outdoor: true` in its RoomState: no window, nothing hangs,
+ * the door of the house stays in the same cells at every size, and the pieces marked `outdoor` in
+ * the catalog stand there and only there.
  */
 import { CONFIG } from './config';
 import type { FurnitureSpec, ItemDef, ItemId, PlacedFurniture, RoomState } from './types';
@@ -24,15 +28,17 @@ export interface Placement { item: ItemId; x: number; z: number; rot: 0 | 1 | 2 
  *  blocked        something is already there
  *  door           it would block the doorway (floor) or cover the door (wall)
  *  window         it would cover the window (wall)
- *  full           the room already holds CONFIG.room.maxPlaced pieces
+ *  full           the room already holds CONFIG.room.maxPlaced pieces (the garden: CONFIG.garden.maxPlaced)
+ *  outdoor        it lives in the garden and this is the inside of the house
+ *  indoor         it hangs on a wall and this is the garden
  */
-export type PlaceError = 'not_furniture' | 'out_of_room' | 'blocked' | 'door' | 'window' | 'full';
+export type PlaceError = 'not_furniture' | 'out_of_room' | 'blocked' | 'door' | 'window' | 'full' | 'outdoor' | 'indoor';
 
 export type PlaceCheck = { ok: true } | { ok: false; error: PlaceError };
 
 /** The fixed parts of a room of `size` cells. */
 export interface RoomFeatures {
-  /** The window: cells [from, to) along wall 0. Nothing hangs over it. */
+  /** The window: cells [from, to) along wall 0. Nothing hangs over it. (The garden has none: from = to.) */
   window: { wall: 0; from: number; to: number };
   /** The door: cells [from, to) along wall 1. Nothing hangs over it. */
   door: { wall: 1; from: number; to: number };
@@ -40,15 +46,21 @@ export interface RoomFeatures {
   entry: Cell[];
 }
 
-export function roomFeatures(size: number): RoomFeatures {
+export function roomFeatures(size: number, outdoor = false): RoomFeatures {
   const wFrom = Math.floor(size / 2) - 1;
-  const dFrom = size - 3;
+  const dFrom = outdoor ? CONFIG.garden.doorFrom : size - 3;
   return {
-    window: { wall: 0, from: wFrom, to: wFrom + 2 },
+    window: { wall: 0, from: outdoor ? 0 : wFrom, to: outdoor ? 0 : wFrom + 2 },
     door: { wall: 1, from: dFrom, to: dFrom + 2 },
     entry: [{ x: 0, z: dFrom }, { x: 0, z: dFrom + 1 }],
   };
 }
+
+/** Sizes this kind of place can have, smallest first. */
+export const placeSizes = (outdoor: boolean): number[] => [...(outdoor ? CONFIG.garden.sizes : CONFIG.room.sizes)].sort((a, b) => a - b);
+
+/** Most pieces that can stand in this place. */
+export const placeMax = (room: Pick<RoomState, 'outdoor'>): number => (room.outdoor ? CONFIG.garden.maxPlaced : CONFIG.room.maxPlaced);
 
 /** The furniture spec of an item, or null when the item is not furniture. */
 export function furnitureOf(items: ItemLookup, id: ItemId): FurnitureSpec | null {
@@ -107,6 +119,7 @@ function floorPieceAt(room: RoomState, items: ItemLookup, x: number, z: number, 
 function check(room: RoomState, items: ItemLookup, spec: FurnitureSpec, p: Placement, ignoreUid: string | undefined, feats: RoomFeatures): PlaceCheck {
   const size = room.size;
   if (!isInt(p.x) || !isInt(p.z) || !isRot(p.rot)) return NO('out_of_room');
+  if (room.outdoor ? spec.kind === 'wallhang' : spec.outdoor) return NO(room.outdoor ? 'indoor' : 'outdoor');
 
   if (spec.kind === 'wallhang') {
     const wall = p.wall;
@@ -193,8 +206,8 @@ function check(room: RoomState, items: ItemLookup, spec: FurnitureSpec, p: Place
 export function canPlace(room: RoomState, items: ItemLookup, p: Placement, ignoreUid?: string): PlaceCheck {
   const spec = furnitureOf(items, p.item);
   if (!spec) return NO('not_furniture');
-  if (ignoreUid == null && room.placed.length >= CONFIG.room.maxPlaced) return NO('full');
-  return check(room, items, spec, p, ignoreUid, roomFeatures(room.size));
+  if (ignoreUid == null && room.placed.length >= placeMax(room)) return NO('full');
+  return check(room, items, spec, p, ignoreUid, roomFeatures(room.size, !!room.outdoor));
 }
 
 /**
@@ -210,10 +223,10 @@ export function canPlace(room: RoomState, items: ItemLookup, p: Placement, ignor
 export function firstFreeSpot(room: RoomState, items: ItemLookup, item: ItemId, near?: Cell, ignoreUid?: string): Placement | null {
   const spec = furnitureOf(items, item);
   if (!spec) return null;
-  if (ignoreUid == null && room.placed.length >= CONFIG.room.maxPlaced) return null;
+  if (ignoreUid == null && room.placed.length >= placeMax(room)) return null;
   const size = room.size;
   if (!isInt(size) || size <= 0) return null;
-  const feats = roomFeatures(size);
+  const feats = roomFeatures(size, !!room.outdoor);
   // Doubled coordinates keep every distance an integer.
   const tx = near && Number.isFinite(near.x) ? 2 * near.x + 1 : size;
   const tz = near && Number.isFinite(near.z) ? 2 * near.z + 1 : size;
@@ -320,7 +333,7 @@ export function movePiece(room: RoomState, items: ItemLookup, uid: string, to: O
   if (!piece) return NO('blocked');
   const spec = furnitureOf(items, piece.item);
   if (!spec) return NO('not_furniture');
-  const c = check(room, items, spec, { ...to, item: piece.item }, uid, roomFeatures(room.size));
+  const c = check(room, items, spec, { ...to, item: piece.item }, uid, roomFeatures(room.size, !!room.outdoor));
   if (!c.ok) return c;
   piece.x = to.x;
   if (spec.kind === 'wallhang') {
@@ -375,14 +388,15 @@ function extentOf(spec: FurnitureSpec, p: PlacedFurniture): number {
  *
  * Details: the input is never mutated; a size that is not one of CONFIG.room.sizes becomes the
  * smallest known size that holds every usable piece (the biggest if none does); a wallpaper or
- * floor that is not a 'wall' / 'floor' item becomes null; pieces are re-placed in their saved
+ * floor that is not a 'wall' / 'floor' item (outdoors: 'fence' / 'ground') becomes null; pieces are re-placed in their saved
  * order with canPlace, so the first of two overlapping pieces stays; pieces with a missing or
  * repeated uid, bad numbers, an unknown item or no room left go to `removed` (entries without an
  * item id are dropped: there is nothing to give back).
  */
 export function normalizeRoom(room: RoomState, items: ItemLookup): { room: RoomState; removed: PlacedFurniture[] } {
   const r = (room && typeof room === 'object' ? room : {}) as Partial<Record<keyof RoomState, unknown>>;
-  const sizes = [...CONFIG.room.sizes].sort((a, b) => a - b);
+  const outdoor = r.outdoor === true;
+  const sizes = placeSizes(outdoor);
   const rawPlaced = Array.isArray(r.placed) ? r.placed : [];
   const pieces: { piece: PlacedFurniture; valid: boolean }[] = [];
   for (const raw of rawPlaced) {
@@ -401,10 +415,13 @@ export function normalizeRoom(room: RoomState, items: ItemLookup): { room: RoomS
     size = sizes.find(s => s >= need) ?? sizes[sizes.length - 1]!;
   }
 
-  const styleOk = (id: unknown, kind: 'wall' | 'floor'): ItemId | null =>
+  const styleOk = (id: unknown, kind: 'wall' | 'floor' | 'fence' | 'ground'): ItemId | null =>
     typeof id === 'string' && items[id]?.kind === kind ? id : null;
 
-  const out: RoomState = { size, wall: styleOk(r.wall, 'wall'), floor: styleOk(r.floor, 'floor'), placed: [] };
+  const out: RoomState = {
+    size, wall: styleOk(r.wall, outdoor ? 'fence' : 'wall'), floor: styleOk(r.floor, outdoor ? 'ground' : 'floor'), placed: [],
+    ...(outdoor ? { outdoor: true as const } : {}),
+  };
   const removed: PlacedFurniture[] = [];
   const uids = new Set<string>();
   for (const { piece, valid } of pieces) {

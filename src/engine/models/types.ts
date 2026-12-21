@@ -30,6 +30,21 @@ export interface Model {
 export interface Dyn {
   obj: THREE.Object3D;
   update?(dt: number, t: number): void;
+  /** Set on things whose seat moves (a swing, a trampoline). */
+  ride?: Ride;
+}
+
+/**
+ * A moving seat, in model space: `update` writes where the character on it goes (height, forward,
+ * lean about x) and the room writes `busy` while somebody is on it. `pose` = what they do there
+ * (plain sitting when absent).
+ */
+export interface Ride {
+  busy: boolean;
+  y: number;
+  z: number;
+  tilt: number;
+  pose?: 'jump';
 }
 
 export type ModelFn = (p: Params, rnd: () => number) => Model;

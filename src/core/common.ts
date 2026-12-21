@@ -2,6 +2,7 @@
 import { CONFIG } from './config';
 import type { Ctx } from './ctx';
 import type { DayKey, DaySummary, ItemDef, ItemId, Profile, ProfileId, SaveFile } from './types';
+import { placedCount } from './room';
 import { inSeason } from './util/time';
 
 /** `world.flags` key: when the device clock was first seen far behind the profile's built day (see quests.storedDayTrusted). */
@@ -52,10 +53,30 @@ export function itemInSeason(def: ItemDef, day: DayKey): boolean {
   return !def.season || inSeason(day, def.season);
 }
 
+/** How far a house has grown: the index in CONFIG.room.sizes of its room size (an unknown size counts as the largest one below it). */
+export function sizeStage(size: number): number {
+  const sizes = CONFIG.room.sizes;
+  let idx = 0;
+  for (let i = 0; i < sizes.length; i++) if (sizes[i]! <= size) idx = i;
+  return idx;
+}
+
+/** Cells per side of the garden that goes with a house whose room has this size (it grows for free with the house). */
+export function gardenSizeFor(houseSize: number): number {
+  const g = CONFIG.garden.sizes;
+  return g[Math.min(sizeStage(houseSize), g.length - 1)]!;
+}
+
 /** Copies owned (0 for an unknown id, also one like 'constructor' that names an Object prototype member). */
 export function owned(p: Profile, id: ItemId): number {
   const n = Object.prototype.hasOwnProperty.call(p.inventory, id) ? p.inventory[id] : 0;
   return typeof n === 'number' && Number.isFinite(n) ? n : 0;
+}
+
+/** Copies of `id` the player owns that stand in neither place (the house or "Mi jardín"). */
+export function freeCopies(p: Profile, id: ItemId): number {
+  const w = p.world;
+  return Math.max(0, owned(p, id) - placedCount(w.room, id) - (w.garden ? placedCount(w.garden, id) : 0));
 }
 
 /** The highest shop tier (CONFIG.levels.shopTiers) a level has reached: 1 for a new player. */

@@ -283,6 +283,8 @@ export interface VisitCard {
   roof: Hex;
   /** A copy of their room, made valid for the current catalog (core/room.normalizeRoom): pieces of deleted items or that no longer fit are left out. */
   room: RoomState;
+  /** A copy of their garden ("Mi jardín"), made valid the same way. */
+  garden: RoomState;
   stats: {
     /** Find types in their Álbum, and how many the catalog has. */
     finds: number;
@@ -297,7 +299,7 @@ export interface VisitCard {
     islands: number;
     /** Different outfit pieces owned. */
     outfitPieces: number;
-    /** Different furniture pieces owned (in the Mochila or standing in the room). */
+    /** Different furniture pieces owned (in the Mochila or standing in the room or the garden). */
     furniturePieces: number;
     /** Days that were ¡Día completo!. */
     daysComplete: number;
@@ -319,7 +321,8 @@ export function buildVisitCard(save: SaveFile, ctx: Ctx, ownerId: ProfileId): Vi
   const owned = Object.entries(p.inventory).filter(([, n]) => n > 0).map(([id]) => id);
   const furniture = new Set(owned.filter(id => kindOf(ctx, id) === 'furniture'));
   const room = roomView(p, ctx);
-  for (const piece of room.placed) furniture.add(piece.item);
+  const garden = roomView(p, ctx, 'garden');
+  for (const piece of [...room.placed, ...garden.placed]) furniture.add(piece.item);
   const cols = collectionProgress(save, ctx, ownerId);
   const st = dayCompleteStatus(save, ctx, ownerId);
   const historyComplete = Object.values(p.history).filter(s => s.complete).length;
@@ -334,6 +337,7 @@ export function buildVisitCard(save: SaveFile, ctx: Ctx, ownerId: ProfileId): Vi
     streak: p.streak.current,
     roof: roofOf(p),
     room,
+    garden,
     stats: {
       finds,
       findsTotal: findDefs.length,

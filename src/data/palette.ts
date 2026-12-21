@@ -43,4 +43,7 @@ export const X = {
   night: '#5B4C8A',
   rosaMexicano: '#E0559A',
   jade: '#3FB892',
+  stone: '#D6CCE2',
+  slate: '#B4A7CC',
+  brick: '#E8A08A',
 } as const satisfies Record<string, Hex>;

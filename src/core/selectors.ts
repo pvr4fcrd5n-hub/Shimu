@@ -13,7 +13,7 @@ import type {
   BoxInstance, BoxTier, CouponInstance, DayKey, DaySummary, EquippedOutfit, FurnitureSpec, IslandId, IslandQuest, ItemDef,
   ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, PackId, PlacedFurniture, Profile, ProfileId, ProfileStage, Quest,
   QuestId, QuestStatus, Rarity, Reward, RoomState, SaveFile, StudyMode, StudyQuest, SubjectId, TaskDef, AvatarSpec, Hex,
-  PetNeed, PetSpeciesId, PetTrick,
+  PetNeed, PetSpeciesId, PetTrick, HomePlace,
 } from './types';
 import { OUTFIT_SLOTS } from './types';
 import { getProfile, shopTierOf } from './common';
@@ -27,10 +27,10 @@ import {
   type CouponView, type SellBasket, type SellManyResult, type StockEntry,
 } from './shop';
 import {
-  checkSpot, expansionInfo, freeCopies, furnitureShopStock, houseName, houseStage, npcServices as npcServiceList, PLACE_ERROR_TEXT, roomView,
+  checkSpot, expansionInfo, freeCopies, furnitureShopStock, gardenShopStock, gardenStyleShopStock, houseName, houseStage, npcServices as npcServiceList, PLACE_ERROR_TEXT, roomView,
   styleShopStock, type ExpansionInfo, type FurnitureSpot, type NpcService,
 } from './home';
-import { placedCount, roomFeatures, type PlaceError, type RoomFeatures } from './room';
+import { placedCount, placeMax, roomFeatures, type PlaceError, type RoomFeatures } from './room';
 import { canGift, friendProgress, knownLoves, type FriendProgress } from './friends';
 import { CARINITO_MESSAGES, canSendCarinitoTo, sentCarinitoTo, unreadCount } from './mail';
 import {
@@ -470,10 +470,12 @@ export interface Badges {
   mail: number;
   /** New outfit pieces not looked at yet (Ropa). */
   wardrobe: number;
-  /** New non-outfit items (Mochila; furniture, wallpapers and floors included). */
+  /** New non-outfit items (Mochila; furniture, wallpapers, floors, fences and grounds included). */
   bag: number;
-  /** New furniture, wallpapers and floors not looked at yet (Decorar; also counted in `bag`). */
+  /** New indoor furniture, wallpapers and floors not looked at yet (Decorar; also counted in `bag`). */
   room: number;
+  /** New garden pieces, fences and grounds not looked at yet (Jardín; also counted in `bag`). */
+  garden: number;
   /** Unopened gift boxes. */
   boxes: number;
   /** Team milestones this profile can claim (Faro). */
@@ -493,17 +495,19 @@ export function badges(save: SaveFile, env: SelectorEnv, pid: ProfileId): Badges
   const ctx = readCtx(env);
   const today = p.day.day === env.day;
   const open = (q: Quest) => today && q.day === env.day && q.status === 'open';
-  let wardrobe = 0, bag = 0, room = 0;
+  let wardrobe = 0, bag = 0, room = 0, garden = 0;
   for (const id of p.fresh) {
     const kind = itemOf(env, id)?.kind;
     if (kind === 'outfit') wardrobe++; else bag++;
-    if (kind === 'furniture' || kind === 'wall' || kind === 'floor') room++;
+    const def = itemOf(env, id);
+    if (kind === 'fence' || kind === 'ground' || (kind === 'furniture' && def?.furniture?.outdoor)) garden++;
+    else if (kind === 'furniture' || kind === 'wall' || kind === 'floor') room++;
   }
   return {
     quests: p.day.quests.filter(q => q.kind !== 'island' && open(q)).length,
     adventures: p.day.quests.filter(q => q.kind === 'island' && open(q)).length,
     mail: unreadCount(save, pid),
-    wardrobe, bag, room,
+    wardrobe, bag, room, garden,
     boxes: p.boxes.length,
     lighthouse: teamMilestones(save, ctx, pid).filter(m => m.reached && !m.claimed).length,
     collections: collectionProgress(save, ctx, pid).filter(c => c.complete && !c.claimed).length,
@@ -653,10 +657,10 @@ export function collections(save: SaveFile, env: SelectorEnv, pid: ProfileId): C
 
 export interface BagItem { item: ItemId; name: string; kind: ItemKind; rarity: Rarity; qty: number; fresh: boolean; /** Tiendita buys it for this (0 = not sellable). */ sell: number }
 
-/** A furniture row of the Mochila: `qty` = copies owned, `placed` = standing in the room, `free` = the rest. */
-export interface FurnitureBagItem extends BagItem { placed: number; free: number }
+/** A furniture row of the Mochila: `qty` = copies owned, `placed` = standing in the room or the garden, `free` = the rest; `outdoor` = it lives in the garden. */
+export interface FurnitureBagItem extends BagItem { placed: number; free: number; outdoor: boolean }
 
-/** A wallpaper or floor row of the Mochila (owned once); `on` = it is the room's current one. */
+/** A wallpaper, floor, fence or ground row of the Mochila (owned once); `on` = it is the current one of the room (the garden for fences and grounds). */
 export interface StyleBagItem extends BagItem { on: boolean }
 
 export interface Inventory {
@@ -665,13 +669,13 @@ export interface Inventory {
   gifts: BagItem[];
   seeds: BagItem[];
   stickers: BagItem[];
-  /** Anything else (furniture, wallpapers and floors have their own lists). */
+  /** Anything else (furniture and the wallpaper, floor, fence and ground styles have their own lists). */
   other: BagItem[];
   /** Outfit pieces owned (they live in Ropa). */
   outfits: number;
-  /** Muebles owned (standing in the room or not). */
+  /** Muebles owned (standing in the room or the garden, or not). */
   furniture: FurnitureBagItem[];
-  /** Papel tapiz and Piso owned. */
+  /** Papel tapiz, Piso, Cerca and Suelo del jardín owned. */
   styles: StyleBagItem[];
 }
 
@@ -681,6 +685,7 @@ export function inventory(save: SaveFile, env: SelectorEnv, pid: ProfileId): Inv
   const p = getProfile(save, pid);
   if (!p) return out;
   const room = roomView(p, env);
+  const garden = roomView(p, env, 'garden');
   for (const [id, qty] of Object.entries(p.inventory)) {
     if (qty <= 0) continue;
     const def = itemOf(env, id);
@@ -688,12 +693,13 @@ export function inventory(save: SaveFile, env: SelectorEnv, pid: ProfileId): Inv
     if (def.kind === 'outfit') { out.outfits++; continue; }
     const row: BagItem = { item: id, name: def.name, kind: def.kind, rarity: def.rarity, qty, fresh: p.fresh.includes(id), sell: sellPrice(def) };
     if (def.kind === 'furniture') {
-      const placed = Math.min(qty, placedCount(room, id));
-      out.furniture.push({ ...row, placed, free: qty - placed });
+      const placed = Math.min(qty, placedCount(room, id) + placedCount(garden, id));
+      out.furniture.push({ ...row, placed, free: qty - placed, outdoor: !!def.furniture?.outdoor });
       continue;
     }
-    if (def.kind === 'wall' || def.kind === 'floor') {
-      out.styles.push({ ...row, on: room[def.kind] === id });
+    if (def.kind === 'wall' || def.kind === 'floor' || def.kind === 'fence' || def.kind === 'ground') {
+      const on = def.kind === 'wall' ? room.wall === id : def.kind === 'floor' ? room.floor === id : def.kind === 'fence' ? garden.wall === id : garden.floor === id;
+      out.styles.push({ ...row, on });
       continue;
     }
     const list = def.kind === 'find' ? out.finds : def.kind === 'gift' ? out.gifts : def.kind === 'seed' ? out.seeds
@@ -719,7 +725,7 @@ export interface ShopEntry extends StockEntry {
   kind: ItemKind;
   rarity: Rarity;
   affordable: boolean;
-  /** Can be bought right now (affordable, and not an outfit piece, wallpaper or floor already owned). */
+  /** Can be bought right now (affordable, and not an outfit piece, wallpaper, floor, fence or ground already owned). */
   canBuy: boolean;
   /** A piece of the player's newest shop tier (above the first) that it does not own yet: the "Nuevo" ribbon. */
   newTier: boolean;
@@ -754,6 +760,18 @@ export function tiendita(save: SaveFile, env: SelectorEnv, pid: ProfileId): Shop
 export function furnitureStock(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
   const p = getProfile(save, pid);
   return p ? shopRows(p, env, furnitureShopStock(save, readCtx(env), pid)) : [];
+}
+
+/** Tito's "Para tu jardín" today (CONFIG.garden.shopSize pieces, the same rotation for every player, by level and season). Can be bought again. */
+export function gardenStock(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
+  const p = getProfile(save, pid);
+  return p ? shopRows(p, env, gardenShopStock(save, readCtx(env), pid)) : [];
+}
+
+/** Castor's fences and grounds today (CONFIG.garden.styleShopSize, by level); owned ones show `owned: 1`, `canBuy: false`. */
+export function gardenStyleStock(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
+  const p = getProfile(save, pid);
+  return p ? shopRows(p, env, gardenStyleShopStock(save, readCtx(env), pid)) : [];
 }
 
 /** Castor's wallpapers and floors today (CONFIG.room.styleShopSize, by level); owned ones show `owned: 1`, `canBuy: false`. */
@@ -1022,6 +1040,8 @@ export interface RoomPiece extends PlacedFurniture {
   seat: boolean;
   /** Height small things stand at on it (null = no top). */
   top: number | null;
+  /** It lives in the garden. */
+  outdoor: boolean;
 }
 
 /** One furniture item in the Decorar tray. */
@@ -1030,10 +1050,13 @@ export interface TrayItem {
   name: string;
   kind: FurnitureSpec['kind'];
   rarity: Rarity;
-  /** Copies owned, standing in the room, and free to place (owned − placed). */
+  /** Copies owned, standing in this place, standing in the other one, and free to place (owned − placed − elsewhere). */
   owned: number;
   placed: number;
+  elsewhere: number;
   free: number;
+  /** It lives in the garden (so it cannot go in the house). */
+  outdoor: boolean;
   /** "Nuevo": not looked at yet. */
   fresh: boolean;
   model: string;
@@ -1058,52 +1081,59 @@ export interface StyleOption {
 }
 
 export interface RoomInfo {
+  /** Which place this is: the room of the house or "Mi jardín". */
+  where: HomePlace;
   /** Cells per side. */
   size: number;
   wall: ItemId | null;
   floor: ItemId | null;
   /** Standing pieces, in saved order. */
   placed: RoomPiece[];
-  /** Pieces standing, and the most a room can hold. */
+  /** Pieces standing, and the most this place can hold (room.placeMax). */
   count: number;
   max: number;
-  /** Every furniture item owned, grouped by kind (floor, rug, surface, wallhang), then free ones, new ones, by name. */
+  /** Every furniture item this place can hold, grouped by kind (floor, rug, surface, wallhang), then free ones, new ones, by name; in the garden the outdoor pieces come first. */
   tray: TrayItem[];
+  /** Wallpapers (garden: fences), with the plain default. */
   walls: StyleOption[];
+  /** Floors (garden: grounds), with the plain default. */
   floors: StyleOption[];
-  /** Ampliar mi casita: `can` = next size exists, level ok and affordable; `name` = what the bigger house is called. */
+  /** Ampliar mi casita (always about the house, also seen from the garden): `can` = next size exists, level ok and affordable; `name` = what the bigger house is called. */
   expansion: ExpansionInfo & { can: boolean; name: string | null };
-  /** What the house is called at this size ("Casita", "Casa grande", "Mansión"). */
+  /** What the house is called at its size ("Casita", "Casa grande", "Mansión"). */
   house: string;
-  /** The window, the door and the doorway of this size. */
+  /** The window, the door and the doorway of this place at this size. */
   features: RoomFeatures;
 }
 
 const KIND_ORDER: Record<FurnitureSpec['kind'], number> = { floor: 0, rug: 1, surface: 2, wallhang: 3 };
 
-/** The plain default wallpaper / floor names. */
-export const PLAIN_STYLE_NAME = { wall: 'Pared sencilla', floor: 'Piso sencillo' } as const;
+/** The plain default wallpaper / floor / fence / ground names. */
+export const PLAIN_STYLE_NAME = { wall: 'Pared sencilla', floor: 'Piso sencillo', fence: 'Cerquita blanca', ground: 'Pasto' } as const;
 
 /**
  * Everything the Decorar screen needs for a player's room. Read through core/room.normalizeRoom, so
  * a deleted item or a broken saved room can never break it (such pieces are simply not shown, and
  * their copies count as free in the tray).
  */
-export function room(save: SaveFile, env: SelectorEnv, pid: ProfileId): RoomInfo | null {
+export function room(save: SaveFile, env: SelectorEnv, pid: ProfileId, where: HomePlace = 'house'): RoomInfo | null {
   const p = getProfile(save, pid);
   if (!p) return null;
-  const r = roomView(p, env);
+  const garden = where === 'garden';
+  const other = roomView(p, env, garden ? 'house' : 'garden');
+  const r = roomView(p, env, garden ? 'garden' : 'house');
+  const styleKinds = garden ? { wall: 'fence', floor: 'ground' } as const : { wall: 'wall', floor: 'floor' } as const;
   const placed: RoomPiece[] = r.placed.map(o => {
     const def = itemOf(env, o.item)!;
     const f = def.furniture!;
     return {
       ...o, name: def.name, kind: f.kind, rarity: def.rarity, model: f.model, colors: (f.colors ?? []).slice(),
-      w: f.w, d: f.d, glow: !!f.glow, seat: !!f.seat, top: f.top ?? null,
+      w: f.w, d: f.d, glow: !!f.glow, seat: !!f.seat, top: f.top ?? null, outdoor: !!f.outdoor,
     };
   });
   const tray: TrayItem[] = [];
-  const walls: StyleOption[] = [{ item: null, name: PLAIN_STYLE_NAME.wall, owned: true, on: r.wall === null, fresh: false, pattern: null, colors: [] }];
-  const floors: StyleOption[] = [{ item: null, name: PLAIN_STYLE_NAME.floor, owned: true, on: r.floor === null, fresh: false, pattern: null, colors: [] }];
+  const walls: StyleOption[] = [{ item: null, name: PLAIN_STYLE_NAME[styleKinds.wall], owned: true, on: r.wall === null, fresh: false, pattern: null, colors: [] }];
+  const floors: StyleOption[] = [{ item: null, name: PLAIN_STYLE_NAME[styleKinds.floor], owned: true, on: r.floor === null, fresh: false, pattern: null, colors: [] }];
   for (const [id, qty] of Object.entries(p.inventory)) {
     if (qty <= 0) continue;
     const def = itemOf(env, id);
@@ -1111,52 +1141,57 @@ export function room(save: SaveFile, env: SelectorEnv, pid: ProfileId): RoomInfo
     const fresh = p.fresh.includes(id);
     if (def.kind === 'furniture' && def.furniture) {
       const f = def.furniture;
+      // the house never shows outdoor pieces, the garden never the ones that hang on a wall
+      if (garden ? f.kind === 'wallhang' : f.outdoor) continue;
       const n = Math.min(qty, placedCount(r, id));
+      const elsewhere = Math.min(qty - n, placedCount(other, id));
       tray.push({
-        item: id, name: def.name, kind: f.kind, rarity: def.rarity, owned: qty, placed: n, free: qty - n, fresh,
+        item: id, name: def.name, kind: f.kind, rarity: def.rarity, owned: qty, placed: n, elsewhere, free: qty - n - elsewhere, outdoor: !!f.outdoor, fresh,
         model: f.model, colors: (f.colors ?? []).slice(), w: f.w, d: f.d, ...(f.collection ? { collection: f.collection } : {}),
       });
-    } else if (def.kind === 'wall' || def.kind === 'floor') {
-      (def.kind === 'wall' ? walls : floors).push({
-        item: id, name: def.name, owned: true, on: r[def.kind] === id, fresh,
+    } else if (def.kind === styleKinds.wall || def.kind === styleKinds.floor) {
+      (def.kind === styleKinds.wall ? walls : floors).push({
+        item: id, name: def.name, owned: true, on: (def.kind === styleKinds.wall ? r.wall : r.floor) === id, fresh,
         pattern: def.style?.pattern ?? null, colors: (def.style?.colors ?? []).slice(),
       });
     }
   }
-  tray.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || Number(b.free > 0) - Number(a.free > 0) ||
+  tray.sort((a, b) => Number(b.outdoor && garden) - Number(a.outdoor && garden) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || Number(b.free > 0) - Number(a.free > 0) ||
     Number(b.fresh) - Number(a.fresh) || a.name.localeCompare(b.name, 'es'));
   const byName = (a: StyleOption, b: StyleOption) => Number(a.item !== null) - Number(b.item !== null) || a.name.localeCompare(b.name, 'es');
   walls.sort(byName);
   floors.sort(byName);
   const exp = expansionInfo(p, env);
+  const houseSize = garden ? roomView(p, env).size : r.size;
   return {
-    size: r.size, wall: r.wall, floor: r.floor, placed, count: placed.length, max: CONFIG.room.maxPlaced, tray, walls, floors,
+    where: garden ? 'garden' : 'house',
+    size: r.size, wall: r.wall, floor: r.floor, placed, count: placed.length, max: placeMax(r), tray, walls, floors,
     expansion: { ...exp, can: exp.next !== null && exp.levelOk && exp.canAfford, name: exp.next === null ? null : houseName(exp.next) },
-    house: houseName(r.size),
-    features: roomFeatures(r.size),
+    house: houseName(houseSize),
+    features: roomFeatures(r.size, garden),
   };
 }
 
-/** A player's room as plain `RoomState`, made valid for the current catalog (for the 3D room). null = unknown player. */
-export function roomState(save: SaveFile, env: SelectorEnv, pid: ProfileId): RoomState | null {
+/** A player's room (or garden) as plain `RoomState`, made valid for the current catalog (for the 3D room). null = unknown player. */
+export function roomState(save: SaveFile, env: SelectorEnv, pid: ProfileId, where: HomePlace = 'house'): RoomState | null {
   const p = getProfile(save, pid);
-  return p ? roomView(p, env) : null;
+  return p ? roomView(p, env, where) : null;
 }
 
 export type PlaceCheckInfo = { ok: true } | { ok: false; error: PlaceError; text: string };
 
 /**
- * Would `item` fit at `at` in the player's room (leave out `ignoreUid`, the piece being dragged)?
+ * Would `item` fit at `at` in the player's room or garden (`where`; leave out `ignoreUid`, the piece being dragged)?
  * For drag feedback: `text` says why not, kindly ("Deja libre la puerta para poder pasar.").
  */
-export function placeCheck(save: SaveFile, env: SelectorEnv, pid: ProfileId, item: ItemId, at: FurnitureSpot, ignoreUid?: string): PlaceCheckInfo {
+export function placeCheck(save: SaveFile, env: SelectorEnv, pid: ProfileId, item: ItemId, at: FurnitureSpot, ignoreUid?: string, where: HomePlace = 'house'): PlaceCheckInfo {
   const p = getProfile(save, pid);
   if (!p) return { ok: false, error: 'not_furniture', text: PLACE_ERROR_TEXT.not_furniture };
-  const c = checkSpot(p, env, item, at, ignoreUid);
+  const c = checkSpot(p, env, item, at, ignoreUid, where);
   return c.ok ? c : { ok: false, error: c.error, text: PLACE_ERROR_TEXT[c.error] };
 }
 
-/** Copies of a furniture item the player can still place (owned − standing). */
+/** Copies of a furniture item the player can still place (owned − standing in the room − standing in the garden). */
 export function freeFurniture(save: SaveFile, pid: ProfileId, item: ItemId): number {
   const p = getProfile(save, pid);
   return p ? freeCopies(p, item) : 0;
@@ -1318,13 +1353,13 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   placeFurniture: {
     not_allowed: 'No cabe ahí. Prueba en otro lugar.',
     not_owned: 'Ya no tienes más de ese mueble.',
-    limit_reached: 'Tu casita ya está llena. Guarda algo primero.',
-    invalid: 'Eso no se puede poner en tu casita.',
+    limit_reached: 'Ya no cabe nada más. Guarda algo primero.',
+    invalid: 'Eso no se puede poner ahí.',
   },
-  moveFurniture: { not_allowed: 'No cabe ahí. Prueba en otro lugar.', not_found: 'Ese mueble ya no está en tu casita.' },
-  turnFurniture: { not_allowed: 'Lo que cuelga en la pared no se puede girar.', not_found: 'Ese mueble ya no está en tu casita.' },
+  moveFurniture: { not_allowed: 'No cabe ahí. Prueba en otro lugar.', not_found: 'Ese mueble ya no está ahí.' },
+  turnFurniture: { not_allowed: 'Lo que cuelga en la pared no se puede girar.', not_found: 'Ese mueble ya no está ahí.' },
   storeFurniture: { not_found: 'Ese mueble ya está guardado.' },
-  setRoomStyle: { not_owned: 'Todavía no tienes ese papel tapiz o ese piso.', invalid: 'Eso no va en la pared ni en el piso.' },
+  setRoomStyle: { not_owned: 'Todavía no lo tienes.', invalid: 'Eso no va ahí.' },
   expandRoom: {
     locked: 'Castor podrá ampliar tu casita cuando subas de nivel. ¡Sigue así!',
     not_enough_pearls: 'Te faltan perlas para ampliar tu casita. ¡Sigue juntando!',

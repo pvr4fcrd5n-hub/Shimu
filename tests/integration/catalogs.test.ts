@@ -319,7 +319,8 @@ describe('real catalogs at volume', () => {
 });
 
 describe('real furniture catalog in the room rules', () => {
-  const furniture = data.itemList.filter(d => d.kind === 'furniture');
+  // the inside of the house; the garden's pieces have their own test below
+  const furniture = data.itemList.filter(d => d.kind === 'furniture' && !d.furniture?.outdoor);
   const empty = (size: number): RoomState => ({ size, wall: null, floor: null, placed: [] });
 
   it('every piece finds a valid spot in an empty room of every size', () => {
@@ -362,3 +363,56 @@ describe('real furniture catalog in the room rules', () => {
   });
 });
 
+describe('real garden catalog in the garden rules', () => {
+  const pieces = data.itemList.filter(d => d.kind === 'furniture' && d.furniture?.outdoor);
+  const empty = (size: number): RoomState => ({ size, wall: null, floor: null, placed: [], outdoor: true });
+
+  it('every garden piece finds a valid spot in an empty garden of every size, and none in a room', () => {
+    for (const size of CONFIG.garden.sizes) {
+      for (const f of pieces) {
+        const spot = firstFreeSpot(empty(size), data.items, f.id);
+        expect(spot, `${f.id} in ${size}`).not.toBeNull();
+        expect(canPlace(empty(size), data.items, spot!), `${f.id} in ${size}`).toEqual({ ok: true });
+      }
+    }
+    for (const size of CONFIG.room.sizes) {
+      for (const f of pieces) {
+        expect(firstFreeSpot({ size, wall: null, floor: null, placed: [] }, data.items, f.id), `${f.id} in a room of ${size}`).toBeNull();
+      }
+    }
+  });
+
+  it('no indoor piece hangs in the garden; the rest of the house furniture may stand there', () => {
+    for (const f of data.itemList.filter(d => d.kind === 'furniture' && !d.furniture?.outdoor)) {
+      const spot = firstFreeSpot(empty(10), data.items, f.id);
+      if (f.furniture!.kind === 'wallhang') expect(spot, f.id).toBeNull();
+      else expect(spot, f.id).not.toBeNull();
+    }
+  });
+
+  it('filling gardens with the whole garden catalog: always valid, the doorway stays free, nothing lost on reload', () => {
+    for (const size of CONFIG.garden.sizes) {
+      const room = empty(size);
+      let n = 0;
+      for (let round = 0; round < 3 && room.placed.length < CONFIG.garden.maxPlaced; round++) {
+        for (const f of pieces) {
+          const spot = firstFreeSpot(room, data.items, f.id, { x: n % size, z: (n * 3) % size });
+          if (!spot) continue;
+          expect(placePiece(room, data.items, spot, `p${n++}`), f.id).toEqual({ ok: true });
+        }
+      }
+      expect(room.placed.length, `size ${size}`).toBeGreaterThan(20);
+      expect(room.placed.length).toBeLessThanOrEqual(CONFIG.garden.maxPlaced);
+      const free = freeCells(room, data.items);
+      for (const c of roomFeatures(size, true).entry) expect(free, `doorway in ${size}`).toContainEqual(c);
+      const again = normalizeRoom(JSON.parse(JSON.stringify(room)), data.items);
+      expect(again.removed).toEqual([]);
+      expect(again.room).toEqual(room);
+    }
+  });
+
+  it('the starter garden normalizes to itself', () => {
+    const room: RoomState = { ...empty(CONFIG.garden.sizes[0]!), placed: data.starterGardenSpots!.map((p, i) => ({ uid: `s${i}`, ...p })) };
+    expect(normalizeRoom(room, data.items)).toEqual({ room, removed: [] });
+  });
+});

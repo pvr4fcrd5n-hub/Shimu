@@ -92,6 +92,13 @@ export interface Catalogs {
    * core/room.canPlace after the ones before it). Optional for the same reason.
    */
   starterRoom?: { item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3; wall?: 0 | 1 }[];
+  /**
+   * The welcome garden (docs/GAME_DESIGN.md §8c): the pieces every player owns there (an item listed
+   * n times = n copies) and where they stand, in placing order. The spots hold at every garden size
+   * (the door never moves). Optional for the same reason.
+   */
+  starterGarden?: ItemId[];
+  starterGardenSpots?: { item: ItemId; x: number; z: number; rot: 0 | 1 | 2 | 3 }[];
   /** Fixed stock of the Tiendita (seeds and treats). */
   tiendita: ItemId[];
   /** Small treasures a shaken tree may drop. */

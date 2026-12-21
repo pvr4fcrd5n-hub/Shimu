@@ -7,7 +7,7 @@ import { Geo, rng } from '../engine/kit/geo';
 import { MAT } from '../engine/kit/material';
 import { buildModel, modelObject, modelIds, type Params } from '../engine/models/types';
 import '../engine/models';
-import { FURNITURE_MODELS } from '../data/modelKit';
+import { ALL_FURNITURE_MODELS } from '../data/modelKit';
 
 export async function show(stage: Stage, view: string, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
   if (view === 'critters') { const m = await import('./galleryCritters'); return m.show(stage, params, extras); }
@@ -33,7 +33,7 @@ export async function show(stage: Stage, view: string, params: URLSearchParams, 
     obj.rotation.y = Number(params.get('yaw') ?? 0);
     stage.scene.add(obj);
     // &fp=1: draw each furniture model's footprint (room cells of 0.5) so its fit can be judged
-    const fm2 = params.has('fp') ? FURNITURE_MODELS.find(m => m.id === id) : undefined;
+    const fm2 = params.has('fp') ? ALL_FURNITURE_MODELS.find(m => m.id === id) : undefined;
     if (fm2) {
       const fp = new Geo();
       const wall = fm2.kind === 'wallhang';

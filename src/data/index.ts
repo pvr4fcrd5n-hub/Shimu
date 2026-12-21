@@ -11,7 +11,8 @@ import { OUTFITS, STARTER, TEAM, FIESTA, REYES_CROWN, FRIEND_PIECES, LEVEL_GIFTS
 import { FINDS, FIND_COLORS, TREE_TREASURES } from './items/finds';
 import { MISC, MISC_COLORS, CANDY, STICKERS, TIENDITA } from './items/misc';
 import { FURNITURE, ROOM_STYLES, STARTER_FURNITURE, STARTER_ROOM } from './items/furniture';
-import { FURNITURE_MODELS, MISC_MODELS, type FurnitureModel } from './modelKit';
+import { GARDEN_PIECES, GARDEN_STYLES, STARTER_GARDEN, STARTER_GARDEN_SPOTS } from './items/garden';
+import { ALL_FURNITURE_MODELS, MISC_MODELS, type FurnitureModel } from './modelKit';
 import { COLLECTIONS } from './collections';
 import { NPC_LIST, NPCS } from './npcs';
 import { DIALOGUE } from './dialogue';
@@ -22,7 +23,7 @@ import { COUPONS } from './coupons';
 import { CONSTELLATIONS, CONSTELLATION_ITEMS } from './constellations';
 import { FISHING } from './fishing';
 
-const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES];
+const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES];
 
 const ITEMS: Record<ItemId, ItemDef> = {};
 for (const item of ITEM_LIST) {
@@ -49,6 +50,8 @@ export const CATALOGS: Catalogs = {
   starterOutfit: STARTER.map(p => p.id),
   starterFurniture: [...STARTER_FURNITURE],
   starterRoom: STARTER_ROOM.map(p => ({ ...p })),
+  starterGarden: [...STARTER_GARDEN],
+  starterGardenSpots: STARTER_GARDEN_SPOTS.map(p => ({ ...p })),
   tiendita: TIENDITA,
   treeTreasures: TREE_TREASURES,
   candy: CANDY.id,
@@ -90,7 +93,7 @@ export function itemColors(id: ItemId): Hex[] {
   return it?.outfit?.colors ?? it?.furniture?.colors ?? it?.style?.colors ?? ITEM_COLORS[id] ?? [];
 }
 
-const FURNITURE_MODEL = new Map<string, FurnitureModel>(FURNITURE_MODELS.map(m => [m.id, m]));
+const FURNITURE_MODEL = new Map<string, FurnitureModel>(ALL_FURNITURE_MODELS.map(m => [m.id, m]));
 
 /** The furniture shape (model kit entry: kind, footprint, height, colour slots, words) of a furniture item. */
 export function furnitureModel(id: ItemId): FurnitureModel | undefined {
@@ -112,8 +115,14 @@ export function itemEnglish(id: ItemId): string | undefined {
   return it.model ? MISC_WORDS.get(it.model) : undefined;
 }
 
-/** Every furniture item (kind 'furniture'), in catalog order. */
+/** Every furniture item for the inside of the house, in catalog order. (`gardenItems` has the pieces for outside.) */
 export const furnitureItems = (): ItemDef[] => FURNITURE.slice();
+
+/** Every piece that stands in the garden (kind 'furniture', `furniture.outdoor`), in catalog order. */
+export const gardenItems = (): ItemDef[] => GARDEN_PIECES.slice();
+
+/** Fences (kind 'fence') or garden grounds (kind 'ground'). */
+export const gardenStyleItems = (kind: 'fence' | 'ground'): ItemDef[] => GARDEN_STYLES.filter(i => i.kind === kind);
 
 /** Wallpapers (kind 'wall') or floors (kind 'floor'). */
 export const roomStyleItems = (kind: 'wall' | 'floor'): ItemDef[] => ROOM_STYLES.filter(i => i.kind === kind);

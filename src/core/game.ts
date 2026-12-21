@@ -23,7 +23,7 @@ import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
 import type { Catalogs, TaskTemplate } from '../data/schema';
 import type {
   AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, EquippedOutfit, FamilyOptions, GameEvent, IslandId, ItemId,
-  Letter, Ms, NpcId, OutfitSlot, PackId, PetSpeciesId, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile,
+  HomePlace, Letter, Ms, NpcId, OutfitSlot, PackId, PetSpeciesId, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile,
   SessionResult, TaskDef, TaskId, Vec2,
 } from './types';
 import type { LearningApi } from './learning/api';
@@ -288,22 +288,26 @@ export interface GameActions {
 
   // ── Mi casita (Decorar); every change is saved at once ──
   /**
-   * Put an owned piece in the room (needs a copy not standing yet: `not_owned`). Without `at` it goes
-   * to the free spot nearest the middle (a tap in the tray). `not_allowed` = it does not fit there
-   * (ask `selectors.placeCheck` why), `limit_reached` = the room holds CONFIG.room.maxPlaced pieces.
+   * Put an owned piece in the room, or in "Mi jardín" with `where: 'garden'` (needs a copy standing
+   * in neither: `not_owned`). Without `at` it goes to the free spot nearest the middle (a tap in the
+   * tray). `not_allowed` = it does not fit there (ask `selectors.placeCheck` why), `limit_reached` =
+   * the place holds its most pieces (`room.placeMax`), `invalid` = a `where` that is neither place.
    */
-  placeFurniture(item: ItemId, at?: home.FurnitureSpot): Result<PlacedFurniture>;
-  /** Drag a standing piece somewhere else (`z`, `rot` and `wall` default to its own). The piece stays put when it does not fit. */
+  placeFurniture(item: ItemId, at?: home.FurnitureSpot, where?: HomePlace): Result<PlacedFurniture>;
+  /** Drag a standing piece (in either place) somewhere else (`z`, `rot` and `wall` default to its own). The piece stays put when it does not fit. */
   moveFurniture(uid: string, to: Partial<home.FurnitureSpot> & { x: number }): Result<PlacedFurniture>;
   /** The turn button: the next quarter turn that fits where it stands (wall pieces do not turn). */
   turnFurniture(uid: string): Result<PlacedFurniture>;
   /** Guardar: the piece goes back to the Mochila (it stays owned). */
   storeFurniture(uid: string): Result<PlacedFurniture>;
-  /** Guardar todo: every piece goes back to the Mochila. */
-  storeAllFurniture(): Result<{ stored: number }>;
-  /** Papel tapiz / Piso: an owned 'wall' / 'floor' item, or null for the plain default; a key left out stays. */
-  setRoomStyle(patch: { wall?: ItemId | null; floor?: ItemId | null }): Result<{ wall: ItemId | null; floor: ItemId | null }>;
-  /** Ampliar mi casita (Castor): the next room size for its pearls, from its level. */
+  /** Guardar todo: every piece of the room (or of the garden) goes back to the Mochila. */
+  storeAllFurniture(where?: HomePlace): Result<{ stored: number }>;
+  /**
+   * Papel tapiz / Piso: an owned 'wall' / 'floor' item, or null for the plain default; a key left out
+   * stays. In the garden (`where: 'garden'`) `wall` holds an owned 'fence' and `floor` an owned 'ground'.
+   */
+  setRoomStyle(patch: { wall?: ItemId | null; floor?: ItemId | null }, where?: HomePlace): Result<{ wall: ItemId | null; floor: ItemId | null }>;
+  /** Ampliar mi casita (Castor): the next room size for its pearls, from its level; the garden grows with it for free. */
   expandRoom(): Result<{ size: number; spent: number; moved: number; stored: number }>;
 
   // ── Faro ──
@@ -698,12 +702,12 @@ export function createGame(opts: GameOptions): Game {
     }),
 
     // Mi casita
-    placeFurniture: (item, at) => mine('placeFurniture', (s, ctx, pid) => home.placeFurniture(s, ctx, pid, item, at), true),
+    placeFurniture: (item, at, where) => mine('placeFurniture', (s, ctx, pid) => home.placeFurniture(s, ctx, pid, item, at, where), true),
     moveFurniture: (uid, to) => mine('moveFurniture', (s, ctx, pid) => home.moveFurniture(s, ctx, pid, uid, to), true),
     turnFurniture: uid => mine('turnFurniture', (s, ctx, pid) => home.turnFurniture(s, ctx, pid, uid), true),
     storeFurniture: uid => mine('storeFurniture', (s, ctx, pid) => home.storeFurniture(s, ctx, pid, uid), true),
-    storeAllFurniture: () => mine('storeAllFurniture', (s, ctx, pid) => home.storeAllFurniture(s, ctx, pid), true),
-    setRoomStyle: patch => mine('setRoomStyle', (s, ctx, pid) => home.setRoomStyle(s, ctx, pid, patch), true),
+    storeAllFurniture: where => mine('storeAllFurniture', (s, ctx, pid) => home.storeAllFurniture(s, ctx, pid, where), true),
+    setRoomStyle: (patch, where) => mine('setRoomStyle', (s, ctx, pid) => home.setRoomStyle(s, ctx, pid, patch, where), true),
     expandRoom: () => mine('expandRoom', (s, ctx, pid) => home.expandRoom(s, ctx, pid), true),
 
     // lighthouse

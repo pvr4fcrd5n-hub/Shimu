@@ -317,6 +317,64 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_pinata', 'floor', 1, 1, 1.2, 'piñata de estrella colgada de un soporte', 'piñata', ['piñata', 'picos', 'flecos']),
 ];
 
+/**
+ * What stands in "Mi jardín" and only there (docs/GAME_DESIGN.md §8c). Same rules as the furniture
+ * above: `w`×`d` cells of 0.5, front facing +z, `h` the rough height. A tree's crown may reach a
+ * little past its cells.
+ */
+export const GARDEN_MODELS: readonly FurnitureModel[] = [
+  // ── trees and plants ──
+  F('ga_tree', 'floor', 2, 2, 2.0, 'árbol frutal redondo', 'fruit tree', ['copa', 'tronco', 'fruta']),
+  F('ga_blossom', 'floor', 2, 2, 2.1, 'árbol en flor que suelta pétalos', 'blossom tree', ['flores', 'tronco', 'pétalos']),
+  F('ga_tulips', 'floor', 2, 1, 0.5, 'jardinera de tulipanes', 'flower bed', ['madera', 'tulipanes', 'tulipanes 2']),
+  F('ga_sunflowers', 'floor', 2, 1, 1.2, 'tres girasoles altos y contentos', 'sunflowers', ['pétalos', 'centro', 'maceta']),
+  F('ga_rosebush', 'floor', 1, 1, 0.75, 'rosal redondo', 'rose bush', ['hojas', 'rosas']),
+  F('ga_topiary', 'floor', 1, 1, 1.0, 'arbusto recortado en forma de conejito', 'topiary', ['hojas', 'moño', 'maceta']),
+  F('ga_veggies', 'floor', 2, 1, 0.4, 'huertito de zanahorias y lechugas', 'vegetable patch', ['madera', 'zanahorias', 'lechugas']),
+  // ── water ──
+  F('ga_pond', 'floor', 4, 3, 0.4, 'estanque con nenúfares y un patito que nada', 'pond', ['agua', 'piedras', 'flor']),
+  F('ga_fountain', 'floor', 2, 2, 1.25, 'fuente de dos platos con agua que cae', 'fountain', ['piedra', 'agua', 'remate']),
+  F('ga_birdbath', 'floor', 1, 1, 0.85, 'bebedero con un pajarito que brinca', 'bird bath', ['piedra', 'agua', 'pajarito']),
+  // ── to play ──
+  F('ga_swing', 'floor', 3, 2, 1.65, 'columpio con flores en los postes', 'swing', ['postes', 'asiento', 'flores'], { seat: true }),
+  F('ga_slide', 'floor', 4, 2, 1.35, 'resbaladilla con su escalerita', 'slide', ['resbaladilla', 'escalera', 'barandal']),
+  F('ga_sandbox', 'floor', 3, 3, 0.45, 'arenero con castillo, cubeta y pala', 'sandbox', ['madera', 'arena', 'cubeta']),
+  F('ga_trampoline', 'floor', 3, 3, 0.45, 'brincolín redondo', 'trampoline', ['lona', 'orilla', 'patas'], { seat: true }),
+  F('ga_treehouse', 'floor', 4, 4, 2.7, 'casita del árbol con escalera y foquitos', 'tree house', ['casita', 'techo', 'copa'], { glow: true }),
+  // ── to rest ──
+  F('ga_bench', 'floor', 2, 1, 0.75, 'banca de jardín con cojín', 'garden bench', ['madera', 'patas', 'cojín'], { seat: true }),
+  F('ga_picnic', 'floor', 3, 2, 0.52, 'mesa de picnic con sus bancas y mantel', 'picnic table', ['madera', 'mantel', 'cuadros'], { top: 0.52 }),
+  F('ga_kiosk', 'floor', 4, 4, 2.4, 'kiosco con techo de rayas y foquitos', 'gazebo', ['techo', 'postes', 'piso'], { glow: true }),
+  F('ga_campfire', 'floor', 2, 2, 0.55, 'fogata con piedras y bombones', 'campfire', ['piedras', 'leña', 'fuego'], { glow: true }),
+  // ── little buildings and helpers ──
+  F('ga_arch', 'floor', 3, 1, 1.9, 'arco de madera con rosas', 'rose arch', ['madera', 'hojas', 'rosas']),
+  F('ga_well', 'floor', 2, 2, 1.6, 'pozo de los deseos con su cubeta', 'wishing well', ['piedra', 'techo', 'cubeta']),
+  F('ga_windmill', 'floor', 2, 2, 2.1, 'molinito de viento que gira', 'windmill', ['torre', 'aspas', 'techo']),
+  F('ga_pethouse', 'floor', 2, 2, 1.05, 'casita para la mascota con su huella', 'pet house', ['paredes', 'techo', 'huella']),
+  F('ga_lamp', 'floor', 1, 1, 1.4, 'farol de jardín', 'garden lamp', ['poste', 'luz'], { glow: true }),
+  F('ga_beehive', 'floor', 1, 1, 0.95, 'colmena con abejitas que dan vueltas', 'beehive', ['panal', 'techo', 'patas']),
+  F('ga_wheelbarrow', 'floor', 2, 1, 0.6, 'carretilla llena de flores', 'wheelbarrow', ['carretilla', 'flores', 'flores 2']),
+  F('ga_scarecrow', 'floor', 1, 1, 1.35, 'espantapájaros sonriente', 'scarecrow', ['camisa', 'sombrero', 'pantalón']),
+  // ── flat on the ground ──
+  F('ga_path_stone', 'rug', 2, 1, 0.03, 'camino de piedras', 'stepping stones', ['piedras', 'piedras 2']),
+  F('ga_path_brick', 'rug', 2, 1, 0.03, 'camino de ladrillos', 'brick path', ['ladrillos', 'ladrillos 2']),
+  F('ga_petals', 'rug', 3, 3, 0.02, 'alfombra de pétalos', 'petals', ['pétalos', 'pétalos 2']),
+  F('ga_blanket', 'rug', 4, 3, 0.02, 'mantel de picnic de cuadros', 'picnic blanket', ['mantel', 'cuadros']),
+  // ── small things ──
+  F('ga_gnome', 'surface', 1, 1, 0.5, 'duendecito de jardín', 'garden gnome', ['gorro', 'abrigo', 'barba']),
+  F('ga_pinwheel', 'surface', 1, 1, 0.65, 'rehilete que gira', 'pinwheel', ['aspas', 'aspas 2', 'palito']),
+  F('ga_snail', 'surface', 1, 1, 0.3, 'caracol de barro', 'snail', ['concha', 'cuerpo']),
+  F('ga_mushrooms', 'surface', 1, 1, 0.42, 'honguitos que brillan de noche', 'mushrooms', ['gorro', 'puntos'], { glow: true }),
+  F('ga_watering_can', 'surface', 1, 1, 0.36, 'regadera con flores', 'watering can', ['regadera', 'flores']),
+];
+
+/** Every shape a furniture item can use, indoors and outdoors. */
+export const ALL_FURNITURE_MODELS: readonly FurnitureModel[] = [...FURNITURE_MODELS, ...GARDEN_MODELS];
+
+/** Fences and grounds of the garden (ItemDef.style.pattern of kinds 'fence' and 'ground'). The first one of each is the plain default. */
+export const FENCE_PATTERNS: readonly string[] = ['picket', 'hedge', 'stone', 'bamboo', 'pencils', 'trellis', 'lights'];
+export const GROUND_PATTERNS: readonly string[] = ['lawn', 'meadow', 'clover', 'sand', 'pebbles', 'deck', 'flagstone', 'leaves', 'stardust'];
+
 /** Wallpaper and floor patterns the room shader can draw (ItemDef.style.pattern). */
 export const WALL_PATTERNS: readonly string[] = ['plain', 'stripes', 'dots', 'stars', 'clouds', 'waves', 'leaves', 'hearts', 'checks', 'rainbow'];
 export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'checks', 'carpet', 'petate', 'hex', 'clouds', 'sand'];
@@ -325,7 +383,7 @@ export const ALL_ITEM_MODEL_IDS: readonly string[] = [
   ...OUTFIT_MODELS.map(m => m.id),
   ...FIND_MODELS.map(m => m.id),
   ...MISC_MODELS.map(m => m.id),
-  ...FURNITURE_MODELS.map(m => m.id),
+  ...ALL_FURNITURE_MODELS.map(m => m.id),
 ];
 
 /** Plant growth models are derived: the engine shows sprout → the produce's own model. */
