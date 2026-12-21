@@ -318,6 +318,31 @@ export class Thumbs {
       const yaw = m.thumb?.yaw ?? 0.5;
       eye.set(look.x + Math.sin(yaw) * d * 0.92, look.y + d * 0.42, look.z + Math.cos(yaw) * d * 0.92);
       dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+    } else if (req.kind === 'house') {
+      // a player's house, from the door's side; framed by the size of its `frame` stage, feet on the same line
+      const mirror = req.variant ? -1 : 1;
+      const at = (stage: number): THREE.Object3D => modelObject(buildModel('casita', { stage, roof: req.roof, variant: req.variant ?? 0, ...(req.door ? { door: req.door } : {}) }, rng(3)), false);
+      const free = (o: THREE.Object3D): void => o.traverse(x => { const me = x as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+      obj = at(req.stage);
+      const ruler = req.frame !== undefined && req.frame !== req.stage ? at(req.frame) : obj;
+      const b = new THREE.Box3().setFromObject(ruler);
+      if (ruler !== obj) free(ruler);
+      const yaw = -0.42 * mirror, pitch = 0.2;
+      const fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const up = new THREE.Vector3().crossVectors(fwd, right);
+      const c = b.getCenter(new THREE.Vector3()), corner = new THREE.Vector3();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c);
+        const px = corner.dot(right), py = corner.dot(up);
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      const r = Math.max(x1 - x0, y1 - y0) * 0.5;
+      // the feet near the bottom edge of the picture, whatever the height of the house
+      look.copy(c).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, y0 + r);
+      eye.copy(look).addScaledVector(fwd, (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.06 + (b.max.z - b.min.z) * 0.3);
+      dispose = () => free(obj);
     } else if (req.kind === 'pet') {
       // a player's pet: its egg (with the cracks it has so far) or the little one, whole, with what it wears
       const pet = req.pet;

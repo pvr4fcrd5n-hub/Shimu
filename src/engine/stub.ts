@@ -118,6 +118,7 @@ export function createStubWorld(): StubWorld {
       if (req.kind === 'item') return placeholder(req.item, size);
       if (req.kind === 'npc') return placeholder(req.npc, size);
       if (req.kind === 'pet') return placeholder(req.pet.stage + ' ' + req.pet.species, size);
+      if (req.kind === 'house') return placeholder('house ' + req.stage, size);
       return placeholder(req.avatar.species, size);
     },
     on(ev, fn) {

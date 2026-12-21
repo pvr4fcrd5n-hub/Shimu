@@ -162,7 +162,9 @@ export type ThumbRequest =
   | { kind: 'item'; item: ItemId; size?: number }
   | { kind: 'avatar'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: 'bust' | 'full' }
   | { kind: 'npc'; npc: NpcId; size?: number }
-  | { kind: 'pet'; pet: PetLook; size?: number };
+  | { kind: 'pet'; pet: PetLook; size?: number }
+  /** A player's house at a stage of its growth (0 casita … 4 mansión); `frame`: the stage whose size sets the picture's scale, so two pictures compare. */
+  | { kind: 'house'; stage: number; roof: string; door?: string; variant?: number; frame?: number; size?: number };
 
 export interface ViewInsets { top: number; right: number; bottom: number; left: number }
 

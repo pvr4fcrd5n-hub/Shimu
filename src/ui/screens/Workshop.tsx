@@ -3,15 +3,18 @@
  *   Papel y pisos  today's wallpapers and floors (`styleStock`: four a day; the ones of a shop tier
  *                  that just opened wear a "Nuevo" ribbon). A card opens its sheet → `buy` →
  *                  "¡Es tuyo!" and "Ponerlo ahora" (`setRoomStyle`). Each one is owned once.
- *   Ampliar        "Ampliar mi casita" (`room.expansion`): the floor now and the next one drawn side
- *                  by side, what it takes (level, pearls) with a tick or what is still missing, one
- *                  big button → confirm → `expandRoom` → confetti and "Ir a mi casita".
+ *   Ampliar        "Ampliar mi casita" (`room.expansion`): the player's own house now and the next one
+ *                  side by side (same scale), what it takes (level, pearls) with a tick or what is
+ *                  still missing, one big button → confirm → `expandRoom` → confetti and "Ir a mi
+ *                  casita". Under it, the five houses it can become, up to the mansion.
  * Castor hosts with a short line that changes with the tab and with what just happened.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { room as roomInfo, styleStock, type ShopEntry } from '../../core/selectors';
+import { HOUSE_NAMES, houseStage } from '../../core/home';
+import { houses, room as roomInfo, styleStock, type ShopEntry } from '../../core/selectors';
+import { islandLayout } from '../../data/islands';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
-import { useApp, useProfile, useProfileId, useSave } from '../app/context';
+import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, Sheet, Tabs, confetti, cx, formatNumber } from '../kit';
 import { Host, ItemPic, Price, centerOf, plural, useOnce } from './shop/parts';
 import './Workshop.css';
@@ -43,6 +46,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
   const pearls = profile.wallet.pearls;
   const e = info.expansion;
   const entry = picked ? stock.find(x => x.item === picked) ?? null : null;
+  const stage = houseStage(info.size);
   const allMine = stock.length > 0 && stock.every(x => x.owned > 0);
 
   const line = said ?? (tab === 'styles'
@@ -110,9 +114,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
             {grewFrom !== null ? (
               <>
                 <div class="s-wk__sizes">
-                  <Floor cells={grewFrom} faded />
-                  <Icon name="next" size={34} class="s-wk__arrow" />
-                  <Floor cells={info.size} pop />
+                  <House stage={stage} big pop />
                 </div>
                 <h3 class="s-wk__h">¡Tu casita creció!</h3>
                 <p class="s-wk__text">Ahora es una <b>{info.house}</b> de {info.size}×{info.size}. Tus muebles siguen en su lugar.</p>
@@ -120,7 +122,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
               </>
             ) : e.next === null ? (
               <>
-                <div class="s-wk__sizes"><Floor cells={info.size} pop /></div>
+                <div class="s-wk__sizes"><House stage={stage} big pop /></div>
                 <h3 class="s-wk__h">¡Tu casita ya es una {info.house}!</h3>
                 <p class="s-wk__text">Mide {info.size}×{info.size}: es la más grande. ¡Llénala de cosas bonitas!</p>
                 <Button variant="secondary" size="lg" icon="home" onClick={goHome}>Ir a mi casita</Button>
@@ -128,9 +130,9 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
             ) : (
               <>
                 <div class="s-wk__sizes">
-                  <Floor cells={info.size} />
+                  <House stage={stage} frame={stage + 1} name={info.house} />
                   <Icon name="next" size={34} class="s-wk__arrow" />
-                  <Floor cells={e.next} next />
+                  <House stage={stage + 1} name={e.name ?? ''} next />
                 </div>
                 <h3 class="s-wk__h">Ampliar mi casita</h3>
                 <p class="s-wk__text">Castor la convierte en una <b>{e.name}</b> de {e.next}×{e.next}: crece por dentro y por fuera.</p>
@@ -145,6 +147,7 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
                 </Button>
               </>
             )}
+            <Ladder stage={stage} />
           </div>
         )}
       </div>
@@ -167,13 +170,45 @@ function WorkshopScreen({ props, close }: ScreenComponentProps<'workshop'>) {
   );
 }
 
-/** A little floor of `cells` × `cells` squares, drawn to scale (8, 10 and 12 look different). */
-function Floor({ cells, next, faded, pop }: { cells: number; next?: boolean; faded?: boolean; pop?: boolean }) {
+/** The player's own house on the island (its roof, its door), as it looks at a stage. */
+function useMyHouse(stage: number, frame: number | undefined, size: number): string | undefined {
+  const pid = useProfileId();
+  const mine = useSave((s, env) => (pid ? houses(s, env, pid).find(h => h.mine) ?? null : null), [pid]);
+  const spots = islandLayout('shimu')?.spots.filter(s => s.service === 'home') ?? [];
+  const spot = mine ? spots[mine.lot] : undefined;
+  const lot = islandLayout('shimu')?.props.find(q => q.id === (spot?.prop ?? spot?.id))?.params ?? {};
+  return useThumb(mine?.roof ? {
+    kind: 'house', stage, roof: mine.roof, size, variant: Number(lot.variant ?? 0),
+    ...(lot.door ? { door: String(lot.door) } : {}), ...(frame !== undefined ? { frame } : {}),
+  } : null);
+}
+
+/** One house. `frame`: drawn at the scale of that stage, so the house now and the next one compare. */
+function House({ stage, frame, name, next, big, pop }: { stage: number; frame?: number; name?: string; next?: boolean; big?: boolean; pop?: boolean }) {
+  const src = useMyHouse(stage, frame, 200);
   return (
-    <span class={cx('s-wk__floor', next && 'is-next', faded && 'is-faded', pop && 'is-pop')} style={{ '--n': String(cells) } as Record<string, string>}>
-      <span class="s-wk__tiles" aria-hidden="true" />
-      <b>{cells}×{cells}</b>
+    <span class={cx('s-wk__house', next && 'is-next', big && 'is-big', pop && 'is-pop')}>
+      <span class="s-wk__house-pic" aria-hidden="true">{src && <img src={src} alt="" draggable={false} />}</span>
+      {name && <b>{name}</b>}
     </span>
+  );
+}
+
+/** The five houses, from the casita to the mansion: where it is now and how far it can go. */
+function Ladder({ stage }: { stage: number }) {
+  return (
+    <ol class="s-wk__ladder" aria-label="Así puede crecer tu casita">
+      {HOUSE_NAMES.map((name, i) => <Rung key={name} name={name} i={i} stage={stage} />)}
+    </ol>
+  );
+}
+function Rung({ name, i, stage }: { name: string; i: number; stage: number }) {
+  const src = useMyHouse(i, HOUSE_NAMES.length - 1, 96);
+  return (
+    <li class={cx('s-wk__rung', i === stage && 'is-now', i < stage && 'is-past')} aria-current={i === stage ? 'step' : undefined}>
+      <span class="s-wk__rung-pic" aria-hidden="true">{src && <img src={src} alt="" draggable={false} />}</span>
+      <span>{name}</span>
+    </li>
   );
 }
 
