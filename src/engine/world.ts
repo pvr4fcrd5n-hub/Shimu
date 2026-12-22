@@ -689,8 +689,9 @@ class WorldImpl implements World {
 
   private syncStudio(): void {
     if (!this.stage) return;
-    const look = this.modeV === 'creator' ? this.previewLook : this.playerLook;
-    const key = JSON.stringify([look, this.rideShown]);
+    const trying = this.modeV === 'creator', look = trying ? this.previewLook : this.playerLook;
+    const rides = trying ? !!look.outfit.ride : this.rideShown; // (what is tried on is there to be seen)
+    const key = JSON.stringify([look, rides]);
     if (key === this.studioKey && this.studioCritter) return;
     this.studioKey = key;
     if (!this.studioCritter) {
@@ -703,7 +704,7 @@ class WorldImpl implements World {
     wearParts(this.studioCritter, look.outfit);
     // Paseos: the preview shows the character on what it is trying
     this.studioRide?.dispose();
-    this.studioRide = this.rideShown ? rideOf(look.outfit, this.studioCritter.def.scale, 1) : null;
+    this.studioRide = rides ? rideOf(look.outfit, this.studioCritter.def.scale, 1) : null;
     if (this.studioRide) { this.studioRide.show(); this.studio.add(this.studioRide.group); }
     else { this.studioCritter.ridePose.w = 0; this.studioCritter.float = 0; this.studioCritter.root.position.set(0, 0, 0); this.studioCritter.root.rotation.set(0, this.studioYaw, 0); }
   }

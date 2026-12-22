@@ -1,7 +1,7 @@
 /**
  * Look-dev gallery (not shipped to players): renders the stage, an island, models and critters
  * with URL parameters so screenshots can be compared.
- *   ?view=island|top|models|critters|room|story   &hour=12.5   &cam=x,y,z,tx,ty,tz   &q=high|medium|low
+ *   ?view=island|top|models|critters|room|story|thumbs   &hour=12.5   &cam=x,y,z,tx,ty,tz   &q=high|medium|low
  */
 import * as THREE from 'three';
 import { Stage } from '../engine/render/stage';
@@ -50,6 +50,11 @@ async function main(): Promise<void> {
     // the inside of a casita (see galleryRoom.ts for its parameters)
     const mod = await import('./galleryRoom');
     await mod.show(stage, params, extras);
+  } else if (view === 'thumbs') {
+    // the shops' little pictures (see galleryThumbs.ts for its parameters)
+    await (await import('./galleryThumbs')).thumbsPage(params);
+    (window as unknown as { __ready: boolean }).__ready = true;
+    return;
   } else if (['story', 'set', 'cutouts', 'props', 'cast', 'covers', 'library'].includes(view)) {
     // the library's books (see galleryStory.ts for its parameters)
     const mod = await import('./galleryStory');

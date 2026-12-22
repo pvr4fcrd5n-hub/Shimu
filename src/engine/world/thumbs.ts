@@ -36,7 +36,7 @@ const SLOT_VIEW: Record<OutfitSlot, { x: number; y: number | 'head'; dy?: number
   head: { x: 0, y: 'head', dy: 0.1, r: 0.35, yaw: 0.42, pitch: 0.1 },
   face: { x: 0, y: 'head', dy: -0.03, r: 0.29, yaw: 0.3, pitch: 0.04 },
   neck: { x: 0, y: 0.47, r: 0.26, yaw: 0.4, pitch: 0.1 },
-  body: { x: 0, y: 0.3, r: 0.31, yaw: 0.45, pitch: 0.12 },
+  body: { x: 0, y: 0.264, r: 0.285, yaw: 0.45, pitch: 0.12 },
   back: { x: 0, y: 0.36, r: 0.33, yaw: Math.PI - 0.62, pitch: 0.14 },
   hand: { x: -0.2, y: 0.27, r: 0.25, yaw: -0.35, pitch: 0.1 },
   // (shoes are drawn alone, as a pair: see `shoePair`; this is only the fallback)
@@ -66,6 +66,23 @@ function partBoxes(root: THREE.Object3D): Map<number, THREE.Box3> {
     out.set(n++, box);
   });
   return out;
+}
+
+/**
+ * The doll is framed close to the piece, so its head or its legs may run off the picture: there it melts
+ * away instead of ending in a straight cut. (The piece itself always fits: only the doll reaches a side.)
+ */
+function fadeCut(img: ImageData, px: number): void {
+  const d = img.data, long = Math.round(px * 0.2), at = (x: number, y: number): number => (y * px + x) * 4 + 3;
+  const side = (alpha: (i: number) => number): boolean => { let n = 0; for (let i = 0; i < px; i++) if (d[alpha(i)] > 40) n++; return n > px * 0.03; };
+  const top = side(i => at(i, 0)), bottom = side(i => at(i, px - 1)), left = side(i => at(0, i)), right = side(i => at(px - 1, i));
+  if (!(top || bottom || left || right)) return;
+  const soft = (n: number): number => { const k = Math.min(1, Math.max(0, (n + 0.5) / long)); return k * k * (3 - 2 * k); };
+  for (let y = 0; y < px; y++) {
+    const ky = (top ? soft(y) : 1) * (bottom ? soft(px - 1 - y) : 1);
+    if (ky === 1 && !left && !right) continue;
+    for (let x = 0; x < px; x++) d[at(x, y)] *= ky * (left ? soft(x) : 1) * (right ? soft(px - 1 - x) : 1);
+  }
 }
 
 /** Rounded rectangle centred on the origin, in the xy plane. */
@@ -474,6 +491,7 @@ export class Thumbs {
         img.data[dst + x + 3] = a;
       }
     }
+    if (this.isOutfit(req)) fadeCut(img, px);
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL('image/png');
   }

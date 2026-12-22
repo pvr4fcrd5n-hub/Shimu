@@ -85,6 +85,13 @@
 .dy-parts.is-many .dy-part { gap: 1px; padding: 2px 4px 2px 2px; font-size: 16px; }
 .dy-parts.is-many .dy-part__pic { width: 22px; }
 .dy-parts.is-many .dy-part__brush { left: 2px; rotate: 14deg; }
+/* four of them on an upright phone: the brush above, the whole width for the name */
+@media (max-aspect-ratio: 9/10) and (max-width: 519px) {
+  .dy-parts.is-four .dy-part { flex-direction: column; gap: 0; min-height: 64px; padding: 3px 2px 5px; overflow: hidden; }
+  .dy-parts.is-four .dy-part__pic { width: 30px; height: 36px; }
+  .dy-parts.is-four .dy-part__brush { left: 7px; top: -16px; }
+  .dy-parts.is-four .dy-part__name { text-align: center; }
+}
 
 /* the tray of pots */
 .dy-tray {

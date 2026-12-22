@@ -116,7 +116,7 @@ export default async function ({ page, shot, s, wait, log }) {
   need(await s(x => x.ui.get().stack.filter(e => e.id === 'room').length) === 1, 'one casita is open, not two');
   await press(page.locator('.s-room__tab[data-tab=style]'), 900);
   await shot('12e-estilo-max');
-  need(await page.locator('.s-room__grow.is-tap').count() === 0 && await page.locator('.s-room__grow[data-grow=max]').count() === 1, 'at the biggest size the card is no longer a button');
+  need(await page.locator('.s-room__grow.is-tap').count() === 1, 'the next size asks for its own pearls: the card is there to tap again');
 
   // ---- level 15: the card with the gift, the menu line, the shelves with the new things first
   await calm();

@@ -29,7 +29,7 @@ const BACK: Partial<Record<OutfitSlot, number>> = { back: Math.PI };
 
 /** How close the piece is seen: height and size of the view, in metres (the character is about one metre tall). */
 const NEAR: Partial<Record<OutfitSlot, { y: number; tall: number }>> = {
-  head: { y: 0.78, tall: 1.25 }, face: { y: 0.68, tall: 1 }, neck: { y: 0.5, tall: 1.15 }, body: { y: 0.45, tall: 1.2 }, feet: { y: 0.42, tall: 1.28 },
+  head: { y: 0.78, tall: 1.25 }, face: { y: 0.68, tall: 1 }, neck: { y: 0.5, tall: 1.15 }, body: { y: 0.45, tall: 1.2 }, feet: { y: 0.42, tall: 1.28 }, ride: { y: 0.4, tall: 1.36 },
 };
 const NEAR_ALL = { y: 0.54, tall: 1.5 };
 /** While it jumps for joy: room for the ears and the stars. */
@@ -166,12 +166,12 @@ function DyeScreen({ props, close }: ScreenComponentProps<'dye'>) {
                   {short ? shortText(short) : cost ? `Pintar por ${formatNumber(cost)} perlas` : 'Dejar así, ¡gratis!'}
                 </Button>
               ) : !worn ? (
-                <Button tone="berry" size="lg" block icon="shirt" onClick={wear}>Ponérmelo</Button>
+                <Button tone="berry" size="lg" block icon={slot === 'ride' ? 'ride' : 'shirt'} onClick={wear}>{slot === 'ride' ? 'Usarlo' : 'Ponérmelo'}</Button>
               ) : (
                 <Button variant="secondary" size="lg" block icon="check" onClick={close}>¡Me gusta así!</Button>
               )
           }>
-          <div class={cx('dy-parts', n > 2 && 'is-many')} role="tablist" aria-label="Partes">
+          <div class={cx('dy-parts', n > 2 && 'is-many', n > 3 && 'is-four')} role="tablist" aria-label="Partes">
             {names.map((name, i) => (
               <button type="button" role="tab" key={i} aria-selected={part === i} class={cx('dy-part', part === i && 'is-on')} onClick={() => { uiSound('tap'); setPart(i); }} data-part={i}>
                 <span class="dy-part__pic"><Brush hex={colors[i]!} class="dy-part__brush" /></span>
