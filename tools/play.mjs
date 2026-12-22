@@ -4,11 +4,13 @@
  *
  *   node tools/play.mjs --port 5173 --scenario tools/scenarios/first-day.mjs --out shots/play
  *                       [--preset phone|tablet|phone-land|tablet-small|tablet-port | --size 667x375] [--time 11] [--dpr 1] [--keep-save]
- *                       [--stub] [--quality low|medium|high]
+ *                       [--stub] [--quality low|medium|high] [--old]
  *
  *   --stub       no 3D world (URL flag stub=1): the screens work the same and the page starts in
  *                seconds; use it for scenarios that only test screens.
  *   --keep-save  do not start from an empty save (for scenarios that reload the page).
+ *   --old        what an iPad that stopped updating at iPadOS 15 would find missing (`OLD` below): its browser is not this
+ *                one, but a file it could not read does not load here either, and what the page asks for is not there.
  *
  * The scenario module default-exports `async ({ page, shot, tap, s, wait, log }) => {}`:
  *   shot(name)        numbered screenshot
@@ -38,8 +40,29 @@ const [w, h] = typeof opt('size') === 'string' ? opt('size').split('x').map(Numb
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, locale: 'es-MX' });
+const old = !!opt('old');
+const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, locale: 'es-MX', ...(old && { serviceWorkers: 'block' }) });
 const page = await ctx.newPage();
+/** What came to Safari after 15.4, taken away before the page starts. */
+const OLD = () => {
+  const typed = Object.getPrototypeOf(Int8Array.prototype), sets = ['union', 'intersection', 'difference', 'symmetricDifference', 'isSubsetOf', 'isSupersetOf', 'isDisjointFrom'];
+  for (const [from, names] of [
+    [Array.prototype, ['toSorted', 'toReversed', 'toSpliced', 'with']], [typed, ['toSorted', 'toReversed', 'with']], [Array, ['fromAsync']], [Object, ['groupBy']], [Map, ['groupBy']], [Set.prototype, sets],
+    [Promise, ['withResolvers', 'try']], [AbortSignal, ['timeout', 'any']], [String.prototype, ['isWellFormed', 'toWellFormed']], [URL, ['canParse', 'parse']], [ReadableStream.prototype, [Symbol.asyncIterator, 'values']],
+    [Element.prototype, ['checkVisibility', 'moveBefore']], [HTMLElement.prototype, ['showPopover', 'hidePopover', 'togglePopover']], [Document.prototype, ['startViewTransition']], [CSS, ['registerProperty']],
+    [Navigator.prototype, ['connection', 'deviceMemory', 'wakeLock', 'userAgentData', 'getBattery', 'vibrate', 'gpu', 'scheduling']], [Screen.prototype, ['orientation']],
+    [window, ['OffscreenCanvas', 'requestIdleCallback', 'cancelIdleCallback', 'CompressionStream', 'DecompressionStream', 'scheduler', 'Iterator', 'documentPictureInPicture']],
+  ]) for (const n of names) delete from[n];
+};
+if (old) {
+  await ctx.addInitScript(OLD);
+  await ctx.route('**/*', async route => {
+    if (!['document', 'script', 'stylesheet'].includes(route.request().resourceType())) return route.continue();
+    const answer = await route.fetch(), text = await answer.text();
+    if (/\(\?<[=!]/.test(text)) return route.fulfill({ response: answer, body: `throw new SyntaxError(${JSON.stringify(`Invalid regular expression: invalid group specifier name (${route.request().url()})`)});` });
+    return route.fulfill({ response: answer, body: text.replaceAll('color-mix(', 'color-mixx(').replaceAll('@container', '@containerx').replace(/overflow: ?clip/g, 'overflow: clipx') });
+  });
+}
 const errors = [], consoleErrors = [];
 page.on('pageerror', e => errors.push(String(e).split('\n')[0]));
 page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().split('\n')[0]); });

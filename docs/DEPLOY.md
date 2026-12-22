@@ -48,6 +48,7 @@ family asked for one, and only from a tree that was checked as a whole. Cloudfla
 3. `npm run site:check` — the Worker and its settings bundle as Cloudflare will bundle them.
 4. `npm run site:dev`, then play it in a phone-sized and a tablet-sized window
    (`node tools/play.mjs --port 8787 …`): first run, a day of quests, a lesson, the parent area.
+   Once with `--old` too (`first-day` is enough): an iPad that no longer updates must still open it.
    With the family cloud on, also `node tools/cloud-http-check.mjs http://127.0.0.1:8787`.
 5. Make the release commit — first line `Release: <what is new>` — as the **last commit of its
    push** (Cloudflare builds only the newest commit of a push; a `[skip ci]` commit on top of it

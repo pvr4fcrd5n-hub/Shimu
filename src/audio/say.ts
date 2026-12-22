@@ -77,7 +77,7 @@ const RULES: Record<Lang, Rule[]> = {
     [/(\d+)\/(\d+)/, (m, a, b) => (PART[b] ? `${numberEs(+a, 'm')} ${PART[b]}${+a > 1 ? 's' : ''}` : `${numberEs(+a)} sobre ${numberEs(+b)}`)],
     [/(\d+)D\b/, (m, n) => `${numberEs(+n)} D`],
     // a square of a map: "B3"
-    [/(?<![\p{L}\p{N}])(\p{Lu})(\d{1,2})(?![\p{L}\p{N}])/u, (m, letter, n) => `${letter} ${numberEs(+n)}`],
+    [/(\p{Lu})(\d{1,2})(?![\p{L}\p{N}])/u, (m, letter, n, before) => (/[\p{L}\p{N}]$/u.test(before) ? null : `${letter} ${numberEs(+n)}`)],
     // a list with numbers: "1. Lee… 2. Busca…"
     [/(\d+)\. (?=\p{Lu})/u, (m, n, before) => (before && !/[.:] $/.test(before) ? null : `${numberEs(+n)}: `)],
     [/\d{1,3}(?:,\d{3})+(?!\d)|\d+/, (m, before, after) => {

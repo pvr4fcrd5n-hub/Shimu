@@ -35,7 +35,8 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     if (at) await s((x, p) => x.dev.teleport(p.x, p.z), at);
     await wait(500);
   };
-  const waitFor = (fn, arg, ms = 60000) => page.waitForFunction(`(${fn.toString()})(window.__shimu, ${JSON.stringify(arg ?? null)})`, null, { timeout: ms }).then(() => true, () => false);
+  // (asked again and again from here: the site lets nobody turn a text into code inside the page)
+  const waitFor = async (fn, arg, ms = 60000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(120)) if (await s(fn, arg)) return true; return false; };
   const sceneOpen = () => page.waitForSelector('.s-scene [class*="k-say"]', { timeout: 60000 }).then(() => true, () => false);
   const fits = sel => page.evaluate(q => [...document.querySelectorAll(q)].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.top < -0.5 || r.left < -0.5 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5); }).map(el => String(el.className).slice(0, 60)), sel);
   let odd = [];

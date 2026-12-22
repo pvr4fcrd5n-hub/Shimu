@@ -335,7 +335,8 @@ npm test             # vitest (core logic, content validation)
 npm run build        # production build into dist/ (relative base, works on any sub-path)
 node tools/shot.mjs --url <url> --out <png> [--preset phone|tablet] [--eval "js"]   # screenshots
 node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir> --preset phone|tablet|phone-land
-                     # play a script in a real browser against the dev server; the two general ones:
+                     # play a script in a real browser against the dev server (`--old`: without what an iPad that stopped at
+                     # iPadOS 15 lacks; the game must open and work there, see tests/app/old_devices.test.ts); the two general ones:
                      #   screens-sweep  every screen, what is cut off, one picture each
                      #   shops-flow     Tito's and Castor's shops by tapping, then level 15 (ok/FAIL per step)
                      #   hide           Escondidas: a whole game with taps, and one left half-way (LEVEL=10)

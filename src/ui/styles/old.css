@@ -1,0 +1,19 @@
+/* For browsers that cannot mix two colours (Safari before 16.2, on the iPads that stopped updating). A rule with a colour
+ * it cannot mix loses that whole line, whatever stands before it, so what would be left without its ground is painted here
+ * again, plainly. Shadows, glows and the colour of a text may go: the text keeps the ink of the page.
+ * `:root` puts these above the screens' own files, which arrive later. Seen with `node tools/play.mjs … --old`. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  :root .s-wk__pic.s-ppl__pic { background: var(--c-peach-soft); }
+  :root .c-plate { background: var(--c-paper-hi); border-color: var(--acc); box-shadow: 0 5px 0 rgb(var(--shadow-rgb) / 0.22), var(--shadow-hud); }
+  :root .c-plate__tape { background: var(--fur); opacity: 0.6; }
+  :root .s-cine__art { background: radial-gradient(circle at 50% 44%, rgb(255 255 255 / 0.34), transparent 52%, rgb(31 23 70 / 0.46)), var(--c); }
+  :root .s-cine__rays { background: repeating-conic-gradient(from 0deg at 50% 46%, rgb(255 255 255 / 0.16) 0 11deg, transparent 11deg 22.5deg); }
+  :root .s-cine__emblem .lo { fill: var(--c); filter: brightness(0.8); }
+  :root .s-cine__hills { fill: var(--c); filter: brightness(0.5); }
+  :root .s-chimes__bit.is-lit i { background: var(--c); }
+  :root .bq-pot__paint { background: radial-gradient(90% 90% at 38% 28%, rgb(255 255 255 / 0.2), transparent 58%), var(--paint); }
+  :root .s-race__planet { background: linear-gradient(100deg, var(--a), var(--b)); }
+  :root .s-race__chip { box-shadow: 0 3px 0 rgb(90 58 96 / 0.4); }
+  :root .s-chimes__keys button { box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.7), 0 6px 0 var(--c); }
+  :root .s-geodes-gems__gem { background: #fffdf9; }
+}

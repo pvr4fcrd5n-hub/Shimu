@@ -139,3 +139,12 @@ tree, not after every small edit.
   `--disable-field-trial-config` (the library passes that flag; a hand-started browser must too).
 - **Update letters and caches.** After a release, check the page from a browser that had the old
   version (service worker), not only a fresh one.
+- **The device nobody here has.** A build target turns newer syntax into older one, but not the inside of
+  a search pattern: one look-behind `(?<!…)` in the first file and Safari before 16.4 loads nothing at all,
+  while every check in Chromium is green. Two cheap nets: a test that reads the sources for what came after
+  the oldest browser promised, and a play-through with those things taken away before the page starts
+  (`tools/play.mjs … --old` in Shimu: it also blanks the CSS functions that browser does not know, so the
+  fallbacks are seen). A line of CSS with a `var()` and a function the browser does not know loses the whole
+  property, not only that line: the fallback goes in `@supports not (…)`, never in the line before.
+- **A script for the built site** cannot use what the site's security rule refuses: `waitForFunction` with a
+  text becomes `eval` in the page. Ask from outside with `evaluate`, again and again.
