@@ -50,7 +50,8 @@ import type { ConstellationDef, StoryMeta } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
 import { owned } from './common';
 import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady } from './potions';
-import { payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
+import { chaptersDone, payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
+import { filmPays, filmsOf, premiereFilm } from './cinema';
 import { GAME_IDS, gameInfo, type GameInfo } from './games';
 import {
   asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
@@ -1732,6 +1733,10 @@ export interface StoryInfo {
   of: number;
   /** What finishing it now would pay, without the perfect bonus. */
   pays: Reward;
+  /** Level 4: what each chapter not read yet pays, before the last (that one pays `pays`). Null when none is left or it has no chapters. */
+  chapterPays: Reward | null;
+  /** Level 4: chapters already finished, for the lit moons (all of `parts` once the story was read; 0 without chapters). */
+  chaptersPaid: number;
 }
 
 export interface ShelfInfo {
@@ -1774,13 +1779,15 @@ export function library(save: SaveFile, env: SelectorEnv, pid: ProfileId): Libra
   const cat = env.data.library;
   const out: LibraryInfo = { shelves: [], read: 0, total: 0, wild: null };
   if (!p || !cat) return out;
-  for (const sh of cat.shelves) {
+  for (const sh of cat.shelves.filter(s => !s.film)) {
     const stories: StoryInfo[] = cat.stories.filter(x => shelfOf(env.data, x.id)?.id === sh.id).map(x => {
       const times = timesRead(p, x.id);
       const r = times ? p.library!.read[x.id] : null;
       const open = storyOpen(p, env.data, x.id);
+      const parts = x.parts ?? 0, before = Math.max(0, parts - 1), done = Math.min(before, chaptersDone(p, x.id));
       return {
-        id: x.id, title: x.title, english: x.english, level: x.level, cover: x.cover, parts: x.parts ?? 0, starring: x.starring ?? null, mark: p.library?.marks[x.id] ?? null, open, wild: !open,
+        id: x.id, title: x.title, english: x.english, level: x.level, cover: x.cover, parts, starring: x.starring ?? null, mark: p.library?.marks[x.id] ?? null, open, wild: !open,
+        chapterPays: times === 0 && done < before ? { ...CONFIG.library.chapter } : null, chaptersPaid: times ? parts : done,
         times, last: r?.last ?? null, right: r?.right ?? 0, of: r?.of ?? 0, pays: payFor(p, x, env.day),
       };
     });
@@ -1793,5 +1800,59 @@ export function library(save: SaveFile, env: SelectorEnv, pid: ProfileId): Libra
     out.total += stories.length;
   }
   out.wild = wildBook(p, env.data, env.day)?.id ?? null;
+  return out;
+}
+
+// ───────────── Cine Luciérnaga ─────────────
+
+export interface FilmInfo {
+  id: string;
+  title: string;
+  english: string;
+  cover: StoryMeta['cover'];
+  /** Seen (always open), today's premiere, or for another day (closed until then). */
+  state: 'seen' | 'today' | 'later';
+  times: number;
+  /** What watching it to the end pays now (a `later` one: the day it opens), without the perfect bonus. */
+  pays: Reward;
+}
+
+export interface CinemaInfo {
+  films: FilmInfo[];
+  /** Today's premiere while it waits; null once seen today, or when there are no new ones. */
+  today: string | null;
+  seen: number;
+  total: number;
+  /** The film shelf (its id, as in `FilmResult.shelfDone`) and its prize for seeing all of it. */
+  shelf: string | null;
+  prize: ItemId | null;
+  prizeName: string;
+  prizeWon: boolean;
+}
+
+/** The cinema's programme for a player, in catalogue order (empty while the catalogue has no films). */
+export function cinema(save: SaveFile, env: SelectorEnv, pid: ProfileId): CinemaInfo {
+  const p = getProfile(save, pid);
+  const out: CinemaInfo = { films: [], today: null, seen: 0, total: 0, shelf: null, prize: null, prizeName: '', prizeWon: false };
+  const all = p ? filmsOf(env.data) : [];
+  if (!p || !all.length) return out;
+  out.today = premiereFilm(p, env.data, env.day)?.id ?? null;
+  out.films = all.map(x => {
+    const times = timesRead(p, x.id);
+    return {
+      id: x.id, title: x.title, english: x.english, cover: x.cover, state: times ? 'seen' : x.id === out.today ? 'today' : 'later',
+      times, pays: filmPays(p, x.id, env.day),
+    };
+  });
+  out.seen = out.films.filter(x => x.times > 0).length;
+  out.total = all.length;
+  // with several film shelves (one today): the first one whose prize is still to win, else the last
+  const won = (id: string): boolean => !!p.library?.prizes.includes(id);
+  const shelves = env.data.library!.shelves.filter(s => s.film && all.some(x => x.shelf === s.id));
+  const sh = shelves.find(s => !won(s.id)) ?? shelves[shelves.length - 1]!;
+  out.shelf = sh.id;
+  out.prize = sh.prize;
+  out.prizeName = itemOf(env, sh.prize)?.name ?? sh.prize;
+  out.prizeWon = won(sh.id);
   return out;
 }

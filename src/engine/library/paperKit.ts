@@ -35,6 +35,8 @@ export interface PaperSet {
   panels: Panel[];
   /** Light of the scene. */
   light: { color: string; k: number };
+  /** The painted page has fine lines (tiles, boards, a rug): it needs a finer mesh. */
+  fine?: true;
 }
 
 // ───────────────────────────── cutting ─────────────────────────────
@@ -209,6 +211,13 @@ export function crescent(r: number, e = 0): THREE.Shape {
 export type PropState = Readonly<Record<string, string | number | boolean>>;
 /** Draws a prop: it stands on y = 0, about one character tall. */
 export type PropPainter = (g: Geo, c?: string, o?: PropState) => void;
+/** A prop made of more than one sheet: glass, a halo of light, parts that move. */
+export interface PaperThing {
+  /** Each part is its own mesh, in its own material (the plain toy one when not said), moved to `at`. */
+  parts: { build: PropPainter; mat?: THREE.Material; at?: V3 }[];
+  /** Moves the parts (same order as above); `t` in seconds. */
+  move?(parts: THREE.Object3D[], t: number, o: PropState): void;
+}
 
 /** A paper character with a face. */
 export interface CutoutDef {

@@ -15,7 +15,7 @@ import { deliverLetter } from './mail';
 import { approveQuest, ensureDay, refreshAllLifeQuests } from './quests';
 import { newProfile } from './save/defaults';
 import { applySelfApproval, forgetProfileFlags, isStage, READ_ALOUD_FLAG } from './siblings';
-import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str } from './save/validate';
+import { bool, cleanStoryFamily, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str } from './save/validate';
 import { uid } from './util/id';
 import { addReceived, ctxFor, isCopy, isLocal, markFeedLettersReceived, normalizeCode } from './cloud/state';
 import { parseHm } from './util/time';
@@ -168,6 +168,11 @@ export function setOptions(save: SaveFile, ctx: Ctx, patch: Partial<FamilyOption
       from: typeof q.from === 'string' && parseHm(q.from) !== null ? q.from : o.quietHours.from,
       to: typeof q.to === 'string' && parseHm(q.to) !== null ? q.to : o.quietHours.to,
     };
+  }
+  // the whole cast at once; nothing chosen (undefined, null, {}) goes back to the book's own names
+  if ('storyFamily' in p && (p.storyFamily == null || isObj(p.storyFamily))) {
+    const cast = cleanStoryFamily(p.storyFamily);
+    if (cast) o.storyFamily = cast; else delete o.storyFamily;
   }
   return ok(clone(o));
 }

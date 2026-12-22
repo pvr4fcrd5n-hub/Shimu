@@ -6,6 +6,7 @@ import {
 } from '../../src/core/family';
 import { completeLifeQuest } from '../../src/core/quests';
 import { CONFIG } from '../../src/core/config';
+import { migrate } from '../../src/core/save/migrations';
 import type { LifeQuest, RemoteFeed } from '../../src/core/types';
 import { AVATAR, createHarness, prof } from './fixtures';
 
@@ -68,6 +69,31 @@ describe('options and settings', () => {
     expect(off.ok && off.value.selfTasksNeedApproval).toBe(false);
     const st = h.run(s => updateSettings(s, { sfxVolume: 4, voiceRate: 0.1, quality: 'ultra' as never }));
     expect(st).toMatchObject({ sfxVolume: 1, voiceRate: 0.7, quality: 'auto' });
+  });
+
+  it('who is who in the stories is stored clean, whole, and cleaned the same on load', () => {
+    const h = createHarness({ profiles: 1 });
+    const set = (storyFamily: unknown) => {
+      const r = h.run((s, ctx) => setOptions(s, ctx, { storyFamily } as never));
+      if (!r.ok) throw new Error(r.error);
+      return r.value.storyFamily;
+    };
+    const dirty = {
+      a: { id: h.pid() }, b: { id: 'p_far', name: 'Sol' }, c: { name: '  Mar\u202E \n  Azul ' }, bro: ' Rio\u0007 ', pa: '   ', ma: 7,
+      fox: 'Nube de la mañana muy azul', boy: 'x'.repeat(40), other: 'no',
+    };
+    const clean = { a: { id: h.pid() }, b: { id: 'p_far' }, c: { name: 'Mar Azul' }, bro: 'Rio', fox: 'Nube de la mañana', boy: 'x'.repeat(CONFIG.limits.storyNameMax) };
+    expect(set(dirty)).toEqual(clean);
+    expect(set('broken')).toEqual(clean); // as the other options: what cannot be read changes nothing
+    const load = (storyFamily: unknown) => {
+      const raw = JSON.parse(JSON.stringify(h.save));
+      raw.family.options.storyFamily = storyFamily;
+      return migrate(raw, h.now)!.family.options;
+    };
+    expect(load(dirty).storyFamily).toEqual(clean);
+    for (const nobody of [{}, { a: {}, b: { name: ' ' }, c: 'Luna', pa: '' }, 'broken', null]) expect('storyFamily' in load(nobody)).toBe(false);
+    expect(set({ pa: 'Rio' })).toEqual({ pa: 'Rio' });
+    for (const nobody of [undefined, null, {}]) { set({ pa: 'Rio' }); set(nobody); expect('storyFamily' in h.save.family.options).toBe(false); }
   });
 });
 

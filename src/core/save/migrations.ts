@@ -10,14 +10,14 @@ import { CONFIG } from '../config';
 import type {
   BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter, LibraryState,
   Ms, OutfitSlot, PetNeed, PetSpeciesId, PetState, PlacedFurniture, PlantState, PotionState, Profile, ProfileStage, Quest, QuestKind, QuestStatus,
-  RoomState, SaveFile, StudyMode, SubjectId, TaskDef, TaskCategory,
+  RoomState, SaveFile, StoryMark, StudyMode, SubjectId, TaskDef, TaskCategory,
 } from '../types';
 import { OUTFIT_SLOTS, PET_NEEDS, PET_SLOTS, PET_SPECIES, PROFILE_STAGES, SAVE_VERSION } from '../types';
 import { levelForXp, normalizeReward } from '../economy';
 import { cleanText, gardenSizeFor, wornKey } from '../common';
 import { isDayKey } from '../util/time';
 import { blankProfile, defaultFamily, defaultSettings, emptyDay, HOME_ISLAND } from './defaults';
-import { bool, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str, TASK_CATEGORIES } from './validate';
+import { bool, cleanStoryFamily, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str, TASK_CATEGORIES } from './validate';
 import { parseHm } from '../util/time';
 import { normalizeCode } from '../cloud/state';
 
@@ -52,6 +52,10 @@ const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
   // v7 → v8 (Biblioteca Mágica): players may have `library` (absent = nothing read yet, so nothing
   // is added here). Normalization repairs a damaged one.
   { to: 8, up: raw => raw },
+  // v8 → v9 (stories in chapters; Cine Luciérnaga): a library may have `marks`, `premiere` and
+  // `rewatched`, and the family options `storyFamily` (absent = the books' own names). All start empty,
+  // so nothing is added here: normalization fills the library's and cleans what is there.
+  { to: 9, up: raw => raw },
 ];
 
 function upToV5(raw: Raw): Raw {
@@ -262,7 +266,8 @@ function normalizeSettings(v: unknown): SaveFile['settings'] {
 function normalizeFamily(v: unknown): SaveFile['family'] {
   const d = defaultFamily();
   const r = isObj(v) ? v : {};
-  const o = isObj(r.options) ? r.options : {};
+  const { storyFamily, ...o } = (isObj(r.options) ? r.options : {}) as Raw;
+  const cast = cleanStoryFamily(storyFamily);
   const q = isObj(o.quietHours) ? o.quietHours : {};
   const options = {
     ...o,
@@ -277,6 +282,7 @@ function normalizeFamily(v: unknown): SaveFile['family'] {
     showGradeToChild: bool(o.showGradeToChild, d.options.showGradeToChild),
     maxStudyQuestsPerDay: Math.min(CONFIG.limits.maxStudyQuestsPerDayMax, Math.max(0, Math.round(num(o.maxStudyQuestsPerDay, d.options.maxStudyQuestsPerDay)))),
     selfTasksNeedApproval: bool(o.selfTasksNeedApproval, d.options.selfTasksNeedApproval),
+    ...(cast ? { storyFamily: cast } : {}),
   };
   const tasks = recordOf(r.tasks, (val, key) => {
     if (!isObj(val)) return null;
@@ -436,7 +442,8 @@ export function normalizePotions(v: unknown): PotionState {
 
 /**
  * The library card made valid: story and shelf ids this version does not know are kept (a newer
- * version may), a story that was read stays read even with broken numbers, lists have no repeats.
+ * version may), a story that was read stays read even with broken numbers, lists have no repeats. A
+ * mark with no real page or chapter count is dropped; its answers are only put within bounds.
  * Never throws, and a bad part only loses itself.
  */
 export function normalizeLibrary(v: unknown): LibraryState {
@@ -450,8 +457,19 @@ export function normalizeLibrary(v: unknown): LibraryState {
     // a lost date must not lose the story: any past day does
     return { n: int(val.n, 1, L.maxCount), last: isDayKey(val.last) ? val.last : '1970-01-01', right: int(val.right, 0, of), of };
   });
-  const again = isObj(s.again) && isDayKey(s.again.day) ? { day: s.again.day, ids: ids(s.again.ids) } : null;
-  return { read, caught: ids(s.caught), caughtDay: dayOrNull(s.caughtDay), prizes: ids(s.prizes), again, marks: {} };
+  const paid = (x: unknown): LibraryState['again'] => (isObj(x) && isDayKey(x.day) ? { day: x.day, ids: ids(x.ids) } : null);
+  const whole = (x: unknown, min: number, max: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
+  const marks = recordOf(s.marks, (val, key): StoryMark | null => {
+    if (key === '' || !isObj(val) || !whole(val.page, 1, L.maxPages) || !whole(val.done, 0, L.maxParts)) return null;
+    const of = int(val.of, 0, L.maxQuestions);
+    return { page: val.page, done: val.done, right: int(val.right, 0, of), of };
+  });
+  const premiere = isObj(s.premiere) && isDayKey(s.premiere.day) && typeof s.premiere.id === 'string' && s.premiere.id !== ''
+    ? { day: s.premiere.day, id: s.premiere.id } : null;
+  return {
+    read, caught: ids(s.caught), caughtDay: dayOrNull(s.caughtDay), prizes: ids(s.prizes), again: paid(s.again),
+    marks, premiere, rewatched: paid(s.rewatched),
+  };
 }
 
 /** A pet of a species this version does not know is kept as stored up to this many characters of JSON. */
@@ -673,7 +691,7 @@ const KINDS: readonly QuestKind[] = ['life', 'study', 'island'];
 const STATUSES: readonly QuestStatus[] = ['open', 'pending', 'done', 'passed', 'rejected'];
 // 'decorate' and 'visit_home' are the Mi casita Aventuras (core/quests.RoomGoal): without them a
 // reload dropped today's room Aventura, done or not.
-const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home', 'brew', 'story', 'book'];
+const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home', 'brew', 'story', 'book', 'film'];
 const MODES: readonly StudyMode[] = ['learn', 'review', 'exam'];
 const SUBJECTS: readonly SubjectId[] = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'];
 

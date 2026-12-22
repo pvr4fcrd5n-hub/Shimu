@@ -27,7 +27,7 @@ Game = { store: Store<SaveFile>; bus: Bus; status: 'new'|'loaded'|'recovered'|'m
 - After the commit it emits the collected events on the bus.
 - `updatedAt` becomes a strictly increasing logical clock: `max(now, prev+1)`. That gives every change a fresh seed, so a game reloaded from storage continues exactly the same (tested).
 
-**Save version:** `SAVE_VERSION` 3. v1 → v2 adds `Profile.stage` ('peque'), `RoomState.size` (the starting size) and `FamilyOptions.selfTasksNeedApproval` (true); v2 → v3 adds `Profile.received` (`[]`) and the optional `SaveFile.cloud` (family cloud, see "Family cloud" below); old saves load with all their progress.
+**Save version:** `SAVE_VERSION` 9 (each step is told in `src/core/save/migrations.ts`). v1 → v2 adds `Profile.stage` ('peque'), `RoomState.size` (the starting size) and `FamilyOptions.selfTasksNeedApproval` (true); v2 → v3 adds `Profile.received` (`[]`) and the optional `SaveFile.cloud` (family cloud, see "Family cloud" below); old saves load with all their progress. v8 → v9 adds optional parts only: `LibraryState.marks` (`{}`), `.premiere` and `.rewatched` (`null`), and `FamilyOptions.storyFamily` (absent).
 
 **Saving:**
 - Small changes are saved after a 1.5 s debounce.
@@ -117,6 +117,14 @@ Actions without a profile id act on the active profile and roll its day first. E
 | `claimCollection(id): Result<Reward>` | Collection bonus, once. | `reward` (collection) + R |
 | `markSeen(items \| 'all'): Result` | Clears "nuevo" marks. | none |
 
+**Biblioteca Mágica y Cine Luciérnaga** (docs/GAME_DESIGN.md; all written at once)
+| Action | What it does | Events |
+| --- | --- | --- |
+| `finishStory(id, right, of): Result<StoryResult>` | A story read to the end: `{story, first, times, perfect, reward, shelfDone, prize}`. Its mark goes. `not_found` (also for a film), `locked` (still flying), `invalid` (impossible quiz numbers, or the first reading of a story in chapters with a chapter before the last one unread). | `quest_done` (goal `story`) + R |
+| `markStory(id, {page, chapter, right, of}): Result<MarkResult>` | Stories in chapters only: the page they are on, chapters finished in this reading, answers so far → `{story, page, done, reward}`. Each chapter pays `CONFIG.library.chapter` once, on the first reading only; starting over (`chapter: 0`) keeps `done`. `invalid`: no chapters, more than `done + 1`, the last chapter (that is `finishStory`), a page past `maxPages`. | R |
+| `catchBook(id): Result<CatchBookResult>` | Today's runaway book (`locked` for any other). | `quest_done` (goal `book`) + R |
+| `finishFilm(id, right, of): Result<FilmResult>` | A film watched to the end: `{film, first, times, perfect, reward, shelfDone, prize}`. `not_found` (also for a story), `locked` (not seen yet and not today's), `invalid`. | `quest_done` (goal `film`) + R |
+
 **Buzón**
 | Action | What it does | Events |
 | --- | --- | --- |
@@ -168,7 +176,7 @@ New players start with the five starter pieces (`CATALOGS.starterFurniture`) own
 | `addSuggestion(tpl, assignees='all'): Result<TaskDef>` | Adds one suggested task. | `new_day` (possible) |
 | `approveQuest(pid, questId, approve): Result<QuestStatus>` | Approve, or "aún no". `LifeQuest.self?: true` marks a quest from the player's own goal; it waits for this call for as long as it takes. | `quest_done` + R |
 | `approveAll(): Result<number>` | Returns how many were approved. | `quest_done` + R |
-| `setOptions(patch): Result<FamilyOptions>` | Family options. `selfTasksNeedApproval` (Mis metas wait for a parent's OK) also updates every existing goal and today's open quests for them. | none |
+| `setOptions(patch): Result<FamilyOptions>` | Family options. `selfTasksNeedApproval` (Mis metas wait for a parent's OK) also updates every existing goal and today's open quests for them. `storyFamily` (who is who in the Cuentos de Lunaria: `a`, `b`, `c` = `{id}` or `{name}`; `bro`, `pa`, `ma`, `fox`, `boy` = names) is replaced whole and stored clean (names of at most `limits.storyNameMax` 18, empty parts left out); `undefined`, `null` or nothing chosen clears it. | none |
 | `addCoupon(input): Result<CouponDef>`, `updateCoupon(id, patch): Result<CouponDef>` | Create or edit a Premio. | none |
 | `deleteCoupon(id)`, `deliverCoupon(pid, instanceId): Result` | Delete a Premio; mark a bought one delivered. | none |
 | `sendLetter(to: pid \| 'all', {title, body, pearls?, box?, from?}): Result<Letter[]>` | Gift: up to 100 pearls and/or one Cajita. | `letter` |
@@ -236,6 +244,11 @@ All are pure and never mutate.
 - `garden(save, env, pid, plotIds) → {plots: PlotView[], seeds: BagItem[]}`
 - `isQuietTime(save, now) → boolean`
 
+**Biblioteca Mágica y Cine Luciérnaga**
+- `library(save, env, pid) → {shelves: ShelfInfo[], read, total, wild}` (films never in it). Each `StoryInfo` has `mark: {page, done, right, of} | null`, `parts`, `chapterPays: Reward | null` (what each chapter still unread before the last pays; `null` when none is left or there are no chapters) and `chaptersPaid` (chapters finished; `parts` once the story was read).
+- `cinema(save, env, pid) → CinemaInfo = {films: FilmInfo[], today, seen, total, shelf, prize, prizeName, prizeWon}`; `FilmInfo = {id, title, english, cover, state: 'seen'|'today'|'later', times, pays}`. `today` = the premiere still waiting today, or `null`; `shelf` is an id. All empty while the catalogue has no films.
+- `storyFamily(save) → StoryFamilyView`: who is who in the Cuentos de Lunaria, decided (names are `''` where the book's own stays).
+
 **Ropa, Mochila, Álbum**
 - `wardrobe(save, env, pid) → {slot, equipped, pieces: {item, name, rarity, worn, fresh, collection?}[]}[]`, new pieces first.
 - `collections(save, env, pid) → (CollectionProgress & {claimable, kind: 'outfit'|'furniture'})[]`, claimable first. Furniture sets (Cuarto de Nubes …) complete and pay exactly like outfit ones; a standing piece counts as owned.
@@ -279,7 +292,7 @@ All are pure and never mutate.
 - `roomState(save, env, pid) → RoomState | null`: the normalized room itself, for the engine.
 - `placeCheck(save, env, pid, item, at: FurnitureSpot, ignoreUid?) → {ok: true} | {ok: false, error: PlaceError, text}`: drag feedback. `PlaceError` = `'not_furniture'|'out_of_room'|'blocked'|'door'|'window'|'full'`; `text` from `PLACE_ERROR_TEXT` (e.g. door: "Deja libre la puerta para poder pasar.", window: "Ahí está la ventana. Prueba en otro lado."). Pass the dragged piece's uid as `ignoreUid` when moving it.
 - `freeFurniture(save, pid, item) → number`: copies that can still be placed.
-- `npcServices(save, env, pid, npc) → NpcService[]` with `NpcService = {id: NpcServiceId, label, available}` and `NpcServiceId = 'shop'|'furniture'|'boutique'|'balloon'|'mail'|'cafe'|'quests'|'expand'|'styles'`. The talk screen's buttons, in order: the friend's own `NpcDef.service`; Tito (`'shop'`) adds `'furniture'` ("Muebles"); the builder `CONFIG.room.builderNpc` (Castor) adds `'expand'` ("Ampliar mi casita", `available: false` at the biggest size) and `'styles'` ("Papel tapiz y pisos"). Empty for an unknown friend.
+- `npcServices(save, env, pid, npc) → NpcService[]` with `NpcService = {id: NpcServiceId, label, available}` and `NpcServiceId = 'shop'|'furniture'|'boutique'|'balloon'|'mail'|'cafe'|'quests'|'expand'|'styles'|'potions'|'library'|'cinema'`. The talk screen's buttons, in order: the friend's own `NpcDef.service`; Tito (`'shop'`) adds `'furniture'` ("Muebles"); the builder `CONFIG.room.builderNpc` (Castor) adds `'expand'` ("Ampliar mi casita", `available: false` at the biggest size) and `'styles'` ("Papel tapiz y pisos"). Empty for an unknown friend.
 - Error texts: `errorText(code, action)` knows `placeFurniture`, `moveFurniture`, `turnFurniture`, `storeFurniture`, `setRoomStyle` and `expandRoom` (e.g. `expandRoom`/`locked` "Castor podrá ampliar tu casita cuando subas de nivel. ¡Sigue así!", `not_enough_pearls` "Te faltan perlas para ampliar tu casita. ¡Sigue juntando!").
 
 **Gift boxes and Aventuras**

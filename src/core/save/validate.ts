@@ -1,7 +1,7 @@
 /** Defensive validators shared by migrations, the parent area and the remote feed. Never throw. */
 import { CONFIG } from '../config';
 import type {
-  AvatarSpec, CouponDef, Hex, Ms, TaskCategory, TaskDef, TaskSchedule,
+  AvatarSpec, CouponDef, Hex, Heroine, Ms, StoryFamily, TaskCategory, TaskDef, TaskSchedule,
 } from '../types';
 import { SPECIES } from '../types';
 import { cleanText } from '../common';
@@ -29,6 +29,26 @@ export function sanitizeAvatar(raw: unknown, fallback: AvatarSpec = DEFAULT_AVAT
   };
   if (typeof r.marking === 'string' && r.marking.length <= 24) out.marking = r.marking;
   return out;
+}
+
+/**
+ * Who is who in the Cuentos de Lunaria, cleaned: names as any typed name, parts with nothing in them
+ * left out, and undefined when nobody was chosen. A heroine whose player this device does not have is
+ * kept (another device of the family may have it; the selector skips it).
+ */
+export function cleanStoryFamily(raw: unknown): StoryFamily | undefined {
+  const r = isObj(raw) ? raw : {};
+  const text = (v: unknown): string => cleanText(v, CONFIG.limits.storyNameMax).trim(); // the cut may leave a space at the end
+  const heroine = (v: unknown): Heroine | null => {
+    if (!isObj(v)) return null;
+    if (typeof v.id === 'string' && v.id !== '' && v.id.length <= 64) return { id: v.id };
+    const name = text(v.name);
+    return name ? { name } : null;
+  };
+  const out: StoryFamily = {};
+  for (const k of ['a', 'b', 'c'] as const) { const h = heroine(r[k]); if (h) out[k] = h; }
+  for (const k of ['bro', 'pa', 'ma', 'fox', 'boy'] as const) { const name = text(r[k]); if (name) out[k] = name; }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function sanitizeSchedule(raw: unknown): TaskSchedule | null {

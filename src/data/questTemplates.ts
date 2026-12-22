@@ -224,6 +224,12 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
   { id: 'q_mimi_book', title: '¡Se escapó un libro!', subtitle: 'Un libro salió volando. Búscalo y atrápalo.', icon: 'book', island: 'shimu',
     goal: { type: 'book', count: 1 }, npc: 'mimi' },
 
+  // ───────── Cine Luciérnaga ───────── (only offered when that many films can be watched that day; Lumi is no island friend, so no `npc`)
+  { id: 'q_cine_film', title: 'Noche de cine', subtitle: 'Ve una película en el Cine Luciérnaga.', icon: 'tv', island: 'shimu',
+    goal: { type: 'film', count: 1 } },
+  { id: 'q_cine_film2', title: 'Función doble', subtitle: 'Ve 2 películas en el Cine Luciérnaga.', icon: 'tv', island: 'shimu',
+    goal: { type: 'film', count: 2 }, minLevel: 5 },
+
   // ───────── Pesca ───────── (fish only come from the fishing spots: 3 a day at each)
   { id: 'q_fish2', title: 'Pesca 2 peces', subtitle: 'Lanza el anzuelo en el muelle de la isla.', icon: 'fish', island: 'shimu',
     goal: { type: 'collect', tag: 'pez', count: 2 } },

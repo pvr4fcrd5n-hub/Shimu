@@ -74,7 +74,7 @@ export type AnyIslandGoal = IslandGoal;
 function goalTarget(t: IslandQuestTemplate): number {
   const g = t.goal;
   switch (g.type) {
-    case 'collect': case 'water': case 'shake': case 'brew': case 'story': case 'book': return Math.max(1, Math.floor(g.count));
+    case 'collect': case 'water': case 'shake': case 'brew': case 'story': case 'book': case 'film': return Math.max(1, Math.floor(g.count));
     case 'talk': return Math.max(1, g.npcs.length);
     default: return 1;
   }
@@ -132,15 +132,36 @@ function canBrewSomething(ctx: Ctx, p: Profile): boolean {
   return !!first && p.islands.unlocked.includes(first.island);
 }
 
+/** A film: a story whose shelf is the cinema's. It is never on the library's shelves. */
+export const isFilm = (data: Catalogs, story: StoryMeta): boolean => !!data.library?.shelves.find(s => s.id === story.shelf)?.film;
+/** Every film, in catalogue order. */
+export const filmsOf = (data: Catalogs): StoryMeta[] => data.library?.stories.filter(s => isFilm(data, s)) ?? [];
+const storyRead = (p: Profile, id: string): boolean => !!p.library && Object.prototype.hasOwnProperty.call(p.library.read, id);
+
 /**
- * The runaway book flying around today: none before the first finished story, none for the rest of a
+ * Today's film: the first one in the catalogue not seen yet, or null (none left, or a new one was
+ * already seen today). Here for the same reason as `wildBook`: core/cinema re-exports it.
+ */
+export function premiereFilm(p: Profile, data: Catalogs, day: DayKey): StoryMeta | null {
+  return p.library?.premiere?.day === day ? null : filmsOf(data).find(s => !storyRead(p, s.id)) ?? null;
+}
+
+/** How many different films the player can watch on `day`: the ones seen and today's. */
+function filmsToWatch(ctx: Ctx, p: Profile, day: DayKey): number {
+  return filmsOf(ctx.data).filter(s => storyRead(p, s.id)).length + (premiereFilm(p, ctx.data, day) ? 1 : 0);
+}
+
+/**
+ * The runaway book flying around today: none before the first finished story (a film is not one), none for the rest of a
  * day one was caught, else the first wild one neither caught nor read.
  * (Lives here to avoid an import cycle: core/library feeds events back here; it re-exports this.)
  */
 export function wildBook(p: Profile, data: Catalogs, day: DayKey): StoryMeta | null {
   const st = p.library;
-  if (!st || !Object.keys(st.read).length || st.caughtDay === day) return null;
-  return data.library?.stories.find(s => s.wild && !st.caught.includes(s.id) && !Object.prototype.hasOwnProperty.call(st.read, s.id)) ?? null;
+  if (!st || st.caughtDay === day) return null;
+  const films = new Set(filmsOf(data).map(s => s.id));
+  if (!Object.keys(st.read).some(id => !films.has(id))) return null;
+  return data.library?.stories.find(s => s.wild && !films.has(s.id) && !st.caught.includes(s.id) && !storyRead(p, s.id)) ?? null;
 }
 
 /**
@@ -174,7 +195,8 @@ export function pickIslandQuests(
     g.type === 'visit_home' ? !!opts.siblings
     : g.type === 'decorate' ? hasFurniture(ctx, p)
     : g.type === 'brew' ? canBrewSomething(ctx, p)
-    : g.type === 'story' ? !!ctx.data.library?.stories.length
+    : g.type === 'story' ? !!ctx.data.library?.stories.some(s => !isFilm(ctx.data, s))
+    : g.type === 'film' ? filmsToWatch(ctx, p, day) >= Math.max(1, g.count)
     : g.type === 'book' ? wildBook(p, ctx.data, day) !== null
     : true;
   const eligible = ctx.data.questTemplates.filter(t =>
@@ -785,7 +807,9 @@ export type IslandWorldEvent =
   /** A story was finished in the Biblioteca Mágica. */
   | { type: 'story'; story: string }
   /** A runaway book was caught. */
-  | { type: 'book'; story: string };
+  | { type: 'book'; story: string }
+  /** A film was watched to the end at the Cine Luciérnaga. */
+  | { type: 'film'; film: string };
 
 /**
  * Feed a world event to today's open Aventuras. Quests that reach their target complete and pay.
@@ -821,6 +845,7 @@ export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: 
       case 'brew': if (ev.type === 'brew') progress += 1; break;
       case 'story': if (ev.type === 'story') progress += 1; break;
       case 'book': if (ev.type === 'book') progress += 1; break;
+      case 'film': if (ev.type === 'film') progress += 1; break;
     }
     if (progress === q.progress) continue;
     q.progress = Math.min(progress, q.target);

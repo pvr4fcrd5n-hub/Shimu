@@ -48,6 +48,7 @@ import * as telescope from './telescope';
 import * as fishing from './fishing';
 import * as potions from './potions';
 import * as library from './library';
+import * as cinema from './cinema';
 import * as games from './games';
 import * as pet from './pet';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
@@ -232,6 +233,8 @@ export interface GameActions {
   markStory(id: string, at: { page: number; chapter: number; right: number; of: number }): Result<library.MarkResult>;
   /** Today's runaway book was caught on the island (written at once). */
   catchBook(id: string): Result<library.CatchBookResult>;
+  /** Cine Luciérnaga: a film was watched to the end, `right` of `of` questions at the first try (written at once). */
+  finishFilm(id: string, right: number, of: number): Result<cinema.FilmResult>;
   /** Juegos de pensar: a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
   winGame(id: games.GameId, level: number): Result<games.GameResult>;
   // ── Mi mascota (core/pet.ts) ──
@@ -669,6 +672,7 @@ export function createGame(opts: GameOptions): Game {
     finishStory: (id, right, of) => mine('finishStory', (s, ctx, pid) => library.finishStory(s, ctx, pid, id, right, of), true),
     markStory: (id, at) => mine('markStory', (s, ctx, pid) => library.markStory(s, ctx, pid, id, at), true),
     catchBook: id => mine('catchBook', (s, ctx, pid) => library.catchBook(s, ctx, pid, id), true),
+    finishFilm: (id, right, of) => mine('finishFilm', (s, ctx, pid) => cinema.finishFilm(s, ctx, pid, id, right, of), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
     petChoose: species => mine('petChoose', (s, ctx, pid) => pet.choosePet(s, ctx, pid, species), true),

@@ -98,7 +98,9 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the recipes | **Libro de pociones** | four pages: Para empezar, Del mar, Del bosque, De la cumbre |
 | the library | **Biblioteca Mágica** | on the island its label is just "Biblioteca"; kept by Tula |
 | a story / its shelf | **cuento** / **estante** | "Cuentos de la isla", "Cuentos para soñar" |
+| the parts of a long story | **capítulo** | "Cuentos de Lunaria" are read a chapter at a time |
 | a story that escaped | **libro volador** | "Atrapar"; never "lost" or "forbidden" |
+| the open-air cinema | **Cine Luciérnaga** | Isla Shimu; a film is a **película**, the new one is today's **estreno** |
 | the memory game | **Parejas** | find the pairs |
 | the sequence game | **Luces de Lumi** | repeat the lanterns |
 | the pattern game | **¿Qué sigue?** | complete the pattern |
@@ -433,13 +435,34 @@ opens on the first day, with no level or stars to reach.
 - **Shelves.** "Cuentos de la isla" (prize: Lámpara de Cuentos) and "Cuentos para soñar" (prize: Alas de
   Cuento). Reading all of a shelf gives its prize once, plus a Cajita. The prizes are Legendario and
   come from nowhere else.
+- **Stories in chapters** (level 4, "Cuentos de Lunaria") last several days. The place is saved with the
+  player (page, chapters finished, answers), so they go on from there after closing the game. Each chapter pays a little
+  once, on the first reading; starting over or reading again never pays it twice. Chapters cannot be skipped
+  the first time, and the last one is the end of the story, which pays the rest. Who the people in them are
+  is chosen by the family in Zona de papás (`FamilyOptions.storyFamily`, one shared option).
 - **Runaway books.** Six of the fourteen stories escaped through the window. One of them at a time
   flies about on Isla Shimu, in a place that changes with the day; the library says where. It lets
   the player come near, laughs and flits away twice, then gets tired and can be caught with "Atrapar". It
   never gets lost: until then it is a shadow on the shelf.
 - **Aventuras**: Un cuento con Tula (one reading, new or not), Tarde de cuentos (two), ¡Se escapó un
   libro! (catch one; only while a book is out).
-- **Saved**: `Profile.library` (`LibraryState`, absent until the first story or catch), save version 8.
+- **Saved**: `Profile.library` (`LibraryState`, absent until the first story, mark, catch or film), save version 8;
+  `marks`, `premiere` and `rewatched` since version 9.
+
+### Cine Luciérnaga
+
+Rules in `src/core/cinema.ts`, numbers in `CONFIG.cinema`. An open-air cinema on Isla Shimu. A film is a
+story on a shelf with `film: true`; it is only watched here and counts for nothing in the library (not
+its totals, prizes, runaway books or story Aventuras).
+
+- **One premiere a day**: the first film not seen yet, in catalogue order. Once it is finished, the next
+  new one opens the next day. Films already seen can always be watched again.
+- **Pays** the first time, a little more when every question was right at the first try, and a little for
+  watching again (once a day per film, two films a day, counted apart from the stories).
+- Seeing all of them gives the shelf's prize once, plus a Cajita.
+- **Aventuras**: Noche de cine (one film, new or not), Función doble (two, level 5). Never offered when
+  fewer films than that can be watched that day (the ones seen and today's), so never while there are none.
+- **Saved**: films seen go in `LibraryState.read`; `premiere` is the last new one and its day.
 
 ## 8. Brothers and sisters
 
@@ -676,6 +699,12 @@ characters, as a player's.
 **Biblioteca** (`CONFIG.library`): a story pays once by level 12 / 16 / 24 pearls, 1 / 1 / 2 stars, 14 / 20 / 30
 XP, plus 4 pearls when every answer was right the first time; again 5 pearls and 4 XP, once a day per
 story and at most 2 stories a day; a caught book 3 pearls and 8 XP; a finished shelf its prize and a Cajita.
+A story in chapters pays 6 pearls and 8 XP for each chapter but the last (`chapter`), then 20 pearls, 3 stars and
+24 XP at the end. Marks hold at most page 60 and chapter 20 (`maxPages`, `maxParts`).
+
+**Cine Luciérnaga** (`CONFIG.cinema`): a film pays once 14 pearls, 1 star and 16 XP, plus 4 pearls when every answer
+was right the first time; again 4 pearls and 3 XP, once a day per film and at most 2 films a day; all of them, the
+shelf's prize and a Cajita.
 
 **Pociones** (`CONFIG.potions`): a potion works 10 minutes (`lastsMs`); at most 5 bottles of each
 (`maxEach`); 15 XP the first time a recipe is made (`firstXp`), then 3 XP (`xp`) for up to 3 brews a

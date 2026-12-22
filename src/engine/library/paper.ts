@@ -20,7 +20,7 @@ import { col, lighten, mix, shade, type ColorLike } from '../kit/palette';
 import { LUNARIA_CUTOUTS, LUNARIA_PROPS, LUNARIA_SETS } from './lunaria';
 import {
   EDGE, INK, LIGHT, SKY, TOY, WHITE, at, backCard, bumps, circle, crescent, curve, lerpC, noise2, onPath, panel, paperHouses, paperTree, ridge, scallop, skyDeco, sticker,
-  type CutoutDef, type PageFormat, type Panel, type PaperSet, type PropPainter, type PropState,
+  type CutoutDef, type PageFormat, type Panel, type PaperSet, type PaperThing, type PropPainter, type PropState,
 } from './paperKit';
 
 export { PAPER, TALL, TOY, WIDE, type PageFormat, type Panel, type PaperSet, type PropState } from './paperKit';
@@ -34,7 +34,7 @@ export function buildSet(id: SetId, time: TimeId, f: PageFormat, seedAny = 1): P
   const sky = (): Panel => backCard(f, SKY[time], { deco: skyDeco(f, time, seed * 7 + 3) });
 
   switch (id) {
-    default: return LUNARIA_SETS[id](f, seed);
+    default: return LUNARIA_SETS[id](f, time, seed);
     case 'meadow': return {
       light,
       ground: (x, z) => lerpC(lerpC(T('#8FD67E'), T('#B9EB9C'), patch(x, z)), T('#F6E3B4'), onPath(x, z) * 0.95),
@@ -200,7 +200,7 @@ export function buildSet(id: SetId, time: TimeId, f: PageFormat, seedAny = 1): P
 
 /** One half of the painted ground (side −1 left page, 1 right page): bare paper shows along the outer edges. */
 export function groundHalf(set: PaperSet, f: PageFormat, side: -1 | 1): THREE.BufferGeometry {
-  const g = new Geo(), pw = f.hw, geo = new THREE.PlaneGeometry(pw, 2 * f.hd, 24, 30).rotateX(-Math.PI / 2);
+  const g = new Geo(), pw = f.hw, k = set.fine ? 3 : 1, geo = new THREE.PlaneGeometry(pw, 2 * f.hd, 24 * k, 30 * k).rotateX(-Math.PI / 2);
   const paper = col('#FFFBF0'), gut = col('#D9CDB8');
   g.add(geo, { at: [side * pw * 0.5, 0, 0], c: { fn: p => {
     const x = p.x + side * pw * 0.5, z = p.z; // `fn` gets the point before `at`
@@ -216,7 +216,7 @@ export function groundHalf(set: PaperSet, f: PageFormat, side: -1 | 1): THREE.Bu
 // ───────────────────────────── paper props ─────────────────────────────
 
 /** Paper props stand on y = 0 (or hang when the scene gives them a `y`), about one character tall at most. */
-const PAPER_PROPS: Record<string, PropPainter> = {
+const PAPER_PROPS: Record<string, PropPainter | PaperThing> = {
   ...LUNARIA_PROPS,
   moon: (g, c = '#FFE9A6') => {
     sticker(g, crescent(0.34), crescent(0.34, 0.035), [0, 0.36, 0], { y: [shade(c, 0.04), lighten(c, 0.2)] }, 0.05, 0.62); // it shines by itself: most of its pages are at night
@@ -348,12 +348,20 @@ function castle(g: Geo, rows: number, o: { towers?: boolean; door?: boolean } = 
 }
 
 export function buildPaperProp(id: string, color?: string, state?: PropState): THREE.Group {
-  const g = new Geo();
-  PAPER_PROPS[id]?.(g, color, state ?? {});
-  const out = new THREE.Group();
-  const m = new THREE.Mesh(g.build(), id === 'cloud' ? MAT.plush : TOY);
-  m.castShadow = true;
-  out.add(m);
+  const def = PAPER_PROPS[id], o = state ?? {}, out = new THREE.Group();
+  if (!def) return out;
+  const thing: PaperThing = typeof def === 'function' ? { parts: [{ build: def, mat: id === 'cloud' ? MAT.plush : TOY }] } : def;
+  for (const p of thing.parts) {
+    const g = new Geo(), clear = !!p.mat?.transparent;
+    p.build(g, color, o);
+    const m = new THREE.Mesh(g.build(), p.mat ?? TOY);
+    m.castShadow = !clear;
+    if (clear) m.renderOrder = 4;
+    if (p.at) m.position.fromArray(p.at);
+    m.visible = g.vertexCount > 0;
+    out.add(m);
+  }
+  if (thing.move) { const parts = [...out.children]; out.userData.update = (_dt: number, t: number): void => thing.move!(parts, t, o); }
   return out;
 }
 
@@ -579,6 +587,8 @@ export class Cutout {
   private act: ActId = 'idle'; private mood: MoodId = 'happy';
   private poke = 0; private squash = 0; private blinkT = 0; private nextBlink: number;
   private geo: THREE.BufferGeometry;
+  /** 1 while it goes from one place to another: it leans and bobs along. */
+  glide = 0; private g = 0;
 
   constructor(readonly id: AnyCutout, color: string, private seed = 0.3) {
     this.def = CUTOUTS[id];
@@ -630,6 +640,8 @@ export class Cutout {
       case 'sad': y -= fl * 0.5; rx += 0.1; ry *= 0.3; sy *= 0.95; break;
       default: break;
     }
+    this.g = damp(this.g, this.glide, 7, dt);
+    if (this.g > 0.02) { y += Math.abs(Math.sin(t * 6)) * (fl ? 0.03 : 0.08) * this.g; rz += Math.sin(t * 6) * 0.06 * this.g; rx += 0.1 * this.g; }
     if (this.poke > 0.02) { y += Math.sin(Math.min(1, 1 - this.poke) * Math.PI) * 0.26; rz += Math.sin(this.poke * 16) * 0.12 * this.poke; }
     sy *= 1 + this.squash;
     this.body.position.y = y;

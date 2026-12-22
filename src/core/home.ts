@@ -456,9 +456,10 @@ export function gardenStyleShopStock(save: SaveFile, ctx: Ctx, profileId: Profil
  *   mail       Buzón                                      cafe       Premios
  *   quests     Misiones
  *   potions    Caldero (Mora's cauldron)                  library    Cuentos (Tula's Biblioteca Mágica)
+ *   cinema     Cine Luciérnaga
  *   expand     Ampliar mi casita (the builder, Castor)     styles     Papel tapiz y pisos (the builder)
  */
-export type NpcServiceId = 'shop' | 'furniture' | 'boutique' | 'balloon' | 'mail' | 'cafe' | 'quests' | 'expand' | 'styles' | 'potions' | 'library';
+export type NpcServiceId = 'shop' | 'furniture' | 'boutique' | 'balloon' | 'mail' | 'cafe' | 'quests' | 'expand' | 'styles' | 'potions' | 'library' | 'cinema';
 
 export interface NpcService {
   id: NpcServiceId;
@@ -471,6 +472,7 @@ export interface NpcService {
 const SERVICE_LABEL: Record<NpcServiceId, string> = {
   shop: 'Tiendita', furniture: 'Muebles', boutique: 'Boutique', balloon: 'Volar', mail: 'Buzón', cafe: 'Premios',
   quests: 'Misiones', expand: 'Ampliar mi casita', styles: 'Papel tapiz y pisos', potions: 'Caldero', library: 'Cuentos',
+  cinema: 'Cine Luciérnaga',
 };
 
 export function npcServices(save: SaveFile, ctx: Ctx, profileId: ProfileId, npc: NpcId): NpcService[] {

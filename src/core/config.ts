@@ -358,8 +358,20 @@ export const CONFIG = {
     /** Most times read that are counted, and most questions a story can report. */
     maxCount: 999,
     maxQuestions: 12,
-    /** Longest story, in pages (a mark further on is not a real one). */
+    /** Longest story, in pages and in chapters (a mark further on is not a real one). */
     maxPages: 60,
+    maxParts: 20,
+  },
+
+  // ── Cine Luciérnaga: one new film a day; the ones already seen are always open. (Shelf box and limits: `library`.) ──
+  cinema: {
+    /** The first time a film is finished. */
+    first: { pearls: 14, stars: 1, xp: 16 },
+    /** On top the first time when every question was right at the first try. */
+    perfect: { pearls: 4 },
+    /** Watching it again: once a day per film, and at most `againPerDay` films a day (apart from stories). */
+    again: { pearls: 4, xp: 3 },
+    againPerDay: 2,
   },
 
   // ── Pesca: each fishing spot has a small school a day; a catch is a find (Mochila + Álbum). ──
@@ -537,6 +549,8 @@ export const CONFIG = {
   limits: {
     maxProfiles: 4,
     nameMax: 16,
+    /** A name in the Cuentos de Lunaria (`FamilyOptions.storyFamily`). */
+    storyNameMax: 18,
     taskTitleMax: 60,
     letterTitleMax: 60,
     letterBodyMax: 600,

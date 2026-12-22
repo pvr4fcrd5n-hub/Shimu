@@ -13,7 +13,7 @@ import { PopupBook } from '../engine/library/popup';
 import { Cutout, cutoutIds, paperPropIds, buildPaperProp, TALL, WIDE } from '../engine/library/paper';
 import { FlyingBook, Q_SHOW, bookSeed, coverModel } from '../engine/library/book';
 import { STORIES, loadStory, type SetId, type Story, type TimeId } from '../data/stories';
-import type { CutoutId, EmblemId, MoodId } from '../data/stories/types';
+import type { ActId, CutoutId, EmblemId, MoodId } from '../data/stories/types';
 
 const CUT_COLORS: Record<string, string> = {
   star: '#FFD25E', lumi: '#FFD96B', cloud: '#FFFFFF', moon: '#FFE9A6', sun: '#FFD45E', drop: '#7FC8F0', seed: '#DDA465', seed_root: '#DDA465', seedling: '#DDA465', bud: '#8FDB82', sunflower: '#FFCB3D', leaf: '#8FD67E', snowflake: '#BFE0FA', lighthouse: '#F58F86',
@@ -41,6 +41,19 @@ export async function showStory(stage: Stage, view: string, params: URLSearchPar
 
   if (view === 'cutouts') {
     const moods: MoodId[] = ['happy', 'sad', 'sleepy', 'surprise', 'angry'];
+    const some = params.get('ids')?.split(',');
+    if (some) {
+      some.forEach((spec, i) => {
+        const [, id, color, mood] = /^([a-z_0-9]+)(?:@(#[0-9A-Fa-f]{6}))?(?::([a-z]+))?$/.exec(spec) ?? [];
+        const c = new Cutout(id as CutoutId, color ?? CUT_COLORS[id] ?? '#FFFFFF', i / 17);
+        c.root.position.set((i - (some.length - 1) / 2) * 1.35, 0, 0); c.play((params.get('act') ?? 'idle') as ActId, (mood ?? 'happy') as MoodId);
+        stage.scene.add(c.root); extras.push((dt, t) => c.update(dt, t));
+      });
+      lamp.position.set(-0.4, 1.7, 3.4); lamp.intensity = 9; lamp.distance = 16;
+      const tan = Math.tan((32 * Math.PI) / 360);
+      aim(0, 0.6, 0, Math.max((some.length * 1.35) / (2 * tan * (innerWidth / innerHeight)), 1.7 / (2 * tan)), 0.12);
+      return;
+    }
     const ids = cutoutIds();
     ids.forEach((id, i) => {
       const c = new Cutout(id as CutoutId, CUT_COLORS[id] ?? '#FFFFFF', i / 17);
@@ -52,6 +65,22 @@ export async function showStory(stage: Stage, view: string, params: URLSearchPar
     paperPropIds().forEach((id, i) => { const o = buildPaperProp(id); o.position.set((i % 7 - 3) * 1.15, -4.9 - Math.floor(i / 7) * 1.4, 0); stage.scene.add(o); });
     lamp.position.set(0, 0, 5); lamp.intensity = 24; lamp.distance = 20;
     aim(0, -2.6, 0, 15.5, 0.05);
+    return;
+  }
+  // ?view=props&ids=trunk,moon_mirror:{"moons":3},yarn@%23E8E4F8    some paper props, big; ?view=cutouts&ids=spark,weaver@%23A19DBC:sad   some characters
+  if (view === 'props') {
+    const specs = (params.get('ids') ?? '').split(/,(?![^{]*\})/).filter(Boolean), cols = Math.min(specs.length, Number(params.get('cols') ?? 5)), gap = Number(params.get('gap') ?? 1.35);
+    specs.forEach((spec, i) => {
+      const [, id, color, state] = /^([a-z_0-9]+)(?:@(#[0-9A-Fa-f]{6}))?(?::(\{.*\}))?$/.exec(spec) ?? [];
+      if (!id) throw new Error(`cannot read ${spec}`);
+      const o = buildPaperProp(id, color, state ? JSON.parse(state) as Record<string, string | number | boolean> : {}), update = o.userData.update as ((dt: number, t: number) => void) | undefined;
+      o.position.set((i % cols - (cols - 1) / 2) * gap, -Math.floor(i / cols) * gap, 0); o.rotation.y = Number(params.get('turn') ?? 0);
+      stage.scene.add(o);
+      if (update) extras.push(update);
+    });
+    const rows = Math.ceil(specs.length / cols), tan = Math.tan((32 * Math.PI) / 360);
+    lamp.position.set(-0.4, 1.7, 3.4); lamp.intensity = 9; lamp.distance = 16;
+    aim(0, 0.5 - ((rows - 1) * gap) / 2, 0, Math.max((cols * gap) / (2 * tan * (innerWidth / innerHeight)), (rows * gap + 0.1) / (2 * tan)), 0.16);
     return;
   }
   if (view === 'covers') {

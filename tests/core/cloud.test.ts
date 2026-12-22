@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/core/config';
 import { migrate } from '../../src/core/save/migrations';
 import { exportCode, importCode } from '../../src/core/save/persist';
-import { addTask, createProfile, deleteProfile, setActiveProfile } from '../../src/core/family';
+import { addTask, createProfile, deleteProfile, setActiveProfile, setOptions } from '../../src/core/family';
 import { completeLifeQuest, ensureDay } from '../../src/core/quests';
 import {
   addReceived, applyCommand, cloudLink, cloudPull, cloudUnlink, routeApproveAll, routeRelookProfile, routeRenameProfile, docOfFamily, isCopy, isLinked, isLocal, mergeDocs,
@@ -172,6 +172,23 @@ describe('text formats', () => {
     expect(JSON.parse(packCard(p)).v).toBe(SAVE_VERSION);
   });
 
+  it('a player\'s story marks and premiere travel with them, and the story names with the family document', () => {
+    const h = createHarness({ profiles: 1 });
+    const read = { f1: { n: 1, last: '2027-03-01', right: 2, of: 2 } };
+    const library = {
+      read, caught: [], caughtDay: null, prizes: [], again: null, marks: { l: { page: 9, done: 2, right: 2, of: 3 } },
+      premiere: { day: '2027-03-01', id: 'f1' }, rewatched: { day: '2027-03-01', ids: ['f1'] },
+    };
+    h.run(s => { s.profiles[h.pid()].library = library; });
+    const p = unpackPlayer(packPlayer(prof(h)), h.pid());
+    expect(p.ok && p.value.library).toEqual(library);
+    // a player of another device this one has not heard of yet is kept
+    const cast = { a: { id: h.pid() }, b: { id: 'p_far' }, c: { name: 'Sol' }, pa: 'Rio' };
+    h.run((s, ctx) => setOptions(s, ctx, { storyFamily: cast }));
+    const d = unpackDoc(packDocText(docOfFamily(h.save.family, h.save.order)));
+    expect(d.ok && d.value!.options.storyFamily).toEqual(cast);
+  });
+
   it('an older player text is migrated; a newer one is refused with update; junk is invalid', () => {
     const h = createHarness({ profiles: 1 });
     const p = JSON.parse(JSON.stringify(prof(h)));
@@ -269,6 +286,12 @@ describe('family document merge (§5.1)', () => {
     expect(m.options.showGradeToChild).toBe(!base.options.showGradeToChild);
     const both = mergeDocs(base, doc({ pin: '1111' }), doc({ pin: '2222' }));
     expect(both.pin).toBe('2222');
+    // who is who in the stories is one option: the last change wins whole
+    const with_ = (storyFamily: unknown) => doc({ options: { ...base.options, storyFamily } as never });
+    const cast = { a: { id: 'p_luna' }, fox: 'Nube' };
+    expect(mergeDocs(base, with_(cast), doc()).options.storyFamily).toEqual(cast);
+    expect(mergeDocs(with_(cast), with_({ bro: 'Rio' }), with_({ ...cast, boy: 'Mar' })).options.storyFamily).toEqual({ ...cast, boy: 'Mar' });
+    expect('storyFamily' in mergeDocs(with_(cast), doc(), with_(cast)).options).toBe(false); // cleared here
     // no base yet: theirs
     expect(mergeDocs(null, doc({ pin: '1111' }), doc({ pin: '2222' })).pin).toBe('2222');
   });

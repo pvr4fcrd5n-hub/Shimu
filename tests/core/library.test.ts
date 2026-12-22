@@ -1,6 +1,6 @@
 /** Biblioteca Mágica: reading, runaway books, the shelf prize, Aventuras, the selector and saved data. */
 import { describe, expect, it } from 'vitest';
-import { catchBook, finishStory, storyOpen, wildBook } from '../../src/core/library';
+import { catchBook, finishStory, markStory, storyOpen, wildBook } from '../../src/core/library';
 import { library } from '../../src/core/selectors';
 import { migrate, normalizeLibrary } from '../../src/core/save/migrations';
 import { ensureDay, pickIslandQuests } from '../../src/core/quests';
@@ -112,6 +112,63 @@ describe('runaway books', () => {
   });
 });
 
+describe('stories in chapters', () => {
+  const long: StoryMeta = { ...story('l', 1), level: 4, parts: 4 };
+  const L: Catalogs = { ...D, library: { shelves: D.library!.shelves, stories: [long, story('a', 1)] } };
+  const mark = (h: Harness, chapter: number, page = 1 + chapter * 5, id = 'l', right = chapter, of = chapter) =>
+    h.run((s, ctx) => markStory(s, ctx, h.pid(), id, { page, chapter, right, of }));
+  const shown = (h: Harness) => info(h).shelves[0].stories[0];
+
+  it('each chapter pays once, the last one is the end of the story, and then the mark is gone', () => {
+    const h = harness(L);
+    expect(value(mark(h, 0, 3))).toEqual({ story: 'l', page: 3, done: 0, reward: {} });
+    expect(shown(h)).toMatchObject({ chapterPays: C.chapter, chaptersPaid: 0, mark: { page: 3, done: 0 } });
+    const before = prof(h).wallet.pearls;
+    expect(value(mark(h, 1)).reward).toEqual(C.chapter);
+    expect(value(mark(h, 1, 8)).reward).toEqual({});
+    expect(prof(h).library!.marks.l).toEqual({ page: 8, done: 1, right: 1, of: 1 });
+    // started over: nothing is paid twice, the next new chapter is
+    expect(value(mark(h, 0))).toMatchObject({ page: 1, done: 1, reward: {} });
+    expect(value(mark(h, 1)).reward).toEqual({});
+    expect(value(mark(h, 2)).reward).toEqual(C.chapter);
+    expect(shown(h)).toMatchObject({ chapterPays: C.chapter, chaptersPaid: 2 });
+    expect(value(mark(h, 3)).reward).toEqual(C.chapter);
+    expect(prof(h).wallet.pearls).toBe(before + 3 * C.chapter.pearls);
+    expect(shown(h)).toMatchObject({ chapterPays: null, chaptersPaid: 3, pays: C.first[4] });
+    expect(value(finish(h, 'l', 4, 5))).toMatchObject({ first: true, reward: C.first[4] });
+    expect(prof(h).library!.marks).toEqual({});
+    expect(shown(h)).toMatchObject({ chapterPays: null, chaptersPaid: 4, mark: null });
+  });
+
+  it('refuses to jump ahead, the last chapter, a story without chapters and numbers that cannot be', () => {
+    const h = harness(L);
+    mark(h, 1);
+    const before = structuredClone(h.save);
+    const no = { ok: false, error: 'invalid' };
+    expect(mark(h, 3)).toEqual(no);
+    expect(finish(h, 'l')).toEqual(no); // chapters 2 and 3 were not read
+    for (const page of [0, 1.5, C.maxPages + 1, NaN]) expect(mark(h, 1, page)).toEqual(no);
+    expect(mark(h, 1, 6, 'l', 2, 1)).toEqual(no);
+    expect(mark(h, -1, 1, 'l', 0, 0)).toEqual(no);
+    expect(mark(h, 0, 1, 'a')).toEqual(no);
+    expect(mark(h, 0, 1, 'nope')).toEqual({ ok: false, error: 'not_found' });
+    expect(h.save).toEqual(before);
+    mark(h, 2); mark(h, 3);
+    expect(mark(h, 4)).toEqual(no);
+  });
+
+  it('reading it again keeps the page without paying the chapters', () => {
+    const h = harness(L);
+    for (const n of [1, 2, 3]) mark(h, n);
+    finish(h, 'l');
+    expect(value(mark(h, 1)).reward).toEqual({});
+    expect(prof(h).library!.marks.l).toMatchObject({ page: 6, done: 1 });
+    expect(shown(h)).toMatchObject({ chapterPays: null, chaptersPaid: 4, mark: { page: 6 } });
+    expect(value(finish(h, 'l'))).toMatchObject({ first: false, times: 2, reward: C.again });
+    expect(prof(h).library!.marks).toEqual({});
+  });
+});
+
 describe('Aventuras', () => {
   const quest = (h: Harness, type: 'story' | 'book', target: number): IslandQuest => ({
     id: `q_${type}`, day: h.ctx().day, kind: 'island', title: type, icon: 'book', status: 'open', reward: { pearls: 1 }, order: 9,
@@ -196,10 +253,32 @@ describe('saved data', () => {
     expect(normalizeLibrary({
       read: { future: { n: -3, last: 'ayer', right: 9, of: 2.5 }, bad: 7 }, caught: ['w', 'w', 3, ''], caughtDay: 'x', prizes: ['s', 's'],
       again: { day: '2027-03-01', ids: ['a', 'a'] },
+      marks: {
+        future: { page: 9, done: 2, right: 5, of: 3 }, noPage: { page: 0, done: 1, right: 0, of: 0 }, far: { page: C.maxPages + 1, done: 1 },
+        half: { page: 2, done: 0.5 }, many: { page: 2, done: C.maxParts + 1 }, '': { page: 1, done: 0 }, bad: 'x', bare: { page: 4, done: 1 },
+      },
+      premiere: { day: '2027-03-01', id: 'f1' }, rewatched: { day: 'x', ids: [] },
     })).toEqual({
       read: { future: { n: 1, last: '1970-01-01', right: 2, of: 2 } }, caught: ['w'], caughtDay: null, prizes: ['s'],
       again: { day: '2027-03-01', ids: ['a'] },
+      marks: { future: { page: 9, done: 2, right: 3, of: 3 }, bare: { page: 4, done: 1, right: 0, of: 0 } },
+      premiere: { day: '2027-03-01', id: 'f1' }, rewatched: null,
     });
-    expect(normalizeLibrary('broken')).toEqual({ read: {}, caught: [], caughtDay: null, prizes: [], again: null });
+    const empty = { read: {}, caught: [], caughtDay: null, prizes: [], again: null, marks: {}, premiere: null, rewatched: null };
+    expect(normalizeLibrary('broken')).toEqual(empty);
+    for (const premiere of [{ day: 'x', id: 'f1' }, { day: '2027-03-01', id: '' }, { day: '2027-03-01' }, 3]) expect(normalizeLibrary({ premiere })).toEqual(empty);
+  });
+
+  it('a version 8 save with stories read opens with everything it had, and no marks or premiere yet', () => {
+    const h = harness();
+    finish(h, 'a', 2); grab(h, 'w'); finish(h, 'a');
+    const now = roundTrip(h.save, h.now);
+    const old = JSON.parse(JSON.stringify(now));
+    old.v = 8;
+    const lib = old.profiles[h.pid()].library;
+    delete lib.marks; delete lib.premiere; delete lib.rewatched;
+    const back = migrate(old, h.now)!;
+    expect(back).toEqual({ ...now, v: SAVE_VERSION });
+    expect('storyFamily' in back.family.options).toBe(false);
   });
 });
