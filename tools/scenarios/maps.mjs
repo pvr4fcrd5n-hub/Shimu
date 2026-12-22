@@ -37,6 +37,8 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   };
   /** Everything that can be tapped is on the screen, at least 52 px, and not covered by its neighbours. */
   const layout = async name => {
+    // (a card that is still coming up is not where it will be)
+    await page.waitForFunction(() => { const e = document.querySelector('.s-maps__card, .s-maps__clue'); if (!e) return true; const t = e.getBoundingClientRect().top, was = window.__top; window.__top = t; return was === t; }, null, { polling: 250, timeout: 6000 }).catch(() => {});
     const bad = await page.evaluate(() => {
       const out = [], vis = [...document.querySelectorAll('.s-maps button')].filter(b => b.getBoundingClientRect().width > 0), card = document.querySelector('.s-maps__card');
       const text = b => (b.getAttribute('aria-label') || b.textContent).slice(0, 30);
