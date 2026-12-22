@@ -11,7 +11,7 @@ import { CATALOGS } from '../../src/data';
 import { loadStory } from '../../src/data/stories';
 import { BOOK_NAMES, familyCast, familyNames } from '../../src/data/stories/family';
 import { plainText, storyText, textSegs, unnamedText } from '../../src/data/stories/read';
-import { byTeacher, filmToday, teacherOf, welcomeLines } from '../../src/ui/spoken';
+import { filmToday, welcomeLines } from '../../src/ui/spoken';
 import { asSaid, edgesByPauses } from '../../tools/voces/lib.mjs';
 import { collectLines } from '../../tools/voces/lines';
 
@@ -43,14 +43,10 @@ describe('the lines to record', () => {
     for (const i of CATALOGS.itemList) if (i.find?.english) expect(has('en', i.find.english), i.id).toBeTruthy();
   });
 
-  it('lecciones: Spanish by the friend who teaches the subject, English by the narrator', () => {
-    const teacher = { espanol: 'tula', ingles: 'robin', mate: 'castor', ciencias: 'luna' } as Record<string, string>;
-    for (const [subject, id] of Object.entries(teacher)) expect(teacherOf(CATALOGS.npcList, subject as SubjectId)).toBe(id);
+  it('lecciones: one voice reads them all', () => {
     const heard = new Set<string>();
     for (const p of createLearning(packs).lib.packs()) for (const k of p.units.flatMap(u => u.skills)) for (const q of k.items ?? []) for (const s of speakOf({ prompt: q }, p)) {
-      const who = byTeacher(s, teacherOf(CATALOGS.npcList, p.subject)).who; // as the lesson screen asks
-      expect(who).toBe(s.lang === 'es' ? teacher[p.subject] : undefined);
-      expect(has(s.lang, s.text, who), s.text).toMatchObject({ who: who ?? null });
+      expect(has(s.lang, s.text), s.text).toMatchObject({ who: null });
       heard.add(`${p.subject} ${s.lang}`);
     }
     for (const subject of new Set(packs.map(p => p.subject))) expect(heard).toContain(`${subject} es`);

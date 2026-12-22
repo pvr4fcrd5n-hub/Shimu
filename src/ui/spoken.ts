@@ -3,7 +3,7 @@
  * from the screens, so the tool that lists every line to record (tools/voces/lines.ts) asks the same
  * functions as the game: a recording is found by its exact text. Pure: no DOM, no preact.
  */
-import type { NpcDef, NpcId, Speak, SubjectId } from '../core/types';
+import type { NpcDef, NpcId, SubjectId } from '../core/types';
 import type { PotionPartDef } from '../data/schema';
 
 // ───────────── Lumi's welcome ─────────────
@@ -35,8 +35,6 @@ export const talkIntro = (name: string): string => `¡Hola! Soy ${name}.`;
 /** The friend who teaches a subject. */
 export const teacherOf = (npcs: readonly NpcDef[], subject: SubjectId | undefined): NpcId | undefined =>
   (subject ? npcs.find(n => n.subject === subject)?.id : undefined);
-/** Who says a line of a lesson: what is in Spanish, the friend who teaches it; what is in English, the narrator. */
-export const byTeacher = (l: Speak, teacher: NpcId | undefined): Speak & { who?: string } => ({ text: l.text, lang: l.lang, ...(l.lang === 'es' && teacher ? { who: teacher } : {}) });
 
 // ───────────── the cinema and Ajustes ─────────────
 

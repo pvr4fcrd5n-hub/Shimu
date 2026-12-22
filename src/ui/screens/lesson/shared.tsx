@@ -4,11 +4,10 @@
  * button, the wooden letter/word tile, and readable texts for right answers.
  */
 import type { ComponentChildren } from 'preact';
-import type { Choice, ChoiceLike, NpcId, Question, Speak, SubjectId } from '../../../core/types';
+import type { Choice, ChoiceLike, Question, Speak, SubjectId } from '../../../core/types';
 import { normalizeChoice } from '../../../core/learning';
 import type { App } from '../../app/context';
 import { Icon, cx, formatNumber, uiSound, type IconName, type Tone } from '../../kit';
-import { byTeacher } from '../../spoken';
 import { Visual, visualText, type VisualSize } from './visuals';
 
 // ───────────── reading aloud ─────────────
@@ -17,16 +16,16 @@ let speakSeq = 0;
 
 /**
  * Read a list of texts one after another, each in its own language (speakOf gives them). Respects
- * the voice setting like `app.say`. A new call replaces whatever was being read. `teacher`: the friend on
- * the screen, whose voice says what is in Spanish.
+ * the voice setting like `app.say`. A new call replaces whatever was being read. One voice reads every
+ * lesson (the one the parents chose), whoever teaches it.
  */
-export function speakAll(app: App, list: Speak[], teacher?: NpcId): void {
+export function speakAll(app: App, list: Speak[]): void {
   const id = ++speakSeq;
   if (!app.game.store.get().settings.voice || !list.length) { app.audio.stopSay(); return; }
   const step = (i: number): void => {
     if (id !== speakSeq || i >= list.length) return;
-    const s = byTeacher(list[i], teacher);
-    app.audio.say(s.text, s.lang, { who: s.who, onEnd: () => setTimeout(() => step(i + 1), 120) });
+    const s = list[i];
+    app.audio.say(s.text, s.lang, { onEnd: () => setTimeout(() => step(i + 1), 120) });
   };
   step(0);
 }

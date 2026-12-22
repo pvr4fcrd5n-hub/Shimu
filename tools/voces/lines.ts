@@ -108,8 +108,8 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   // ── lessons ──
   const engine = createLearning(packs);
   for (const pack of engine.lib.packs()) {
-    const langs = { promptLang: pack.promptLang, targetLang: pack.targetLang }, teacher = spoken.teacherOf(CATALOGS.npcList, pack.subject);
-    const said = (from: string, l: { text: string; lang: 'es' | 'en' }[]): void => l.forEach(s => add('lecciones', from, s.lang, s.text, spoken.byTeacher(s, teacher).who));
+    const langs = { promptLang: pack.promptLang, targetLang: pack.targetLang };
+    const said = (from: string, l: { text: string; lang: 'es' | 'en' }[]): void => l.forEach(s => add('lecciones', from, s.lang, s.text));
     const ask = (from: string, q: Question): void => {
       said(from, speakOf({ prompt: q }, langs));
       if (q.say) said(from, [q.say]);

@@ -17,8 +17,7 @@ With an empty `public/voces/index.json` the game is exactly the one without reco
 - `public/voces/<id>.<hash>.mp3`, and `index.json` = `{ "v": 1, "clips": { "<id>": ["<hash>", bytes] } }`.
   The start of every word is inside the MP3 (an ID3 tag called `w`): it lights the words as they are said.
 - `who` is a friend with a voice of their own (npc id, or `lumi`): theirs first, then the narrator's.
-  In a lesson what is in Spanish is said by the friend who teaches the subject (the one on the screen), and what is
-  in English by the English narrator (`byTeacher` in `src/ui/spoken.ts`).
+  Lessons are read by one voice, whoever teaches the subject.
 - **Names are never recorded** (this repository is public, and names differ in every family). Those lines
   keep the device's voice, unless they can be said without the name: `plain` is that line ("¡Hola! Soy
   Lumi." for "¡Hola, Ana! Soy Lumi."), and then it is what is heard. In a story `unnamedText`

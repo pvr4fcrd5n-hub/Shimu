@@ -26,7 +26,7 @@ import { onBack } from '../app/back';
 import { useApp, useProfile, useProfileId } from '../app/context';
 import { Button, ConfirmDialog, EmptyState, Icon, IconButton, Sheet, Spinner, confetti, cx } from '../kit';
 import { FeedbackPanel, Pips, ReadingPage, Teacher, TeachCardView, type PipMark } from './lesson/parts';
-import { byTeacher, teacherOf } from '../spoken';
+import { teacherOf } from '../spoken';
 import { answerText, speakAll, stopSpeaking, subjectIcon, subjectTone } from './lesson/shared';
 import { Summary, type SummaryData } from './lesson/Summary';
 import { TEXT } from './lesson/text';
@@ -183,7 +183,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const step = phase.kind === 'run' && run ? run.current() : null;
   const langs = c ? { promptLang: c.plan.promptLang, targetLang: c.plan.targetLang } : { promptLang: 'es' as const, targetLang: 'en' as const };
   /** Reads aloud: the friend on the screen says what is in Spanish. */
-  const speak = (list: Speak[]): void => speakAll(app, list, c?.npc);
+  const speak = (list: Speak[]): void => speakAll(app, list);
   const passage = step?.kind === 'question' ? step.passage : undefined;
   const readingFirst = !!passage && !readSeen.includes(passage.id) && step?.kind === 'question' && !step.answered;
 
@@ -218,10 +218,10 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     return () => clearTimeout(t);
   }, [seq, phase.kind, readSeen.length]);
 
-  // the recorded voice of what this step can say
+  // the voice of what this step can say
   useEffect(() => {
     if (!seq || !run || phase.kind !== 'run') return;
-    const s = run.current(), prepare = (list: Speak[]): void => app.audio.prepare(list.map(l => byTeacher(l, c?.npc)));
+    const s = run.current(), prepare = (list: Speak[]): void => app.audio.prepare(list);
     if (s.kind === 'teach') { prepare(speakOf({ teach: s.card }, langs)); return; }
     if (s.kind !== 'question') return;
     const q = s.item.question;
