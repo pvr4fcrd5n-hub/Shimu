@@ -10,13 +10,14 @@ const BEAN = '#8A4E32', CLAY = '#C9683E', CHOC = '#6B3A28';
 
 /** One bean, flat almond with a line. */
 export function bean(g: Geo, x: number, y: number, z: number, s: number, a: number, c: ColorLike): void {
-  g.ball(1, { at: [x, y, z], rot: [0, 0, a], s: [s * 0.62, s, s * 0.42], c: { y: [mix(c, '#4A2418', 0.25), lighten(c, 0.2)] } }, 9);
+  g.ball(1, { at: [x, y, z], rot: [0, 0, a], s: [s * 0.62, s, s * 0.42], c: { y: [mix(c, '#4A2418', 0.25), lighten(c, 0.2)] } }, 7);
 }
 /** A ribbed fruit of cacao that hangs from (0, 0). */
 function pod(g: Geo, x: number, y: number, r: number, c: string, z: number, a = 0): void {
   const P = put([[0, -r * 1.25]], x, y, a)[0]!;
   g.taper([[x, y + r * 0.1, z], [(x + P[0]) / 2, (y + P[1]) / 2 + r * 0.35, z]], () => r * 0.12, { c: '#7A6A46' }, 4, 6);
-  for (let i = 0; i < 7; i++) { const q = -1.25 + (i / 6) * 2.5; g.ball(1, { at: [P[0] + Math.sin(q) * r * 0.42 * Math.cos(a), P[1] + Math.sin(q) * r * 0.42 * Math.sin(a), z + Math.cos(q) * r * 0.36], rot: [0, 0, a], s: [r * 0.27, r * 1.08, r * 0.26], c: { y: [mix(c, '#8A2E2E', 0.28), mix(c, '#FFE08A', 0.28)] } }, 10); }
+  { const e = put([[0, -r * 0.62]], P[0], P[1], a)[0]!; g.taper([[P[0], P[1], z + r * 0.05], [e[0], e[1], z + r * 0.06], [2 * e[0] - P[0] + (P[0] - e[0]) * -0.35, 2 * e[1] - P[1] - r * 0.22, z + r * 0.06]], t => r * (0.52 * (1 - t) ** 0.8 + 0.03), { c: { y: [mix(c, '#8A2E2E', 0.28), c] } }, 8, 10); }
+  for (let i = 0; i < 7; i++) { const q = -1.25 + (i / 6) * 2.5; g.ball(1, { at: [P[0] + Math.sin(q) * r * 0.42 * Math.cos(a), P[1] + Math.sin(q) * r * 0.42 * Math.sin(a), z + Math.cos(q) * r * 0.36], rot: [0, 0, a], s: [r * 0.27, r * 1.08, r * 0.26], c: { y: [mix(c, '#8A2E2E', 0.28), mix(c, '#FFE08A', 0.28)] } }, 7); }
 }
 const PODS: readonly (readonly [number, number, number, string, number])[] = [[-0.1, 0.62, 0.115, '#F2A02E', -0.25], [0.11, 0.8, 0.12, '#E8662E', 0.22], [-0.08, 1.06, 0.105, '#C9443E', -0.3], [0.1, 0.44, 0.095, '#A8B84A', 0.3], [0.36, 1.02, 0.1, '#F2B23A', 0.1], [-0.36, 1.0, 0.095, '#E8662E', -0.1]];
 /** The cacao tree. `with`: { show } = the fruits shake one after another so they are noticed. */
@@ -27,8 +28,8 @@ const tree: PaperThing = {
       strip(g, [[0.01, 0.88], [0.22, 1.08], [0.5, 1.2]], t => 0.055 * (1 - t * 0.6), '#A07E68', -0.004, { edge: 0.01, n: 12 }); strip(g, [[0.0, 0.84], [-0.22, 1.06], [-0.5, 1.16]], t => 0.055 * (1 - t * 0.6), '#A07E68', -0.004, { edge: 0.01, n: 12 });
       for (const [x, y] of [[-0.03, 0.3], [0.05, 0.62], [-0.06, 0.88], [0.24, 1.08], [-0.02, 1.12]] as const) for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; g.ball(1, { at: [x + Math.cos(a) * 0.017, y + Math.sin(a) * 0.017, 0.02], s: [0.012, 0.012, 0.005], c: '#FFE3EA' }, 7); }
       // long leaves that hang, the young ones are red
-      for (let i = 0; i < 26; i++) { const u = (i + 0.5) / 26, x = lerp(-0.62, 0.62, u) + (hash01(i * 3.1) - 0.5) * 0.08, y = 1.32 + 0.24 * Math.sin(u * Math.PI) + (hash01(i * 7.7) - 0.5) * 0.12, young = i % 7 === 3; paperLeaf(g, x, y, Math.PI + (0.5 - u) * -1.7 + (hash01(i * 5.3) - 0.5) * 0.5, 0.36 + hash01(i * 2.9) * 0.1, 0.085, young ? '#E8875E' : i % 2 ? '#4FA060' : '#6FBF70', 0.012 + (i % 5) * 0.006, { edge: 0.008 }); }
-      for (let i = 0; i < 13; i++) { const u = (i + 0.5) / 13, x = lerp(-0.5, 0.5, u); paperLeaf(g, x, 1.42 + 0.1 * Math.sin(u * Math.PI), (0.5 - u) * 2.2, 0.34, 0.085, i % 2 ? '#5FAE66' : '#7FCB78', 0.004, { edge: 0.008 }); }
+      for (let i = 0; i < 26; i++) { const u = (i + 0.5) / 26, x = lerp(-0.62, 0.62, u) + (hash01(i * 3.1) - 0.5) * 0.08, y = 1.32 + 0.24 * Math.sin(u * Math.PI) + (hash01(i * 7.7) - 0.5) * 0.12, young = i % 7 === 3; paperLeaf(g, x, y, Math.PI + (0.5 - u) * -1.7 + (hash01(i * 5.3) - 0.5) * 0.5, 0.36 + hash01(i * 2.9) * 0.1, 0.085, young ? '#E8875E' : i % 2 ? '#4FA060' : '#6FBF70', 0.012 + (i % 5) * 0.013, { edge: 0.008 }); }
+      for (let i = 0; i < 13; i++) { const u = (i + 0.5) / 13, x = lerp(-0.5, 0.5, u); paperLeaf(g, x, 1.42 + 0.1 * Math.sin(u * Math.PI), (0.5 - u) * 2.2, 0.34, 0.085, i % 2 ? '#5FAE66' : '#7FCB78', -0.05 + (i % 3) * 0.014, { edge: 0.008 }); }
     }, mat: PAPER },
     ...PODS.map(([x, y, r, c, a]) => ({ mat: PAPER, at: [x, y, 0.07] as [number, number, number], build: (g: Geo): void => pod(g, 0, 0, r, c, 0, a) })),
   ],

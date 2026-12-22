@@ -19,7 +19,7 @@ export const film_corazon: StoryBody = {
     },
     {
       text: 'Cierra la mano. Tu corazón es más o menos del tamaño de tu [puño|fist].',
-      scene: inside([on('lumi', 0, 0.65, { size: 0.6, does: 'surprise' })], [it('heart_pump', -0.42, 0.0, { size: 0.86 }), it('fist', 0.44, 0.0, { size: 1.75 })]),
+      scene: inside([on('lumi', 0, 0.65, { size: 0.6, does: 'surprise' })], [it('heart_pump', -0.42, 0.0, { size: 0.92 }), it('fist', 0.44, 0.0, { size: 1.42 })]),
     },
     {
       text: 'Es un músculo que trabaja como una bomba: se aprieta, ¡y empuja la [sangre|blood]!',

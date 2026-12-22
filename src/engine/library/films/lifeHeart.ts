@@ -5,7 +5,7 @@ import { clamp01, lerp, smoothstep } from '../../kit/math';
 import { lighten, mix, shade, type ColorLike } from '../../kit/palette';
 import { PAPER, WHITE, type PaperThing, type PropState } from '../paperKit';
 import { HALO, LIT, VEIL, band, cut, strip } from '../lunaria/kit';
-import { aura, face, put, since, whole, type P2 } from './lifeKit';
+import { aura, button, face, put, since, whole, type P2 } from './lifeKit';
 
 const RED = '#E8465A', WINE = '#9E3A5E';
 
@@ -84,9 +84,9 @@ const body: PaperThing = {
     { build: g => {
       for (const [e, c, z] of [[0.026, WHITE, -0.02], [0, '#F7D9C6', 0]] as const) {
         const C: ColorLike | { y: [ColorLike, ColorLike] } = e ? c : { y: ['#D99C8E', '#F4C6AE'] };
-        g.ball(1, { at: [0, 1.46, z], s: [0.25 + e, 0.235 + e, 0.012], c: C }, 30);
-        for (const s of [-1, 1]) { g.extrude(band([[s * 0.12, 1.12], [s * 0.36, 0.92], [s * 0.5, 0.66]], t => 0.082 - t * 0.012 + e, 16), 0.02, { at: [0, 0, z], c: C }, 0); g.ball(1, { at: [s * 0.5, 0.65, z], s: [0.078 + e, 0.078 + e, 0.012], c: C }, 16); g.extrude(band([[s * 0.1, 0.66], [s * 0.14, 0.36], [s * 0.15, 0.08]], () => 0.092 + e, 14), 0.02, { at: [0, 0, z], c: C }, 0); g.ball(1, { at: [s * 0.17, 0.08, z], s: [0.12 + e, 0.075 + e, 0.012], c: C }, 16); }
-        g.extrude([[-0.2 - e, 1.16 + e], [0.2 + e, 1.16 + e], [0.23 + e, 0.9], [0.22 + e, 0.58 - e], [-0.22 - e, 0.58 - e], [-0.23 - e, 0.9]], 0.02, { at: [0, 0, z], c: C }, 0); g.box(0.16 + e * 2, 0.16, 0.02, { at: [0, 1.2, z], c: C }, 0);
+        button(g, 0, 1.46, z + 0.001, 0.25 + e, 0.235 + e, 0.012, C, 30);
+        for (const s of [-1, 1]) { g.extrude(band([[s * 0.12, 1.12], [s * 0.36, 0.92], [s * 0.5, 0.66]], t => 0.082 - t * 0.012 + e, 16), 0.02, { at: [0, 0, z], c: C }, 0); button(g, s * 0.5, 0.65, z + 0.001, 0.078 + e, 0.078 + e, 0.012, C, 16); g.extrude(band([[s * 0.1, 0.66], [s * 0.14, 0.36], [s * 0.15, 0.08]], () => 0.092 + e, 14), 0.02, { at: [0, 0, z], c: C }, 0); button(g, s * 0.17, 0.08, z + 0.001, 0.12 + e, 0.075 + e, 0.012, C, 16); }
+        g.extrude([[-0.2 - e, 1.16 + e], [0.2 + e, 1.16 + e], [0.23 + e, 0.9], [0.22 + e, 0.58 - e], [-0.22 - e, 0.58 - e], [-0.23 - e, 0.9]], 0.02, { at: [0, 0, z + (e ? 0 : 0.003)], c: C }, 0); g.box(0.16 + e * 2, 0.16, 0.02, { at: [0, 1.2, z], c: C }, 0);
       }
       // lungs, and the rivers: bright on the way out, dark on the way back
       LOOPS.forEach(P => { const h = Math.round(P.length * 0.52); g.extrude(band(P.slice(0, h + 1).filter((_, i) => i % 3 === 0 || i === h), () => 0.0125, 24), 0.006, { at: [0, 0, 0.016], c: '#E8364E' }, 0); g.extrude(band(P.slice(h).filter((_, i, A) => i % 3 === 0 || i === A.length - 1), () => 0.0125, 24), 0.006, { at: [0, 0, 0.016], c: '#8E3E66' }, 0); });
@@ -94,7 +94,7 @@ const body: PaperThing = {
     }, mat: PAPER },
     { build: g => { for (const s of [-1, 1]) g.ball(1, { at: [s * 0.125, 0.99, 0.03], rot: [0, 0, s * 0.18], s: [0.072, 0.13, 0.014], c: { y: ['#F28CA8', '#FFC2D2'] } }, 18); }, mat: PAPER },
     { build: g => { g.heart(0.17, 0.05, { at: [0, 0, 0], c: '#E0304C' }); }, mat: PAPER, at: [0.03, 1.0, 0.06] },
-    ...Array.from({ length: LOOPS.length * PER * 2 }, (_, i) => ({ mat: LIT, build: (g: Geo): void => { g.ball(1, { at: [0, 0, 0], s: [0.024, 0.024, 0.014], c: i % 2 ? WINE : '#FF3E56', glow: 0.3 }, 9); } })),
+    ...Array.from({ length: LOOPS.length * PER * 2 }, (_, i) => ({ mat: LIT, build: (g: Geo): void => { button(g, 0, 0, 0, 0.024, 0.024, 0.014, i % 2 ? WINE : '#FF3E56', 8); } })),
   ],
   move: (parts, t, o) => {
     const v = bpmOf(o) / 80, b = beat(t, bpmOf(o));
@@ -110,7 +110,7 @@ const body: PaperThing = {
 const cell: PaperThing = {
   parts: [
     { build: (g, _c, o = {}) => {
-      const a = o.air ? '#D92E44' : '#9A2640', b = o.air ? '#FF7A84' : '#D2566C';
+      const a = o.air ? '#D92E44' : '#AE2C46', b = o.air ? '#FF7A84' : '#DE6478';
       g.turned([[0, -0.07], [0.14, -0.085], [0.28, -0.13], [0.38, -0.1], [0.42, 0], [0.38, 0.1], [0.28, 0.13], [0.14, 0.085], [0, 0.07]], { at: [0, 0.44, 0], rot: [Math.PI / 2, 0, 0], c: { fn: p => mix(a, b, clamp01(Math.hypot(p.x, p.z) / 0.42) ** 2 * 0.8) } }, 34, 3);
       face(g, [0, 0.44, 0], 0.27, { flat: 0.1, mood: o.mood === 'wow' ? 'wow' : o.mood === 'glad' ? 'glad' : 'happy' });
       for (const s of [-1, 1]) { g.taper([[s * 0.36, 0.38, 0.03], [s * 0.48, 0.34 + (o.air ? 0.1 : 0), 0.08], [s * 0.52, 0.42 + (o.air ? 0.12 : -0.08), 0.1]], () => 0.034, { c: b }, 8, 7); g.taper([[s * 0.13, 0.08, 0], [s * 0.14, 0.02, 0.02], [s * 0.2, 0.01, 0.06]], () => 0.034, { c: b }, 6, 7); }

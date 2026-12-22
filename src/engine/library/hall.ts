@@ -179,7 +179,7 @@ export class Hall {
         const az = (R() - 0.5) * (i % 3 ? 1.5 : 2.9), el = 0.04 + Math.pow(R(), 1.1) * 0.95, d = 46, x = Math.sin(az) * Math.cos(el) * d, y = Math.sin(el) * d, z = -Math.cos(az) * Math.cos(el) * d;
         if (Math.hypot(x / 1.5 - MOON[0], y / 1.5 - MOON[1]) < 5) continue;
         const s = 0.13 + R() * R() * 0.5;
-        g.extrude(starShape(s, R() < 0.35 ? 4 : 5, 0.42, 0.05), 0.02, { at: [x, y, z], rot: [-el, -az, R()], c: '#FFFFFF' }, 0, 2);
+        g.add(new THREE.ShapeGeometry(starShape(s, R() < 0.35 ? 4 : 5, 0.42, 0.05), 1), { at: [x, y, z], rot: [-el, -az, R()], c: '#FFFFFF' });
       }
       const m = basic({ color: k ? '#FFF0BE' : '#FFFFFF', transparent: true, depthWrite: false, side: THREE.DoubleSide });
       this.twinkle.push(m);

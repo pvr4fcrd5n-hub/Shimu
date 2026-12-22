@@ -73,6 +73,22 @@
       "title": "¡Los libros vuelan!",
       "body": "Mmm… hola. Algo mágico pasó en mi biblioteca: ¡los libros despertaron y ahora vuelan! Entra, toca el que te guste y verás cómo el cuento se levanta de la página. Algunos traviesos se escaparon por la ventana. Si ves un libro volando por la isla, atrápalo con cariño. Te dejo una cajita. Aquí te espero, sin prisa.",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-11",
+      "to": "all",
+      "from": "Tula",
+      "title": "¡Un estante que ayer no estaba!",
+      "body": "Mmm… hola. Esta mañana apareció en la biblioteca un estante que ayer no estaba. Sus libros brillan como la luna y cuentan de un mundo llamado Lunaria, donde los ríos corren hacia arriba. Son cuentos largos, para leer un capítulo cada día. ¿Leemos el primero? Dicen que a quien los termina todos le llega un espejo muy especial. Te dejo una cajita. Aquí te espero, sin prisa.",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-12",
+      "to": "all",
+      "from": "Lumi",
+      "title": "¡Hoy abre el cine!",
+      "body": "¡Hola, hola! En la playa pusimos una pantalla, cojines y palomitas. Es el Cine Luciérnaga y cada día estrena una película corta: una gota que viaja por el mundo, unas mariposas que cruzan tres países, un volcán visto por dentro… Al final hay preguntas y un boleto con tu nombre. ¿Me apartas un cojín? Te dejo una cajita para las palomitas.",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

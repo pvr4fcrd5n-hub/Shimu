@@ -135,7 +135,7 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
   let again = false;
   let lastLoadAt = -Infinity;
   let loadedSig = '';
-  let lastFeedText: string | null = null;
+  let lastFeed: string | null = null;
   let lastDay = '';
   let unsub: (() => void) | null = null;
 
@@ -245,12 +245,13 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
 
     // the parents' remote feed: applied when it parses (the action itself is idempotent by id)
     const feedText = await get('remote/tasks.json');
-    if (feedText !== null && feedText !== lastFeedText) {
+    const feedSig = `${game.env().day}|${feedText}`; // (a new day brings the news that waited)
+    if (feedText !== null && feedSig !== lastFeed) {
       const feed = parseJson(feedText);
       if (feed && typeof feed === 'object' && !Array.isArray(feed)) {
         try {
           const r = game.actions.applyRemoteFeed(feed);
-          if (r.ok) lastFeedText = feedText;
+          if (r.ok) lastFeed = feedSig;
         } catch (err) { console.warn('[content] the remote feed could not be applied', err); }
       }
     }

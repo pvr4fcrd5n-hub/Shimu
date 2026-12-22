@@ -226,7 +226,7 @@ export class Geo {
     const shape = outline instanceof THREE.Shape ? outline : new THREE.Shape(outline.map(p => new THREE.Vector2(p[0], p[1])));
     const b = Math.min(bevel, depth / 2 - 0.001);
     const g = new THREE.ExtrudeGeometry(shape, {
-      depth: Math.max(0.001, depth - b * 2), bevelEnabled: b > 0.001, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: curve, steps: 1,
+      depth: Math.max(0.001, depth - b * 2), bevelEnabled: b > 0.001, bevelThickness: b, bevelSize: b, bevelSegments: b < 0.008 ? 1 : 2, curveSegments: curve, steps: 1,
     });
     g.translate(0, 0, -(depth - b * 2) / 2);
     return this.add(g, o);
@@ -234,7 +234,8 @@ export class Geo {
 
   /** Chubby star facing +z. */
   star(rOut: number, depth: number, o: Part, points = 5, inner = 0.52, round = 0.18): this {
-    return this.extrude(starShape(rOut, points, inner, round), depth, o, Math.min(depth * 0.4, rOut * 0.12));
+    // tiny ones (corners of a cover, a rug's pattern) get fewer steps in their round tips: 240 triangles, not 840
+    return this.extrude(starShape(rOut, points, inner, round), depth, o, Math.min(depth * 0.4, rOut * 0.12), rOut < 0.06 ? 2 : rOut < 0.12 ? 3 : 6);
   }
 
   /** Chubby heart facing +z (width ≈ size). */

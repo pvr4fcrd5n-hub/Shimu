@@ -159,7 +159,7 @@ export type CinemaCue =
 export type CinemaSound = 'curtain' | 'turn' | 'pop';
 
 /** Moments of the library worth a sound. */
-export type LibrarySound = 'swoop' | 'land' | 'open' | 'turn' | 'pop' | 'close';
+export type LibrarySound = 'swoop' | 'land' | 'open' | 'turn' | 'pop' | 'close' | 'magic';
 
 /**
  * What the pet's corner shows next ('pet' mode). The UI owns the rules and the timing

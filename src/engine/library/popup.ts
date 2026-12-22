@@ -75,6 +75,9 @@ type Phase = 'closed' | 'opening' | 'open' | 'turning' | 'closing';
 
 const _p = new THREE.Vector3(), _c = new THREE.Color();
 
+/** Something wonderful is happening: the mirror's glass wakes, or little lights fly (stars and names set free). */
+const magical = (page: StoryPage): boolean => page.scene.fx === 'lights' || !!page.scene.props?.some(p => p.with?.ripple);
+
 export class PopupBook {
   readonly group = new THREE.Group();
   /** Everything that lies on the table: shifts sideways as the book opens. */
@@ -100,7 +103,7 @@ export class PopupBook {
   /** The light over the page: warm by day, bluish at night. */
   readonly light = new THREE.Color('#FFF4DE'); lightPower = 0;
   /** Called with the moments worth a sound: a leaf turning, a scene standing up, the book opening or closing. */
-  onSound: (what: 'open' | 'turn' | 'pop' | 'close') => void = () => {};
+  onSound: (what: 'open' | 'turn' | 'pop' | 'close' | 'magic') => void = () => {};
 
   /** `bare`: only the painted ground and what stands on it, without the book round it (the stage of the cinema). */
   constructor(private particles: Particles, private bare = false) {
@@ -374,6 +377,8 @@ export class PopupBook {
     this.idle = 0;
   }
 
+  private rise(b: PageBuilt, wait: number): void { this.raise(b, wait); this.onSound(magical(b.page) ? 'magic' : 'pop'); }
+
   private fold(b: PageBuilt | null): void { if (b) for (const p of [...b.stage.pieces, ...b.pieces]) p.to = 0; }
 
   /** The next page of a theatre, in the same place: nothing folds but what is gone. */
@@ -397,9 +402,9 @@ export class PopupBook {
       p.to = 1;
       if (!best) { fresh.push(p); p.spring.x = 0; p.spring.v = 0; p.wait = 0.1 + fresh.length * 0.08; p.pivot.visible = false; continue; }
       left.splice(left.indexOf(best), 1);
-      const g = best.pivot, k = Math.max(0.001, best.spring.x);
-      p.spring.x = best.spring.x; p.spring.v = best.spring.v + (best.look === p.look ? 0 : 3.2); p.wait = 0; p.pivot.visible = true;
-      p.poke = best.look === p.look ? best.poke : 0.6;
+      const g = best.pivot, k = Math.max(0.001, best.spring.x), same = best.look === p.look || (p.kind === 'prop' && !!PROPS[p.id as keyof typeof PROPS]?.calm);
+      p.spring.x = best.spring.x; p.spring.v = best.spring.v + (same ? 0 : 3.2); p.wait = 0; p.pivot.visible = true;
+      p.poke = same ? best.poke : 0.6;
       if (best.actor) { p.actor = best.actor; best.actor = undefined; }
       best.pivot.visible = false; best.to = 0; best.spring.x = 0;
       this.send(p, { x: g.position.x, y: best.trip ? g.position.y : best.y, z: g.position.z, yaw: best.yawNow, size: g.scale.x / k });
@@ -409,7 +414,7 @@ export class PopupBook {
     this.enter(fresh, 0.05);
     this.fx.set(b.page.scene.fx ?? null);
     this.idle = 0;
-    this.onSound(fresh.length ? 'pop' : 'turn');
+    this.onSound(magical(b.page) && !magical(was.page) ? 'magic' : fresh.length ? 'pop' : 'turn');
   }
 
   open(n = 1): void {
@@ -498,12 +503,12 @@ export class PopupBook {
     const c = this.clock;
     if (this.phase === 'opening') {
       this.lay(c / 0.75);
-      if (c >= (this.bare ? 0.02 : 0.62) && !this.shown) { this.raise(this.pages.get(this.cur)!, 0); this.onSound('pop'); }
+      if (c >= (this.bare ? 0.02 : 0.62) && !this.shown) { this.rise(this.pages.get(this.cur)!, 0); }
       if (c >= 0.8) { this.lay(1); this.phase = 'open'; if (this.want !== this.cur) this.turnTo(this.want); }
     } else if (this.phase === 'turning' && this.bare) {
       // no leaf to turn: the old scene folds, the ground is painted again and the next one stands up
       const b = this.pages.get(this.cur)!;
-      if (c >= FOLD && this.shown !== b) { this.dropShown(); this.paint(this.gl, b.stage.left); this.paint(this.gr, b.stage.right); this.raise(b, 0); this.onSound('pop'); }
+      if (c >= FOLD && this.shown !== b) { this.dropShown(); this.paint(this.gl, b.stage.left); this.paint(this.gr, b.stage.right); this.rise(b, 0); }
       if (c >= FOLD + 0.3) { this.phase = 'open'; if (this.want !== this.cur) this.turnTo(this.want); }
     } else if (this.phase === 'turning') {
       const u = clamp01((c - TURN_AT) / TURN), e = easeInOut(u), b = this.pages.get(this.cur)!;
@@ -517,7 +522,7 @@ export class PopupBook {
         this.leaf.visible = false;
         this.paint(this.gl, b.stage.left); this.paint(this.gr, b.stage.right);
       }
-      if (c >= RISE_AT && this.shown !== b) { this.dropShown(); this.raise(b, 0.08); this.onSound('pop'); }
+      if (c >= RISE_AT && this.shown !== b) { this.dropShown(); this.rise(b, 0.08); }
       if (c >= TURN_AT + TURN + 0.12) { this.phase = 'open'; if (this.want !== this.cur) this.turnTo(this.want); }
     } else if (this.phase === 'closing') {
       const k = clamp01((c - FOLD) / 0.7);

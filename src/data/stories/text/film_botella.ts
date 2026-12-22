@@ -44,7 +44,7 @@ export const film_botella: StoryBody = {
       shot: { x: 0.1, y: 0.3, zoom: 1.3 },
     },
     {
-      text: 'Tito la vacía, la aplasta y la pone en el bote [azul|blue], el de lo que se recicla.',
+      text: 'Tito la vacía, la aplasta y la pone en el [bote|bin] azul, el de lo que se recicla.',
       scene: street([on('tito', -0.66, 0.35, { look: 'right', does: 'give' }), on('lumi', 0.72, 0.4, { size: 0.65, look: 'left', does: 'cheer' })], [it('bins', 0.08, -0.15, { with: { open: true } }), bottle(0.08, -0.15, 'flat', { size: 0.85, with: { toss: true } })]),
       shot: { x: 0, y: 0.25, zoom: 1.2 },
     },

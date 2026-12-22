@@ -226,6 +226,20 @@ describe('remote feed', () => {
     expect(h.run((s, ctx) => applyRemoteFeed(s, ctx, { tasks: [{ id: 'x', title: 'y', schedule: { kind: 'weekly', weekdays: [] } }] }))).toEqual({ ok: true, value: { tasks: 0, letters: 0 } });
   });
 
+  it('the news of the game come two a day, oldest first, each one once', () => {
+    const h = createHarness({ profiles: 1 });
+    const news = { tasks: [], letters: [2, 3, 4, 5, 6].map(n => ({ id: `novedades-${n}`, to: 'all', from: 'Lumi', title: `Nueva ${n}`, body: 'Hola' })) };
+    const got = () => prof(h, 0).mailbox.filter(l => l.title.startsWith('Nueva')).map(l => l.title.slice(6)).join('');
+    const fetch = () => h.run((s, ctx) => applyRemoteFeed(s, ctx, { ...news, letters: [...news.letters, { id: 'aviso', to: 'all', from: 'Papás', title: 'Aviso', body: 'Hoy' }] }));
+    fetch(); fetch();
+    expect(got()).toBe('23');
+    expect(prof(h, 0).mailbox.some(l => l.title === 'Aviso')).toBe(true); // what the parents send never waits
+    h.advanceDays(1); fetch();
+    expect(got()).toBe('2345');
+    h.advanceDays(3); fetch(); fetch();
+    expect(got()).toBe('23456');
+  });
+
   it('items for profiles that do not exist yet are retried later', () => {
     const h = createHarness({ profiles: 1 });
     h.run((s, ctx) => applyRemoteFeed(s, ctx, feed));

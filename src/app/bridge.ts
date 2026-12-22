@@ -508,8 +508,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     audio.sfx('giggle');
     toast(left > 0 ? { text: '¡Uy, se escapó! Síguelo.', icon: 'book', tone: 'lilac', id: 'book-hop' } : { text: '¡Ya se cansó! Atrápalo.', icon: 'book', tone: 'leaf', id: 'book-hop' });
   }));
-  const LIBRARY_SFX = { swoop: 'whoosh', land: 'land', open: 'bookOpen', turn: 'page', pop: 'popUp', close: 'bookClose' } as const;
-  off.push(world.on('librarySound', what => { audio.sfx(LIBRARY_SFX[what]); }));
+  const LIBRARY_SFX = { swoop: 'whoosh', land: 'land', open: 'bookOpen', turn: 'page', pop: 'popUp', close: 'bookClose', magic: 'magic' } as const;
+  off.push(world.on('librarySound', what => { audio.sfx(LIBRARY_SFX[what], what === 'magic' ? { gain: 0.6 } : undefined); }));
 
   const CINEMA_SFX = { curtain: 'curtain', turn: 'page', pop: 'popUp' } as const;
   off.push(world.on('cinemaSound', what => { audio.sfx(CINEMA_SFX[what], what === 'curtain' ? undefined : { gain: 0.5 }); }));

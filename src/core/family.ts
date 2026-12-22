@@ -18,7 +18,7 @@ import { applySelfApproval, forgetProfileFlags, isStage, READ_ALOUD_FLAG } from 
 import { bool, cleanStoryFamily, isObj, num, sanitizeAvatar, sanitizeCoupon, sanitizeTask, str } from './save/validate';
 import { uid } from './util/id';
 import { addReceived, ctxFor, isCopy, isLocal, markFeedLettersReceived, normalizeCode } from './cloud/state';
-import { parseHm } from './util/time';
+import { dayKey, parseHm } from './util/time';
 import { checkIslandUnlocks } from './world';
 
 // ───────────── PIN ─────────────
@@ -504,7 +504,7 @@ export function applyRemoteFeed(save: SaveFile, ctx: Ctx, feed: unknown): Result
       const to = mapAssignees(save, raw.to);
       if (to === null) continue;
       const targets = to === 'all' ? save.order.slice() : to;
-      if (!targets.length) continue;
+      if (!targets.length || targets.some(pid => newsWaits(save, ctx, pid, raw.id as string))) continue;
       const title = cleanText(raw.title, CONFIG.limits.letterTitleMax);
       const body = str(raw.body, '').trim();
       if (!title || !body) { applied.push(key); continue; }
@@ -525,6 +525,14 @@ export function applyRemoteFeed(save: SaveFile, ctx: Ctx, feed: unknown): Result
   return ok({ tasks, letters });
 }
 
+/** The game's own news come little by little: a new player would find a dozen letters at once. */
+function newsWaits(save: SaveFile, ctx: Ctx, pid: ProfileId, id: string): boolean {
+  if (!id.startsWith('novedades-')) return false;
+  const start = save.family.options.dayStartHour;
+  const today = save.profiles[pid]?.mailbox.filter(l => l.id.startsWith('remote_novedades-') && dayKey(l.sentAt, start) === ctx.day) ?? [];
+  return today.length >= CONFIG.limits.newsPerDay && !today.some(l => l.id === `remote_${id}`);
+}
+
 /**
  * A feed letter on a linked device: it must reach every player once, on the device that plays them.
  * So it goes only to the target players played here, each one remembering it in `received`
@@ -543,7 +551,7 @@ function feedLetterLinked(save: SaveFile, ctx: Ctx, raw: Record<string, unknown>
   let any = false;
   for (const pid of targets) {
     const p = save.profiles[pid];
-    if (!addReceived(p, `feed:${key}`)) continue;
+    if (newsWaits(save, ctx, pid, raw.id as string) || !addReceived(p, `feed:${key}`)) continue;
     if (p.mailbox.some(l => l.id === `remote_${raw.id}`)) continue;
     const r = deliverLetter(save, ctx, pid, {
       id: `remote_${raw.id}`,

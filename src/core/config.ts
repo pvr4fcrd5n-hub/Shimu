@@ -554,6 +554,8 @@ export const CONFIG = {
     taskTitleMax: 60,
     letterTitleMax: 60,
     letterBodyMax: 600,
+    /** Letters with the game's own news (feed ids `novedades-…`) a player gets in one day; the rest wait for the next days. */
+    newsPerDay: 2,
     savedOutfits: 6,
     outfitNameMax: 20,
     /** Read and claimed letters beyond this count are dropped, oldest first. */

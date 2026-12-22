@@ -1,6 +1,6 @@
 /** Small tools for the films about living things and us: a clock for each page, petals and leaves, and friendly faces. */
 import * as THREE from 'three';
-import type { Geo, V3 } from '../../kit/geo';
+import type { Geo, Paint, V3 } from '../../kit/geo';
 import { TAU, hash01 } from '../../kit/math';
 import { lighten, shade, type ColorLike } from '../../kit/palette';
 import { INK, WHITE, panel, type Panel } from '../paperKit';
@@ -37,21 +37,33 @@ export function leaf(L: number, W: number, mid = 0.5, n = 9): P2[] {
   for (let i = 0; i <= n; i++) { const t = i / n, w = W * Math.sin(Math.PI * Math.pow(t, p)); R.push([w, t * L]); if (i > 0 && i < n) Q.unshift([-w, t * L]); }
   return [...R, ...Q];
 }
+/** A round button seen from the front: half a ball with few triangles (a small `ball` costs three times as much). */
+export function button(g: Geo, x: number, y: number, z: number, rx: number, ry: number, d: number, c: Paint, seg = 8, a = 0): void {
+  g.add(new THREE.SphereGeometry(1, seg, 2, 0, TAU, 0, Math.PI / 2).rotateX(Math.PI / 2), { at: [x, y, z], rot: [0, 0, a], s: [rx, ry, d], c });
+}
+/** An outline with only its front face, for small things on top of others. */
+export function flat(g: Geo, pts: P2[], z: number, c: Paint): void { g.add(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), { at: [0, 0, z], c }); }
+/** The points pushed away from their middle: the white edge of a piece. */
+export function rim(P: P2[], e: number): P2[] { const mx = P.reduce((q, p) => q + p[0], 0) / P.length, my = P.reduce((q, p) => q + p[1], 0) / P.length; return P.map(([x, y]) => { const d = Math.hypot(x - mx, y - my) || 1; return [x + ((x - mx) / d) * e, y + ((y - my) / d) * e]; }); }
 /** A leaf of card with its vein. */
 export function paperLeaf(g: Geo, x: number, y: number, a: number, L: number, W: number, c: ColorLike, z: number, o: { mid?: number; edge?: number; vein?: boolean } = {}): void {
-  cut(g, put(leaf(L, W, o.mid ?? 0.42), x, y, a), [shade(c, 0.1), lighten(c, 0.16)], z, { edge: o.edge ?? 0.01 });
-  if (o.vein !== false) g.extrude(put([[-W * 0.05, L * 0.04], [W * 0.05, L * 0.04], [0, L * 0.86]], x, y, a), 0.006, { at: [0, 0, z + 0.007], c: lighten(c, 0.4) }, 0);
+  const e = o.edge ?? 0.01, P = put(leaf(L, W, o.mid ?? 0.42, 7), x, y, a), pt: Paint = { y: [shade(c, 0.1), lighten(c, 0.16)] };
+  if (e) { g.extrude(rim(P, e), 0.01, { at: [0, 0, z - 0.007], c: WHITE }, 0); flat(g, P, z + 0.0045, pt); } else cut(g, P, [shade(c, 0.1), lighten(c, 0.16)], z, { edge: 0 });
+  if (o.vein !== false) flat(g, put([[-W * 0.05, L * 0.04], [W * 0.05, L * 0.04], [0, L * 0.86]], x, y, a), z + 0.0075, lighten(c, 0.4));
 }
 /** A flower seen from the front: `n` petals round a button. */
 export function daisy(g: Geo, x: number, y: number, r: number, n: number, c: ColorLike, heart: ColorLike, z: number, o: { w?: number; mid?: number; turn?: number; edge?: number } = {}): void {
   const w = r * (o.w ?? 0.34);
-  for (let i = 0; i < n; i++) cut(g, put(leaf(r * 0.86, w, o.mid ?? 0.62, 6), x, y, (i / n) * TAU + (o.turn ?? 0), 1).map(([u, v]) => [u + (u - x) * 0.14, v + (v - y) * 0.14] as P2), i % 2 ? c : lighten(c, 0.12), z + (i % 2) * 0.003, { edge: o.edge ?? 0.007 });
-  g.ball(1, { at: [x, y, z + 0.012], s: [r * 0.29, r * 0.29, 0.014], c: { y: [shade(heart, 0.12), lighten(heart, 0.2)] } }, 14);
+  for (let i = 0; i < n; i++) {
+    const P = put(leaf(r * 0.86, w, o.mid ?? 0.62, 5), x, y, (i / n) * TAU + (o.turn ?? 0)).map(([u, v]): P2 => [u + (u - x) * 0.14, v + (v - y) * 0.14]), Z = z + (i % 2) * 0.003, e = o.edge ?? 0.007;
+    if (e) flat(g, rim(P, e), Z - 0.002, WHITE); flat(g, P, Z + 0.005, i % 2 ? c : lighten(c, 0.12));
+  }
+  button(g, x, y, z + 0.008, r * 0.29, r * 0.29, 0.018, { y: [shade(heart, 0.12), lighten(heart, 0.2)] }, 10);
 }
 /** A cempasúchil: rings of ruffled petals. */
 export function marigold(g: Geo, x: number, y: number, r: number, z: number, c: ColorLike = '#FF9E2C'): void {
-  g.ball(1, { at: [x, y, z - 0.006], s: [r * 1.06, r * 1.06, 0.006], c: WHITE }, 16);
-  for (let k = 0; k < 3; k++) { const R = r * (0.78 - k * 0.27), n = 11 - k * 3; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + k * 0.4; g.ball(1, { at: [x + Math.cos(a) * R, y + Math.sin(a) * R, z + k * 0.01], s: [r * 0.25, r * 0.25, 0.012], c: i % 2 ? lighten(c, 0.08 + k * 0.1) : shade(lighten(c, k * 0.1), 0.04) }, 8); } }
+  button(g, x, y, z - 0.008, r * 1.06, r * 1.06, 0.006, WHITE, 16);
+  for (let k = 0; k < 3; k++) { const R = r * (0.78 - k * 0.27), n = 11 - k * 3; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + k * 0.4; button(g, x + Math.cos(a) * R, y + Math.sin(a) * R, z - 0.004 + k * 0.01, r * 0.25, r * 0.25, 0.016, i % 2 ? lighten(c, 0.08 + k * 0.1) : shade(lighten(c, k * 0.1), 0.04), 5); } }
 }
 /** Blades of grass from the ground. */
 export function grass(g: Geo, x0: number, x1: number, n: number, h: number, c: ColorLike, z: number, seed = 1, y: (x: number) => number = () => 0): void {

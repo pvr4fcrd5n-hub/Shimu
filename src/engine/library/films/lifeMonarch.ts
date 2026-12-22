@@ -135,14 +135,14 @@ const milkweed: PaperThing = {
     { build: (g, _c, o = {}) => { // the egg on its leaf, and the same egg under a lens
       if (Number(o.stage ?? 0) !== 0) return;
       const egg = (x: number, y: number, k: number, z: number): void => {
-        g.turned([[0, 0], [0.026, 0.006], [0.036, 0.035], [0.024, 0.072], [0, 0.086]].map(([a, b]): P2 => [a! * k, b! * k]), { at: [x, y, z], c: { y: ['#F2DFA8', '#FFFBE6'] }, glow: 0.2 }, 16, 3);
-        if (k > 1) for (let i = 0; i < 7; i++) { const a = -1.25 + i * 0.42; g.taper([[x + Math.sin(a) * 0.029 * k, y + 0.01 * k, z + Math.cos(a) * 0.029 * k], [x + Math.sin(a) * 0.038 * k, y + 0.04 * k, z + Math.cos(a) * 0.038 * k], [x + Math.sin(a) * 0.012 * k, y + 0.082 * k, z + Math.cos(a) * 0.012 * k]], () => 0.0028 * k, { c: '#D9BE78' }, 7, 4); }
+        g.turned([[0, 0], [0.026, 0.006], [0.036, 0.035], [0.024, 0.072], [0, 0.086]].map(([a, b]): P2 => [a! * k, b! * k]), { at: [x, y, z], c: { y: k > 1 ? ['#D98E2E', '#F7C95E'] : ['#F2DFA8', '#FFFBE6'] } }, 16, 3);
+        if (k > 1) for (let i = 0; i < 7; i++) { const a = -1.25 + i * 0.42; g.taper([[x + Math.sin(a) * 0.029 * k, y + 0.01 * k, z + Math.cos(a) * 0.029 * k], [x + Math.sin(a) * 0.038 * k, y + 0.04 * k, z + Math.cos(a) * 0.038 * k], [x + Math.sin(a) * 0.012 * k, y + 0.082 * k, z + Math.cos(a) * 0.012 * k]], () => 0.0028 * k, { c: '#FFF0C2' }, 7, 4); }
       };
       egg(0.36, 0.86, 0.42, 0.06); egg(0.5, 1.02, 1.55, 0.09);
       g.hoop(0.15, 0.018, { at: [0.5, 1.09, 0.08], c: '#8E6BC4' }, 30, 8); g.capsule(0.022, 0.16, { at: [0.67, 0.92, 0.08], rot: [0, 0, 0.8], c: '#6B4A9E' }, 8);
       g.extrude([[0.375, 0.89], [0.37, 0.875], [0.4, 1.0], [0.38, 1.02]], 0.004, { at: [0, 0, 0.055], c: '#C9B4EE' }, 0);
     }, mat: PAPER },
-    { build: (g, _c, o = {}) => { if (Number(o.stage ?? 0) === 0) { g.ball(1, { at: [0.5, 1.09, 0.05], s: [0.15, 0.15, 0.006], c: '#DFF3FF' }, 26); g.ball(1, { at: [0.44, 1.16, 0.06], rot: [0, 0, 0.7], s: [0.045, 0.018, 0.003], c: '#FFFFFF' }, 10); } }, mat: VEIL },
+    { build: (g, _c, o = {}) => { if (Number(o.stage ?? 0) === 0) { g.ball(1, { at: [0.5, 1.09, 0.05], s: [0.15, 0.15, 0.006], c: '#8FCBEE' }, 26); g.ball(1, { at: [0.44, 1.16, 0.06], rot: [0, 0, 0.7], s: [0.045, 0.018, 0.003], c: '#FFFFFF' }, 10); } }, mat: VEIL },
     { build: (g, _c, o = {}) => { if (Number(o.stage ?? 0) === 3) { chrysalis(g, false); } }, mat: PAPER, at: HANG },
     { build: (g, _c, o = {}) => { if (Number(o.stage ?? 0) === 3) { for (let i = 0; i < 13; i++) { const a = -1.4 + i * 0.235; g.ball(0.011, { at: [Math.sin(a) * 0.092, -0.075, Math.cos(a) * 0.092], c: '#FFD04A', glow: 1 }, 6); } for (const [x, y] of [[-0.04, -0.22], [0.045, -0.2], [0, -0.27], [-0.02, -0.15]] as const) g.ball(0.012, { at: [x, y, 0.086 - Math.abs(y + 0.17) * 0.18], c: '#FFD04A', glow: 1 }, 6); } }, mat: LIT, at: HANG },
     { build: (g, _c, o = {}) => { if (Number(o.stage ?? 0) === 4) chrysalis(g, true); }, mat: VEIL, at: HANG },

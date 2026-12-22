@@ -45,7 +45,7 @@ export const film_monarca: StoryBody = {
       scene: autumn([], [plant(5, -0.5), it('monarch', 0.1, 0.2, { y: 0.85, size: 1.2, turn: 16 }), it('monarch_flock', 0.42, -0.2, { y: 0.9 })]),
     },
     {
-      text: 'Cruzan Canadá y Estados Unidos hasta llegar a [México|Mexico]. ¡Algunas vuelan más de cuatro mil kilómetros!',
+      text: 'Mira el [mapa|map]: cruzan Canadá y Estados Unidos hasta llegar a México. ¡Algunas vuelan más de cuatro mil kilómetros!',
       scene: sky([on('lumi', -0.74, 0.35, { size: 0.75, does: 'surprise', look: 'right' })], [it('monarch_map', 0.08, -0.2)]),
       shot: { x: 0.05, y: 0.45, zoom: 1.15 },
     },
@@ -84,7 +84,7 @@ export const film_monarca: StoryBody = {
       shot: { x: 0.05, y: 0.55, zoom: 1.2 },
     },
     {
-      text: 'Y en otoño, una mariposa nueva hará el gran [viaje|trip] sin que nadie se lo enseñe. ¡Buen viaje, monarca!',
+      text: 'Y en otoño, una [mariposa|butterfly] nueva hará el gran viaje sin que nadie se lo enseñe. ¡Buen viaje, monarca!',
       scene: autumn([on('you', -0.3, 0.3, { does: 'wave' })], [plant(5, -0.72), it('monarch', 0.25, 0.25, { y: 1.15, size: 1.2, turn: 14 }), it('monarch_flock', 0.5, -0.2, { y: 1.05, size: 0.9 })]),
     },
   ],
