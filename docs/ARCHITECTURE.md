@@ -115,6 +115,18 @@ ever kept out by a tab left open somewhere.
   its parts and the way in and out (cloud curtain) in `src/ui/screens/library/`. `setRunaway(book)` puts the
   runaway book on the island (`src/engine/world/runaway.ts`, places in `src/data/stories/perches.ts`):
   `bookHop {left}` when it flits, and `interact` with a `book` target once it is tired.
+- **The pop-up book as a theatre** (`library/popup.ts`): in a story with `theatre`, pages with the same place keep the
+  paper up (`Stage`, one per `set` + `time`) and `play()` matches what was there with what comes: characters walk along
+  a lane of their own (`send`), things go to their new spot, newcomers enter one after another from the `wings`. A
+  place's cast is drawn at one size, the one its most crowded page needs. `bare` builds only the paper, without the book
+  (the cinema). `onSound` says what to play: `open`, `turn`, `pop`, `close`, `magic`.
+- What stories are drawn with is split by world, each with its names in `src/data/stories/<world>/` and its drawing in
+  `src/engine/library/<world>/`: `lunaria` (places, people, things, the Moon Mirror) and `films` (`sky*` and `life*`).
+  A place is a `PaperSet` (ground, standing panels, light), a thing a `PropPainter` or a `PaperThing` of several parts
+  with its own `move` (it gets the page's `with` and can glide from the last one: `calm` in `propDef.ts`).
+- **The family in the stories**: a story file only has roles (`{a}`, `on('a', …)`). `familyCast` and `familyNames`
+  (`src/data/stories/family.ts`) turn `FamilyOptions.storyFamily` and the players into looks and names when the page is
+  shown, and `storyText` (`read.ts`) fills them in. Names never leave the family's devices and its own cloud.
 - `ui.cover` (UiState): a `bare` screen over the live world sets it while something covers more of
   the scene than its fixed `insets` say (the card of a catch); the bridge merges it into the insets
   and the camera frames the subject in what is left. The screen that sets it clears it.

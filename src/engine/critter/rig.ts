@@ -892,7 +892,7 @@ export class Critter {
     let lid = 1;
     if (this.blinkT > 0) {
       this.blinkT -= dt;
-      const u = Math.abs((1 - this.blinkT / 0.15) * 2 - 1);
+      const u = Math.min(1, Math.abs((1 - this.blinkT / 0.15) * 2 - 1)); // (a very slow frame overshoots)
       lid = 0.1 + 0.9 * u * u;
     }
     for (const e of this.eyes) {
