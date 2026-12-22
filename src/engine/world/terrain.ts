@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { IslandDef, PathDef } from '../../data/islandDef';
 import { col, mix } from '../kit/palette';
 import { softMaterial } from '../kit/material';
+import { GroundShade } from './shade';
 import { createPondMaterial } from '../render/water';
 
 export const SEA_Y = 0;
@@ -38,6 +39,36 @@ export function fbm(x: number, z: number, seed: number, oct = 3): number {
   return s / n;
 }
 
+/**
+ * `vnoise` for points visited in order (a grid): the corners of a cell are worked out once, not again at
+ * every point in it. The numbers are the same.
+ */
+export function gridNoise(seed: number): (x: number, z: number) => number {
+  let ci = NaN, cj = NaN, a = 0, b = 0, c = 0, d = 0;
+  return (x, z) => {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    if (ix !== ci || iz !== cj) {
+      ci = ix; cj = iz;
+      a = hash2(ix, iz, seed); b = hash2(ix + 1, iz, seed); c = hash2(ix, iz + 1, seed); d = hash2(ix + 1, iz + 1, seed);
+    }
+    const fx = x - ix, fz = z - iz, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+}
+
+/** `fbm` for points visited in order. */
+export function gridFbm(seed: number, oct = 3): (x: number, z: number) => number {
+  const waves = Array.from({ length: oct }, (_, i) => gridNoise(seed + i * 17));
+  return (x, z) => {
+    let s = 0, a = 0.5, f = 1, n = 0;
+    for (let i = 0; i < oct; i++) { s += waves[i]!(x * f, z * f) * a; n += a; a *= 0.5; f *= 2.03; }
+    return s / n;
+  };
+}
+
+/** Plain distance (`Math.hypot` guards against numbers no island has, and is many times slower). */
+const dist = (x: number, z: number): number => Math.sqrt(x * x + z * z);
+
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -51,15 +82,16 @@ function smax(a: number, b: number, k: number): number {
 // ───────────────────────── field and height ─────────────────────────
 
 /** Signed "distance" to the shoreline: > 0 on land, < 0 in the sea (approximate). */
-export function landField(def: IslandDef, x: number, z: number): number {
+export function landField(def: IslandDef, x: number, z: number, noise?: (x: number, z: number) => number): number {
   let f = -1e9;
-  for (const b of def.land) f = smax(f, b.r - Math.hypot(x - b.x, z - b.z), 4);
-  return f + (fbm(x * 0.11 + 31, z * 0.11 - 7, def.seed) - 0.5) * 2.4;
+  for (const b of def.land) f = smax(f, b.r - dist(x - b.x, z - b.z), 4);
+  const u = x * 0.11 + 31, v = z * 0.11 - 7;
+  return f + ((noise ? noise(u, v) : fbm(u, v, def.seed)) - 0.5) * 2.4;
 }
 
 function beachZone(def: IslandDef, x: number, z: number): number {
   let k = 0;
-  if (def.beachZones) for (const b of def.beachZones) k = Math.max(k, smooth(b.r, b.r - 3.5, Math.hypot(x - b.x, z - b.z)));
+  if (def.beachZones) for (const b of def.beachZones) k = Math.max(k, smooth(b.r, b.r - 3.5, dist(x - b.x, z - b.z)));
   return k;
 }
 
@@ -89,17 +121,17 @@ export function heightFromField(def: IslandDef, f: number, x: number, z: number,
     y = SAND_Y + (LAND_Y - SAND_Y) * smooth(0, 1.15, g);
   }
   if (def.hills) for (const h of def.hills) {
-    const t0 = Math.max(0, 1 - Math.hypot(x - h.x, z - h.z) / h.r);
+    const t0 = Math.max(0, 1 - dist(x - h.x, z - h.z) / h.r);
     const t = h.flat ? Math.min(1, t0 / (1 - Math.min(0.95, h.flat))) : t0;
     if (t > 0) y += h.h * Math.pow(t * t * (3 - 2 * t), 0.55 + (h.soft ?? 0.5));
   }
   if (def.ponds) for (const p of def.ponds) {
-    const d = Math.hypot(x - p.x, z - p.z);
+    const d = dist(x - p.x, z - p.z);
     if (d < p.r + 0.8) y += (0.4 - y) * smooth(p.r + 0.7, p.r - 0.7, d);
   }
   if (levelPads && def.pads) for (const p of def.pads) {
     if (!p.level) continue;
-    const k = smooth(p.r + LEVEL_RIM, p.r + 0.15, Math.hypot(x - p.x, z - p.z));
+    const k = smooth(p.r + LEVEL_RIM, p.r + 0.15, dist(x - p.x, z - p.z));
     if (k > 0) y += (padLevel(def, p) - y) * k;
   }
   return y;
@@ -140,6 +172,8 @@ export interface Terrain {
   ponds: THREE.Mesh[];
   sdf: THREE.DataTexture;
   paths: { def: PathDef; pts: [number, number][] }[];
+  /** The soft shade of what stands on the ground (painted by the island, which knows what does). */
+  shade: GroundShade;
   heightAt(x: number, z: number): number;
   fieldAt(x: number, z: number): number;
   kindAt(x: number, z: number): GroundKind;
@@ -153,9 +187,10 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
   const n = Math.round((half * 2) / CELL) + 1;
   const heights = new Float32Array(n * n);
   const field = new Float32Array(n * n);
+  const shore = gridFbm(def.seed);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = -half + i * CELL, z = -half + j * CELL;
-    const f = landField(def, x, z);
+    const f = landField(def, x, z, shore);
     field[j * n + i] = f;
     heights[j * n + i] = heightFromField(def, f, x, z);
   }
@@ -174,7 +209,7 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
     for (const p of paths) {
       const hw = p.def.w / 2;
       for (let i = 0; i < p.pts.length; i += 2) {
-        const d = Math.hypot(x - p.pts[i][0], z - p.pts[i][1]) - hw;
+        const d = dist(x - p.pts[i][0], z - p.pts[i][1]) - hw;
         if (d < best) best = d;
       }
     }
@@ -203,7 +238,7 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
     const hl = heights[j * n + Math.max(0, i - 1)], hr = heights[j * n + Math.min(n - 1, i + 1)];
     const hu = heights[Math.max(0, j - 1) * n + i], hd = heights[Math.min(n - 1, j + 1) * n + i];
     const nx = hl - hr, nz = hu - hd, ny = 2 * CELL;
-    const l = Math.hypot(nx, ny, nz);
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
     nor[k * 3] = nx / l; nor[k * 3 + 1] = ny / l; nor[k * 3 + 2] = nz / l;
     uv[k * 2] = i / (n - 1); uv[k * 2 + 1] = j / (n - 1);
   }
@@ -227,7 +262,8 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
   tex.anisotropy = 4;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
-  const mat = softMaterial({ map: tex, vertexColors: false, rim: 0.35 });
+  const shade = new GroundShade(half);
+  const mat = softMaterial({ map: tex, vertexColors: false, rim: 0.35, shade: shade.tex });
   const mesh = new THREE.Mesh(geom, mat);
   mesh.receiveShadow = true;
   mesh.name = 'ground';
@@ -258,8 +294,8 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
   });
 
   return {
-    def, half, n, heights, field, mesh, ponds, sdf, paths, heightAt, fieldAt, kindAt, pathDist,
-    dispose() { geom.dispose(); tex.dispose(); mat.dispose(); sdf.dispose(); pondMat.dispose(); ponds.forEach(m => m.geometry.dispose()); },
+    def, half, n, heights, field, mesh, ponds, sdf, paths, shade, heightAt, fieldAt, kindAt, pathDist,
+    dispose() { shade.dispose(); geom.dispose(); tex.dispose(); mat.dispose(); sdf.dispose(); pondMat.dispose(); ponds.forEach(m => m.geometry.dispose()); },
   };
 }
 
@@ -268,6 +304,24 @@ export function buildTerrain(def: IslandDef, texSize = 2048): Terrain {
 function css(c: THREE.Color, a = 1): string {
   const h = c.getHexString('srgb');
   return a >= 1 ? '#' + h : `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
+}
+
+/** From light (0 … 1) to the byte a picture stores, as `getHex('srgb')` does, out of a table: the ground alone asks 800,000 times. */
+let bytes: Uint8ClampedArray | null = null;
+const LIGHTS = 8191;
+function byteOf(v: number): number {
+  if (!bytes) {
+    const c = new THREE.Color();
+    bytes = Uint8ClampedArray.from({ length: LIGHTS + 1 }, (_, i) => c.setRGB(0, 0, i / LIGHTS).getHex('srgb') & 255);
+  }
+  return bytes[v <= 0 ? 0 : v >= 1 ? LIGHTS : Math.round(v * LIGHTS)]!;
+}
+
+/** `c` a little lighter or darker: `offsetHSL(0, 0, by)` without going to a hue and back. */
+function lighten(c: THREE.Color, by: number): void {
+  const l = (Math.max(c.r, c.g, c.b) + Math.min(c.r, c.g, c.b)) / 2, to = Math.min(1, Math.max(0, l + by));
+  const room = 1 - Math.abs(2 * l - 1), k = room > 1e-6 ? (1 - Math.abs(2 * to - 1)) / room : 1;
+  c.r = to + (c.r - l) * k; c.g = to + (c.g - l) * k; c.b = to + (c.b - l) * k;
 }
 
 function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number][] }[], size: number, heightAt: (x: number, z: number) => number): HTMLCanvasElement {
@@ -298,14 +352,15 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
   /** Painted grass (blotches, blades, flowers) stops where the bare rock starts. */
   const grassTop = C.high ? C.high.rockAt - 0.15 : Infinity;
   const pondBank = mix(C.cliff, '#3F9E7A', 0.35), pondBed = mix(C.pond?.shallow ?? C.shallow, '#3FA6B8', 0.45);
-  const tmp = new THREE.Color();
+  const tmp = new THREE.Color(), bank = new THREE.Color();
+  const wide = gridFbm(def.seed + 3), fine = gridNoise(def.seed + 9);
   for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
     const x = -half + ((i + 0.5) / B) * half * 2, z = -half + ((j + 0.5) / B) * half * 2;
     const y = heightAt(x, z);
-    const n1 = fbm(x * 0.09, z * 0.09, def.seed + 3, 3);
-    const n2 = vnoise(x * 0.55, z * 0.55, def.seed + 9);
+    const n1 = wide(x * 0.09, z * 0.09);
+    const n2 = fine(x * 0.55, z * 0.55);
     let pond = 0;
-    for (const p of def.ponds ?? []) pond = Math.max(pond, smooth(p.r + 0.9, p.r - 0.5, Math.hypot(x - p.x, z - p.z)));
+    for (const p of def.ponds ?? []) pond = Math.max(pond, smooth(p.r + 0.9, p.r - 0.5, dist(x - p.x, z - p.z)));
     if (pond > 0.02 && y < 0.99) {
       const g = tmp.copy(grassA).lerp(grassB, 0.5);
       g.lerp(pondBank, smooth(0.0, 0.5, pond)).lerp(pondBed, smooth(0.45, 0.95, pond));
@@ -316,7 +371,7 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
     else {
       const g = tmp.copy(grassA).lerp(grassB, smooth(0.38, 0.62, n1));
       g.lerp(hillTop, smooth(1.15, 2.2, y) * 0.8);
-      g.offsetHSL(0, 0, (n2 - 0.5) * 0.035);
+      lighten(g, (n2 - 0.5) * 0.035);
       if (C.high) {
         // mountain: steep faces are bare rock at any height; above the lines everything is rock, then
         // snow (which does not stick to the steep faces). The lines wander with the noise.
@@ -329,13 +384,12 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
       }
       if (y < 0.97) {
         const t = (y - 0.56) / 0.41;
-        const bank = cliff.clone().lerp(g, smooth(0.55, 1, t));
+        bank.copy(cliff).lerp(g, smooth(0.55, 1, t));
         tmp.copy(sand).lerp(bank, smooth(0, 0.22, t));
       }
     }
     const k = (j * B + i) * 4;
-    const hex = tmp.getHex('srgb');
-    img.data[k] = (hex >> 16) & 255; img.data[k + 1] = (hex >> 8) & 255; img.data[k + 2] = hex & 255; img.data[k + 3] = 255;
+    img.data[k] = byteOf(tmp.r); img.data[k + 1] = byteOf(tmp.g); img.data[k + 2] = byteOf(tmp.b); img.data[k + 3] = 255;
   }
   bctx.putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = true;
@@ -346,19 +400,22 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
   let seed = def.seed * 9973 + 11;
   const rnd = (): number => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const pathNear = (x: number, z: number, margin: number): boolean => {
-    for (const p of paths) for (let i = 0; i < p.pts.length; i += 3) if (Math.hypot(x - p.pts[i][0], z - p.pts[i][1]) < p.def.w / 2 + margin) return true;
+    for (const p of paths) for (let i = 0; i < p.pts.length; i += 3) if (dist(x - p.pts[i][0], z - p.pts[i][1]) < p.def.w / 2 + margin) return true;
     return !!def.pads?.some(p => Math.hypot(x - p.x, z - p.z) < p.r + margin);
   };
 
   // grass: soft lighter blotches, blade tufts and tiny flowers
   const area = (half * 2) * (half * 2);
   ctx.lineCap = 'round';
+  const blotch = [css(mix(C.grass, '#FFFFD0', 0.5), 0.1), css(mix(C.grass2, '#2E8F6A', 0.3), 0.08)] as const;
+  const blade = [css(mix(C.grass2, '#2E8F6A', 0.35), 0.5), css(mix(C.grass, '#FFFFD0', 0.55), 0.6)] as const;
+  const speck = [css(mix(C.sand, '#A9784A', 0.5), 0.28), css(col('#FFFFFF'), 0.4)] as const;
   for (let i = 0; i < area * 0.5; i++) {
     const x = (rnd() * 2 - 1) * half, z = (rnd() * 2 - 1) * half;
     const y = heightAt(x, z);
     if (y < 0.98 || y > grassTop) continue;
     const r = (0.5 + rnd() * 1.1) * ppu;
-    ctx.fillStyle = rnd() < 0.5 ? css(mix(C.grass, '#FFFFD0', 0.5), 0.1) : css(mix(C.grass2, '#2E8F6A', 0.3), 0.08);
+    ctx.fillStyle = rnd() < 0.5 ? blotch[0] : blotch[1];
     ctx.beginPath(); ctx.ellipse(X(x), Z(z), r, r * (0.5 + rnd() * 0.4), rnd() * 3.1, 0, 6.3); ctx.fill();
   }
   for (let i = 0; i < area * 2.4; i++) {
@@ -366,7 +423,7 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
     const yb = heightAt(x, z);
     if (yb < 0.99 || yb > grassTop) continue;
     const px = X(x), pz = Z(z), s = ppu * (0.1 + rnd() * 0.09);
-    ctx.strokeStyle = rnd() < 0.6 ? css(mix(C.grass2, '#2E8F6A', 0.35), 0.5) : css(mix(C.grass, '#FFFFD0', 0.55), 0.6);
+    ctx.strokeStyle = rnd() < 0.6 ? blade[0] : blade[1];
     ctx.lineWidth = Math.max(1, ppu * 0.035);
     ctx.beginPath();
     ctx.moveTo(px - s * 0.5, pz); ctx.lineTo(px - s * 0.7, pz - s);
@@ -390,13 +447,15 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
     const x = (rnd() * 2 - 1) * half, z = (rnd() * 2 - 1) * half;
     const y = heightAt(x, z);
     if (y < 0.06 || y > 0.55) continue;
-    ctx.fillStyle = rnd() < 0.5 ? css(mix(C.sand, '#A9784A', 0.5), 0.28) : css(col('#FFFFFF'), 0.4);
+    ctx.fillStyle = rnd() < 0.5 ? speck[0] : speck[1];
     ctx.beginPath(); ctx.arc(X(x), Z(z), ppu * (0.025 + rnd() * 0.035), 0, 6.3); ctx.fill();
   }
 
   // mountain: flecks and cracks on the bare rock, sparkles and soft blue drifts on the snow
   if (C.high) {
     const H = C.high;
+    const crack = css(mix(H.rock, '#5E4B96', 0.55), 0.35), fleck = [css(mix(H.rock, '#5E4B96', 0.5), 0.22), css(col('#FFFFFF'), 0.3)] as const;
+    const hollow = css(mix(H.snow, '#9DB6F2', 0.5), 0.16), spark = [css(col('#FFFFFF'), 0.9), css(col('#BFD0FF'), 0.55)] as const;
     for (let i = 0; i < area * 1.6; i++) {
       const x = (rnd() * 2 - 1) * half, z = (rnd() * 2 - 1) * half;
       const y = heightAt(x, z);
@@ -406,19 +465,19 @@ function paintGround(def: IslandDef, paths: { def: PathDef; pts: [number, number
       const px = X(x), pz = Z(z);
       if (rock) {
         if (rnd() < 0.35) {           // a short crack
-          ctx.strokeStyle = css(mix(H.rock, '#5E4B96', 0.55), 0.35); ctx.lineWidth = Math.max(1, ppu * 0.03);
+          ctx.strokeStyle = crack; ctx.lineWidth = Math.max(1, ppu * 0.03);
           const a = rnd() * 3.14, l = ppu * (0.15 + rnd() * 0.3);
           ctx.beginPath(); ctx.moveTo(px, pz); ctx.lineTo(px + Math.cos(a) * l, pz + Math.sin(a) * l * 0.5); ctx.stroke();
         } else {
-          ctx.fillStyle = rnd() < 0.5 ? css(mix(H.rock, '#5E4B96', 0.5), 0.22) : css(col('#FFFFFF'), 0.3);
+          ctx.fillStyle = rnd() < 0.5 ? fleck[0] : fleck[1];
           ctx.beginPath(); ctx.ellipse(px, pz, ppu * (0.04 + rnd() * 0.08), ppu * (0.03 + rnd() * 0.05), rnd() * 3, 0, 6.3); ctx.fill();
         }
       } else if (snow) {
         if (rnd() < 0.12) {           // a soft blue hollow
-          ctx.fillStyle = css(mix(H.snow, '#9DB6F2', 0.5), 0.16);
+          ctx.fillStyle = hollow;
           ctx.beginPath(); ctx.ellipse(px, pz, ppu * (0.4 + rnd() * 0.7), ppu * (0.18 + rnd() * 0.25), rnd() * 3, 0, 6.3); ctx.fill();
         } else {
-          ctx.fillStyle = rnd() < 0.5 ? css(col('#FFFFFF'), 0.9) : css(col('#BFD0FF'), 0.55);
+          ctx.fillStyle = rnd() < 0.5 ? spark[0] : spark[1];
           ctx.beginPath(); ctx.arc(px, pz, ppu * (0.015 + rnd() * 0.02), 0, 6.3); ctx.fill();
         }
       }

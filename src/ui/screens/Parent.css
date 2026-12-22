@@ -189,6 +189,10 @@
   font-size: var(--fs-md);
   line-height: var(--lh-snug);
 }
+.s-parent__says {
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
 .s-parent__count {
   color: var(--ink-soft);
   font-size: var(--fs-sm);

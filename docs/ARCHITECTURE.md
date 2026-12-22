@@ -68,6 +68,14 @@ ever kept out by a tab left open somewhere.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
   and core `GameEvent`s into world effects (`celebrate`, `emote`, markers).
+- The picture: in `setQuality('auto')` (the default) `src/engine/render/detail.ts` chooses the detail from how long the
+  frames take: it goes down one step at a time while they are slow, comes back up when that did not help (a tablet that
+  saves its battery gives 30 frames a second whatever is drawn), remembers what it settled on this device
+  (`localStorage` `shimu-detail`, not part of anybody's game) and tries a step up now and then while the island changes.
+  After a change that makes the picture cheaper, raise `DETAIL_RULES` so that every device tries again from the top.
+  `loadIsland` prepares every material before the island appears, behind the curtain. `picture()` tells the parents
+  (Zona de papás → Opciones → "Imagen en este dispositivo"). What stands on an island also leaves a soft
+  shade painted on the ground (`world/shade.ts`): a touch of it with shadows, all of it without them (`setShade`).
 - Pesca: `setFishing(schools)` gives the fish still in the water today by fishing spot id (slot
   and shadow size, `FishShadow`); their shadows swim around each spot's `cast` point in `explore`
   and `fishing` alike, and each call replaces the previous list. In `fishing` mode
@@ -110,6 +118,9 @@ ever kept out by a tab left open somewhere.
   (`audio.crystal(n, {gain, hold, delay})`, one voice per crystal; a show with `hands` takes every finger at once, each with its own slide; `audio.hush(who, on)` holds the music down); `crystalTips()` = the tips on the
   screen, for the names over them. `bowling` tells `bowlGo`, `bowlRolled {fell, up}` and `bowlSound`; the screen counts with core `bowlAsk`. Told once each:
   `finishSong` (at the last note), `finishEcho` (each round), `finishBowling`. Selectors `chimes()`, `bowling()`. Without 3D the screen draws eight keys and the stub rolls.
+- Puesto de Aguas Frescas (Cayo Coral), the same mode: `spotGame('aguas', cue)` (every cue in `AguaCue`, src/engine/api.ts) tells `aguaPour {jar, marks}`, `aguaFull`, `aguaAt` (a customer came, drank, went…) and
+  `aguaSound {what, hard}`, which the screen hands to `audio.agua(what, hard)`: the water runs from 'open' to 'close' and always ends by itself. `jarTags()` = where the names of the jars go. Core deals (`aguaRound`), compares (`missing`) and is told
+  once (`finishAguas`); selector `aguas()`; the bridge shows what was bought (`stand:<id>`). Without 3D the stub pours.
 - El secreto del Faro: `setStory(show)` says what the story has on this island (`lamp`, the colours home; `along`, who floats
   beside the player; `waits`, who stands at a place; `things` to pick up; `flees`, Bruma's points; `trail`, where the dots
   lead; `over`), and `story(cue)` plays a scene in `story` mode (`open`, `say`, `cue`, `close`). Events: `storyPick {id}`,
@@ -344,8 +355,9 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   race           Carrera de Planetitas: with --stub a whole race (WRONG=2); in 3D its start (FULL=1: to the end)
                      #   chimes         Cristales que cantan: a song, the echo and free play with --stub; in 3D by touching the crystals
                      #   bowling        Boliche de Cuarzo: whole games with --stub (BIG=1, LEVEL=9, WRONG=2); in 3D two turns
+                     #   aguas          Puesto de Aguas Frescas: a whole game with a wrong glass and a wrong sum, the shop, a recipe (STAGE=grande, LEVEL=9, KINDS=1)
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
-                     #   story          El secreto del Faro: chapter 1, one step of each kind and the end (PART=chapter|kinds|end)
+                     #   story          El secreto del Faro: chapter 1, one step of each kind and the end (PART=chapter|kinds|end|away, or nadie: the ninth)
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md
 npm run site:check   # bundle the Worker and its settings as a deploy would; uploads nothing
 ```

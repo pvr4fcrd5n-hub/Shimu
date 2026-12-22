@@ -21,14 +21,43 @@ export const FX = {
    * player is from the camera. Only things clearly nearer than the player are cut.
    */
   uHole: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /**
+   * The light nobody sees ("El secreto del Faro", chapter 9): up to three round places lit by it, each
+   * (x, z, radius, strength). 0 = she herself, 1 = the Lentes de Abeja, 2 = the Faro. What answers to it is in
+   * `FRAG_ULTRA`; who moves them, src/engine/world/unseen.ts. With `uUltraOn` 0 the shaders skip all of it.
+   */
+  uUltra: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] },
+  uUltraOn: { value: 0 },
 };
+
+/**
+ * What settles things on the ground besides the sun's shadows: how strong the soft shade painted under them is
+ * (`world/shade.ts`), and the spot under each character. On a device without shadows both do the whole job.
+ */
+export const SHADE = { uGround: { value: 0.3 }, spot: new THREE.MeshBasicMaterial({ color: '#3B2C7A', transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) };
+export function setShade(shadows: boolean): void { SHADE.uGround.value = shadows ? 0.3 : 1; SHADE.spot.opacity = shadows ? 0.3 : 0.5; }
+
+/** How much of the unseen light reaches a place on the ground plane: x = any of it, y = hers or the Faro's (it tints; the glasses do not). */
+export const ULTRA_GLSL = /* glsl */ `
+uniform vec4 uUltra[ 3 ]; uniform float uUltraOn;
+vec2 ultraAt( vec2 p ) {
+  vec2 k = vec2( 0.0 );
+  if ( uUltraOn > 0.0 ) for ( int i = 0; i < 3; i ++ ) {
+    vec4 s = uUltra[ i ];
+    float a = s.w * ( 1.0 - smoothstep( max( s.z * 0.45, s.z - 5.5 ), s.z, distance( p, s.xy ) ) );
+    k.x = max( k.x, a ); if ( i != 1 ) k.y = max( k.y, a );
+  }
+  return k;
+}
+`;
 
 const VERT_PARS = /* glsl */ `
 attribute vec2 aFx;
 varying float vGlow;
+varying vec3 vUltra;
 uniform float uTime;
 uniform float uWind;
-`;
+${ULTRA_GLSL}`;
 
 const VERT_SWAY = /* glsl */ `
 vGlow = aFx.y;
@@ -43,10 +72,20 @@ if ( aFx.x > 0.0 ) {
   transformed.x += amp * ( sin( uTime * 1.7 + ph ) * 0.055 + sin( uTime * 3.1 + ph * 1.9 ) * 0.02 );
   transformed.z += amp * ( cos( uTime * 1.3 + ph * 1.2 ) * 0.04 );
 }
+vUltra = vec3( 0.0 );
+if ( uUltraOn > 0.0 ) {
+  vec4 ulp = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    ulp = instanceMatrix * ulp;
+  #endif
+  ulp = modelMatrix * ulp;
+  vUltra = vec3( ultraAt( ulp.xz ), 0.93 + 0.07 * sin( uTime * 3.2 + ulp.x * 1.7 + ulp.z * 1.3 ) );
+}
 `;
 
 const FRAG_PARS = /* glsl */ `
 varying float vGlow;
+varying vec3 vUltra;
 uniform float uGlow;
 uniform vec3 uRimColor;
 uniform float uRim;
@@ -105,11 +144,36 @@ const FRAG_GEM = /* glsl */ `
   outgoingLight += mix( base, vec3( 1.0 ), 0.16 ) * night * ( 0.85 + 0.34 * inside + 0.35 * edge ) + base * uSelfGlow * 0.4;
 `;
 
+/** Crystal in the unseen light: it shines from inside in its own colour, purer than by night, in full daylight too. */
+const FRAG_GEM_ULTRA = /* glsl */ `
+  if ( vUltra.x > 0.003 ) {
+    vec3 pure = base / max( 0.04, max( base.r, max( base.g, base.b ) ) ); pure = pow( pure, vec3( 2.1 ) );
+    vec3 alive = pure * ( 0.92 + 0.35 * sky ) * vUltra.z + mix( pure, vec3( 1.0 ), 0.55 ) * ( 0.5 * inside + 0.75 * edge + glint );
+    outgoingLight = mix( outgoingLight, alive, 0.88 * vUltra.x );
+  }
+`;
+
+/**
+ * Everything else under it: what glows at night lights up by day too, very pale things answer a little by night
+ * (a white shirt under a black light), and the place takes a breath of violet. Only for her light and the Faro's.
+ */
+const FRAG_ULTRA = /* glsl */ `
+  if ( vUltra.y > 0.003 ) {
+    float lit = min( 1.0, vGlow );
+    outgoingLight += diffuseColor.rgb * lit * vUltra.y * 0.8 * ( 1.0 - uGlow );
+    #if ! defined( USE_MAP ) && ! defined( FUR )
+      float pale = smoothstep( 0.5, 0.86, min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ) );
+      outgoingLight += vec3( 0.2, 0.25, 0.62 ) * pale * vUltra.y * uGlow * 0.55 * ( 1.0 - lit );
+    #endif
+    outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.98, 0.84, 1.16 ) + vec3( 0.045, 0.012, 0.13 ), 0.5 * vUltra.y );
+  }
+`;
+
 const FRAG_FINISH = /* glsl */ `
 {
   vec3 vdir = normalize( vViewPosition );
   float fr = 1.0 - saturate( dot( normal, vdir ) );
-  if ( vGlow > 5.0 ) { ${FRAG_GEM} } else {
+  if ( vGlow > 5.0 ) { ${FRAG_GEM} ${FRAG_GEM_ULTRA} } else {
   fr = fr * fr * fr;
   vec3 nW = inverseTransformDirection( normal, viewMatrix );
   #ifdef FUR
@@ -118,6 +182,7 @@ const FRAG_FINISH = /* glsl */ `
   #endif
   outgoingLight += diffuseColor.rgb * uRimColor * ( fr * uRim * uRimMul * ( 0.25 + 0.75 * saturate( nW.y * 0.5 + 0.6 ) ) );
   outgoingLight += diffuseColor.rgb * ( vGlow * uGlow + uSelfGlow );
+  ${FRAG_ULTRA}
   }
 }
 `;
@@ -139,6 +204,8 @@ export interface SoftOpts {
   alphaTest?: number;
   /** Fur where a part has `fuzz`: 'base' = the body, 'shell' = the skins over it (`kit/fur.ts`). */
   fur?: 'base' | 'shell';
+  /** The ground only (it goes with `map`): the shade of what stands on it (`world/shade.ts`). */
+  shade?: THREE.Texture;
 }
 
 export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
@@ -168,19 +235,22 @@ export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
     shader.uniforms.uRimMul = uRimMul;
     shader.uniforms.uSelfGlow = uSelfGlow;
     shader.uniforms.uHole = FX.uHole;
+    shader.uniforms.uUltra = FX.uUltra;
+    shader.uniforms.uUltraOn = FX.uUltraOn;
     const fur = o.fur ? '#define FUR\n' + (o.fur === 'shell' ? '#define FUR_SHELL\n' : '') : '';
     if (fur) { shader.uniforms.uFurLen = FUR.uLen; shader.uniforms.uFurNear = FUR.uNear; shader.uniforms.uShells = FUR.uShells; }
+    if (o.shade) { shader.uniforms.uShade = { value: o.shade }; shader.uniforms.uShadeK = SHADE.uGround; }
     shader.vertexShader = fur + shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_PARS + (fur && FUR_VERT_PARS))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_SWAY + (fur && FUR_VERT));
     shader.fragmentShader = fur + shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAG_PARS + (fur && FUR_FRAG_PARS))
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur && FUR_FRAG))
+      .replace('#include <common>', '#include <common>\n' + FRAG_PARS + (fur && FUR_FRAG_PARS) + (o.shade ? '\nuniform sampler2D uShade; uniform float uShadeK;' : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur && FUR_FRAG) + (o.shade ? 'diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.52, 0.55, 0.7 ), texture2D( uShade, vMapUv ).r * uShadeK );' : ''))
       .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_HOLE)
       .replace('#include <opaque_fragment>', FRAG_FINISH + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'shimu-soft-4' + (o.fur ?? '');
+  m.customProgramCacheKey = () => 'shimu-soft-5' + (o.fur ?? '') + (o.shade ? 'shade' : '');
   return m;
 }
 

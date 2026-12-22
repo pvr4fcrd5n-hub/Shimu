@@ -4,9 +4,10 @@
  */
 import { setFurShells } from '../kit/fur';
 import * as THREE from 'three';
-import { FX } from '../kit/material';
+import { FX, setShade } from '../kit/material';
 import { createSky, type Sky } from './sky';
 import { createSea, type Sea } from './water';
+import { keepPrograms } from './programs';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -61,6 +62,8 @@ export class Stage {
   quality: Quality = 'high';
   private shadowRange = 24;
   private w = 1; private h = 1;
+  private odd = false;
+  private programs = 0;
   maxDpr = 2;
 
   constructor(readonly canvas: HTMLCanvasElement, opts: { antialias?: boolean; preserveDrawingBuffer?: boolean } = {}) {
@@ -68,6 +71,8 @@ export class Stage {
       canvas, antialias: opts.antialias ?? true, alpha: false, powerPreference: 'high-performance',
       preserveDrawingBuffer: opts.preserveDrawingBuffer ?? false, stencil: false,
     });
+    // asking whether each material came out well makes the page wait for the graphics chip: only while building the game
+    this.renderer.debug.checkShaderErrors = !!import.meta.env?.DEV;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -104,6 +109,7 @@ export class Stage {
     const size = q === 'high' ? 2048 : q === 'medium' ? 1024 : 512;
     this.renderer.shadowMap.enabled = q !== 'low';
     this.sun.castShadow = q !== 'low';
+    setShade(q !== 'low');
     if (this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.mapSize.set(size, size);
       this.sun.shadow.map?.dispose();
@@ -183,7 +189,14 @@ export class Stage {
   frame(dt: number, time: number): void {
     FX.uTime.value = time;
     this.sky.update(dt, this.camera);
+    // one step down the shadows are drawn every other frame: half the work, and it is not seen
+    const shadows = this.renderer.shadowMap;
+    this.odd = !this.odd;
+    shadows.autoUpdate = this.quality !== 'medium';
+    if (!shadows.autoUpdate && (this.odd || !this.sun.shadow.map)) shadows.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
+    const n = this.renderer.info.programs?.length ?? 0;
+    if (n !== this.programs) { this.programs = n; keepPrograms(this.renderer); }
   }
 
   dispose(): void {

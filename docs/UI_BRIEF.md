@@ -106,7 +106,8 @@ Two scenarios check sizes for you (`node tools/play.mjs --port <port> --scenario
   - top-right: `Chip`s Perlas and Estrellas (`fxTarget` 'pearl' / 'star'), the Racha chip from 2
     days on; a round mail button with its count only when there is unread mail.
   - top-left, under the avatar: Mi mascota, the potion working now, and the notebook of El secreto del Faro (seven
-    dots, the colours home; it sparkles when a chapter can be opened or a scene waits; a ribbon with what to do now).
+    dots, the colours home, and an eighth when Ultravioleta is found; it sparkles when a chapter can be opened or a
+    scene waits; a ribbon with what to do now).
   - next-step card (from `hud(save, env, pid).next`): one line + one big button. `daily_gift` →
     "¡Tu regalo del día!" opens `quests`; `day_complete` → "¡Día completo!" claims it; `quest`
     (life) → the task title with **¡Ya lo hice!** (completes it right there); `quest` (island) →

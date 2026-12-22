@@ -5,16 +5,22 @@
  *   <Face who="rojo" feel="cheer" size={84} />
  */
 import type { ComponentChildren } from 'preact';
-import type { Feel, SparkDef, SparkId } from '../../../data/campaign/types';
+import type { Feel, HiddenDef, LightId, SparkDef } from '../../../data/campaign/types';
 import { CATALOGS } from '../../../data';
 import { cx } from '../../kit';
 import { Lumi, type LumiMood } from '../../hud/Lumi';
+import { UltraFace, type UltraLook } from './Ultra';
 import './faces.css';
 
-export type FaceId = SparkId | 'bruma' | 'lumi';
+export type { UltraLook } from './Ultra';
+
+export type FaceId = LightId | 'lumi';
 
 export const SPARKS: SparkDef[] = CATALOGS.campaign?.sparks ?? [];
-export const sparkOf = (id: string): SparkDef | undefined => SPARKS.find(s => s.id === id);
+export const HIDDEN: HiddenDef | undefined = CATALOGS.campaign?.hidden;
+export const sparkOf = (id: string): SparkDef | HiddenDef | undefined => (id === HIDDEN?.id ? HIDDEN : SPARKS.find(s => s.id === id));
+/** Who comes home in a chapter without being a colour of the lamp. */
+export const guestOf = (chapter: string): HiddenDef | undefined => (HIDDEN && CATALOGS.campaign?.chapters.find(c => c.id === chapter)?.guest === HIDDEN.id ? HIDDEN : undefined);
 export const isFace = (who: string): who is FaceId => who === 'lumi' || who === 'bruma' || !!sparkOf(who);
 
 const DROP = 'M50 24 C69 24 84 38 84 57 C84 76 69 88 50 88 C31 88 16 76 16 57 C16 38 31 24 50 24 Z';
@@ -79,6 +85,7 @@ const OWN: Record<FaceId, { back?: ComponentChildren; front?: ComponentChildren 
       <path d="M72 35 C61 20 41 15 29 23 C21 28 19 36 22 41" fill="none" stroke="#E6CFFF" stroke-width="3.2" stroke-linecap="round" />
     </>
   ) },
+  ultra: {},
   bruma: {},
   lumi: {},
 };
@@ -108,8 +115,9 @@ const FEEL: Record<Feel, ComponentChildren> = {
 
 const LUMI_MOOD: Partial<Record<Feel, LumiMood>> = { happy: 'happy', cheer: 'cheer', sleepy: 'sleepy' };
 
-export function Face({ who, feel = 'happy', size = 84, off, class: cls }: { who: FaceId; feel?: Feel; size?: number; /** Not home yet: asleep, without colour. */ off?: boolean; class?: string }) {
+export function Face({ who, feel = 'happy', size = 84, off, look = 'whole', class: cls }: { who: FaceId; feel?: Feel; size?: number; /** Not home yet: asleep, without colour. */ off?: boolean; /** How much of Ultravioleta can be seen (`useUltraLook`). */ look?: UltraLook; class?: string }) {
   if (who === 'lumi') return <Lumi mood={LUMI_MOOD[feel] ?? 'happy'} face={LUMI_MOOD[feel] ? undefined : FEEL[feel]} size={size} class={cls} />;
+  if (who === 'ultra') return <UltraFace look={look} feel={feel} size={size} class={cls}>{FEEL[feel]}</UltraFace>;
   const own = OWN[who], [main, light, deep] = who === 'bruma' ? ['#EAF0FB', '#FFFFFF', '#AFC0DE'] : sparkOf(who)?.colors ?? ['#EADFF5', '#FFFFFF', '#C7B8DC'];
   const shape = who === 'bruma' ? CLOUD : DROP;
   return (

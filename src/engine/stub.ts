@@ -3,7 +3,7 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { BowlCue, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { AguaCue, AguaMoment, AguaSound, BowlCue, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
 import { canPlace, firstFreeSpot } from '../core/room';
 import { CATALOGS } from '../data';
 
@@ -97,6 +97,27 @@ export function createStubWorld(): StubWorld {
     window.setTimeout(() => fell.forEach(() => fire('bowlSound', { what: 'pin', hard: 0.7 })), 600);
     window.setTimeout(() => { fire('bowlSound', { what: 'stop', hard: 1 }); fire('bowlRolled', { fell, up: pins.length }); }, 900);
   };
+  // a pretend drinks stand: an open tap gives a mark every 260 ms, people come, drink and go at once
+  const agua = { parts: 2, marks: 0, jar: -1, got: 0, line: 0, hold: true, timer: 0 };
+  const aguaHeard = (what: AguaSound, hard = 0.5): void => fire('aguaSound', { what, hard });
+  const aguaClose = (): void => { window.clearInterval(agua.timer); if (agua.jar >= 0) { aguaHeard('close'); fire('aguaPour', { jar: agua.jar, marks: agua.got }); } agua.jar = -1; };
+  const aguaCue = (c: AguaCue): void => {
+    const later = (ms: number, what: AguaMoment): void => { window.setTimeout(() => fire('aguaAt', what), ms); };
+    if (c.op === 'set') { aguaClose(); agua.line = c.guests.length; agua.marks = 0; }
+    else if (c.op === 'come') { if (agua.line > 0) { agua.line--; later(200, 'here'); } }
+    else if (c.op === 'glass') { aguaClose(); agua.parts = c.parts; agua.marks = 0; }
+    else if (c.op === 'hold') { agua.hold = c.on; if (!c.on) aguaClose(); }
+    else if (c.op === 'open' && agua.hold && agua.jar < 0) {
+      if (agua.marks >= agua.parts) { aguaHeard('full'); fire('aguaFull', undefined); return; }
+      agua.jar = c.n; agua.got = 1; agua.marks++; aguaHeard('open', agua.marks / agua.parts);
+      agua.timer = window.setInterval(() => { if (agua.marks >= agua.parts) { aguaClose(); return; } agua.marks++; agua.got++; aguaHeard('mark', agua.marks / agua.parts); }, 260);
+    } else if (c.op === 'close') aguaClose();
+    else if (c.op === 'empty') { aguaClose(); agua.marks = 0; aguaHeard('pour'); later(220, 'clean'); }
+    else if (c.op === 'serve') { aguaHeard(c.ok ? 'gulp' : 'no'); later(320, c.ok ? 'drunk' : 'back'); }
+    else if (c.op === 'pay') aguaHeard('coin');
+    else if (c.op === 'leave') later(200, 'gone');
+    else if (c.op === 'idle') aguaClose();
+  };
   return {
     log,
     fire,
@@ -126,8 +147,13 @@ export function createStubWorld(): StubWorld {
     setRace(r) { note('setRace ' + r.planet); show = r; stopRace(); if (mode === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
     race(cue) { note('race ' + cue.op); if (mode === 'race') raceCue(cue); },
     brew(cue) { note('brew ' + cue.op); },
-    spotGame(game, cue) { note(game + ' ' + cue.op); if (game === 'bowling' && mode === 'spotgame') bowlCue(cue as BowlCue); },
+    spotGame(game, cue) {
+      note(game + ' ' + cue.op);
+      if (mode !== 'spotgame') return;
+      if (game === 'bowling') bowlCue(cue as BowlCue); else if (game === 'aguas') aguaCue(cue as AguaCue);
+    },
     crystalTips: () => null,
+    jarTags: () => (mode === 'spotgame' ? [0, 1, 2, 3].map(i => ({ x: window.innerWidth / 2 + (i - 1.5) * 84 + (i < 2 ? -14 : 14), y: window.innerHeight * 0.46, w: 78 })) : null),
     setGems(gems) { note('setGems ' + gems.length); },
     setPotion(p) { note('setPotion ' + (p ? p.effect : 'null')); },
     setSpots(o) { note('setSpots ' + Object.keys(o).length); },
@@ -200,5 +226,6 @@ export function createStubWorld(): StubWorld {
       return () => { set.delete(fn); };
     },
     stats: () => ({ fps: 60, drawCalls: 0, triangles: 0 }),
+    picture: () => ({ fps: 0, detail: 'high', auto: true, limit: 0 }),
   };
 }

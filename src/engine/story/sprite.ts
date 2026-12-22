@@ -6,7 +6,7 @@
  * Everything is modelled with the body's radius as 1 and scaled down to its size.
  */
 import * as THREE from 'three';
-import type { Feel, SparkId } from '../../data/campaign/types';
+import type { Feel, LightId, SparkId } from '../../data/campaign/types';
 import { CAMPAIGN } from '../../data/campaign/chapters';
 import { Geo, type V3 } from '../kit/geo';
 import { FX, softMaterial } from '../kit/material';
@@ -14,15 +14,17 @@ import { angleDelta, clamp, damp, dampAngle, Spring, smoothstep, TAU } from '../
 import { col, darken, lighten, mix, type ColorLike } from '../kit/palette';
 import { FACE_GLSL, FaceMoves } from './face';
 import { Halo, type Mist } from './glow';
+import { outline, OutlineK } from './outline';
+import { PETAL_GLSL, petals } from './petals';
 
-export type SpriteId = SparkId | 'bruma' | 'lumi';
+export type SpriteId = LightId | 'lumi';
 
 /** Main colour, light, deep. */
 const TONES: Record<SpriteId, [string, string, string]> = {
   ...(Object.fromEntries(CAMPAIGN.sparks.map(s => [s.id, s.colors])) as Record<SparkId, [string, string, string]>),
-  bruma: ['#E6EDFA', '#FFFFFF', '#A9BBDD'], lumi: ['#FFD25E', '#FFF3BE', '#E9A93A'],
+  ultra: CAMPAIGN.hidden.colors, bruma: ['#E6EDFA', '#FFFFFF', '#A9BBDD'], lumi: ['#FFD25E', '#FFF3BE', '#E9A93A'],
 };
-const CHEEK: Partial<Record<SpriteId, string>> = { rojo: '#FFB1A6', naranja: '#FF7A6B', amarillo: '#FF9C8A', verde: '#F49AA0', azul: '#FF9FCB', anil: '#C98BE0', violeta: '#FF8FC8', bruma: '#FFB3CE', lumi: '#FF9C8A' };
+const CHEEK: Partial<Record<SpriteId, string>> = { rojo: '#FFB1A6', naranja: '#FF7A6B', amarillo: '#FF9C8A', verde: '#F49AA0', azul: '#FF9FCB', anil: '#C98BE0', violeta: '#FF8FC8', ultra: '#FF9BD6', bruma: '#FFB3CE', lumi: '#FF9C8A' };
 
 export interface At { x: number; y: number; z: number }
 
@@ -58,6 +60,15 @@ export abstract class Sprite {
     this.root.add(this.body); this.root.visible = false;
   }
   /** The sheets of light that go with it (they are not scaled or turned with the body). */
+  /** Its pool of light lies on the ground as the ground is there. */
+  settle(ground: (x: number, z: number) => number): void {
+    const q = this.pool.mesh; if (!q.visible) return;
+    const { x, z } = q.position; if (Math.abs(x - this.lay.x) + Math.abs(z - this.lay.y) < 0.02) return;
+    this.lay.set(x, z);
+    const r = this.size * 2.6, c = ground(x, z), e = ground(x + r, z), w = ground(x - r, z), s = ground(x, z + r), n = ground(x, z - r), lx = (e - w) / (2 * r), lz = (s - n) / (2 * r);
+    this.pool.lean(lx, lz, Math.min(0.22, Math.max(0, e - c - lx * r, s - c - lz * r) * 0.8));
+  }
+  private lay = new THREE.Vector2(99, 99);
   get lights(): THREE.Object3D[] { return [this.halo.mesh, this.pool.mesh]; }
 
   feel(f: Feel): void {
@@ -169,19 +180,42 @@ function pillowStar(main: ColorLike, deep: ColorLike, light: ColorLike): Geo {
   return new Geo().add(g, { c: { fn: p => (p.y < -0.2 ? mix(main, deep, smoothstep(-0.2, -1.1, p.y) * 0.62) : mix(main, light, smoothstep(0, 1.1, p.y) * 0.4)) }, glow: NIGHT + 0.12 });
 }
 
+/**
+ * Mother-of-pearl. The colour is not painted on: it depends on how each place is turned to the eye, like in a shell or
+ * a soap bubble, and drifts very slowly. White and lavender, and in the turns a breath of mint, of pink and of gold.
+ * `uFill` = how far up she is filled (a moment of the story draws her from the feet up).
+ */
+const PEARL_GLSL = /* glsl */ `
+uniform float uFill, uDrift; float bEdge;
+vec3 pearl( vec3 p, float turn ) {
+  float f = turn * 1.25 + 0.2 * sin( p.y * 2.3 + uDrift * 0.42 ) + 0.16 * sin( p.x * 2.6 - uDrift * 0.31 + p.y * 1.1 ) + 0.1 * sin( uDrift * 0.23 );
+  vec3 c = mix( vec3( 0.42, 0.3, 0.86 ), vec3( 0.80, 0.76, 0.92 ), smoothstep( 0.12, 0.8, turn ) );
+  float m = pow( 0.5 + 0.5 * cos( 6.2832 * ( f - 0.08 ) ), 3.0 ), k = pow( 0.5 + 0.5 * cos( 6.2832 * ( f - 0.42 ) ), 3.0 ), g = pow( 0.5 + 0.5 * cos( 6.2832 * ( f - 0.72 ) ), 4.0 );
+  c = mix( c, vec3( 0.40, 0.86, 0.78 ), 0.66 * m ); c = mix( c, vec3( 0.93, 0.46, 0.74 ), 0.52 * k ); c = mix( c, vec3( 0.95, 0.8, 0.44 ), 0.55 * g );
+  return c;
+}
+`;
+const PEARL = /* glsl */ `
+        bEdge = vB.y - uFill - 0.05 * sin( vB.x * 5.0 + uDrift * 6.0 ) - 0.035 * sin( vB.z * 6.0 - uDrift * 5.0 );
+        if ( bEdge > 0.0 ) discard;
+        diffuseColor.rgb = pearl( vB, saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) ) );`;
+const PEARL_EDGE = /* glsl */ `outgoingLight += vec3( 0.7, 0.55, 1.0 ) * smoothstep( -0.16, 0.0, bEdge ) * step( uFill, 1.05 );`;
+
 /** The body's own light, its shine, its rim and its face. */
-function bodyMaterial(face: FaceMoves, light: ColorLike, flatFace: boolean, shine: number): THREE.MeshLambertMaterial {
-  const mat = softMaterial({ wrap: 0.62, rim: 0.7, selfGlow: 0.17 }), soft = mat.onBeforeCompile;
+function bodyMaterial(face: FaceMoves, light: ColorLike, flatFace: boolean, shine: number, pearl: { value: number } | null = null): THREE.MeshLambertMaterial {
+  const mat = softMaterial({ wrap: 0.62, rim: 0.7, selfGlow: pearl ? 0.12 : 0.17 }), soft = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     soft.call(mat, sh, r);
+    if (pearl) { sh.uniforms.uFill = pearl; sh.uniforms.uDrift = FX.uTime; }
     Object.assign(sh.uniforms, face.uniforms, { uLight: { value: col(light) }, uShineK: { value: shine } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vB; uniform vec3 uLight; uniform float uShineK; float bShine;\n' + FACE_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vB; uniform vec3 uLight; uniform float uShineK; float bShine;\n' + (pearl ? PEARL_GLSL : '') + FACE_GLSL)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         float bFront = smoothstep( 0.02, 0.2, vB.z );
+        ${pearl ? PEARL : ''}
         // the light it carries, low in the belly
-        diffuseColor.rgb = mix( diffuseColor.rgb, uLight, 0.86 * smoothstep( 1.0, 0.08, length( ( vB - vec3( 0.0, -0.46, 0.5 ) ) / vec3( 0.86, 0.5, 0.9 ) ) ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uLight, ${pearl ? '0.12' : '0.86'} * smoothstep( 1.0, 0.08, length( ( vB - vec3( 0.0, -0.46, 0.5 ) ) / vec3( 0.86, 0.5, 0.9 ) ) ) );
         // the shine of a wet sweet
         vec2 bs = vB.xy - vec2( -0.53, 0.5 ); bs = vec2( 0.8 * bs.x + 0.6 * bs.y, -0.6 * bs.x + 0.8 * bs.y );
         vec2 b2 = vB.xy - vec2( -0.71, 0.21 );
@@ -191,12 +225,13 @@ function bodyMaterial(face: FaceMoves, light: ColorLike, flatFace: boolean, shin
         diffuseColor.rgb = mix( diffuseColor.rgb, bFace.rgb, bFace.a );`)
       .replace('#include <opaque_fragment>', /* glsl */ `{
           float bn = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
-          outgoingLight += uLight * ( pow( bn, 2.6 ) * 0.42 * ( 1.0 - bFace.a ) );
+          outgoingLight += uLight * ( pow( bn, 2.6 ) * ${pearl ? '0.2' : '0.42'} * ( 1.0 - bFace.a ) );
           outgoingLight = mix( outgoingLight, max( outgoingLight, vec3( 0.96 ) ), bShine * ( 1.0 - bFace.a ) );
+          ${pearl ? PEARL_EDGE : ''}
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `shimu-spark-1${flatFace ? 'f' : ''}`;
+  mat.customProgramCacheKey = () => `shimu-spark-2${flatFace ? 'f' : ''}${pearl ? 'p' : ''}`;
   return mat;
 }
 
@@ -294,6 +329,12 @@ function topper(id: SpriteId): Topper {
     top.add(c);
     return { top, swing: undefined };
   }
+  if (id === 'ultra') {
+    // a flower tilted to one side, with its secret drawing always lit (the petals: UltraSpark)
+    const f = new THREE.Group(); f.position.set(0.36, 0.0, 0.3); f.rotation.set(0.82, 0, -0.4); f.scale.setScalar(0.5);
+    top.add(f);
+    return { top, swing: f };
+  }
   if (id === 'lumi') {
     const g = new Geo();
     g.taper([[0, 0.08, 0], [-0.06, 0.26, 0], [0.02, 0.44, 0], [0.18, 0.44, 0], [0.2, 0.32, 0]], t => 0.055 - 0.02 * t, { c: { y: [deep, light] }, glow: 0.5 }, 16, 8);
@@ -307,23 +348,24 @@ function topper(id: SpriteId): Topper {
 const CROWN: Partial<Record<SpriteId, number>> = { lumi: 1.06, anil: 0.93 };
 
 export class Spark extends Sprite {
-  private top: THREE.Object3D | null = null; private swing: THREE.Object3D | null = null;
-  private hands: THREE.Mesh[] = [];
+  private top: THREE.Object3D | null = null; protected swing: THREE.Object3D | null = null;
+  protected hands: THREE.Mesh[] = [];
+  protected skin: THREE.Mesh;
   private sx = new Spring(0, 90, 6); private sz = new Spring(0, 90, 6);
   private hx = [0, 0.15, 0];
 
-  constructor(id: SpriteId, size = id === 'lumi' ? 0.27 : 0.25) {
+  constructor(id: SpriteId, size = id === 'lumi' ? 0.27 : 0.25, pearl: { value: number } | null = null) {
     super(id, size, id === 'anil' || id === 'violeta' ? '#241A3A' : '#3A2A45', id === 'violeta' ? 1 : 0, id === 'naranja' ? -0.1 : id === 'violeta' ? -0.04 : 0);
     const [main, light, deep] = TONES[id], star = id === 'lumi', t = topper(id) as Topper & { chin?: THREE.Mesh };
     const g = star ? pillowStar(main, deep, light) : drop(main, deep, light);
-    const m = new THREE.Mesh(g.build(), bodyMaterial(this.face, light, star, id === 'naranja' || id === 'violeta' || id === 'anil' ? 0 : 1));
-    this.body.add(m);
+    const m = new THREE.Mesh(g.build(), bodyMaterial(this.face, light, star, id === 'naranja' || id === 'violeta' || id === 'anil' ? 0 : 1, pearl));
+    this.body.add(m); this.skin = m;
     if (t.still) this.body.add(new THREE.Mesh(t.still.build(), TOP_MAT));
     if (t.top) { this.top = t.top; t.top.position.y = CROWN[id] ?? 0.9; this.body.add(t.top); this.swing = t.swing ?? null; }
     if (t.chin) this.body.add(t.chin);
     if (!star) for (const s of [-1, 1]) {
       const h = new Geo();
-      h.ball(1, { at: [s * 0.13, 0, 0.01], s: [0.215, 0.15, 0.155], c: { y: [mix(main, deep, 0.55), lighten(main, 0.1)] }, glow: NIGHT }, 14);
+      h.ball(1, { at: [s * 0.13, 0, 0.01], s: [0.215, 0.15, 0.155], c: { y: id === 'ultra' ? ['#B49CF6', '#FBF4FF'] : [mix(main, deep, 0.55), lighten(main, 0.1)] }, glow: NIGHT }, 14);
       const mesh = new THREE.Mesh(h.build(), TOP_MAT);
       this.hands.push(mesh); this.body.add(mesh);
     }
@@ -336,7 +378,8 @@ export class Spark extends Sprite {
     this.sx.v += fz * dt * 0.55; this.sz.v += fx * dt * 0.55;
     const a = this.sx.step(0, dt), b = this.sz.step(0.03 * Math.sin(t * 1.9 + this.phase), dt), sq = this.body.scale.y / Math.max(1e-3, this.body.scale.x) - 1;
     if (this.top) this.top.rotation.set(clamp(-a * 0.5, -0.35, 0.35), 0, clamp(b * 0.5, -0.35, 0.35) - ((this.top.userData.tilt as number | undefined) ?? 0));
-    if (this.swing) this.swing.rotation.set(clamp(-a * 0.9, -0.6, 0.6), 0, clamp(b * 1.1 + sq * 0.35, -0.6, 0.6) + (this.id === 'lumi' ? 0 : 0.05 * Math.sin(t * 2.6 + this.phase)));
+    if (this.swing && this.id === 'ultra') this.swing.rotation.set(0.82 + clamp(-a * 0.9, -0.5, 0.5), 0, -0.4 + clamp(b * 1.1 + sq * 0.35, -0.5, 0.5) + 0.05 * Math.sin(t * 2.2 + this.phase));
+    else if (this.swing) this.swing.rotation.set(clamp(-a * 0.9, -0.6, 0.6), 0, clamp(b * 1.1 + sq * 0.35, -0.6, 0.6) + (this.id === 'lumi' ? 0 : 0.05 * Math.sin(t * 2.6 + this.phase)));
     const [up, fwd, out] = HANDS[this.mood], w = this.hx;
     w[0] = damp(w[0]!, up, 9, dt); w[1] = damp(w[1]!, fwd, 9, dt); w[2] = damp(w[2]!, out, 9, dt);
     this.hands.forEach((h, i) => {
@@ -345,6 +388,89 @@ export class Spark extends Sprite {
       h.position.set(s * Math.sin(ang) * (0.93 + w[2]!), -0.2 + lift * 0.32, Math.cos(ang) * 0.95);
       h.rotation.set(0, s * (ang - Math.PI / 2), s * lift * 0.75);
     });
+  }
+}
+
+// ───────────────────────── Ultravioleta ─────────────────────────
+
+/** How she can be seen: whole, only a line of light that walks round her, or not at all. */
+export type Look = 'whole' | 'lines' | 'none';
+
+export class Ultra extends Spark {
+  /** How she should be seen; she gets there by herself, unless a moment draws her by hand (`byHand`, `inked`, `fill`). */
+  look: Look = 'lines'; byHand = false;
+  /** How much of the outline is drawn, how much of it is there, and how far up she is filled (0 … 1). */
+  inked = 1; line = 0; fill = 0;
+  /** Her light: 0 … 1, a little more when she speaks. */
+  light = 0;
+  private talk = 0; private born = false;
+  private lines: THREE.Mesh; private mask: THREE.Mesh; private flower: THREE.Mesh;
+  private lineU: OutlineK;
+  private maskU = { uSee: { value: 0 }, uFill: { value: 0 }, uNight: FX.uGlow };
+  private petalU = { uOpen: { value: 0 }, uTime: FX.uTime };
+
+  constructor(size?: number) {
+    const fill = { value: 0 };
+    super('ultra', size, fill);
+    this.fillU = fill; this.maskU.uFill = fill;
+    // the flower: always in its own light, by day too
+    this.flower = new THREE.Mesh(petals(new THREE.BufferGeometry(), false), new THREE.ShaderMaterial({
+      uniforms: this.petalU,
+      vertexShader: /* glsl */ `attribute float aPart; uniform float uOpen; varying vec2 vP; varying float vPart, vUp; void main() { vP = position.xz; vPart = aPart; vUp = position.y; float d = length( vP ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * 1.25 + 0.16 * d * d, position.z, 1.0 ); }`,
+      fragmentShader: /* glsl */ `uniform float uOpen, uTime; varying vec2 vP; varying float vPart, vUp;\n${PETAL_GLSL}\nvoid main() { vec4 c = petal( vP, vPart, 4.0, uOpen, 0.0, uTime ); if ( c.a < 0.5 ) discard; gl_FragColor = vec4( c.rgb * ( 0.86 + 0.42 * vUp ), 1.0 ); }`,
+    }));
+    this.swing!.add(this.flower);
+    // the outline turns to the eye, not with her face
+    const o = outline(DROP); this.lines = o.mesh; this.lineU = o.u; this.root.add(this.lines);
+    // and when she is only a line: two shy eyes, and what is left of her cheeks
+    this.mask = new THREE.Mesh(this.skin.geometry, new THREE.ShaderMaterial({
+      uniforms: { ...this.face.uniforms, ...this.maskU }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: /* glsl */ `varying vec3 vB; void main() { vB = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
+      fragmentShader: /* glsl */ `varying vec3 vB; uniform float uSee, uFill, uNight;\n${FACE_GLSL}
+        void main() {
+          if ( vB.y < uFill || vB.z < 0.0 ) discard;
+          vec4 c = storyFace( vB.xy );
+          c.a *= max( smoothstep( -0.18, -0.155, vB.y - uAlso.w ), smoothstep( 0.34, 0.42, abs( vB.x ) ) ); // (not the mouth: she keeps it to herself)
+          // a breath of light behind them, so that they are seen against anything
+          float back = ( 0.3 + 0.12 * uNight ) * smoothstep( 1.0, 0.15, length( ( vB.xy - vec2( 0.0, uAlso.w + 0.02 ) ) / vec2( 0.8, 0.5 ) ) );
+          float a = c.a + back * ( 1.0 - c.a );
+          gl_FragColor = vec4( pow( c.rgb, vec3( 0.4545 ) ) * c.a + vec3( 0.93, 0.9, 1.0 ) * back * ( 1.0 - c.a ), a ) * uSee;
+        }`,
+    }));
+    this.mask.renderOrder = 5; this.lines.renderOrder = 5; this.body.add(this.mask);
+  }
+  private fillU: { value: number };
+
+  get talking(): boolean { return this.talk > 0; }
+  override say(seconds = 1.7): void { super.say(seconds); this.talk = seconds; }
+  /** As she should be seen, at once. */
+  now(look: Look = this.look): void { this.look = look; this.byHand = false; this.fill = look === 'whole' ? 1 : 0; this.line = look === 'lines' ? 1 : 0; this.inked = 1; this.born = true; }
+
+  override update(dt: number, t: number, at: At, look: { x: number; z: number }, cam: THREE.Vector3, floor: number | null = null): void {
+    if (!this.born && !this.byHand) this.now();
+    this.born = true;
+    if (!this.byHand) {
+      const step = (v: number, to: number, s: number): number => (v < to ? Math.min(to, v + dt / s) : Math.max(to, v - dt / s));
+      this.fill = step(this.fill, this.look === 'whole' ? 1 : 0, 0.8); this.inked = 1;
+      this.line = step(this.line, this.look === 'lines' || (this.look === 'whole' && this.fill < 1) ? 1 : 0, 0.6);
+    }
+    this.talk = Math.max(0, this.talk - dt);
+    const f = this.fill, body = f > 0.002, faint = this.look === 'none' && !this.byHand;
+    this.shine = faint ? 0 : 0.55 + 0.45 * f;
+    super.update(dt, t, at, look, cam, floor);
+    const beat = this.talk > 0 ? 0.5 + 0.5 * Math.sin(t * 9) : 0.5 + 0.5 * Math.sin(t * 1.9 + this.phase), night = FX.uGlow.value, seen = this.root.visible;
+    this.light = this.k * (0.9 + (this.talk > 0 ? 0.1 : 0.04) * (beat * 2 - 1)) * (this.talk > 0 ? 0.72 + 0.28 * beat : 1);
+    // the pearl goes up like water in a glass; the hands, and then the flower, when it gets to them
+    this.fillU.value = f >= 1 ? 9 : -1.05 + 2.1 * f;
+    this.skin.visible = body; this.hands.forEach(h => { h.visible = body; h.scale.setScalar(Math.max(0.001, smoothstep(0.3, 0.5, f))); });
+    this.petalU.uOpen.value = clamp((f - 0.72) / 0.28, 0, 1); this.flower.visible = f > 0.72;
+    this.lines.visible = this.line > 0.01 && this.inked > 0.005; this.mask.visible = this.line > 0.01 && f < 0.99;
+    this.maskU.uSee.value = this.line * smoothstep(0.75, 1, this.inked);
+    this.lineU.uSee.value = this.line; this.lineU.uInked.value = this.inked; this.lineU.uFill.value = body ? f * 0.75 : 0;
+    if (this.lines.visible) { this.lines.rotation.set(-0.5 * Math.atan2(cam.y - at.y, Math.hypot(cam.x - at.x, cam.z - at.z)), Math.atan2(cam.x - at.x, cam.z - at.z) - this.root.rotation.y, this.body.rotation.z); this.lines.scale.copy(this.body.scale); }
+    // whom nobody sees leaves only her light on the ground
+    if (faint && seen) this.pool.set(this.size * (this.talk > 0 ? 4.4 + 1.5 * beat : 4.7 + 0.4 * beat), this.k * (0.85 - 0.15 * night) * (this.talk > 0 ? 0.8 + 0.4 * beat : 0.92 + 0.08 * beat), 0.95 - 0.8 * night);
+    void this.halo;
   }
 }
 
@@ -455,5 +581,5 @@ export class Cloud extends Sprite {
   }
 }
 
-export const makeSprite = (id: SpriteId, size?: number): Sprite => (id === 'bruma' ? new Cloud(size) : new Spark(id, size));
+export const makeSprite = (id: SpriteId, size?: number): Sprite => (id === 'bruma' ? new Cloud(size) : id === 'ultra' ? new Ultra(size) : new Spark(id, size));
 void darken;

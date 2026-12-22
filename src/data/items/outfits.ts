@@ -471,6 +471,7 @@ export const GEODE_PIECES: ItemDef[] = [
 export const STORY_PIECES: ItemDef[] = [
   piece('o_camp_hat', 'Gorra de Detective', 'hat_detective', ['#D9B48A', '#A8744E', P.berry], 3, { sources: ['quest'], desc: 'Era de la tía Casilda de Tula. Resolvió el caso del queso perdido.' }),
   piece('o_camp_cape', 'Capa de Siete Colores', 'cape_rainbow', ['#DDE6FB', P.cloud, X.gold], 4, { sources: ['quest'], desc: 'La hizo Bruma, para cuando tengas frío.' }),
+  piece('o_camp_specs', 'Lentes de Abeja', 'glasses_bee', ['#FFC93C', '#3A2A45', '#B7A2FF'], 3, { sources: ['quest'], desc: 'Un invento de la Doctora Luna. Con ellos se ven los dibujos secretos de las flores.' }),
 ];
 
 export const OUTFITS: ItemDef[] = [

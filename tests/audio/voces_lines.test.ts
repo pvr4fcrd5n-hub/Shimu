@@ -19,6 +19,7 @@ import { RACE_LINES } from '../../src/data/race';
 import { GEM_WORDS } from '../../src/data/gems';
 import { GEODES_LINES } from '../../src/data/geodes';
 import { englishNumber } from '../../src/core/geodes';
+import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
 
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
   .filter(([f]) => index.packs.some(p => f.endsWith(p.file))).map(([, p]) => p);
@@ -67,6 +68,11 @@ describe('the lines to record', () => {
     for (const t of GEODES_LINES) expect(has('es', t, 'cuarzo'), t).toMatchObject({ group: 'amigos' });
     for (const n of [13, 47, 100]) expect(has('en', englishNumber(n)), `${n}`).toBeTruthy();
     for (const g of Object.values(GEM_WORDS)) { expect(has('en', g.en), g.en).toBeTruthy(); expect(has('es', g.es), g.es).toBeTruthy(); }
+  });
+
+  it('aguas: Nana Coco and the friends in their own voices, the waters in English', () => {
+    for (const l of AGUA_LINES) expect(has('es', l.text, l.who), l.text).toMatchObject({ group: 'amigos', who: l.who });
+    for (const f of Object.values(AGUA_FLAVORS)) expect(has('en', f.en), f.en).toBeTruthy();
   });
 
   it('never a name: only the line without it, when it can be said', async () => {

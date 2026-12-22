@@ -80,8 +80,8 @@ export class LibraryScene {
       f.pos.copy(_v); f.quat.copy(_q);
       this.flyers.push(f);
     });
-    this.seat(1, 'tula', () => { const d = npcDef('tula')!; const c = new Critter(d.avatar, { seed: 0.31, blob: true, shadows: true }); wearParts(c, d.outfit); return c; }, '#7FC48A');
-    if (s.you) { const y = s.you; this.seat(-1, JSON.stringify(y), () => { const c = new Critter(y.avatar, { seed: 0.62, blob: true, shadows: true }); wearParts(c, y.outfit); return c; }, '#FF9CB4'); }
+    this.seat(1, 'tula', () => { const d = npcDef('tula')!; const c = new Critter(d.avatar, { seed: 0.31, blob: true, shadows: true, bare: true }); wearParts(c, d.outfit); return c; }, '#7FC48A');
+    if (s.you) { const y = s.you; this.seat(-1, JSON.stringify(y), () => { const c = new Critter(y.avatar, { seed: 0.62, blob: true, shadows: true, bare: true }); wearParts(c, y.outfit); return c; }, '#FF9CB4'); }
     this.you = s.you; this.pet = s.pet; this.family = s.family;
   }
   private you: LibraryShow['you'] = null; private pet: LibraryShow['pet'] = null; private family: LibraryShow['family'];

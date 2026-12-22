@@ -105,6 +105,8 @@ export interface ScreenProps {
   geodes: Record<string, never>;
   chimes: Record<string, never>;
   bowling: Record<string, never>;
+  /** Puesto de Aguas Frescas (bare, world mode 'spotgame'): Nana Coco's stand on Cayo Coral. */
+  aguas: Record<string, never>;
   /** El cuaderno del Faro (full): the story's chapters, its clues and the rainbow of the colours that came home. */
   story: Record<string, never>;
   /** One scene of the story (bare, world mode 'story'): the one that waits, or with `opening` Lumi's words that begin a chapter. */
@@ -163,7 +165,7 @@ export interface StoryUi {
   /** Standing still: how full the ring is (0 … 1); null = not that kind of step, or not there yet. */
   still: number | null;
   /** Something Lumi says while a step is being done. */
-  line: { key: number; who: 'lumi' | 'bruma'; text: string } | null;
+  line: { key: number; who: 'lumi' | 'bruma' | 'ultra'; text: string } | null;
   /** The step (`stepKey`) whose way is shown on the ground: it began just now, or "¡Vamos!" was tapped. */
   way: string | null;
   /** `follow`: the point of the step where Bruma is now. */

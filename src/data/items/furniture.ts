@@ -263,6 +263,7 @@ const MORE: ItemDef[] = [
   fu('fu_farol_azul', 'fu_farol', 'Farolito azul', ['#F3E3C8', '#4FA8E8'], 3, { sources: ['quest'], desc: 'Con la luz de Azul. En inglés: blue.' }),
   fu('fu_farol_anil', 'fu_farol', 'Farolito añil', ['#F3E3C8', '#5560C8'], 3, { sources: ['quest'], desc: 'Con la luz de Añil. En inglés: indigo.' }),
   fu('fu_farol_violeta', 'fu_farol', 'Farolito violeta', ['#F3E3C8', '#A673E0'], 3, { sources: ['quest'], desc: 'Con la luz de Violeta. En inglés: violet.' }),
+  fu('fu_farol_ultra', 'fu_farol_ultra', 'Farolito secreto', ['#F3E3C8', '#E6DDFF', '#7A5CFF'], 3, { sources: ['quest'], desc: 'Con la luz de Ultravioleta. De noche enseña su dibujo. En inglés: ultraviolet.' }),
   fu('fu_camp_lamp', 'fu_camp_lamp', 'Lámpara Dormilona', ['#FFB26B', '#8E7BD0', '#FFF0D6'], 3, { sources: ['quest'], desc: 'La lámpara que ronca.' }),
   fu('fu_camp_faro', 'fu_camp_faro', 'Farito con Niebla', ['#FFF6E4', '#F08FB4', '#E6EEFC'], 4, { sources: ['quest'], desc: 'Su luz se ve porque hay niebla. ¡Gracias, Bruma!' }),
   fu('fu_moon_mirror', 'fu_moon_mirror', 'Espejo de Luna', ['#D9DAF0', '#8FB4EC'], 4, { sources: ['friend'], desc: 'A veces el cristal ondula. ¿Lo viste?' }),

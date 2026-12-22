@@ -11,6 +11,7 @@
 .h-story__btn > svg:first-child { width: 60px; height: 60px; }
 .h-story__disc { fill: var(--c-cream); stroke: #fff; stroke-width: 3; }
 .h-story__dot { fill: #e2d6ea; stroke: #fff; stroke-width: 1.4; }
+.h-story__dot.is-eighth { fill: #f3eeff; stroke: #a48cf2; stroke-dasharray: 2.6 1.9; }
 .h-story__faro { margin-top: 13px; }
 .h-story__spark { position: absolute; top: -8px; right: -8px; display: grid; animation: k-twinkle 1.4s var(--ease-in-out) infinite; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 1px 0 #fff); }
 .h-story__btn.is-calling { animation: h-story-call 2.6s var(--ease-in-out) infinite; }

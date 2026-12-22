@@ -10,8 +10,9 @@
  *  - A question about what stands when nothing stands asks nothing (`easy`): the turn counts as right.
  *  - Levels, the daily prize and the boxes are those of the small games (`winGame`, id 'bowling').
  *
- * No save field of its own: `stats['game:bowling']` (level), `stats.bowls` (games won), `stats['bowl:best']` (most
- * pins in a game) and `world.collected['game:bowling']` (the day the prize was paid).
+ * No save field of its own: `stats['game:bowling']` (level), `stats.bowls` (games won), `stats['bowl:ends']` (games
+ * played to the end, won or not: what the story waits for), `stats['bowl:best']` (most pins in a game) and
+ * `world.collected['game:bowling']` (the day the prize was paid).
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result, type Rng } from './ctx';
@@ -22,7 +23,7 @@ import { stageOf } from './siblings';
 
 const C = CONFIG.bowling;
 export const PINS = 10;
-export const BOWL_BEST_STAT = 'bowl:best';
+export const BOWL_BEST_STAT = 'bowl:best', BOWL_ENDS_STAT = 'bowl:ends';
 
 export type BowlLevel = (typeof C.levels)['peque'][number];
 export type BowlKind = BowlLevel['ask'];
@@ -165,5 +166,6 @@ export function finishBowling(save: SaveFile, ctx: Ctx, profileId: ProfileId, en
     game = r.value;
   }
   if (pins > info.best) p.stats[BOWL_BEST_STAT] = pins;
+  p.stats[BOWL_ENDS_STAT] = (p.stats[BOWL_ENDS_STAT] ?? 0) + 1;
   return ok({ won: !!game, game, best: Math.max(info.best, pins), record: pins > info.best });
 }

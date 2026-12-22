@@ -8,7 +8,7 @@
  *   N    the giant shell on its green knoll, at the end of the long sand path with tiki lamps
  *   C    the palm grove around a lawn, a hammock between palms
  *   W    the tide pools and two real ponds around a knoll where Olita stands; Olita's hut beside it
- *   E    the pier with the rowboat
+ *   E    the pier with the rowboat; between it and the deck, Nana Coco's drinks stand
  *   rim  sand spits curving out into the shallows, coral and sea rocks in the wet sand
  * Buildings stand north of their path (doors toward the camera); nothing tall stands just south
  * of a walkway.
@@ -27,6 +27,15 @@ const TREES: { id: string; model: string; x: number; z: number; params?: PropPla
   { id: 'c_tree_6', model: 'banana_plant', x: -4.0, z: 9.4, item: 'f_banana', es: 'platanera', en: 'banana tree' },
   { id: 'c_tree_7', model: 'banana_plant', x: -14.4, z: -6.8, item: 'f_banana', es: 'platanera', en: 'banana tree' },
 ];
+
+/** Nana Coco's drinks stand, by the hammock: it looks at whoever comes from the balloon. */
+const AGUAS_AT = { id: 'co_aguas', x: 6.8, z: 0.9, rot: -0.35 };
+/** A place beside the stand: `x` to the right of whoever looks at it, `z` towards them. */
+const beside = (x: number, z: number): { x: number; z: number; rot: number } => {
+  const s = Math.sin(AGUAS_AT.rot), c = Math.cos(AGUAS_AT.rot);
+  return { x: Math.round((AGUAS_AT.x + x * c + z * s) * 100) / 100, z: Math.round((AGUAS_AT.z - x * s + z * c) * 100) / 100, rot: AGUAS_AT.rot };
+};
+const AGUAS_FRONT = beside(0, 1.95);
 
 export const CORAL: IslandDef = {
   id: 'coral',
@@ -145,6 +154,11 @@ export const CORAL: IslandDef = {
     { model: 'crab_deco', x: 7.4, z: 12.4, rot: 0.4, label: L('cangrejo', 'crab') },
     { model: 'crab_deco', x: -8.4, z: 5.6, rot: 2.2, params: { c0: '#FFB37A' }, label: L('cangrejo', 'crab') },
     { model: 'starfish_deco', x: 3.2, z: 11.6, label: L('estrella de mar', 'starfish') },
+
+    // ── Puesto de Aguas Frescas: the app says what this player has bought for it (`co_aguas_…` = what stands beside it) ──
+    { id: AGUAS_AT.id, model: 'aguas_stand', x: AGUAS_AT.x, z: AGUAS_AT.z, rot: AGUAS_AT.rot, late: 2.3, label: L('puesto de aguas', 'drinks stand') },
+    { id: 'co_aguas_mesitas', model: 'aguas_tables', ...beside(3.15, 0.35), late: 1.0, label: L('mesita', 'little table') },
+    { id: 'co_aguas_fuente', model: 'aguas_fountain', ...beside(2.35, -0.95), late: 0.7, label: L('fuente', 'fountain') },
   ],
 
   scatter: [
@@ -163,6 +177,8 @@ export const CORAL: IslandDef = {
     { id: 'pier', service: 'none', x: 22.6, z: -1, r: 1.8, label: 'Muelle' },
     // Pesca: the open end of the pier (clear of its corner posts, seen from the east), casting north (the rowboat floats on the south side)
     { id: 'co_fish_pier', service: 'fishing', x: 21.7, z: -1.5, r: 1.3, label: 'Lugar de pesca', cast: { x: 21.9, z: -5.3 }, top: 1.5 },
+    // in front of the counter
+    { id: AGUAS_AT.id, service: 'aguas', x: AGUAS_FRONT.x, z: AGUAS_FRONT.z, r: 1.5, label: 'Aguas frescas', prop: AGUAS_AT.id, top: 2.7, late: true },
     ...TREES.map(t => ({ id: t.id, service: 'tree' as const, x: t.x, z: t.z, r: 1.5, label: 'Árbol frutal', prop: t.id, item: t.item })),
   ],
 

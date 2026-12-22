@@ -27,6 +27,9 @@ export const CUMBRE_SPOTS = [
 /** Spot ids of Laguna Cristal for 'visit' goals. Its three games count when the kid opens them, like the telescope. */
 export const LAGUNA_SPOTS = ['la_cave', 'la_islet', 'la_bench', 'la_chimes', 'la_lane'] as const;
 
+/** Spot id of Cayo Coral for 'visit' goals: the drinks stand, counted when the kid opens it. (Never its 'pier' or 'balloon_deck': Isla Shimu has them too.) */
+export const CORAL_SPOTS = ['co_aguas'] as const;
+
 /**
  * Mi casita goals (core/quests.ts `RoomGoal`): 'decorate' = put any piece of furniture in your room;
  * 'visit_home' = visit a sibling's casita (only offered when there is a sibling).
@@ -190,6 +193,8 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'deliver', item: 'f_sand_dollar', npc: 'olita' }, npc: 'olita' },
   { id: 'q_coral_coconut_olita', title: 'Un coco para Olita', subtitle: 'Sacude una palmera. ¡Olita lo rueda por la arena!', icon: 'fruit', island: 'coral',
     goal: { type: 'deliver', item: 'f_coconut', npc: 'olita' }, npc: 'olita' },
+  { id: 'q_coral_aguas', title: 'Aguas frescas con Nana Coco', subtitle: 'Atiende su puesto en la playa del cayo.', icon: 'glass', island: 'coral',
+    goal: { type: 'visit', spot: 'co_aguas' } },
 
   // ───────── Bosque Susurro ─────────
   { id: 'q_bosque_bugs3', title: 'Bichitos del bosque', subtitle: 'Busca 3 entre los hongos.', icon: 'bug', island: 'bosque',

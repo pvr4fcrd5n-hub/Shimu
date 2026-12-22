@@ -56,6 +56,7 @@ import * as geodes from './geodes';
 import * as race from './race';
 import * as chimes from './chimes';
 import * as bowling from './bowling';
+import * as aguas from './aguas';
 import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
@@ -262,6 +263,16 @@ export interface GameActions {
   finishEcho(length: number): Result<{ best: number; record: boolean; reward: Reward }>;
   /** Boliche de Cuarzo: a game was played to its end (won or not). */
   finishBowling(end: bowling.BowlEnd): Result<bowling.BowlResult>;
+  // ── Puesto de Aguas Frescas (core/aguas.ts) ──
+  /** Every customer was served: hearts, the prize if the level was won, and what they paid goes into the piggy bank. */
+  finishAguas(end: aguas.AguasEnd): Result<aguas.AguasResult>;
+  /** Something for the stand, paid from the piggy bank (pretend pesos). */
+  buyStand(id: aguas.StandId): Result<{ id: aguas.StandId; cost: number; caja: number }>;
+  /** A shape of glass, paid with pearls (it becomes the chosen one), or one that is already theirs. */
+  buyGlass(id: aguas.GlassId): Result<{ id: aguas.GlassId; cost: number }>;
+  chooseGlass(id: aguas.GlassId): Result<{ id: aguas.GlassId }>;
+  /** "Inventa tu agua": is this drink one of the secret recipes? (the first time it pays). */
+  tryRecipe(drink: aguas.Drink): Result<{ recipe: aguas.RecipeId | null; first: boolean; reward: Reward }>;
   // ── El secreto del Faro (core/campaign.ts) ──
   /** The next chapter's opening was seen: its first step begins. */
   startChapter(): Result<{ chapter: number }>;
@@ -741,6 +752,11 @@ export function createGame(opts: GameOptions): Game {
     finishSong: end => mine('finishSong', (s, ctx, pid) => chimes.finishSong(s, ctx, pid, end), true),
     finishEcho: length => mine('finishEcho', (s, ctx, pid) => chimes.finishEcho(s, ctx, pid, length), true),
     finishBowling: end => mine('finishBowling', (s, ctx, pid) => bowling.finishBowling(s, ctx, pid, end), true),
+    finishAguas: end => mine('finishAguas', (s, ctx, pid) => aguas.finishAguas(s, ctx, pid, end), true),
+    buyStand: id => mine('buyStand', (s, ctx, pid) => aguas.buyStand(s, ctx, pid, id), true),
+    buyGlass: id => mine('buyGlass', (s, ctx, pid) => aguas.buyGlass(s, ctx, pid, id), true),
+    chooseGlass: id => mine('chooseGlass', (s, ctx, pid) => aguas.chooseGlass(s, ctx, pid, id)),
+    tryRecipe: drink => mine('tryRecipe', (s, ctx, pid) => aguas.tryRecipe(s, ctx, pid, drink), true),
     startChapter: () => mine('startChapter', (s, ctx, pid) => campaign.startChapter(s, ctx, pid), true),
     storyReach: what => mine('storyReach', (s, ctx, pid) => campaign.storyReach(s, ctx, pid, what), true),
     storyPick: i => mine('storyPick', (s, ctx, pid) => campaign.storyPick(s, ctx, pid, i), true),

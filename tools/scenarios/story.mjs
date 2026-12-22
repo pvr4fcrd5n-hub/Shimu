@@ -5,7 +5,8 @@
 // prepared save, one step of each other kind: find, still, follow, catch, event, count, a piece in the casita, an
 // island far away (the map marks it) and one that is still closed → the last scene, "Fin", and Bruma's line of the day.
 // Then a scene left half-way or waiting far from its place, and a finger that taps on and on.
-// PART=chapter|kinds|end|away plays only that.
+// PART=chapter|kinds|end|away plays only that. PART=nadie: the ninth chapter whole, from its sealed page to its card, then the
+// notebook, what is said at the Faro and the glasses taken off (FROM=0 … 7 starts at that step, 7 = after it; TO stops before one).
 export default async function ({ page, shot, tap, s, wait, log }) {
   const part = process.env.PART ?? 'all';
   const fails = [];
@@ -31,7 +32,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
       x.store.replace(save);
       x.actions.savePosition(x.world.playerPos());
       while (x.ui.get().moments.length) x.ui.nextMoment();
-    }, { ch, st, on, met, stat: { 32: 'hides', 61: 'games' }[`${ch}${st}`] ?? 'none' });
+    }, { ch, st, on, met, stat: { 32: 'hides', 61: 'games', 84: 'songs', 85: 'bowl:ends' }[`${ch}${st}`] ?? 'none' });
     if (at) await s((x, p) => x.dev.teleport(p.x, p.z), at);
     await wait(500);
   };
@@ -240,14 +241,14 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     await use({ kind: 'spot', id: 'lighthouse', service: 'none' });
     ok('the last scene', await sceneOpen());
     ok('the light is seen', await play('light', { pics: [0, 'ask', 'cue', 4, 6, 12, 'gift'] }));
-    ok('"Fin"', await page.waitForSelector('.m-card.is-big', { timeout: 9000 }).then(() => true, () => false));
+    ok('"¡Caso resuelto!"', await page.waitForSelector('.m-card.is-big', { timeout: 9000 }).then(() => true, () => false));
     await wait(2800);
     ok('the card fits', (await fits('.m-card, .m-card .k-btn, .m-cast > *')).length === 0, String(await fits('.m-card, .m-card .k-btn, .m-cast > *')));
     await shot('fin');
     await tap(page.locator('.m-card .k-btn').last(), { after: 500 });
     await closeMoments();
     await wait(1200);
-    ok('the story is over', (await now()).state === 'over');
+    ok('Bruma lives at the Faro, and one more chapter waits', (await now()).lit && (await now()).chapter === 8, (await now()).state);
     await shot('over');
     await use({ kind: 'story', id: 'bruma' }); // (by name: a friend may stand nearer)
     ok('Bruma has something to say today', await page.waitForSelector('.h-line', { timeout: 30000 }).then(() => true, () => false));
@@ -337,6 +338,156 @@ export default async function ({ page, shot, tap, s, wait, log }) {
       ok('"¡Vamos!" leads to where she is', await waitFor(x => x.ui.get().story.hop >= 2, null, 60000), JSON.stringify(await s(x => x.world.playerPos())));
     }
   }
+  // ───────────── chapter 9: Nadie vive en la cueva ─────────────
+  if (part === 'nadie') {
+    const from = Number(process.env.FROM ?? 0), to = Number(process.env.TO ?? 9), at = n => from <= n && to > n;
+    const LAG = 'numeros', CAVE = { x: 0, z: -18.2 };
+    await s(x => { window.__sounds = []; const f = x.app.audio.sfx.bind(x.app.audio); x.app.audio.sfx = (n, o) => { window.__sounds.push(n); return f(n, o); }; });
+    const heard = async (n, k = 1) => ok(`"${n}" is heard`, (await page.evaluate(q => window.__sounds.splice(0).filter(v => v === q).length, n)) >= k);
+    /** Watches the scene go by: every [name on the tag, how much of her is seen]. */
+    const watched = async fn => {
+      await page.evaluate(() => { window.__ultra = []; window.__there = []; clearInterval(window.__eye); window.__eye = setInterval(() => { const f = document.querySelector('.s-scene .f-face--ultra'); if (f) { const v = `${document.querySelector('.s-scene .k-say__name')?.textContent}/${f.dataset.look}`; if (!window.__ultra.includes(v)) window.__ultra.push(v); } const t = window.__shimu.world.tale, u = t?.scene && t.who('ultra')?.s.look; if (u && !window.__there.includes(u)) window.__there.push(u); }, 40); });
+      const done = await fn();
+      return { done, ...(await page.evaluate(() => { clearInterval(window.__eye); return { seen: window.__ultra, there: window.__there.join() }; })) };
+    };
+    const book = async name => { await tap(page.locator('.h-story__btn'), { after: 900 }); if (name) { await shot(name); ok(`${name} fits`, !(await fits('.s-story__name, .r-bow__face, .s-story__go')).length || (await page.evaluate(() => innerHeight < 500))); } };
+    const vamos = async (after = 700) => tap(page.locator('.s-story__go'), { after });
+    /** "¡Vamos!" to another island: the map marks it, and its balloon flies there. */
+    const fly = async (id, name) => {
+      await book(); await vamos(1200);
+      ok(`"¡Vamos!" is the map with ${id} marked`, (await now()).stack.includes('map') && (await page.locator('.s-map__card.is-marked').count()) === 1);
+      if (name) await shot(name);
+      await page.locator('.s-map__card.is-marked .k-btn').scrollIntoViewIfNeeded(); await wait(400);
+      await tap(page.locator('.s-map__card.is-marked .k-btn').first(), { after: 500 });
+      ok(`the balloon goes to ${id}`, await waitFor((x, i) => x.world.island?.() === i && x.ui.get().worldReady && x.ui.get().curtain === null && !x.ui.get().stack.length, id, 90000));
+      await closeMoments(); await wait(stub ? 300 : 2500);
+    };
+    /** To the place of the step with "¡Vamos!", and what is there is used. */
+    const go = async (target, near) => { await book(); await vamos(600); ok('"¡Vamos!" closes the notebook', !(await now()).stack.length); if (stub) { if (near) await s((x, p) => x.dev.teleport(p.x, p.z), near); } else await waitFor(x => !x.ui.get().moving, null, 60000); if (target) await use(target); };
+    const wear = on => s((x, on) => { const save = structuredClone(x.store.get()), p = save.profiles[save.activeProfile]; if (on) { p.inventory.o_camp_specs = 1; p.outfit.face = 'o_camp_specs'; } else delete p.outfit.face; x.store.replace(save); }, on);
+
+    if (at(0)) {
+      await put(8, 0, { on: 0 });
+      ok('without its stars the ninth waits for its island', (await now()).state === 'island', JSON.stringify(await now()));
+      ok('and nothing tells of an eighth', !(await now()).hidden);
+      await book('sealed'); await s(x => x.ui.home());
+    }
+    await s(x => x.actions.devGrant({ stars: 200 })); await wait(stub ? 2500 : 7000); await closeMoments();
+    if (at(0)) {
+      await s(x => { const save = structuredClone(x.store.get()), p = save.profiles[save.activeProfile]; p.stats.questsDone = (p.stats['camp:from'] ?? 0) + 2; x.store.replace(save); }); await wait(400);
+      ok('with them it can begin', (await now()).state === 'ready');
+      await book('ready'); await vamos();
+      ok('Lumi reads the message', await sceneOpen() && await play('opening9', { pics: [1] }));
+      ok('Cuarzo is first', (await step()) === '8:0');
+      await wait(500); await shot('hud-9');
+      await fly(LAG, 'map-9');
+      await go({ kind: 'npc', id: 'cuarzo' });
+      ok('Cuarzo tells it', await sceneOpen() && await play('cuarzo', { pick: [1], pics: [0, 'ask'] }));
+    }
+    if (at(1)) {
+      if (from === 1) await put(8, 1, { island: LAG });
+      await go(null, CAVE);
+      ok('in the cave the scene begins by itself', await sceneOpen());
+      const r = await watched(() => play('cave', { pick: [1], pics: ['cue', 3, 5, 6, 'ask', 'clue'] }));
+      ok('it is told', r.done); ok('nobody is seen, under the name she has then', r.seen.join() === '¿…?/unseen,Nadie/unseen', r.seen.join());
+      if (!stub) ok('nor in the world: only her light', r.there === 'none', r.there);
+      await heard('glint', 2);
+      ok('Doctora Luna is next', (await step()) === '8:2');
+    }
+    if (at(2)) {
+      if (from === 2) await put(8, 2, { island: LAG });
+      await fly('shimu');
+      await go({ kind: 'npc', id: 'luna' });
+      ok('she explains it and gives the glasses', await sceneOpen() && await play('luna', { pick: [0, 1], pics: ['ask', 'clue', 'gift'] }));
+    }
+    if (at(3)) {
+      if (from === 3) await put(8, 3);
+      await book('glasses-step'); await vamos(1800);
+      ok('the wardrobe opens with the glasses at hand', (await now()).stack.includes('wardrobe') && (await page.locator('.s-wr__cell.is-asked').count()) === 1);
+      await shot('wardrobe-9');
+      await tap(page.locator('.s-wr__cell.is-asked button').first(), { after: 900 });
+      ok('on, and Lumi speaks', await sceneOpen() && await play('glasses', { pics: ['ask'] }));
+    }
+    if (at(4)) {
+      if (from === 4) { await wear(true); await put(8, 4); }
+      await fly(LAG);
+      await go({ kind: 'spot', id: 'la_chimes', service: 'chimes' });
+      ok('the crystals open', await waitFor(x => x.ui.get().stack.some(e => e.id === 'chimes')));
+      await wait(700);
+      await s(x => { const st = x.store.get(); x.actions.finishSong({ song: x.selectors.chimes(st, x.app.game.env(), st.activeProfile).songs[0].id, misses: 0 }); }); await wait(1500);
+      ok('the scene waits for the crystals to close', !(await now()).stack.includes('scene') && (await step()) === '8:4!', await step());
+      await s(x => x.ui.home()); await closeMoments();
+      ok('then it begins', await sceneOpen());
+      await page.evaluate(() => { window.__sounds.length = 0; });
+      const r = await watched(() => play('song', { pics: ['cue', 2, 4, 'ask', 'clue'] }));
+      ok('it is told', r.done); ok('there she is, whole', r.seen.join() === 'Nadie/whole', r.seen.join());
+      if (!stub) ok('and in the world', r.there === 'whole', r.there);
+      await heard('seen');
+    }
+    if (at(5)) {
+      if (from === 5) { await wear(true); await put(8, 5, { island: LAG }); }
+      await go({ kind: 'spot', id: 'la_lane', service: 'bowling' });
+      ok('the alley opens', await waitFor(x => x.ui.get().stack.some(e => e.id === 'bowling')));
+      await wait(700);
+      ok('a lost game', await s(x => { const r = x.actions.finishBowling({ level: 1, right: 0, pins: 2 }); return r.ok && !r.value.won; })); await wait(1500);
+      ok('counts, and its scene waits too', !(await now()).stack.includes('scene') && (await step()) === '8:5!', await step());
+      await s(x => x.ui.home()); await closeMoments();
+      // the glasses come off on the way: she is an outline
+      if (process.env.OFF) await wear(false);
+      ok('then it begins', await sceneOpen());
+      const r = await watched(() => play('bowling', { pick: [1, 2], pics: [0, 'ask', 8] }));
+      const k = process.env.OFF ? 'lines' : 'whole';
+      ok('it is told', r.done); ok(`she gets her name (${k})`, r.seen.join() === `Nadie/${k},Ultravioleta/${k}`, r.seen.join());
+    }
+    if (at(6)) {
+      if (from === 6) { await wear(!process.env.OFF); await put(8, 6, { island: LAG }); }
+      ok('she goes along', (await now()).along === 'ultra');
+      await wait(400); await shot('along-9');
+      await fly('shimu');
+      await go(null, { x: 3.3, z: -13 });
+      if (!(await now()).stack.includes('scene')) await use({ kind: 'spot', id: 'lighthouse', service: 'none' });
+      ok('at the Faro', await sceneOpen());
+      await page.evaluate(() => { window.__sounds.length = 0; });
+      ok('the light of the eighth', await play('eight', { pick: [0, 1], pics: [0, 2, 'cue', 'ask', 14] }));
+      await heard('bloom');
+      ok('the card', await page.waitForSelector('.m-card', { timeout: 9000 }).then(() => true, () => false));
+      await wait(2800);
+      ok('it fits', !(await fits('.m-card, .m-card .k-btn')).length && /Ultravioleta/.test(await page.locator('.m-card').textContent()));
+      await shot('card-9');
+      await tap(page.locator('.m-card .k-btn').last(), { after: 500 }); await closeMoments(); await wait(700);
+    }
+    if (to > 7) {
+      if (from === 7) { await wear(true); await put(9, 0, { on: 0 }); }
+      ok('the story is over, all eight at home', (await now()).state === 'over' && (await now()).hidden);
+      await shot('hud-after');
+      await book('notebook-eight');
+      ok('all eight', /Los ocho/.test(await page.locator('.s-story__color').textContent()));
+      await tap(page.locator('.r-bow__face[data-hidden]'), { after: 600 });
+      ok('her face says her name in English', /ultraviolet/.test(await page.locator('.s-story__name').textContent()));
+      const wide = await page.evaluate(() => { const b = document.querySelector('.s-story__book').getBoundingClientRect(); return [...document.querySelectorAll('.s-story__name, .s-story__name > *, .r-bow, .s-story__page')].filter(e => { const r = e.getBoundingClientRect(); return r.right > b.right || r.left < b.left; }).map(e => String(e.className || e.tagName)); });
+      ok('her name stays on the page', !wide.length, wide.join());
+      await shot('notebook-name');
+      await page.locator('.s-story__old').first().scrollIntoViewIfNeeded(); await tap(page.locator('.s-story__old').first(), { after: 500 });
+      ok('her stamp', (await page.locator('.s-story__old .f-face--ultra').count()) === 1);
+      await shot('notebook-stamp');
+      await s(x => x.ui.home()); await wait(400);
+      // the lines of the days after: Bruma's, then hers
+      for (const [day, who] of [[0, 'bruma'], [1, 'ultra']]) {
+        await s((x, d) => { const save = structuredClone(x.store.get()), p = save.profiles[save.activeProfile]; p.stats['camp:day'] = Math.round((Date.parse(`${x.app.game.env().day}T00:00:00Z`) - Date.UTC(2000, 0, 1)) / 864e5) - d; x.store.replace(save); }, day);
+        await use({ kind: 'story', id: 'bruma' });
+        ok(`${who} speaks at the Faro`, await page.waitForSelector(`.h-line .f-face--${who}`, { timeout: 30000 }).then(() => true, () => false));
+        await wait(500); await shot(`line-${who}`);
+      }
+      await wear(false); await wait(400);
+      ok('without the glasses she is an outline', (await page.locator('.h-line .f-face--ultra').getAttribute('data-look')) === 'lines');
+      await shot('line-off');
+      await book('notebook-off');
+      ok('in the notebook too', (await page.locator('.r-bow .f-face--ultra').getAttribute('data-look')) === 'lines');
+      await s(x => x.ui.home()); await s(x => x.ui.open('quests', {})); await wait(700);
+      await page.getByRole('tab', { name: /Aventuras/ }).tap(); await wait(500); await shot('mi-dia-9'); await s(x => x.ui.home());
+    }
+  }
+
   odd = [...new Set(odd)];
   ok('nothing of a scene ever leaves the screen', !odd.length, odd.join(', '));
   if (fails.length) throw new Error(`${fails.length} checks failed: ${fails.join(' | ')}`);

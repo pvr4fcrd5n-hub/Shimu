@@ -262,6 +262,16 @@ export const SHIMU: IslandDef = {
     { id: 'town_wheel', model: 'town_wheel', x: WHEEL_AT.x, z: WHEEL_AT.z, y: 0, solid: 0.01, label: L('rueda de la fortuna', 'Ferris wheel') },
     // Carrera de Planetitas: Castor's little planet, on the grass between the Faro's path and the workshop lane
     { id: 'race_globe', model: 'race_globe', x: 4.2, z: -9.7, rot: -0.16, late: 1.7, label: L('planetita', 'little planet') },
+    // the flower bed at the foot of the Faro: in the finale of "Nadie vive en la cueva" its drawings are seen the closest
+    // (treasures are dug at (-2, -18.5) and (-3.5, -18.5): nothing that lies flat within a step of them; and after the others that came later: each one throws the island's dice, and nothing may change its shape)
+    { model: 'flower_patch', x: 2.55, z: -19.0, rot: 0.3, s: 1.25, solid: 0, late: 0.01, params: { n: 6 } },
+    { model: 'flower_patch', x: 3.25, z: -18.55, rot: 1.7, s: 1.1, solid: 0, late: 0.01, params: { n: 5 } },
+    { model: 'flower_patch', x: 3.5, z: -19.45, rot: 2.6, s: 1.2, solid: 0, late: 0.01, params: { n: 6 } },
+    { model: 'flower_patch', x: 2.5, z: -20.1, rot: 4.1, s: 1.15, solid: 0, late: 0.01, params: { n: 5 } },
+    { model: 'flower_patch', x: -2.62, z: -19.75, rot: 0.9, s: 1.25, solid: 0, late: 0.01, params: { n: 6 } },
+    { model: 'flower_patch', x: -3.45, z: -20.1, rot: 3.0, s: 1.1, solid: 0, late: 0.01, params: { n: 5 } },
+    { model: 'flower_patch', x: -2.6, z: -20.5, rot: 5.2, s: 1.2, solid: 0, late: 0.01, params: { n: 6 } },
+    { model: 'flower_patch', x: -3.25, z: -21.0, rot: 2.1, s: 1.1, solid: 0, late: 0.01, params: { n: 5 } },
   ],
 
   festive: [

@@ -6,7 +6,7 @@
 import type { GemId } from './kit/cut';
 import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
-import type { Feel, SceneCue, SparkId, Voice as StoryVoice } from '../data/campaign/types';
+import type { Feel, HiddenId, LightId, SceneCue, SparkId, Voice as StoryVoice } from '../data/campaign/types';
 import type { FamilyCast } from '../data/stories/family';
 import type { Story, StoryMeta } from '../data/stories/types';
 
@@ -117,8 +117,40 @@ export type ChimeCue = { op: 'ring'; n: number } | { op: 'next'; n: number | nul
  */
 export type BowlCue = { op: 'set'; up?: boolean[] } | { op: 'aim' } | { op: 'roll'; to?: number } | { op: 'clear' } | { op: 'party' } | { op: 'idle' };
 
+/** Somebody who comes to the drinks stand: a friend of the islands, or an animal of the family. */
+export type AguaGuest = { npc: NpcId } | { look: AvatarSpec; outfit: EquippedOutfit };
+/** One of the four jars: what its water looks like (`light` = where the sun goes through it) and which fruit floats in it. */
+export interface AguaJar { flavor: string; color: string; light: string }
+/**
+ * What the drinks stand shows next ('aguas', in 'spotgame' mode). The screen owns the orders, the counting and the
+ * money; the world pours. A finger held on a jar opens its tap (in the picture, or with `open`/`close` from a button);
+ * when it is lifted the water runs on to the next mark (each quick touch is one mark), and `aguaPour` says how many
+ * marks went in.
+ *   set     a new game: the four jars, everybody who will come (they line up), the glass that is used.
+ *           With nobody in `guests` while somebody waits or a glass stands there: only other fruits in the jars
+ *   come    the next one of the line walks up (`aguaAt` 'here'), or none is left
+ *   glass   a clean glass with so many marks waits in the middle (`parts`; `line`: they are drawn)
+ *   open    jar `n` (0 … 3) opens as if a finger held it   ·   close   the finger was lifted
+ *   hold    false: touching the jars does nothing (while the customer talks, or pays)
+ *   put     what the glass has besides water, all of it: what is new falls in, what is gone hops out
+ *   empty   the glass is poured over the flowers and comes back clean ('clean')
+ *   serve   the glass goes to the customer. `ok`: they drink it and are happy ('drunk'); if not they look at it, shake
+ *           their head and it comes back as it was ('back')
+ *   pay     `n` coins hop into the piggy bank
+ *   leave   the customer waves and goes ('gone')
+ *   party   the game was won: everybody jumps
+ *   idle    nobody in front, no glass
+ */
+export type AguaCue =
+  | { op: 'set'; jars: AguaJar[]; guests: AguaGuest[]; glass: string } | { op: 'come' } | { op: 'glass'; parts: number; line?: boolean }
+  | { op: 'open'; n: number } | { op: 'close' } | { op: 'hold'; on: boolean } | { op: 'put'; ice: number; slices: number; straw: boolean; umbrella: boolean }
+  | { op: 'empty' } | { op: 'serve'; ok: boolean } | { op: 'pay'; n: number } | { op: 'leave' } | { op: 'party' } | { op: 'idle' };
+export type AguaMoment = 'here' | 'drunk' | 'back' | 'gone' | 'clean';
+/** What is heard at the stand: the glass slides, a tap opens (`hard` = how full the glass is) and closes, a mark is reached, … */
+export type AguaSound = 'slide' | 'open' | 'close' | 'mark' | 'full' | 'ice' | 'slice' | 'straw' | 'umbrella' | 'out' | 'pour' | 'grab' | 'gulp' | 'ahh' | 'no' | 'coin' | 'step' | 'hop';
+
 /** The games of 'spotgame' mode, by the service of their spot, and what each one is told. */
-export interface SpotCues { geodes: GeodeCue; chimes: ChimeCue; bowling: BowlCue }
+export interface SpotCues { geodes: GeodeCue; chimes: ChimeCue; bowling: BowlCue; aguas: AguaCue }
 export type SpotGame = keyof SpotCues;
 /** What is heard in the alley: he rolls away, a pin is hit, the edge, the cushion, the pins land on their feet. */
 export type BowlSound = 'curl' | 'pin' | 'wall' | 'stop' | 'stand';
@@ -370,12 +402,18 @@ export type MarkerKind = 'study' | 'island' | 'life' | 'mail' | 'gift' | 'new' |
 export interface StoryShow {
   /** The colours back in the lamp, in the order of the rainbow (red first): 7 flags. Lit on Isla Shimu. */
   lamp: boolean[];
-  /** The story is over: the beam crosses the sky and Bruma lives at the Faro (use her: kind 'story', id 'bruma'). */
+  /** The Faro shines again: the beam crosses the sky and Bruma lives there (use her: kind 'story', id 'bruma'). More story may still be going on. */
   over: boolean;
+  /** The one nobody sees is home in the lamp too: at night the flowers and stones round the Faro keep some of her light. */
+  hidden: boolean;
+  /** She goes about unseen among these points of this island: whatever she passes lights up (null = she does not). */
+  haunts: Vec2[] | null;
+  /** The player wears the Lentes de Abeja: the flowers near them show their secret drawings, and she can be seen whole. */
+  sees: boolean;
   /** Who goes along with the player, floating behind, until they get to the Faro. */
-  along: SparkId | 'bruma' | null;
+  along: LightId | null;
   /** Who waits at a place of this island, to be seen from afar. */
-  waits: { who: SparkId | 'bruma'; at: Vec2 } | null;
+  waits: { who: LightId; at: Vec2 } | null;
   /** Things of the story to pick up on this island (`storyPick`); `id` is their index in the step. */
   things: { id: number; model: string; label: string; at: Vec2 }[];
   /** Bruma, who flits from point to point when the player comes near (`storyHop`) and stays at the last one, where she can be used. */
@@ -394,7 +432,7 @@ export interface StoryShow {
 export type StoryCue =
   | { op: 'open'; at: { npc: NpcId } | { spot: string } | { at: Vec2 } | null }
   | { op: 'say'; who: StoryVoice; feel: Feel }
-  | { op: 'cue'; cue: SceneCue; spark?: SparkId }
+  | { op: 'cue'; cue: SceneCue; spark?: SparkId | HiddenId }
   | { op: 'close' };
 
 export interface WorldEvents {
@@ -491,6 +529,12 @@ export interface WorldEvents {
   bowlGo: undefined;
   bowlRolled: { fell: number[]; up: number };
   bowlSound: { what: BowlSound; hard: number };
+  /** 'spotgame' at the drinks stand: the tap of a jar has closed (`marks` went into the glass with it, 1 or more), a
+   *  finger was put on a jar that cannot pour now (the glass is full), what happened, and what is heard (`hard` 0 … 1). */
+  aguaPour: { jar: number; marks: number };
+  aguaFull: undefined;
+  aguaAt: AguaMoment;
+  aguaSound: { what: AguaSound; hard: number };
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
   /** Secretos: something of a hidden surprise happened (see `SecretCue`). */
@@ -563,13 +607,24 @@ export type SecretCue =
   | { what: 'duck'; id: string }
   | { what: 'bigDuck' };
 
+export interface PictureInfo {
+  /** Frames a second in the last seconds of play (0 = not known yet). */
+  fps: number;
+  detail: 'low' | 'medium' | 'high';
+  /** It chooses the detail by itself. */
+  auto: boolean;
+  /** The device gives these frames a second whatever is drawn (it is saving its battery); 0 = no such limit. */
+  limit: number;
+}
+
 export interface ViewInsets { top: number; right: number; bottom: number; left: number }
 
 export interface WorldApi {
   /** Attach to a canvas and start the render loop. Resolves when the engine is initialised. */
   mount(canvas: HTMLCanvasElement): Promise<void>;
   dispose(): void;
-  setQuality(q: 'low' | 'medium' | 'high'): void;
+  /** How much detail the picture has. 'auto': as much as this device moves smoothly (src/engine/render/detail.ts). */
+  setQuality(q: 'auto' | 'low' | 'medium' | 'high'): void;
 
   /** Load and show an island. `spawn`: a spot id or 'default'. Resolves when it is playable. */
   loadIsland(id: IslandId, opts?: { spawn?: string; at?: Vec2; instant?: boolean }): Promise<void>;
@@ -680,6 +735,8 @@ export interface WorldApi {
   spotGame<G extends SpotGame>(game: G, cue: SpotCues[G]): void;
   /** While the crystals that sing are played: where the tip of each one is on the screen (CSS px), to write its name over it. Null otherwise. */
   crystalTips(): { x: number; y: number }[] | null;
+  /** While the drinks stand is played: where the label of each of its four jars is on the screen (CSS px, its middle) and how wide a jar is. Null otherwise. */
+  jarTags(): { x: number; y: number; w: number }[] | null;
   /** The gems the player has found: they float on the ring round the Great Crystal of Laguna Cristal. */
   setGems(gems: readonly GemId[]): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
@@ -715,4 +772,6 @@ export interface WorldApi {
 
   on<K extends keyof WorldEvents>(ev: K, fn: (payload: WorldEvents[K]) => void): () => void;
   stats(): { fps: number; drawCalls: number; triangles: number };
+  /** How the picture is doing on this device, for the parents. */
+  picture(): PictureInfo;
 }

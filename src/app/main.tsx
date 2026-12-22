@@ -28,6 +28,7 @@ import { showTabAway } from './TabAway';
 import { tab, type TabStorage } from './tabOwner';
 
 const params = new URLSearchParams(location.search);
+const DETAIL_KEY = 'shimu-detail';
 const flag = (k: string): boolean => params.has(k) && params.get(k) !== '0';
 
 // only the newest tab of the game writes (src/app/tabOwner.ts)
@@ -71,7 +72,11 @@ canvas.setAttribute('aria-hidden', 'true');
 canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none';
 document.body.prepend(canvas);
 
-const world: WorldApi = flag('stub') || !hasWebGL() ? createStubWorld() : createWorld({ preserveDrawingBuffer: debug });
+const world: WorldApi = flag('stub') || !hasWebGL() ? createStubWorld() : createWorld({
+  preserveDrawingBuffer: debug,
+  // (how much detail this device moves smoothly: it belongs to the device, not to anybody's game)
+  memory: debug ? undefined : { read: () => window.localStorage.getItem(DETAIL_KEY), write: text => window.localStorage.setItem(DETAIL_KEY, text) },
+});
 const q = params.get('q');
 if (q === 'low' || q === 'medium' || q === 'high') world.setQuality(q);
 
@@ -117,12 +122,12 @@ const app: App = {
 };
 
 // keep audio in step with the settings
-let lastSettings = settings;
+let lastSettings = settings, quality = settings.quality;
 game.store.subscribe(s => {
   if (s.settings === lastSettings) return;
   lastSettings = s.settings;
   audio.setSettings({ sfxVolume: s.settings.sfxVolume, musicVolume: s.settings.musicVolume, voice: s.settings.voice, voiceRate: s.settings.voiceRate });
-  if (s.settings.quality !== 'auto') world.setQuality(s.settings.quality);
+  if (s.settings.quality !== quality) world.setQuality(quality = s.settings.quality);
 });
 
 // the game was opened in a newer tab: this one goes quiet and says so (nothing is written from here on)

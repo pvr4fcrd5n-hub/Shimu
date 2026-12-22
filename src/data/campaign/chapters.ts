@@ -1,10 +1,12 @@
 /**
  * "El secreto del Faro": the text. One mystery in eight chapters; every colour that comes home tells one
  * more true thing about Bruma, so an attentive reader knows before Lumi does. Nobody in it is bad.
+ * The ninth is told once Laguna Cristal is open: a voice that calls herself Nadie, because nobody ever saw her.
  *
  * Voice: short lines for a new reader, warm and funny, never gendered about the player or the family.
  * Whatever is said about light, the sea, animals or the sky is true.
- * The colours: Rojo (él), Naranja (ella), Amarillo (él), Verde (él), Azul (ella), Añil (él), Violeta (ella).
+ * The colours: Rojo (él), Naranja (ella), Amarillo (él), Verde (él), Azul (ella), Añil (él), Violeta (ella), and
+ * Ultravioleta (ella), the light that bees see and we do not. The jokes with «nadie» and «Nadie» live on the capital letter.
  */
 import type { Campaign } from './types';
 
@@ -20,6 +22,8 @@ export const CAMPAIGN: Campaign = {
     { id: 'anil', name: 'Añil', english: 'indigo', colors: ['#5560C8', '#C3C8FF', '#313A8F'], is: 'Callado' },
     { id: 'violeta', name: 'Violeta', english: 'violet', colors: ['#A673E0', '#E6CFFF', '#6F3FB0'], is: 'Poeta' },
   ],
+  hidden: { id: 'ultra', name: 'Ultravioleta', english: 'ultraviolet', colors: ['#B7A2FF', '#E4FBFF', '#5B43D0'], is: 'Vecina' },
+  lit: 8,
 
   chapters: [
     // ───────────────────────── 1 ─────────────────────────
@@ -622,6 +626,151 @@ export const CAMPAIGN: Campaign = {
       reward: { pearls: 100, xp: 60, items: [{ item: 'fu_camp_faro', qty: 1 }], boxes: ['big'] },
       recap: 'La luz solo se ve gracias a Bruma. Ahora vive en el Faro, y los siete colores cruzan el cielo.',
     },
+
+    // ───────────────────────── 9 ─────────────────────────
+    {
+      id: 'nadie', title: 'Nadie vive en la cueva', island: 'numeros', guest: 'ultra',
+      haunts: { at: [{ x: -3.4, z: -17.2 }, { x: -1.3, z: -18.3 }, { x: 1.5, z: -18.1 }, { x: 3.5, z: -16.8 }, { x: 0.3, z: -16.1 }], steps: 5 },
+      teaser: 'Cuarzo preguntó quién andaba en su cueva. Le contestó Nadie.',
+      opening: [
+        { who: 'lumi', feel: 'wow', say: '¡Llegó un recado de Laguna Cristal! Viene amarrado a una piedrita. Típico de Cuarzo.' },
+        { who: 'lumi', feel: 'think', say: 'Dice: «En mi cueva, las piedras se prenden solas. Pregunté quién era, y me contestó Nadie».' },
+        { who: 'lumi', feel: 'wow', say: '¡Un momento! Si nadie contestó… ¿entonces quién dijo «nadie»?' },
+        { who: 'lumi', feel: 'cheer', say: 'Este caso huele a misterio. Y a cueva. ¡Vámonos a Laguna Cristal!' },
+      ],
+      steps: [
+        {
+          todo: 'Habla con Cuarzo en Laguna Cristal', goal: { type: 'meet' }, place: { npc: 'cuarzo' },
+          scene: [
+            { who: 'cuarzo', feel: 'shy', say: 'Oh… ¡viniste! Perdón si tiemblo. Del susto me hice bolita, y apenas me voy desenrollando.' },
+            { who: 'cuarzo', feel: 'think', say: 'Todas las noches pasa lo mismo: mis piedras se prenden. Una… luego otra… como pasitos de luz.' },
+            { who: 'cuarzo', feel: 'wow', say: 'Yo digo: «¿Quién es?». Y una vocecita contesta: «Nadie». ¡Y volteo, y sí! ¡No hay nadie!' },
+            { who: 'lumi', feel: 'think', ask: '¿Quién crees que sea?', options: [
+              { text: 'Un fantasma', reply: [{ who: 'cuarzo', feel: 'wow', say: '¡¿Un QUÉ?! … Espérame. Ya me hice bolita otra vez.' }] },
+              { text: 'Alguien con pena', reply: [{ who: 'cuarzo', feel: 'shy', say: '¿Con pena… como yo? No se me había ocurrido.' }] },
+              { text: 'El viento', reply: [{ who: 'cuarzo', feel: 'think', say: 'El viento dice «fiuuu». Esto dijo «nadie», clarito.' }] },
+            ] },
+            { who: 'cuarzo', feel: 'shy', say: 'Ve tú a la cueva, ¿sí? Yo te cuido desde aquí. Bueno… desde atrás de aquí.' },
+          ],
+        },
+        {
+          todo: 'Entra a la Cueva Brillante', goal: { type: 'go' }, place: { spot: 'la_cave' },
+          scene: [
+            { cue: 'glint' },
+            { who: 'lumi', feel: 'wow', say: '¡Se prendieron! ¡Como si alguien caminara entre ellas!' },
+            { who: 'lumi', feel: 'think', say: '¿Hola? ¿Quién anda ahí?' },
+            { who: 'ultra', as: '¿…?', feel: 'shy', say: 'Nadie.' },
+            { who: 'lumi', feel: 'wow', say: '¡Habló! ¡Nadie habló! Digo… ¡sí habló! ¡Ay, qué enredo!' },
+            { who: 'ultra', as: 'Nadie', feel: 'sad', say: 'Así me dicen. Cuando paso, alguien pregunta: «¿Quién es?». Y otro contesta: «No es nadie».' },
+            { who: 'ultra', as: 'Nadie', feel: 'shy', say: 'Entonces… mucho gusto. Nadie, para servirte.' },
+            { who: 'lumi', feel: 'happy', ask: '¿Qué le contestas?', options: [
+              { text: 'Mucho gusto, Nadie', reply: [{ who: 'ultra', as: 'Nadie', feel: 'wow', say: '¿Me contestaste? ¡Nunca me habían contestado!' }] },
+              { text: '¿Dónde estás?', reply: [{ who: 'ultra', as: 'Nadie', feel: 'shy', say: 'Aquí, enfrente. Te estoy saludando. Con las dos manos. … Ya me cansé.' }] },
+            ] },
+            { who: 'ultra', as: 'Nadie', feel: 'sad', say: 'Bueno, ya me voy. Como nadie me ve, nadie me extraña.' },
+            { cue: 'glint' },
+            { who: 'lumi', feel: 'think', say: 'Por donde pasa, las piedras brillan. Y no se ve a nadie. ¡Esto es para la Doctora Luna!', clue: 'brillan' },
+          ],
+        },
+        {
+          todo: 'Pregúntale a la Doctora Luna', goal: { type: 'meet' }, place: { npc: 'luna' }, island: 'shimu',
+          gift: { items: [{ item: 'o_camp_specs', qty: 1 }] },
+          scene: [
+            { who: 'luna', feel: 'cheer', say: '¿Piedras que se prenden solas? ¡DATO CURIOSO! ¡Hay una luz que nuestros ojos no pueden ver!' },
+            { who: 'luna', feel: 'think', say: 'Parece que el arcoíris se acaba en el violeta. ¡Pues no! Junto al violeta hay una luz más. Invisible.' },
+            { who: 'luna', feel: 'happy', say: 'Se llama ultravioleta. Quiere decir «más allá del violeta».', clue: 'mas_alla' },
+            { who: 'luna', feel: 'cheer', say: 'Hay piedras que brillan cuando esa luz las toca. ¡Eso pasa en la cueva!' },
+            { who: 'luna', feel: 'wow', say: '¡Y muchas flores tienen dibujos secretos, que solo se ven con ella!' },
+            { who: 'luna', feel: 'think', ask: '¿Quién crees que sí puede ver esos dibujos?', options: [
+              { text: 'Los armadillos', reply: [{ who: 'luna', say: 'Los armadillos casi no ven, pobres. ¡Pero huelen todo! Otra vez.' }], again: true },
+              { text: 'Las abejas', reply: [{ who: 'luna', feel: 'cheer', say: '¡Exacto! Por eso encuentran el néctar tan rápido. ¡Las flores les ponen caminitos!' }] },
+              { text: 'Los tiburones', reply: [{ who: 'luna', say: 'Los tiburones no visitan flores. Que yo sepa. Otra vez.' }], again: true },
+            ] },
+            { who: 'lumi', feel: 'wow', say: '¡Entonces sí había alguien en la cueva! ¡Alguien que no se ve!' },
+            { who: 'luna', feel: 'proud', cue: 'gift', say: 'Toma, mi mejor invento: ¡los Lentes de Abeja! Con ellos se ve lo que no se ve. Y no pican.' },
+          ],
+        },
+        {
+          todo: 'Ponte los Lentes de Abeja', goal: { type: 'wear', item: 'o_camp_specs' }, door: 'wardrobe', island: 'shimu',
+          scene: [
+            { who: 'lumi', feel: 'cheer', say: '¡Qué elegancia! Ya nomás te falta hacer «bzzz».' },
+            { who: 'lumi', feel: 'wow', say: 'Cuando veas una flor, acércate y mírala bien. ¡Los dibujos secretos sí existen!' },
+            { who: 'lumi', feel: 'think', ask: '¿Cómo invitamos a alguien a quien nunca han invitado?', options: [
+              { text: 'Con una canción', reply: [{ who: 'lumi', feel: 'cheer', say: '¡Eso! A una canción, nadie le dice que no. ¡Y Nadie, menos!' }] },
+              { text: 'Con un letrero', reply: [{ who: 'lumi', say: 'Con mi letra no llegaría ni a la esquina. ¡Mejor una canción!' }] },
+            ] },
+            { who: 'lumi', feel: 'happy', say: 'Los cristales de Cuarzo cantan precioso. ¡Vamos a tocarle una!' },
+          ],
+        },
+        {
+          todo: 'Toca una canción en los cristales', goal: { type: 'count', stat: 'songs', n: 1 }, place: { spot: 'la_chimes' },
+          scene: [
+            { who: 'lumi', feel: 'think', say: 'Shhh… Ya terminaste, y hay un cristal que sigue cantando solito.' },
+            { cue: 'pop' },
+            { who: 'ultra', as: 'Nadie', feel: 'shy', say: 'Perdón. Estaba tan bonita la canción, que se me salió un «la, la, la».' },
+            { who: 'lumi', feel: 'wow', say: '¡LA VEO! ¡Con los lentes se ve! ¡Es chiquita y tiene cachetes!' },
+            { who: 'ultra', as: 'Nadie', feel: 'wow', say: '¿Me ven? ¿A mí? ¿Con todo y cachetes?' },
+            { who: 'ultra', as: 'Nadie', feel: 'shy', ask: 'Oye… ¿y cómo soy? Nunca me he visto.', options: [
+              { text: 'Brillante', reply: [{ who: 'ultra', as: 'Nadie', feel: 'happy', say: 'Brillante… Me la voy a guardar. La voy a usar diario.' }] },
+              { text: 'Como un secreto bonito', reply: [{ who: 'ultra', as: 'Nadie', feel: 'cheer', say: '¡Un secreto! De los que dan ganas de contar.' }] },
+              { text: 'Simpática', reply: [{ who: 'ultra', as: 'Nadie', feel: 'cheer', say: '¡Ja! Llevo años contando chistes y nadie se reía. ¡Ya entendí por qué!' }] },
+            ] },
+            { who: 'ultra', as: 'Nadie', feel: 'sad', say: 'Cuando cuentan los colores del arcoíris, dicen: uno, dos… siete. Y yo grito: «¡Ocho! ¡Aquí! ¡Ocho!».', clue: 'ocho' },
+            { who: 'ultra', as: 'Nadie', feel: 'sad', say: 'Y guardan el arcoíris, y se van a cenar.' },
+            { who: 'cuarzo', feel: 'shy', say: 'Este… hola. Yo me escondo para que no me vean. Y tú quieres que te vean. ¡Qué mal repartidos estamos!' },
+            { who: 'cuarzo', feel: 'happy', say: '¿Jugamos boliche? Yo soy la bola. Siempre soy la bola.' },
+            { who: 'ultra', as: 'Nadie', feel: 'wow', say: '¿Con… migo?' },
+          ],
+        },
+        {
+          todo: 'Juega boliche con Cuarzo', goal: { type: 'count', stat: 'bowl:ends', n: 1 }, place: { spot: 'la_lane' }, shows: 'ultra',
+          scene: [
+            { who: 'ultra', as: 'Nadie', feel: 'cheer', say: '¡Otra! ¡Otra! ¡Esto es mil veces mejor que las escondidas!' },
+            { who: 'ultra', as: 'Nadie', feel: 'proud', say: 'A las escondidas gano siempre. Una vez gané tres semanas seguidas. … Nadie fue a buscarme.' },
+            { who: 'cuarzo', feel: 'happy', say: 'Yo rodé enfrente de todos, ¡y no me dio pena! Es que Nadie me echaba porras.' },
+            { who: 'lumi', feel: 'think', say: 'Eso sonó tristísimo, y es lo más bonito que he oído. ¡Ya no puede llamarse Nadie!' },
+            { who: 'lumi', feel: 'happy', ask: '¿Cómo se llama la luz que vive más allá del violeta?', options: [
+              { text: 'Moradita', reply: [{ who: 'lumi', feel: 'wow', say: '¡Shhh! Si te oye Violeta, nos escribe un poema de tres horas.' }], again: true },
+              { text: 'Invisibilina', reply: [{ who: 'ultra', as: 'Nadie', feel: 'think', say: 'Suena a jarabe. ¿Hay otro?' }, { who: 'lumi', say: 'Psst. Está en tus pistas.' }], again: true },
+              { text: 'Ultravioleta', reply: [{ who: 'ultra', feel: 'wow', say: 'Ul… tra… vio… le… ta. ¿Todo eso soy yo? ¡Es larguísimo! ¡Me encanta!' }] },
+            ] },
+            { who: 'ultra', feel: 'shy', say: 'Oigan… ¿y en el Faro cabrá una más? Aunque sea paradita.' },
+          ],
+        },
+        {
+          todo: 'Lleva a Ultravioleta al Faro', goal: { type: 'home' }, place: { spot: 'lighthouse' }, island: 'shimu',
+          scene: [
+            { who: 'ultra', feel: 'sad', say: 'Siete lugares. Los conté dos veces. No hay ocho.' },
+            { who: 'violeta', feel: 'wow', say: '¡Un momento! ¡Esa voz! ¡Yo conozco esa voz! ¡Viene del otro lado de mi pared!' },
+            { who: 'ultra', feel: 'wow', say: '¿Tú eres la de los poemas? Llevo toda la vida oyéndolos. Me los sé todos.' },
+            { who: 'violeta', feel: 'sad', say: 'Yo decía: «Del otro lado vive alguien». ¡Y todos me decían exagerada!' },
+            { who: 'violeta', feel: 'cheer', say: '¡Tengo vecina! Pásale. Siempre dejé un huequito junto a mí, y no sabía para quién.' },
+            { cue: 'lamp' },
+            { who: 'rojo', feel: 'think', say: '¿Ya? Yo no veo nada.' },
+            { who: 'bruma', feel: 'happy', say: 'Espérate tantito. A veces lo más bonito tarda en verse.' },
+            { cue: 'bloom' },
+            { who: 'lumi', feel: 'wow', say: '¡LAS FLORES! ¡LAS PIEDRAS! ¡TODA LA ISLA!' },
+            { who: 'tula', feel: 'wow', say: 'Mmm… Tantos años regando mis flores, y hasta hoy les veo los dibujos.' },
+            { who: 'cuarzo', feel: 'shy', say: 'Ya llegué. Vine en el globo, con los ojos cerrados. … ¡Pero vine!' },
+            { who: 'ultra', feel: 'wow', say: '¿Todo eso… lo hice yo?' },
+            { who: 'bruma', feel: 'happy', say: 'Se siente bonito, ¿verdad? A mí me pasó igualito.' },
+            { who: 'lumi', feel: 'proud', say: 'Que no te vean no quiere decir que no estés.' },
+            { who: 'lumi', feel: 'cheer', ask: 'A ver, otra vez. ¿Cuántas luces tiene el Faro?', options: [
+              { text: '¡Siete!', reply: [{ who: 'violeta', feel: 'wow', say: '¡Cuenta bien! ¡Te falta mi vecina!' }], again: true },
+              { text: '¡Ocho!', reply: [{ who: 'ultra', feel: 'cheer', say: '¡Ocho! ¡Aquí! ¡OCHO!' }] },
+            ] },
+            { who: 'lumi', feel: 'happy', say: 'Y esa noche, por primera vez, el arcoíris se durmió completo.' },
+          ],
+        },
+      ],
+      clues: [
+        { id: 'brillan', icon: 'gem', text: 'Las piedras brillan por donde pasa alguien que no se ve.' },
+        { id: 'mas_alla', icon: 'sparkle', text: 'Más allá del violeta hay una luz que no vemos: la ultravioleta.' },
+        { id: 'ocho', icon: 'eyeOff', text: 'Cuando todos cuentan siete colores, alguien grita: «¡Ocho!».' },
+      ],
+      reward: { pearls: 80, xp: 50, items: [{ item: 'fu_farol_ultra', qty: 1 }], boxes: ['medium'] },
+      recap: 'Nadie sí era alguien: se llama Ultravioleta. No se ve, pero hace brillar las flores y las piedras.',
+    },
   ],
 
   after: [
@@ -637,5 +786,16 @@ export const CAMPAIGN: Campaign = {
     'Antes me escondía cuando venía alguien. Ahora me asomo.',
     'Si un día ves todo blanquito, soy yo. Salúdame.',
     'Las gotitas brillan más cuando están juntas. Como las personas.',
+  ],
+
+  last: [
+    { who: 'bruma', say: 'Ultravioleta está aquí junto. Salúdala. … No, tantito más a la izquierda.' },
+    { who: 'ultra', say: 'Te vi pasar ayer. ¡Te hice señas con las dos manos!' },
+    { who: 'ultra', say: 'Si juegas mucho al sol, ponte bloqueador. Yo quiero mucho, pero a veces abrazo de más.' },
+    { who: 'bruma', say: 'Estamos jugando a las escondidas con Ultravioleta. La seguimos buscando.' },
+    { who: 'ultra', say: 'Hoy me saludó una abeja. ¡Por mi nombre!' },
+    { who: 'bruma', say: 'Vino Cuarzo de visita. ¡Se desenrolló él solito!' },
+    { who: 'ultra', say: 'Ponte los Lentes de Abeja y busca una flor. ¡Cada una trae su dibujo!' },
+    { who: 'ultra', say: 'Todos dicen que el arcoíris tiene siete colores. Tú y yo sabemos un secreto.' },
   ],
 };

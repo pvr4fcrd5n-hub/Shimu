@@ -13,8 +13,8 @@
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
-import type { Beat, Catalogs, Chapter, Clue, Place, SparkId, StepDoor, StoryGoal } from '../data/schema';
-import type { DayKey, GameEvent, IslandId, Profile, ProfileId, Reward, SaveFile } from './types';
+import type { AfterLine, Beat, Catalogs, Chapter, Clue, LightId, Place, SparkId, StepDoor, StoryGoal } from '../data/schema';
+import type { DayKey, GameEvent, IslandId, Profile, ProfileId, Reward, SaveFile, Vec2 } from './types';
 import { addItem, getProfile, itemDef, owned } from './common';
 import { grantReward } from './economy';
 import { wholeDaySince } from './pet';
@@ -191,8 +191,14 @@ export interface StoryNow {
   door: StepDoor | null;
   /** The colours at home, in the order of the rainbow. */
   lamp: boolean[];
+  /** The Faro shines again and Bruma lives there: true from the end of chapter `lit` on, whatever is still to be told. */
+  lit: boolean;
+  /** The one nobody sees is home too. */
+  hidden: boolean;
   /** Who goes along with the player now. */
-  along: SparkId | 'bruma' | null;
+  along: LightId | null;
+  /** Where the guest of the chapter goes about unseen, on its island (null = she does not). */
+  haunts: Vec2[] | null;
 }
 
 const lampOf = (at: StoryAt): boolean[] => at.story.sparks.map(s => at.story.chapters.slice(0, at.ch).some(c => c.spark === s.id));
@@ -210,8 +216,9 @@ export function storyNow(save: SaveFile, ctx: Ctx, pid: ProfileId): StoryNow | n
     scene: at.met,
     island: step?.island ?? chapter?.island ?? at.story.chapters[0]!.island,
     place: step?.place ?? null, door: step?.door ?? null,
-    lamp: lampOf(at),
-    along: step?.goal.type === 'home' ? chapter!.spark ?? 'bruma' : null,
+    lamp: lampOf(at), lit: at.ch >= at.story.lit, hidden: at.story.chapters.slice(0, at.ch).some(c => c.guest),
+    along: step?.goal.type === 'home' ? chapter!.spark ?? chapter!.guest ?? 'bruma' : null,
+    haunts: at.on && chapter!.haunts && at.st < chapter!.haunts.steps ? chapter!.haunts.at : null,
   };
 }
 
@@ -273,9 +280,10 @@ export function storyBook(save: SaveFile, ctx: Ctx, pid: ProfileId): StoryBook |
   };
 }
 
-/** What Bruma says today, once she lives at the Faro: a line a day, in order, round and round. */
-export function brumaLine(data: Catalogs, p: Profile, today: DayKey): string | null {
+/** What is said at the Faro today, once Bruma lives there: a line a day, in order, round and round; the newest ones first when all is told. */
+export function faroLine(data: Catalogs, p: Profile, today: DayKey): AfterLine | null {
   const at = storyAt(data, p);
-  if (!at || at.chapter || !at.story.after.length) return null;
-  return at.story.after[daysSince(p, today) % at.story.after.length]!;
+  if (!at || at.ch < at.story.lit) return null;
+  const old = at.story.after.map((say): AfterLine => ({ who: 'bruma', say })), all = at.chapter ? old : [...at.story.last, ...old];
+  return all[daysSince(p, today) % Math.max(1, all.length)] ?? null;
 }

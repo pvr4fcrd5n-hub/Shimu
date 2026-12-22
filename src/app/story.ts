@@ -6,7 +6,7 @@
  */
 import { CONFIG } from '../core/config';
 import { storyAt, thingsLeft, type StoryReach } from '../core/campaign';
-import { brumaLine, campaignNow, type StoryNow } from '../core/selectors';
+import { campaignNow, faroLine, type StoryNow } from '../core/selectors';
 import type { IslandDef } from '../data/islandDef';
 import type { InteractTarget, MarkerKind, StoryShow } from '../engine/api';
 import type { Profile } from '../core/types';
@@ -44,7 +44,7 @@ export function startStory(app: App): StoryBridge {
   const here = (): boolean => open() && !!isl && now!.island === isl.id;
   const place = () => (here() && now!.place ? placeOn(isl!, now!.place) : null);
 
-  function line(who: 'lumi' | 'bruma', text: string | undefined): void {
+  function line(who: NonNullable<StoryUi['line']>['who'], text: string | undefined): void {
     if (!text) return;
     set({ line: { key: lineSeq++, who, text } });
     app.say(text, 'es', { who });
@@ -76,7 +76,8 @@ export function startStory(app: App): StoryBridge {
     const goal = p && open() ? storyAt(game.data, p)?.step?.goal : undefined;
     const at = place(), s = here() ? storyAt(game.data, p!)!.step! : null;
     const show: StoryShow | null = now && isl ? {
-      lamp: now.lamp, over: now.state === 'over', along: now.along,
+      lamp: now.lamp, over: now.lit, hidden: now.hidden, along: now.along,
+      haunts: here() ? now.haunts : null, sees: !!p && Object.values(p.outfit).includes(CONFIG.campaign.specs),
       waits: s?.shows && at ? { who: s.shows, at: at.at } : null,
       things: s && goal?.type === 'find' ? thingsLeft(game.data, p!).map(i => ({ id: i, model: goal.model, label: goal.one, at: goal.at[i]! })) : [],
       // (a scene still to be seen: she waits at the last point)
@@ -115,9 +116,10 @@ export function startStory(app: App): StoryBridge {
 
   function use(target: InteractTarget): boolean {
     if (!now || !p) return false;
-    if (target.kind === 'story' && now.state === 'over') {
+    if (target.kind === 'story' && target.id === 'bruma' && now.lit) {
+      const l = faroLine(game.data, p, game.env().day);
       audio.sfx('heart');
-      line('bruma', brumaLine(game.data, p, game.env().day) ?? undefined);
+      if (l) line(l.who, l.say);
       return true;
     }
     if (!here()) return false;

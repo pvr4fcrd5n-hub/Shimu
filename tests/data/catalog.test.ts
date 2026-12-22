@@ -11,7 +11,7 @@ import {
 import { isFindCollection, isFurnitureCollection } from '../../src/data/collections';
 import { canPlace, normalizeRoom } from '../../src/core/room';
 import type { RoomState } from '../../src/core/types';
-import { CUMBRE_SPOTS, LAGUNA_SPOTS, SHIMU_SPOTS } from '../../src/data/questTemplates';
+import { CORAL_SPOTS, CUMBRE_SPOTS, LAGUNA_SPOTS, SHIMU_SPOTS } from '../../src/data/questTemplates';
 import { CONFIG } from '../../src/core/config';
 
 // ── Design numbers (docs/GAME_DESIGN.md §10, §11). Repeated here on purpose: the test is the check. ──
@@ -998,7 +998,7 @@ describe('island quest templates', () => {
           if (q.npc) expect(q.npc, q.id).toBe(g.npc);
           break;
         case 'visit': {
-          const spots: Partial<Record<string, readonly string[]>> = { shimu: SHIMU_SPOTS, cumbre: CUMBRE_SPOTS, numeros: LAGUNA_SPOTS };
+          const spots: Partial<Record<string, readonly string[]>> = { shimu: SHIMU_SPOTS, cumbre: CUMBRE_SPOTS, numeros: LAGUNA_SPOTS, coral: CORAL_SPOTS };
           expect(spots[q.island], `${q.id}: no visit spots listed for ${q.island}`).toBeDefined();
           expect(spots[q.island], q.id).toContain(g.spot);
           break;

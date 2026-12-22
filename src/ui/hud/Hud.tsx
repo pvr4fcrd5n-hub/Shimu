@@ -63,6 +63,7 @@ export function actionFor(t: InteractTarget, wheelUp = false): { verb: string; i
     case 'geodes': return { verb: 'Abrir geodas', icon: 'geode', tone: 'lilac' };
     case 'chimes': return { verb: 'Tocar', icon: 'music', tone: 'sky' };
     case 'bowling': return { verb: 'Jugar', icon: 'bowl', tone: 'berry' };
+    case 'aguas': return { verb: 'Atender', icon: 'glass', tone: 'leaf' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }

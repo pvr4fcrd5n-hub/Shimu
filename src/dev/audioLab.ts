@@ -4,6 +4,7 @@
 import { audio, MUSIC_TRACKS, type MusicTrack, SFX_NAMES, type SfxName, trackInfo } from '../audio';
 import { buildGraph } from '../audio/engine';
 import { crystalInto } from '../audio/crystals';
+import { waterInto } from '../audio/aguas';
 import { renderTrackInto } from '../audio/music';
 import { renderSfxInto } from '../audio/sfx';
 import { pickVoice } from '../audio/tts';
@@ -44,7 +45,7 @@ function analyse(buf: AudioBuffer, trimTail: boolean): Render {
 }
 
 async function renderSfx(name: SfxName, opts?: { pitch?: number; gain?: number }): Promise<Render> {
-  const ctx = new OfflineAudioContext(2, RATE * 5, RATE);
+  const ctx = new OfflineAudioContext(2, RATE * 8, RATE);
   const g = buildGraph(ctx, DEFAULTS.sfx, DEFAULTS.music);
   renderSfxInto(ctx, g.sfx, name, 0.01, opts);
   return analyse(await ctx.startRendering(), true);
@@ -54,6 +55,15 @@ async function renderSfx(name: SfxName, opts?: { pitch?: number; gain?: number }
 async function renderCrystals(notes: [number, number, number?][], seconds = 5): Promise<Render> {
   const ctx = new OfflineAudioContext(2, RATE * seconds, RATE), g = buildGraph(ctx, DEFAULTS.sfx, DEFAULTS.music);
   for (const [n, at, hold] of notes) crystalInto(ctx, g.sfx, n, 0.01 + at, { hold });
+  return analyse(await ctx.startRendering(), true);
+}
+
+/** Water into a glass: how full it is at each moment [seconds, 0 … 1]; the finger is lifted at `lift`. */
+async function renderWater(levels: [number, number][], lift: number): Promise<Render> {
+  const ctx = new OfflineAudioContext(2, Math.ceil(RATE * (lift + 2)), RATE), g = buildGraph(ctx, DEFAULTS.sfx, DEFAULTS.music);
+  const w = waterInto(ctx, g.sfx, 0.01, levels[0]![1]);
+  for (const [at, full] of levels.slice(1)) w.level(full, 0.01 + at);
+  w.close(0.01 + lift);
   return analyse(await ctx.startRendering(), true);
 }
 
@@ -155,6 +165,15 @@ function buildPage(): void {
 
   root.append(el('h2', { textContent: 'Cristales' }), el('div', { className: 'grid' }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => el('button', { textContent: String(n), onpointerdown: () => { audio.unlock(); audio.crystal(n); } }))));
 
+  // hold it as in the game: a mark every 0.45 s, until the glass is full
+  let full = 0, drip = 0; const lift = (): void => { if (drip) { clearInterval(drip); drip = 0; audio.agua('close'); } };
+  root.append(el('h2', { textContent: 'Agua (mantén el dedo)' }), el('div', { className: 'grid' }, ...[2, 3, 4].map((parts) => el('button', {
+    textContent: `vaso de ${parts}`, onpointerdown: () => {
+      audio.unlock(); lift(); full = 1; audio.agua('open', full / parts); audio.agua('mark', full / parts);
+      drip = window.setInterval(() => { if (full >= parts) { lift(); audio.agua('full'); return; } full++; audio.agua('mark', full / parts); }, 450);
+    }, onpointerup: lift, onpointercancel: lift, onpointerleave: lift,
+  }))));
+
   root.append(el('h2', { textContent: 'Música' }));
   const musicGrid = el('div', { className: 'grid' });
   const musicButtons: HTMLButtonElement[] = [];
@@ -213,6 +232,7 @@ interface AudioLabApi {
   renderSfx(name: SfxName, opts?: { pitch?: number; gain?: number }): Promise<Render>;
   renderMusic(track: MusicTrack, seconds: number): Promise<Render>;
   renderCrystals(notes: [number, number, number?][], seconds?: number): Promise<Render>;
+  renderWater(levels: [number, number][], lift: number): Promise<Render>;
   toPcm16Base64(samples: Float32Array): string;
   sfxNames: readonly SfxName[];
   tracks: readonly MusicTrack[];
@@ -221,5 +241,5 @@ interface AudioLabApi {
 
 buildPage();
 const w = window as unknown as { __audioLab: AudioLabApi; __ready: boolean };
-w.__audioLab = { renderSfx, renderMusic, renderCrystals, toPcm16Base64, sfxNames: SFX_NAMES, tracks: MUSIC_TRACKS, trackInfo };
+w.__audioLab = { renderSfx, renderMusic, renderCrystals, renderWater, toPcm16Base64, sfxNames: SFX_NAMES, tracks: MUSIC_TRACKS, trackInfo };
 w.__ready = true;

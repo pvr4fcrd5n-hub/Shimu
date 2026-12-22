@@ -9,6 +9,7 @@ import { useApp, useSave } from '../../app/context';
 import { Button, PinPad, Sheet, Stepper, Toggle } from '../../kit';
 import { Section, notify } from './common';
 import { NaturalRow } from './NaturalRow';
+import { PictureRow } from './PictureRow';
 import { VoicesRow } from './VoicesRow';
 import { tooEasy } from './Gate';
 
@@ -97,6 +98,7 @@ export function OptionsPage() {
 
       <VoicesRow />
       <NaturalRow />
+      <PictureRow />
 
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
     </div>

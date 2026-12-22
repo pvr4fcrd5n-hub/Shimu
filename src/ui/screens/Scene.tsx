@@ -19,14 +19,15 @@ import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Icon, IconButton, Sheet, SpeechBubble, cx, uiSound, type SpeechChoice, type Tone } from '../kit';
 import { NpcPortrait, npcTone } from './shop/parts';
-import { Face, SPARKS, isFace, sparkOf } from './story/Faces';
-import { Rainbow } from './story/Rainbow';
+import { Face, HIDDEN, isFace, sparkOf, type UltraLook } from './story/Faces';
+import { sceneLook, useSpecs } from './story/ultraLook';
+import { Rainbow, colorAt } from './story/Rainbow';
 import { ClueCard } from './story/ClueCard';
 import { STAGE, placeOn } from './story/go';
 import './Scene.css';
 
-const CUE_SFX: Record<SceneCue, SfxName | null> = { gift: 'gift', pop: 'popUp', lamp: 'unlock', peek: 'rustle', puff: 'whoosh', dance: 'chime', snore: 'bubble', dark: 'close', beam: 'dayComplete' };
-const TONE: Record<string, Tone> = { lumi: 'honey', bruma: 'paper', rojo: 'coral', naranja: 'peach', amarillo: 'honey', verde: 'leaf', azul: 'sky', anil: 'lilac', violeta: 'berry' };
+const CUE_SFX: Record<SceneCue, SfxName | null> = { gift: 'gift', pop: 'popUp', lamp: 'unlock', peek: 'rustle', puff: 'whoosh', dance: 'chime', snore: 'bubble', dark: 'close', beam: 'dayComplete', glint: 'glint', bloom: 'bloom' };
+const TONE: Record<string, Tone> = { lumi: 'honey', bruma: 'paper', rojo: 'coral', naranja: 'peach', amarillo: 'honey', verde: 'leaf', azul: 'sky', anil: 'lilac', violeta: 'berry', ultra: 'lilac' };
 /** A clue's way into the notebook. */
 const FLY_MS = 620;
 /** The last line goes, and only then the island takes taps again. */
@@ -59,12 +60,13 @@ function SceneScreen({ props, close }: ScreenComponentProps<'scene'>) {
     const me = world.playerPos(), near = !!spot && Math.hypot(spot.at.x - me.x, spot.at.z - me.z) < STAGE;
     return {
       key: `${at.ch}:${step ? at.st : 'opening'}`, chapter: at.ch, number: at.ch + 1, title: at.chapter.title, step: at.st, goal: step?.goal,
-      beats: step ? step.scene : at.chapter.opening, spark: at.chapter.spark, gift: step?.gift?.items ?? [],
+      beats: step ? step.scene : at.chapter.opening, spark: at.chapter.spark ?? at.chapter.guest, gift: step?.gift?.items ?? [],
       clues: at.chapter.clues, at: near ? place! : step?.goal.type === 'follow' ? { at: step.goal.at[step.goal.at.length - 1]! } : null,
       last: !!step && at.st === at.chapter.steps.length - 1,
     };
   }, []);
 
+  const specs = useSpecs(pid);
   const [queue, setQueue] = useState<Beat[]>(scene?.beats.slice() ?? []);
   const [i, setI] = useState(0);
   const [waiting, setWaiting] = useState(false);
@@ -100,7 +102,7 @@ function SceneScreen({ props, close }: ScreenComponentProps<'scene'>) {
       const late = window.setTimeout(done, CONFIG.campaign.cueMaxMs);
       offs.push(() => { over = true; window.clearTimeout(late); });
       const own = 'who' in beat && sparkOf(beat.who) ? sparkOf(beat.who)!.id : scene?.spark;
-      const sfx = CUE_SFX[cue];
+      const sfx = cue === 'pop' && own === HIDDEN?.id ? 'seen' : CUE_SFX[cue];
       if (sfx) audio.sfx(sfx);
       if (cue === 'gift') setGift(true);
       world.story({ op: 'cue', cue, ...(own ? { spark: own } : {}) });
@@ -172,6 +174,7 @@ function SceneScreen({ props, close }: ScreenComponentProps<'scene'>) {
     : 'ask' in beat ? beat.options.map((o, k) => ({ value: String(k), label: o.text, variant: 'secondary' as const }))
     : friend ? [{ value: 'on', label: '¡Seguir!', icon: 'explore' as const, variant: 'primary' as const }, { value: 'talk', label: 'Platicar', icon: 'heart' as const, variant: 'secondary' as const }]
     : undefined;
+  const look = speaks && beat.who === HIDDEN?.id ? sceneLook(app.game.data.campaign, scene.chapter, scene.step, queue.slice(0, i + 1), specs) : 'whole';
   const text = !speaks ? '' : 'ask' in beat ? beat.ask : beat.say;
 
   return (
@@ -199,10 +202,10 @@ function SceneScreen({ props, close }: ScreenComponentProps<'scene'>) {
         {speaks && (
           <SpeechBubble
             key={`${i}#${text}`}
-            name={nameOf(app.game.data.npcs[talk.who as NpcId]?.name, talk.who)}
+            name={talk.as ?? nameOf(app.game.data.npcs[talk.who as NpcId]?.name, talk.who)}
             text={text}
             tone={TONE[talk.who] ?? npcTone(talk.who as NpcId)}
-            avatar={<Portrait who={talk.who} feel={talk.feel ?? 'happy'} />}
+            avatar={<Portrait who={talk.who} feel={talk.feel ?? 'happy'} look={look} />}
             choices={choices}
             onChoice={v => {
               const was = tapped.current;
@@ -221,7 +224,7 @@ function SceneScreen({ props, close }: ScreenComponentProps<'scene'>) {
       </div>
 
       <Sheet open={notes} onClose={() => setNotes(false)} title="Mis pistas" icon="search" iconTone="lilac" size="md">
-        <Notes lamp={book?.now.lamp ?? []} clues={book?.clues ?? []} />
+        <Notes lamp={book?.now.lamp ?? []} hidden={!!book?.now.hidden} look={specs ? 'whole' : 'lines'} clues={book?.clues ?? []} />
       </Sheet>
     </div>
   );
@@ -234,18 +237,18 @@ function insetsOf(w: number, h: number): { top: number; bottom: number } {
 
 const nameOf = (npc: string | undefined, who: Voice): string => npc ?? sparkOf(who)?.name ?? (who === 'bruma' ? 'Bruma' : 'Lumi');
 
-function Portrait({ who, feel }: { who: Voice; feel: Feel }) {
-  return isFace(who) ? <span class="s-scene__face"><Face who={who} feel={feel} size={92} /></span> : <NpcPortrait npc={who} size={88} />;
+function Portrait({ who, feel, look }: { who: Voice; feel: Feel; look: UltraLook }) {
+  return isFace(who) ? <span class="s-scene__face"><Face who={who} feel={feel} size={92} look={look} /></span> : <NpcPortrait npc={who} size={88} />;
 }
 
 /** What the notebook says, without leaving the scene: some answers are in there. */
-function Notes({ lamp, clues }: { lamp: boolean[]; clues: Clue[] }) {
+function Notes({ lamp, hidden, look, clues }: { lamp: boolean[]; hidden: boolean; look: UltraLook; clues: Clue[] }) {
   const app = useApp();
   const [face, setFace] = useState<number | null>(null);
-  const s = face === null ? null : SPARKS[face]!;
+  const s = face === null ? null : colorAt(face);
   return (
     <div class="s-scene__sheet">
-      <Rainbow lamp={lamp} picked={face} onPick={k => { uiSound('tap'); setFace(k); app.say(SPARKS[k]!.english, 'en'); }} />
+      <Rainbow lamp={lamp} hidden={hidden} look={look} picked={face} onPick={k => { uiSound('tap'); setFace(k); app.say(colorAt(k).english, 'en'); }} />
       <p class="s-scene__color" style={{ '--c': s?.colors[2] }}>{s ? <><b>{s.name}</b> <span lang="en">{s.english}</span></> : 'Toca una carita.'}</p>
       {clues.length > 0 ? <div class="s-scene__clues" role="list">{clues.map((c, k) => <ClueCard key={c.id} clue={c} i={k} />)}</div> : <p class="s-scene__color">Todavía no hay pistas.</p>}
     </div>

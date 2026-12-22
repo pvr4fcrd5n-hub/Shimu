@@ -16,13 +16,28 @@ import { Geo, rng } from '../kit/geo';
 import { coverModel } from '../library/book';
 import { Cart } from '../race/cart';
 import { buildModel, modelObject } from '../models';
+import { keepPrograms } from '../render/programs';
 import { rideOf, seatOn, wearParts } from './actor';
 import { petScale } from './pet';
 import { pieceInfo, roomItem, styleOf } from '../room/catalog';
 import { fenceRun } from '../room/garden';
 import { grassOf, patternMaterial, setPattern, type Surface } from '../room/patterns';
 
-interface Job { req: ThumbRequest; resolve: (url: string) => void }
+interface Job {
+  req: ThumbRequest;
+  resolve: (url: string) => void;
+  /** Made and waiting for its materials (null = there is nothing to show). */
+  shot?: Shot | null;
+  /** The materials the graphics chip is still preparing, and for how many frames they have been waited for. */
+  wait?: { isReady(): boolean }[];
+  frames?: number;
+}
+
+/** What a small picture shows, and from where. */
+interface Shot { obj: THREE.Object3D; look: THREE.Vector3; eye: THREE.Vector3; dispose: () => void }
+
+/** A material that takes longer than this many frames is not waited for. */
+const WAIT_FRAMES = 120;
 
 /** The plush doll that models outfit pieces in the shop and the wardrobe: pale, so the piece pops. */
 const DOLL = { fur: '#F1ECF8', belly: '#FFFFFF', accent: '#DDD3EE', eyes: 'dot' } as const;
@@ -219,15 +234,40 @@ export class Thumbs {
     return p;
   }
 
-  /** Render a few queued thumbnails (call once per frame before the main render). */
+  /**
+   * Render a few queued thumbnails (call once per frame before the main render). A picture is made first and its
+   * materials are prepared in the background: the first ones used to stop the game for a moment each.
+   */
   pump(max = 2): void {
     for (let i = 0; i < max && this.queue.length; i++) {
-      const job = this.queue.shift()!;
+      const job = this.queue[0]!, heavy = job.req.kind !== 'item' || this.isOutfit(job.req);
       let url = '';
-      try { url = this.render(job.req); } catch (err) { console.warn('thumb failed', job.req, err); }
+      try {
+        if (job.shot === undefined) { job.shot = this.make(job.req); if (job.shot) job.wait = this.prepare(job.shot.obj); }
+        if (job.wait && (job.wait = job.wait.filter(p => !p.isReady())).length && (job.frames = (job.frames ?? 0) + 1) < WAIT_FRAMES) return;
+        if (job.shot) url = this.draw(job.req, job.shot);
+      } catch (err) { console.warn('thumb failed', job.req, err); }
+      this.queue.shift();
       job.resolve(url);
-      if (this.isOutfit(job.req)) break; // a dressed doll is the heavy kind: one per frame
+      if (heavy) break; // somebody, a house, a cart: one per frame
     }
+  }
+
+  /** Asks for the materials of `obj` as a small picture needs them, without waiting; what is not ready yet comes back. */
+  private prepare(obj: THREE.Object3D): { isReady(): boolean }[] {
+    const r = this.renderer, before = r.getRenderTarget(), shadows = r.shadowMap.enabled, out = new Set<{ isReady(): boolean }>();
+    r.shadowMap.enabled = false;
+    r.setRenderTarget(this.target(192));
+    this.scene.add(obj);
+    for (const m of r.compile(this.scene, this.cam)) {
+      const p = (r.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+      if (p && !p.isReady()) out.add(p);
+    }
+    keepPrograms(r); // (a picture's materials go with it)
+    this.scene.remove(obj);
+    r.setRenderTarget(before);
+    r.shadowMap.enabled = shadows;
+    return [...out];
   }
 
   private target(px: number): THREE.WebGLRenderTarget {
@@ -240,8 +280,7 @@ export class Thumbs {
     return t;
   }
 
-  private render(req: ThumbRequest): string {
-    const px = Math.round((req.size ?? 96) * 2);
+  private make(req: ThumbRequest): Shot | null {
     let obj: THREE.Object3D, dispose: () => void;
     const look = new THREE.Vector3(), eye = new THREE.Vector3();
     const piece = req.kind === 'item' ? itemDef(req.item)?.outfit : undefined;
@@ -269,9 +308,9 @@ export class Thumbs {
     } else if (req.kind === 'item' && piece && piece.slot !== 'ride') {
       // an outfit piece, worn by the doll
       const doll: CritterLook = { species: this.species, ...DOLL };
-      const critter = new Critter(doll, { blob: false, shadows: false, seed: 2 });
-      const settle = (): void => { for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2); critter.root.updateMatrixWorld(true); };
       let bare = this.bare.get(this.species);
+      const critter = new Critter(doll, { blob: false, shadows: false, seed: 2, bare: !!bare });
+      const settle = (): void => { for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2); critter.root.updateMatrixWorld(true); };
       if (!bare) {
         settle();
         bare = partBoxes(critter.root);
@@ -431,7 +470,7 @@ export class Thumbs {
         eye.set(Math.sin(0.32) * d, look.y + 0.2 * d, Math.cos(0.32) * d);
         dispose = () => egg.dispose();
       } else {
-        const critter = new Critter(petLook(pet.species, pet.variant, pet.grow), { blob: false, shadows: false, seed: 2, scale: petScale(pet.grow) });
+        const critter = new Critter(petLook(pet.species, pet.variant, pet.grow), { blob: false, shadows: false, seed: 2, scale: petScale(pet.grow), bare: true });
         wearParts(critter, pet.outfit);
         for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2);
         obj = critter.root;
@@ -444,9 +483,9 @@ export class Thumbs {
       }
     } else {
       let avatar: CritterLook, outfit: EquippedOutfit | undefined;
-      if (req.kind === 'npc') { const d = npcDef(req.npc); if (!d) return ''; avatar = d.avatar; outfit = d.outfit; }
+      if (req.kind === 'npc') { const d = npcDef(req.npc); if (!d) return null; avatar = d.avatar; outfit = d.outfit; }
       else { avatar = req.avatar; outfit = req.outfit; }
-      const critter = new Critter(avatar, { blob: false, shadows: false, seed: 2 });
+      const critter = new Critter(avatar, { blob: false, shadows: false, seed: 2, bare: true });
       wearParts(critter, outfit);
       // a whole-body picture shows the character on its ride
       const ride = req.kind === 'avatar' && req.pose === 'full' ? rideOf(outfit, critter.def.scale, 1) : null;
@@ -465,13 +504,18 @@ export class Thumbs {
       }
       dispose = () => { critter.dispose(); ride?.dispose(); };
     }
+    return { obj, look, eye, dispose };
+  }
+
+  private draw(req: ThumbRequest, { obj, look, eye, dispose }: Shot): string {
+    const px = Math.round((req.size ?? 96) * 2);
     this.scene.add(obj);
     this.cam.position.copy(eye); this.cam.lookAt(look); this.cam.updateMatrixWorld();
 
     const r = this.renderer, rt = this.target(px);
     const prevTarget = r.getRenderTarget(), prevClear = r.getClearColor(new THREE.Color()), prevAlpha = r.getClearAlpha(), prevShadow = r.shadowMap.enabled;
-    const glow = FX.uGlow.value, rim = FX.uRim.value, rimC = FX.uRimColor.value.clone(), hole = FX.uHole.value.z;
-    FX.uGlow.value = 0; FX.uRim.value = 0.55; FX.uRimColor.value.set(1, 1, 1); FX.uHole.value.z = 0;
+    const glow = FX.uGlow.value, rim = FX.uRim.value, rimC = FX.uRimColor.value.clone(), hole = FX.uHole.value.z, ultra = FX.uUltraOn.value;
+    FX.uGlow.value = 0; FX.uRim.value = 0.55; FX.uRimColor.value.set(1, 1, 1); FX.uHole.value.z = 0; FX.uUltraOn.value = 0;
     r.shadowMap.enabled = false;
     r.setRenderTarget(rt);
     r.setClearColor(0x000000, 0);
@@ -482,7 +526,7 @@ export class Thumbs {
     r.setRenderTarget(prevTarget);
     r.setClearColor(prevClear, prevAlpha);
     r.shadowMap.enabled = prevShadow;
-    FX.uGlow.value = glow; FX.uRim.value = rim; FX.uRimColor.value.copy(rimC); FX.uHole.value.z = hole;
+    FX.uGlow.value = glow; FX.uRim.value = rim; FX.uRimColor.value.copy(rimC); FX.uHole.value.z = hole; FX.uUltraOn.value = ultra;
     this.scene.remove(obj);
     dispose();
 
@@ -508,6 +552,7 @@ export class Thumbs {
   }
 
   dispose(): void {
+    for (const job of this.queue) job.shot?.dispose();
     for (const t of this.targets.values()) t.dispose();
     this.targets.clear();
     this.cache.clear();

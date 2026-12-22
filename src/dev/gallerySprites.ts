@@ -4,18 +4,19 @@
  *   gallery.html?view=sprites&feel=cheer            everybody, in one feeling
  *   gallery.html?view=sprites&who=rojo              one of them, in the eight feelings
  *   gallery.html?view=sprites&lamp=5                the lamp of the Faro with five bands, and the beams (&beams=fan|wheel|white)
+ *   gallery.html?view=sprites&who=ultra&look=lines  how Ultravioleta is seen: whole, lines, none (&fill=0.5&inked=1: half drawn)
  *   &hour=21   &t=1.2 (a still)   &talk=1   &yaw=0.6 (from the side)   &pitch=0.35
  */
 import * as THREE from 'three';
 import type { Stage } from '../engine/render/stage';
-import { Cloud, makeSprite, type SpriteId } from '../engine/story/sprite';
+import { Cloud, makeSprite, Ultra, type Look, type SpriteId } from '../engine/story/sprite';
 import { Beams, Lamp, Mist } from '../engine/story/glow';
 import { CAMPAIGN } from '../data/campaign/chapters';
 import type { Feel } from '../data/campaign/types';
 import { buildModel, modelObject } from '../engine/models/types';
 import '../engine/models/buildings';
 
-const ALL: SpriteId[] = ['rojo', 'naranja', 'amarillo', 'verde', 'azul', 'anil', 'violeta', 'lumi', 'bruma'];
+const ALL: SpriteId[] = ['rojo', 'naranja', 'amarillo', 'verde', 'azul', 'anil', 'violeta', 'ultra', 'lumi', 'bruma'];
 const FEELS: Feel[] = ['happy', 'cheer', 'wow', 'think', 'sad', 'shy', 'sleepy', 'proud'];
 
 export function showSprites(stage: Stage, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): void {
@@ -52,6 +53,7 @@ export function showSprites(stage: Stage, params: URLSearchParams, extras: ((dt:
   const made = list.map(([id, f], i) => {
     const s = makeSprite(id); s.feel(f);
     if (s instanceof Cloud) s.mist = mist;
+    if (s instanceof Ultra) { s.now((params.get('look') ?? 'whole') as Look); if (params.has('fill')) { s.byHand = true; s.line = 1; s.fill = Number(params.get('fill')); s.inked = Number(params.get('inked') ?? 1); } }
     stage.scene.add(s.root, ...s.lights);
     return { s, x: ((i % cols) - (Math.min(cols, list.length) - 1) / 2) * gap, y: 0.62 + (rows - 1 - Math.floor(i / cols)) * 0.95, z: 0 };
   });

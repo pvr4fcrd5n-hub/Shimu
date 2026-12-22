@@ -50,6 +50,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'mustache', slot: 'face', es: 'bigote', colors: ['bigote'] },
   { id: 'nose_red', slot: 'face', es: 'nariz roja de reno', colors: ['nariz'] },
   { id: 'glasses_secret', slot: 'face', es: 'lentes redondos con narizota y bigote', colors: ['armazón', 'nariz', 'bigote'] },
+  { id: 'glasses_bee', slot: 'face', es: 'lentes con vidrios de panal, patitas a rayas y dos antenitas', colors: ['armazón', 'rayas', 'vidrio'] },
   // ── neck ──
   { id: 'scarf', slot: 'neck', es: 'bufanda', colors: ['bufanda', 'rayas'] },
   { id: 'paliacate', slot: 'neck', es: 'paliacate al cuello', colors: ['tela', 'puntitos'] },
@@ -415,6 +416,7 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_cap_chest', 'floor', 2, 1, 0.62, 'cofre abierto lleno de tesoro, con una luz suave que sale de adentro', 'captain\'s chest', ['oro', 'joyas'], { glow: true }),
   F('fu_mouse_chair', 'surface', 1, 1, 0.3, 'sillita hecha con un carrete de hilo, con cojín de botón y respaldo de alfiler', 'mouse chair', ['carrete', 'hilo', 'cojín']),
   F('fu_farol', 'surface', 1, 1, 0.45, 'farolito de mesa con un color dormido en su vidrio redondo', 'lantern', ['metal', 'vidrio'], { glow: true }),
+  F('fu_farol_ultra', 'surface', 1, 1, 0.45, 'farolito de vidrio pálido que de noche enseña una flor secreta', 'lantern', ['metal', 'vidrio', 'dibujo'], { glow: true }),
   F('fu_camp_lamp', 'surface', 1, 1, 0.45, 'lámpara redonda con carita dormida y gorro de dormir', 'sleepy lamp', ['luz', 'gorro', 'base'], { glow: true }),
   F('fu_camp_faro', 'surface', 1, 1, 0.6, 'faro de juguete con una luz que da vueltas adentro de una nubecita', 'toy lighthouse', ['torre', 'franjas', 'niebla'], { glow: true }),
   // ── fiesta (Dec 16 – Jan 6) ──

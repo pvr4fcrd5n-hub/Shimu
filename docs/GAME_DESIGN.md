@@ -124,10 +124,12 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the pattern game | **¿Qué sigue?** | complete the pattern |
 | things to ride | **Paseos** | the shelf is "Para pasear" |
 | the family's Ferris wheel | **La Rueda de la Fortuna** | on its sign, **La Rueda** |
-| the story in chapters | **El secreto del Faro** | eight chapters (**capítulos**), one mystery |
+| the story in chapters | **El secreto del Faro** | nine chapters (**capítulos**): one mystery, and one more |
 | where it is kept | **El cuaderno del Faro** | the round lighthouse button on the island |
 | the seven who left | **los colores**: Rojo, Naranja, Amarillo, Verde, Azul, Añil, Violeta | each with a face and a voice |
 | the shy little cloud | **Bruma** | who she is, is the secret: never named outside a scene before chapter 8 |
+| the light nobody sees | **Ultravioleta** ("ella") | tagged «¿…?» and then «Nadie» until she gets her name in chapter 9; nothing hints at an eighth before it |
+| the glasses that see what is not seen | **Lentes de Abeja** | from Doctora Luna, chapter 9 |
 | a clue | **pista** | a card taped in the notebook |
 | what opens a chapter | **la luz de tus tareas** | "1 de 2" |
 
@@ -695,7 +697,7 @@ Something big the family builds together, on a wooden stage over the shallow wat
   the only button is "Bajar". It is free and goes on for as long as one stays.
 ### El secreto del Faro
 
-One story in eight chapters through every island and nearly every activity. The Faro woke up without its seven
+One story in nine chapters through every island and nearly every activity. The Faro woke up without its seven
 colours; every one that comes home tells one more true thing about Bruma, a cloud who thinks nobody wants
 her near. The text is data (`src/data/campaign/chapters.ts`, its shape in `types.ts`); rules in
 `src/core/campaign.ts` and `campaignStep.ts` (no DOM), numbers in `CONFIG.campaign`.
@@ -721,9 +723,19 @@ her near. The text is data (`src/data/campaign/chapters.ts`, its shape in `types
   Aventuras. It also has a card on top of the Aventuras in Mi día, and a ribbon beside its round button while a step is open.
 - **The notebook** says what a closed chapter needs, kindly; the titles of the ones after it are "???". The colours have
   their English word (a touch says it).
-- **Only from the story**: the Gorra de Detective, the Capa de Siete Colores, the Lámpara Dormilona, seven Farolitos
-  and the Farito con Niebla. Never in a shop or a box, never sold.
-- **After the end** Bruma lives by the Faro and says one line a day (`after`), in order, round and round.
+- **Only from the story**: the Gorra de Detective, the Capa de Siete Colores, the Lámpara Dormilona, seven Farolitos,
+  the Farito con Niebla, the Lentes de Abeja and the Farolito secreto. Never in a shop or a box, never sold.
+- **From the end of chapter 8** (`lit`) the case is solved and Bruma lives by the Faro: one line a day (`after`), in order, round
+  and round. The ninth waits for Laguna Cristal (200 stars) with a sealed page like any other. When all is told the
+  newest lines (`last`, Bruma's and Ultravioleta's) come first.
+- **The ninth, «Nadie vive en la cueva»**: stones light up by themselves in Cuarzo's cave and a voice says «Nadie». She is
+  ultraviolet light; bees do see it, and with it many flowers show secret drawings and some stones shine (all true).
+  *Que no te vean no quiere decir que no estés.* Steps: Cuarzo, the cave, Doctora Luna (gives the glasses), put them on, a song on
+  the crystals, a game of bowling (a lost one counts: `bowl:ends`), and home to the Faro, beside Violeta.
+- **How much of her is seen** (`src/ui/screens/story/ultraLook.ts`): nothing until the `pop` of the scene of the crystals (a faint
+  outline with "?"); whole during that scene; afterwards whole for whoever wears the Lentes de Abeja (`CONFIG.campaign.specs`) and an outline of
+  dashes for the rest, in scenes, in the bubble on the island, on the card and in the notebook. Nothing depends on keeping them on.
+  In the notebook she is a faint dashed band beside violet, only once she is home.
 - **Saved** as plain numbers in `stats` (`camp:ch`, `camp:st`, `camp:on`, `camp:n`, `camp:met`, `camp:from`, `camp:day`): no
   field of its own, so an older version of the game keeps them without knowing them.
 - **To write more**: `Beat`, `Step` and `Chapter` in `types.ts`. `tests/core/campaign.test.ts` plays all of it with a bot and
@@ -816,6 +828,46 @@ Cuarzo is the ball (spot `la_lane`, service `bowling`). Rules: `src/core/bowling
   in English · worth 2, 5 or 10, told each turn · up to 100. **For the older one**: tables of 3, 4, 6 (two rolls), up to 300, 7, 8, 9, 12, fractions and decimals, percentages.
 - **Prizes** are those of the small games (`winGame`, id `bowling`): the first win of a day pays, boxes at levels 3, 6 and 10. A game left half-way pays and costs nothing.
 - **Saved**: `game:bowling` (level, and the day in the per-day markers), `bowls` (games won), `bowl:best` (most pins in a game).
+
+### Puesto de Aguas Frescas
+
+Nana Coco lends her drinks stand on the beach of Cayo Coral (spot `co_aguas`, service `aguas`). Rules: `src/core/aguas.ts` and `CONFIG.aguas`; all the
+words: `src/data/aguas.ts`; the stand while it is played: `src/engine/world/aguas.ts`; the screen: `src/ui/screens/Aguas.tsx` and `src/ui/screens/aguas/`;
+the sounds: `src/audio/aguas.ts` (its door: `sfxAguas.ts`).
+- **A game** is five customers (six in level 10): friends of the open islands and the siblings' animals. Each one orders a glass: one to three waters in layers from
+  the bottom up, in halves, thirds or quarters, and ice (up to 5), fruit slices (up to 3), a straw, a little umbrella. The player holds a finger on a jar and the water runs in,
+  mark by mark; adds the rest; serves. The orders of a game use only the four jars on the counter, all of another colour, and the same glass is never asked for twice running.
+- **Then the money**, a different sum in each level: counting coins, taking the price out of a purse, giving change, adding up the board, equal glasses, a discount, the change in English.
+  A glass that is not full costs its part of the price.
+- **Two hearts for each customer**: the drink and the money, right the first time. 7 of 10 win the level (9 of 12 in level 10). There is no clock and nobody gets angry:
+  the friend says what is not as they asked (after an order in English, also what the word means), and the same glass is put right. Asking "¿Qué dice?" costs nothing.
+- **Orders in English** show the jars with their English names; the device's voice reads them.
+
+| Level | Small ones: drink | money | Older one: drink | money |
+|---|---|---|---|---|
+| 1 | full glasses | nothing is asked ($5) | two waters in quarters, ice | change from $50 |
+| 2 | with ice | count the coins | up to three waters, slices | change from $100 |
+| 3 | full or half, slices | count the coins | in English, some not full, an extra | change from $50 |
+| 4 | half and half | take the price out of the purse | two waters, an extra | 2 to 6 equal glasses |
+| 5 | in English, ice | take the price | in thirds, up to three waters, two extras | add it up |
+| 6 | half and half | change from $10 | up to three waters | change from $50, with 50¢ |
+| 7 | with ice and slices | add it up | told as 0.25, 0.5, 0.75 | equal glasses, with 50¢ |
+| 8 | some not full, straw, umbrella | change from $20 | decimals, up to three waters | 10, 20, 25 or 50% off |
+| 9 | halves in English | take the price, change from $20 | all in English, up to three waters | the change, asked in English |
+| 10 | Spanish and English, everything | change from $50, add up, take | Spanish and English, everything | change from $100 or $200, add up, equal glasses, discounts |
+
+  Four waters are known at level 1 and one more comes with each level, up to twelve.
+- **The piggy bank**: the pretend pesos the customers pay stay in it, won or not. They buy the eight pieces of the stand, which are really seen on it (small ones / older one, whose prices and sales are both higher):
+  Papel picado 30 / 90 · Macetas con flores 45 / 130 · Letrero pintado 60 / 180 · Focos de colores 80 / 240 · Mesitas con sombrilla 100 / 300 · Toldo nuevo 125 / 380 · Azulejos pintados 150 / 450 · Fuente de agua 200 / 600.
+  They are never pearls and cannot be exchanged.
+- **Glasses** cost pearls: Clásico (everybody's), De rayas 60, Tarro con asa 80, Tulipán 100, Con estrellas 120, Con orejitas 150.
+- **Inventa tu agua**: pour whatever one likes. Eight secret recipes hide among the mixtures (the right waters and no other, in any order and amount; a hint for each in the notebook); each pays 4 pearls and 5 XP the first time.
+- **Prizes** are those of the small games (`winGame`, id `aguas`): the first win of a day pays, boxes at levels 3, 6 and 10. A game left half-way pays and costs nothing.
+- **Aventura**: Aguas frescas con Nana Coco (`q_coral_aguas`), a visit to `co_aguas` (`CORAL_SPOTS`): counted when the child opens the game.
+- **Saved** in `profile.stats` and the per-day markers: `game:aguas` (level, and the day), `aguas` (games won), `aguas:served` (customers), `aguas:caja` (pesos in the piggy bank), `aguas:sold` (all ever earned),
+  `stand:<id>` (pieces), `glass:<id>` and `glass:on` (glasses, and the one in use), `recipe:<id>` (recipes found).
+
+Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/aguas.mjs --out <dir> --stub` (`STAGE=grande`, `LEVEL=9`, `KINDS=1`: every level of both styles).
 
 ## 8. Brothers and sisters
 
@@ -1088,8 +1140,9 @@ shelf's prize and a Cajita.
 **El secreto del Faro** (`CONFIG.campaign`): 2 quests of light for a chapter (`light`); a place is reached from 2.6
 units (`reach`), standing still counts within 4 (`stillReach`) and empties at 0.6 of the speed it fills (`stillEase`);
 a scene starts 0.7 s after the island is calm (`sceneAfterMs`), waits at most 6 s for something to happen in the world
-(`cueMaxMs`), and what is said on the way stays 5.2 s (`lineMs`). Chapters pay 30 / 35 / 40 / 40 / 45 / 45 / 50 / 100 pearls and
-20 / 20 / 25 / 25 / 30 / 30 / 35 / 60 XP with their Farolito (the last one the Farito con Niebla and a Cajota).
+(`cueMaxMs`), and what is said on the way stays 5.2 s (`lineMs`). Chapters pay 30 / 35 / 40 / 40 / 45 / 45 / 50 / 100 / 80 pearls and
+20 / 20 / 25 / 25 / 30 / 30 / 35 / 60 / 50 XP with their Farolito (the eighth the Farito con Niebla and a Cajota; the ninth the
+Farolito secreto and a medium box).
 
 **Pociones** (`CONFIG.potions`): a potion works 10 minutes (`lastsMs`); at most 5 bottles of each
 (`maxEach`); 15 XP the first time a recipe is made (`firstXp`), then 3 XP (`xp`) for up to 3 brews a

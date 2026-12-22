@@ -263,7 +263,7 @@ All are pure and never mutate.
 - `cinema(save, env, pid) → CinemaInfo = {films: FilmInfo[], today, seen, total, shelf, prize, prizeName, prizeWon}`; `FilmInfo = {id, title, english, cover, state: 'seen'|'today'|'later', times, pays}`. `today` = the premiere still waiting today, or `null`; `shelf` is an id. All empty while the catalogue has no films.
 - `campaign(save, env, pid) → StoryBook | null`: the notebook, `{title, now, chapters: ChapterView[], clues, light, island}`.
 - `campaignNow(save, env, pid) → StoryNow | null`: `{state: 'going'|'ready'|'light'|'island'|'over', chapter, title, step, todo, goal, have, need, scene, island, place, door, lamp, along}`; `scene` = the goal was reached and its scene waits. `null` when the catalog has no story.
-- `brumaLine(data, player, today) → string | null`: what Bruma says today, once the story is over.
+- `faroLine(data, player, today) → AfterLine | null`: who greets at the Faro today and what they say, once the story is over (Bruma, and Ultravioleta after chapter 9).
 - `storyFamily(save) → StoryFamilyView`: who is who in the Cuentos de Lunaria, decided (names are `''` where the book's own stays).
 
 **Ropa, Mochila, Álbum**

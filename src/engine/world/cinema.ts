@@ -292,8 +292,8 @@ export class CinemaScene {
   show(s: CinemaShow): void {
     this.you = s.you; this.pet = s.pet; this.family = s.family;
     const want: { key: string; x: number; make: () => Critter }[] = [];
-    if (s.you) { const y = s.you; want.push({ key: 'you' + JSON.stringify(y), x: s.pet ? -0.4 : -0.4, make: () => { const c = new Critter(y.avatar, { seed: 0.62, blob: true, shadows: true }); wearParts(c, y.outfit); return c; } }); }
-    if (s.pet) { const p = s.pet; want.push({ key: 'pet' + JSON.stringify(p), x: 0.42, make: () => { const c = new Critter(p.look, { seed: 0.27, blob: true, shadows: true }); wearParts(c, p.outfit); return c; } }); }
+    if (s.you) { const y = s.you; want.push({ key: 'you' + JSON.stringify(y), x: s.pet ? -0.4 : -0.4, make: () => { const c = new Critter(y.avatar, { seed: 0.62, blob: true, shadows: true, bare: true }); wearParts(c, y.outfit); return c; } }); }
+    if (s.pet) { const p = s.pet; want.push({ key: 'pet' + JSON.stringify(p), x: 0.42, make: () => { const c = new Critter(p.look, { seed: 0.27, blob: true, shadows: true, bare: true }); wearParts(c, p.outfit); return c; } }); }
     this.watchers = this.watchers.filter(w => { if (want.some(q => q.key === w.key)) return true; w.critter.dispose(); return false; });
     for (const q of want) {
       if (this.watchers.some(w => w.key === q.key)) continue;

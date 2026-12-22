@@ -1,0 +1,21 @@
+/* Ultravioleta (Ultra.tsx): whole in mother-of-pearl, an outline of dashes, or nobody at all. */
+.u-lip { fill: #9b84ee; }
+.u-tides { transform-origin: 50px 58px; animation: u-drift 9s var(--ease-in-out) infinite alternate; }
+.u-petal { fill: #3f2ca6; stroke: #6a52e0; stroke-width: 1.5; stroke-linejoin: round; }
+.u-ink { fill: #ff9be8; animation: u-glow 3.4s var(--ease-in-out) infinite; }
+.u-heart { fill: #f7f6ff; stroke: #c9b8ff; stroke-width: 1.2; }
+.f-face--ultra .lumi__ink, .f-face--ultra .lumi__mouth { fill: #35256e; }
+.f-face--ultra .lumi__line { stroke: #35256e; }
+.f-face--ultra .lumi__cheek { fill: #ff9bd6; }
+
+.u-line { fill: rgb(255 255 255 / 0.34); stroke: #8468f0; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 6.4 6.2; animation: u-walk 2.6s linear infinite; }
+.u-line.is-flower { stroke-width: 2.4; stroke-linecap: butt; stroke-dasharray: 3.4 2.2; animation: u-walk-flower 3.6s linear infinite; }
+.f-face--ultra.is-lines .lumi__cheek { opacity: 0.55; }
+.f-face--ultra.is-unseen .u-line { fill: none; opacity: 0.62; animation-duration: 5s; }
+.u-what { fill: none; stroke: #8468f0; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.66; animation: u-glow 3.4s var(--ease-in-out) infinite; }
+
+@keyframes u-drift { from { transform: translate(-7px, 3px) rotate(-14deg); } to { transform: translate(8px, -6px) rotate(24deg); } }
+@keyframes u-glow { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 2.5px #c58bff); } }
+@keyframes u-walk { to { stroke-dashoffset: -25.2; } }
+@keyframes u-walk-flower { to { stroke-dashoffset: -22.4; } }
+@media (prefers-reduced-motion: reduce) { .u-tides, .u-ink, .u-line, .u-line.is-flower, .u-what { animation: none !important; } }

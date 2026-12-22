@@ -17,3 +17,4 @@ import './props/race';
 import './props/mora';
 import './props/ducks';
 import './props/secrets';
+import './props/aguas';

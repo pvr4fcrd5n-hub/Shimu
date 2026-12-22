@@ -4,7 +4,7 @@
  * tested with tiny fixture catalogs and must work for any catalog content.
  */
 import type { Campaign } from './campaign/types';
-export type { Beat, Campaign, Chapter, Clue, Place, SparkId, Step, StepDoor, StoryGoal } from './campaign/types';
+export type { AfterLine, Beat, Campaign, Chapter, Clue, HiddenId, LightId, Place, SparkId, Step, StepDoor, StoryGoal } from './campaign/types';
 import type { ShelfMeta, StoryMeta } from './stories/types';
 export type { ShelfMeta, StoryMeta };
 import type {

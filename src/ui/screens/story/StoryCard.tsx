@@ -14,11 +14,11 @@ export function StoryCard() {
   const going = now.state === 'going';
   const text = going ? (now.scene ? '¡La historia sigue!' : now.todo)
     : now.state === 'ready' ? (now.chapter ? '¡Se abrió un capítulo nuevo!' : 'El Faro amaneció sin colores. ¿Quién se los llevó?')
-    : now.state === 'over' ? 'Bruma vive en el Faro. ¡Pasa a saludarla!'
+    : now.state === 'over' ? 'Bruma y Ultravioleta viven en el Faro. ¡Salúdalas!'
     : now.state === 'light' ? 'Haz tus tareas y se abre el siguiente capítulo.' : 'El siguiente capítulo pasa en otra isla.';
   return (
     <section class="t-story" data-state={now.state} aria-label="El secreto del Faro">
-      <Rainbow lamp={now.lamp} faces={false} class="t-story__bow" />
+      <Rainbow lamp={now.lamp} hidden={now.hidden} faces={false} class="t-story__bow" />
       <div class="t-story__text">
         <small>El secreto del Faro{going && ` · ${now.title}`}</small>
         <b>{text}</b>

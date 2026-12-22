@@ -534,6 +534,8 @@ export const CONFIG = {
     cueMaxMs: 16000,
     /** How long a line said on the island stays (Lumi's while a step is done, Bruma's of the day). */
     lineMs: 5200,
+    /** Whoever wears these sees the secret drawings of the flowers near them. */
+    specs: 'o_camp_specs',
   },
 
   // ── Mi mascota: one pet per player, hatched from an egg by doing quests (docs/GAME_DESIGN.md "Mi mascota"). ──
@@ -885,6 +887,74 @@ export const CONFIG = {
       ],
     } as Record<'peque' | 'grande', { ask: 'left' | 'sum' | 'points' | 'so_far' | 'to_goal' | 'english' | 'part' | 'percent'; rolls: 1 | 2; worth: number[] }[]>,
     goal: 50,
+  },
+
+  // ── Puesto de Aguas Frescas (core/aguas.ts); levels and prizes as every small game (`games`). ──
+  aguas: {
+    /** Customers of a game, and of the last level (the rush hour). */
+    clients: 5, rush: 6,
+    /** Two hearts each: the drink and the money, right the first time. This share of all of them wins the level. */
+    pass: 0.7,
+    /** Jars on the counter: two at each side of the player. */
+    jars: 4,
+    /** What fits in a glass. */
+    ice: 5, slices: 3,
+    /** How many waters are known at each level (in the order of `FLAVORS`). */
+    pool: [4, 5, 6, 7, 8, 9, 10, 11, 12, 12],
+    /**
+     * What each level asks for.
+     *   parts   marks of the glass            mix    waters in one glass (at most)
+     *   less    some want a glass that is not full     ice, slices  from … to         extras  straw and little umbrella too: so many extras at most (0: only slices)
+     *   lang    of the orders ('both' = some of each)  tell   "mitad", "¾" or "0.75"
+     *   money   none    they pay, nothing is asked       count   how much is on the plate       take    take the price out of their purse
+     *           change  give the change                  sum     add up what it costs           times   several equal glasses
+     *           off     with a discount                  english the change, in English
+     *   cost    in pretend pesos (`glass`: one of them each game)    pay   coins and notes they may pay with ('change', 'english')
+     */
+    levels: {
+      peque: [
+        { parts: 2, mix: 1, less: false, ice: [0, 0], slices: [0, 0], extras: 0, lang: 'es', tell: 'words', money: ['none'], cost: { glass: [5], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [] },
+        { parts: 2, mix: 1, less: false, ice: [1, 5], slices: [0, 0], extras: 0, lang: 'es', tell: 'words', money: ['count'], cost: { glass: [3, 4, 5], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [] },
+        { parts: 2, mix: 1, less: true, ice: [0, 3], slices: [0, 2], extras: 0, lang: 'es', tell: 'words', money: ['count'], cost: { glass: [6, 8, 10], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [] },
+        { parts: 2, mix: 2, less: false, ice: [0, 3], slices: [0, 0], extras: 0, lang: 'es', tell: 'words', money: ['take'], cost: { glass: [5, 6, 7], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [] },
+        { parts: 2, mix: 1, less: false, ice: [1, 5], slices: [0, 0], extras: 0, lang: 'en', tell: 'words', money: ['take'], cost: { glass: [5, 6], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [] },
+        { parts: 2, mix: 2, less: false, ice: [0, 2], slices: [0, 1], extras: 0, lang: 'es', tell: 'words', money: ['change'], cost: { glass: [3, 4, 5], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [10] },
+        { parts: 2, mix: 2, less: false, ice: [1, 4], slices: [1, 3], extras: 0, lang: 'es', tell: 'words', money: ['sum'], cost: { glass: [5, 8, 10], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [] },
+        { parts: 2, mix: 2, less: true, ice: [0, 2], slices: [0, 2], extras: 2, lang: 'es', tell: 'words', money: ['change'], cost: { glass: [6, 8], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [20] },
+        { parts: 2, mix: 2, less: false, ice: [0, 4], slices: [0, 3], extras: 1, lang: 'en', tell: 'words', money: ['take', 'change'], cost: { glass: [4, 5], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [20] },
+        { parts: 2, mix: 2, less: true, ice: [0, 5], slices: [0, 3], extras: 2, lang: 'both', tell: 'words', money: ['change', 'sum', 'take'], cost: { glass: [12, 14, 16], ice: 1, slice: 2, straw: 1, umbrella: 3 }, pay: [50] },
+      ],
+      grande: [
+        { parts: 4, mix: 2, less: false, ice: [0, 3], slices: [0, 0], extras: 0, lang: 'es', tell: 'fraction', money: ['change'], cost: { glass: [18, 24, 27], ice: 2, slice: 3, straw: 2, umbrella: 6 }, pay: [50] },
+        { parts: 4, mix: 3, less: false, ice: [0, 4], slices: [0, 2], extras: 0, lang: 'es', tell: 'fraction', money: ['change'], cost: { glass: [34, 38, 46], ice: 2, slice: 3, straw: 2, umbrella: 6 }, pay: [100] },
+        { parts: 4, mix: 2, less: true, ice: [0, 4], slices: [0, 3], extras: 1, lang: 'en', tell: 'fraction', money: ['change'], cost: { glass: [20, 24, 28], ice: 2, slice: 3, straw: 2, umbrella: 6 }, pay: [50] },
+        { parts: 4, mix: 2, less: false, ice: [0, 0], slices: [0, 0], extras: 1, lang: 'es', tell: 'fraction', money: ['times'], cost: { glass: [12, 14, 16, 18], ice: 2, slice: 3, straw: 2, umbrella: 6 }, pay: [] },
+        { parts: 3, mix: 3, less: true, ice: [1, 5], slices: [1, 3], extras: 2, lang: 'es', tell: 'fraction', money: ['sum'], cost: { glass: [24, 27, 36], ice: 3, slice: 4, straw: 2, umbrella: 6 }, pay: [] },
+        { parts: 4, mix: 3, less: false, ice: [0, 3], slices: [0, 2], extras: 0, lang: 'es', tell: 'fraction', money: ['change'], cost: { glass: [12.5, 14.5], ice: 1.5, slice: 2.5, straw: 2, umbrella: 6 }, pay: [50] },
+        { parts: 4, mix: 2, less: true, ice: [0, 4], slices: [0, 0], extras: 1, lang: 'es', tell: 'decimal', money: ['times'], cost: { glass: [10, 14, 18], ice: 0.5, slice: 2.5, straw: 1.5, umbrella: 6 }, pay: [] },
+        { parts: 4, mix: 3, less: false, ice: [0, 3], slices: [0, 2], extras: 1, lang: 'es', tell: 'decimal', money: ['off'], cost: { glass: [20, 40, 60, 80], ice: 0, slice: 0, straw: 0, umbrella: 0 }, pay: [] },
+        { parts: 4, mix: 3, less: false, ice: [0, 5], slices: [0, 3], extras: 2, lang: 'en', tell: 'fraction', money: ['english'], cost: { glass: [22, 31, 36], ice: 2, slice: 3, straw: 2, umbrella: 6 }, pay: [50, 100] },
+        { parts: 4, mix: 3, less: true, ice: [0, 5], slices: [0, 3], extras: 2, lang: 'both', tell: 'fraction', money: ['change', 'sum', 'times', 'off'], cost: { glass: [40, 60], ice: 2, slice: 3, straw: 2, umbrella: 6 }, pay: [100, 200] },
+      ],
+    },
+    /** Discounts ('off'), and how many equal glasses ('times'). */
+    offs: [10, 20, 25, 50], times: [2, 6],
+    /** The coins and notes there are, and the biggest one of the till for each style of play. */
+    coins: [0.5, 1, 2, 5, 10, 20, 50, 100, 200], till: { peque: 20, grande: 100 },
+    /** Most pretend pesos one customer can leave (a check on what is told). */
+    most: 600,
+    /**
+     * What the stand can get, paid with the pretend pesos it earned. The older one's prices are higher, and so is
+     * what a customer leaves: both need about the same games.
+     */
+    stand: {
+      papel: { peque: 30, grande: 90 }, macetas: { peque: 45, grande: 130 }, letrero: { peque: 60, grande: 180 }, luces: { peque: 80, grande: 240 },
+      mesitas: { peque: 100, grande: 300 }, toldo: { peque: 125, grande: 380 }, azulejos: { peque: 150, grande: 450 }, fuente: { peque: 200, grande: 600 },
+    },
+    /** Glasses, paid with pearls. The first is everybody's. */
+    glasses: { clasico: 0, rayas: 60, tarro: 80, tulipan: 100, estrellas: 120, gatito: 150 },
+    /** Inventing a water: a secret recipe found for the first time pays this. */
+    recipe: { pearls: 4, xp: 5 },
   },
 } as const;
 

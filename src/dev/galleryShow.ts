@@ -13,12 +13,19 @@ import { Particles } from '../engine/world/fx';
 import { GeodeShow } from '../engine/world/geodes';
 import { ChimeShow } from '../engine/world/chimes';
 import { BowlShow } from '../engine/world/bowling';
+import { AguaShow } from '../engine/world/aguas';
+import { AGUA_FLAVORS } from '../data/aguas';
+import { NPC_LIST } from '../data/npcs';
 import type { SpotShow } from '../engine/world/spotShow';
-import type { GeodeCue } from '../engine/api';
+import type { AguaCue, GeodeCue } from '../engine/api';
 
 type Script = [number, unknown][];
 const G = (gem: string, seed = 3, tools?: number[]): GeodeCue => ({ op: 'new', gem, seed, tools } as GeodeCue);
 const hit = (by: number, k: number): GeodeCue => ({ op: 'hit', by, k });
+/** The stand opens: four jars, three of the line, and a glass in quarters. */
+const JARS: AguaCue = { op: 'set', jars: (['sandia', 'limon', 'mango', 'uva'] as const).map(f => ({ flavor: f, color: AGUA_FLAVORS[f].color, light: AGUA_FLAVORS[f].light })), guests: [{ npc: 'tula' }, { npc: 'tito' }, { npc: 'luna' }], glass: new URLSearchParams(location.search).get('glass') ?? 'clasico' };
+const FILL: [number, AguaCue][] = [[0.1, JARS], [0.3, { op: 'come' }], [2.4, { op: 'glass', parts: 4, line: true }], [2.5, { op: 'hold', on: true }], [3.2, { op: 'open', n: 0 }], [3.9, { op: 'close' }], [4.8, { op: 'open', n: 2 }], [5.7, { op: 'close' }]];
+const EXTRAS: AguaCue = { op: 'put', ice: 3, slices: 1, straw: true, umbrella: true }, SERVED: [number, AguaCue][] = [[0, { op: 'serve', ok: true }], [3.4, { op: 'pay', n: 4 }], [5.2, { op: 'leave' }]];
 const SCRIPTS: Record<string, Record<string, Script>> = {
   geodes: {
     new: [[0.4, G('ruby')]],
@@ -40,22 +47,30 @@ const SCRIPTS: Record<string, Record<string, Script>> = {
     clear: [[0.1, { op: 'set' }], [1.4, { op: 'aim' }], [1.9, { op: 'roll', to: 0.3 }], [6.0, { op: 'clear' }], [6.6, { op: 'aim' }]],
     party: [[0.1, { op: 'set' }], [1.4, { op: 'party' }]],
   },
+  aguas: {
+    pour: [...FILL, [6.8, EXTRAS], ...SERVED.map(([at, c]) => [8.6 + at, c] as [number, AguaCue])],
+    // the glass is poured before the clock starts: at 0 it is full, with everything in it, and it is served
+    serve: [...FILL.map(([at, c]) => [at - 9, c] as [number, AguaCue]), [-2.2, EXTRAS], ...SERVED.map(([at, c]) => [0.4 + at, c] as [number, AguaCue])],
+    back: [...FILL.map(([at, c]) => [at - 9, c] as [number, AguaCue]), [0.4, { op: 'serve', ok: false }], [3.4, { op: 'empty' }]],
+    party: [[0.1, JARS], [1.4, { op: 'party' }]],
+  },
 };
 
 export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
-  const def = ISLAND_DEFS.numeros!, isl = new Island(def), fx = new Particles(), game = params.get('game') ?? 'geodes';
+  const game = params.get('game') ?? 'geodes', aguas = game === 'aguas', def = ISLAND_DEFS[aguas ? 'coral' : 'numeros']!, isl = new Island(def), fx = new Particles();
   stage.scene.add(isl.group, fx.group);
   stage.sea.setIsland(isl.terrain.sdf, isl.terrain.half); stage.setSeaColors(def.colors.shallow, def.colors.deep, false, def.colors.glow);
-  const show: SpotShow & { cue(c: never): void } = (game === 'chimes' ? new ChimeShow(fx) : game === 'bowling' ? new BowlShow(fx) : new GeodeShow(fx)) as never;
+  const show: SpotShow & { cue(c: never): void } = (game === 'chimes' ? new ChimeShow(fx) : game === 'bowling' ? new BowlShow(fx) : aguas ? new AguaShow(fx) : new GeodeShow(fx)) as never;
   stage.scene.add(show.group);
-  const me = new Actor({ species: (params.get('sp') ?? 'gatito') as never, fur: '#FFE2C4', belly: '#FFF6EA', accent: '#F2A65A', eyes: 'sparkle' } as never, undefined, 1), he = new Actor({ species: 'armadillo', fur: '#F3CFB2', belly: '#FFF3E2', accent: '#8E9BE4', eyes: 'sparkle' } as never, undefined, 2);
+  const me = new Actor({ species: (params.get('sp') ?? 'gatito') as never, fur: '#FFE2C4', belly: '#FFF6EA', accent: '#F2A65A', eyes: 'sparkle' } as never, undefined, 1), coco = NPC_LIST.find(n => n.id === 'coco')!;
+  const he = aguas ? new Actor(coco.avatar, coco.outfit, 2) : new Actor({ species: 'armadillo', fur: '#F3CFB2', belly: '#FFF3E2', accent: '#8E9BE4', eyes: 'sparkle' } as never, undefined, 2);
   stage.scene.add(me.critter.root, he.critter.root);
-  const id = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane' }[game] ?? 'la_bench', prop = isl.props.find(p => p.def.id === id)!, r = prop.def.rot ?? 0;
+  const id = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane', aguas: 'co_aguas' }[game] ?? 'la_bench', prop = isl.props.find(p => p.def.id === id)!, r = prop.def.rot ?? 0;
   const spot = { def: { id, service: 'none', x: prop.x, z: prop.z, r: 2 }, x: prop.x + Math.sin(r) * 1.9, y: prop.y, z: prop.z + Math.cos(r) * 1.9, r: 2, prop, active: true };
   me.place(spot.x - 0.6, spot.z + 0.4, Math.PI, isl); he.place(spot.x + 1.2, spot.z - 0.3, Math.PI, isl);
   show.enter(spot as never, isl, me, he);
   const script = SCRIPTS[game]?.[params.get('script') ?? 'open'] ?? [], stop = params.has('at') ? Number(params.get('at')) : Infinity, ui = Number(params.get('ui') ?? 0);
-  let t = -2.2, i = 0; const cam = stage.camera, camAt = new THREE.Vector3(); let dist = 0, first = true;
+  let t = Math.min(-2.2, (script[0]?.[0] ?? 0) - 2.2), i = 0; const cam = stage.camera, camAt = new THREE.Vector3(); let dist = 0, first = true;
   const step = (dt: number): void => {
     t += dt;
     while (i < script.length && script[i]![0] <= t) show.cue(script[i++]![1] as never);

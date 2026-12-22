@@ -20,4 +20,5 @@ import './furniture/castle';
 import './furniture/dino';
 import './furniture/secrets';
 import './furniture/campaign';
+import './furniture/campaign_ultra';
 import './furniture/laguna';

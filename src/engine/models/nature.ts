@@ -168,24 +168,26 @@ defineModels({
     const g = new Geo();
     const colors = [str(p, 'c', ''), PAL.rose, PAL.lemon, PAL.cloud, PAL.lilac, PAL.coral].filter(Boolean);
     const single = typeof p.c === 'string';
-    const n = num(p, 'n', 5);
+    const n = num(p, 'n', 5), blooms: Model['blooms'] = [];
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 0.42;
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       const h = 0.22 + rnd() * 0.16;
       const c = single ? colors[0] : colors[Math.floor(rnd() * colors.length)];
-      flower(g, [x, 0, z], h, c, 0.13 + rnd() * 0.04, rnd);
+      const r = 0.13 + rnd() * 0.04;
+      flower(g, [x, 0, z], h, c, r, rnd);
+      blooms.push({ at: [x, h, z], r, kind: i });
     }
     // a couple of leaves at the base
     for (let i = 0; i < 4; i++) {
       const a = rnd() * 6.28, d = rnd() * 0.35;
       g.ball(1, { at: [Math.cos(a) * d, 0.05, Math.sin(a) * d], rot: [0, a, 0.5], s: [0.12, 0.02, 0.055], c: '#7FD494', sway: 0.2 }, 5);
     }
-    return { soft: g };
+    return { soft: g, blooms };
   },
 
   tulips: (p, rnd): Model => {
-    const g = new Geo();
+    const g = new Geo(), blooms: Model['blooms'] = [];
     const cols = [str(p, 'c', PAL.coral), PAL.rose, PAL.lemon, PAL.violet];
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * 6.28 + rnd(), d = i === 0 ? 0 : 0.2 + rnd() * 0.12;
@@ -194,8 +196,9 @@ defineModels({
       g.cyl(0.015, 0.02, h, { at: [x, h / 2, z], c: '#62BF7F', sway: [0, 0.6] }, 4, true);
       g.turned([[0, 0], [0.06, 0.02], [0.075, 0.08], [0.05, 0.15], [0.035, 0.17]], { at: [x, h - 0.02, z], c: { y: [mix(c, '#7A2C4A', 0.15), mix(c, '#FFFFFF', 0.25)] }, sway: 0.7 }, 7, 2);
       g.ball(1, { at: [x + 0.05, h * 0.4, z], rot: [0, a, 1.0], s: [0.1, 0.015, 0.035], c: '#7FD494', sway: 0.3 }, 5);
+      blooms.push({ at: [x, h + 0.075, z], r: 0.082, kind: i, cup: 0.62 }); // (its light opens over the cup)
     }
-    return { soft: g };
+    return { soft: g, blooms };
   },
 
   mushrooms: (p, rnd): Model => {
@@ -261,7 +264,7 @@ defineModels({
       g.cyl(r, r, 0.02, { at: [Math.cos(a) * d, 0.012, Math.sin(a) * d], c: i % 2 ? '#7FD494' : '#9BDB8C' }, 12);
     }
     flower(g, [0.03, 0.0, 0.02], 0.06, '#FFD0E2', 0.085, rnd, false);
-    return { soft: g };
+    return { soft: g, blooms: [{ at: [0.03, 0.06, 0.02], r: 0.085, kind: 0 }] };
   },
 
   log: (): Model => {

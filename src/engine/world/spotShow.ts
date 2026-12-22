@@ -21,6 +21,8 @@ export interface SpotShow {
   view(portrait: boolean): ShowView;
   /** The friend belongs to the scene now. True = its usual manners can wait. */
   watch(a: Actor, dt: number): boolean;
+  /** This friend of the island is playing under another skin meanwhile: the one that walks about is put away. */
+  hides?(npc: string): boolean;
   /** A finger on the picture (its ray): true = the game takes it. */
   down?(ray: THREE.Ray): boolean;
   move?(ray: THREE.Ray): void;

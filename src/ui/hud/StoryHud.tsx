@@ -5,7 +5,8 @@
 import { campaignNow, type StoryNow } from '../../core/selectors';
 import { useApp, useProfileId, useSave, useUi } from '../app/context';
 import { Icon, cx, uiSound } from '../kit';
-import { Face, SPARKS } from '../screens/story/Faces';
+import { Face, SPARKS, sparkOf } from '../screens/story/Faces';
+import { useSpecs } from '../screens/story/ultraLook';
 import './story.css';
 
 function useStory(): StoryNow | null {
@@ -24,13 +25,14 @@ export function StoryButton({ quiet }: { quiet: boolean }) {
   return (
     <div class="h-story">
       <button type="button" class={cx('h-story__btn', calls && 'is-calling')} data-state={now.state} onClick={open} title="El cuaderno del Faro"
-        aria-label={`El cuaderno del Faro. ${home} de 7 colores en casa${now.state === 'ready' ? '. Hay un capítulo nuevo' : now.scene ? '. La historia sigue' : ''}`}>
+        aria-label={`El cuaderno del Faro. ${now.hidden ? 'Los ocho en casa' : `${home} de 7 colores en casa`}${now.state === 'ready' ? '. Hay un capítulo nuevo' : now.scene ? '. La historia sigue' : ''}`}>
         <svg viewBox="0 0 64 64" aria-hidden="true">
           <circle cx="32" cy="32" r="30" class="h-story__disc" />
           {SPARKS.map((s, i) => {
-            const a = Math.PI * (-0.5 + (i - 3) * 0.285);
+            const a = Math.PI * (-0.5 + (now.hidden ? (i - 3.5) * 0.25 : (i - 3) * 0.285));
             return <circle key={s.id} cx={32 + Math.cos(a) * 24} cy={32 + Math.sin(a) * 24} r="4.3" class="h-story__dot" style={now.lamp[i] ? { fill: s.colors[0] } : undefined} />;
           })}
+          {now.hidden && <circle cx={32 + Math.cos(Math.PI * 0.375) * 24} cy={32 + Math.sin(Math.PI * 0.375) * 24} r="4.3" class="h-story__dot is-eighth" />}
         </svg>
         <Icon name="lighthouse" size={31} class="h-story__faro" />
         {calls && <span class="h-story__spark"><Icon name="sparkle" size={24} /></span>}
@@ -47,12 +49,12 @@ export function StoryButton({ quiet }: { quiet: boolean }) {
 
 /** What is said on the island while the story goes on. */
 export function StoryLine() {
-  const line = useUi(s => s.story?.line ?? null);
+  const line = useUi(s => s.story?.line ?? null), specs = useSpecs(useProfileId());
   if (!line) return null;
   return (
     <div class="h-line k-hud" key={line.key} role="status">
-      <Face who={line.who} size={54} />
-      <p><b>{line.who === 'lumi' ? 'Lumi' : 'Bruma'}</b>{line.text}</p>
+      <Face who={line.who} size={54} look={specs ? 'whole' : 'lines'} />
+      <p><b>{line.who === 'lumi' ? 'Lumi' : sparkOf(line.who)?.name ?? 'Bruma'}</b>{line.text}</p>
     </div>
   );
 }

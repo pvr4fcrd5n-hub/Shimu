@@ -76,7 +76,7 @@ describe('the story on the islands', () => {
   });
 
   it('every voice, item, icon and thing exists', () => {
-    const voices = new Set(['lumi', 'bruma', ...STORY.sparks.map(s => s.id), ...Object.keys(CATALOGS.npcs)]);
+    const voices = new Set(['lumi', 'bruma', STORY.hidden.id, ...STORY.sparks.map(s => s.id), ...Object.keys(CATALOGS.npcs)]);
     const walk = (beats: readonly Beat[], id: string): void => {
       for (const b of beats) {
         if ('who' in b) expect(voices.has(b.who), `${id}: ${b.who}`).toBe(true);
@@ -100,7 +100,7 @@ describe('the story on the islands', () => {
 
   it('what only the story gives is never sold nor in a box', () => {
     const own = CATALOGS.itemList.filter(i => /^(o|fu)_camp_|^fu_farol_/.test(i.id));
-    expect(own).toHaveLength(11);
+    expect(own).toHaveLength(13);
     for (const i of own) expect([i.sources, i.price], i.id).toEqual([['quest'], undefined]);
   });
 });

@@ -13,9 +13,10 @@ import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
 import { Button, Icon, Panel, cx, formatNumber, uiSound, type IconName } from '../kit';
 import { Lumi } from '../hud/Lumi';
-import { Face, SPARKS } from './story/Faces';
-import { Rainbow } from './story/Rainbow';
+import { Face, guestOf, type UltraLook } from './story/Faces';
+import { Rainbow, colorAt } from './story/Rainbow';
 import { ClueCard } from './story/ClueCard';
+import { useSpecs } from './story/ultraLook';
 import { goStory } from './story/go';
 import './Story.css';
 
@@ -25,34 +26,35 @@ function StoryScreen({ close }: ScreenComponentProps<'story'>) {
   const app = useApp();
   const pid = useProfileId();
   const book = useSave((s, env) => (pid ? campaign(s, env, pid) : null), [pid]);
+  const look = useSpecs(pid) ? 'whole' : 'lines';
   const [face, setFace] = useState<number | null>(null);
   if (!book) return null;
   const { now } = book;
   const home = now.lamp.filter(Boolean).length;
-  const s = face === null ? null : SPARKS[face]!;
+  const s = face === null ? null : colorAt(face);
   const current = book.chapters[now.chapter];
   const done = book.chapters.filter(c => c.state === 'done'), hidden = book.chapters.filter(c => c.state === 'hidden').length;
-  const pick = (i: number): void => { uiSound('tap'); setFace(i); app.say(SPARKS[i]!.english, 'en'); };
+  const pick = (i: number): void => { uiSound('tap'); setFace(i); app.say(colorAt(i).english, 'en'); };
 
   return (
     <Panel title="El cuaderno del Faro" icon="lighthouse" iconTone="lilac" onClose={close} class="s-story">
       <div class="s-story__book" data-state={now.state} data-chapter={now.chapter} data-step={now.step}>
         <section class="s-story__leaf s-story__leaf--left">
-          <Rainbow lamp={now.lamp} picked={face} onPick={pick} />
+          <Rainbow lamp={now.lamp} hidden={now.hidden} look={look} picked={face} onPick={pick} />
           <p class="s-story__color" aria-live="polite">
             {s ? (
               <button type="button" class="s-story__name" style={{ '--c': s.colors[2] }} onClick={() => pick(face!)} aria-label={`${s.name}, en inglés: ${s.english}. Escuchar`}>
-                <Icon name="speaker" size={24} /><b>{s.name}</b><span lang="en">{s.english}</span>{now.lamp[face!] && <em>{s.is}</em>}
+                <Icon name="speaker" size={24} /><b>{s.name}</b><span lang="en">{s.english}</span>{(now.lamp[face!] ?? now.hidden) && <em>{s.is}</em>}
               </button>
-            ) : <span>{home === 0 ? 'La lámpara está vacía. ¡A buscar!' : home === 7 ? '¡Los siete están en casa!' : `${home} de 7 colores ya están en casa.`}</span>}
+            ) : <span>{home === 0 ? 'La lámpara está vacía. ¡A buscar!' : now.hidden ? '¡Los ocho están en casa!' : home === 7 ? '¡Los siete están en casa!' : `${home} de 7 colores ya están en casa.`}</span>}
           </p>
           <Clues clues={book.clues} />
         </section>
         <section class="s-story__leaf s-story__leaf--right">
-          {current ? <Page book={book} c={current} onGo={() => { uiSound('tap'); goStory(app); }} /> : <TheEnd />}
+          {current ? <Page book={book} c={current} onGo={() => { uiSound('tap'); goStory(app); }} /> : <TheEnd look={look} />}
           {(done.length > 0 || hidden > 0) && (
             <div class="s-story__done">
-              {done.slice().reverse().map(c => <Stamped key={c.id} c={c} />)}
+              {done.slice().reverse().map(c => <Stamped key={c.id} c={c} look={look} />)}
               {hidden > 0 && <p class="s-story__hidden"><span aria-hidden="true">???</span>{hidden === 1 ? 'Falta una hoja más.' : `Faltan ${hidden} hojas más.`}</p>}
             </div>
           )}
@@ -111,13 +113,13 @@ function Page({ book, c, onGo }: { book: StoryBook; c: ChapterView; onGo: () => 
 
 const Seal = ({ icon }: { icon: IconName }) => <span class="s-story__seal" aria-hidden="true"><Icon name={icon} size={30} mono /></span>;
 
-function TheEnd() {
+function TheEnd({ look }: { look: UltraLook }) {
   return (
     <article class="s-story__page is-end">
       <span class="s-story__num u-washi">Fin</span>
-      <span class="s-story__end-faces" aria-hidden="true"><Lumi mood="cheer" size={74} /><Face who="bruma" feel="happy" size={104} /></span>
+      <span class="s-story__end-faces" aria-hidden="true"><Lumi mood="cheer" size={74} /><Face who="bruma" feel="happy" size={96} /><Face who="ultra" look={look} feel="happy" size={84} /></span>
       <h3 class="s-story__title">Caso resuelto</h3>
-      <p class="s-story__teaser">Bruma vive en el Faro. ¡Pasa a saludarla! Cada día tiene algo nuevo que contarte.</p>
+      <p class="s-story__teaser">Bruma y Ultravioleta viven en el Faro. ¡Pasa a saludarlas! Cada día tienen algo nuevo que contarte.</p>
     </article>
   );
 }
@@ -132,14 +134,15 @@ function Clues({ clues }: { clues: Clue[] }) {
 }
 
 /** A finished chapter, folded: its number, its stamp and, on a tap, what happened. */
-function Stamped({ c }: { c: ChapterView }) {
+function Stamped({ c, look }: { c: ChapterView; look: UltraLook }) {
+  const guest = guestOf(c.id);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   return (
     <button ref={ref} type="button" class={cx('s-story__old', open && 'is-open')} aria-expanded={open} onClick={() => { uiSound('tap'); setOpen(o => !o); }}>
       <span class="s-story__old-n">{c.number}</span>
       <span class="s-story__old-text"><b>{c.title}</b>{open && <span>{c.recap}</span>}</span>
-      <span class="s-story__stamp" aria-hidden="true">{c.spark ? <Face who={c.spark} feel={open ? 'cheer' : 'happy'} size={40} /> : <Face who="bruma" feel="happy" size={42} />}</span>
+      <span class="s-story__stamp" aria-hidden="true">{c.spark ? <Face who={c.spark} feel={open ? 'cheer' : 'happy'} size={40} /> : guest ? <Face who={guest.id} look={look} feel={open ? 'cheer' : 'happy'} size={42} /> : <Face who="bruma" feel="happy" size={42} />}</span>
     </button>
   );
 }

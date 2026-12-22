@@ -54,7 +54,7 @@ class CritterActor implements StageActor {
   private act: ActId = 'idle'; private wait = 0; private n = 0;
 
   constructor(look: CritterLook, wear: (c: Critter) => void, readonly es: string, readonly en: string, seed: number, readonly size = 1, skin?: 'crystal' | 'clouded') {
-    this.critter = new Critter(look, { seed, detail: skin ? 0.42 : 0.75, blob: true, shadows: !skin });
+    this.critter = new Critter(look, { seed, detail: skin ? 0.42 : 0.75, blob: true, shadows: !skin, bare: true });
     if (skin) this.critter.setSkin(skin === 'crystal' ? CRYSTAL : CLOUDED);
     wear(this.critter);
     this.root = this.critter.root;

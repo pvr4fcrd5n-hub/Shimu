@@ -11,7 +11,9 @@ import { Geo, rng } from '../kit/geo';
 import { MAT, flatMaterial } from '../kit/material';
 import { TAU, hash01 } from '../kit/math';
 import { buildModel, modelObject, type Model } from '../models';
+import type { BloomAt } from './blooms';
 import { Nav, type Collider } from './nav';
+import type { ShadeDisc } from './shade';
 import { buildTerrain, type Terrain } from './terrain';
 
 /** Something tall enough to get between the camera and a conversation: a circle from `bottom` to `top`. */
@@ -46,6 +48,9 @@ export interface FindInst {
   /** > 0 while the pick-up pop plays. */
   pop: number;
 }
+
+/** What the save says about a thing on the island: its model's own parameters, and whether it is there at all. */
+export type PropParams = Record<string, string | number | boolean>;
 
 /** A find in the shallows (a water lily) floats on the water. */
 const FLOAT_Y = 0.02;
@@ -89,13 +94,14 @@ function modelRings(m: Model, bounds: THREE.Box3): { bottom: number; top: number
         const o = I[i + k]! * 3, y = P[o + 1]!;
         if (y < lo) lo = y;
         if (y > hi) hi = y;
-        rad = Math.max(rad, Math.hypot(P[o]!, P[o + 2]!));
+        rad = Math.max(rad, P[o]! * P[o]! + P[o + 2]! * P[o + 2]!);
       }
       if (hi < y0) continue;
       const a = Math.min(n - 1, Math.max(0, Math.floor((lo - y0) / h))), b = Math.min(n - 1, Math.max(0, Math.floor((hi - y0) / h - 1e-6)));
       for (let j = a; j <= b; j++) if (rad > wide[j]!) wide[j] = rad;
     }
   }
+  for (let j = 0; j < n; j++) wide[j] = Math.sqrt(wide[j]!);
   // neighbours of about the same width become one ring
   const rings: { bottom: number; top: number; r: number }[] = [];
   for (let j = 0; j < n; j++) {
@@ -141,6 +147,15 @@ function modelSpans(m: Model, bounds: THREE.Box3, alongX: boolean, n: number): (
   return out;
 }
 
+/** Where a placed thing cannot be walked through. */
+function collidersOf(p: PropPlacement, m: Model): Collider[] {
+  const s = p.s ?? 1, rot = p.rot ?? 0, cos = Math.cos(rot), sin = Math.sin(rot), out: Collider[] = [];
+  const solid = p.solid ?? (m.radius ?? 0) * s;
+  if (solid > 0) out.push({ x: p.x, z: p.z, r: solid });
+  if (p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) out.push({ x: p.x + (cx * cos + cz * sin) * s, z: p.z + (-cx * sin + cz * cos) * s, r: cr * s });
+  return out;
+}
+
 export class Island {
   readonly group = new THREE.Group();
   readonly terrain: Terrain;
@@ -153,6 +168,10 @@ export class Island {
   /** Flowery places (butterflies and fireflies hover here). */
   readonly meadows: { x: number; y: number; z: number }[] = [];
   readonly colliders: Collider[] = [];
+  /** Every flower that has a drawing in the light nobody sees (./blooms.ts), where it stands. */
+  readonly blooms: BloomAt[] = [];
+  /** Counts the times they change (a prop built again with other flowers). */
+  bloomsV = 0;
   private festColliders: Collider[] = [];
   /** Every placed prop as a rough upright cylinder: what can stand between a camera and a character. */
   private blockers: ViewBlocker[] = [];
@@ -168,7 +187,8 @@ export class Island {
   private day = '';
   private hiddenColliders = new Set<Collider>();
 
-  constructor(readonly def: IslandDef, opts: { texSize?: number } = {}) {
+  /** `params`: how the things that change with the save look now (as in `setPropParams`), so they are built once. */
+  constructor(readonly def: IslandDef, opts: { texSize?: number; params?: Readonly<Record<string, PropParams>> } = {}) {
     const terrain = (this.terrain = buildTerrain(def, opts.texSize ?? 2048));
     this.group.add(terrain.mesh, ...terrain.ponds);
     this.decks = (def.decks ?? []).map(d => ({ d, cos: Math.cos(d.rot ?? 0), sin: Math.sin(d.rot ?? 0) }));
@@ -185,7 +205,8 @@ export class Island {
 
     const place = (p: PropPlacement, festive = false, list: Collider[] = this.colliders): void => {
       const into = festive ? fest : tileAt(p.x, p.z);
-      const m = buildModel(p.model, p.params ?? {}, rnd);
+      const told = p.id ? opts.params?.[p.id] : undefined, { hidden: _, ...now } = told ?? {};
+      const m = buildModel(p.model, told ? { ...p.params, ...now } : p.params ?? {}, rnd);
       const s = p.s ?? 1, y = p.y ?? terrain.heightAt(p.x, p.z) - 0.01;
       const rot = p.rot ?? 0, cos = Math.cos(rot), sin = Math.sin(rot);
       const xf = { at: [p.x, y, p.z] as [number, number, number], rot: [0, rot, 0] as [number, number, number], s };
@@ -196,6 +217,7 @@ export class Island {
         obj.position.set(p.x, y, p.z); obj.rotation.y = p.rot ?? 0; obj.scale.setScalar(s);
         (festive ? this.festive : this.group).add(obj);
         inst.obj = obj;
+        if (told) obj.userData.paramsKey = JSON.stringify(now);
         if (obj.userData.update) this.dyn.push(obj.userData.update as (dt: number, t: number) => void);
         this.props.push(inst);
       } else {
@@ -208,6 +230,7 @@ export class Island {
           if (d.update) this.dyn.push(d.update);
         }
       }
+      this.addBlooms(m, inst, festive);
       const wide = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z) * s;
       const own = inst.own;
       if (inst.height > 0.45) {
@@ -239,12 +262,9 @@ export class Island {
           }
         }
       }
-      const solid = p.solid ?? inst.radius;
-      if (solid > 0) { const c = { x: p.x, z: p.z, r: solid }; list.push(c); own.colliders.push(c); }
-      if (p.solid !== 0) for (const [cx, cz, cr] of m.colliders ?? []) {
-        const c = { x: p.x + (cx * cos + cz * sin) * s, z: p.z + (-cx * sin + cz * cos) * s, r: cr * s };
-        list.push(c); own.colliders.push(c);
-      }
+      own.colliders = collidersOf(p, m);
+      list.push(...own.colliders);
+      this.resting.push({ inst, wide, festive });
       if (p.label) {
         const r = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z, 0.35) * s;
         const l = { box: new THREE.Box3(new THREE.Vector3(p.x - r, y, p.z - r), new THREE.Vector3(p.x + r, y + Math.max(0.5, inst.height), p.z + r)), label: p.label };
@@ -292,6 +312,7 @@ export class Island {
     this.group.add(this.festive, this.findGroup);
 
     this.buildNav();
+    this.paintShade();
 
     for (const s of def.spots) {
       const prop = s.prop ? this.props.find(p => p.def.id === s.prop) ?? null : null;
@@ -448,7 +469,7 @@ export class Island {
    * Rebuild a prop that has an id with new model parameters (garden plots grow, signs change).
    * `hidden: true` takes the prop away (drawn, collider, view blocker, tap label); `hidden: false` brings it back.
    */
-  setPropParams(id: string, all: Record<string, string | number | boolean>): void {
+  setPropParams(id: string, all: PropParams): void {
     const inst = this.props.find(p => p.def.id === id);
     if (!inst || !inst.obj) return;
     const { hidden, ...params } = all;
@@ -468,9 +489,11 @@ export class Island {
     parent.add(next);
     if (next.userData.update) this.dyn.push(next.userData.update as (dt: number, t: number) => void);
     inst.obj = next;
+    this.addBlooms(m, inst, inst.obj.parent === this.festive);
     next.visible = !inst.hidden;
     const bounds = modelBounds(m), sc = inst.def.s ?? 1;
     inst.height = bounds.max.y * sc;
+    this.shadeStale = true;
     // What the camera has to look around changes with the model (a house that grew a floor and a
     // tower). Only round things: a row (a fence, a string of lights) never changes its model.
     const own = inst.own, first = own.blockers[0];
@@ -481,11 +504,32 @@ export class Island {
       own.blockers = rings.map(ring => ({ x: inst.x, z: inst.z, r: Math.max(0.1, ring.r * sc), top: inst.y + ring.top * sc, bottom: inst.y + ring.bottom * sc, of: first.of }));
       if (!inst.hidden) list.push(...own.blockers);
     }
+    // and what is solid (flower pots that were bought)
+    const solid = collidersOf(inst.def, m);
+    if (JSON.stringify(solid) !== JSON.stringify(own.colliders)) {
+      const list = own.colliders.some(c => this.festColliders.includes(c)) ? this.festColliders : this.colliders;
+      for (const c of own.colliders) { this.hiddenColliders.delete(c); const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); }
+      own.colliders = solid;
+      list.push(...solid);
+      if (inst.hidden) for (const c of solid) this.hiddenColliders.add(c);
+      this.buildNav();
+    }
+  }
+
+  /** The flowers of a prop, in their place: neighbours never wear the same drawing, and each one always wears its own. */
+  private addBlooms(m: Model, inst: PropInst, festive: boolean): void {
+    for (let i = this.blooms.length - 1; i >= 0; i--) if (this.blooms[i]!.of === inst) this.blooms.splice(i, 1); // (built again: its flowers are others)
+    if (!m.blooms?.length) return;
+    this.bloomsV++;
+    const p = inst.def, s = p.s ?? 1, yaw = p.rot ?? 0, cos = Math.cos(yaw), sin = Math.sin(yaw), first = ((Math.floor(p.x * 3.7) * 2 + Math.floor(p.z * 2.9) * 3) % 5 + 5) % 5;
+    const shown = p.id || festive ? (): boolean => !inst.hidden && (!festive || this.festive.visible) : undefined;
+    for (const b of m.blooms) this.blooms.push({ x: p.x + (b.at[0] * cos + b.at[2] * sin) * s, y: inst.y + b.at[1] * s, z: p.z + (-b.at[0] * sin + b.at[2] * cos) * s, r: b.r * s, yaw, kind: (first + b.kind) % 5, cup: b.cup ?? 0, of: inst, shown });
   }
 
   private setHidden(inst: PropInst, hidden: boolean): void {
     if (inst.hidden === hidden) return;
     inst.hidden = hidden;
+    this.shadeStale = true;
     if (inst.obj) inst.obj.visible = !hidden;
     const own = inst.own;
     const blockers = this.festBlockers.includes(own.blockers[0]) ? this.festBlockers : this.blockers;
@@ -568,6 +612,7 @@ export class Island {
     if (s.season !== undefined && s.season !== this.season) {
       this.season = s.season;
       this.festive.visible = s.season === 'fiesta';
+      this.shadeStale = true;
       for (const sp of this.spots) sp.active = !sp.def.season || sp.def.season === s.season;
       if (this.festColliders.length) this.buildNav();
     }
@@ -598,7 +643,29 @@ export class Island {
   /** How far the family has lit the Faro (0 … 1). */
   get lightLevel(): number { return this.beam?.level ?? 0; }
 
+  /** What stands on the ground, for the shade it leaves there (`wide` = how far it reaches from its middle). */
+  private readonly resting: { inst: PropInst; wide: number; festive: boolean }[] = [];
+  private shadeStale = false;
+  private paintShade(): void {
+    this.shadeStale = false;
+    const discs: ShadeDisc[] = [];
+    for (const { inst, wide, festive } of this.resting) {
+      if (inst.hidden || (festive && !this.festive.visible)) continue;
+      const { blockers, colliders } = inst.own;
+      for (const c of colliders) discs.push({ x: c.x, z: c.z, r: c.r + 0.34, k: 0.85 });
+      // a foot is dark; a crown, a roof or an arch lighter the higher it is
+      for (const b of blockers) {
+        const up = b.bottom - inst.y, foot = up < 0.2;
+        if (!foot && b.r < 0.35) continue;
+        discs.push({ x: b.x, z: b.z, r: foot ? b.r + 0.3 : b.r * 1.08 + 0.15, k: foot ? 0.85 : 0.66 * Math.max(0.3, 1 - up / 6) });
+      }
+      if (!blockers.length && inst.height > 0.06) discs.push({ x: inst.x, z: inst.z, r: wide * 0.95 + 0.12, k: Math.min(0.6, 0.15 + inst.height * 1.2) });
+    }
+    this.terrain.shade.paint(discs);
+  }
+
   update(dt: number, t: number, night: number): void {
+    if (this.shadeStale) this.paintShade();
     for (const f of this.dyn) f(dt, t);
     for (const p of this.props) {
       if (p.wobble > 0 && p.obj) {

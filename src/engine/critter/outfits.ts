@@ -33,6 +33,7 @@ import './outfits/stage';
 import './outfits/winter';
 import './outfits/secrets';
 import './outfits/laguna';
+import './outfits/bee';
 
 export * from './outfits/fit';
 

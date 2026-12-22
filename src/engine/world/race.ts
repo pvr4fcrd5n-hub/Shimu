@@ -131,7 +131,7 @@ export class RaceScene {
       const [s, u] = GRID[i]!;
       this.racers.push({ id, cart, who, pet, s, v: 0, u, uv: 0, want: u, h: 0, hv: 0, push: 0, wob: 0, spin: 0, joy: 0, squash: 0, squashV: 0, beat: i * 2.1 + show.seed, next: 3 + i, eye: new THREE.Vector3(), dust: 0, back: false });
     };
-    const make = (look: Critter['look'], outfit: EquippedOutfit | undefined, seed: number, detail: number, scale = 1): Critter => { const c = new Critter(look, { blob: false, seed, detail, scale }); wearParts(c, outfit); return c; };
+    const make = (look: Critter['look'], outfit: EquippedOutfit | undefined, seed: number, detail: number, scale = 1): Critter => { const c = new Critter(look, { blob: false, seed, detail, scale, bare: true }); wearParts(c, outfit); return c; };
     const pet = show.pet && show.pet.stage === 'pet' ? make(petLook(show.pet.species, show.pet.variant, show.pet.grow), show.pet.outfit, 7, 0.7, petScale(show.pet.grow) * 0.9) : null;
     ride('me', new Cart(show.cart), make(show.you.avatar, show.you.outfit, 1, 0.85), 0, pet);
     show.rivals.slice(0, 3).forEach((r, i) => { const n = NPC_LIST.find(q => q.id === r.npc)!; ride(r.npc, new Cart(r.cart !== show.cart ? r.cart : SPARE[i] !== show.cart ? SPARE[i]! : 'taza'), make(n.avatar, n.outfit, 11 + i, 0.55), i + 1); });

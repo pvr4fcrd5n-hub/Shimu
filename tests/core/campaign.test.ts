@@ -15,6 +15,8 @@ import { expectOk, localMs, makeGame, moveDays, SHIMU_TREES, type MemoryStorage,
 
 const STORY = CATALOGS.campaign!;
 const START = localMs(2026, 3, 2, 10);
+/** A game of bowling played to its end, and lost: the story does not ask to win. */
+const BOWLED = { level: 1, right: 2, pins: 18 };
 const AVATAR = { species: 'conejo', fur: '#ffffff', belly: '#ffffff', accent: '#ff9cc0', eyes: 'dot' } as never;
 
 function begin(opts: { stars?: number; approval?: boolean; tasks?: number; storage?: MemoryStorage } = {}): TestGame {
@@ -57,6 +59,8 @@ function act(g: TestGame, step: Step): void {
       break;
     case 'count':
       if (goal.stat === 'maps') for (let i = 0; i < goal.n; i++) expectOk(a.winGame('maps', 1));
+      else if (goal.stat === 'songs') for (let i = 0; i < goal.n; i++) expectOk(a.finishSong({ song: CONFIG.chimes.songs[0]!, misses: 0 }));
+      else if (goal.stat === 'bowl:ends') for (let i = 0; i < goal.n; i++) expectOk(a.finishBowling(BOWLED));
       else for (let i = 0; i < goal.n; i++) expectOk(a.winGame(goal.stat === 'hides' ? 'hide' : 'parejas', 1));
       break;
   }
@@ -94,7 +98,7 @@ describe('the whole story', () => {
       for (const it of r.items ?? []) if (/^(o|fu)_/.test(it.item)) expect(p.inventory[it.item], it.item).toBe(1);
     }
     expect(p.wallet.pearls).toBeGreaterThanOrEqual(first + STORY.chapters.reduce((a, c) => a + (c.reward.pearls ?? 0), 0));
-    expect(g.events.filter(e => e.type === 'story_chapter')).toHaveLength(8);
+    expect(g.events.filter(e => e.type === 'story_chapter')).toHaveLength(STORY.chapters.length);
     expect(g.game.actions.startChapter().ok).toBe(false);
   });
 
@@ -130,6 +134,16 @@ describe('the whole story', () => {
     expectOk(g.game.actions.savePosition({ x: 0, z: 0 }));
     expect(me(g).inventory.o_camp_hat).toBe(1);
     expect(now(g).scene).toBe(false);
+  });
+
+  it('a lost game of bowling counts for the step that asks for one', () => {
+    const g = begin({ stars: 200 }), ch = CATALOGS.campaign!.chapters.findIndex(c => c.id === 'nadie');
+    const st = CATALOGS.campaign!.chapters[ch]!.steps.findIndex(s => s.goal.type === 'count' && s.goal.stat === 'bowl:ends');
+    poke(g, p => { Object.assign(p.stats, { [CAMP.chapter]: ch, [CAMP.step]: st, [CAMP.on]: 1, [CAMP.from]: 4, 'bowl:ends': 4 }); });
+    expect(now(g)).toMatchObject({ chapter: ch, step: st, scene: false });
+    const r = g.game.actions.finishBowling({ level: 1, right: 0, pins: 0 });
+    expect(r.ok && r.value.won).toBe(false);
+    expect(now(g).scene).toBe(true);
   });
 });
 
@@ -270,13 +284,27 @@ describe('nothing twice, nothing lost', () => {
     }
   });
 
+  it('a chapter written later opens for whoever had already read to the end', () => {
+    const eight = { ...CATALOGS, campaign: { ...STORY, chapters: STORY.chapters.slice(0, 8) } };
+    const g = makeGame({ start: START, data: eight });
+    expectOk(g.game.actions.createProfile({ name: 'Luna', avatar: AVATAR }));
+    expectOk(g.game.actions.devGrant({ stars: 250 }));
+    while (now(g).state !== 'over') { if (now(g).state === 'light') moveDays(g.clock, 1); else chapter(g); }
+    g.game.dispose();
+    const later = makeGame({ start: START + 86_400_000, data: CATALOGS, storage: g.storage.copy() });
+    for (let i = 0; i < 9 && now(later).state === 'light'; i++) moveDays(later.clock, 1);
+    expect(now(later)).toMatchObject({ state: 'ready', chapter: 8, lit: true, hidden: false, title: STORY.chapters[8]!.title });
+    chapter(later);
+    expect(now(later)).toMatchObject({ state: 'over', hidden: true });
+  });
+
   it('without the story in the catalogues nothing of it is there', () => {
     const { campaign: _c, ...rest } = CATALOGS;
     const g = makeGame({ start: START, data: rest });
     expectOk(g.game.actions.createProfile({ name: 'Mar', avatar: AVATAR }));
     expect(sel.campaign(g.game.store.get(), g.game.env(), me(g).id)).toBeNull();
     expect(g.game.actions.startChapter()).toEqual({ ok: false, error: 'not_found' });
-    expect(sel.brumaLine(rest, me(g), g.game.env().day)).toBeNull();
+    expect(sel.faroLine(rest, me(g), g.game.env().day)).toBeNull();
   });
 });
 
@@ -306,13 +334,21 @@ describe('what it tells', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('Bruma has a line for every day after the end, in order', () => {
-    const g = begin({ stars: 200 });
-    while (now(g).state !== 'over') chapter(g);
-    const said = Array.from({ length: STORY.after.length + 1 }, (_, i) => {
+  it('once Bruma lives at the Faro there is a line for every day, in order; the newest first when all is told', () => {
+    const g = begin({ stars: 150 }); // (the lagoon, and the ninth chapter with it, still closed)
+    expect(sel.faroLine(CATALOGS, me(g), g.game.env().day)).toBeNull();
+    const old = STORY.after.map(say => ({ who: 'bruma', say }));
+    const days = (n: number) => Array.from({ length: n }, (_, i) => {
       if (i) moveDays(g.clock, 1);
-      return sel.brumaLine(CATALOGS, me(g), g.game.env().day);
+      return sel.faroLine(CATALOGS, me(g), g.game.env().day);
     });
-    expect(said).toEqual([...STORY.after, STORY.after[0]]);
+    while (now(g).chapter < STORY.lit) chapter(g);
+    expect(now(g)).toMatchObject({ state: 'island', lit: true, hidden: false });
+    expect(days(old.length + 1)).toEqual([...old, old[0]]);
+    expectOk(g.game.actions.devGrant({ stars: 100 }));
+    for (let i = 0; i < 9 && now(g).state === 'light'; i++) moveDays(g.clock, 1);
+    chapter(g);
+    expect(now(g)).toMatchObject({ state: 'over', lit: true, hidden: true });
+    expect(days(STORY.last.length + old.length + 1)).toEqual([...STORY.last, ...old, STORY.last[0]]);
   });
 });

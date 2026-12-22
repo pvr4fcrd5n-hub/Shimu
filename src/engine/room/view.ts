@@ -49,6 +49,7 @@ const C_SHADOW = new THREE.Color('#5E4C9C'), C_GLOW = new THREE.Color('#FFB866')
 const GLOW_LOOK: Record<string, { pool: THREE.Color; halo: THREE.Color; size: number }> = {
   fu_camp_lamp: { pool: new THREE.Color('#D98A4A'), halo: new THREE.Color('#B87A48'), size: 0.55 },
   fu_camp_faro: { pool: new THREE.Color('#C98F6A'), halo: new THREE.Color('#A88C74'), size: 0.55 },
+  fu_farol_ultra: { pool: new THREE.Color('#8E6BE0'), halo: new THREE.Color('#7A5CC8'), size: 0.5 },
   fu_aquarium: { pool: new THREE.Color('#3FC4D6'), halo: new THREE.Color('#8FE6EE'), size: 0.62 },
   fu_lamp_volcano: { pool: new THREE.Color('#FF9A5E'), halo: new THREE.Color('#FFC48A'), size: 0.9 },
   fu_lamp_geode: { pool: new THREE.Color('#9A6FD0'), halo: new THREE.Color('#7E5CA8'), size: 0.75 },

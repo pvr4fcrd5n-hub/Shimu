@@ -67,7 +67,7 @@ export class Actor {
   static DETAIL = 0.7;
 
   constructor(look: CritterLook, outfit: EquippedOutfit | undefined, seed = 1, shadows = true, scale = 1) {
-    this.critter = new Critter(look, { seed, shadows, detail: Actor.DETAIL, scale });
+    this.critter = new Critter(look, { seed, shadows, detail: Actor.DETAIL, scale, bare: true });
     this.setLook(look, outfit, true);
   }
 

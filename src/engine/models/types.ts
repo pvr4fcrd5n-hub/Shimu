@@ -4,7 +4,7 @@
  * built with base at y = 0, centred on the origin, front facing +z.
  */
 import * as THREE from 'three';
-import { Geo } from '../kit/geo';
+import { Geo, type V3 } from '../kit/geo';
 import { MAT } from '../kit/material';
 
 export type Params = Record<string, string | number | boolean | undefined>;
@@ -23,6 +23,11 @@ export interface Model {
    * height (model units), so the camera knows what it hides (see-through window, conversation views).
    */
   viewRings?: { bottom: number; top: number; r: number }[];
+  /**
+   * The flowers in it, for the light nobody sees (src/engine/world/blooms.ts): the middle of the petals, how big
+   * (`r` as in `flower`), which drawing (counted on from the place it stands on), and how much it is a cup.
+   */
+  blooms?: { at: V3; r: number; kind: number; cup?: number }[];
   /** Preferred thumbnail framing: look-at height and distance multiplier. */
   thumb?: { y?: number; zoom?: number; yaw?: number };
 }

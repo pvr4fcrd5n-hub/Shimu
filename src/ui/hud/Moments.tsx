@@ -20,8 +20,9 @@ import { IslandArt } from '../screens/map/IslandArt';
 import { useApp, useSave, useThumb, useUi, type App } from '../app/context';
 import { screenDef } from '../app/screens';
 import type { Moment, ScreenId } from '../app/uiState';
-import { Face, SPARKS } from '../screens/story/Faces';
+import { Face, SPARKS, guestOf } from '../screens/story/Faces';
 import { Rainbow } from '../screens/story/Rainbow';
+import { wearsSpecs } from '../screens/story/ultraLook';
 import { Lumi } from './Lumi';
 import { useWelcomeOpen } from './util';
 import './moments.css';
@@ -190,8 +191,17 @@ function useView(m: Moment): View {
           reward: e.reward, ok: '¡Qué bien!', rest: 1200,
         };
       }
+      const guest = c && guestOf(c.id);
+      if (guest) {
+        const look = wearsSpecs(app.game.store.get().profiles[e.profile]) ? 'whole' : 'lines';
+        return {
+          eyebrow: `Capítulo ${e.chapter + 1}`, title: c.title, tone: 'lilac', text: `¡${guest.name} ya está en casa!`,
+          art: <span class="m-art__bow"><Rainbow lamp={lamp} hidden fresh={SPARKS.length} faces={false} /><Face who={guest.id} look={look} feel="cheer" size={92} class="m-art__spark" /></span>,
+          reward: e.reward, ok: '¡Qué bien!', rest: 1200,
+        };
+      }
       return {
-        eyebrow: 'El secreto del Faro', title: 'Fin', tone: 'lilac', big: true,
+        eyebrow: 'El secreto del Faro', title: '¡Caso resuelto!', tone: 'lilac', big: true,
         text: '¡Resolviste el misterio! Gracias por buscar, por escuchar y por no dejar a nadie solo.',
         art: <span class="m-art__bow is-end"><Rainbow lamp={lamp} faces={false} /><Face who="bruma" feel="happy" size={96} class="m-art__spark" /></span>,
         extra: <span class="m-cast" aria-hidden="true">{SPARKS.map(s => <Face key={s.id} who={s.id} feel="cheer" size={44} />)}{Object.keys(data.npcs).map(n => <CastFace key={n} npc={n} />)}</span>,
@@ -259,7 +269,7 @@ const AFTER_SCREEN_MS = 2400;
 // (a lesson ends with its own summary and prizes: a level-up waits until the child closes it;
 //  a chat with a friend is never interrupted: the new heart shows when they say goodbye;
 //  a treasure hunt pays when the hole is dug, and nothing may cover the chest that comes out of it)
-const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk', 'maps', 'race', 'scene', 'geodes', 'chimes', 'bowling']);
+const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk', 'maps', 'race', 'scene', 'geodes', 'chimes', 'bowling', 'aguas']);
 
 let showing: Moment | null = null;
 const showingSubs = new Set<(v: boolean) => void>();

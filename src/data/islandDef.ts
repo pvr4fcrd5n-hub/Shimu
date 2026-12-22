@@ -25,6 +25,8 @@ export type SpotService =
   | 'fishing'
   /** Laguna Cristal: Cuarzo's workbench, the crystals that sing, and his alley. */
   | 'geodes' | 'chimes' | 'bowling'
+  /** Nana Coco's drinks stand (Puesto de Aguas Frescas): orders, pouring, and the money. */
+  | 'aguas'
   /** Doctora Luna's games table (Juegos de pensar). */
   | 'games'
   /** Miss Robin's base (Escondidas): hide-and-seek with the island's friends. */

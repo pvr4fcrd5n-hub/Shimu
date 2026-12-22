@@ -61,6 +61,7 @@ import { GAME_IDS, GEODES_GAME, GEODES_WON_STAT, HIDE_GAME, HIDES_WON_STAT, MAPS
 import { GEMS, gemCount, gemDue, gemsFound, geodeStars, type GemId } from './geodes';
 import { chimesInfo, type ChimesInfo } from './chimes';
 import { bowlingInfo, type BowlingInfo } from './bowling';
+import { aguasInfo, type AguasInfo } from './aguas';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
 import { storyBook, storyNow, type StoryBook, type StoryNow } from './campaign';
 import {
@@ -1767,6 +1768,12 @@ export function bowling(save: SaveFile, env: SelectorEnv, pid: ProfileId): Bowli
   return p ? bowlingInfo(p, env.day) : null;
 }
 
+/** Nana Coco's drinks stand: the level, today's prize, the piggy bank, what the stand and the shelf of glasses have, the recipes found. */
+export function aguas(save: SaveFile, env: SelectorEnv, pid: ProfileId): AguasInfo | null {
+  const p = getProfile(save, pid);
+  return p ? aguasInfo(p, env.day) : null;
+}
+
 // ───────────── Mi mascota ─────────────
 
 export interface PetInfo {
@@ -2023,7 +2030,7 @@ export function whisper(save: SaveFile, env: SelectorEnv, pid: ProfileId): strin
 // ───────────── El secreto del Faro ─────────────
 
 export type { ChapterView, StoryBook, StoryLight, StoryNow, StoryState } from './campaign';
-export { brumaLine } from './campaign';
+export { faroLine } from './campaign';
 
 /** The notebook of the story: every chapter with its state, the clues found, the colours at home. */
 export const campaign = (save: SaveFile, env: SelectorEnv, pid: ProfileId): StoryBook | null => storyBook(save, readCtx(env), pid);

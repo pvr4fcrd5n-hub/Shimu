@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import type { CritterLook, OutfitSlot } from '../../core/types';
 import type { EmoteName } from '../api';
 import { Geo, sg, withDetail, type V3, type Xf } from '../kit/geo';
-import { MAT } from '../kit/material';
+import { MAT, SHADE, softMaterial } from '../kit/material';
 import { col, mix, shade, type ColorLike } from '../kit/palette';
 import { Spring, TAU, clamp, clamp01, damp, easeInOut, hash01, lerp, smoothstep } from '../kit/math';
 import { furShell } from '../kit/fur';
@@ -35,14 +35,14 @@ export const DIM = {
 export const TORSO: [number, number][] = [[0, 0.068], [0.09, 0.074], [0.16, 0.115], [0.192, 0.19], [0.19, 0.262], [0.17, 0.328], [0.14, 0.39], [0.106, 0.445], [0.08, 0.482]];
 export const TORSO_Z = 0.9;
 
-export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive';
+export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive' | 'no';
 
 interface EmoteDef { dur: number; hold?: boolean; upper?: boolean }
 const EMOTES: Record<EmoteId, EmoteDef> = {
   wave: { dur: 1.7, upper: true }, cheer: { dur: 1.5 }, dance: { dur: 3.2 }, sit: { dur: 0, hold: true }, think: { dur: 2.2, upper: true },
   sad: { dur: 2.4 }, spin: { dur: 0.9 }, talk: { dur: 1.6, upper: true }, nod: { dur: 0.9, upper: true }, surprise: { dur: 0.9 },
   pick: { dur: 0.75 }, push: { dur: 0.95 }, hop: { dur: 0.45 }, give: { dur: 1.0, upper: true }, sleep: { dur: 0, hold: true }, eat: { dur: 1.3, upper: true },
-  water: { dur: 1.3 }, bounce: { dur: 0, hold: true }, drive: { dur: 0, hold: true },
+  water: { dur: 1.3 }, bounce: { dur: 0, hold: true }, drive: { dur: 0, hold: true }, no: { dur: 1.2, upper: true },
 };
 
 /** What an outfit piece adds to each body part (geometry in that part's space). */
@@ -51,6 +51,8 @@ export interface OutfitPart {
   head?: Geo;
   /** Eye-line space: origin at the skull centre lifted to eye height; lenses at x = ±DIM.eyeX. */
   face?: Geo;
+  /** Clear glass in front of the eyes, in the same space: they show through it. */
+  glass?: Geo;
   /** Neck space: origin at the neck (root y = DIM.neckY). */
   neck?: Geo;
   /** Root space, merged into the torso (clothes shells, backpacks, wings). */
@@ -224,9 +226,10 @@ function colsOf(look: CritterLook, f: number): Cols {
 function luminance(c: ColorLike): number { const k = col(c); return 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b; }
 
 let blobTex: THREE.Texture | null = null;
-let blobMat: THREE.MeshBasicMaterial | null = null;
 /** Drawn with the solid things, over the ground and before the critters: a shadow never lies on top of its own feet. */
 const BLOB_ORDER = 1, BODY_ORDER = 2;
+/** The glass of what is worn over the eyes: thin enough for them to be seen well. */
+const GLASS = softMaterial({ wrap: 0.7, rim: 0.4, transparent: true, opacity: 0.16, depthWrite: false });
 let blobGeo: THREE.BufferGeometry | null = null;
 function blobMesh(): THREE.Mesh {
   if (!blobTex) {
@@ -240,17 +243,18 @@ function blobMesh(): THREE.Mesh {
     ctx.fillStyle = gr;
     ctx.fillRect(0, 0, 64, 64);
     blobTex = new THREE.CanvasTexture(cv);
-    blobMat = new THREE.MeshBasicMaterial({ map: blobTex, color: '#3B2C7A', transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    SHADE.spot.map = blobTex; SHADE.spot.needsUpdate = true;
     blobGeo = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
   }
-  const m = new THREE.Mesh(blobGeo!, blobMat!);
+  const m = new THREE.Mesh(blobGeo!, SHADE.spot);
   m.renderOrder = BLOB_ORDER;
   return m;
 }
 
 // ───────────────────────── the critter ─────────────────────────
 
-export interface CritterOpts { blob?: boolean; seed?: number; shadows?: boolean; scale?: number; /** Mesh resolution, 1 = full (close-ups); world characters use less. */ detail?: number }
+export interface CritterOpts { blob?: boolean; seed?: number; shadows?: boolean; scale?: number; /** Mesh resolution, 1 = full (close-ups); world characters use less. */ detail?: number;
+  /** It is dressed right after it is made (`setOutfit`): nothing is built until then, so it is built once. */ bare?: boolean }
 
 export class Critter {
   readonly root = new THREE.Group();
@@ -342,7 +346,7 @@ export class Critter {
     // arms turn about themselves first (the palm to the front), then swing
     this.armL.rotation.order = this.armR.rotation.order = 'XZY';
     if (opts.blob ?? true) { this.blob = blobMesh(); this.blob.position.y = 0.025; this.root.add(this.blob); }
-    this.rebuild();
+    if (!opts.bare) this.rebuild();
   }
 
   // ───────── look & outfit ─────────
@@ -477,6 +481,7 @@ export class Critter {
     if (o.face?.face) hg.merge(o.face.face, this.faceXf());
     if (o.face?.head) hg.merge(o.face.head, this.hatXf());
     this.put(this.head, hg, true);
+    if (o.face?.glass) { const g = new Geo(); g.merge(o.face.glass, this.faceXf()); const m = this.put(this.head, g, false); if (!this.skin) m.material = GLASS; m.renderOrder = 3; m.castShadow = false; }
 
     // ears
     for (const side of [1, -1] as const) {
@@ -804,6 +809,12 @@ export class Critter {
       case 'nod': {
         to('headX', 0.3 * (0.5 - 0.5 * Math.cos(u * TAU * 2)));
         face(u > 0.2 ? 'happy' : 'open', 'rest');
+        break;
+      }
+      case 'no': { // a kind "that is not it": the head goes from side to side
+        const k = Math.sin(u * TAU * 2.5) * Math.sin(Math.min(1, u * 1.1) * Math.PI);
+        to('headY', 0.46 * k); to('headZ', 0.05 * k); to('headX', 0.04);
+        face('open', 'rest');
         break;
       }
       case 'surprise': {

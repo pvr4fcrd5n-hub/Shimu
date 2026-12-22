@@ -37,8 +37,10 @@ export const MAPS_GAME = 'maps';
 export const GEODES_GAME = 'geodes';
 /** And the Boliche de Cuarzo (src/core/bowling.ts). */
 export const BOWL_GAME = 'bowling';
-export type LevelGameId = GameId | typeof HIDE_GAME | typeof MAPS_GAME | typeof GEODES_GAME | typeof BOWL_GAME;
-export const isLevelGameId = (v: unknown): v is LevelGameId => v === HIDE_GAME || v === MAPS_GAME || v === GEODES_GAME || v === BOWL_GAME || isGameId(v);
+/** And the Puesto de Aguas Frescas (src/core/aguas.ts). */
+export const AGUAS_GAME = 'aguas';
+export type LevelGameId = GameId | typeof HIDE_GAME | typeof MAPS_GAME | typeof GEODES_GAME | typeof BOWL_GAME | typeof AGUAS_GAME;
+export const isLevelGameId = (v: unknown): v is LevelGameId => v === HIDE_GAME || v === MAPS_GAME || v === GEODES_GAME || v === BOWL_GAME || v === AGUAS_GAME || isGameId(v);
 
 /** Saved keys. Never change their shape: saves hold them. */
 export const gameKey = (id: LevelGameId): string => `game:${id}`;
@@ -47,6 +49,7 @@ export const HIDES_WON_STAT = 'hides';
 export const MAPS_WON_STAT = 'maps';
 export const GEODES_WON_STAT = 'geodes';
 export const BOWLS_WON_STAT = 'bowls';
+export const AGUAS_WON_STAT = 'aguas';
 
 /** The level games that are not "Juegos de pensar": how each counts its wins and what it is called. */
 const OTHER_GAMES: Partial<Record<LevelGameId, { won: string; name: string }>> = {
@@ -54,6 +57,7 @@ const OTHER_GAMES: Partial<Record<LevelGameId, { won: string; name: string }>> =
   [MAPS_GAME]: { won: MAPS_WON_STAT, name: 'Mapas del tesoro' },
   [GEODES_GAME]: { won: GEODES_WON_STAT, name: 'Geodas' },
   [BOWL_GAME]: { won: BOWLS_WON_STAT, name: 'Boliche de Cuarzo' },
+  [AGUAS_GAME]: { won: AGUAS_WON_STAT, name: 'Puesto de Aguas Frescas' },
 };
 
 const clampLevel = (level: number): number => Math.min(CONFIG.games.maxLevel, Math.max(1, Math.floor(level) || 1));

@@ -76,6 +76,39 @@ export function withDetail<T>(k: number, fn: () => T): T {
 /** Scale a segment count by the current detail (never below `min`, never above the full count). */
 export const sg = (n: number, min = 5): number => (DETAIL === 1 ? n : Math.max(Math.min(n, min), Math.round(n * DETAIL)));
 
+// Balls and rounded boxes are most of what everything is made of: the shape is worked out once for each number
+// of segments, and only stretched after that (the corners are the ones three's own classes give).
+
+const BALLS = new Map<number, { P: Float32Array; I: ArrayLike<number> }>();
+/** A ball of radius 1: its corners (their normals too) and its triangles. */
+function unitBall(seg: number, rows: number): { P: Float32Array; I: ArrayLike<number> } {
+  const key = seg * 1000 + rows;
+  let b = BALLS.get(key);
+  if (!b) {
+    const g = new THREE.SphereGeometry(1, seg, rows);
+    BALLS.set(key, (b = { P: g.getAttribute('position').array as Float32Array, I: g.index!.array }));
+  }
+  return b;
+}
+
+const BOXES = new Map<number, { S: Int8Array; N: Float32Array }>();
+/** A rounded box: for each corner, which of the eight corners of the box it belongs to (`S`) and where it faces (`N`). */
+function unitBox(seg: number): { S: Int8Array; N: Float32Array } {
+  let b = BOXES.get(seg);
+  if (!b) {
+    const n = seg * 2 + 1, step = 0.5 / n;
+    const P = new THREE.BoxGeometry(1, 1, 1, n, n, n).toNonIndexed().getAttribute('position').array;
+    b = { S: new Int8Array(P.length), N: new Float32Array(P.length) };
+    for (let i = 0; i < P.length; i++) b.S[i] = Math.sign(P[i]!);
+    for (let i = 0; i < P.length; i += 3) {
+      const x = P[i]! - b.S[i]! * step, y = P[i + 1]! - b.S[i + 1]! * step, z = P[i + 2]! - b.S[i + 2]! * step, l = Math.sqrt(x * x + y * y + z * z) || 1;
+      b.N[i] = x / l; b.N[i + 1] = y / l; b.N[i + 2] = z / l;
+    }
+    BOXES.set(seg, b);
+  }
+  return b;
+}
+
 export class Geo {
   pos: number[] = [];
   nor: number[] = [];
@@ -93,14 +126,23 @@ export class Geo {
     const P = geom.getAttribute('position') as THREE.BufferAttribute;
     let N = geom.getAttribute('normal') as THREE.BufferAttribute | undefined;
     if (!N) { geom.computeVertexNormals(); N = geom.getAttribute('normal') as THREE.BufferAttribute; }
-    const count = P.count;
+    this.put(P.array, N.array, geom.index?.array ?? null, o);
+    if (geom !== g) geom.dispose();
+    g.dispose();
+    return this;
+  }
+
+  /** Append corners with their normals (three numbers each), painted and moved by `o`. */
+  private put(P: ArrayLike<number>, N: ArrayLike<number>, I: ArrayLike<number> | null, o: Part): this {
+    const count = P.length / 3;
     // local y range for gradients
     let y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < count; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let i = 1; i < P.length; i += 3) { const y = P[i]!; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const yr = y1 - y0 || 1;
     xfMatrix(o, _m);
     _nm.getNormalMatrix(_m);
-    const base = this.vertexCount;
+    const m = _m.elements, k = _nm.elements;
+    const { pos, nor, colr, fx, idx } = this, base = this.vertexCount;
     const paint = o.c;
     const flatC = typeof paint === 'string' || typeof paint === 'number' || paint instanceof THREE.Color ? col(paint) : null;
     const grad = !flatC && 'y' in (paint as object) ? (paint as { y: [ColorLike, ColorLike]; pow?: number }) : null;
@@ -109,48 +151,49 @@ export class Geo {
     const fn = !flatC && !grad ? (paint as { fn: (p: THREE.Vector3, n: THREE.Vector3, t: number) => THREE.Color }).fn : null;
     const sw = o.sway;
     const glow = (o.glow ?? 0) + (o.gem ? o.gem * 10 : 0), fz = o.fuzz;
+    if (flatC) _c.copy(flatC);
     for (let i = 0; i < count; i++) {
-      _p.fromBufferAttribute(P, i);
-      _n.fromBufferAttribute(N, i);
+      const j = i * 3;
+      _p.set(P[j]!, P[j + 1]!, P[j + 2]!);
+      _n.set(N[j]!, N[j + 1]!, N[j + 2]!);
       const t = (_p.y - y0) / yr;
-      if (flatC) _c.copy(flatC);
-      else if (g0 && g1) _c.copy(g0).lerp(g1, grad!.pow ? Math.pow(t, grad!.pow) : t);
-      else _c.copy(fn!(_p, _n, t));
+      if (g0 && g1) _c.copy(g0).lerp(g1, grad!.pow ? Math.pow(t, grad!.pow) : t);
+      else if (fn) _c.copy(fn(_p, _n, t));
       // the same channel carries wind (over 0) or fur (under 0)
       const sway = fz !== undefined ? -(typeof fz === 'number' ? fz : fz(_p, _n)) : sw === undefined ? 0 : typeof sw === 'number' ? sw : sw[0] + (sw[1] - sw[0]) * t;
-      _p.applyMatrix4(_m);
-      _n.applyMatrix3(_nm).normalize();
-      this.pos.push(_p.x, _p.y, _p.z);
-      this.nor.push(_n.x, _n.y, _n.z);
-      this.colr.push(_c.r, _c.g, _c.b);
-      this.fx.push(sway, glow);
+      const { x, y, z } = _p, a = _n.x, b = _n.y, c = _n.z;
+      const nx = k[0]! * a + k[3]! * b + k[6]! * c, ny = k[1]! * a + k[4]! * b + k[7]! * c, nz = k[2]! * a + k[5]! * b + k[8]! * c;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      pos.push(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+      nor.push(nx / l, ny / l, nz / l);
+      colr.push(_c.r, _c.g, _c.b);
+      fx.push(sway, glow);
     }
-    const I = geom.index;
-    if (I) for (let i = 0; i < I.count; i++) this.idx.push(base + I.getX(i));
-    else for (let i = 0; i < count; i++) this.idx.push(base + i);
-    if (geom !== g) geom.dispose();
-    g.dispose();
+    if (I) for (let i = 0; i < I.length; i++) idx.push(base + I[i]!);
+    else for (let i = 0; i < count; i++) idx.push(base + i);
     return this;
   }
 
   /** Append another Geo (optionally transformed). */
   merge(other: Geo, x?: Xf): this {
-    const base = this.vertexCount;
+    const base = this.vertexCount, { pos, nor, colr, fx, idx } = this, P = other.pos, N = other.nor;
     if (x) {
       xfMatrix(x, _m);
       _nm.getNormalMatrix(_m);
-      for (let i = 0; i < other.pos.length; i += 3) {
-        _p.set(other.pos[i], other.pos[i + 1], other.pos[i + 2]).applyMatrix4(_m);
-        _n.set(other.nor[i], other.nor[i + 1], other.nor[i + 2]).applyMatrix3(_nm).normalize();
-        this.pos.push(_p.x, _p.y, _p.z);
-        this.nor.push(_n.x, _n.y, _n.z);
+      const m = _m.elements, k = _nm.elements;
+      for (let i = 0, n = P.length; i < n; i += 3) {
+        const px = P[i]!, py = P[i + 1]!, pz = P[i + 2]!, a = N[i]!, b = N[i + 1]!, c = N[i + 2]!;
+        const nx = k[0]! * a + k[3]! * b + k[6]! * c, ny = k[1]! * a + k[4]! * b + k[7]! * c, nz = k[2]! * a + k[5]! * b + k[8]! * c;
+        const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        pos.push(m[0]! * px + m[4]! * py + m[8]! * pz + m[12]!, m[1]! * px + m[5]! * py + m[9]! * pz + m[13]!, m[2]! * px + m[6]! * py + m[10]! * pz + m[14]!);
+        nor.push(nx / l, ny / l, nz / l);
       }
     } else {
-      for (let i = 0; i < other.pos.length; i++) { this.pos.push(other.pos[i]); this.nor.push(other.nor[i]); }
+      for (let i = 0, n = P.length; i < n; i++) { pos.push(P[i]!); nor.push(N[i]!); }
     }
-    for (let i = 0; i < other.colr.length; i++) this.colr.push(other.colr[i]);
-    for (let i = 0; i < other.fx.length; i++) this.fx.push(other.fx[i]);
-    for (let i = 0; i < other.idx.length; i++) this.idx.push(base + other.idx[i]);
+    for (let i = 0, n = other.colr.length; i < n; i++) colr.push(other.colr[i]!);
+    for (let i = 0, n = other.fx.length; i < n; i++) fx.push(other.fx[i]!);
+    for (let i = 0, n = other.idx.length; i < n; i++) idx.push(base + other.idx[i]!);
     return this;
   }
 
@@ -161,7 +204,10 @@ export class Geo {
     // tiny beads (petals, berries, highlights) get very few rows: a 6-row sphere costs 60+ triangles
     seg = sg(seg, 8);
     const rows = seg <= 5 ? 3 : seg <= 7 ? 4 : Math.max(6, Math.round(seg * 0.7));
-    return this.add(new THREE.SphereGeometry(r, seg, rows), o);
+    if (o.flat) return this.add(new THREE.SphereGeometry(r, seg, rows), o);
+    const b = unitBall(seg, rows), P = new Float32Array(b.P.length);
+    for (let i = 0; i < P.length; i++) P[i] = b.P[i]! * r;
+    return this.put(P, b.P, b.I, o);
   }
 
   /** Upper half sphere (dome), flat side down at y=0. */
@@ -178,7 +224,11 @@ export class Geo {
     if (r <= 0.001) return this.add(new THREE.BoxGeometry(w, h, d), o);
     // fewer bevel segments on small corners: a 3-segment rounded box costs ~590 triangles
     const seg = r < 0.035 ? 1 : r < 0.1 ? 2 : 3;
-    return this.add(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) / 2 - 0.0005)), o);
+    const round = Math.min(r, Math.min(w, h, d) / 2 - 0.0005);
+    if (o.flat) return this.add(new RoundedBoxGeometry(w, h, d, seg, round), o);
+    const b = unitBox(seg), P = new Float32Array(b.S.length), half = [w / 2 - round, h / 2 - round, d / 2 - round];
+    for (let i = 0; i < P.length; i++) P[i] = half[i % 3]! * b.S[i]! + b.N[i]! * round;
+    return this.put(P, b.N, null, o);
   }
 
   /** Cylinder / truncated cone. */

@@ -4,7 +4,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect } from 'preact/hooks';
-import type { Reward } from '../../../core/types';
+import type { NpcId, Reward } from '../../../core/types';
 import { useApp, useThumb } from '../../app/context';
 import { Icon, cx, prefersReducedMotion, type IconName } from '../../kit';
 import { BOX_ICON, BOX_NAME } from '../quests/shared';
@@ -18,8 +18,8 @@ export function oneOf(list: readonly string[]): string {
   return x;
 }
 
-export function Host({ text, small }: { text: ComponentChildren; small?: boolean }) {
-  const face = useThumb({ kind: 'npc', npc: 'cuarzo', size: 160 });
+export function Host({ text, small, npc = 'cuarzo' }: { text: ComponentChildren; small?: boolean; npc?: NpcId }) {
+  const face = useThumb({ kind: 'npc', npc, size: 160 });
   return (
     <div class={cx('cz-host', small && 'is-small')}>
       <span class="cz-host__face">{face && <img src={face} alt="" draggable={false} />}</span>

@@ -4,6 +4,7 @@
 import {
   audioSupported, initEngine, isRunning, resumeAudio, setVolumes, suspendAudio, unlock as unlockEngine,
 } from './engine';
+import { type AguaSfx, playAgua } from './sfxAguas';
 import { type CrystalOpts, playCrystal } from './crystals';
 import { currentMusic, duck, duckHold, duckRelease, MUSIC_TRACKS, type MusicTrack, setMusic, trackInfo } from './music';
 import { natural } from './natural';
@@ -69,6 +70,11 @@ export const audio = {
   /** A crystal that sings: 1 = do (C5) … 8 = the high do. Any number at once, with no wait at the touch. */
   crystal(n: number, opts?: CrystalOpts): void {
     playCrystal(n, opts);
+  },
+
+  /** The drinks stand (sfxAguas.ts): what the world says in `aguaSound`, and the screen's own. `hard` 0 … 1. */
+  agua(what: AguaSfx, hard?: number): void {
+    playAgua(what, hard);
   },
 
   say(text: string, lang: SpeechLang, opts?: SpeakOpts): void {

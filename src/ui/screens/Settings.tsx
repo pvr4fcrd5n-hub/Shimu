@@ -60,7 +60,7 @@ function SettingsScreen({ close }: ScreenComponentProps<'settings'>) {
 
       <Group icon="camera" title="Imagen">
         <Segmented label="Calidad de imagen" options={QUALITY} value={s.quality} onChange={v => set({ quality: v })} block />
-        <p class="st-hint">Si el juego va lento, elige <b>Ligera</b>.</p>
+        <p class="st-hint">{s.quality === 'auto' ? <>En <b>Auto</b>, el juego elige lo que este dispositivo mueve bien.</> : <>Si el juego va lento, elige <b>Auto</b> o <b>Ligera</b>.</>}</p>
         <Toggle label="Menos movimiento" hint="Menos brincos y animaciones" checked={s.reducedMotion} onChange={v => set({ reducedMotion: v })} />
       </Group>
     </Panel>

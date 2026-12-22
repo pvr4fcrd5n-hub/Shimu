@@ -339,7 +339,7 @@ export class PetScene {
     const key = `${look.species}:${look.variant}:${scale.toFixed(3)}`;
     if (!this.critter || key !== this.critterKey) {
       this.dropCritter();
-      this.critter = new Critter(petLook(look.species, look.variant, look.grow), { seed: 0.31, scale });
+      this.critter = new Critter(petLook(look.species, look.variant, look.grow), { seed: 0.31, scale, bare: true });
       this.critterKey = key;
       this.holder.add(this.critter.root);
     }

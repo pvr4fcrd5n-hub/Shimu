@@ -24,3 +24,8 @@ button.r-bow__face:active { transform: scale(0.9); }
 button.r-bow__face:focus-visible { outline: 3px solid var(--focus); outline-offset: -1px; }
 .r-bow__face.is-on { background: radial-gradient(circle, #fff 45%, rgb(255 255 255 / 0) 72%); transform: scale(1.12); }
 @media (prefers-reduced-motion: reduce) { .r-bow__band.is-fresh { animation: none; } }
+/* the one nobody sees, beside violet */
+.r-bow__eighth { fill: none; stroke: #a48cf2; stroke-width: 5.5; stroke-dasharray: 7 6.5; stroke-linecap: butt; opacity: 0.55; }
+.r-bow__eighth.is-fresh { animation: r-bow-hush 2.2s var(--ease-in-out) 0.5s both; }
+@keyframes r-bow-hush { 0% { opacity: 0; stroke-dashoffset: 60; } 45% { opacity: 1; } 100% { opacity: 0.55; stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .r-bow__eighth.is-fresh { animation: none; } }

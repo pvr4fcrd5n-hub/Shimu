@@ -19,6 +19,7 @@ import { GEODES_HOST, GEODES_LINES } from '../../src/data/geodes';
 import { englishNumber } from '../../src/core/geodes';
 import { CHIMES_HOST, CHIMES_LINES } from '../../src/data/chimes';
 import { BOWL_HOST, BOWL_LINES } from '../../src/data/bowling';
+import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
 import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
 import { TOWN_PROJECTS } from '../../src/data/town';
 import { ISLAND_DEFS } from '../../src/data/islands';
@@ -132,6 +133,9 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   // Laguna Cristal: Cuarzo beside his crystals and at his alley
   for (const t of CHIMES_LINES) add('amigos', `${CHIMES_HOST}:cristales`, 'es', t, CHIMES_HOST);
   for (const t of BOWL_LINES) add('amigos', `${BOWL_HOST}:boliche`, 'es', t, BOWL_HOST);
+  // Puesto de Aguas Frescas: Nana Coco, the thanks of each friend and the waters in English
+  for (const l of AGUA_LINES) add('amigos', `${l.who}:aguas`, 'es', l.text, l.who);
+  for (const f of Object.values(AGUA_FLAVORS)) word('aguas', f.en);
 
   // the town's projects, in Castor's words, and the paint pots of the Taller de color
   for (const t of Object.values(TOWN_PROJECTS)) for (const s of t.stages) add('amigos', `${t.builder}:rueda`, 'es', s.cheer, t.builder);

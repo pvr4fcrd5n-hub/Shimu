@@ -137,6 +137,14 @@
       "title": "Mi laguna ya está abierta",
       "body": "Ho… hola. Soy Cuarzo. Los pájaros me contaron de tu isla y de la luz que haces con tus tareas. Me dio un poquito de pena escribirte, ¡pero ya lo hice! Mi casa es la Laguna Cristal, y se abre con 200 estrellas. Aquí abrimos piedras para ver qué hay adentro. También hay cristales que cantan cuando los tocas, y una pista de boliche: la bola… soy yo, hecho bolita. Llega cuando puedas, la laguna no se va. Te dejo una cajita. ¿Qué habrá adentro?",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-19",
+      "to": "all",
+      "from": "Nana Coco",
+      "title": "¡Se abre el puesto de aguas!",
+      "body": "Ay, mi cielo, ¡qué calorcito hace en Cayo Coral! Por eso puse ahí mi puesto de aguas frescas… y me hace falta quien me ayude. Los amigos llegan con sed y cada quien pide su vaso: cuánto de jamaica, cuántos hielos, con popote o con sombrillita. A veces piden en inglés. Al final hacemos la cuenta y damos el cambio. Con lo que juntes, el puesto se pone más bonito. ¿Y si inventas un agua? En mi cuaderno caben ocho recetas secretas. Te dejo una cajita. ¡Te guardo un banquito, corazón!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

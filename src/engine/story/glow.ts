@@ -24,15 +24,19 @@ float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.
 /** A round glow that faces the camera, or lies on the ground. */
 export class Halo {
   readonly mesh: THREE.Mesh;
-  private u = { uColor: { value: new THREE.Vector3() }, uK: { value: 0 }, uSize: { value: 1 }, uSolid: { value: 0.25 } };
+  private u = { uColor: { value: new THREE.Vector3() }, uK: { value: 0 }, uSize: { value: 1 }, uSolid: { value: 0.25 }, uOver: { value: 0 }, uLean: { value: new THREE.Vector3() } };
+  /** On a slope it leans with the ground (what it climbs per unit in x and in z, and a little lift): flat, the hill cuts it with a hard edge. */
+  lean(x: number, z: number, lift: number): void { this.u.uLean.value.set(x, z, lift); }
+  /** How far it comes forward when it is seen from above, so that a floor under it does not cut it in half. */
+  over(d: number): void { this.u.uOver.value = d; }
   constructor(color: ColorLike, flat = false) {
     this.u.uColor.value.copy(rgb(color));
     const mat = overlay({
       uniforms: this.u, side: THREE.DoubleSide, polygonOffset: flat, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: flat
-        ? /* glsl */ `uniform float uSize; varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x * uSize, 0.0, -position.y * uSize, 1.0 ); }`
-        : /* glsl */ `uniform float uSize; varying vec2 vP; void main() { vP = position.xy; vec4 mv = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); mv.xy += position.xy * uSize; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: /* glsl */ `uniform vec3 uColor; uniform float uK, uSolid; varying vec2 vP; void main() { float d = length( vP ); if ( d > 1.0 ) discard; float a = ( 1.0 - d ) * ( 1.0 - d ) * uK; gl_FragColor = vec4( uColor * a, a * uSolid ); }`,
+        ? /* glsl */ `uniform float uSize; uniform vec3 uLean; varying vec2 vP; varying float vUp; void main() { vP = position.xy; vUp = 0.0; vec2 q = vec2( position.x, -position.y ) * uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4( q.x, dot( uLean.xy, q ) + uLean.z, q.y, 1.0 ); }`
+        : /* glsl */ `uniform float uSize, uOver; varying vec2 vP; varying float vUp; void main() { vP = position.xy; vec4 mv = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); mv.xy += position.xy * uSize; vUp = min( 1.0, uOver ) * smoothstep( 0.3, 0.5, viewMatrix[ 1 ][ 2 ] ); mv.xyz *= 1.0 - uOver * vUp / max( length( mv.xyz ), uOver * 2.0 + 0.01 ); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: /* glsl */ `uniform vec3 uColor; uniform float uK, uSolid; varying vec2 vP; varying float vUp; void main() { float d = length( vP ); if ( d > 1.0 ) discard; float a = ( 1.0 - d ) * ( 1.0 - d ) * uK * ( 1.0 - 0.7 * vUp ); gl_FragColor = vec4( uColor * a, a * uSolid ); }`,
     });
     this.mesh = new THREE.Mesh(QUAD, mat);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = flat ? 2 : 4; this.mesh.visible = false;
@@ -211,6 +215,7 @@ export class Lamp {
     });
     // (the glass of the lantern room, a hair wider than the yellow one it covers: src/engine/models/buildings.ts)
     const g = new THREE.CylinderGeometry(0.832, 0.832, 1, 28, 1, true); g.translate(0, 0.5, 0);
+    this.halo.over(1.8);
     const tube = new THREE.Mesh(g, mat); tube.scale.y = 1.06; tube.position.y = -0.53;
     this.group.add(tube, this.halo.mesh);
     this.group.visible = false;
@@ -359,6 +364,62 @@ export class Sweep {
       const q = this.turn + (at.getZ(v) - (n - 1) / 2) * (TAU / n) + (c * wide) / d;
       const f = ((((q / TAU) % 1) + 1) % 1) * A, i = Math.floor(f), w = f - i, r = Math.round((d - FROM) / STEP);
       p[v * 3] = this.x + Math.sin(q) * d; p[v * 3 + 1] = this.high[(i % A) * R + r]! * (1 - w) + this.high[((i + 1) % A) * R + r]! * w; p[v * 3 + 2] = this.z + Math.cos(q) * d;
+    }
+    this.pos.needsUpdate = true;
+  }
+  dispose(): void { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
+/** A ring of light that runs over the ground of a whole island, up its hills and down to the water. */
+export class Wave {
+  readonly mesh: THREE.Mesh;
+  /** How far it has come. */
+  r = 0;
+  private from = 1.5; private span = 1; private t = -1;
+  private pos: THREE.BufferAttribute; private high: Float32Array;
+  private u = { uK: { value: 0 }, uTime: FX.uTime };
+  private static A = 112; private static STEP = 1.5; private static ROWS = [-7, -3.4, -1.4, -0.4, 0.15, 0.7, 1.6];
+  private R: number;
+
+  constructor(private x: number, private z: number, private far: number, height: (x: number, z: number) => number) {
+    const { A, STEP, ROWS } = Wave, R = (this.R = Math.ceil((far + 3) / STEP) + 1), n = ROWS.length;
+    this.high = new Float32Array(A * R);
+    for (let a = 0; a < A; a++) for (let r = 0; r < R; r++) { const q = (a / A) * TAU, d = r * STEP; this.high[a * R + r] = Math.max(height(x + Math.sin(q) * d, z + Math.cos(q) * d), 0.05) + 0.09; }
+    const at: number[] = [], idx: number[] = [];
+    for (let a = 0; a <= A; a++) for (let c = 0; c < n; c++) at.push(a / A, ROWS[c]!);
+    for (let a = 0; a < A; a++) for (let c = 0; c < n - 1; c++) { const q = a * n + c; idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+    const g = new THREE.BufferGeometry();
+    this.pos = new THREE.BufferAttribute(new Float32Array((A + 1) * n * 3), 3); this.pos.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.pos); g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, overlay({
+      uniforms: this.u, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      vertexShader: /* glsl */ `attribute vec2 aAt; varying vec2 vAt; void main() { vAt = aAt; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }`,
+      fragmentShader: /* glsl */ `
+        uniform float uK, uTime; varying vec2 vAt;
+        ${NOISE}
+        void main() {
+          // a bright edge that goes first, and the light it leaves behind it
+          float edge = exp( -vAt.y * vAt.y * 5.0 ), behind = vAt.y < 0.0 ? pow( 1.0 + vAt.y / 7.0, 2.0 ) : 0.0;
+          float foam = 0.7 + 0.5 * n2( vec2( vAt.x * 90.0, vAt.y * 1.6 - uTime * 2.0 ) );
+          vec3 c = vec3( 0.9, 0.86, 1.0 ) * edge * 0.8 + vec3( 0.5, 0.34, 1.0 ) * ( behind * 0.55 * foam + 0.55 * exp( -vAt.y * vAt.y * 1.2 ) );
+          gl_FragColor = vec4( c, 0.3 * edge ) * uK * smoothstep( 1.6, 0.9, vAt.y );
+        }`,
+    }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.visible = false;
+  }
+  /** Off it goes, all the way in so many seconds. */
+  run(seconds: number): void { this.t = 0; this.span = seconds; this.r = this.from; }
+  stop(): void { this.t = -1; this.r = 0; this.mesh.visible = false; }
+  update(dt: number): void {
+    if (this.t < 0) return;
+    this.t = Math.min(this.span, this.t + dt);
+    const k = this.t / this.span, r = (this.r = this.from + (this.far - this.from) * k * (0.45 + 0.55 * k));
+    this.u.uK.value = Math.min(1, k * 14) * (1 - clamp01((k - 0.82) / 0.18)); this.mesh.visible = k < 1;
+    if (!this.mesh.visible) return;
+    const { A, STEP, ROWS } = Wave, R = this.R, p = this.pos.array as Float32Array; let v = 0;
+    for (let a = 0; a <= A; a++) for (const c of ROWS) {
+      const d = Math.max(0.05, r + c), f = Math.min(R - 1.001, d / STEP), i = Math.floor(f), w = f - i, o = (a % A) * R, q = (a / A) * TAU;
+      p[v++] = this.x + Math.sin(q) * d; p[v++] = this.high[o + i]! * (1 - w) + this.high[o + i + 1]! * w; p[v++] = this.z + Math.cos(q) * d;
     }
     this.pos.needsUpdate = true;
   }

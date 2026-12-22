@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, RaceCue, RaceShow, RoomScene,
+  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PictureInfo, RaceCue, RaceShow, RoomScene,
   SecretLook, SpotCues, SpotGame, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
@@ -15,12 +15,14 @@ import type { GemId } from './kit/cut';
 import { Geo } from './kit/geo';
 import { FX, MAT } from './kit/material';
 import { TAU, angleDelta, clamp, damp, lerp, smoothstep } from './kit/math';
+import { DetailKeeper, readDetail } from './render/detail';
 import { Stage, type Quality } from './render/stage';
 import { Actor, rideOf, seatOn, wearParts } from './world/actor';
 import type { Ride } from './world/ride';
 import { FishingScene } from './world/fishing';
 import { WheelScene } from './world/wheel';
 import { BrewScene } from './world/brew';
+import { AguaShow } from './world/aguas';
 import { BowlShow } from './world/bowling';
 import { ChimeShow } from './world/chimes';
 import { noteAt, noteTop } from './models/props/laguna';
@@ -101,8 +103,15 @@ const localDay = (): string => { const d = new Date(); return `${d.getFullYear()
 const realHour = (): number => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
 const inHours = (h: number, r: [number, number]): boolean => (r[0] <= r[1] ? h >= r[0] && h < r[1] : h >= r[0] || h < r[1]);
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+/** ms an island waits at most for its materials. */
+const PREPARE_LIMIT = 2500;
 
-export function createWorld(opts: { preserveDrawingBuffer?: boolean } = {}): World { return new WorldImpl(opts); }
+export interface WorldOptions {
+  preserveDrawingBuffer?: boolean;
+  /** Where this device keeps what was settled about the detail of its picture. */
+  memory?: { read(): string | null; write(text: string): void };
+}
+export function createWorld(opts: WorldOptions = {}): World { return new WorldImpl(opts); }
 
 class WorldImpl implements World {
   private stage: Stage | null = null;
@@ -152,8 +161,8 @@ class WorldImpl implements World {
   private get playing(): boolean { return !!(this.hideGame || this.hunt); }
   /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
   private brewScene = new BrewScene(this.particles);
-  /** Laguna Cristal: its three games ('spotgame' mode) and the gems round the Great Crystal. */
-  private shows = { geodes: new GeodeShow(this.particles), chimes: new ChimeShow(this.particles), bowling: new BowlShow(this.particles) };
+  /** Laguna Cristal's three games and Nana Coco's drinks stand ('spotgame' mode), and the gems round the Great Crystal. */
+  private shows = { geodes: new GeodeShow(this.particles), chimes: new ChimeShow(this.particles), bowling: new BowlShow(this.particles), aguas: new AguaShow(this.particles) };
   private show: SpotShow | null = null;
   private gems: readonly GemId[] = []; private gemRing = new GemRing();
   private potion = new PotionFx(this.particles);
@@ -235,16 +244,31 @@ class WorldImpl implements World {
   private stickX = 0; private stickY = 0;
   private ray = new THREE.Raycaster();
   // misc
-  private fps = 60; private manualQuality = false; private slowT = 0; private forceHour = false;
+  private fps = 60; private forceHour = false;
+  /** The detail of the picture: chosen by itself (`auto`), or by hand in the settings. */
+  private detail: DetailKeeper; private auto = true; private asked: Quality | 'auto' = 'auto';
+  /** The canvas may have another size (it is asked only then: asking makes the browser lay the page out). */
+  private resized = true; private sizes: ResizeObserver | null = null;
+  /** The materials of an island are getting ready: nothing is drawn until they are. */
+  private preparing = false;
+  /** Counts the islands asked for: a newer one takes the place of one still being made. */
+  private loads = 0;
   private w = 0; private h = 0;
   private stepT = 0; private twinkleT = 0; private wasMoving = false;
 
-  constructor(private opts: { preserveDrawingBuffer?: boolean }) {
-    const { chimes, bowling } = this.shows;
+  constructor(private opts: WorldOptions) {
+    let kept: string | null = null;
+    try { kept = opts.memory?.read() ?? null; } catch { /* a device that keeps nothing starts from the top each time */ }
+    this.detail = new DetailKeeper(readDetail(kept), () => Date.now());
+    const { chimes, bowling, aguas } = this.shows;
     chimes.onTap = (n, slide) => this.emit('chimeTap', { n, slide });
     bowling.onGo = () => this.emit('bowlGo', undefined);
     bowling.onRolled = (fell, up) => this.emit('bowlRolled', { fell, up });
     bowling.onSound = (what, hard) => this.emit('bowlSound', { what, hard });
+    aguas.onPour = (jar, marks) => this.emit('aguaPour', { jar, marks });
+    aguas.onFull = () => this.emit('aguaFull', undefined);
+    aguas.onAt = what => this.emit('aguaAt', what);
+    aguas.onSound = (what, hard) => this.emit('aguaSound', { what, hard });
   }
 
   readonly debug = {
@@ -263,6 +287,9 @@ class WorldImpl implements World {
   async mount(canvas: HTMLCanvasElement): Promise<void> {
     this.canvas = canvas;
     const stage = (this.stage = new Stage(canvas, { preserveDrawingBuffer: this.opts.preserveDrawingBuffer }));
+    this.setQuality(this.asked);
+    this.sizes = new ResizeObserver(() => { this.resized = true; });
+    this.sizes.observe(canvas);
     this.thumbs = new Thumbs(stage.renderer);
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
@@ -288,6 +315,7 @@ class WorldImpl implements World {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
+    this.sizes?.disconnect(); this.sizes = null;
     const c = this.canvas;
     c?.removeEventListener('pointerdown', this.onDown);
     c?.removeEventListener('wheel', this.onWheel);
@@ -315,27 +343,43 @@ class WorldImpl implements World {
     this.stage = null;
   }
 
-  setQuality(q: Quality): void { this.manualQuality = true; this.stage?.setQuality(q); }
+  setQuality(q: Quality | 'auto'): void {
+    this.asked = q; this.auto = q === 'auto';
+    const want = q === 'auto' ? this.detail.q : q;
+    if (this.stage && this.stage.quality !== want) this.stage.setQuality(want);
+  }
+
+  picture(): PictureInfo {
+    const { ms, floor } = this.detail;
+    return { fps: ms ? Math.round(1000 / ms) : 0, detail: this.stage?.quality ?? 'high', auto: this.auto, limit: floor ? Math.round(1000 / floor) : 0 };
+  }
+
+  /** One drawn frame took `ms`: the detail follows. */
+  private tune(ms: number): void {
+    if (this.detail.frame(ms, this.auto)) this.stage!.setQuality(this.detail.q);
+    const m = this.detail.settled();
+    if (m) try { this.opts.memory?.write(JSON.stringify(m)); } catch { /* it is found out again next time */ }
+  }
 
   private loop = (now: number): void => {
     this.raf = requestAnimationFrame(this.loop);
     const stage = this.stage, canvas = this.canvas;
     if (!stage || !canvas) return;
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000));
+    const ms = now - this.last, dt = Math.min(0.05, Math.max(0.001, ms / 1000));
     this.last = now;
-    const cw = canvas.clientWidth, ch = canvas.clientHeight;
-    if (cw !== this.w || ch !== this.h) { this.w = cw; this.h = ch; if (cw && ch) stage.resize(cw, ch); }
+    if (this.resized) {
+      this.resized = false;
+      const cw = canvas.clientWidth, ch = canvas.clientHeight;
+      if (cw !== this.w || ch !== this.h) { this.w = cw; this.h = ch; if (cw && ch) stage.resize(cw, ch); }
+    }
     this.thumbs?.pump(2);
-    if (this.modeV === 'paused' || !cw || !ch) return;
+    if (this.modeV === 'paused' || this.preparing || !this.w || !this.h) return;
     this.time += dt;
     this.fps = damp(this.fps, 1 / dt, 2, dt);
     this.update(dt);
     stage.frame(dt, this.time);
     if (this.readyPending && ++this.frames >= 2) { this.readyPending = false; this.emit('ready', undefined); }
-    if (!this.manualQuality && this.isl) {
-      this.slowT = dt > 0.03 ? this.slowT + dt : Math.max(0, this.slowT - dt * 2);
-      if (this.slowT > 2.5) { this.slowT = 0; if (stage.quality === 'high') stage.setQuality('medium'); else if (stage.quality === 'medium') stage.setQuality('low'); }
-    }
+    if (this.isl && !this.readyPending) this.tune(ms);
   };
 
   // ───────────────────────── islands ─────────────────────────
@@ -367,8 +411,11 @@ class WorldImpl implements World {
     if (!def) throw new Error(`world: no layout for island "${id}"`);
     this.player.cancel(false);
     this.clearIsland();
-    if (!opts.instant) await new Promise<void>(r => setTimeout(r, 0));
-    const isl = (this.isl = new Island(def, { texSize: stage.quality === 'low' ? 1024 : 2048 }));
+    const load = ++this.loads;
+    this.preparing = false;
+    if (!opts.instant) { await new Promise<void>(r => setTimeout(r, 0)); if (load !== this.loads) return; }
+    if (this.auto && this.detail.scene()) stage.setQuality(this.detail.q);
+    const isl = (this.isl = new Island(def, { texSize: stage.quality === 'low' ? 1024 : 2048, params: this.propParams }));
     this.islId = id;
     stage.scene.add(isl.group);
     stage.sea.setIsland(isl.terrain.sdf, isl.terrain.half);
@@ -412,6 +459,14 @@ class WorldImpl implements World {
     this.clockT = 99;
     this.setMarkers(this.markerList);
     this.emit('arrive', { island: id });
+    if (!opts.instant) {
+      // every material gets its program while the clouds still cover the screen (on other threads, where the browser can):
+      // nothing stutters the first time it is seen
+      this.preparing = true;
+      try { await Promise.race([stage.renderer.compileAsync(stage.scene, stage.camera), new Promise<void>(r => setTimeout(r, PREPARE_LIMIT))]); }
+      catch { /* they are made when they are first seen */ }
+      if (load === this.loads) { this.preparing = false; this.last = performance.now(); }
+    }
   }
 
   island(): IslandId | null { return this.islId; }
@@ -658,6 +713,16 @@ class WorldImpl implements World {
     });
   }
 
+  jarTags(): { x: number; y: number; w: number }[] | null {
+    const s = this.shows.aguas;
+    if (this.modeV !== 'spotgame' || this.show !== s || !this.stage) return null;
+    const cam = this.stage.camera, side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(s.jarWidth / 2), at = (v: THREE.Vector3): THREE.Vector3 => v.project(cam);
+    return s.tags().map(p => {
+      const l = at(p.clone().sub(side)), r = at(p.clone().add(side)), c = at(p);
+      return { x: (c.x * 0.5 + 0.5) * this.w, y: (0.5 - c.y * 0.5) * this.h, w: (r.x - l.x) * 0.5 * this.w };
+    });
+  }
+
   setGems(gems: readonly GemId[]): void { this.gems = gems; this.gemRing.set(gems, this.isl); }
 
   brew(cue: BrewCue): void {
@@ -763,12 +828,12 @@ class WorldImpl implements World {
     const pot = mode === 'brew' ? this.isl?.spots.find(q => q.def.service === 'potions' && (this.talk?.kind !== 'spot' || q.def.id === this.talk.id)) : undefined;
     if (pot && this.isl) { if (prev !== 'brew') this.ptr = null; this.brewScene.enter(pot, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === 'mora')?.actor ?? null); }
     else if (this.brewScene.active) this.brewScene.exit();
-    // Laguna Cristal: a game at its spot takes the place of the thing that stands there
+    // a game at its spot (Laguna Cristal's, Nana Coco's stand) takes the place of the thing that stands there
     const play = mode === 'spotgame' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id) : undefined;
     const show = play ? this.shows[play.def.service as SpotGame] ?? null : null;
     if (this.show && this.show !== show) this.show.exit();
     this.show = show;
-    if (show && play && this.isl) { if (prev !== 'spotgame') this.ptr = null; show.enter(play, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === 'cuarzo')?.actor ?? null); }
+    if (show && play && this.isl) { if (prev !== 'spotgame') this.ptr = null; show.enter(play, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === (show === this.shows.aguas ? 'coco' : 'cuarzo'))?.actor ?? null); }
     // Pesca: the player takes the rod out on the spot, and puts it away when the mode ends
     const spot = mode === 'fishing' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id && q.def.service === 'fishing') : undefined;
     if (spot && this.isl) { this.player.critter.stop(); this.fish.enter(spot, this.isl, this.player); }
@@ -797,7 +862,7 @@ class WorldImpl implements World {
     if (key === this.studioKey && this.studioCritter) return;
     this.studioKey = key;
     if (!this.studioCritter) {
-      this.studioCritter = new Critter(look.avatar, { seed: 5 });
+      this.studioCritter = new Critter(look.avatar, { seed: 5, bare: true });
       this.studio.add(this.studioCritter.root);
     } else if (JSON.stringify(this.studioCritter.look) !== JSON.stringify(look.avatar)) {
       this.studioCritter.setLook(look.avatar);
@@ -1012,7 +1077,7 @@ class WorldImpl implements World {
     if (this.ambient) this.ambient.group.visible = !away;
     if (this.runaway) this.runaway.book.root.visible = !away && !this.playing;
     if (this.hunt) this.hunt.group.visible = !away;
-    this.tale.group.visible = !away && !this.playing;
+    this.tale.group.visible = !away && !this.playing; if (away || this.playing) this.tale.unseen.off();
     if (this.snow) this.snow.group.visible = !away;
     if (away) {
       this.secrets.group.visible = false; this.secrets.stop();
@@ -1161,7 +1226,8 @@ class WorldImpl implements World {
       if (this.hideGame?.has(f)) continue; // hiding, or hopping behind the player
       if (this.wheelScene.has(a)) continue; // up in a cabin
       if (this.tale.holds(f, !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id, dt, t)) continue; // here to see the light of the Faro
-      if (this.show?.watch(a, dt)) { a.update(dt, t, isl); continue; } // playing at one of the lagoon's games
+      if (this.show?.watch(a, dt)) { a.update(dt, t, isl); continue; } // playing at one of the place's games
+      if (this.show?.hides?.(f.kind === 'npc' ? f.id : '')) { a.visible = false; continue; } // (they are in the line at the stand)
       const out = !f.hours || inHours(hour, f.hours) || this.wheelScene.keeps(f);
       a.visible = out;
       if (a.ride) a.rideOff = (this.talk?.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore') || !!this.hideGame || (!!a.critter.emoting && a.critter.emoting !== 'wave');

@@ -61,7 +61,7 @@ export class Dweller {
   home: { x: number; z: number; yaw: number } | null = null;
 
   constructor(look: CritterLook, outfit: EquippedOutfit | undefined, readonly who: 'owner' | 'guest' | 'pet', seed: number, scale = 1) {
-    this.critter = new Critter(look, { seed, shadows: true, detail: 0.85, scale });
+    this.critter = new Critter(look, { seed, shadows: true, detail: 0.85, scale, bare: true });
     this.setLook(look, outfit, true);
   }
 

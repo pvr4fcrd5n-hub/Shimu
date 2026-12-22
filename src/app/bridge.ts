@@ -23,6 +23,7 @@ import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
 import { potionOn } from '../core/potions';
 import { dressed } from '../core/dye';
 import { gemsFound } from '../core/geodes';
+import { STAND, hasStand } from '../core/aguas';
 import { wildBook } from '../core/library';
 import { townSeen, townState } from '../core/town';
 import { TOWN_PROJECTS } from '../data/town';
@@ -48,8 +49,8 @@ const MOMENTS: GameEvent['type'][] = ['level_up', 'day_complete', 'island_unlock
 const CURTAIN_CLOSE_MS = 650;
 const CURTAIN_HOLD_MS = 550;
 
-/** Laguna Cristal's games and the place of each one on the island. */
-const SPOT_GAMES: Record<SpotGame, string> = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane' };
+/** The games that are played where they stand, and the place of each one (Laguna Cristal's three, and Nana Coco's stand). */
+const SPOT_GAMES: Record<SpotGame, string> = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane', aguas: 'co_aguas' };
 
 type RoomEntry = ScreenEntry<'room'> & { props: ScreenProps['room'] };
 
@@ -110,6 +111,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     loading = id;
     ui.set({ curtain: label, worldReady: false });
     try {
+      // the houses, the garden and the stand as they are now: the island is built with them once
+      const save = game.store.get();
+      world.setWorldState({ props: propsOn(id, save, game.env(), active(save)).props });
       await world.loadIsland(id, at && (at.x !== 0 || at.z !== 0) ? { at } : {});
     } catch (err) {
       console.error('[bridge] island failed to load', err);
@@ -123,6 +127,43 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   function spotOf(id: string): SpotDef | undefined {
     const isl = world.island();
     return isl ? islandLayout(isl)?.spots.find(s => s.id === id) : undefined;
+  }
+
+  /** What the save changes on an island: how its things look now (garden, houses, the wheel, the stand), and whose each lot is. */
+  function propsOn(wantIsland: IslandId, save: SaveFile, env: ReturnType<typeof game.env>, p: Profile | null) {
+    const layout = islandLayout(wantIsland);
+    const props: Record<string, Record<string, string | number | boolean>> = {};
+    if (layout && p) {
+      const plots = layout.spots.filter(s => s.service === 'plot');
+      for (const v of garden(save, env, p.id, plots.map(s => s.id)).plots) {
+        const spot = plots.find(s => s.id === v.plotId);
+        if (!spot?.prop) continue;
+        const grows = v.plant ? itemDef(v.plant.seed)?.seed?.grows : undefined;
+        const color = grows ? itemColors(grows)[0] : undefined;
+        props[spot.prop] = { stage: !v.plant ? 0 : v.ripe ? 3 : v.plant.stage === 0 ? 1 : 2, ...(color ? { c0: color } : {}) };
+      }
+    }
+    // la Rueda de la Fortuna stands as this player last saw it: what was added since is built before their eyes (townWatch)
+    if (wantIsland === 'shimu') props[TOWN_PROJECTS.wheel.prop] = { stage: p ? townSeen(p, 'wheel') : townState(save, 'wheel').stage };
+    // Nana Coco's drinks stand has what this player bought for it
+    if (wantIsland === 'coral') {
+      props[SPOT_GAMES.aguas] = Object.fromEntries(STAND.map(id => [id, !!p && hasStand(p, id)]));
+      for (const id of ['mesitas', 'fuente'] as const) props[`${SPOT_GAMES.aguas}_${id}`] = { hidden: !p || !hasStand(p, id) };
+    }
+    // casita lots: lot i belongs to the i-th player; an empty lot hides its house and its little garden
+    const spots: Record<string, { off?: boolean; label?: string }> = {};
+    // (before the first player exists the island keeps its default first casita)
+    const lots = layout && save.order.some(id => save.profiles[id]) ? layout.spots.filter(s => s.service === 'home') : [];
+    const homes = lots.length ? houses(save, env, p ? p.id : null) : [];
+    lots.forEach((spot, i) => {
+      const h = homes[i];
+      const owner = h?.profile ?? null;
+      const propId = spot.prop ?? spot.id;
+      props[propId] = owner && h.roof ? { roof: h.roof, stage: h.stage, hidden: false } : { hidden: true };
+      for (const q of layout!.props) if (q.id && q.id !== propId && lotOfProp(q.id, lots) === spot.id) props[q.id] = { hidden: !owner };
+      spots[spot.id] = owner ? { label: h.mine ? 'Mi casita' : lotLabel(owner.name) } : { off: true };
+    });
+    return { props, spots, lots, homes };
   }
 
   function sync(): void {
@@ -187,32 +228,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     }
 
     // season, lighthouse, garden and house colours
-    const props: Record<string, Record<string, string | number | boolean>> = {};
-    if (layout && p) {
-      const plots = layout.spots.filter(s => s.service === 'plot');
-      for (const v of garden(save, env, p.id, plots.map(s => s.id)).plots) {
-        const spot = plots.find(s => s.id === v.plotId);
-        if (!spot?.prop) continue;
-        const grows = v.plant ? itemDef(v.plant.seed)?.seed?.grows : undefined;
-        const color = grows ? itemColors(grows)[0] : undefined;
-        props[spot.prop] = { stage: !v.plant ? 0 : v.ripe ? 3 : v.plant.stage === 0 ? 1 : 2, ...(color ? { c0: color } : {}) };
-      }
-    }
-    // la Rueda de la Fortuna stands as this player last saw it: what was added since is built before their eyes (townWatch)
-    if (wantIsland === 'shimu') props[TOWN_PROJECTS.wheel.prop] = { stage: p ? townSeen(p, 'wheel') : townState(save, 'wheel').stage };
-    // casita lots: lot i belongs to the i-th player; an empty lot hides its house and its little garden
-    const spots: Record<string, { off?: boolean; label?: string }> = {};
-    // (before the first player exists the island keeps its default first casita)
-    const lots = layout && save.order.some(id => save.profiles[id]) ? layout.spots.filter(s => s.service === 'home') : [];
-    const homes = lots.length ? houses(save, env, p ? p.id : null) : [];
-    lots.forEach((spot, i) => {
-      const h = homes[i];
-      const owner = h?.profile ?? null;
-      const propId = spot.prop ?? spot.id;
-      props[propId] = owner && h.roof ? { roof: h.roof, stage: h.stage, hidden: false } : { hidden: true };
-      for (const q of layout!.props) if (q.id && q.id !== propId && lotOfProp(q.id, lots) === spot.id) props[q.id] = { hidden: !owner };
-      spots[spot.id] = owner ? { label: h.mine ? 'Mi casita' : lotLabel(owner.name) } : { off: true };
-    });
+    const { props, spots, lots, homes } = propsOn(wantIsland, save, env, p);
     const spKey = JSON.stringify(spots);
     if (spKey !== keys.spots) { keys.spots = spKey; world.setSpots(spots); }
     const ws = worldState(save, env);
@@ -327,7 +343,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // cauldron they stir; in the library they call a book, turn a page and touch what is on it; the crystals
     // ring under them, and in the alley they aim
     // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
-    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling') && s.moments.length === 0;
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -513,7 +529,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'cinema': enterCinema({ ui, world, audio }); break;
       case 'wheel': openWheel(); break;
       case 'race': enterRace(app); break;
-      case 'geodes': case 'chimes': case 'bowling': ui.open(target.service, {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
+      case 'geodes': case 'chimes': case 'bowling': case 'aguas': ui.open(target.service, {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       case 'hide': ui.open('hide', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
@@ -594,7 +610,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     ui.open('pet', {});
   }));
   off.push(world.on('visit', ({ spot }) => {
-    if (['telescope', 'geodes', 'chimes', 'bowling'].includes(spotOf(spot)?.service ?? '')) return; // counted when the kid looks through it, or plays (openSpot)
+    if (['telescope', 'geodes', 'chimes', 'bowling', 'aguas'].includes(spotOf(spot)?.service ?? '')) return; // counted when the kid looks through it, or plays (openSpot)
     if (active(game.store.get()) && !roomOpen()) actions.visitSpot(spot);
   }));
   off.push(world.on('collect', ({ spawn }) => {
