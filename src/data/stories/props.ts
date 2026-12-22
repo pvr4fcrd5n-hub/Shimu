@@ -4,6 +4,7 @@
  * book (`paper`, src/engine/library/paper.ts), with its word in Spanish and in English: a tap on it
  * says the word.
  */
+import { DINO_DEFS } from './films/dino';
 import { LIFE_DEFS } from './films/life';
 import { PLAY_DEFS } from './films/play';
 import { SKY_DEFS } from './films/sky';
@@ -163,6 +164,7 @@ const DEFS = {
   ...SKY_DEFS,
   ...LIFE_DEFS,
   ...PLAY_DEFS,
+  ...DINO_DEFS,
 } satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof DEFS;

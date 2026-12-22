@@ -103,7 +103,8 @@ ever kept out by a tab left open somewhere.
   stage is built wait in a line. The world answers with `cinemaReady` and `cinemaSound` (`curtain`, `turn`, `pop`).
   `CinemaScene` (`src/engine/world/cinema.ts`) is a proscenium with a bare `PopupBook` inside: the frame and the
   camera stay still, and the paper is scaled and slid behind the opening after `page.shot`, so nothing behind the
-  scenery is ever seen; an iris covers a change of place. The place on the island is made of the `cinema_*` models
+  scenery is ever seen (`PopupBook.scenery`: on the stage it is bigger than a page, and as tall for the wide opening
+  as for the upright one, so both show the same heights); an iris covers a change of place. The place on the island is made of the `cinema_*` models
   (`src/engine/models/cinema.ts`). The screen is `src/ui/screens/Cinema.tsx`: every timer belongs to a turn and a
   new turn forgets the old one; how long a scene stays is `src/ui/screens/cinema/pace.ts` (tested, no DOM).
 - Biblioteca Mágica: `setLibrary(show)` says which stories fly and what the hall shows (`LibraryShow`:

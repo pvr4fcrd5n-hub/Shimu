@@ -114,6 +114,10 @@ read but its subtitles. It is always a theatre, without chapters.
   (`it('film_earth', 0.2, -0.2, { with: { lon: 40 } })`) and it goes smoothly from one to the other. Such a
   thing is declared `'calm'` in `src/data/stories/films/*.ts`.
 - `shot: { x, y, zoom }` on a page moves the camera: `zoom` 1 is the whole stage, 1.8 the closest.
+- The cinema's frame shows a little less than the page: keep who is on it within x ±0.7 and what the words name
+  below the velvet at the top (about y 1.2 with `zoom` 1, less when closer). To compare things from one page to the
+  next, give those pages the same `shot`. Always look at a film in the cinema itself, upright and lying down, and
+  let its movements finish: the page alone hides what the frame cuts.
 - The player and their friends can be in it (`you`, the islanders). One film opens each day, in the order of
   `meta.ts`: put a new one at the end.
 

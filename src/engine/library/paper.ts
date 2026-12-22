@@ -17,6 +17,7 @@ import { Geo, rng, roundRect, starShape, type V3 } from '../kit/geo';
 import { MAT } from '../kit/material';
 import { TAU, damp, hash01, lerp, smoothstep } from '../kit/math';
 import { col, lighten, mix, shade, type ColorLike } from '../kit/palette';
+import { DINO_PROPS, DINO_SETS } from './films/dino';
 import { LIFE_CUTOUTS, LIFE_PROPS, LIFE_SETS } from './films/life';
 import { PLAY_PROPS, PLAY_SETS } from './films/play';
 import { SKY_CUTOUTS, SKY_PROPS, SKY_SETS } from './films/sky';
@@ -37,7 +38,7 @@ export function buildSet(id: SetId, time: TimeId, f: PageFormat, seedAny = 1): P
   const sky = (): Panel => backCard(f, SKY[time], { deco: skyDeco(f, time, seed * 7 + 3) });
 
   switch (id) {
-    default: return { ...LUNARIA_SETS, ...SKY_SETS, ...LIFE_SETS, ...PLAY_SETS }[id](f, time, seed);
+    default: return { ...LUNARIA_SETS, ...SKY_SETS, ...LIFE_SETS, ...PLAY_SETS, ...DINO_SETS }[id](f, time, seed);
     case 'meadow': return {
       light,
       ground: (x, z) => lerpC(lerpC(T('#8FD67E'), T('#B9EB9C'), patch(x, z)), T('#F6E3B4'), onPath(x, z) * 0.95),
@@ -225,6 +226,7 @@ const PAPER_PROPS: Record<string, PropPainter | PaperThing> = {
   ...SKY_PROPS,
   ...LIFE_PROPS,
   ...PLAY_PROPS,
+  ...DINO_PROPS,
   moon: (g, c = '#FFE9A6') => {
     sticker(g, crescent(0.34), crescent(0.34, 0.035), [0, 0.36, 0], { y: [shade(c, 0.04), lighten(c, 0.2)] }, 0.05, 0.62); // it shines by itself: most of its pages are at night
     for (const [x, y, r] of [[-0.24, 0.42, 0.04], [-0.2, 0.24, 0.03], [-0.13, 0.55, 0.026]] as const) g.ball(1, { at: [x, y, 0.028], s: [r, r, 0.008], c: shade(c, 0.1), glow: 0.5 }, 10);

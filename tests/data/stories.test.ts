@@ -32,6 +32,7 @@ const SETS: Record<SetId, string> = {
   bedroom: 'window door moon night sky dawn', silence: 'moon valley', lookout: 'moon hill dawn night',
   cosmos: 'space stars', pueblo: 'village street houses sky', altiplano: 'field sky hills', riverland: 'river field sky hills',
   bloom: 'garden field flowers', hive: 'hive wax', patio: 'garden house', prairie: 'field sky', oyamel: 'forest trees', cacaotal: 'trees shade', ancient: 'pyramid temple', cocina: 'kitchen stove', insides: 'body blood', vessel: 'blood', reciclaje: 'machines',
+  cretaceous: 'valley sky lake ferns plants', dig: 'desert sky hills',
   gamelab: 'workshop screens window toys', pixeland: 'game clouds rainbow sun hills',
 };
 const ROLE_WORDS: Record<string, string[]> = { a: ['twins', 'girl'], b: ['twins', 'girl'], c: ['cousins', 'girl'], bro: ['brother'], papa: ['dad'], mama: ['mom'], abuela: ['grandmother'], fox: ['fox', 'tail', 'whiskers'], boy: ['boy', 'coat', 'scarf'] };

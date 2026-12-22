@@ -113,7 +113,7 @@ export async function showStory(stage: Stage, view: string, params: URLSearchPar
     return;
   }
   if (view === 'covers') {
-    const emblems: EmblemId[] = ['star', 'moon', 'sun', 'heart', 'cloud', 'leaf', 'flower', 'shell', 'snow', 'drop', 'key', 'letter', 'paw', 'crown', 'pixel'];
+    const emblems: EmblemId[] = ['star', 'moon', 'sun', 'heart', 'cloud', 'leaf', 'flower', 'shell', 'snow', 'drop', 'key', 'letter', 'paw', 'crown', 'pixel', 'print'];
     const cs = [['#4F7FC4', '#FFE27A'], ['#8E6BC4', '#B6ECC4'], ['#E8806A', '#FFF0C0'], ['#3FA68E', '#FFE27A'], ['#D9668F', '#FFE3EE'], ['#5B63B8', '#C9D4FF'], ['#E0A03C', '#FFF6DC']];
     emblems.forEach((e, i) => {
       const [color, trim] = cs[i % cs.length], o = coverModel({ color, trim, emblem: e });

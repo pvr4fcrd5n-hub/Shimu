@@ -111,6 +111,10 @@ tree, not after every small edit.
   docs and tests meanwhile, or wait.
 - **Headless 3D** needs software WebGL (`--use-angle=swiftshader --enable-unsafe-swiftshader`);
   without it the canvas is blank and the page looks "broken".
+- **Slow pictures lie about movement.** In a headless browser the game runs at a few frames a second and each
+  frame moves the clock at most 0.05 s, so three real seconds are half a second of animation: a picture shows
+  things on their way and looks like a bug (or hides one). Move the scene's own clock by hand (call its
+  `update(dt, t)` in a loop) and photograph what a child sees after the movement ends.
 - **Robots tap too fast.** A double-tap guard (650 ms) ignored scripted taps; wait between taps.
 - **Real time in tests.** Day/night and day roll-over need a clock flag (`time=11`), never the
   wall clock; core logic takes its clock and randomness from a context object.

@@ -90,6 +90,9 @@ is the part of the work that stays with the lead.
 - **Another time of day is a turn of the hue, not a mix.** Blending every colour towards orange or
   blue gives mud. Send water to lavender and grass to sage at dusk, greens to teal and warm colours to
   violet at night, and let what shines (moon, stars, lamps) shine by itself.
+- **Judge a scene inside its final frame, at every shape.** Films staged on a book page looked perfect there;
+  on the real stage the curtain hid the very thing the words named, and only on tablets. When a scene is shown
+  through a frame, photograph every page through that frame, upright and wide, before the work is called done.
 - For pictures of many pages keep one browser open, let the page be told "go to page n, standing", and
   photograph: a whole book takes seconds. Loading the site once per picture takes minutes.
 - Few words on a page get bigger letters. A word in a coloured chip is a box of its own: the line can

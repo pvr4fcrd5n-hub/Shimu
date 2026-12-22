@@ -52,22 +52,22 @@ export default {
     },
     {
       text: 'Busca a México, con su puntito amarillo. Ahora le da la [luz|light]: es de día.',
-      scene: space([on('lumi', -0.3, 0.62, { y: 0.05, look: 'right', does: 'cheer' })], [sun, it('film_earth', 0.35, -0.05, { y: 0.35, size: 1.45, with: { lon: -66, night: 1, mx: true } })]),
+      scene: space([on('lumi', -0.3, 0.62, { y: 0.05, look: 'right', does: 'cheer' })], [sun, it('film_earth', 0.35, -0.05, { y: 0.27, size: 1.45, with: { lon: -66, night: 1, mx: true } })]),
       shot: { x: 0.2, y: 0.5, zoom: 1.22 },
     },
     {
       text: 'La Tierra sigue girando… y México llega a la orilla de la [sombra|shadow]. Está atardeciendo.',
-      scene: space([on('lumi', -0.3, 0.62, { y: 0.05, look: 'right', does: 'think' })], [sun, it('film_earth', 0.35, -0.05, { y: 0.35, size: 1.45, with: { lon: -95, night: 1, mx: true, ring: true } })]),
+      scene: space([on('lumi', -0.3, 0.62, { y: 0.05, look: 'right', does: 'think' })], [sun, it('film_earth', 0.35, -0.05, { y: 0.27, size: 1.45, with: { lon: -95, night: 1, mx: true, ring: true } })]),
       shot: { x: 0.2, y: 0.5, zoom: 1.22 },
     },
     {
       text: 'Gira otro poquito, y en México ya es de noche. ¡A [dormir|sleep], Pino!',
-      scene: space([on('pino', -0.28, 0.62, { does: 'sleep', size: 0.95 })], [sun, it('film_earth', 0.35, -0.05, { y: 0.35, size: 1.45, with: { lon: -142, night: 1, mx: true } })], 'zzz'),
+      scene: space([on('pino', -0.28, 0.62, { does: 'sleep', size: 0.95 })], [sun, it('film_earth', 0.35, -0.05, { y: 0.27, size: 1.45, with: { lon: -142, night: 1, mx: true } })], 'zzz'),
       shot: { x: 0.2, y: 0.5, zoom: 1.22 },
     },
     {
       text: 'Pero mira el puntito [rosa|pink]: es Japón. Allá, en ese mismo momento, ¡es de día!',
-      scene: space([on('pino', -0.28, 0.62, { does: 'sleep', size: 0.95 }), on('lumi', 0.74, 0.55, { y: 0.1, look: 'left', does: 'cheer', size: 0.85 })], [sun, it('film_earth', 0.35, -0.05, { y: 0.35, size: 1.45, with: { lon: -174, night: 1, mx: true, jp: true } })]),
+      scene: space([on('pino', -0.28, 0.62, { does: 'sleep', size: 0.95 }), on('lumi', 0.74, 0.55, { y: 0.1, look: 'left', does: 'cheer', size: 0.85 })], [sun, it('film_earth', 0.35, -0.05, { y: 0.27, size: 1.45, with: { lon: -174, night: 1, mx: true, jp: true } })]),
       shot: { x: 0.2, y: 0.5, zoom: 1.22 },
     },
     {

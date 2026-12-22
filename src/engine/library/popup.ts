@@ -83,8 +83,8 @@ export class PopupBook {
   /** Everything that lies on the table: shifts sideways as the book opens. */
   private body = new THREE.Group();
   private f: PageFormat = TALL;
-  /** The size of the scenery. On the bare stage it is wider and taller than a page: its edges stay behind the frame of the cinema. */
-  get scenery(): PageFormat { return this.bare ? { hw: this.f.hw * 1.12, hd: this.f.hd, back: this.f.back * 1.12 } : this.f; }
+  /** The size of the scenery. On the bare stage it is wider and taller than a page, and as tall in both formats: its edges stay behind the frame of the cinema. */
+  get scenery(): PageFormat { return this.bare ? { hw: this.f.hw * (this.f === WIDE ? 1.2 : 1.12), hd: this.f.hd, back: TALL.back * 1.12 } : this.f; }
   private story: Story | null = null; private who: StoryCast = { you: null, pet: null };
   private pages = new Map<number, PageBuilt>();
   private stages = new Map<string, Stage>();
@@ -411,7 +411,8 @@ export class PopupBook {
       best.pivot.visible = false; best.to = 0; best.spring.x = 0;
       this.send(p, { x: g.position.x, y: best.trip ? g.position.y : best.y, z: g.position.z, yaw: best.yawNow, size: g.scale.x / k });
     }
-    for (const q of left) q.to = 0;
+    // all the rest leave, also those still waiting to stand up (a quick finger turns the page before they do)
+    for (const q of was.pieces) q.to = 0;
     this.seat(b);
     this.enter(fresh, 0.05);
     this.fx.set(b.page.scene.fx ?? null);

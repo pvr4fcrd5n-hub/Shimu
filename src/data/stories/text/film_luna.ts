@@ -56,17 +56,17 @@ export default {
     {
       text: 'Unos días después asoma una orillita de luz. ¡La vemos [crecer|grow]!',
       scene: space([on('lumi', 0.78, 0.62, { y: 0.02, look: 'left', does: 'surprise', size: 0.75 })], trip(0.13)),
-      shot: { x: 0.15, y: 0.5, zoom: 1.1 },
+      shot: { x: 0.15, y: 0.46, zoom: 1.05 },
     },
     {
       text: 'Una semana después de la luna nueva, vemos la [mitad|half] de su cara. Es el cuarto creciente.',
       scene: space([on('lumi', 0.78, 0.62, { y: 0.02, look: 'left', does: 'nod', size: 0.75 })], trip(0.25)),
-      shot: { x: 0.15, y: 0.5, zoom: 1.1 },
+      shot: { x: 0.15, y: 0.46, zoom: 1.05 },
     },
     {
       text: 'Y cuando está del otro lado, vemos toda su cara encendida. ¡Luna [llena|full]!',
       scene: space([on('lumi', -0.2, 0.68, { y: 0.02, look: 'right', does: 'dance', size: 0.75 })], trip(0.5), 'sparkles'),
-      shot: { x: 0.15, y: 0.5, zoom: 1.1 },
+      shot: { x: 0.15, y: 0.46, zoom: 1.05 },
     },
     {
       text: 'Luego vemos [menos|less] y menos. Es el cuarto menguante.',
