@@ -92,6 +92,59 @@ export function align(want, got) {
   return { at, errors: cost[n * W + m] };
 }
 
+/**
+ * What was heard, with the words put together and taken apart as they had to be said: "sail fish" is the
+ * "sailfish" of the line, and "trajotito" its "trajo Tito". `heard`: [{ w, s, e }] (seconds).
+ */
+export function asSaid(want, heard) {
+  const known = new Set(want), pairs = new Map(want.slice(1).map((w, i) => [want[i] + w, [want[i], w]])), out = [];
+  for (let j = 0; j < heard.length; j++) {
+    const a = heard[j], b = heard[j + 1], both = b && a.w + b.w, two = !known.has(a.w) && pairs.get(a.w);
+    if (both && known.has(both) && !pairs.has(both)) { out.push({ w: both, s: a.s, e: b.e }); j++; }
+    else if (two) { const m = a.s + ((a.e - a.s) * two[0].length) / a.w.length; out.push({ w: two[0], s: a.s, e: m }, { w: two[1], s: m, e: a.e }); }
+    else out.push(a);
+  }
+  return out;
+}
+
+/**
+ * Where the lines of a recording end, by its pauses alone: of the pauses (`[from, to]`, in order), as many as
+ * there are edges, so that every line lasts what its letters ask for and the pauses taken are the long ones.
+ * It knows nothing of the words, so it still works where the recogniser gets lost (two languages in a line).
+ * `chars`: how long each line is. Returns the index of the pause after each line but the last, or null.
+ */
+export function edgesByPauses(chars, pauses, from, to) {
+  const n = chars.length, m = pauses.length;
+  if (m < n - 1) return null;
+  const still = pauses.reduce((a, [x, y]) => a + y - x, 0), rate = (to - from - still) / chars.reduce((a, c) => a + c + 4, 0);
+  const long = pauses.map(([x, y]) => y - x).sort((a, b) => b - a)[Math.min(m, n) - 1] || 1;
+  const quiet = [0];
+  for (const [x, y] of pauses) quiet.push(quiet[quiet.length - 1] + y - x);
+  /** Line `i` said between the pauses `a` and `b` (−1 and m: the ends of the recording). */
+  const odd = (i, a, b) => {
+    const s = a < 0 ? from : pauses[a][1], e = b >= m ? to : pauses[b][0], said = e - s - (quiet[Math.min(b, m)] - quiet[a + 1]);
+    return said <= 0 ? 99 : Math.log(said / ((chars[i] + 4) * rate)) ** 2 * 6;
+  };
+  const short = p => Math.max(0, 1 - (pauses[p][1] - pauses[p][0]) / long) * 2;
+  let best = Array.from({ length: m }, (_, p) => odd(0, -1, p) + short(p));
+  const back = [];
+  for (let i = 1; i < n - 1; i++) {
+    const next = new Array(m).fill(Infinity), whence = new Array(m).fill(-1);
+    for (let p = i; p < m; p++) for (let q = p - 1; q >= i - 1 && q >= p - 40; q--) {
+      const c = best[q] + odd(i, q, p) + short(p);
+      if (c < next[p]) { next[p] = c; whence[p] = q; }
+    }
+    best = next; back.push(whence);
+  }
+  if (n < 2) return [];
+  let p = -1, low = Infinity;
+  for (let q = n - 2; q < m; q++) { const c = best[q] + odd(n - 1, q, m); if (c < low) { low = c; p = q; } }
+  if (p < 0) return null;
+  const out = [p];
+  for (let i = back.length - 1; i >= 0; i--) out.unshift(p = back[i][p]);
+  return out;
+}
+
 /** 0 = the same word, 0.5 = nearly, 1.1 = another one (a little dearer than leaving one out, so far words are not paired). */
 function unlike(a, b) {
   if (a === b) return 0;

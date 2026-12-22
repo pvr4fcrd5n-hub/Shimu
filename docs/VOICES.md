@@ -1,4 +1,10 @@
-# Shimu — Recorded voices
+# Shimu — Voices
+
+**Record only what never changes and is heard often**: the stories, the films, their English words, what the
+friends say, hide-and-seek. Lessons, chores, letters and anything a parent types are read by the device: a new
+task must never need a recording.
+
+# Recorded voices
 
 Everything the game reads aloud goes through `audio.say(text, lang, { who?, plain? })`. If there is a
 recording of that exact line it is played; if there is none, or it does not sound within 1.2 s, the
@@ -15,7 +21,8 @@ With an empty `public/voces/index.json` the game is exactly the one without reco
   in English by the English narrator (`byTeacher` in `src/ui/spoken.ts`).
 - **Names are never recorded** (this repository is public, and names differ in every family). Those lines
   keep the device's voice, unless they can be said without the name: `plain` is that line ("¡Hola! Soy
-  Lumi." for "¡Hola, Ana! Soy Lumi."), and then it is what is heard.
+  Lumi." for "¡Hola, Ana! Soy Lumi."), and then it is what is heard. In a story `unnamedText`
+  (`src/data/stories/read.ts`) makes that line, and gives none when the page makes no sense without the name.
 - Recordings are not files of the build (`src/app/offlineFiles.ts`): an update never downloads them. The
   service worker keeps each one when it is first heard (cache `shimu-voces-v1`), and Zona de papás → Opciones →
   "Voces grabadas" keeps them all. The page drops from there the ones that `index.json` no longer has.
@@ -30,15 +37,20 @@ need a python with `faster-whisper` and `numpy`: `export VOCES_PYTHON=/path/to/p
 ```
 node tools/voces/collect.mjs --out work/lines.json                     # every line the game can say
 node tools/voces/pack.mjs --lines work/lines.json --out work \
-     --group cuentos,cine,palabras --skip lu_,ajustes --missing        # batch-01.txt, batch-01.json, …
+     --group cuentos,cine,palabras,amigos --skip ajustes --missing      # batch-01.txt, batch-01.json, …
 # record each batch-NN.txt in ONE take, a short rest at every blank line → work/batch-NN.mp3 (or .wav)
 node tools/voces/cut.mjs work/batch-01.json work/batch-02.json …       # → public/voces
-node tools/voces/check.mjs --lines work/lines.json                     # listens to all of them again
+node tools/voces/check.mjs --lines work/batch-01.doubts.json           # listens again to the ones in doubt
 npm test && npm run build && node tools/check-offline.mjs
 ```
 
 - Groups: `cuentos` (with the Lunaria chapters, `lu_…`), `cine`, `palabras` (English), `lecciones`
   (`--skip :calc:` leaves out the sums made up by the game), `amigos` (each friend their own batches: `--who tula`). One batch = one voice, one language, one group.
+- What is read is not always what is written: `pack` writes numbers, signs and "Ji, ji" as they are said
+  (`tools/voces/say.mjs`); the id is still that of the line as the game has it.
+- `cut` finds the lines by their words and, where those are in doubt, by the pauses and the length of each line (a
+  voice that mixes two languages). What it heard differently goes to `batch-NN.doubts.json`. A line in two
+  languages, a "Rrrr… ¡fiuuu!" or a loose word like "knee" is nearly always a false alarm.
 - If the studio gives the time of every word, save it as `batch-NN.words.json`
   (`[{"w":"Había","s":0.31,"e":0.62}, …]`, seconds): it is quicker and better than the recogniser.
 - Record at a natural, calm speed: it is the setting's normal one (0.95); the others stretch it without changing

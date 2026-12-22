@@ -89,6 +89,14 @@
       "title": "¡Hoy abre el cine!",
       "body": "¡Hola, hola! En la playa pusimos una pantalla, cojines y palomitas. Es el Cine Luciérnaga y cada día estrena una película corta: una gota que viaja por el mundo, unas mariposas que cruzan tres países, un volcán visto por dentro… Al final hay preguntas y un boleto con tu nombre. ¿Me apartas un cojín? Te dejo una cajita para las palomitas.",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-13",
+      "to": "all",
+      "from": "Miss Robin",
+      "title": "Hide and seek!",
+      "body": "Hello! ¡Hola! Tengo un juego nuevo: las escondidas, hide and seek. Te espero en la base de las manitas, junto al Nido. Tú te tapas los ojos, contamos en inglés y… ready or not, here I come! Si alguien se esconde muy bien, te doy pistas. Y otra sorpresa: ¡ahora cada amigo de la isla tiene su propia voz! Escúchala cuando platiques. Te dejo una cajita. See you soon!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

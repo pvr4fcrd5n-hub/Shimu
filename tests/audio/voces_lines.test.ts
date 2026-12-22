@@ -12,6 +12,7 @@ import { loadStory } from '../../src/data/stories';
 import { BOOK_NAMES, familyCast, familyNames } from '../../src/data/stories/family';
 import { plainText, storyText, textSegs, unnamedText } from '../../src/data/stories/read';
 import { byTeacher, filmToday, teacherOf, welcomeLines } from '../../src/ui/spoken';
+import { asSaid, edgesByPauses } from '../../tools/voces/lib.mjs';
 import { collectLines } from '../../tools/voces/lines';
 
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
@@ -75,5 +76,26 @@ describe('the lines to record', () => {
     for (const l of lines) { expect(l.text).not.toMatch(/[{}]/); if (l.group !== 'lecciones') expect(l.text).not.toMatch(new RegExp(`(^|[^\\p{L}])(${[BOOK_NAMES.a, BOOK_NAMES.b, BOOK_NAMES.bro].join('|')})([^\\p{L}]|$)`, 'u')); }
   });
 
+  it('hide-and-seek: Miss Robin counts and says the places, and whoever is found answers', () => {
+    expect(has('en', 'one', 'robin')?.group).toBe('amigos');
+    expect(has('en', 'Ready or not, here I come!', 'robin')?.group).toBe('amigos');
+  });
   it('every id once', () => expect(new Set(lines.map(l => l.id)).size).toBe(lines.length));
+});
+
+describe('cutting a recording into its lines', () => {
+  it('puts together the words the recogniser took apart, and takes apart the ones it put together', () => {
+    const at = (w: string, s: number, e: number) => ({ w, s, e });
+    expect(asSaid(['sailfish'], [at('sail', 1, 1.3), at('fish', 1.3, 1.8)])).toEqual([at('sailfish', 1, 1.8)]);
+    expect(asSaid(['que', 'trajo', 'tito'], [at('que', 0, 0.2), at('trajotito', 0.2, 1.1)]).map(x => x.w)).toEqual(['que', 'trajo', 'tito']);
+    expect(asSaid(['flying', 'fish'], [at('flying', 0, 1), at('fish', 1, 2)])).toHaveLength(2);
+  });
+
+  it('finds the lines by their pauses when the words are of no use', () => {
+    // three lines (10, 40 and 20 letters) at 10 letters a second; the second one stops twice to breathe
+    const pauses: [number, number][] = [[100, 150], [250, 262], [400, 412], [574, 640]];
+    expect(edgesByPauses([10, 40, 20], pauses, 0, 860)).toEqual([0, 3]);
+    expect(edgesByPauses([10], pauses, 0, 860)).toEqual([]);
+    expect(edgesByPauses([5, 5, 5], [[10, 20]], 0, 100)).toBeNull();
+  });
 });

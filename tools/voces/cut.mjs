@@ -8,7 +8,8 @@
  * with the time of every word, in seconds: [{"w":"Había","s":0.31,"e":0.62}, …]. Without it the words are
  * found by the local recogniser (recognise.py; --python or VOCES_PYTHON says which python has it).
  *
- * Each line is cut in the middle of the pause round it, trimmed, made as loud as the rest and
+ * Each line is cut in the middle of the pause round it (found by the words; where those are in doubt, by the
+ * length of the lines and of the pauses alone, which is how a voice that mixes two languages is cut), trimmed, made as loud as the rest and
  * written as `<id>.<hash>.mp3` (mono, 24 kHz, 48 kbps) with the start of every word inside; index.json is
  * brought up to date. Cutting a batch again replaces only its own lines. What was heard is compared with what
  * had to be said, and the lines that are in doubt go to batch-NN.doubts.json, for check.mjs.
@@ -16,7 +17,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { HERE, RATE, VOICES_DIR, align, bareWords, db, decode, doubts, encode, longestPause, options, peakOf, plainWords, run, speechLevel, wordsOf } from './lib.mjs';
+import { HERE, RATE, VOICES_DIR, align, asSaid, bareWords, db, decode, doubts, edgesByPauses, encode, howFar, longestPause, options, peakOf, plainWords, run, speechLevel, wordsOf } from './lib.mjs';
 
 /** Kept before the first sound and after the last one, and how soft the edges are (seconds). */
 const LEAD = 0.06, TAIL = 0.18, FADE_IN = 0.008, FADE_OUT = 0.05;
@@ -68,10 +69,13 @@ function cut(path) {
   const floor = Math.min(db(level) - NEAREST, Math.max(db(level) - QUIET, noise + OVER_NOISE));
 
   // what was heard, word by word (one entry may be several: "2,000" or "ma-ri-po-sa")
-  const heard = [];
-  for (const x of words) { const p = plainWords(x.w, batch.lang); p.forEach((w, i) => heard.push({ w, s: x.s + ((x.e - x.s) * i) / p.length, e: x.s + ((x.e - x.s) * (i + 1)) / p.length })); }
+  let heard = [];
+  const joined = [];
+  for (const x of words) { const p = joined.at(-1); if (p && /\d$/.test(p.w) && /^[.,]\d{3}/.test(x.w)) joined[joined.length - 1] = { w: p.w + x.w, s: p.s, e: x.e }; else joined.push(x); }
+  for (const x of joined) { const p = plainWords(x.w, batch.lang); p.forEach((w, i) => heard.push({ w, s: x.s + ((x.e - x.s) * i) / p.length, e: x.s + ((x.e - x.s) * (i + 1)) / p.length })); }
   // what was read: the line as it is said (say.mjs), with its numbers in words
   const want = batch.lines.flatMap((l, line) => bareWords(l.said ?? l.text).map(w => ({ w, line })));
+  heard = asSaid(want.map(x => x.w), heard);
   const { at } = align(want.map(x => x.w), heard.map(x => x.w));
   // a word that was not heard is somewhere between its neighbours
   const time = at.map(j => (j < 0 ? null : { s: heard[j].s, e: heard[j].e }));
@@ -101,6 +105,29 @@ function cut(path) {
   }
   edges.push(c.length);
 
+  // The same edges found without the words. Where the two do not agree, the way that leaves fewer lines in doubt.
+  const heardIn = (i, e) => heard.filter(h => mid(h) > e[i] && mid(h) <= e[i + 1]).map(h => h.w), saidIn = i => want.slice(first[i], last[i] + 1).map(x => x.w);
+  const charsOf = l => [...(l.said ?? l.text)].length, pauses = silences(c, 0, c.length - 1, floor), inside = pauses.filter(([a, b]) => a > 0 && b < c.length);
+  const from = pauses[0]?.[0] === 0 ? pauses[0][1] : 0, to = pauses.at(-1)?.[1] >= c.length ? pauses.at(-1)[0] : c.length;
+  const alt = edgesByPauses(batch.lines.map(charsOf), inside, from, to)?.map(p => (inside[p][0] + inside[p][1]) / 2);
+  let moved = 0;
+  if (alt) {
+    alt.unshift(0); alt.push(c.length);
+    const odd = (e, i) => {
+      const got = heardIn(i, e), said = saidIn(i), seconds = (Math.min(e[i + 1], to) - Math.max(e[i], from)) / 100;
+      return doubts({ said, got, chars: charsOf(batch.lines[i]), seconds, sharp: [e[i], e[i + 1]].some(x => x > 0 && x < c.length && c[Math.floor(x)] > floor) }).length + howFar(said, got) / 10;
+    };
+    for (let k = 1; k < n; k++) {
+      let end = k;
+      while (end < n && Math.abs(edges[end] - alt[end]) >= 15) end++;
+      if (end === k) continue;
+      const sum = e => { let t = 0; for (let i = k - 1; i < end; i++) t += odd(e, i); return t; };
+      const mixed = edges.map((x, i) => (i >= k && i < end ? alt[i] : x));
+      if (sum(mixed) < sum(edges) - 0.01) for (let i = k; i < end; i++) { edges[i] = alt[i]; moved++; }
+      k = end;
+    }
+  }
+
   const roof = 10 ** (PEAK / 20), gainOf = (lv, pk) => Math.min(10 ** (LEVEL / 20) / Math.max(1e-6, lv), roof / Math.max(1e-6, pk));
   const shared = gainOf(level, peakOf(pcm)), done = [];
   batch.lines.forEach((l, i) => {
@@ -117,18 +144,18 @@ function cut(path) {
     const starts = [];
     for (let k = 0, at = 0; k < wordsOf(l.text).length; k++) { const j = of.indexOf(k); if (j >= 0) at = saidAt[j]; starts.push(at); }
     // what was heard between its two edges, against what had to be said
-    const got = heard.filter(h => mid(h) > edges[i] && mid(h) <= edges[i + 1]).map(h => h.w), said = want.slice(first[i], last[i] + 1).map(x => x.w);
+    const got = heardIn(i, edges), said = saidIn(i);
     const why = doubts({ said, got, chars: [...(l.said ?? l.text)].length, seconds: clip.length / RATE, still: longestPause(clip), sharp: [edges[i], edges[i + 1]].some(e => e > 0 && e < c.length && c[Math.floor(e)] >= floor) });
     done.push({ l, mp3: clip.length > RATE / 20 ? encode(clip, starts) : null, seconds: clip.length / RATE, why, got: got.join(' ') });
   });
-  return { batch, done };
+  return { batch, done, moved };
 }
 
 mkdirSync(out, { recursive: true });
 const indexFile = join(out, 'index.json');
 let doubtful = 0;
 for (const path of rest) {
-  const { batch, done } = cut(resolve(path));
+  const { batch, done, moved } = cut(resolve(path));
   const index = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')) : { v: 1, clips: {} }, files = readdirSync(out);
   let bytes = 0, seconds = 0;
   for (const { l, mp3, seconds: s } of done) {
@@ -146,6 +173,6 @@ for (const path of rest) {
   const again = done.filter(d => d.why.length);
   writeFileSync(path.replace(/\.json$/, '.doubts.json'), JSON.stringify({ lang: batch.lang, lines: again.map(({ l, why, got }) => ({ id: l.id, from: l.from, who: batch.who, group: batch.group, lang: batch.lang, text: l.text, why, got })) }, null, 1));
   doubtful += again.length;
-  console.log(`${batch.batch}: ${done.length} clips, ${seconds.toFixed(0)} s, ${(bytes / 1e6).toFixed(2)} MB${again.length ? `, ${again.length} to listen to again` : ''}`);
+  console.log(`${batch.batch}: ${done.length} clips, ${seconds.toFixed(0)} s, ${(bytes / 1e6).toFixed(2)} MB${moved ? `, ${moved} edges by the pauses` : ''}${again.length ? `, ${again.length} to listen to again` : ''}`);
 }
 if (doubtful) console.log(`${doubtful} in all to listen to again: node tools/voces/check.mjs --lines <batch-NN.doubts.json>`);
