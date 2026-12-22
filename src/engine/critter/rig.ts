@@ -19,6 +19,7 @@ import { col, mix, shade, type ColorLike } from '../kit/palette';
 import { Spring, TAU, clamp, clamp01, damp, easeInOut, hash01, lerp, smoothstep } from '../kit/math';
 import { furShell } from '../kit/fur';
 import { CALM, Face, type Mood } from './face';
+import { HatFit } from './hatfit';
 import { mark, noseGeo, padOf, pawArm, pawLeg, radiusAt, weightOf, within, type Mark } from './sculpt';
 import { SPECIES_DEFS, type Cols, type HeadCtx, type SpeciesDef } from './species';
 
@@ -179,7 +180,7 @@ export function headCtx(def: SpeciesDef): Head {
     return g;
   };
 
-  return { a, b, c, cy, cz, P, F, D, Q, FQ, skull, muzzleAt, fur: 1, hat: false, mark: () => { /* set when the head is painted */ } };
+  return { a, b, c, cy, cz, P, F, D, Q, FQ, skull, muzzleAt, fur: 1, hat: false, room: () => Infinity, mark: () => { /* set when the head is painted */ } };
 }
 
 /** The colour and the fur of a head, at any point of its skull (in head space). */
@@ -446,6 +447,8 @@ export class Critter {
     // marks are gathered first: the skull has their colours too and no fur under them, so nothing shows through
     H.mark = (_g, m) => { if (!H.hat || m.y < 0.1) marks.push(m); };
     H.fur = F; H.hat = !!o.head?.head; H.hood = !!o.head?.hood;
+    const hat = o.head?.head && !o.head.hood ? new HatFit(o.head.head, this.hatXf(), H) : null;
+    H.room = (x, y, z) => hat?.room(x, y, z) ?? Infinity;
     def.headExtras?.(hg, c, H, look.marking);
     const painted = (p: THREE.Vector3, n: number): THREE.Color => { const k = skin.color(p); if (p.z > H.cz) for (let i = 0; i < n; i++) k.lerp(col(marks[i].c), weightOf(marks[i], p.x, p.y - H.cy)); return k; };
     hg.add(H.skull(), { c: { fn: p => painted(p, marks.length) }, fuzz: p => { let f = skin.fuzz(p); if (p.z > H.cz) for (const m of marks) f *= smoothstep(0.55, 0.95, within(m, p.x, p.y - H.cy)); return f; } });
@@ -470,7 +473,7 @@ export class Critter {
       const piv = side === 1 ? this.earPivL : this.earPivR, grp = side === 1 ? this.earL : this.earR;
       const eg = new Geo();
       const place = def.ear?.(side, eg, c, H) ?? null;
-      piv.visible = !!place && !this.tuck;
+      piv.visible = !!place && !this.tuck && !hat?.stub(eg, place);
       if (place) {
         piv.position.set(place.at[0], place.at[1], place.at[2]);
         const r = place.rot ?? [0, 0, 0];

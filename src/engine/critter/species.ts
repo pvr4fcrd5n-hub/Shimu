@@ -36,6 +36,8 @@ export interface HeadCtx {
   hat: boolean;
   /** Its whole head is in a hood: no tufts at the cheeks, no mane outside. */
   hood?: boolean;
+  /** How far off the skull there is room in a direction, under the hat it wears (Infinity where there is none). */
+  room(dx: number, dy: number, dz: number): number;
 }
 
 export interface PartPlace { at: V3; rot?: V3 }
@@ -390,13 +392,32 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
       g.add(horn, { at: top, rot: [0.36, 0, 0], c: { y: ['#FFC857', '#FFF6CC'] }, glow: 0.45 });
       // the mane: long soft locks that part behind the horn, fall over the ears and curl out at the cheeks
       if (H.hood) return;
-      const hair = [c.accent, ...HAIR], n = 9;
-      for (let i = 0; i < n; i++) {
-        const v = i / (n - 1), a = 0.3 - v * 2.25, y = Math.cos(a), z = Math.sin(a), s = i % 2 ? 1 : -1, back = Math.min(0, z) * 0.35;
-        // what a hat covers lies flat on the head, so no lock comes through its crown or its brim
-        const under = H.hat ? Math.min(1, Math.max(0, (y - 0.05) / 0.3)) : 0, up = 0.034 - under * 0.054;
-        lock(g, [H.D(-0.1 * s, y, z, -0.012), H.D(0.22 * s, y, z - 0.03, up), H.D(0.56 * s, y * 0.78, z - 0.1, 0.036 - under * 0.072), H.D(0.86 * s, y * 0.4 - 0.04, z * 0.75 - 0.14, 0.04 - under * 0.028), H.D(0.95 * s, y * 0.1 - 0.24, back - 0.16, 0.024), H.D(0.9 * s, -0.5 - v * 0.12, back - 0.06, 0.062)],
-          0.056 - under * 0.006 - v * 0.008, { c: { y: [mix(hair[i % hair.length], '#FFFFFF', 0.16), hair[i % hair.length]] } as unknown as ColorLike, fuzz: c.f * 0.55 }, 22);
+      const hair = [c.accent, ...HAIR];
+      // a lock follows the head along `path` (directions, with how far off it lies); whatever hat there is presses it
+      const strand = (path: [number, number, number, number][], r: number, color: ColorLike, seg = 26): void => {
+        const flat = (d: [number, number, number, number]): V3 => H.D(d[0], d[1], d[2], Math.min(d[3], H.room(d[0], d[1], d[2]) - r * 1.25));
+        lock(g, path.map(flat), r, { c: { y: [mix(color, '#FFFFFF', 0.16), color] } as unknown as ColorLike, fuzz: c.f * 0.55 }, seg);
+      };
+      // behind, a waterfall of colours from the whorl down to the nape, and each tip curls out a little
+      const fall = (i: number, k: number, from: number, to: number, lift: number, r: number, color: ColorLike, n: number): void => {
+        const path: [number, number, number, number][] = [];
+        for (let j = 0; j <= n; j++) {
+          const t = j / n, th = from + (to - from) * t, a = k * 0.36 * (0.84 + 0.16 * t) + Math.sin(t * 5.2 + i * 1.3) * 0.045 * t;
+          path.push([Math.sin(th) * Math.sin(a), Math.cos(th), -Math.sin(th) * Math.cos(a) - 0.16 * (1 - t), lift + 0.024 * Math.sin(Math.min(1, t * 1.7) * Math.PI / 2) + smooth(0.74, 1, t) * 0.05]);
+        }
+        strand(path, r, color, n * 2 + 4);
+      };
+      for (let i = 0; i < 8; i++) { const k = i - 3.5; fall(i + 9, k, 1.15, 2.1 - Math.abs(k) * 0.03, -0.014, 0.058, shade(hair[(i + 3) % hair.length], 0.07), 5); }
+      for (let i = 0; i < 9; i++) { const k = i - 4; fall(i, k, 0.16 + Math.abs(k) * 0.03, 2.2 - Math.abs(k) * 0.045 + (i % 2) * 0.12, 0.014, 0.064 - Math.abs(k) * 0.0015, hair[(i + 1) % hair.length], 10); }
+      // at the sides, locks that part behind the horn and fall over the ears to the cheeks
+      for (let i = 0; i < 6; i++) {
+        const a = 0.3 - i * 0.24, y = Math.cos(a), z = Math.sin(a), s = i % 2 ? 1 : -1, path: [number, number, number, number][] = [];
+        const key = [[-0.1 * s, y, z, -0.012], [0.22 * s, y, z - 0.03, 0.034], [0.56 * s, y * 0.78, z - 0.1, 0.036], [0.86 * s, y * 0.4 - 0.04, z * 0.75 - 0.14, 0.04], [0.95 * s, y * 0.1 - 0.24, z * 0.35 - 0.2, 0.024], [0.9 * s, -0.5 - i * 0.02, z * 0.35 - 0.1, 0.062]];
+        for (let j = 0; j < key.length; j++) { // (twice as many points, so that a brim presses it only where it is)
+          path.push(key[j] as [number, number, number, number]);
+          if (j < key.length - 1) path.push(key[j].map((q, n) => (q + key[j + 1][n]) / 2) as [number, number, number, number]);
+        }
+        strand(path, 0.056 - i * 0.001, hair[i % hair.length]);
       }
       if (!H.hat) { // the forelock, to one side of the horn
         lock(g, [H.D(0.02, 0.96, 0.34, 0.0), H.D(0.22, 0.86, 0.54, 0.03), H.D(0.42, 0.62, 0.7, 0.026), H.D(0.52, 0.36, 0.8, 0.02)], 0.05, { c: hair[2], fuzz: c.f * 0.5 }, 14);
