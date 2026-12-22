@@ -475,10 +475,11 @@ describe('the deploy settings', () => {
     const all = headerRules().get('/*');
     expect(all).toBeDefined();
     const csp = all!.get('content-security-policy') ?? '';
-    for (const rule of ["default-src 'self'", "script-src 'self'", "connect-src 'self'", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"]) {
+    for (const rule of ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "connect-src 'self' blob:", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"]) {
       expect(csp.split(';').map(s => s.trim()), rule).toContain(rule);
     }
-    expect(csp).not.toContain('unsafe-eval');
+    // (the natural voice is WebAssembly that reads its own copy through blob addresses: docs/VOICES.md)
+    expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).not.toMatch(/https?:|\*/);
     // scripts are never inline (styles may be: the UI sets a few by hand)
     expect(csp.split(';').find(s => s.trim().startsWith('script-src'))).not.toContain('unsafe-inline');

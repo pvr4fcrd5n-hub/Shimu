@@ -10,7 +10,7 @@ and `docs/ART_BIBLE.md` (look) before touching anything.
 src/core/     pure game logic. NO DOM, NO three, NO preact. Unit-tested.      imports: core + TYPES from data/schema (catalogs arrive through ctx.data)
 src/data/     static catalogs as typed plain data (items, NPCs, islands…)     imports: core/types only
 src/engine/   three.js world: rendering, characters, islands, input            imports: core/types, data
-src/audio/    WebAudio synth (sfx, generative music) and read-aloud (recordings, TTS)  imports: core/types
+src/audio/    WebAudio synth (sfx, generative music) and read-aloud (recordings, natural voice, TTS)  imports: core/types
 src/ui/       Preact screens, HUD, panels, lesson player, parent area          imports: core, data, audio, engine/api (types + thumbnails only)
 src/app/      boot, bridge (engine ↔ core ↔ ui), debug API                     imports: everything
 src/dev/      asset/UI galleries for visual checks (not shipped to players)
@@ -163,16 +163,18 @@ Non-persistent UI state (open panel, dialogue, running lesson) lives in `src/ui/
 All player text is Spanish (Mexico), informal, short; terms must match the design's glossary.
 Touch targets >= 52 px, body text >= 17 px, safe-area padding, works at 390x844 and 1180x820.
 No `alert/confirm/prompt`, no downloads, no external links, no network calls except
-same-origin relative `fetch` of `content/`, `remote/` and `voces/`.
+same-origin relative `fetch` of `content/`, `remote/`, `voces/` and, when a parent asks, `voz/`.
 
 ## Read-aloud (docs/VOICES.md)
 
 `app.say(text, lang?, { who?, plain? })` → `audio.say` → `src/audio/tts.ts` `speak()`: a recorded line when there is
 one (`voices.ts` finds it by the hash of its text, `clipSet.ts` fetches it, `clipPlayer.ts` plays it on one
+`<audio>`), the natural voice where a parent downloaded it (`natural.ts`, a neural voice in a worker, played by the same
 `<audio>`), the device's voice otherwise. `onEnd` fires exactly once either way. Screens call `audio.prepare(lines)`
 for what comes next. Sentences a screen puts together itself live in `src/ui/spoken.ts`, shared with the tools
 that make the recordings (`tools/voces/`). `public/voces/` is outside the build's list of files: the service
-worker keeps it in its own cache (`shimu-voces-v1`), which updates do not touch.
+worker keeps it in its own cache (`shimu-voces-v1`), which updates do not touch. So is `public/voz/` (the natural
+voice and its code): the page keeps it in `shimu-voz-v1`, and `sw.js` only answers from there.
 
 ## Family cloud (optional sync between the family's devices)
 

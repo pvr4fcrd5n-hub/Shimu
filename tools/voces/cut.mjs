@@ -73,7 +73,7 @@ function cut(path) {
   const joined = [];
   for (const x of words) { const p = joined.at(-1); if (p && /\d$/.test(p.w) && /^[.,]\d{3}/.test(x.w)) joined[joined.length - 1] = { w: p.w + x.w, s: p.s, e: x.e }; else joined.push(x); }
   for (const x of joined) { const p = plainWords(x.w, batch.lang); p.forEach((w, i) => heard.push({ w, s: x.s + ((x.e - x.s) * i) / p.length, e: x.s + ((x.e - x.s) * (i + 1)) / p.length })); }
-  // what was read: the line as it is said (say.mjs), with its numbers in words
+  // what was read: the line as it is said (src/audio/say.ts), with its numbers in words
   const want = batch.lines.flatMap((l, line) => bareWords(l.said ?? l.text).map(w => ({ w, line })));
   heard = asSaid(want.map(x => x.w), heard);
   const { at } = align(want.map(x => x.w), heard.map(x => x.w));

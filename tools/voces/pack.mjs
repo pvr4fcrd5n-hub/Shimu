@@ -18,7 +18,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { VOICES_DIR, options } from './lib.mjs';
-import { sayLine } from './say.mjs';
+import { sayLine } from '../../src/audio/say.ts';
 
 const { opt, usage } = options(import.meta.url);
 const file = opt('lines'), out = opt('out');

@@ -240,5 +240,5 @@ describe('the site\'s recordings', () => {
 });
 
 it('the recordings are not in the list of files an update downloads', () => {
-  expect(['voces/index.json', 'voces/aa.t1.mp3', 'sw.js', 'index.html', '_headers', 'assets/a.js', 'content/index.json'].filter(keptOffline)).toEqual(['assets/a.js', 'content/index.json']);
+  expect(['voces/index.json', 'voces/aa.t1.mp3', 'voz/index.json', 'voz/model-1.a.bin', 'voz/phonon.a.js', 'sw.js', 'index.html', '_headers', 'assets/a.js', 'content/index.json'].filter(keptOffline)).toEqual(['assets/a.js', 'content/index.json']);
 });

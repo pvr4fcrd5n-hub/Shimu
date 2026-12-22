@@ -15,7 +15,7 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { sayLine } from './say.mjs';
+import { sayLine } from '../../src/audio/say.ts';
 import { HERE, RATE, VOICES_DIR, align, db, decode, letters, options, peakOf, plainWords, run, speechLevel, wordsOf } from './lib.mjs';
 
 const { opt, usage } = options(import.meta.url);

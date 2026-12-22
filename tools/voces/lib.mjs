@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { numberEn, numberEs } from './say.mjs';
+import { numberEn, numberEs } from '../../src/audio/say.ts';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const VOICES_DIR = resolve(HERE, '../../public/voces');
@@ -52,7 +52,7 @@ export const bare = w => w.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** The words of what a recogniser wrote, one by one ("«Hola,»" → "hola"). */
 export const bareWords = text => wordsOf(text).map(bare);
 
-/** What a recogniser writes with figures and signs ("49 + 11 = 60"), as words: the way say.mjs says them. */
+/** What a recogniser writes with figures and signs ("49 + 11 = 60"), as words: the way src/audio/say.ts says them. */
 const SIGN = { es: { '=': 'es igual a', '+': 'mas', '×': 'por', x: 'por', '−': 'menos', '-': 'menos', '÷': 'entre' }, en: { '=': 'equals', '+': 'plus', '×': 'times', x: 'times', '−': 'minus', '-': 'minus', '÷': 'divided by' } };
 const number = { es: n => numberEs(n), en: n => numberEn(n) };
 export const plainWords = (text, lang) => bareWords(text.replace(/(\d)[,.](\d{3})(?!\d)/g, '$1$2')

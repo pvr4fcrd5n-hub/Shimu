@@ -86,7 +86,13 @@ and the devices simply try again later.
 
 `public/_headers` is the only place where the Content-Security-Policy is written. It also asks
 search engines to stay away (`X-Robots-Tag`, and the Worker's own answers say the same): this is
-a family's game, not a public site.
+a family's game, not a public site. `'wasm-unsafe-eval'` and `blob:` are there for the natural voice
+(`docs/VOICES.md`), which runs on the device; nothing outside the site is allowed by them.
+
+`public/voz/` (the natural voice, 90 MB) goes online with every release, but the platform uploads only files it does
+not have yet, and devices download it only when a parent asks. The host refuses a file over 25 MiB: `tools/voz/pack.mjs`
+stops before making one. Going back to a version from before the natural voice makes devices forget their copy (its
+service worker removes caches it does not know): the parent downloads it again after the next release.
 `tests/server/cloudflare.test.ts` checks it, the Worker's routing, `wrangler.jsonc`, and the
 family-cloud lines of §4; `tests/server/release-gate.test.ts` checks the gate.
 

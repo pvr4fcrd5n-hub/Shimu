@@ -19,7 +19,7 @@ export interface Line {
 export interface Found { source: ClipSource; clip: Clip; words: number[] | null }
 
 /** The setting's normal speed; recordings are made at it. */
-const NORMAL_RATE = 0.95;
+export const NORMAL_RATE = 0.95;
 const KEEP = 24, KEEP_BYTES = 8e6;
 
 /** Asked in this order. */
@@ -110,14 +110,18 @@ const GESTURES = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
 const TIDY_MS = 25_000;
 let started = false, armed = false;
 
-/** There are recordings: the first touch unlocks the element that plays them, and what a screen asked for is brought. */
-function arm(): void {
-  if (!sources.some(s => s.size)) return;
+/** The first touch unlocks the element that plays the recordings and the natural voice. */
+export function armPlayer(): void {
   if (!armed && typeof window !== 'undefined') {
     armed = true;
     const touch = (): void => { if (unlockPlayer()) for (const g of GESTURES) window.removeEventListener(g, touch, { capture: true }); };
     for (const g of GESTURES) window.addEventListener(g, touch, { capture: true, passive: true });
   }
+}
+/** There are recordings: they may sound, and what a screen asked for is brought. */
+function arm(): void {
+  if (!sources.some(s => s.size)) return;
+  armPlayer();
   if (wanted) prepareClips(wanted);
 }
 

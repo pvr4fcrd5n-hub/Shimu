@@ -11,8 +11,8 @@ import { keptOffline } from './src/app/offlineFiles.ts';
  * stamp a build id — a hash of all of them — into `sw.js` and `index.html`. A new build therefore
  * means a new service worker, which is how tablets pick up an update (see src/app/offline.ts).
  *
- * The recorded voices (`voces/`) stay out of the list and of the build id: the service worker keeps them
- * in a cache of their own, and an update never downloads them again (docs/VOICES.md).
+ * The recorded voices (`voces/`) and the natural voice (`voz/`) stay out of the list and of the build id: they
+ * have caches of their own, and an update never downloads them again (docs/VOICES.md).
  */
 function offlineList(): Plugin {
   return {

@@ -9,9 +9,9 @@ import { useApp } from '../../app/context';
 import { Button, Icon, ProgressBar } from '../../kit';
 import { Section } from './common';
 
-const mb = (bytes: number): string => { const n = bytes / 1e6; return `${n < 10 ? Math.max(0.1, n).toFixed(1) : Math.round(n)} MB`; };
+export const mb = (bytes: number): string => { const n = bytes / 1e6; return `${n < 10 ? Math.max(0.1, n).toFixed(1) : Math.round(n)} MB`; };
 
-const SORRY: Partial<Record<SaveEnd, string>> = {
+export const SORRY: Partial<Record<SaveEnd, string>> = {
   space: 'No hay espacio suficiente en este dispositivo. Libera un poco e inténtalo otra vez.',
   network: 'Se cortó la conexión. Lo que ya llegó está guardado: toca otra vez para seguir.',
 };

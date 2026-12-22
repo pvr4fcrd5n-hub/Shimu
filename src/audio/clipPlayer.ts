@@ -16,9 +16,11 @@ const SILENCE = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 
 export interface PlayOpts {
   rate: number;
+  /** How long it may take to sound (START_MS). */
+  startMs?: number;
   onWord?: (index: number) => void;
-  /** It sounded and it is over (or it was cut from outside). */
-  onEnd: () => void;
+  /** It sounded and it is over (`cut`: from outside, or it got stuck). */
+  onEnd: (cut: boolean) => void;
   /** It never sounded. `broken`: the file came, and the browser cannot play it. */
   onFail: (broken: boolean) => void;
 }
@@ -57,6 +59,12 @@ export function playClip(load: () => Promise<LoadedClip>, o: PlayOpts): () => vo
   let last = -1, still = 0;
   let deadline: ReturnType<typeof setTimeout> | undefined, next: ReturnType<typeof setTimeout> | undefined, guard: ReturnType<typeof setInterval> | undefined;
 
+  /** What waits for the page to be seen. */
+  let later: (() => void) | null = null;
+  const hidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  const seen = (then: () => void): void => { if (hidden()) later = then; else then(); };
+  const arm = (): void => { clearTimeout(deadline); deadline = setTimeout(() => fail(), o.startMs ?? START_MS); };
+
   const over = (then?: () => void): void => {
     if (state === 'over') return;
     state = 'over';
@@ -71,7 +79,7 @@ export function playClip(load: () => Promise<LoadedClip>, o: PlayOpts): () => vo
     then?.();
   };
   const fail = (broken = false): void => over(() => o.onFail(broken));
-  const end = (): void => over(o.onEnd);
+  const end = (cut = false): void => over(() => o.onEnd(cut));
 
   /** The word that is being said now, and a look again when the next one starts. */
   const words = (): void => {
@@ -90,37 +98,44 @@ export function playClip(load: () => Promise<LoadedClip>, o: PlayOpts): () => vo
     clearTimeout(deadline);
     guard = setInterval(() => {
       if (!a || held) return;
-      if (a.currentTime !== last) { last = a.currentTime; still = 0; } else if ((still += 500) >= STUCK_MS) end();
+      if (a.currentTime !== last) { last = a.currentTime; still = 0; } else if ((still += 500) >= STUCK_MS) end(true);
     }, 500);
+    if (hidden()) { held = true; a?.pause(); return; } // (it was left between the order and the sound)
     if (o.onWord) words();
   };
   // the app goes to the background: the voice waits, as the music does
   const onHide = (): void => {
-    if (state !== 'sounding' || !a) return;
+    if (!a) return;
+    if (state === 'waiting') {
+      if (hidden()) { clearTimeout(deadline); return; }
+      const then = later;
+      later = null; arm(); then?.();
+      return;
+    }
     if (document.visibilityState === 'hidden') { held = true; a.pause(); } else if (held) {
       held = false; still = 0;
-      a.play()?.then(words, end);
+      a.play()?.then(words, () => end(true));
     }
   };
 
   if (!a) { queueMicrotask(() => fail()); return () => over(); }
   playing = true;
-  deadline = setTimeout(() => fail(), START_MS);
+  if (!hidden()) arm();
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHide);
-  load().then(c => {
+  load().then(c => seen(() => {
     if (state !== 'waiting') return;
     starts = c.starts;
     url = URL.createObjectURL(c.blob);
     a.onplaying = sounding;
-    a.onended = end;
-    a.onerror = () => { if (a.src === url) { if (state === 'waiting') fail(true); else end(); } };
+    a.onended = () => end();
+    a.onerror = () => { if (a.src === url) { if (state === 'waiting') fail(true); else end(true); } };
     // paused by somebody else (a call, the headphones): the line ends there
-    a.onpause = () => { if (state === 'sounding' && !held && !a.ended) end(); };
+    a.onpause = () => { if (state === 'sounding' && !held && !a.ended) end(true); };
     a.src = url;
     // (a new src puts the speed back to the default one)
     a.defaultPlaybackRate = a.playbackRate = o.rate;
     const p = a.play();
-    p?.then(sounding, (e: unknown) => { if (state === 'waiting') fail((e as Error | null)?.name === 'NotSupportedError'); });
-  }).catch(() => fail());
+    p?.then(sounding, (e: unknown) => seen(() => { if (state === 'waiting') fail((e as Error | null)?.name === 'NotSupportedError'); }));
+  })).catch(() => seen(fail));
   return () => over();
 }

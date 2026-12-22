@@ -1,0 +1,179 @@
+{
+ "v": 1,
+ "version": "4667dc63",
+ "voices": [
+  {
+   "id": "ximena",
+   "name": "Ximena",
+   "lang": "es"
+  },
+  {
+   "id": "regina",
+   "name": "Regina",
+   "lang": "es"
+  },
+  {
+   "id": "azucena",
+   "name": "Azucena",
+   "lang": "es"
+  },
+  {
+   "id": "jimena",
+   "name": "Jimena",
+   "lang": "es"
+  },
+  {
+   "id": "danae",
+   "name": "Danae",
+   "lang": "es"
+  },
+  {
+   "id": "rebeca",
+   "name": "Rebeca",
+   "lang": "es"
+  },
+  {
+   "id": "lalo",
+   "name": "Lalo",
+   "lang": "es"
+  },
+  {
+   "id": "nico",
+   "name": "Nico",
+   "lang": "es"
+  },
+  {
+   "id": "leonel",
+   "name": "Leonel",
+   "lang": "es"
+  },
+  {
+   "id": "aldo",
+   "name": "Aldo",
+   "lang": "es"
+  },
+  {
+   "id": "ulises",
+   "name": "Ulises",
+   "lang": "es"
+  },
+  {
+   "id": "yael",
+   "name": "Yael",
+   "lang": "es"
+  },
+  {
+   "id": "zoey",
+   "name": "Zoey",
+   "lang": "en"
+  },
+  {
+   "id": "harper",
+   "name": "Harper",
+   "lang": "en"
+  },
+  {
+   "id": "easton",
+   "name": "Easton",
+   "lang": "en"
+  }
+ ],
+ "files": {
+  "phonon": [
+   "phonon.335352b9.js",
+   7950
+  ],
+  "worker": [
+   "worker.89df722a.js",
+   24430
+  ],
+  "relaxed": [
+   "relaxed.f1a673b4.wasm",
+   5398916
+  ],
+  "simd": [
+   "simd.3f9e190e.wasm",
+   5379966
+  ],
+  "model-1": [
+   "model-1.9e7d9789.bin",
+   24851190
+  ],
+  "model-2": [
+   "model-2.f03ff0b7.bin",
+   24851190
+  ],
+  "model-3": [
+   "model-3.5ef2ce54.bin",
+   24851188
+  ],
+  "tokenizer": [
+   "tokenizer.a5e8c606.json",
+   277749
+  ],
+  "config": [
+   "config.e312ab69.json",
+   4674
+  ],
+  "voice-ximena": [
+   "voice-ximena.ccb1b88e.bin",
+   256136
+  ],
+  "voice-regina": [
+   "voice-regina.ab923d4f.bin",
+   256136
+  ],
+  "voice-azucena": [
+   "voice-azucena.b5bcbbce.bin",
+   256136
+  ],
+  "voice-jimena": [
+   "voice-jimena.3d559035.bin",
+   256136
+  ],
+  "voice-danae": [
+   "voice-danae.549f2a8d.bin",
+   256136
+  ],
+  "voice-rebeca": [
+   "voice-rebeca.8756dddf.bin",
+   256136
+  ],
+  "voice-lalo": [
+   "voice-lalo.08159aad.bin",
+   256136
+  ],
+  "voice-nico": [
+   "voice-nico.91af1c0e.bin",
+   256136
+  ],
+  "voice-leonel": [
+   "voice-leonel.d32ad93e.bin",
+   256136
+  ],
+  "voice-aldo": [
+   "voice-aldo.128eeba9.bin",
+   256136
+  ],
+  "voice-ulises": [
+   "voice-ulises.fba1a434.bin",
+   256136
+  ],
+  "voice-yael": [
+   "voice-yael.f4ebe6b5.bin",
+   256136
+  ],
+  "voice-zoey": [
+   "voice-zoey.97c7f8c2.bin",
+   256136
+  ],
+  "voice-harper": [
+   "voice-harper.6b3da6e2.bin",
+   256136
+  ],
+  "voice-easton": [
+   "voice-easton.45c58267.bin",
+   256136
+  ]
+ }
+}

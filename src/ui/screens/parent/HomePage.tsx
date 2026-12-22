@@ -3,6 +3,7 @@
  * do (six tiles: stars, a letter with a gift, a task, a Premio…) and one card per child
  * (`parentOverview`: today, racha, stars this week, the last 7 days).
  */
+import { useEffect, useState } from 'preact/hooks';
 import { parentOverview, profileList, type ChildOverview } from '../../../core/selectors';
 import { weekdayOf } from '../../../core/util/time';
 import { useApp, useSave } from '../../app/context';
@@ -11,11 +12,34 @@ import { ChildAvatar, Note, Section, WEEKDAYS, shortDate, type Go, notify } from
 import { playsElsewhere } from '../../cloud/elsewhere';
 import { agoText } from '../../cloud/model';
 import { useNow } from '../../cloud/useCloud';
+import { bring } from './NaturalRow';
+import { mb } from './VoicesRow';
 
 const LONG_DAY = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
+/** "Ahora no" to the natural voice, on this device (Opciones still has it). */
+const LATER = 'shimu-voz-luego';
+
+/** The voice that reads lessons and chores can still be downloaded on this device: how many megabytes, or 0. */
+function useVoiceToGet(): [number, () => void] {
+  const { natural } = useApp().audio, [bytes, setBytes] = useState(0);
+  useEffect(() => {
+    let here = true;
+    const look = (): void => {
+      if (!natural.able || natural.status().state !== 'none') { setBytes(0); return; }
+      try { if (localStorage.getItem(LATER)) return; } catch { return; }
+      void natural.offer().then(o => { if (here && natural.status().state === 'none') setBytes(o?.left ?? 0); });
+    };
+    look();
+    const off = natural.onChange(look);
+    return () => { here = false; off(); };
+  }, []);
+  return [bytes, () => { setBytes(0); try { localStorage.setItem(LATER, '1'); } catch { /* it asks again next time */ } }];
+}
+
 export function HomePage({ go, cloud }: { go: Go; cloud: boolean }) {
   const app = useApp();
+  const [voice, notNow] = useVoiceToGet();
   const kids = useSave((save, env) => parentOverview(save, env));
   const today = useSave((_, env) => env.day);
   const linked = useSave(save => !!save.cloud);
@@ -53,7 +77,7 @@ export function HomePage({ go, cloud }: { go: Go; cloud: boolean }) {
         <Icon name="calendar" size={24} />Hoy es {LONG_DAY[weekdayOf(today)]} {shortDate(today)}
       </p>
 
-      {(pending > 0 || toDeliver > 0 || taskCount === 0 || alone) && (
+      {(pending > 0 || toDeliver > 0 || taskCount === 0 || alone || voice > 0) && (
         <div class="s-parent__alerts">
           {taskCount === 0 && (
             <Note icon="quests" tone="sky" class="s-parent__alert"
@@ -85,6 +109,15 @@ export function HomePage({ go, cloud }: { go: Go; cloud: boolean }) {
             <Note icon="cloud" tone="sky" class="s-parent__alert"
               actions={<Button variant="secondary" size="sm" iconRight="next" onClick={() => go('family')}>Enlazar dispositivos</Button>}>
               <b>¿Alguien más juega en otro dispositivo?</b> Enlázalos con un código: podrán visitar sus casitas y tú podrás poner tareas desde tu teléfono.
+            </Note>
+          )}
+          {voice > 0 && (
+            <Note icon="speaker" tone="lilac" class="s-parent__alert"
+              actions={<>
+                <Button variant="good" size="sm" iconRight="next" onClick={() => { bring.now = true; go('options'); }}>Ver la voz</Button>
+                <Button variant="secondary" size="sm" onClick={notNow}>Ahora no</Button>
+              </>}>
+              <b>Las lecciones y las tareas pueden sonar mucho mejor.</b> Descarga la voz natural en este dispositivo ({mb(voice)}, una sola vez).
             </Note>
           )}
         </div>

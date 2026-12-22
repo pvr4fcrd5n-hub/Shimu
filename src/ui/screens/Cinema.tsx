@@ -133,7 +133,7 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
     if (!story || phase === 'done') return;
     const at = phase === 'leader' || phase === 'film' || phase === 'look' ? story.pages.slice(page - 1, page + 2) : [];
     app.audio.prepare([
-      ...at.flatMap(p => [{ text: plainText(p.text, names), plain: unnamedText(p.text), lang: 'es' as const }, ...textSegs(p.text, names).flatMap(s => (s.en ? [{ text: s.en, lang: 'en' as const }] : []))]),
+      ...at.flatMap(p => [{ text: plainText(p.text, names), plain: unnamedText(p.text), lang: 'es' as const, who: 'cuento' }, ...textSegs(p.text, names).flatMap(s => (s.en ? [{ text: s.en, lang: 'en' as const }] : []))]),
       ...(!at.length || page === story.pages.length ? story.quiz.map(i => ({ text: storyText(i.ask, names), lang: 'es' as const })) : []),
     ]);
   }, [story, page, phase]);
@@ -172,7 +172,7 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
       } else later(stay, forward);
     };
     if (spoken) {
-      app.audio.say(text, 'es', { plain: unnamedText(st.pages[n - 1]!.text), onWord: i => { if (t === turn.current && !over) setSaying(i); }, onEnd: () => rest(true) });
+      app.audio.say(text, 'es', { who: 'cuento', plain: unnamedText(st.pages[n - 1]!.text), onWord: i => { if (t === turn.current && !over) setSaying(i); }, onEnd: () => rest(true) });
       later(giveUpMs(text), () => rest(false));
     } else later(readMs(text), () => rest(false));
   };

@@ -111,8 +111,8 @@ export default async function ({ page, shot, s, wait, log }) {
   await s(x => x.ui.open('parent', { page: 'options' })); await wait(700);
   for (const d of '2468') { await page.getByRole('button', { name: d, exact: true }).first().click({ force: true }); await wait(120); }
   await wait(1200);
-  if (!(await page.locator('.s-parent__voices').count())) { await page.locator('[role=tab]:visible, .s-parent__rail-btn:visible').filter({ hasText: 'Opciones' }).first().click({ force: true }); await wait(700); }
-  const row = page.locator('.s-parent__voices');
+  if (!(await page.locator('[data-voices]').count())) { await page.locator('[role=tab]:visible, .s-parent__rail-btn:visible').filter({ hasText: 'Opciones' }).first().click({ force: true }); await wait(700); }
+  const row = page.locator('[data-voices]');
   await row.scrollIntoViewIfNeeded(); await wait(400); await shot('row');
   log('row:', (await row.innerText()).replace(/\n+/g, ' / '));
   if (!(await page.locator('[data-voices="saved"]').count())) await row.getByRole('button').click();

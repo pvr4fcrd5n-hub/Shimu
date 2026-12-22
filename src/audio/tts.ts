@@ -1,6 +1,7 @@
-// Read-aloud: a recorded clip when there is one for the line (./voices.ts), and window.speechSynthesis
-// for everything else and whenever a clip does not sound. Never both, and never a change in the middle
-// of a line. Never throws; when speech is missing or turned off, `onEnd` still fires (asynchronously)
+// Read-aloud: a recorded clip when there is one for the line (./voices.ts), then the natural voice where
+// a parent downloaded it (./natural.ts), and window.speechSynthesis for everything else and whenever the
+// one before does not sound. Never two at once; only the natural voice may hand over half way, between
+// two sentences. Never throws; when speech is missing or turned off, `onEnd` still fires (asynchronously)
 // so the UI never waits forever.
 //
 // Browser quirks handled here:
@@ -12,6 +13,8 @@
 // - iOS needs the first speak() inside a gesture: `primeSpeech()` is called from unlock().
 
 import { duckHold, duckRelease } from './music';
+import { natural } from './natural';
+import { chunkText, countWords } from './say';
 import { findClip, type Line, playFound, prepareClips } from './voices';
 
 export type SpeechLang = 'es' | 'en';
@@ -23,22 +26,20 @@ export interface SpeakOpts {
   onEnd?: () => void;
   /** The word being said now, counted from 0 (words = runs of letters and digits). Not every voice tells. */
   onWord?: (index: number) => void;
-  /** The friend who says it (npc id): their own recorded voice first, then the narrator's. */
+  /** The friend who says it (npc id, or `cuento`: a page of a story or a film): their own recorded voice first, then the narrator's. */
   who?: string;
   /**
    * The same line without the player's name ("¡Hola! Soy Lumi." for "¡Hola, Ana! Soy Lumi."). Names are
    * never recorded: this is only looked for among the recordings, and then it is what is heard.
    */
   plain?: string;
+  /** Only this voice of the natural ones (a sample): no recording is looked for. */
+  voice?: string;
 }
-
-/** How many words (runs of letters and digits) `text` has. */
-export const countWords = (text: string): number => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
 
 const settings = { enabled: true, rate: 0.95 };
 const DUCK_KEY = 'tts';
 const DUCK_AMOUNT = 0.6;
-const MAX_CHUNK = 180;
 
 let voices: SpeechSynthesisVoice[] = [];
 let initialized = false;
@@ -88,6 +89,7 @@ export function setTtsSettings(enabled?: boolean, rate?: number): void {
   if (enabled !== undefined) {
     settings.enabled = enabled;
     if (!enabled) stopSpeaking();
+    natural.allow(enabled);
   }
   if (rate !== undefined && Number.isFinite(rate)) settings.rate = Math.min(1.5, Math.max(0.5, rate));
 }
@@ -130,33 +132,6 @@ export function pickVoice(lang: SpeechLang): SpeechSynthesisVoice | null {
   return bestScore >= 0 ? best : null;
 }
 
-/** Split into sentences, then split long sentences at commas or spaces. */
-export function chunkText(text: string): string[] {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (!clean) return [];
-  const sentences = clean.match(/[^.!?…]+[.!?…]+["'»)]*\s*|[^.!?…]+$/g) ?? [clean];
-  const out: string[] = [];
-  for (const raw of sentences) {
-    let s = raw.trim();
-    while (s.length > MAX_CHUNK) {
-      let cut = s.lastIndexOf(',', MAX_CHUNK);
-      if (cut < MAX_CHUNK / 3) cut = s.lastIndexOf(' ', MAX_CHUNK);
-      if (cut < MAX_CHUNK / 3) cut = MAX_CHUNK;
-      out.push(s.slice(0, cut + 1).trim());
-      s = s.slice(cut + 1).trim();
-    }
-    if (s) out.push(s);
-  }
-  // Merge very short pieces ("¡Hola!") with the next one so the voice flows.
-  const merged: string[] = [];
-  for (const piece of out) {
-    const last = merged[merged.length - 1];
-    if (last !== undefined && last.length < 24 && last.length + piece.length < MAX_CHUNK) merged[merged.length - 1] = `${last} ${piece}`;
-    else merged.push(piece);
-  }
-  return merged;
-}
-
 function clearTimers(): void {
   if (watchdog) { clearTimeout(watchdog); watchdog = null; }
   if (startTimer) { clearTimeout(startTimer); startTimer = null; }
@@ -184,28 +159,33 @@ export function speak(text: string, lang: SpeechLang, opts?: SpeakOpts): void {
     stopSpeaking();
     const id = ++session;
     pendingEnd = opts?.onEnd ?? null;
-    const clip = settings.enabled && text ? findClip({ text, lang, who: opts?.who, plain: opts?.plain }) : null;
-    if (!clip) { speakByDevice(id, busy, text, lang, opts); return; }
-    duckHold(DUCK_KEY, DUCK_AMOUNT);
-    stopClip = playFound(clip, clampRate(opts?.rate), {
-      onWord: opts?.onWord && (i => { if (id === session) try { opts.onWord!(i); } catch { /* the caller's problem */ } }),
+    const line: Line = { text, lang, who: opts?.who, plain: opts?.plain }, able = settings.enabled && !!text;
+    const rate = clampRate(opts?.rate), heard = {
+      onWord: opts?.onWord && ((i: number) => { if (id === session) try { opts.onWord!(i); } catch { /* the caller's problem */ } }),
       onEnd: () => { if (id === session) finish(); },
-      onFail: () => { if (id === session) { stopClip = null; speakByDevice(id, busy, text, lang, opts); } },
-    });
+    };
+    const byNatural = (): void => {
+      stopClip = able ? natural.say(line, { ...heard, rate, voice: opts?.voice, onFail: (rest, words) => { if (id === session) { stopClip = null; speakByDevice(id, busy, rest, lang, opts, words); } } }) : null;
+      if (stopClip) duckHold(DUCK_KEY, DUCK_AMOUNT); else speakByDevice(id, busy, text, lang, opts);
+    };
+    const clip = able && !opts?.voice ? findClip(line) : null;
+    if (!clip) { byNatural(); return; }
+    duckHold(DUCK_KEY, DUCK_AMOUNT);
+    stopClip = playFound(clip, rate, { ...heard, onFail: () => { if (id === session) byNatural(); } });
   } catch {
     finish();
   }
 }
 
-/** Brings the recordings of lines that will be said soon (nothing is heard). A new call replaces the last one. */
+/** Brings the voice of lines that will be said soon (nothing is heard). A new call replaces the last one. */
 export function prepareSpeech(lines: Line[]): void {
-  try { if (settings.enabled) prepareClips(lines); } catch { /* it only saves time */ }
+  try { if (settings.enabled) { prepareClips(lines); natural.prepare(lines); } } catch { /* it only saves time */ }
 }
 
 const clampRate = (rate = settings.rate): number => Math.min(1.5, Math.max(0.5, rate));
 
-/** The device's own voice. `id` is the session it belongs to. */
-function speakByDevice(id: number, busy: boolean, text: string, lang: SpeechLang, opts?: SpeakOpts): void {
+/** The device's own voice. `id` is the session it belongs to; `said`: the words of the line that were said already. */
+function speakByDevice(id: number, busy: boolean, text: string, lang: SpeechLang, opts?: SpeakOpts, said = 0): void {
   try {
     const s = synth();
     const chunks = chunkText(text ?? '');
@@ -228,7 +208,7 @@ function speakByDevice(id: number, busy: boolean, text: string, lang: SpeechLang
       u.pitch = 1;
       u.volume = 1;
       if (opts?.onWord) {
-        const before = chunks.slice(0, i).reduce((a, c) => a + countWords(c), 0);
+        const before = said + chunks.slice(0, i).reduce((a, c) => a + countWords(c), 0);
         u.onboundary = (e) => {
           if (id !== session || (e.name && e.name !== 'word')) return;
           try { opts.onWord!(before + countWords(chunks[i].slice(0, e.charIndex))); } catch { /* the caller's problem */ }

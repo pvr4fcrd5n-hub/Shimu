@@ -183,7 +183,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
     if (!story || (phase !== 'read' && phase !== 'quiz')) return;
     const at = phase === 'read' ? [page, page + 1].flatMap(n => story.pages[n - 1] ?? []) : [];
     app.audio.prepare([
-      ...at.map(p => ({ text: plainText(p.text, names), plain: unnamedText(p.text), lang: 'es' as const })),
+      ...at.map(p => ({ text: plainText(p.text, names), plain: unnamedText(p.text), lang: 'es' as const, who: 'cuento' })),
       ...at.slice(0, 1).flatMap(p => textSegs(p.text, names)).flatMap(s => (s.en ? [{ text: s.en, lang: 'en' as const }] : [])),
       ...(phase === 'quiz' || closes(story, page, run) ? questionsOf(story, chapterAt(story, page)).map(i => ({ text: storyText(story.quiz[i]!.ask, names), lang: 'es' as const })) : []),
     ]);
@@ -191,7 +191,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   const tellPage = (st: Story, n: number): void => {
     const text = plainText(st.pages[n - 1]!.text, names);
     setSaying(-1);
-    app.audio.say(text, 'es', { plain: unnamedText(st.pages[n - 1]!.text), onWord: i => setSaying(i), onEnd: () => setSaying(null) });
+    app.audio.say(text, 'es', { who: 'cuento', plain: unnamedText(st.pages[n - 1]!.text), onWord: i => setSaying(i), onEnd: () => setSaying(null) });
   };
   const listen = (): void => {
     if (!story) return;

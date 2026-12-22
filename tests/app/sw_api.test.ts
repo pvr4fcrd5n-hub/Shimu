@@ -35,7 +35,7 @@ function loadWorker(scope: string) {
   };
   const fakeFetch = async (req: { url: string } | string) => ({ ok: true, url: typeof req === 'string' ? req : req.url, clone() { return this; } });
   // eslint-disable-next-line @typescript-eslint/no-implied-eval
-  new Function('self', 'caches', 'fetch', src)(self, { open: async () => cache, keys: async () => [], delete: async () => true }, fakeFetch);
+  new Function('self', 'caches', 'fetch', src)(self, { open: async () => cache, has: async () => false, keys: async () => [], delete: async () => true }, fakeFetch);
   const get = (url: string): FakeEvent => {
     const e: FakeEvent = {
       request: { method: 'GET', url, mode: 'cors' }, responded: false,
@@ -47,6 +47,14 @@ function loadWorker(scope: string) {
   };
   return { get, stored };
 }
+
+it('the natural voice: its files are never kept by the worker, and its list comes from the network', async () => {
+  const sw = loadWorker('https://shimu.test/');
+  expect(sw.get('https://shimu.test/voz/model-1.abc.bin').responded).toBe(true);
+  expect(sw.get('https://shimu.test/voz/index.json').responded).toBe(false);
+  await new Promise(r => setTimeout(r, 0));
+  expect(sw.stored).toEqual([]);
+});
 
 describe('the service worker leaves the family cloud API alone', () => {
   it('still serves the game files (the harness works)', () => {

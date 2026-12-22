@@ -5,6 +5,7 @@ import {
   audioSupported, initEngine, isRunning, resumeAudio, setVolumes, suspendAudio, unlock as unlockEngine,
 } from './engine';
 import { currentMusic, duck, MUSIC_TRACKS, type MusicTrack, setMusic, trackInfo } from './music';
+import { natural } from './natural';
 import { playSfx, SFX_NAMES, type SfxName, type SfxOpts } from './sfx';
 import { type Line, siteClips, startVoices } from './voices';
 import {
@@ -16,6 +17,7 @@ export type { SfxName, SfxOpts } from './sfx';
 export type { SpeakOpts, SpeechLang } from './tts';
 export type { SaveEnd, Saved } from './clipSet';
 export type { Line } from './voices';
+export type { NaturalState, NaturalStatus } from './natural';
 export { MUSIC_TRACKS, SFX_NAMES, trackInfo };
 
 /** Subset of `DeviceSettings` (src/core/types.ts) the audio layer uses. */
@@ -63,8 +65,8 @@ export const audio = {
   },
 
   /**
-   * Brings the recorded voice of lines that will be said soon, so they start at once (nothing is heard;
-   * lines without a recording are skipped). Each call replaces the one before.
+   * Brings the voice of lines that will be said soon, so they start at once (nothing is heard): their
+   * recordings, or how they begin in the natural voice. Each call replaces the one before.
    */
   prepare(lines: Line[]): void {
     prepareSpeech(lines);
@@ -72,7 +74,7 @@ export const audio = {
 
   /** The recorded voices (docs/VOICES.md). `start` once, after the first paint; the rest is for the parents' page. */
   clips: {
-    start(): void { try { startVoices(); } catch { /* the device's voice says everything */ } },
+    start(): void { try { startVoices(); natural.start(); } catch { /* the device's voice says everything */ } },
     /** What there is to keep. `count` 0 = no recordings (or the list has not come yet: `ready`). */
     get count(): number { return siteClips.size; },
     get bytes(): number { return siteClips.bytes; },
@@ -80,6 +82,9 @@ export const audio = {
     saved: () => siteClips.saved(),
     saveAll: siteClips.saveAll,
   },
+
+  /** The natural voice (./natural.ts, docs/VOICES.md): for the parents' page. */
+  natural,
 
   stopSay(): void {
     stopSpeaking();
@@ -113,9 +118,9 @@ export const audio = {
     return audioSupported();
   },
 
-  /** Can anything be read aloud here: by the device or by the recordings. */
+  /** Can anything be read aloud here: by the device, by the recordings or by the natural voice. */
   get ttsAvailable(): boolean {
-    return ttsAvailable() || siteClips.size > 0;
+    return ttsAvailable() || siteClips.size > 0 || natural.ready;
   },
 
   get currentTrack(): MusicTrack | null {

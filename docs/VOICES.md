@@ -1,14 +1,13 @@
-# Shimu — Voices
+# Shimu — Voices: the recordings and the natural voice
 
 **Record only what never changes and is heard often**: the stories, the films, their English words, what the
-friends say, hide-and-seek. Lessons, chores, letters and anything a parent types are read by the device: a new
-task must never need a recording.
-
-# Recorded voices
+friends say, hide-and-seek. Lessons, chores, letters and anything a parent types are read by the natural voice
+that lives on the device: a new task must never need a recording.
 
 Everything the game reads aloud goes through `audio.say(text, lang, { who?, plain? })`. If there is a
-recording of that exact line it is played; if there is none, or it does not sound within 1.2 s, the
-device's own voice says the line, as it always did. Never both, never a change in the middle of a line.
+recording of that exact line it is played; if there is none, or it does not sound within 1.2 s, the natural voice
+says it where a parent downloaded it (below), and the device's own voice everywhere else, as it always did. Never
+two at once, and `onEnd` once.
 With an empty `public/voces/index.json` the game is exactly the one without recordings.
 
 - A recording is found by its text: `clipId(lang, text, who)` (`src/audio/clipId.ts`; white space and the way
@@ -46,7 +45,7 @@ npm test && npm run build && node tools/check-offline.mjs
 - Groups: `cuentos` (with the Lunaria chapters, `lu_…`), `cine`, `palabras` (English), `lecciones`
   (`--skip :calc:` leaves out the sums made up by the game), `amigos` (each friend their own batches: `--who tula`). One batch = one voice, one language, one group.
 - What is read is not always what is written: `pack` writes numbers, signs and "Ji, ji" as they are said
-  (`tools/voces/say.mjs`); the id is still that of the line as the game has it.
+  (`src/audio/say.ts`); the id is still that of the line as the game has it.
 - `cut` finds the lines by their words and, where those are in doubt, by the pauses and the length of each line (a
   voice that mixes two languages). What it heard differently goes to `batch-NN.doubts.json`. A line in two
   languages, a "Rrrr… ¡fiuuu!" or a loose word like "knee" is nearly always a false alarm.
@@ -62,6 +61,53 @@ npm test && npm run build && node tools/check-offline.mjs
 - `tools/voces/free_voice.py` is a free local PLACEHOLDER to try all this without a studio. Never put it online.
 - In a real browser: `node tools/play.mjs --port 5173 --stub --preset tablet --scenario tools/scenarios/voces.mjs --out shots`
   (needs the recordings of `farolito` and `film_gota`).
+
+## The natural voice
+
+A small neural voice (Phonon) that runs on the device and reads whatever has no recording: lessons, the tasks a parent
+types, letters, lines with a name. Nothing has to be recorded when a task or a lesson is added. A parent downloads it
+once per device (Zona de papás → Opciones → "Voz natural", 84 MB); from then on it works without a connection, and
+nothing that is read leaves the device. A device without the download is exactly as before: no request, no memory.
+
+- `src/audio/natural.ts`: when it is used, what it makes first, starting and freeing it. `naturalLine.ts`: a line in
+  pieces, in words (`say.ts`, shared with the tools below), and when each word is said (an estimate from the length of
+  the words and the rests in the sound: the voice does not tell). `vozFiles.ts`: the files, in a cache of their own
+  (`shimu-voz-v1`) that only the page writes and no update touches. The sound is played by `clipPlayer.ts`.
+- A line is made sentence by sentence: the first one is played while the next is made. `audio.prepare(lines)` makes ahead
+  how the next lines begin. If the first sentence does not sound after 2.5 s the device says the line; if a later one
+  fails, the device goes on from there. On a slow device the pieces are shorter, so each is made while the one before
+  sounds. Out of sight nothing starts to sound: the line waits for the page.
+- What a parent types without spaces ("7+5=12", "5pm", "2do", "$20", "<3") is written in words first (`typedRules` in
+  `naturalLine.ts`; a new one goes there, with a line in `tests/audio/natural.test.ts`). A line whose words do not add up
+  after that is left to the device.
+- Who reads: each friend has the voice nearest to their recording, and the pages of stories and films (`who: 'cuento'`)
+  have Nico (`WHO` in `natural.ts`); the rest, the voice the parent chose (Ximena at first); English, Zoey.
+- It loads in a quiet moment after the first screen, and is freed after a minute out of sight or when reading aloud is
+  turned off. There is never a second program beside one that is starting. Its speed is measured at the start and while
+  it is used: under 1.3 times real time it is left off (by the sentence in the middle, not the average: a device that
+  slept half way through one is not slow). A mark is kept while it starts: if the page dies twice there (little
+  memory), it stays off. The parents' page says both kindly, and lets them try again. All this lives in localStorage
+  (`shimu.voz`), never in the game's save.
+- It needs two things from `public/_headers`: `'wasm-unsafe-eval'` (WebAssembly) and `blob:` in `connect-src` (it reads its
+  own copy). Nothing else is open: the page still talks only to its own site.
+
+**To change a voice or add one**: the voices are `<Name>.safetensors` files of `gradium/phonon-voices` (Hugging Face); the
+model is `model.q8.gguf`, `tokenizer.json` and `config.json` of `gradium/phonon-40m-multilingual`. Put them in two
+folders outside the repository, change the list `VOICES` in the tool, and:
+
+```
+node tools/voz/pack.mjs <model folder> <voices folder>    # makes public/voz again
+npm run build && node tools/voz/check.mjs                 # download, speak, no connection, update, delete: in a real browser
+node tools/play.mjs --port 5173 --stub --preset phone --scenario tools/scenarios/natural.mjs --out shots    # the parents' page
+```
+
+File names carry a hash. A device that has the voice keeps the one it has until a parent touches "Descargar lo nuevo",
+which brings only the files that changed. A new version of the package `phonon-tts` is packed the same way: its code
+travels in `public/voz` with the model, not in the build, so the two always match.
+
+**Licences** (`public/voz/LICENSE.md`): the model is CC BY-NC 4.0 (Gradium; built on Kyutai's Pocket TTS and Mimi): it asks
+for the credit, which the parents' page shows ("Voz: Phonon, de Gradium"), and it may not be used to make money. The
+voices are Apache-2.0 and the program MIT or Apache-2.0.
 
 ## A new thing that speaks
 
