@@ -70,7 +70,7 @@ def('body', 'star_robe', colors => {
     g.taper([at(0.7, 0.265, 0.03), at(w, 0.265 - len * 0.5, 0.026), at(w, 0.265 - len, 0.02)], () => 0.01, { c: rope, sway: [0.3, 0] }, 8, 6);
     g.ball(1, { at: at(w, 0.258 - len, 0.022), s: [0.016, 0.026, 0.016], c: lighten(rope, 0.2), sway: 0.3 }, 8);
   }
-  return { torso: g, arm: () => longSleeve(paint, 0.145, star, 0.012), hideBelly: true, hideTail: true };
+  return { torso: g, arm: () => longSleeve(paint, 0.145, star, 0.012), outline: prof, hideBelly: true, hideTail: true };
 });
 
 // ── body: a dark coat too long for whoever wears it, with the collar up ──
@@ -101,7 +101,7 @@ def('body', 'long_coat', colors => {
   for (let i = 0; i <= 28; i++) { const a = open + (i / 28) * (Math.PI * 2 - open * 2), d = Math.max(0, Math.cos(a)); rim.push([Math.sin(a) * 0.289, 0.523 - 0.05 * d, Math.cos(a) * 0.289 * 0.92]); }
   g.tube(rim, 0.012, { c: lighten(coat, 0.26) }, 40, 6);
   // sleeves that swallow the hands
-  return { torso: g, arm: () => longSleeve(paint, 0.188, lighten(coat, 0.26), 0.008), hideBelly: true, hideTail: true };
+  return { torso: g, arm: () => longSleeve(paint, 0.188, lighten(coat, 0.26), 0.008), outline: prof, hideBelly: true, hideTail: true };
 });
 
 /** A lock of hair combed over the skull: from (yaw, y) to (yaw, y), lifted off the fur. */
@@ -129,7 +129,7 @@ def('head', 'fringe', colors => {
 });
 
 /** How far apart the ears stand on top (a bunny's are close together). */
-const earsClose = (sp: SpeciesDef): boolean => { const e = sp.ear; if (!e) return false; const p = e(1, new Geo(), { fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFFFFF', dark: '#000000', furLo: '#FFFFFF' }, headCtx(sp)); return !!p && Math.abs(p.at[0]) < 0.14 && p.at[1] > sp.head.y + 0.15; };
+const earsClose = (sp: SpeciesDef): boolean => { const e = sp.ear; if (!e) return false; const p = e(1, new Geo(), { fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFFFFF', dark: '#000000', furLo: '#FFFFFF', f: 0, stage: 1 }, headCtx(sp)); return !!p && Math.abs(p.at[0]) < 0.14 && p.at[1] > sp.head.y + 0.15; };
 
 // ── head: a grandmother's bun with a little flower ──
 def('head', 'hair_bun', (colors, sp) => {

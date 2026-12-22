@@ -2,6 +2,7 @@
  * Stage: renderer, scene, sun + hemisphere light rig, time-of-day moods, sky and sea.
  * Everything visual that is not island-specific lives here.
  */
+import { setFurShells } from '../kit/fur';
 import * as THREE from 'three';
 import { FX } from '../kit/material';
 import { createSky, type Sky } from './sky';
@@ -97,6 +98,7 @@ export class Stage {
   }
 
   setQuality(q: Quality): void {
+    setFurShells(q === 'high' ? 10 : q === 'medium' ? 6 : 0);
     this.quality = q;
     const size = q === 'high' ? 2048 : q === 'medium' ? 1024 : 512;
     this.renderer.shadowMap.enabled = q !== 'low';

@@ -17,6 +17,9 @@ import { Geo, sg, withDetail, type V3, type Xf } from '../kit/geo';
 import { MAT } from '../kit/material';
 import { col, mix, shade, type ColorLike } from '../kit/palette';
 import { Spring, TAU, clamp, clamp01, damp, easeInOut, hash01, lerp, smoothstep } from '../kit/math';
+import { furShell } from '../kit/fur';
+import { CALM, Face, type Mood } from './face';
+import { mark, noseGeo, padOf, pawArm, pawLeg, radiusAt, weightOf, within, type Mark } from './sculpt';
 import { SPECIES_DEFS, type Cols, type HeadCtx, type SpeciesDef } from './species';
 
 /** Standard body measurements (critter units; 1 ≈ the height to the top of the head). */
@@ -61,6 +64,10 @@ export interface OutfitPart {
   hideTail?: boolean;
   /** Body clothes that cover the tummy: the rig skips the belly patch. */
   hideBelly?: boolean;
+  /** Body clothes wider than the body: how far out they reach, [radius, height] from the hem up. */
+  outline?: [number, number][];
+  /** Something that hangs over whatever is worn (a cape): built again to clear that outline. */
+  over?: (outline: [number, number][]) => Geo;
   /** How a held item is carried. */
   hold?: 'front' | 'up' | 'low';
 }
@@ -81,14 +88,13 @@ const NUM_KEYS = ['lift', 'squash', 'lean', 'roll', 'twist', 'spin', 'sit', 'hea
 type NumKey = typeof NUM_KEYS[number];
 
 const Z = new THREE.Vector3(0, 0, 1);
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
 // ───────────────────────── head surface ─────────────────────────
 
 export interface Head extends HeadCtx {
-  /** Skull geometry; with `paint`, a per-vertex belly weight is stored in the `w` attribute. */
-  skull(paint?: (dx: number, dy: number, dz: number) => number): THREE.BufferGeometry;
+  skull(): THREE.BufferGeometry;
   muzzleAt: V3 | null;
 }
 
@@ -121,6 +127,10 @@ export function headCtx(def: SpeciesDef): Head {
     const d = front(x, y);
     const p = surf(d[0], d[1], d[2]);
     nrm(d[0], d[1], d[2], _v);
+    for (const o of def.domes ?? []) {
+      const u = x - o.x, v = y - o.y, k = o.r * o.r - u * u - v * v;
+      if (k > 0 && cz + o.z + Math.sqrt(k) > p[2]) { const w = Math.sqrt(k); p[0] = x; p[1] = cy + y; p[2] = cz + o.z + w; _v.set(u, v, w).normalize(); }
+    }
     if (mz && muzzleAt) {
       const u = (x - muzzleAt[0]) / mz.w, v = (cy + y - muzzleAt[1]) / mz.h;
       const k = 1 - u * u - v * v;
@@ -134,9 +144,8 @@ export function headCtx(def: SpeciesDef): Head {
   const F = (x: number, y: number, lift = 0): V3 => lifted(face(x, y), _v, lift);
   const FQ = (x: number, y: number): THREE.Quaternion => { face(x, y); return new THREE.Quaternion().setFromUnitVectors(Z, _v); };
 
-  const skull = (paint?: (dx: number, dy: number, dz: number) => number): THREE.BufferGeometry => {
-    const g = new THREE.SphereGeometry(1, sg(44, 26), sg(30, 18));
-    const wts = paint ? new Float32Array(g.getAttribute('position').count) : null;
+  const skull = (): THREE.BufferGeometry => {
+    const g = new THREE.SphereGeometry(1, sg(52, 28), sg(36, 20));
     const pos = g.getAttribute('position') as THREE.BufferAttribute;
     const nor = g.getAttribute('normal') as THREE.BufferAttribute;
     const n = new THREE.Vector3();
@@ -144,99 +153,57 @@ export function headCtx(def: SpeciesDef): Head {
       const dx = pos.getX(i), dy = pos.getY(i), dz = pos.getZ(i);
       const p = surf(dx, dy, dz);
       nrm(dx, dy, dz, n);
-      if (wts && paint) wts[i] = paint(dx, dy, dz);
       pos.setXYZ(i, p[0], p[1], p[2]);
       nor.setXYZ(i, n.x, n.y, n.z);
     }
-    if (wts) g.setAttribute('w', new THREE.BufferAttribute(wts, 1));
     return g;
   };
 
-  return { a, b, c, cy, cz, P, F, D, Q, FQ, skull, muzzleAt };
+  return { a, b, c, cy, cz, P, F, D, Q, FQ, skull, muzzleAt, fur: 1, hat: false, mark: () => { /* set when the head is painted */ } };
+}
+
+/** The colour and the fur of a head, at any point of its skull (in head space). */
+function skullPaint(def: SpeciesDef, look: CritterLook, c: Cols, H: Head, F: number): { color: (p: THREE.Vector3) => THREE.Color; fuzz: (p: THREE.Vector3) => number } {
+  const lo = col(c.furLo).clone(), hi = col(c.fur).clone(), be = col(c.belly).clone(), out = new THREE.Color(), f = def.face, low = H.b * 0.95;
+  return {
+    color: p => {
+      const y = p.y - H.cy;
+      out.copy(lo).lerp(hi, Math.pow(clamp01((y + low) / (H.b + low)), 0.42));
+      if (def.skullPaint) {
+        const dy = clamp(y / (y < 0 ? low : H.b), -1, 1), cheek = 1 + 0.07 * smoothstep(0.3, -0.7, dy);
+        out.lerp(be, clamp01(def.skullPaint(clamp(p.x / (H.a * cheek), -1, 1), dy, clamp((p.z - H.cz) / H.c, -1, 1), look.marking)));
+      }
+      return out;
+    },
+    // short round the eyes and the mouth, long on the cheeks, the crown and behind
+    fuzz: p => {
+      const y = p.y - H.cy, front = smoothstep(-0.02, 0.12, p.z - H.cz);
+      const e = Math.hypot(Math.abs(p.x) - f.eyeX, (y - f.eyeY) * 0.85), m = Math.hypot(p.x * 0.8, y - f.mouthY);
+      const k = Math.min(smoothstep(0.035, 0.115, e), smoothstep(0.03, 0.11, m));
+      // (pressed flat under a hat)
+      return F * lerp(1.12, 0.22 + 0.78 * k, front) * (H.hat ? lerp(1, 0.25, smoothstep(0.05, 0.4, y / H.b)) : 1);
+    },
+  };
 }
 
 // ───────────────────────── part builders ─────────────────────────
 
-function colsOf(look: CritterLook): Cols {
+function colsOf(look: CritterLook, f: number): Cols {
   return {
+    f,
     fur: look.fur, belly: look.belly, accent: look.accent,
     dark: mix('#3F2F52', look.fur, 0.06),
     furLo: shade(look.fur, 0.16),
+    stage: look.stage ?? 1,
   };
 }
 
 function luminance(c: ColorLike): number { const k = col(c); return 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b; }
 
-function defaultArm(g: Geo, c: ColorLike, paw: ColorLike | null): void {
-  g.turned([[0, -0.22], [0.034, -0.214], [0.055, -0.186], [0.056, -0.15], [0.049, -0.09], [0.045, -0.03], [0.037, 0.012], [0, 0.03]], { c }, 12, 3);
-  if (paw) g.ball(0.0585, { at: [0, -0.166, 0], s: [1, 0.92, 1], c: paw }, 12);
-}
-
-function defaultLeg(g: Geo, c: ColorLike, foot: ColorLike): void {
-  g.turned([[0, -0.132], [0.045, -0.13], [0.064, -0.112], [0.062, -0.07], [0.058, -0.02], [0.05, 0.03], [0, 0.04]], { c }, 12, 3);
-  g.ball(1, { at: [0, -0.099, 0.03], s: [0.063, 0.034, 0.084], c: foot }, 12);
-}
-
-interface EyeGeos { open: Geo; arc: Geo }
-
-function eyeGeos(style: CritterLook['eyes'], S: number, c: Cols, ring: boolean): EyeGeos {
-  const open = new Geo();
-  const dark = c.dark;
-  const hi = (x: number, y: number, r: number): void => { open.ball(r, { at: [x * S, y * S, 0.014], s: [1, 1, 0.6], c: '#FFFFFF', glow: 0.5 }, 8); };
-  if (ring) open.ball(1, { at: [0, 0, -0.004], s: [0.046 * S, 0.054 * S, 0.014], c: '#FFF6E4' }, 14);
-  if (style === 'dot') {
-    open.ball(1, { s: [0.031 * S, 0.034 * S, 0.017], c: dark }, 14);
-    hi(-0.009, 0.011, 0.0085);
-  } else if (style === 'oval') {
-    open.ball(1, { s: [0.031 * S, 0.045 * S, 0.017], c: dark }, 14);
-    hi(-0.009, 0.018, 0.0095);
-  } else if (style === 'sparkle') {
-    open.ball(1, { s: [0.04 * S, 0.05 * S, 0.018], c: dark }, 16);
-    open.ball(1, { at: [0, -0.017 * S, 0.006], s: [0.027 * S, 0.022 * S, 0.014], c: mix(dark, c.accent, 0.5) }, 12);
-    hi(-0.013, 0.02, 0.0125);
-    hi(0.014, -0.014, 0.0065);
-  } else {
-    // sleepy: a half-closed eye with a soft lid line
-    open.dome(1, { at: [0, 0.012 * S, 0], rot: [0, 0, Math.PI], s: [0.037 * S, 0.036 * S, 0.017], c: dark }, 14);
-    open.capsule(0.0065, 0.07 * S, { at: [0, 0.013 * S, 0.008], rot: [0, 0, Math.PI / 2], c: dark }, 6);
-    hi(-0.011, -0.002, 0.007);
-  }
-  const arc = new Geo();
-  const R = 0.03 * S, r = 0.0078, span = Math.PI * 0.78, a0 = (Math.PI - span) / 2;
-  arc.hoop(R, r, { at: [0, -R * 0.55, 0.006], rot: [0, 0, a0], c: dark }, 12, 6, span);
-  for (const e of [a0, a0 + span]) arc.ball(r, { at: [Math.cos(e) * R, Math.sin(e) * R - R * 0.55, 0.006], c: dark }, 6);
-  return { open, arc };
-}
-
-interface MouthGeos { closed: Geo; open: Geo; frown: Geo }
-
-function arcDown(g: Geo, cx: number, cy: number, R: number, r: number, span: number, c: ColorLike): void {
-  // "‿" arc centred under (cx, cy)
-  const a0 = Math.PI + (Math.PI - span) / 2;
-  g.hoop(R, r, { at: [cx, cy, 0], rot: [0, 0, a0], c }, 10, 6, span);
-  for (const e of [a0, a0 + span]) g.ball(r, { at: [cx + Math.cos(e) * R, cy + Math.sin(e) * R, 0], c }, 6);
-}
-
-function mouthGeos(kind: SpeciesDef['mouth'], c: Cols): MouthGeos {
-  const closed = new Geo(), open = new Geo(), frown = new Geo();
-  const dark = c.dark;
-  const r = 0.0068;
-  if (kind === 'smile') arcDown(closed, 0, 0.016, 0.026, r, Math.PI * 0.72, dark);
-  else if (kind === 'w') { arcDown(closed, -0.0165, 0.012, 0.0165, r, Math.PI * 0.86, dark); arcDown(closed, 0.0165, 0.012, 0.0165, r, Math.PI * 0.86, dark); }
-  else if (kind === 'wide') arcDown(closed, 0, 0.058, 0.07, r, Math.PI * 0.36, dark);
-  if (kind !== 'none') {
-    open.ball(1, { at: [0, -0.004, 0], s: [0.023, 0.019, 0.008], c: '#8A3555' }, 12);
-    open.ball(1, { at: [0, -0.012, 0.003], s: [0.014, 0.008, 0.006], c: '#FF8FA8' }, 8);
-    // "∩"
-    const span = Math.PI * 0.7, a0 = (Math.PI - span) / 2, R = 0.022;
-    frown.hoop(R, r, { at: [0, -0.026, 0], rot: [0, 0, a0], c: dark }, 10, 6, span);
-    for (const e of [a0, a0 + span]) frown.ball(r, { at: [Math.cos(e) * R, Math.sin(e) * R - 0.026, 0], c: dark }, 6);
-  }
-  return { closed, open, frown };
-}
-
 let blobTex: THREE.Texture | null = null;
 let blobMat: THREE.MeshBasicMaterial | null = null;
+/** Drawn with the solid things, over the ground and before the critters: a shadow never lies on top of its own feet. */
+const BLOB_ORDER = 1, BODY_ORDER = 2;
 let blobGeo: THREE.BufferGeometry | null = null;
 function blobMesh(): THREE.Mesh {
   if (!blobTex) {
@@ -250,19 +217,17 @@ function blobMesh(): THREE.Mesh {
     ctx.fillStyle = gr;
     ctx.fillRect(0, 0, 64, 64);
     blobTex = new THREE.CanvasTexture(cv);
-    blobMat = new THREE.MeshBasicMaterial({ map: blobTex, color: '#3B2C7A', transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    blobMat = new THREE.MeshBasicMaterial({ map: blobTex, color: '#3B2C7A', transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     blobGeo = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
   }
   const m = new THREE.Mesh(blobGeo!, blobMat!);
-  m.renderOrder = 2;
+  m.renderOrder = BLOB_ORDER;
   return m;
 }
 
 // ───────────────────────── the critter ─────────────────────────
 
 export interface CritterOpts { blob?: boolean; seed?: number; shadows?: boolean; scale?: number; /** Mesh resolution, 1 = full (close-ups); world characters use less. */ detail?: number }
-
-interface Eye { side: 1 | -1; group: THREE.Group; open: THREE.Mesh; arc: THREE.Mesh }
 
 export class Critter {
   readonly root = new THREE.Group();
@@ -288,9 +253,11 @@ export class Critter {
   private earPivL = new THREE.Group(); private earPivR = new THREE.Group();
   private earL = new THREE.Group(); private earR = new THREE.Group();
   private hand = new THREE.Group();
-  private eyes: Eye[] = [];
-  private mouthGroup = new THREE.Group();
-  private mouthClosed: THREE.Mesh | null = null; private mouthOpen: THREE.Mesh | null = null; private mouthFrown: THREE.Mesh | null = null;
+  private wingL = new THREE.Group(); private wingR = new THREE.Group();
+  private wingRest: [THREE.Euler, THREE.Euler] = [new THREE.Euler(), new THREE.Euler()]; private beat = 0; private beatT = 0;
+  private face = new Face();
+  /** The skins its fur stands in up close (`kit/fur.ts`). */
+  private shells: THREE.Mesh[] = [];
   private blob: THREE.Mesh | null = null;
   private meshes: THREE.Mesh[] = [];
   private outfit: OutfitParts = {};
@@ -304,7 +271,8 @@ export class Critter {
   private emote: EmoteId | null = null; private emoteT = 0; private emoteW = 0; private emoteHold = false; private emoteEnd: (() => void) | null = null;
   private fading: EmoteId | null = null;
   private nextBlink = 1; private blinkT = 0;
-  private lookTarget: THREE.Vector3 | null = null; private lookYaw = 0; private lookPitch = 0;
+  private lookTarget: THREE.Vector3 | null = null; private lookYaw = 0; private lookPitch = 0; private lookWant = 0;
+  private mood: Mood = { ...CALM }; private nextGlance = 0; private glance = 0; private gazeX = 0; private gazeY = 0;
   private earSpring = new Spring(0, 150, 9); private tailSpring = new Spring(0, 90, 8); private squashSpring = new Spring(0, 260, 14);
   private prevY = 0; private prevYaw = 0; private frame = 0;
   private holdMode: OutfitPart['hold'] | null = null;
@@ -333,23 +301,14 @@ export class Critter {
 
     this.root.add(this.all);
     this.all.add(this.legL, this.legR, this.torso);
-    this.torso.add(this.armL, this.armR, this.tailPivot, this.head);
+    this.torso.add(this.armL, this.armR, this.tailPivot, this.head, this.wingL, this.wingR);
     this.tailPivot.add(this.tail);
     this.armR.add(this.hand);
-    this.head.add(this.earPivL, this.earPivR, this.mouthGroup);
+    this.head.add(this.earPivL, this.earPivR, this.face.mesh);
     this.earPivL.add(this.earL); this.earPivR.add(this.earR);
-    this.torso.position.set(0, DIM.hipY, 0);
-    this.head.position.set(0, DIM.neckY - DIM.hipY, 0);
-    this.armL.position.set(DIM.shoulderX, DIM.shoulderY - DIM.hipY, 0);
-    this.armR.position.set(-DIM.shoulderX, DIM.shoulderY - DIM.hipY, 0);
-    this.legL.position.set(DIM.hipX, DIM.hipY, 0);
-    this.legR.position.set(-DIM.hipX, DIM.hipY, 0);
     this.hand.position.set(DIM.hand[0], DIM.hand[1], DIM.hand[2]);
-    for (const side of [1, -1] as const) {
-      const group = new THREE.Group();
-      this.head.add(group);
-      this.eyes.push({ side, group, open: new THREE.Mesh(), arc: new THREE.Mesh() });
-    }
+    // arms turn about themselves first (the palm to the front), then swing
+    this.armL.rotation.order = this.armR.rotation.order = 'XZY';
     if (opts.blob ?? true) { this.blob = blobMesh(); this.blob.position.y = 0.025; this.root.add(this.blob); }
     this.rebuild();
   }
@@ -384,19 +343,28 @@ export class Critter {
   private skin: THREE.Material | null = null;
   /** Another material for the whole body and what it wears (a potion's rainbow); null = its own again. */
   setSkin(mat: THREE.Material | null): void {
-    for (const m of this.meshes) if (m.material === (this.skin ?? MAT.soft)) m.material = mat ?? MAT.soft;
+    for (const m of this.meshes) if (m.material === (this.skin ?? MAT.fur)) m.material = mat ?? MAT.fur;
+    for (const m of this.shells) m.visible = !mat;
     this.skin = mat;
   }
 
   /** How high the body floats over the ground (own units): its round shadow stays down there. */
   float = 0;
 
-  private put(parent: THREE.Object3D, g: Geo, cast: boolean, mat: THREE.Material = MAT.soft): THREE.Mesh {
-    const m = new THREE.Mesh(g.build(), mat === MAT.soft && this.skin ? this.skin : mat);
-    m.castShadow = cast && this.shadows;
+  private put(parent: THREE.Object3D, g: Geo, cast: boolean): THREE.Mesh {
+    const m = new THREE.Mesh(g.build(), this.skin ?? MAT.fur);
+    m.castShadow = cast && this.shadows; m.renderOrder = BODY_ORDER;
     parent.add(m);
     this.meshes.push(m);
+    const shell = furShell(m.geometry, MAT.furShell);
+    if (shell) { shell.renderOrder = BODY_ORDER; shell.visible = !this.skin; m.add(shell); this.shells.push(shell); }
     return m;
+  }
+
+  private clear(): void {
+    for (const m of this.meshes) { m.parent?.remove(m); m.geometry.dispose(); }
+    for (const m of this.shells) m.geometry.dispose();
+    this.meshes.length = this.shells.length = 0;
   }
 
   private rebuild(): void {
@@ -404,58 +372,68 @@ export class Critter {
   }
 
   private build(): void {
-    for (const m of this.meshes) { m.parent?.remove(m); m.geometry.dispose(); }
-    this.meshes.length = 0;
+    this.clear();
     const def = this.def, look = this.look, o = this.outfit;
-    const c = colsOf(look);
+    const c = colsOf(look, def.fur ?? 1);
     const H = headCtx(def);
     const f = def.face;
     const socks = look.marking === 'socks';
     const limb = def.limbs === 'accent' ? c.accent : def.limbs === 'belly' ? c.belly : c.fur;
-    const pawCol = socks ? c.belly : null;
+    const pawCol = socks || def.paws === 'belly' ? c.belly : def.paws === 'accent' ? c.accent : null;
     const sc = def.scale * this.scale;
     this.root.scale.setScalar(sc);
+    const { w: BW, h: BH } = def.body ?? { w: 1, h: 1 };
+    this.torso.position.set(0, DIM.hipY * BH, 0);
+    this.head.position.set(0, (DIM.neckY - DIM.hipY) * BH, 0);
+    this.armL.position.set(DIM.shoulderX * BW, (DIM.shoulderY - DIM.hipY) * BH, 0);
+    this.armR.position.set(-DIM.shoulderX * BW, (DIM.shoulderY - DIM.hipY) * BH, 0);
+    this.legL.position.set(DIM.hipX * BW, DIM.hipY * BH, 0);
+    this.legR.position.set(-DIM.hipX * BW, DIM.hipY * BH, 0);
+    this.legL.scale.set(1, BH, 1); this.legR.scale.set(1, BH, 1);
     this.tuck = !!(o.head?.tuckEars);
 
     // torso
-    const tg = new Geo();
-    tg.turned(TORSO, { s: [1, 1, TORSO_Z], c: { y: [c.furLo, c.fur], pow: 0.6 } }, 26, 4);
-    if (def.bellyPatch && !o.body?.hideBelly) tg.ball(1, { at: [0, 0.224, 0.062], s: [0.128, 0.138, 0.133], c: c.belly }, 20);
-    def.torsoExtras?.(tg, c, look.marking);
+    const tg = new Geo(), F = def.fur ?? 1, bare = !!o.body?.torso, caped = !!o.back?.hideTail;
+    const bodyT = (y: number): number => Math.pow(clamp01((y - TORSO[0][1]) / (TORSO[TORSO.length - 1][1] - TORSO[0][1])), 0.6);
+    const bodyC = (y: number): THREE.Color => { const k = mix(c.furLo, c.fur, bodyT(y)); return def.torsoPaint ? k.lerp(col(c.accent), def.torsoPaint(y)) : k; };
+    const belly = !!def.bellyPatch && !o.body?.hideBelly, [by, bw, bh] = def.belly ?? [0.222, 0.112, 0.122];
+    // under the patch the body has its colour too, so no hair of the other colour shows through
+    tg.turned(TORSO, { s: [1, 1, TORSO_Z], c: { fn: p => bodyC(p.y).lerp(col(c.belly), belly && p.z > 0 ? smoothstep(1, 0.75, Math.hypot(p.x / bw, (p.y - by) / bh)) : 0) }, fuzz: bare ? 0 : p => F * (o.neck ? lerp(1, 0.2, smoothstep(0.3, 0.37, p.y)) : 1) * (caped ? smoothstep(-0.02, 0.09, p.z) : 1) }, 34, 5);
+    if (belly) {
+      const at = radiusAt(TORSO);
+      mark(tg, { x: 0, y: by, rx: bw, ry: bh, c: c.belly, soft: 0.3, fuzz: 1.05 },
+        (x, y, l) => { const r = at(y) + l; return [x, y, TORSO_Z * Math.sqrt(Math.max(0, r * r - x * x))]; }, (_x, y) => bodyC(y), () => (bare ? 0 : F));
+    }
+    // shoulders: the arms turn round them
+    if (!bare && !def.arm) for (const s of [-1, 1]) tg.ball(1, { at: [s * 0.122, DIM.shoulderY - 0.012, 0], rot: [0, 0, -s * 0.5], s: [0.066, 0.052, 0.056], c: limb === c.fur ? bodyC(DIM.shoulderY) : limb, fuzz: F }, 14);
+    def.torsoExtras?.(tg, caped ? { ...c, caped } : c, look.marking);
     if (o.body?.torso) tg.merge(o.body.torso);
-    if (o.back?.torso) tg.merge(o.back.torso);
-    if (o.neck?.neck) tg.merge(o.neck.neck, { at: [0, DIM.neckY, 0] });
+    const over = o.body?.outline && o.back?.over?.(o.body.outline);
+    if (over || o.back?.torso) tg.merge(over || o.back!.torso!);
+    if (o.neck?.neck) tg.merge(o.neck.neck, { at: [0, DIM.neckY, 0], s: [1 / Math.sqrt(BW), 1 / BH, 1 / Math.sqrt(BW)] });
     if (o.neck?.torso) tg.merge(o.neck.torso);
-    this.put(this.torso, tg, true).position.y = -DIM.hipY;
+    { const m = this.put(this.torso, tg, true); m.scale.set(BW, BH, BW); m.position.y = -DIM.hipY * BH; }
 
     // head
     const hg = new Geo();
-    if (def.skullPaint) {
-      const sk = H.skull((dx, dy, dz) => def.skullPaint!(dx, dy, dz, look.marking));
-      const wt = sk.getAttribute('w') as THREE.BufferAttribute;
-      const lo = col(c.furLo), hi = col(c.fur), be = col(c.belly), tmp = new THREE.Color();
-      let i = 0;
-      // Geo.add visits vertices in order, so the weight attribute can be read by index
-      hg.add(sk, { c: { fn: (_p, _n, t) => tmp.copy(lo).lerp(hi, Math.pow(t, 0.42)).lerp(be, wt.getX(i++)) } });
-    } else hg.add(H.skull(), { c: { y: [c.furLo, c.fur], pow: 0.42 } });
+    const skin = skullPaint(def, look, c, H, F), marks: Mark[] = [];
+    // marks are gathered first: the skull has their colours too and no fur under them, so nothing shows through
+    H.mark = (_g, m) => { if (!H.hat || m.y < 0.1) marks.push(m); };
+    H.fur = F; H.hat = !!o.head?.head;
+    def.headExtras?.(hg, c, H, look.marking);
+    const painted = (p: THREE.Vector3, n: number): THREE.Color => { const k = skin.color(p); if (p.z > H.cz) for (let i = 0; i < n; i++) k.lerp(col(marks[i].c), weightOf(marks[i], p.x, p.y - H.cy)); return k; };
+    hg.add(H.skull(), { c: { fn: p => painted(p, marks.length) }, fuzz: p => { let f = skin.fuzz(p); if (p.z > H.cz) for (const m of marks) f *= smoothstep(0.55, 0.95, within(m, p.x, p.y - H.cy)); return f; } });
+    marks.forEach((m, i) => mark(hg, m, (x, y, l) => H.P(x, y, l), (x, y) => painted(_w.fromArray(H.P(x, y)), i), (x, y) => skin.fuzz(_w.fromArray(H.P(x, y)))));
     if (def.muzzle && H.muzzleAt) {
       const mz = def.muzzle;
       const mc = mz.c === 'fur' ? c.fur : mz.c === 'mix' ? mix(c.fur, c.belly, 0.45) : c.belly;
-      hg.ball(1, { at: H.muzzleAt, s: [mz.w, mz.h, mz.d], c: mc }, 18);
+      hg.ball(1, { at: H.muzzleAt, s: [mz.w, mz.h, mz.d], c: { y: [shade(mc, 0.05), mc] }, fuzz: 0.3 * F }, 24);
     }
-    const blushC = mix(c.fur, '#FF7F9F', 0.58);
-    for (const s of [-1, 1]) hg.ball(1, { at: H.P(s * f.blushX, f.blushY, 0), q: H.Q(s * f.blushX, f.blushY), s: [0.041, 0.026, 0.007], c: blushC }, 12);
     if (def.nose !== 'none') {
       const nc = def.noseColor === 'pink' ? '#F58BA6' : def.noseColor === 'accent' ? c.accent : c.dark;
-      const q = H.FQ(0, f.noseY);
-      if (def.nose === 'dot') hg.ball(1, { at: H.F(0, f.noseY, 0.002), q, s: [0.0155, 0.012, 0.01], c: nc }, 10);
-      else if (def.nose === 'tri') hg.ball(1, { at: H.F(0, f.noseY, 0.002), q, s: [0.0165, 0.0115, 0.0095], c: nc }, 10);
-      else {
-        hg.ball(1, { at: H.F(0, f.noseY, 0.003), q, s: [0.026, 0.018, 0.014], c: nc }, 12);
-        hg.ball(1, { at: H.F(-0.008, f.noseY + 0.006, 0.014), s: [0.007, 0.004, 0.003], c: '#FFFFFF' }, 6);
-      }
+      const k = def.nose === 'wide' ? 1.5 : def.nose === 'dot' ? 0.95 : 1;
+      hg.merge(noseGeo(k, nc), { at: H.F(0, f.noseY, 0.004 * k), q: H.FQ(0, f.noseY) });
     }
-    def.headExtras?.(hg, c, H, look.marking);
     if (o.head?.head) hg.merge(o.head.head, this.hatXf());
     if (o.face?.face) hg.merge(o.face.face, this.faceXf());
     if (o.face?.head) hg.merge(o.face.head, this.hatXf());
@@ -479,18 +457,17 @@ export class Critter {
     // arms
     for (const side of [1, -1] as const) {
       const ag = new Geo();
-      if (def.arm) def.arm(side, ag, c); else defaultArm(ag, limb, pawCol);
       const extra = o.body?.arm?.(side) ?? null;
+      if (def.arm) def.arm(side, ag, extra ? { ...c, sleeve: true } : c); else pawArm(ag, { fur: limb, paw: pawCol ?? limb, pad: padOf(pawCol ?? limb), fuzz: F, covered: !!extra, side });
       if (extra) ag.merge(extra);
       this.put(side === 1 ? this.armL : this.armR, ag, true);
     }
     // legs
     for (const side of [1, -1] as const) {
       const lg = new Geo();
-      if (def.leg) def.leg(side, lg, c); else defaultLeg(lg, limb, socks ? c.belly : limb);
-      const pants = o.body?.leg?.(side) ?? null;
+      const pants = o.body?.leg?.(side) ?? null, shoe = o.feet?.leg?.(side) ?? null;
+      if (def.leg) def.leg(side, lg, c); else pawLeg(lg, { fur: limb, paw: pawCol ?? limb, pad: padOf(pawCol ?? limb), fuzz: F, covered: !!pants || !!shoe, side }, !!shoe);
       if (pants) lg.merge(pants);
-      const shoe = o.feet?.leg?.(side) ?? null;
       if (shoe) lg.merge(shoe);
       this.put(side === 1 ? this.legL : this.legR, lg, true);
     }
@@ -500,11 +477,21 @@ export class Critter {
       const place = def.tail?.(g, c, look.marking) ?? null;
       this.tailPivot.visible = !!place && !o.back?.hideTail && !o.body?.hideTail;
       if (place) {
-        this.tailPivot.position.set(place.at[0], place.at[1] - DIM.hipY, place.at[2]);
+        this.tailPivot.position.set(place.at[0], (place.at[1] - DIM.hipY) * BH, place.at[2] * BW);
         const r = place.rot ?? [0, 0, 0];
         this.tailRest.set(r[0], r[1], r[2]);
         this.put(this.tail, g, true);
       }
+    }
+    // wings on the back
+    for (const side of [1, -1] as const) {
+      const g = new Geo(), piv = side === 1 ? this.wingL : this.wingR, place = def.wing?.(side, g, c) ?? null;
+      piv.visible = !!place && !o.back?.torso;
+      if (!place) continue;
+      piv.position.set(place.at[0] * BW, (place.at[1] - DIM.hipY) * BH, place.at[2] * BW);
+      const r = place.rot ?? [0, 0, 0];
+      this.wingRest[side === 1 ? 0 : 1].set(r[0], r[1], r[2]); piv.rotation.set(r[0], r[1], r[2]);
+      this.put(piv, g, true);
     }
     // hand item
     this.holdMode = null; this.handMesh = null;
@@ -515,32 +502,15 @@ export class Critter {
     }
 
     // face
-    const onDark = luminance(look.fur) < 0.12;
-    const eg = eyeGeos(look.eyes, f.eyeS, c, onDark);
-    for (const e of this.eyes) {
-      e.group.position.fromArray(H.P(e.side * f.eyeX, f.eyeY, 0.003));
-      e.group.quaternion.copy(H.Q(e.side * f.eyeX, f.eyeY));
-      e.open = this.put(e.group, eg.open, false);
-      e.arc = this.put(e.group, eg.arc, false);
-      e.arc.visible = false;
-    }
-    const mg = mouthGeos(def.mouth, c);
-    this.mouthGroup.position.fromArray(H.F(0, f.mouthY, 0.004));
-    this.mouthGroup.quaternion.copy(H.FQ(0, f.mouthY));
-    this.mouthClosed = this.mouthOpen = this.mouthFrown = null;
-    if (def.mouth !== 'none') {
-      this.mouthClosed = this.put(this.mouthGroup, mg.closed, false);
-      this.mouthOpen = this.put(this.mouthGroup, mg.open, false);
-      this.mouthFrown = this.put(this.mouthGroup, mg.frown, false);
-      this.mouthOpen.visible = this.mouthFrown.visible = false;
-    }
+    this.face.fit(def, look, H, c, luminance(look.fur) < 0.12);
+    this.face.set(CALM);
     if (this.blob) this.blob.scale.setScalar(def.hover ? 0.2 : 0.3);
   }
 
   /** Transform that fits a hat modelled on the standard skull to this species' head. */
   hatXf(): Xf {
     const h = this.def.head, k = this.def.hat.s;
-    return { at: [0, h.y + this.def.hat.dy, h.z], s: [(h.a / DIM.skull.a) * k, (h.b / DIM.skull.b) * k, (h.c / DIM.skull.c) * k] };
+    return { at: [0, h.y + this.def.hat.dy, h.z + (this.def.hat.dz ?? 0)], rot: [-(this.def.hat.tilt ?? 0), 0, 0], s: [(h.a / DIM.skull.a) * k, (h.b / DIM.skull.b) * k, (h.c / DIM.skull.c) * k] };
   }
 
   faceXf(): Xf {
@@ -576,8 +546,8 @@ export class Critter {
   boing(amount = 0.18): void { this.squashSpring.v -= amount * 14; }
 
   dispose(): void {
-    for (const m of this.meshes) m.geometry.dispose();
-    this.meshes.length = 0;
+    this.clear();
+    this.face.dispose();
     this.root.parent?.remove(this.root);
   }
 
@@ -831,13 +801,16 @@ export class Critter {
       const a = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       if (Math.abs(a) < 1.9) { ly = clamp(a, -0.8, 0.8); lp = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.3, 0.35); }
     }
+    this.lookWant = ly;
     this.lookYaw = damp(this.lookYaw, ly, 7, dt);
     this.lookPitch = damp(this.lookPitch, lp, 7, dt);
     this.head.rotation.set(P.headX + this.lookPitch - P.lean * 0.6, P.headY + this.lookYaw - P.twist * 0.7, P.headZ - P.roll * 0.6, 'YXZ');
 
     // limbs
-    this.armL.rotation.set(-P.armLs, 0, P.armLr);
-    this.armR.rotation.set(-P.armRs, 0, -P.armRr);
+    // a raised arm shows its palm
+    const palm = (a: number): number => smoothstep(1.3, 2.1, a) * Math.PI * 0.5;
+    this.armL.rotation.set(-P.armLs, palm(P.armLr), P.armLr);
+    this.armR.rotation.set(-P.armRs, this.holdMode || this.toolObj ? 0 : -palm(P.armRr), -P.armRr);
     this.legL.rotation.set(-P.legLs, 0, P.legLr);
     this.legR.rotation.set(-P.legRs, 0, -P.legRr);
     if (this.toolObj) {
@@ -874,6 +847,14 @@ export class Critter {
     const ta = this.tailSpring.step(clamp(-turn * 0.12, -0.6, 0.6), dt);
     this.tailPivot.rotation.set(this.tailRest.x + clamp(vy * 0.1, -0.3, 0.3) - P.sit * 0.5, this.tailRest.y + ta + P.wag + wagFast, this.tailRest.z);
 
+    if (def.wing) {
+      // folded at rest with a shiver now and then; they beat when it is off the ground, runs or is glad
+      const want = clamp01(Math.max(P.lift * 9, this.runW * 0.6, this.happy > 0.5 ? 0.75 : 0, Math.sin(t * 0.9) > 0.94 ? 0.45 : 0));
+      this.beat = damp(this.beat, want, want > this.beat ? 14 : 5, dt); this.beatT += dt * (9 + 13 * this.beat);
+      const up = Math.sin(this.beatT) * (0.05 + 0.5 * this.beat) + 0.16 * this.beat;
+      for (const side of [1, -1] as const) { const w = side === 1 ? this.wingL : this.wingR, r0 = this.wingRest[side === 1 ? 0 : 1]; w.rotation.set(r0.x, r0.y - side * 0.1 * up, r0.z + side * up); }
+    }
+
     if (this.blob) {
       const k = (def.hover ? 0.2 : 0.3) * (1 - clamp01((y - hover * 0.6) * 1.6) * 0.45);
       this.blob.scale.setScalar(k * (1 - Math.min(0.3, this.float * 0.4)));
@@ -885,37 +866,36 @@ export class Critter {
     const P = this.pose;
     // blink
     if (t > this.nextBlink) {
-      this.blinkT = 0.15;
+      this.blinkT = 0.17;
       const h = hash01(this.frame * 0.37 + this.seed * 91);
-      this.nextBlink = t + (h < 0.18 ? 0.28 : 2.2 + h * 3.6);
+      this.nextBlink = t + (h < 0.18 ? 0.3 : 2.2 + h * 3.6);
     }
     let lid = 1;
     if (this.blinkT > 0) {
       this.blinkT -= dt;
-      const u = Math.min(1, Math.abs((1 - this.blinkT / 0.15) * 2 - 1)); // (a very slow frame overshoots)
-      lid = 0.1 + 0.9 * u * u;
+      const u = Math.min(1, Math.abs((1 - this.blinkT / 0.17) * 2 - 1)); // (a very slow frame overshoots)
+      lid = u * u;
     }
-    for (const e of this.eyes) {
-      const arc = P.eyes === 'happy' || P.eyes === 'closed';
-      e.open.visible = !arc; e.arc.visible = arc;
-      if (arc) e.arc.rotation.z = P.eyes === 'closed' ? Math.PI : 0;
-      else {
-        const S = P.eyes === 'wide' ? 1.22 : 1;
-        e.open.scale.set(S, S * lid * (P.eyes === 'sad' ? 0.84 : 1), 1);
-        e.open.rotation.z = P.eyes === 'sad' ? -0.32 * e.side : 0;
-      }
+    const m = this.mood;
+    Object.assign(m, CALM);
+    switch (P.eyes) {
+      case 'happy': m.open = 0; m.bend = 0.03; m.shine = 1; break;
+      case 'closed': m.open = 0; m.bend = -0.014; break;
+      case 'sad': m.open = 0.86; m.slant = -0.26; m.brow = 0.9; m.browY = 0.002; m.browSlant = -0.5; break;
+      case 'wide': m.size = 1.14; m.shine = 1; m.brow = 0.9; m.browY = 0.016; break;
     }
-    if (this.mouthClosed && this.mouthOpen && this.mouthFrown) {
-      const mo = P.mouth;
-      this.mouthClosed.visible = mo === 'rest';
-      this.mouthFrown.visible = mo === 'sad';
-      this.mouthOpen.visible = mo === 'open' || mo === 'o' || mo === 'talk';
-      if (mo === 'open') this.mouthOpen.scale.set(1, 1, 1);
-      else if (mo === 'o') this.mouthOpen.scale.set(0.62, 0.9, 1);
-      else if (mo === 'talk') {
-        const k = 0.5 + 0.5 * Math.sin(t * 13) * Math.sin(t * 5.3 + 1);
-        this.mouthOpen.scale.set(0.8 + k * 0.2, 0.3 + k * 0.7, 1);
-      }
+    if (this.emote === 'think') { m.brow = 0.9; m.browY = 0.008; m.browSlant = 0.14; }
+    if (this.emote === 'push') { m.brow = 0.9; m.browY = -0.004; m.browSlant = 0.42; }
+    switch (P.mouth) {
+      case 'open': m.mouth = 1; break;
+      case 'o': m.mouth = 0.8; m.round = 1; break;
+      case 'sad': m.curve = -0.9; break;
+      case 'talk': m.mouth = 0.12 + 0.72 * (0.5 + 0.5 * Math.sin(t * 13) * Math.sin(t * 5.3 + 1)); break;
     }
+    // the eyes go first and the head follows; when nothing calls them they wander a little
+    if (t > this.nextGlance) { const h = hash01(this.frame * 0.91 + this.seed * 37); this.nextGlance = t + 1.1 + h * 2.6; this.glance = h < 0.45 ? 0 : (h - 0.72) * 3; }
+    const gx = clamp(this.lookWant - this.lookYaw, -1, 1) * 0.02 + this.glance * 0.004, gy = this.emote === 'think' ? 0.009 : 0;
+    this.gazeX = damp(this.gazeX, gx, 14, dt); this.gazeY = damp(this.gazeY, gy, 10, dt);
+    if (this.dbg?.tau !== undefined) this.face.set(m); else this.face.update(dt, m, lid, this.gazeX, this.gazeY);
   }
 }

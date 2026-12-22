@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Geo, type V3 } from '../../kit/geo';
 import { lighten, shade } from '../../kit/palette';
 import { TORSO_Z } from '../rig';
-import { def, ellipse, extrudeGeo, latheFn, pick, qYawUp, torsoFront, torsoR } from './fit';
+import { def, ellipse, extrudeGeo, latheFn, pick, qYawUp, rAtY, torsoFront, torsoR } from './fit';
 
 /** Two straps over the shoulders (like the backpack's), from the back at height yb. */
 function straps(g: Geo, c: string | THREE.Color, yb = 0.4): void {
@@ -95,39 +95,45 @@ def('back', 'wings_story', colors => {
 // ── cape ──
 def('back', 'cape', colors => {
   const cape = pick(colors, 0, '#E86A9E'), lining = pick(colors, 1, '#FFE27A'), clasp = pick(colors, 2, '#FFD45E');
-  const g = new Geo();
-  const prof: [number, number][] = [[0.255, 0.08], [0.24, 0.17], [0.222, 0.26], [0.195, 0.34], [0.16, 0.405], [0.125, 0.448], [0.112, 0.462]];
-  const open = 0.42, start = Math.PI / 2 + open, len = Math.PI - open * 2;
-  const fold = (v: THREE.Vector3, phi: number, t: number): void => {
-    const k = (1 - t) * 0.012 * Math.sin((phi - start) * 7);
-    v.x += Math.sin(phi) * k; v.z += Math.cos(phi) * k;
-    v.z *= TORSO_Z;
+  const build = (outline?: [number, number][]): Geo => {
+    const g = new Geo();
+    const plain: [number, number][] = [[0.255, 0.08], [0.24, 0.17], [0.222, 0.26], [0.195, 0.34], [0.16, 0.405], [0.125, 0.448], [0.112, 0.462]];
+    // over a skirt or a coat it opens out: always a little wider than what is under it
+    const prof: [number, number][] = outline ? [0.08, 0.13, 0.18, 0.23, 0.28, 0.33, 0.38, 0.42, 0.448, 0.462].map(y => [Math.max(rAtY(plain, y), y < 0.44 ? rAtY(outline, y) + 0.062 - 0.048 * Math.min(1, y / 0.42) : 0), y]) : plain;
+    const zk = (y: number): number => (outline ? TORSO_Z + (0.99 - TORSO_Z) * Math.min(1, Math.max(0, (0.36 - y) / 0.2)) : TORSO_Z);
+    const open = 0.42, start = Math.PI / 2 + open, len = Math.PI - open * 2;
+    const fold = (v: THREE.Vector3, phi: number, t: number): void => {
+      const k = (1 - t) * 0.012 * Math.sin((phi - start) * 7);
+      v.x += Math.sin(phi) * k; v.z += Math.cos(phi) * k;
+      v.z *= zk(v.y);
+    };
+    latheFn(g, prof, { c: { y: [shade(cape, 0.15), cape] }, sway: [0.55, 0] }, 30, fold, start, len);
+    const lin = prof.map(([r, y]) => [r - 0.006, y] as [number, number]).reverse();
+    latheFn(g, lin, { c: { y: [shade(lining, 0.2), lining] }, sway: [0.55, 0] }, 30, (v, phi, t) => fold(v, phi, 1 - t), start, len);
+    // bottom hem and side edges
+    const hem: V3[] = [];
+    for (let i = 0; i <= 30; i++) {
+      const phi = start + (i / 30) * len, r = prof[0][0] - 0.003 + 0.012 * Math.sin((phi - start) * 7);
+      hem.push([Math.sin(phi) * r, 0.08, Math.cos(phi) * r * zk(0.08)]);
+    }
+    g.tube(hem, 0.009, { c: lining, sway: 0.55 }, 40, 5);
+    for (const phi of [start, start + len]) {
+      const e: V3[] = prof.map(([r, y]) => [Math.sin(phi) * (r - 0.003), y, Math.cos(phi) * (r - 0.003) * zk(y)]);
+      g.tube(e, 0.008, { c: lining, sway: [0.5, 0] }, 16, 5);
+    }
+    // collar round the front of the neck with a round clasp
+    const col: V3[] = [];
+    for (let i = 0; i <= 12; i++) {
+      const a = -Math.PI / 2 - open + (i / 12) * (Math.PI + 2 * open), r = torsoR(0.44) + 0.016;
+      col.push([Math.sin(a) * r, 0.44 - 0.01 * Math.cos(a), Math.cos(a) * r * TORSO_Z]);
+    }
+    g.tube(col, 0.019, { c: { y: [shade(cape, 0.15), cape] } }, 20, 7);
+    const z = torsoFront(0, 0.428) + 0.034;
+    g.cyl(0.034, 0.034, 0.014, { at: [0, 0.428, z], rot: [Math.PI / 2 - 0.3, 0, 0], c: { y: [shade(clasp, 0.2), lighten(clasp, 0.2)] } }, 14);
+    g.star(0.022, 0.009, { at: [0, 0.43, z + 0.01], rot: [-0.3, 0, 0], c: lighten(clasp, 0.4) });
+    return g;
   };
-  latheFn(g, prof, { c: { y: [shade(cape, 0.15), cape] }, sway: [0.55, 0] }, 30, fold, start, len);
-  const lin = prof.map(([r, y]) => [r - 0.006, y] as [number, number]).reverse();
-  latheFn(g, lin, { c: { y: [shade(lining, 0.2), lining] }, sway: [0.55, 0] }, 30, (v, phi, t) => fold(v, phi, 1 - t), start, len);
-  // bottom hem and side edges
-  const hem: V3[] = [];
-  for (let i = 0; i <= 30; i++) {
-    const phi = start + (i / 30) * len, r = 0.252 + 0.012 * Math.sin((phi - start) * 7);
-    hem.push([Math.sin(phi) * r, 0.08, Math.cos(phi) * r * TORSO_Z]);
-  }
-  g.tube(hem, 0.009, { c: lining, sway: 0.55 }, 40, 5);
-  for (const phi of [start, start + len]) {
-    const e: V3[] = prof.map(([r, y]) => [Math.sin(phi) * (r - 0.003), y, Math.cos(phi) * (r - 0.003) * TORSO_Z]);
-    g.tube(e, 0.008, { c: lining, sway: [0.5, 0] }, 16, 5);
-  }
-  // collar round the front of the neck with a round clasp
-  const col: V3[] = [];
-  for (let i = 0; i <= 12; i++) {
-    const a = -Math.PI / 2 - open + (i / 12) * (Math.PI + 2 * open), r = torsoR(0.44) + 0.016;
-    col.push([Math.sin(a) * r, 0.44 - 0.01 * Math.cos(a), Math.cos(a) * r * TORSO_Z]);
-  }
-  g.tube(col, 0.019, { c: { y: [shade(cape, 0.15), cape] } }, 20, 7);
-  const z = torsoFront(0, 0.428) + 0.034;
-  g.cyl(0.034, 0.034, 0.014, { at: [0, 0.428, z], rot: [Math.PI / 2 - 0.3, 0, 0], c: { y: [shade(clasp, 0.2), lighten(clasp, 0.2)] } }, 14);
-  g.star(0.022, 0.009, { at: [0, 0.43, z + 0.01], rot: [-0.3, 0, 0], c: lighten(clasp, 0.4) });
-  return { torso: g, hideTail: true };
+  return { torso: build(), over: build, hideTail: true };
 });
 
 // ── turtle shell ──

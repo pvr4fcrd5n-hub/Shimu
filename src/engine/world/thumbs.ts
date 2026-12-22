@@ -392,7 +392,7 @@ export class Thumbs {
         eye.set(Math.sin(0.32) * d, look.y + 0.2 * d, Math.cos(0.32) * d);
         dispose = () => egg.dispose();
       } else {
-        const critter = new Critter(petLook(pet.species, pet.variant), { blob: false, shadows: false, seed: 2, scale: petScale(pet.grow) });
+        const critter = new Critter(petLook(pet.species, pet.variant, pet.grow), { blob: false, shadows: false, seed: 2, scale: petScale(pet.grow) });
         wearParts(critter, pet.outfit);
         for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2);
         obj = critter.root;

@@ -51,7 +51,7 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
     const p = pid ? s.profiles[pid] : undefined;
     if (!p) return null;
     const q = petOf(s, env, p.id);
-    return { name: p.name, avatar: p.avatar, outfit: p.outfit, pet: q && q.state === 'pet' && q.species ? { look: petLook(q.species, q.variant), outfit: q.outfit } : null };
+    return { name: p.name, avatar: p.avatar, outfit: p.outfit, pet: q && q.state === 'pet' && q.species ? { look: petLook(q.species, q.variant, q.grow), outfit: q.outfit } : null };
   }, [pid]);
   const kin = useSave(s => storyFamily(s), []);
   const aloud = useSave(s => (pid ? readAloud(s, pid) : false), [pid]);

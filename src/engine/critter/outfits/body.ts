@@ -94,6 +94,7 @@ def('body', 'dress', colors => {
       a.ball(1, { at: [0, -0.015, 0], s: [0.068, 0.05, 0.068], c: { y: [shade(dress, 0.1), lighten(dress, 0.05)] } }, 12);
       return a;
     },
+    outline: [...prof, [torsoR(0.33) + 0.013, 0.33], [torsoR(0.44) + 0.013, 0.44]],
     hideBelly: true,
   };
 });
@@ -188,6 +189,7 @@ def('body', 'raincoat', colors => {
   return {
     torso: g,
     arm: () => longSleeve(paint, 0.15, shade(coat, 0.12), 0.004),
+    outline: prof,
     hideBelly: true,
     hideTail: true,
   };
@@ -224,7 +226,7 @@ def('body', 'poncho', colors => {
     const r = 0.29, y = 0.2 - dip(phi);
     g.cyl(0.009, 0.006, 0.042, { at: [Math.sin(phi) * r, y - 0.018, Math.cos(phi) * r * 0.95], c: { y: [shade(fringe, 0.15), fringe] }, sway: [0.35, 0] }, 5);
   }
-  return { torso: g, hideBelly: true };
+  return { torso: g, outline: prof, hideBelly: true };
 });
 
 // ── tutu ──
@@ -250,7 +252,7 @@ def('body', 'tutu', colors => {
     });
   }
   torsoBand(g, 0.262, 0.016, 0.013, { c: body });
-  return { torso: g, arm: () => sleeve({ y: [shade(body, 0.1), body] }, 0.05, lighten(body, 0.4)), hideBelly: true };
+  return { torso: g, arm: () => sleeve({ y: [shade(body, 0.1), body] }, 0.05, lighten(body, 0.4)), outline: [[0.3, 0.08], [0.36, 0.17], [0.36, 0.2], [torsoR(0.27) + 0.016, 0.275], [torsoR(0.44) + 0.013, 0.44]], hideBelly: true };
 });
 
 // ── spacesuit ──

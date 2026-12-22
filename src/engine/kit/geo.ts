@@ -31,6 +31,8 @@ export interface Part extends Xf {
   /** Wind sway weight: number, or [bottom, top] along local y. */
   sway?: number | [number, number];
   glow?: number;
+  /** How long the fur grows here (1 = normal), for materials with fur; a furry part does not sway. */
+  fuzz?: number | ((p: THREE.Vector3, n: THREE.Vector3) => number);
   /** Flat-shaded facets instead of smooth normals. */
   flat?: boolean;
 }
@@ -104,7 +106,7 @@ export class Geo {
     const g1 = grad ? col(grad.y[1]) : null;
     const fn = !flatC && !grad ? (paint as { fn: (p: THREE.Vector3, n: THREE.Vector3, t: number) => THREE.Color }).fn : null;
     const sw = o.sway;
-    const glow = o.glow ?? 0;
+    const glow = o.glow ?? 0, fz = o.fuzz;
     for (let i = 0; i < count; i++) {
       _p.fromBufferAttribute(P, i);
       _n.fromBufferAttribute(N, i);
@@ -112,7 +114,8 @@ export class Geo {
       if (flatC) _c.copy(flatC);
       else if (g0 && g1) _c.copy(g0).lerp(g1, grad!.pow ? Math.pow(t, grad!.pow) : t);
       else _c.copy(fn!(_p, _n, t));
-      const sway = sw === undefined ? 0 : typeof sw === 'number' ? sw : sw[0] + (sw[1] - sw[0]) * t;
+      // the same channel carries wind (over 0) or fur (under 0)
+      const sway = fz !== undefined ? -(typeof fz === 'number' ? fz : fz(_p, _n)) : sw === undefined ? 0 : typeof sw === 'number' ? sw : sw[0] + (sw[1] - sw[0]) * t;
       _p.applyMatrix4(_m);
       _n.applyMatrix3(_nm).normalize();
       this.pos.push(_p.x, _p.y, _p.z);
@@ -315,7 +318,7 @@ export class Geo {
     return this.add(g, o);
   }
 
-  /** Bake into a BufferGeometry (position, normal, color, aFx[sway, glow]). */
+  /** Bake into a BufferGeometry (position, normal, color, aFx[sway or −fur, glow]). */
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

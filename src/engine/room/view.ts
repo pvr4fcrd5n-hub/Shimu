@@ -309,10 +309,10 @@ export class RoomView {
     if (key !== this.petKey) {
       const old = this.pet;
       this.petKey = key;
-      this.pet = look ? new Dweller(petLook(look.species, look.variant), look.outfit, 'pet', 17, petScale(look.grow)) : null;
+      this.pet = look ? new Dweller(petLook(look.species, look.variant, look.grow), look.outfit, 'pet', 17, petScale(look.grow)) : null;
       if (this.pet) { this.group.add(this.pet.critter.root); if (old) this.pet.place(old.x, old.z, old.yaw); else if (!first) this.placePet(); }
       old?.dispose();
-    } else if (look && this.pet) this.pet.setLook(petLook(look.species, look.variant), look.outfit);
+    } else if (look && this.pet) this.pet.setLook(petLook(look.species, look.variant, look.grow), look.outfit);
     if (first) this.placeDwellers();
   }
 

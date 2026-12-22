@@ -31,10 +31,17 @@ describe('pets catalogue', () => {
   });
 
   it('petLook wraps a variant out of range instead of failing', () => {
-    expect(petLook('pollito', 0)).toBe(PETS.pollito.looks[0]);
-    expect(petLook('pollito', P.variants)).toBe(PETS.pollito.looks[0]);
-    expect(petLook('pollito', -1)).toBe(PETS.pollito.looks[P.variants - 1]);
-    expect(petLook('pollito', Number.NaN)).toBe(PETS.pollito.looks[0]);
+    const first = petLook('pollito', 0);
+    expect(first).toMatchObject(PETS.pollito.looks[0]!);
+    expect(petLook('pollito', P.variants)).toBe(first);
+    expect(petLook('pollito', -1)).toBe(petLook('pollito', P.variants - 1));
+    expect(petLook('pollito', Number.NaN)).toBe(first);
+  });
+
+  it('a pet changes its looks twice as it grows', () => {
+    const stages = Array.from({ length: 10 }, (_, i) => petLook('ranita', 0, i / 9).stage);
+    expect(stages).toEqual([0, 0, 0, 1, 1, 1, 1, 2, 2, 2]);
+    expect(petLook('ranita', 0, 0.1)).toBe(petLook('ranita', 0, 0.2));
   });
 
   it('eggs have their own names and never say what is inside', () => {

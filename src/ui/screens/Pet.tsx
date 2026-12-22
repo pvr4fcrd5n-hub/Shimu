@@ -34,7 +34,7 @@ const short = (h: number): boolean => h < 700;
 /** A phone held sideways (Pet.css): the controls are a column on each side. */
 const SIDES = '(orientation: landscape) and (max-height: 699px)';
 /** A card that just slid in ignores taps for this long: the finger was busy with the pet. */
-const CARD_GUARD_MS = 700;
+const CARD_GUARD_MS = 1000;
 
 /** How long the world takes to play each moment (src/engine/world/pet.ts), in ms. */
 const T = { eat: 2600, eatLove: 3200, rinse: 3200, play: 2900, spin: 2100, dance: 3400, hatch: 2700 } as const;

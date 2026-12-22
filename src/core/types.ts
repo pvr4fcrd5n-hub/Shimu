@@ -309,7 +309,7 @@ export interface AvatarSpec {
 }
 
 /** A critter look for any species (players are limited to `AvatarSpec`). */
-export interface CritterLook extends Omit<AvatarSpec, 'species'> { species: AnySpeciesId }
+export interface CritterLook extends Omit<AvatarSpec, 'species'> { species: AnySpeciesId; /** A pet: 0 just hatched, 1 growing, 2 grown (absent = 1). */ stage?: number }
 
 export type OutfitSlot = 'head' | 'face' | 'neck' | 'body' | 'back' | 'hand' | 'feet';
 

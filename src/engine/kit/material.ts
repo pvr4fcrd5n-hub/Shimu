@@ -6,6 +6,7 @@
  * All materials share the uniforms in `FX`, updated once per frame by the stage.
  */
 import * as THREE from 'three';
+import { FUR, FUR_FRAG, FUR_FRAG_PARS, FUR_VERT, FUR_VERT_PARS } from './fur';
 
 export const FX = {
   uTime: { value: 0 },
@@ -87,6 +88,10 @@ const FRAG_FINISH = /* glsl */ `
   float fr = 1.0 - saturate( dot( normal, vdir ) );
   fr = fr * fr * fr;
   vec3 nW = inverseTransformDirection( normal, viewMatrix );
+  #ifdef FUR
+    // light catches in the nap at the edges
+    fr *= 1.0 + min( 1.0, vFuzz ) * 0.7;
+  #endif
   outgoingLight += diffuseColor.rgb * uRimColor * ( fr * uRim * uRimMul * ( 0.25 + 0.75 * saturate( nW.y * 0.5 + 0.6 ) ) );
   outgoingLight += diffuseColor.rgb * ( vGlow * uGlow + uSelfGlow );
 }
@@ -107,6 +112,8 @@ export interface SoftOpts {
   color?: THREE.ColorRepresentation;
   depthWrite?: boolean;
   alphaTest?: number;
+  /** Fur where a part has `fuzz`: 'base' = the body, 'shell' = the skins over it (`kit/fur.ts`). */
+  fur?: 'base' | 'shell';
 }
 
 export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
@@ -136,16 +143,19 @@ export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
     shader.uniforms.uRimMul = uRimMul;
     shader.uniforms.uSelfGlow = uSelfGlow;
     shader.uniforms.uHole = FX.uHole;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + VERT_PARS)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_SWAY);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
+    const fur = o.fur ? '#define FUR\n' + (o.fur === 'shell' ? '#define FUR_SHELL\n' : '') : '';
+    if (fur) { shader.uniforms.uFurLen = FUR.uLen; shader.uniforms.uFurNear = FUR.uNear; shader.uniforms.uShells = FUR.uShells; }
+    shader.vertexShader = fur + shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + VERT_PARS + (fur && FUR_VERT_PARS))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_SWAY + (fur && FUR_VERT));
+    shader.fragmentShader = fur + shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + FRAG_PARS + (fur && FUR_FRAG_PARS))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur && FUR_FRAG))
       .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_HOLE)
       .replace('#include <opaque_fragment>', FRAG_FINISH + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'shimu-soft-2';
+  m.customProgramCacheKey = () => 'shimu-soft-3' + (o.fur ?? '');
   return m;
 }
 
@@ -155,6 +165,9 @@ export const MAT = {
   solid: softMaterial({ wrap: 0 }),
   /** Round things that do not receive shadows: critters, foliage, small props. */
   soft: softMaterial({ wrap: 0.42 }),
+  /** Critters: `soft`, with fur where it grows, and the skins it stands in up close. */
+  fur: softMaterial({ wrap: 0.42, fur: 'base' }),
+  furShell: softMaterial({ wrap: 0.5, rim: 1.15, fur: 'shell' }),
   /** Extra plush: clouds, Lumi's body. */
   plush: softMaterial({ wrap: 0.65, rim: 1.4 }),
   /** Double-sided thin things (leaves, flags, wings). */

@@ -6,8 +6,10 @@
  *   &walk=1&ph=1.2&run=1       freeze the walk cycle at a phase
  *   &eyes=dot|oval|sparkle|sleepy   &marking=stripes
  *   &outfit=hat_cap,scarf      outfit model ids applied to everyone (colours: hat_beanie:B9A4F0:FFF6E4:FFE27A)
+ *   &wear=hat_chef~apron,hat_crown~cape   clothes for each one, in the order of `sp`
  *   &cam=x,y,z,tx,ty,tz        or &dist=6&pitch=24
  */
+import { PETS } from '../data/pets';
 import * as THREE from 'three';
 import type { AnySpeciesId, CritterLook } from '../core/types';
 import type { Stage } from '../engine/render/stage';
@@ -83,6 +85,10 @@ export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: 
   const critters: Critter[] = [];
   list.forEach((sp, i) => {
     const look: CritterLook = { ...DEMO_LOOKS[sp] };
+    // pets: stages=0,1,2 (just hatched, growing, grown) and variants=0,1,2 of their colours
+    const st = (params.get('stages') ?? '').split(',')[i], va = (params.get('variants') ?? '').split(',')[i];
+    if (va && sp in PETS) Object.assign(look, PETS[sp as keyof typeof PETS].looks[Number(va)]);
+    if (st) look.stage = Number(st);
     const eyes = params.get('eyes'); if (eyes) look.eyes = eyes as CritterLook['eyes'];
     const marking = params.get('marking'); if (marking) look.marking = marking === 'none' ? undefined : marking;
     for (const k of ['fur', 'belly', 'accent'] as const) { const v = params.get(k); if (v) look[k] = '#' + v; }
@@ -110,14 +116,18 @@ export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: 
     if (params.has('speed')) c.speed = Number(params.get('speed'));
   });
 
-  if (outfitIds.length) {
+  // each one its own clothes: wear=hat_chef~apron,hat_crown~cape,…
+  const own = (params.get('wear') ?? '').split(',').map(w => w.split('~').filter(Boolean));
+  if (outfitIds.length || params.has('wear')) {
     const mod = await import('../engine/critter/outfits');
-    for (const c of critters) {
-      outfits = mod.outfitParts(Object.fromEntries(outfitIds.map(id => { const [m, ...cs] = id.split(':'); return [m, cs.length ? cs.map(h => '#' + h) : undefined]; })), c.def);
+    for (const [i, c] of critters.entries()) {
+      outfits = mod.outfitParts(Object.fromEntries((own[i]?.length ? own[i]! : outfitIds).map(id => { const [m, ...cs] = id.split(':'); return [m, cs.length ? cs.map(h => '#' + h) : undefined]; })), c.def);
       c.setOutfit(outfits);
     }
   }
 
+  // awake before the first picture: a still page would catch them with their eyes half open
+  for (let i = 0; i < 14; i++) for (const c of critters) c.update(1 / 30, 0.5);
   extras.push((dt, t) => { for (const c of critters) c.update(dt, t); });
 
   const w = cols * gap, d = rows * gap * 1.25;

@@ -339,7 +339,7 @@ export class PetScene {
     const key = `${look.species}:${look.variant}:${scale.toFixed(3)}`;
     if (!this.critter || key !== this.critterKey) {
       this.dropCritter();
-      this.critter = new Critter(petLook(look.species, look.variant), { seed: 0.31, scale });
+      this.critter = new Critter(petLook(look.species, look.variant, look.grow), { seed: 0.31, scale });
       this.critterKey = key;
       this.holder.add(this.critter.root);
     }
@@ -846,7 +846,7 @@ export class PetFollower {
   private make(look: PetLook): Actor {
     this.key = `${look.species}:${look.variant}:${petScale(look.grow).toFixed(3)}`;
     this.outfitKey = JSON.stringify(look.outfit);
-    return new Actor(petLook(look.species, look.variant), look.outfit, this.seed, true, petScale(look.grow));
+    return new Actor(petLook(look.species, look.variant, look.grow), look.outfit, this.seed, true, petScale(look.grow));
   }
 
   /** A new look for the same pet. Returns the critter root that left the scene when the pet had to be rebuilt (the caller adds the new one). */

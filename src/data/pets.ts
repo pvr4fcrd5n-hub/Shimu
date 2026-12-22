@@ -91,11 +91,21 @@ export const PETS: Record<PetSpeciesId, PetDef> = {
   },
 };
 
-/** How a pet of `species` and `variant` looks (a variant out of range wraps around). */
-export function petLook(species: PetSpeciesId, variant: number): CritterLook {
-  const looks = PETS[species].looks;
+/** How grown it looks: just hatched, growing, grown. */
+export const petStage = (grow: number): 0 | 1 | 2 => (grow < 0.3 ? 0 : grow < 0.7 ? 1 : 2);
+
+const LOOKS = new Map<string, CritterLook>();
+/**
+ * How a pet of `species` and `variant` looks at that `grow` (0 just hatched … 1 grown). A variant out
+ * of range wraps around. The same pet always gets the same object, so it can be compared with `===`.
+ */
+export function petLook(species: PetSpeciesId, variant: number, grow = 0.5): CritterLook {
+  const looks = PETS[species].looks, stage = petStage(grow);
   const i = Number.isFinite(variant) ? ((Math.floor(variant) % looks.length) + looks.length) % looks.length : 0;
-  return looks[i];
+  const key = `${species}/${i}/${stage}`;
+  let look = LOOKS.get(key);
+  if (!look) LOOKS.set(key, look = { ...looks[i]!, stage });
+  return look;
 }
 
 /** Player-facing names of the needs and of the tricks. */

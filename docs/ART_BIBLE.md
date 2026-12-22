@@ -88,13 +88,19 @@ markings. They must read as **our own toy line**.
 
 - Height 1.0. Head is a slightly squashed sphere, ~0.58 tall and ~0.66 wide; body is a small
   pear ~0.38 tall; legs are two short nubs (0.12); arms are short nubs that rest slightly out.
+- They are **plush toys**: short fur you could stroke (`src/engine/kit/fur.ts`), hollow ears with a soft rim,
+  paws with a thumb and pads, round toes. The turtle, the frog and the dragon are smooth rubber. Fur is short round
+  the eyes and mouth, long on the cheeks and the crown, flat under clothes; `Part.fuzz` says how long, 0–1.7.
 - Face sits **low** on the head (eye line ~40% up from the chin), eyes far apart (~0.42 of head
-  width), small solid ink ovals with one white sparkle; tiny mouth close under the eye line;
-  always two soft blush ovals. Big forehead = cute.
+  width): ink ovals like glass beads, with two white lights and a warm glow at the bottom (brown, or the
+  critter's own accent); tiny mouth close under the eye line; always two soft powder blushes. Big forehead = cute.
 - Two-tone fur: body colour + lighter belly/muzzle patch. Colours come from the palette or a
   pastel the kid picks.
-- Expressions (texture or geometry swap): neutral, blink, happy (closed arcs), wow (small o),
-  sad, wink, sleepy. Blink every 2–5 s.
+- The face is drawn by a shader on a skin that follows the head (`src/engine/critter/face.ts`): every expression is
+  a set of numbers (`Mood`) that eases into the next, so nothing pops. Neutral, blink, happy (closed arcs), wow
+  (small o), sad, sleepy; brows appear only when there is something to say. Blink every 2–5 s; the eyes move first
+  and the head follows.
+- Marks (patches, stripes, masks) melt into the fur round them: `H.mark`, never a sticker or a ball on top.
 - Animation is procedural and bouncy: idle breathing + head sway; walk = hop-step with body bob,
   ear/tail lag (secondary motion), squash and stretch on landing; cheer = jump with arms up;
   wave; sit; think; dance. No stiff or sliding movement: feet must not skate.
@@ -108,7 +114,7 @@ markings. They must read as **our own toy line**.
 
 - One shared soft material for almost everything: matte, vertex-coloured, wrap/half-lambert
   lighting so nothing goes dark, subtle rim light, soft contact shadow. Glossy variant for
-  eyes, candy, water drops; emissive variant for lamps, stars, windows at night.
+  candy, water drops; emissive variant for lamps, stars, windows at night.
 - Key light: warm directional with soft shadow. Fill: sky/ground hemisphere. Shadows are
   lilac-tinted, never grey-black. Every character has a soft blob shadow even without shadow maps.
 - Time of day follows the device clock: dawn (peach), day (clear), golden hour, dusk (lilac),
