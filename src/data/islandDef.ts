@@ -17,6 +17,8 @@ export type SpotService =
   | 'telescope'
   /** Mora's cauldron (Pociones): opens the recipe book. */
   | 'potions'
+  /** The Biblioteca Mágica: the stories that fly, and reading them. */
+  | 'library'
   /** A place to fish (Pesca): the player stands on the spot and casts to `cast`. */
   | 'fishing'
   /** Doctora Luna's games table (Juegos de pensar). */

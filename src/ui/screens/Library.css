@@ -1,0 +1,329 @@
+/* Biblioteca Mágica — drawn over the live world (bare). Prefix .s-lib.
+   Upright: the shelves, the card, the page and the questions are a sheet at the bottom; the hall and
+   the open book show above. Sideways: the same is a panel on the right.
+   The screen measures the open one and tells the world (ui.cover) and this file (--panel). */
+
+.s-lib {
+  --lib-w: min(560px, 50vw);
+  --panel: 46vh;
+  --fs-story: clamp(20px, 5.7vw, 27px);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ── a book's cover ── */
+.s-lib__book { display: inline-grid; place-items: center; flex: none; width: var(--d); height: var(--d); }
+.s-lib__book img { width: 100%; height: 100%; object-fit: contain; }
+.s-lib__book.is-dim img { filter: brightness(0) saturate(0); opacity: 0.2; }
+
+/* ── top: back + what is being read ── */
+.s-lib__top {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px);
+  pointer-events: none;
+}
+.s-lib__exit { pointer-events: auto; flex: none; }
+.s-lib__chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 5px 18px 5px 6px;
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--c-ink-deep);
+}
+.s-lib__chip-text { display: grid; gap: 5px; min-width: 0; }
+.s-lib__chip b { font-family: var(--font-display); font-size: var(--fs-md); line-height: 1.1; text-wrap: balance; }
+.s-lib__dots { display: flex; align-items: center; gap: 4px; }
+.s-lib__dots i { width: 14px; height: 7px; border-radius: 4px; background: var(--c-lilac-soft); transition: background-color 240ms; }
+.s-lib__dots i.is-past { background: var(--c-leaf); }
+.s-lib__dots i.is-now { background: var(--c-violet); }
+.s-lib__dots i.is-quiz { width: 11px; height: 11px; border-radius: 50%; }
+
+/* ── the sheet ── */
+.s-lib__panel {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  width: min(100%, 680px);
+  pointer-events: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -6px 30px rgb(30 18 70 / 0.42), inset 0 2px 0 var(--c-paper-hi);
+  animation: s-lib-up var(--dur-4, 420ms) var(--ease-spring) both;
+}
+@keyframes s-lib-up { from { transform: translateY(64px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ── Tula's line ── */
+.s-lib__line { display: block; margin: 0; padding: 10px 16px; border-radius: 6px 22px 22px 22px; background: var(--c-leaf-soft); font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.22; color: var(--c-ink-deep); animation: s-lib-line 300ms var(--ease-out) both; }
+@keyframes s-lib-line { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+
+/* ── the shelves ── */
+.s-lib__shelves { display: flex; flex-direction: column; height: 47%; }
+.s-lib__head { flex: none; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 14px 16px 8px; }
+.s-lib__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 calc(var(--safe-b) + 18px); }
+.s-lib__shelf { padding: 4px 0 10px; }
+.s-lib__shelf-head { display: flex; align-items: center; gap: 10px; padding: 0 16px 0 20px; }
+.s-lib__shelf-head h3 { margin: 0; font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.1; color: var(--c-violet-ink); }
+.s-lib__tally { padding: 2px 10px; border-radius: 12px; background: var(--c-lilac-soft); font-family: var(--font-display); font-size: var(--fs-md); color: var(--c-violet-ink); }
+.s-lib__gift { appearance: none; position: relative; display: grid; place-items: center; width: 56px; height: 56px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: var(--c-honey-soft); box-shadow: inset 0 0 0 2px var(--c-honey); cursor: pointer; }
+.s-lib__gift img { width: 50px; height: 50px; object-fit: contain; }
+.s-lib__gift.is-won { background: var(--c-leaf-soft); box-shadow: inset 0 0 0 2px var(--c-leaf); }
+.s-lib__gift-ok { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c-moss); color: #fff; }
+.s-lib__told { margin: 6px 16px 2px; padding: 8px 14px; border-radius: 18px; background: var(--c-honey-soft); font-size: var(--fs-md); line-height: 1.3; }
+.s-lib__board { position: relative; }
+/* the board the books stand on */
+.s-lib__board::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 38px; height: 15px; border-radius: 8px; background: linear-gradient(#d9a878, #b98357); box-shadow: 0 4px 0 #96653f, 0 9px 12px rgb(74 48 40 / 0.22); pointer-events: none; }
+.s-lib__row { position: relative; z-index: 1; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; padding: 6px 18px 0; scrollbar-width: none; }
+.s-lib__row::-webkit-scrollbar { display: none; }
+.s-lib__cover { appearance: none; position: relative; flex: none; display: grid; justify-items: center; align-content: start; width: 104px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
+.s-lib__cover .s-lib__book { transition: transform var(--dur-press) var(--ease-out); transform-origin: 50% 96%; }
+.s-lib__cover:active .s-lib__book { transform: translateY(-6px) rotate(-2deg); }
+.s-lib__cover-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-height: 36px; margin-top: 15px; padding: 3px 4px 0; font-size: 14px; font-weight: 700; line-height: 1.16; text-align: center; }
+.s-lib__cover.is-wild .s-lib__cover-name { color: var(--ink-soft); font-weight: 400; }
+.s-lib__q { position: absolute; top: 42px; left: 50%; translate: -50% 0; font-family: var(--font-display); font-size: 34px; line-height: 1; color: #fff; text-shadow: 0 2px 6px rgb(74 59 92 / 0.6); }
+.s-lib__stamp { position: absolute; top: 4px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c-moss); box-shadow: 0 0 0 3px var(--surface); color: #fff; }
+.s-lib__more { position: absolute; z-index: 2; right: 8px; top: 38px; }
+
+/* ── the book in front ── */
+.s-lib__card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 18px calc(var(--safe-b) + 18px); text-align: center; }
+.s-lib__title { margin: 0; font-family: var(--font-display); font-size: var(--fs-2xl); line-height: 1.08; color: var(--c-ink-deep); text-wrap: balance; }
+.s-lib__desc { margin: 0; max-width: 30em; font-size: var(--fs-md); line-height: 1.35; text-wrap: pretty; }
+.s-lib__caught { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 5px 16px; border-radius: 18px; background: var(--c-honey-soft); font-family: var(--font-display); font-size: var(--fs-md); color: var(--c-honey-ink); }
+.s-lib__en { appearance: none; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 6px 18px 6px 8px; border: 0; border-radius: var(--r-pill); background: var(--c-lilac-soft); color: var(--c-violet-ink); font-family: var(--font-body, inherit); font-size: var(--fs-lg); font-weight: 700; line-height: 1.15; text-align: left; cursor: pointer; }
+.s-lib__en span { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; }
+.s-lib__meta { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 0; font-size: var(--fs-md); color: var(--ink-soft); }
+.s-lib__level { display: inline-flex; gap: 3px; }
+.s-lib__level i { width: 12px; height: 16px; border-radius: 3px 5px 5px 3px; background: var(--c-paper-line); }
+.s-lib__level i.is-on { background: var(--c-violet); }
+.s-lib__pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; margin: 0; font-family: var(--font-display); font-size: var(--fs-lg); color: var(--c-ink-deep); }
+.s-lib__pay span { display: inline-flex; align-items: center; gap: 5px; }
+.s-lib__pay small { font-family: var(--font-body, inherit); font-size: var(--fs-md); }
+/* (two in a row when their words fit; else one under the other) */
+.s-lib__go { display: flex; flex-wrap: wrap; gap: 12px 10px; align-self: stretch; margin-top: 6px; }
+.s-lib__go .k-btn { flex: 1 1 auto; }
+.s-lib__go.is-tall { flex-direction: column; }
+@media (max-width: 460px) {
+  .s-lib__go .k-btn { padding-inline: 14px; gap: 6px; }
+  .s-lib__turn { gap: 8px; }
+  .s-lib__turn .k-btn { padding-inline: 16px; }
+  .s-lib__next.is-last { padding: 0 16px; }
+  .s-lib__next.is-last .k-icon { display: none; }
+}
+.s-lib__lost { position: relative; }
+.s-lib__lost .s-lib__q { top: 30px; font-size: 44px; }
+
+/* ── the page ── */
+.s-lib__page { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 280px; padding: 18px 18px calc(var(--safe-b) + 16px); background: linear-gradient(#fffdf6, var(--surface)); }
+.s-lib__text { flex: 1 1 auto; display: grid; align-content: center; min-height: 0; animation: s-lib-text 420ms 120ms var(--ease-out) both; }
+@keyframes s-lib-text { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.s-lib__text p { margin: 0; font-family: var(--font-text, inherit); font-size: var(--fs-story); line-height: 1.42; color: var(--c-ink-deep); text-wrap: pretty; }
+/* (few words, big letters: as picture books do) */
+.s-lib__text.is-short p { font-size: calc(var(--fs-story) * 1.18); }
+.s-lib__w { border-radius: 7px; transition: background-color 90ms; }
+.s-lib__w.is-now { background: #ffe07a; box-shadow: 0 0 0 3px #ffe07a; }
+.s-lib__mark {
+  appearance: none;
+  display: inline;
+  position: relative;
+  margin: 0;
+  padding: 1px 5px 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--c-lilac-soft);
+  box-shadow: inset 0 -3px 0 var(--c-lilac);
+  color: var(--c-violet-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* (a fingertip is bigger than a word) */
+.s-lib__mark::after { content: ''; position: absolute; inset: -9px -4px; }
+.s-lib__mark:active { background: var(--c-lilac); }
+.s-lib__turn { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.s-lib__turn .k-ibtn:disabled { opacity: 0.35; }
+.s-lib__listen { flex: 0 1 auto; }
+.s-lib__count { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--ink-soft); }
+.s-lib__next {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 72px;
+  height: 68px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--c-berry);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), 0 5px 0 var(--c-berry-lip, #c9517c);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-press) var(--ease-out);
+}
+.s-lib__next:active { transform: translateY(4px); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), 0 1px 0 var(--c-berry-lip, #c9517c); }
+.s-lib__next.is-last { background: var(--c-moss); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), 0 5px 0 #33835a; padding-left: 20px; }
+
+/* ── a word in English, over the scene ── */
+.s-lib__bubble {
+  appearance: none;
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(var(--panel) + 10px);
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  max-width: calc(100% - 32px);
+  padding: 6px 22px 6px 14px;
+  border: 0;
+  border-radius: 30px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: s-lib-pop 340ms var(--ease-spring) both;
+}
+@keyframes s-lib-pop { from { transform: scale(0.5) translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.s-lib__bubble .k-icon { color: var(--c-violet); }
+.s-lib__bubble b { font-family: var(--font-display); font-size: var(--fs-2xl); line-height: 1; color: var(--c-violet-ink); }
+
+/* ── the questions ── */
+.s-lib__quiz { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 280px; padding: 18px 18px calc(var(--safe-b) + 18px); }
+.s-lib__ask { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+.s-lib__options { display: grid; gap: 10px; }
+.s-lib__option {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 4px 0 var(--c-lilac), inset 0 0 0 3px var(--c-lilac);
+  color: var(--c-ink-deep);
+  font-family: var(--font-text, inherit);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.s-lib__option:active { transform: translateY(3px); }
+.s-lib__option.is-no { background: var(--c-paper-lo); box-shadow: inset 0 0 0 3px var(--c-paper-line); color: var(--ink-soft); text-decoration: line-through; cursor: default; }
+.s-lib__option.is-yes { background: var(--c-leaf-soft); box-shadow: 0 4px 0 var(--c-moss), inset 0 0 0 4px var(--c-leaf); color: var(--c-moss-ink); animation: s-lib-yes 520ms var(--ease-spring); }
+@keyframes s-lib-yes { 40% { transform: scale(1.04); } }
+.s-lib__look { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-display); font-size: var(--fs-md); color: var(--c-honey-ink); }
+
+/* ── the end ── */
+.s-lib__done-pic { position: relative; margin-top: -58px; }
+.s-lib__seal { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; rotate: -12deg; padding: 4px 14px; border: 4px solid #fff; border-radius: 14px; background: var(--c-moss); font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.1; color: #fff; box-shadow: 0 4px 10px rgb(var(--shadow-rgb) / 0.35); animation: s-lib-seal 480ms 380ms var(--ease-spring) both; }
+@keyframes s-lib-seal { from { transform: scale(2.6) rotate(18deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.s-lib__done-text { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.s-lib__won { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; align-self: stretch; padding: 8px 14px; border-radius: 22px; background: var(--c-honey-soft); text-align: left; }
+.s-lib__won > span { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: #fff; }
+.s-lib__won img { width: 64px; height: 64px; object-fit: contain; }
+.s-lib__won p { margin: 0; font-size: var(--fs-md); line-height: 1.3; }
+.s-lib__won em { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; font-style: normal; font-weight: 700; }
+
+/* ── sideways: a panel on the right ── */
+@media (orientation: landscape) {
+  .s-lib { --fs-story: clamp(20px, 2.1vw, 28px); }
+  .s-lib__chip { margin: 0; }
+  .s-lib__chip b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - var(--panel) - 180px); }
+  .s-lib__panel {
+    left: auto;
+    right: calc(var(--safe-r) + 14px);
+    top: calc(var(--safe-t) + 14px);
+    bottom: calc(var(--safe-b) + 14px);
+    margin: 0;
+    width: var(--lib-w);
+    border-radius: 30px;
+    animation-name: s-lib-side;
+  }
+  .s-lib__shelves { height: auto; border-radius: 30px; }
+  .s-lib__scroll { padding-bottom: 14px; }
+  .s-lib__card, .s-lib__page, .s-lib__quiz { top: auto; min-height: 0; padding-bottom: 18px; }
+  .s-lib__card { top: 50%; bottom: auto; translate: 0 -50%; }
+  .s-lib__page, .s-lib__quiz { top: 50%; bottom: auto; translate: 0 -50%; min-height: min(420px, 78vh); max-height: calc(100% - 28px); }
+  .s-lib__bubble { left: calc((100% - var(--panel)) / 2); bottom: calc(var(--safe-b) + 18px); max-width: calc(100% - var(--panel) - 24px); }
+}
+@keyframes s-lib-side { from { transform: translateX(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* a phone lying down */
+@media (orientation: landscape) and (max-height: 559px) {
+  .s-lib { --fs-story: 20px; }
+  .s-lib__panel { top: calc(var(--safe-t) + 8px); bottom: calc(var(--safe-b) + 8px); right: calc(var(--safe-r) + 8px); border-radius: 24px; }
+  .s-lib__head { padding: 8px 12px 4px; }
+  .s-lib__line { font-size: var(--fs-md); padding: 7px 13px; }
+  .s-lib__card, .s-lib__page, .s-lib__quiz { top: 50%; bottom: auto; padding: 10px 14px 12px; gap: 6px; }
+  .s-lib__page, .s-lib__quiz { min-height: calc(100% - 16px); }
+  .s-lib__quiz { gap: 8px; }
+  .s-lib__text p { line-height: 1.36; }
+  .s-lib__title { font-size: var(--fs-xl); }
+  .s-lib__option { min-height: 52px; padding-block: 4px; font-size: var(--fs-md); }
+  .s-lib__options { gap: 8px; }
+  .s-lib__next { height: 58px; }
+  .s-lib__card.is-done { flex-direction: row; text-align: left; gap: 14px; }
+  .s-lib__done-pic { margin: 0; }
+  .s-lib__done-text { align-items: flex-start; }
+  .s-lib__card.is-done .s-lib__pay { justify-content: flex-start; }
+  .s-lib__lost { display: none; }
+  .s-lib__chip .s-lib__book { display: none; }
+  .s-lib__chip { padding-left: 14px; }
+}
+
+/* ── tablets: everything a size up ── */
+@media (min-width: 700px) and (min-height: 560px) {
+  .s-lib { --fs-story: 30px; --lib-w: min(600px, 48vw); }
+  .s-lib__card, .s-lib__page, .s-lib__quiz { padding: 24px 28px 26px; gap: 12px; }
+  .s-lib__shelves { height: 45%; }
+  .s-lib__cover { width: 136px; }
+  .s-lib__cover .s-lib__book { width: 150px; height: 150px; }
+  .s-lib__q { top: 58px; font-size: 42px; }
+  .s-lib__stamp { width: 34px; height: 34px; }
+  .s-lib__more { top: 54px; }
+  .s-lib__cover-name { font-size: 16px; min-height: 40px; }
+  .s-lib__board::after { bottom: 42px; }
+  .s-lib__line { font-size: var(--fs-xl); }
+  .s-lib__option { min-height: 72px; font-size: var(--fs-xl); }
+  .s-lib__desc, .s-lib__meta { font-size: var(--fs-lg); }
+  .s-lib__chip b { font-size: var(--fs-lg); }
+  .s-lib__dots i { width: 20px; height: 8px; }
+}
+@media (min-width: 700px) and (min-height: 560px) and (orientation: portrait) {
+  .s-lib__page, .s-lib__quiz { min-height: 340px; }
+}
+@media (min-width: 700px) and (min-height: 560px) and (orientation: landscape) {
+  .s-lib { --fs-story: clamp(26px, 2.5vw, 31px); }
+  .s-lib__shelves { height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s-lib__panel, .s-lib__line, .s-lib__text, .s-lib__bubble, .s-lib__seal, .s-lib__option.is-yes { animation: none; }
+}

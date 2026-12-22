@@ -1,0 +1,116 @@
+/**
+ * Every story of the Biblioteca Mágica can be read and drawn: its marks, characters, things, places
+ * and questions are right (docs/STORIES.md). `STORY=<id>` checks only that one.
+ */
+import { describe, expect, it } from 'vitest';
+import type { NpcId } from '../../src/core/types';
+import { CATALOGS as DATA, npcDef } from '../../src/data';
+import { SHELVES, STORIES } from '../../src/data/stories';
+import { BODIES } from '../../src/data/stories/all';
+import { PROPS } from '../../src/data/stories/props';
+import { SPECIES_WORDS } from '../../src/data/stories/words';
+import type { StoryBody, StoryMeta } from '../../src/data/stories/types';
+import { PERCHES, perchOf } from '../../src/data/stories/perches';
+import { plainText, splitWords, textSegs } from '../../src/data/stories/read';
+
+const ONLY = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.STORY;
+const LEVEL = { 1: { pages: [7, 9], words: [7, 26], sentence: 13, quiz: [2, 3] }, 2: { pages: [8, 10], words: [12, 38], sentence: 17, quiz: [3, 3] }, 3: { pages: [10, 12], words: [20, 50], sentence: 20, quiz: [3, 3] } } as const;
+const MARK = /\[([^[\]|]+)\|([^[\]|]+)\]/g;
+const plain = (t: string): string => t.replace(MARK, '$1').replace(/\{nombre\}/g, 'Luna');
+const words = (t: string): string[] => plain(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const norm = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const SETS = ['meadow', 'forest', 'beach', 'sea', 'underwater', 'mountain', 'clouds', 'room', 'town', 'cave'];
+
+/** What is wrong with a story, in words (empty = nothing). */
+function check(meta: StoryMeta, s: StoryBody): string[] {
+  const out: string[] = [], L = LEVEL[meta.level], bad = (m: string): void => { out.push(m); };
+  const between = (n: number, [a, b]: readonly [number, number]): boolean => n >= a && n <= b;
+  if (!between(s.pages.length, L.pages)) bad(`${s.pages.length} pages, level ${meta.level} takes ${L.pages.join('–')}`);
+  if (!between(s.quiz.length, L.quiz)) bad(`${s.quiz.length} questions, takes ${L.quiz.join('–')}`);
+  let shown = 0, marks = 0, before = '';
+  s.pages.forEach((p, i) => {
+    const at = `page ${i + 1}: `, n = words(p.text).length, sc = p.scene, cast = sc.cast ?? [], props = sc.props ?? [];
+    if (!between(n, L.words)) bad(`${at}${n} words, takes ${L.words.join('–')}`);
+    for (const q of plain(p.text).split(/(?<=[.!?…])\s+|:\s/)) if (words(q).length > L.sentence) bad(`${at}long sentence (${words(q).length} words): ${q}`);
+    if (/[[\]|]/.test(p.text.replace(MARK, ''))) bad(`${at}broken [palabra|word] mark`);
+    if (/\{(?!nombre\})/.test(p.text)) bad(`${at}only {nombre} goes in braces`);
+    if (/ - |--|\.\.\.| {2}/.test(p.text)) bad(`${at}use — for dialogue, … for dots, single spaces`);
+    const found = [...p.text.matchAll(MARK)];
+    if (found.length < 1 || found.length > 2) bad(`${at}${found.length} English words, takes 1 or 2`);
+    if (!SETS.includes(sc.set)) bad(`${at}no such set: ${sc.set}`);
+    if (cast.length > 4) bad(`${at}${cast.length} characters`);
+    if (props.length > 5) bad(`${at}${props.length} things`);
+    if (!cast.length && !props.length) bad(`${at}an empty scene`);
+    const here = new Set<string>();
+    for (const c of cast) {
+      const own = s.cast?.[c.who];
+      const friend = own ? undefined : npcDef(c.who as NpcId);
+      if (!own && !friend && !['lumi', 'you', 'pet'].includes(c.who)) bad(`${at}who is "${c.who}"?`);
+      if (own) here.add(own.en.toLowerCase());
+      if (friend) here.add(SPECIES_WORDS[friend.avatar.species][1]);
+      if (c.who === 'lumi') here.add('star');
+    }
+    for (const q of props) { if (!(q.is in PROPS)) bad(`${at}no such thing: ${q.is}`); else here.add(PROPS[q.is].en.toLowerCase()); }
+    for (const q of [...cast, ...props]) if (Math.abs(q.x) > 1 || Math.abs(q.z) > 1 || (q.y ?? 0) < 0 || (q.y ?? 0) > 2 || (q.size ?? 1) < 0.4 || (q.size ?? 1) > 1.8) bad(`${at}"${'who' in q ? q.who : q.is}" is off the page`);
+    cast.forEach((a, j) => cast.slice(j + 1).forEach(b => { if (Math.abs(a.x - b.x) < 0.4 && Math.abs(a.z - b.z) < 0.6 && Math.abs((a.y ?? 0) - (b.y ?? 0)) < 0.7) bad(`${at}${a.who} and ${b.who} are on top of each other`); }));
+    marks += found.length;
+    for (const f of found) if ([...here].some(h => h === f[2].toLowerCase() || h.includes(f[2].toLowerCase()) || f[2].toLowerCase().includes(h))) shown++;
+    const key = JSON.stringify(sc);
+    if (key === before) bad(`${at}the same scene as the page before`);
+    before = key;
+  });
+  if (shown / marks < 0.3) bad(`only ${shown} of ${marks} English words name something on their page (a third at least)`);
+  for (const [k, c] of Object.entries(s.cast ?? {})) if (!c.es || !c.en) bad(`cast ${k} needs its word in both languages`);
+  s.quiz.forEach((q, i) => {
+    const at = `question ${i + 1}: `, all = [q.right, ...q.wrong], page = s.pages[q.page - 1];
+    if (!page) { bad(`${at}there is no page ${q.page}`); return; }
+    if (!/^¿.+\?$/.test(q.ask) || q.ask.length > 76) bad(`${at}the question must be ¿…?, up to 76 letters`);
+    if (new Set(all.map(norm)).size !== 3) bad(`${at}repeated answers`);
+    for (const a of all) if (a.length > 44) bad(`${at}long answer: ${a}`);
+    const text = norm(plain(page.text));
+    if (!words(q.right).some(w => (w.length > 2 || /\d/.test(w)) && text.includes(norm(w).slice(0, 5)))) bad(`${at}page ${q.page} does not say "${q.right}"`);
+  });
+  return out;
+}
+
+describe('the stories of the library', () => {
+  for (const meta of STORIES.filter(m => !ONLY || m.id === ONLY)) {
+    it(meta.title, () => {
+      const body = BODIES[meta.id];
+      expect(body, `src/data/stories/text/${meta.id}.ts is missing`).toBeTruthy();
+      expect(check(meta, body)).toEqual([]);
+    });
+  }
+
+  it.skipIf(!!ONLY)('the shelves: ids once, prizes that exist, something to read on the first day', () => {
+    expect(new Set(STORIES.map(s => s.id)).size).toBe(STORIES.length);
+    expect(Object.keys(BODIES).sort()).toEqual(STORIES.map(s => s.id).sort());
+    for (const s of STORIES) { expect(SHELVES.some(q => q.id === s.shelf), s.id).toBe(true); expect(s.title.length, s.title).toBeLessThanOrEqual(42); }
+    for (const q of SHELVES) {
+      expect(DATA.items[q.prize], q.prize).toBeTruthy();
+      expect(STORIES.filter(s => s.shelf === q.id && !s.wild).length, q.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe.skipIf(!!ONLY)('a page as it is shown and said', () => {
+  it('marks, the player\'s name and the words the voice counts', () => {
+    const t = '{nombre} vio la [luna|moon]. —¡Qué [grande|big]! —dijo.';
+    expect(textSegs(t, 'Sol')).toEqual([{ text: 'Sol vio la ' }, { text: 'luna', en: 'moon' }, { text: '. —¡Qué ' }, { text: 'grande', en: 'big' }, { text: '! —dijo.' }]);
+    expect(plainText(t, 'Sol')).toBe('Sol vio la luna. —¡Qué grande! —dijo.');
+    expect(splitWords('—¡Qué día 25, eh!').filter(w => w.word).map(w => w.t)).toEqual(['Qué', 'día', '25', 'eh']);
+    expect(splitWords('—¡Qué día 25, eh!').map(w => w.t).join('')).toBe('—¡Qué día 25, eh!');
+  });
+});
+
+describe.skipIf(!!ONLY)('where a runaway book hides', () => {
+  it('three spots a few steps apart in every place, the same place all day, all the places in turn', () => {
+    for (const p of PERCHES) {
+      expect(p.at.length, p.near).toBe(3);
+      for (let i = 1; i < 3; i++) { const a = p.at[i - 1]!, b = p.at[i]!, d = Math.hypot(a.x - b.x, a.z - b.z); expect(d, `${p.near} ${i}`).toBeGreaterThan(2.4); expect(d, `${p.near} ${i}`).toBeLessThan(9); }
+    }
+    expect(perchOf('pulpo', '2026-12-22')).toBe(perchOf('pulpo', '2026-12-22'));
+    const days = Array.from({ length: 28 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+    expect(new Set(days.map(d => perchOf('pulpo', d).near)).size).toBeGreaterThanOrEqual(5);
+  });
+});

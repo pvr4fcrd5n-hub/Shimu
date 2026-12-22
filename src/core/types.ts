@@ -31,7 +31,7 @@ export interface Vec2 { x: number; z: number }
 
 // ───────────────────────────── save root ─────────────────────────────
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export interface SaveFile {
   v: number;
@@ -250,6 +250,8 @@ export interface Profile {
   pet?: PetState;
   /** Pociones de Mora: absent until the player brews the first one. */
   potions?: PotionState;
+  /** Biblioteca Mágica: absent until the first story is finished or a runaway book is caught. */
+  library?: LibraryState;
   /** Aventuras: island quest template id → the last day it was offered (least recent comes first; v4). */
   questSeen: Record<string, DayKey>;
   /**
@@ -315,6 +317,29 @@ export interface PotionState {
   prizes: number[];
   /** Brews that already paid XP on a day. */
   paid: { day: DayKey; n: number } | null;
+}
+
+export interface StoryRead {
+  /** Times finished. */
+  n: number;
+  /** Day it was last finished. */
+  last: DayKey;
+  /** Questions right at the first try the last time, and how many there were. */
+  right: number;
+  of: number;
+}
+
+/** Biblioteca Mágica (rules in src/core/library.ts, covers in src/data/stories). */
+export interface LibraryState {
+  read: Record<string, StoryRead>;
+  /** Runaway books already caught: they live on the shelf now. */
+  caught: string[];
+  /** Day the last runaway book was caught: the next one flies off tomorrow. */
+  caughtDay: DayKey | null;
+  /** Shelves whose prize was paid. */
+  prizes: string[];
+  /** Stories paid again today (re-reading). */
+  again: { day: DayKey; ids: string[] } | null;
 }
 
 /** A player's pet (rules in src/core/pet.ts, looks in src/data/pets.ts). */
@@ -531,7 +556,9 @@ export type IslandGoal =
   | { type: 'wear'; slot?: OutfitSlot }
   | { type: 'decorate' }                                    // put any piece of furniture in your room
   | { type: 'visit_home' }                                  // visit a sibling's casita
-  | { type: 'brew'; count: number };                        // brew potions at Mora's cauldron
+  | { type: 'brew'; count: number }                         // brew potions at Mora's cauldron
+  | { type: 'story'; count: number }                        // finish stories in the Biblioteca Mágica
+  | { type: 'book'; count: number };                        // catch a runaway book
 
 export interface IslandQuest extends QuestBase {
   kind: 'island';
@@ -869,7 +896,7 @@ export interface NpcDef {
   loves: ItemId[];
   /** Short personality note for dialogue writers. */
   voice: string;
-  service?: 'shop' | 'boutique' | 'balloon' | 'mail' | 'quests' | 'cafe' | 'potions';
+  service?: 'shop' | 'boutique' | 'balloon' | 'mail' | 'quests' | 'cafe' | 'potions' | 'library';
 }
 
 export interface IslandMeta {

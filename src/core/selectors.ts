@@ -46,10 +46,11 @@ import { addDays, dayKey, isDayKey, isQuietHour } from './util/time';
 import { CLOUD_TEXT, isCopy } from './cloud/state';
 import { cloudStatus, type CloudStatus } from './cloud/select';
 import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } from './telescope';
-import type { ConstellationDef } from '../data/schema';
+import type { ConstellationDef, StoryMeta } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
 import { owned } from './common';
 import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady } from './potions';
+import { payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
 import { GAME_IDS, gameInfo, type GameInfo } from './games';
 import {
   asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
@@ -1707,4 +1708,64 @@ export function pet(save: SaveFile, env: SelectorEnv, pid: ProfileId): PetInfo {
     gift: giftState(st, env.day),
     foods: petFoods(p, env.data),
   };
+}
+
+// ───────────── Biblioteca Mágica ─────────────
+
+export interface StoryInfo {
+  id: string;
+  title: string;
+  english: string;
+  level: 1 | 2 | 3;
+  cover: StoryMeta['cover'];
+  open: boolean;
+  /** Still flying around, not on the shelf. */
+  wild: boolean;
+  times: number;
+  last: DayKey | null;
+  right: number;
+  of: number;
+  /** What finishing it now would pay, without the perfect bonus. */
+  pays: Reward;
+}
+
+export interface ShelfInfo {
+  id: string;
+  name: string;
+  prize: ItemId;
+  prizeName: string;
+  prizeWon: boolean;
+  read: number;
+  total: number;
+  stories: StoryInfo[];
+}
+
+export interface LibraryInfo { shelves: ShelfInfo[]; read: number; total: number; /** Today's runaway book. */ wild: string | null }
+
+/** The library card of a player: shelves, covers, what was read and what reading pays today. */
+export function library(save: SaveFile, env: SelectorEnv, pid: ProfileId): LibraryInfo {
+  const p = getProfile(save, pid);
+  const cat = env.data.library;
+  const out: LibraryInfo = { shelves: [], read: 0, total: 0, wild: null };
+  if (!p || !cat) return out;
+  for (const sh of cat.shelves) {
+    const stories: StoryInfo[] = cat.stories.filter(x => shelfOf(env.data, x.id)?.id === sh.id).map(x => {
+      const times = timesRead(p, x.id);
+      const r = times ? p.library!.read[x.id] : null;
+      const open = storyOpen(p, env.data, x.id);
+      return {
+        id: x.id, title: x.title, english: x.english, level: x.level, cover: x.cover, open, wild: !open,
+        times, last: r?.last ?? null, right: r?.right ?? 0, of: r?.of ?? 0, pays: payFor(p, x, env.day),
+      };
+    });
+    const read = stories.filter(x => x.times > 0).length;
+    out.shelves.push({
+      id: sh.id, name: sh.name, prize: sh.prize, prizeName: itemOf(env, sh.prize)?.name ?? sh.prize,
+      prizeWon: !!p.library?.prizes.includes(sh.id), read, total: stories.length, stories,
+    });
+    out.read += read;
+    out.total += stories.length;
+  }
+  out.wild = wildBook(p, env.data, env.day)?.id ?? null;
+  return out;
 }

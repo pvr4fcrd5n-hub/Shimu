@@ -8,7 +8,7 @@
  */
 import { CONFIG } from '../config';
 import type {
-  BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter,
+  BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter, LibraryState,
   Ms, OutfitSlot, PetNeed, PetSpeciesId, PetState, PlacedFurniture, PlantState, PotionState, Profile, ProfileStage, Quest, QuestKind, QuestStatus,
   RoomState, SaveFile, StudyMode, SubjectId, TaskDef, TaskCategory,
 } from '../types';
@@ -49,6 +49,9 @@ const STEPS: { to: number; up: (raw: Raw) => Raw }[] = [
   // the right size); the number only tells a version from before them, which would shrink such a
   // room to its own biggest size, to ask for an update instead of taking the player over (cloud/pull).
   { to: 7, up: raw => raw },
+  // v7 → v8 (Biblioteca Mágica): players may have `library` (absent = nothing read yet, so nothing
+  // is added here). Normalization repairs a damaged one.
+  { to: 8, up: raw => raw },
 ];
 
 function upToV5(raw: Raw): Raw {
@@ -405,6 +408,9 @@ function normalizeProfileFields(v: unknown, id: string, now: Ms): Profile | null
   // Pociones de Mora: absent stays absent; a damaged one is repaired field by field
   if ('potions' in v && v.potions !== undefined && v.potions !== null) out.potions = normalizePotions(v.potions);
   else delete out.potions;
+  // Biblioteca Mágica: the same
+  if ('library' in v && v.library !== undefined && v.library !== null) out.library = normalizeLibrary(v.library);
+  else delete out.library;
   return out;
 }
 
@@ -426,6 +432,26 @@ export function normalizePotions(v: unknown): PotionState {
     made: recordOf(s.made, (val, key) => (key !== '' && typeof val === 'number' && Number.isInteger(val) && val >= 0 ? val : null)),
     on, prizes, paid,
   };
+}
+
+/**
+ * The library card made valid: story and shelf ids this version does not know are kept (a newer
+ * version may), a story that was read stays read even with broken numbers, lists have no repeats.
+ * Never throws, and a bad part only loses itself.
+ */
+export function normalizeLibrary(v: unknown): LibraryState {
+  const L = CONFIG.library;
+  const s = isObj(v) ? v : {};
+  const int = (x: unknown, min: number, max: number): number => Math.min(max, Math.max(min, Math.floor(num(x, min))));
+  const ids = (x: unknown): string[] => strArr(x).filter(id => id !== '');
+  const read = recordOf(s.read, (val, key) => {
+    if (key === '' || !isObj(val)) return null;
+    const of = int(val.of, 0, L.maxQuestions);
+    // a lost date must not lose the story: any past day does
+    return { n: int(val.n, 1, L.maxCount), last: isDayKey(val.last) ? val.last : '1970-01-01', right: int(val.right, 0, of), of };
+  });
+  const again = isObj(s.again) && isDayKey(s.again.day) ? { day: s.again.day, ids: ids(s.again.ids) } : null;
+  return { read, caught: ids(s.caught), caughtDay: dayOrNull(s.caughtDay), prizes: ids(s.prizes), again };
 }
 
 /** A pet of a species this version does not know is kept as stored up to this many characters of JSON. */
@@ -647,7 +673,7 @@ const KINDS: readonly QuestKind[] = ['life', 'study', 'island'];
 const STATUSES: readonly QuestStatus[] = ['open', 'pending', 'done', 'passed', 'rejected'];
 // 'decorate' and 'visit_home' are the Mi casita Aventuras (core/quests.RoomGoal): without them a
 // reload dropped today's room Aventura, done or not.
-const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home', 'brew'];
+const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home', 'brew', 'story', 'book'];
 const MODES: readonly StudyMode[] = ['learn', 'review', 'exam'];
 const SUBJECTS: readonly SubjectId[] = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'];
 

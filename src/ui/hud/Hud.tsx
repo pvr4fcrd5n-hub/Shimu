@@ -27,6 +27,7 @@ const WALK_TIP = 'walk';
 export function actionFor(t: InteractTarget): { verb: string; icon: IconName; tone: Tone } {
   if (t.kind === 'npc') return { verb: 'Hablar', icon: 'hand', tone: 'berry' };
   if (t.kind === 'visitor') return { verb: 'Saludar', icon: 'heart', tone: 'berry' };
+  if (t.kind === 'book') return { verb: '¡Atrapar!', icon: 'book', tone: 'lilac' };
   switch (t.service) {
     case 'questboard': return { verb: 'Ver misiones', icon: 'quests', tone: 'honey' };
     case 'shop': return { verb: 'Entrar', icon: 'shop', tone: 'peach' };
@@ -47,6 +48,7 @@ export function actionFor(t: InteractTarget): { verb: string; icon: IconName; to
     case 'fishing': return { verb: 'Pescar', icon: 'fish', tone: 'sky' };
     case 'games': return { verb: 'Jugar', icon: 'puzzle', tone: 'lilac' };
     case 'potions': return { verb: 'Preparar', icon: 'potion', tone: 'lilac' };
+    case 'library': return { verb: 'Leer', icon: 'book', tone: 'lilac' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }

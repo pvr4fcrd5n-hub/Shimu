@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "tasks": [],
   "letters": [
     {
@@ -64,6 +64,14 @@
       "from": "Mora",
       "title": "¡Blup, blup! ¿Hacemos pociones?",
       "body": "¡Hola! Soy Mora, brujita de las pociones. Vivo en el claro que está junto al Faro. Trae flores, conchas y frutas, y las mezclamos en mi caldero. Unas pociones sacan burbujas, otras te encogen como ratoncito y otras dejan un arcoíris por donde caminas. ¡Hay doce por descubrir! Te dejo una cajita. ¡Te espero!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-10",
+      "to": "all",
+      "from": "Tula",
+      "title": "¡Los libros vuelan!",
+      "body": "Mmm… hola. Algo mágico pasó en mi biblioteca: ¡los libros despertaron y ahora vuelan! Entra, toca el que te guste y verás cómo el cuento se levanta de la página. Algunos traviesos se escaparon por la ventana. Si ves un libro volando por la isla, atrápalo con cariño. Te dejo una cajita. Aquí te espero, sin prisa.",
       "gift": { "boxes": ["small"] }
     }
   ]

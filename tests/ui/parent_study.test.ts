@@ -8,7 +8,7 @@ import { createGame, createManualClock } from '../../src/core/game';
 import { createLearning, type ParentReport, type SkillProgress } from '../../src/core/learning';
 import * as sel from '../../src/core/selectors';
 import {
-  audienceText, canSwitchOff, fitsStage, lessonsText, levelOf, minutesText, packOn, packsOnCount, perDayHint, questionsText,
+  audienceText, booksLine, canSwitchOff, fitsStage, lessonsText, levelOf, minutesText, packOn, packsOnCount, perDayHint, questionsText,
   reportView, subjectName, summarizePack, todayLine, groupPacks, nextLabel, nextLine, capNote, perDayToast,
 } from '../../src/ui/screens/parent/studyText';
 import { localMs, MemoryStorage, expectOk } from '../integration/helpers';
@@ -174,5 +174,19 @@ describe('with the real engine and the shipped packs', () => {
     // turning every pack off is refused for the last one while there are lessons
     const on = known.filter(id => packOn(info.packs[id]));
     expect(canSwitchOff(info.packs, known, on[0]!, info.sessionsPerDay)).toBe(on.length > 1);
+  });
+});
+
+describe('the stories read, in one line', () => {
+  const st = (title: string, times: number, last: string | null, right = 0, of = 0): sel.StoryInfo =>
+    ({ id: title, title, english: '', level: 1, cover: { color: '#fff', trim: '#fff', emblem: 'star' }, open: true, wild: false, times, last, right, of, pays: { pearls: 0, stars: 0, xp: 0 } }) as unknown as sel.StoryInfo;
+  const lib = (stories: sel.StoryInfo[]): sel.LibraryInfo =>
+    ({ shelves: [{ id: 'isla', name: 'Isla', prize: 'x', prizeName: 'X', prizeWon: false, read: 0, total: stories.length, stories }], read: stories.filter(s => s.times > 0).length, total: stories.length, wild: null }) as unknown as sel.LibraryInfo;
+
+  it('how many, how the questions went and the last one', () => {
+    expect(booksLine(lib([st('El faro', 1, '2026-12-20', 2, 3), st('La luna', 2, '2026-12-21', 3, 3), st('El mar', 0, null)])))
+      .toBe('Biblioteca: 2 de 3 cuentos leídos (3 lecturas). En las preguntas, 5 de 6 bien. El más reciente: «La luna».');
+    expect(booksLine(lib([st('El faro', 1, '2026-12-20', 2, 2), st('El mar', 0, null)])))
+      .toBe('Biblioteca: 1 de 2 cuentos leídos. En las preguntas, 2 de 2 bien. El más reciente: «El faro».');
   });
 });

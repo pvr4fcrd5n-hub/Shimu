@@ -1820,6 +1820,17 @@
   font-size: var(--fs-md);
   font-weight: var(--fw-semi);
 }
+.s-parent-study__books {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+}
+.s-parent-study__books .k-icon {
+  flex: none;
+  margin-top: 1px;
+}
 .s-parent-study__subjects-list {
   display: grid;
   grid-template-columns: 1fr;

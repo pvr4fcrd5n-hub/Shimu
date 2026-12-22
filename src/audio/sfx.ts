@@ -18,6 +18,7 @@ export const SFX_NAMES = [
   'whoosh', 'balloon', 'splash', 'treeShake', 'fruitDrop', 'water', 'butterfly',
   'pinataHit', 'pinataBreak', 'chime', 'notification', 'unlock', 'gift', 'sticker',
   'bubble', 'magic', 'drink',
+  'page', 'bookOpen', 'bookClose', 'popUp', 'giggle',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -321,6 +322,39 @@ const RECIPES: Record<SfxName, Recipe> = {
       end = Math.max(end, glide(c.ctx, c.out, { freq: f * 0.6, to: f * 1.5, time: c.t + dt + 0.085, dur: 0.05, gain: 0.14, attack: 0.006 }));
     });
     return Math.max(end, run(c, glock, [[81, 0.58], [86, 0.66], [90, 0.74], [93, 0.82]], 0.6, 0.16, 1));
+  },
+
+  // ── Biblioteca Mágica ──
+  /** A leaf turns: the paper lifts, swishes over and lands. */
+  page: (c) => Math.max(
+    noiseSweep(c.ctx, c.out, { freq: 900 * c.p, to: 5200 * c.p, time: c.t, dur: 0.26, gain: 0.2, q: 0.8, attack: 0.09 }),
+    noiseSweep(c.ctx, c.out, { freq: 3400 * c.p, to: 700 * c.p, time: c.t + 0.22, dur: 0.2, gain: 0.15, q: 0.9, attack: 0.02 }),
+    n(c, softKick, 0, 0.36, 0.1, 0.1),
+  ),
+  /** A thick book lands on a cloud and opens: a soft thud, the pages, and a little light coming out. */
+  bookOpen: (c) => Math.max(
+    n(c, softKick, 0, 0, 0.2, 0.36),
+    noiseSweep(c.ctx, c.out, { freq: 700 * c.p, to: 3600 * c.p, time: c.t + 0.08, dur: 0.42, gain: 0.15, q: 0.8, attack: 0.16 }),
+    chord(c, pad, [60, 67, 74], 0.2, 1.1, 0.045),
+    run(c, glock, [[79, 0.34], [84, 0.44], [86, 0.54], [91, 0.66]], 0.8, 0.13, 1),
+  ),
+  bookClose: (c) => Math.max(
+    noiseSweep(c.ctx, c.out, { freq: 3000 * c.p, to: 500 * c.p, time: c.t, dur: 0.26, gain: 0.15, q: 0.8, attack: 0.03 }),
+    n(c, softKick, 0, 0.2, 0.2, 0.36),
+    n(c, musicBox, 72, 0.28, 0.6, 0.12),
+  ),
+  /** The scene stands up: little paper steps going up. */
+  popUp: (c) => Math.max(
+    run(c, marimba, [[64, 0], [69, 0.07], [71, 0.14], [76, 0.22], [81, 0.31]], 0.18, 0.16, 0.6),
+    noiseSweep(c.ctx, c.out, { freq: 1500 * c.p, to: 4600 * c.p, time: c.t, dur: 0.34, gain: 0.06, q: 1.2, attack: 0.1 }),
+  ),
+  /** A runaway book laughs and gets away. */
+  giggle: (c) => {
+    let end = c.t;
+    [[880, 0], [1040, 0.1], [930, 0.2], [1180, 0.31]].forEach(([f, dt], i) => {
+      end = Math.max(end, glide(c.ctx, c.out, { freq: f! * c.p, to: f! * 1.22 * c.p, time: c.t + dt!, dur: 0.08, gain: 0.15, attack: 0.012, pan: (i % 2 ? 0.25 : -0.25) }));
+    });
+    return Math.max(end, noiseSweep(c.ctx, c.out, { freq: 700 * c.p, to: 2600 * c.p, time: c.t + 0.36, dur: 0.4, gain: 0.14, q: 0.9, attack: 0.12 }));
   },
 };
 

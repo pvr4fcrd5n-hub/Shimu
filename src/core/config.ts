@@ -335,6 +335,28 @@ export const CONFIG = {
     pageBoxes: ['small'] as BoxTier[],
   },
 
+  // ── Biblioteca Mágica: reading a story pays; re-reading pays a little; a runaway book is caught on the island. ──
+  library: {
+    /** The first time a story is finished, by its level. */
+    first: {
+      1: { pearls: 12, stars: 1, xp: 14 },
+      2: { pearls: 16, stars: 1, xp: 20 },
+      3: { pearls: 24, stars: 2, xp: 30 },
+    } as Record<1 | 2 | 3, { pearls: number; stars: number; xp: number }>,
+    /** On top the first time when every question was right at the first try. */
+    perfect: { pearls: 4 },
+    /** Re-reading: once a day per story, and at most `againPerDay` stories a day. */
+    again: { pearls: 5, xp: 4 },
+    againPerDay: 2,
+    /** Catching a runaway book. */
+    caught: { pearls: 3, xp: 8 },
+    /** Extra box with the prize of a whole shelf. */
+    shelfBoxes: ['small'] as BoxTier[],
+    /** Most times read that are counted, and most questions a story can report. */
+    maxCount: 999,
+    maxQuestions: 12,
+  },
+
   // ── Pesca: each fishing spot has a small school a day; a catch is a find (Mochila + Álbum). ──
   fishing: {
     /** Catches each spot holds per day (the same ones for every player, like finds). */

@@ -33,6 +33,11 @@ const tula: NpcDialogue = {
     ['Anoche me quedé dormida a la mitad de un cuento.', 'Hoy lo terminé. ¡Tenía final feliz!'],
     ['Un buen cuento tiene principio, mitad y final.', 'Como un día bonito en la isla.'],
     ['La palabra «biblioteca» quiere decir «lugar donde se guardan libros».', '¡Mi lugar favorito!'],
+    ['Mmm… los libros amanecieron inquietos. No dejan de volar.', 'Entra a la biblioteca y toca el que te guste.'],
+    ['En mi biblioteca los cuentos se levantan de la página.', 'Toca las palabras de color: te dicen su nombre en inglés.'],
+    ['A veces un libro se me escapa por la ventana.', 'Si lo ves volando por la isla, atrápalo con cariño.'],
+    ['Leer un cuento dos veces no es repetir.', 'La segunda vez encuentras cosas que estaban escondidas.'],
+    ['Cuando te guste mucho un cuento, léeselo a alguien de tu casa.', 'Los cuentos crecen cuando se comparten.'],
   ],
   levels: {
     1: ['Mmm… me gusta platicar contigo. Eres muy buena compañía.'],
@@ -550,6 +555,7 @@ const mimi: NpcDialogue = {
     ['Tengo una ruta secreta para repartir cartas: ¡de flor en flor!'],
     ['Me encanta cuando una carta trae un dibujo. ¡Qué bonitos los hacen!'],
     ['¡Nana Coco me dio una gotita de néctar! ¡Volé el doble de rápido!'],
+    ['¡Zum! Hoy choqué en el aire con… ¡un libro! ¡Un libro que volaba!', '¡Se rió y se fue! Creo que era de Tula.'],
   ],
   levels: {
     1: ['¡Zum! ¡Ya tenemos amistad! ¡Qué emoción, qué emoción!'],
@@ -774,6 +780,8 @@ const estela: NpcDialogue = {
     ['Tejí una cobijita para el Gran Telescopio.', 'De noche hace frío, y trabaja mucho.'],
     ['Rainbow es arcoíris. Cloud es nube.', 'Desde la cumbre veo las dos cosas. ¡Qué suerte la mía!'],
     ['Hoy conté mis pasos hasta el mirador.', 'Cuarenta y ocho. Con brinquitos, treinta. ¡Probé las dos!'],
+    ['¡Salgo en un cuento de la biblioteca de Tula!', 'Se llama «Estela cuenta hasta mil». El final me encanta.'],
+    ['Un libro es como el cielo de noche.', 'Mientras más te fijas, más cositas aparecen.'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! La escribo en mi cuaderno de cosas que brillan.'],

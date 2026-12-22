@@ -63,6 +63,9 @@ export function createStubWorld(): StubWorld {
     setPet(look) { note('setPet ' + (look ? look.stage + ' ' + look.species : 'null')); },
     setPetScene(look) { note('setPetScene ' + (look ? look.stage + ' ' + look.species : 'null')); },
     pet(cue) { note('pet ' + cue.op); },
+    setRunaway(book) { note('setRunaway ' + (book?.id ?? 'null')); },
+    setLibrary(show) { note('setLibrary ' + show.books.length); },
+    library(cue) { note('library ' + cue.op); },
     brew(cue) { note('brew ' + cue.op); },
     setPotion(p) { note('setPotion ' + (p ? p.effect : 'null')); },
     setSpots(o) { note('setSpots ' + Object.keys(o).length); },
@@ -95,7 +98,7 @@ export function createStubWorld(): StubWorld {
     setCollected(ids) { note('setCollected ' + ids.length); },
     setMarkers(list) { note('setMarkers ' + list.length); },
     setWorldState() { note('setWorldState'); },
-    setMode(m) { mode = m; note('setMode ' + m); },
+    setMode(m) { mode = m; note('setMode ' + m); if (m === 'library') window.setTimeout(() => fire('libraryReady', undefined), 60); },
     mode: () => mode,
     setViewInsets() { /* no-op */ },
     fishing() { /* no-op */ },
@@ -121,6 +124,7 @@ export function createStubWorld(): StubWorld {
       if (req.kind === 'npc') return placeholder(req.npc, size);
       if (req.kind === 'pet') return placeholder(req.pet.stage + ' ' + req.pet.species, size);
       if (req.kind === 'house') return placeholder('house ' + req.stage, size);
+      if (req.kind === 'book') return placeholder('book ' + req.cover.emblem, size);
       return placeholder(req.avatar.species, size);
     },
     on(ev, fn) {

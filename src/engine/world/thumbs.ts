@@ -13,6 +13,7 @@ import { Critter, DIM } from '../critter/rig';
 import { SPECIES_DEFS } from '../critter/species';
 import { FX, MAT } from '../kit/material';
 import { Geo, rng } from '../kit/geo';
+import { coverModel } from '../library/book';
 import { buildModel, modelObject } from '../models';
 import { wearParts } from './actor';
 import { petScale } from './pet';
@@ -347,6 +348,13 @@ export class Thumbs {
       const d = (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.28 * (m.thumb?.zoom ?? 1);
       const yaw = m.thumb?.yaw ?? 0.5;
       eye.set(look.x + Math.sin(yaw) * d * 0.92, look.y + d * 0.42, look.z + Math.cos(yaw) * d * 0.92);
+      dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+    } else if (req.kind === 'book') {
+      obj = coverModel(req.cover);
+      const b = new THREE.Box3().setFromObject(obj), c = b.getCenter(new THREE.Vector3()), h = b.max.y - b.min.y;
+      look.copy(c);
+      const d = (h * 0.5 / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.12;
+      eye.set(c.x + d * 0.3, c.y + d * 0.1, c.z + d);
       dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
     } else if (req.kind === 'house') {
       // a player's house, from the door's side; framed by the size of its `frame` stage, feet on the same line

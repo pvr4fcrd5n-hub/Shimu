@@ -3,6 +3,8 @@
  * Core logic never imports catalog files directly: it reads `ctx.data: Catalogs`, so logic can be
  * tested with tiny fixture catalogs and must work for any catalog content.
  */
+import type { ShelfMeta, StoryMeta } from './stories/types';
+export type { ShelfMeta, StoryMeta };
 import type {
   CollectionDef, CouponDef, IslandGoal, IslandId, IslandMeta, ItemDef, ItemId, NpcDef, NpcId,
   TaskCategory, TaskSchedule,
@@ -126,6 +128,11 @@ export interface Catalogs {
    * compiling; without it nobody brews.
    */
   potions?: PotionCatalog;
+  /**
+   * The Biblioteca Mágica's covers and shelves. Optional only so older fixture catalogs keep
+   * compiling; without it there is nothing to read.
+   */
+  library?: { stories: StoryMeta[]; shelves: ShelfMeta[] };
 }
 
 export interface PotionCatalog {

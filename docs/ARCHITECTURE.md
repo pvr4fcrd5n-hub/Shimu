@@ -62,7 +62,8 @@ ever kept out by a tab left open somewhere.
   with the avatar), `lesson` (small stage with the teacher NPC reacting), `cinematic`, `room`,
   `fishing` (the player with a rod at a 'fishing' spot, camera on the player and the water, input
   off), `brew` (the player and Mora at a 'potions' spot, camera on the cauldron, input on so a finger
-  can stir), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
+  can stir), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `library` (the hall of the
+  Biblioteca Mágica, its code loaded the first time), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
   framed in the free area.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
@@ -97,6 +98,15 @@ ever kept out by a tab left open somewhere.
   player (`PotionFx`, `src/engine/world/potion.ts`: size, speed, hover, a skin, things that follow);
   the bridge sets it when no screen covers the island and ends it on time. As with Pesca, setting the
   mode again for the same spot keeps the scene as it is.
+- Biblioteca Mágica: `setLibrary(show)` says which stories fly and what the hall shows (`LibraryShow`:
+  the shelf, one book picked, a story open at a page), and the world answers with `libraryReady` (the hall is built)
+  and `libraryTap` (a flying book, a thing of the page with its two names, or a swipe). `LibraryScene`
+  (`src/engine/world/library.ts`) holds the hall (`library/hall.ts`), the flying books (`library/book.ts`)
+  and the open one (`library/popup.ts`, its paper in `library/paper.ts`); a story is data
+  (`src/data/stories/`), its text loaded with `loadStory(id)`. The screen is `src/ui/screens/Library.tsx`,
+  its parts and the way in and out (cloud curtain) in `src/ui/screens/library/`. `setRunaway(book)` puts the
+  runaway book on the island (`src/engine/world/runaway.ts`, places in `src/data/stories/perches.ts`):
+  `bookHop {left}` when it flits, and `interact` with a `book` target once it is tired.
 - `ui.cover` (UiState): a `bare` screen over the live world sets it while something covers more of
   the scene than its fixed `insets` say (the card of a catch); the bridge merges it into the insets
   and the camera frames the subject in what is left. The screen that sets it clears it.

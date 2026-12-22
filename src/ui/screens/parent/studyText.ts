@@ -5,6 +5,7 @@
  * what was practised, how it is going, what comes next. Never a word that judges the child.
  */
 import type { ParentReport, SkillProgress } from '../../../core/learning/api';
+import type { LibraryInfo } from '../../../core/selectors';
 import type { PackId, ProfileStage, SubjectId } from '../../../core/types';
 
 export const SUBJECT_NAME: Record<SubjectId, string> = {
@@ -209,4 +210,16 @@ export function reportView(r: ParentReport): StudyReportView {
     : null;
   const together = r.trouble.map(t => t.prompt).filter(t => typeof t === 'string' && t.trim()).slice(0, 3);
   return { empty: subjects.length === 0 && r.recent.length === 0, subjects, notStarted, week, together };
+}
+
+/** The stories of the Biblioteca Mágica in one line: how many, how the questions went, the last one read. */
+export function booksLine(b: LibraryInfo): string {
+  const read = b.shelves.flatMap(s => s.stories).filter(s => s.times > 0);
+  const times = read.reduce((n, s) => n + s.times, 0), right = read.reduce((n, s) => n + s.right, 0), of = read.reduce((n, s) => n + s.of, 0);
+  const last = [...read].sort((x, y) => (y.last ?? '').localeCompare(x.last ?? ''))[0];
+  return [
+    `Biblioteca: ${b.read} de ${b.total} cuentos leídos${times > b.read ? ` (${times} lecturas)` : ''}.`,
+    of ? `En las preguntas, ${right} de ${of} bien.` : '',
+    last ? `El más reciente: «${last.title}».` : '',
+  ].filter(Boolean).join(' ');
 }

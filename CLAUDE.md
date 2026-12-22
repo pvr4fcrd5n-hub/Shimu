@@ -16,6 +16,7 @@ before you commit or push.**
   game's characters, names, art or music).
 - `docs/ARCHITECTURE.md` — layers, import rules, engine/app contract, debug API, commands.
 - `docs/CONTENT_FORMAT.md` — how to write study packs and remote tasks (the usual follow-up job).
+- `docs/STORIES.md` — how to write a story for the Biblioteca Mágica (data only, no code).
 - `docs/DEPLOY.md` — how a push becomes the live site, releases, rollback, the family cloud switch.
 
 ## Commands

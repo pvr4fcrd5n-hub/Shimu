@@ -170,8 +170,8 @@ describe('outfits', () => {
     const box = boxPool();
     expect(box.length).toBeGreaterThanOrEqual(95);
     for (const r of [1, 2, 3, 4] as Rarity[]) expect(box.filter(o => o.rarity === r).length, `rarity ${r}`).toBeGreaterThan(4);
-    // The exceptions: the team ladder's last piece (earned together) and Mora's page prize (earned brewing); never sold or boxed.
-    for (const o of outfits.filter(o => o.rarity === 4 && o.id !== 'o_team_crown' && o.id !== 'o_potion_broom')) expect(o.sources, o.id).toEqual(['box']);
+    // The exceptions, never sold or boxed: the team ladder's last piece (earned together), Mora's page prize (earned brewing), Tula's shelf prize (earned reading).
+    for (const o of outfits.filter(o => o.rarity === 4 && !['o_team_crown', 'o_potion_broom', 'o_wings_story'].includes(o.id))) expect(o.sources, o.id).toEqual(['box']);
     // Enough Común/Especial so a 21-day break (55–65 pieces, mostly low rarity) never runs dry of new ones.
     expect(box.filter(o => o.rarity <= 2).length).toBeGreaterThanOrEqual(65);
   });
@@ -480,7 +480,7 @@ describe('furniture (Muebles)', () => {
       if (f.rarity === 4) {
         expect(f.price, f.id).toBeUndefined();
         expect(f.minLevel, f.id).toBeUndefined();
-        expect(f.sources, f.id).toEqual(['box']);
+        expect(f.sources, f.id).toEqual([f.id === 'fu_book_lamp' ? 'friend' : 'box']); // Tula's shelf prize is earned reading
         continue;
       }
       expect(f.price !== undefined, f.id).toBe(f.sources.includes('shop'));

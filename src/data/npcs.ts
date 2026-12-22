@@ -16,7 +16,7 @@ const wear = (npc: string) => {
 
 export const NPC_LIST: NpcDef[] = [
   {
-    id: 'tula', name: 'Tula', role: 'Bibliotecaria', subject: 'espanol', island: 'shimu',
+    id: 'tula', name: 'Tula', role: 'Bibliotecaria', subject: 'espanol', island: 'shimu', service: 'library',
     avatar: { species: 'tortuga', fur: P.leaf, belly: P.vanilla, accent: P.moss, eyes: 'oval' },
     outfit: wear('tula'),
     loves: ['t_tea', 'f_strawberry', 'f_feather'],

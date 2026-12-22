@@ -62,6 +62,36 @@ def('back', 'wings_butterfly', colors => {
   return { torso: g };
 });
 
+// ── story wings: the pages of a book, open like feathers ──
+def('back', 'wings_story', colors => {
+  const cover = pick(colors, 0, '#7C62C8'), page = pick(colors, 1, '#FFF4DC'), gold = pick(colors, 2, '#FFD36A');
+  const g = new Geo();
+  const at: V3 = [0, 0.345, -torsoFront(0, 0.345) - 0.035];
+  const leaf: [number, number][] = [[-0.014, 0], [-0.034, 0.08], [-0.042, 0.17], [-0.03, 0.235], [0, 0.255], [0.032, 0.235], [0.044, 0.17], [0.036, 0.08], [0.014, 0]];
+  /** One feather standing on the origin: a paper page with its lines of text, or a cover with a gold edge. */
+  const feather = (paper: boolean): Geo => {
+    const f = new Geo(), sh = wingShape(leaf, 1);
+    f.add(extrudeGeo(sh, 0.007, 0.003, 5), { c: paper ? { y: [shade(page, 0.16), page] } : { y: [shade(cover, 0.2), lighten(cover, 0.12)] }, sway: [0.04, 0.22] });
+    const edge = sh.getPoints(3).map(q => [q.x, q.y, 0] as V3);
+    f.tube(edge, paper ? 0.0028 : 0.0045, { c: paper ? shade(page, 0.3) : gold, sway: [0.04, 0.22] }, edge.length * 2, 4, true);
+    if (paper) for (let k = 0; k < 4; k++) for (const z of [-1, 1]) f.box(k === 3 ? 0.028 : 0.046, 0.005, 0.002, { at: [k === 3 ? -0.008 : 0, 0.205 - k * 0.026, z * 0.0062], c: shade(page, 0.34), sway: 0.16 }, 0);
+    return f;
+  };
+  const LONG = [1.5, 1.86, 1.95, 1.8, 1.5, 1.12], SHORT = [0.86, 1.02, 0.98, 0.78];
+  for (const m of [-1, 1]) {
+    const w = new Geo();
+    LONG.forEach((k, i) => w.merge(feather(true), { at: [m * i * 0.006, -i * 0.012, -i * 0.006], rot: [0, 0, -m * (0.42 + i * 0.34)], s: [m * k, k, 1] }));
+    SHORT.forEach((k, i) => w.merge(feather(false), { at: [m * i * 0.006, -i * 0.012, 0.016 - i * 0.004], rot: [0, 0, -m * (0.5 + i * 0.42)], s: [m * k, k, 1] }));
+    g.merge(w, { at: [at[0] + m * 0.024, at[1], at[2]], q: qYawUp(Math.PI - m * 0.3, 0.1) });
+  }
+  // the little closed book they grow from
+  g.box(0.085, 0.115, 0.034, { at: [0, 0.345, at[2] - 0.012], c: { y: [shade(cover, 0.16), lighten(cover, 0.08)] } }, 0.01);
+  g.box(0.074, 0.104, 0.024, { at: [0.008, 0.345, at[2] - 0.01], c: page }, 0.004);
+  g.star(0.026, 0.01, { at: [0, 0.347, at[2] - 0.031], rot: [0, Math.PI, 0], c: gold });
+  straps(g, shade(cover, 0.1));
+  return { torso: g };
+});
+
 // ── cape ──
 def('back', 'cape', colors => {
   const cape = pick(colors, 0, '#E86A9E'), lining = pick(colors, 1, '#FFE27A'), clasp = pick(colors, 2, '#FFD45E');

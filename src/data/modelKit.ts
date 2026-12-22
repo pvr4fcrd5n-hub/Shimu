@@ -72,6 +72,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'backpack', slot: 'back', es: 'mochila', colors: ['mochila', 'bolsa', 'correas'] },
   { id: 'wings_fairy', slot: 'back', es: 'alas de hada', colors: ['alas', 'brillo'] },
   { id: 'wings_butterfly', slot: 'back', es: 'alas de mariposa', colors: ['alas', 'manchas'] },
+  { id: 'wings_story', slot: 'back', es: 'alas hechas con las páginas de un libro', colors: ['libro', 'páginas', 'orilla'] },
   { id: 'cape', slot: 'back', es: 'capa', colors: ['capa', 'forro', 'broche'] },
   { id: 'shell', slot: 'back', es: 'caparazón', colors: ['caparazón', 'placas'] },
   { id: 'jetpack', slot: 'back', es: 'mochila cohete', colors: ['cohete', 'detalles', 'fuego'] },
@@ -321,6 +322,7 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_carousel', 'floor', 2, 2, 1.2, 'carrusel de juguete con toldo de rayas y cuatro ponis que giran', 'carousel', ['toldo', 'base', 'monturas'], { glow: true }),
   F('fu_cauldron', 'floor', 1, 1, 0.75, 'caldero panzón sobre tres patas con poción que hace burbujas', 'cauldron', ['caldero', 'poción', 'burbujas'], { glow: true }),
   F('fu_potions', 'floor', 2, 1, 1.3, 'repisa de madera con frascos de pociones que brillan', 'potion shelf', ['madera', 'pociones', 'pociones 2'], { glow: true }),
+  F('fu_book_lamp', 'surface', 1, 1, 0.48, 'lámpara que es un libro abierto: salen una luna y estrellas que dan vueltas', 'story lamp', ['libro', 'luz'], { glow: true }),
   // ── fiesta (Dec 16 – Jan 6) ──
   F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),

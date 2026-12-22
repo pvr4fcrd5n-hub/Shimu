@@ -96,6 +96,9 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | where she lives | **El Claro de Mora** | Isla Shimu, next to the Faro; her cauldron is the spot `sh_cauldron` |
 | what she teaches | **Pociones** | also the fifth tab of the Mochila |
 | the recipes | **Libro de pociones** | four pages: Para empezar, Del mar, Del bosque, De la cumbre |
+| the library | **Biblioteca Mágica** | on the island its label is just "Biblioteca"; kept by Tula |
+| a story / its shelf | **cuento** / **estante** | "Cuentos de la isla", "Cuentos para soñar" |
+| a story that escaped | **libro volador** | "Atrapar"; never "lost" or "forbidden" |
 | the memory game | **Parejas** | find the pairs |
 | the sequence game | **Luces de Lumi** | repeat the lanterns |
 | the pattern game | **¿Qué sigue?** | complete the pattern |
@@ -409,6 +412,35 @@ scary, and **no brew can fail**: a wrong step is only asked again.
 - **Saved**: `Profile.potions` (`PotionState`, absent until the first brew or drink). Loading drops
   what it cannot read; the bottles are ordinary Mochila items.
 
+### Biblioteca Mágica
+
+Rules in `src/core/library.ts`, stories in `src/data/stories/` (how to write one: `docs/STORIES.md`),
+numbers in `CONFIG.library`, the hall and the pop-up books in `src/engine/library/`. Tula keeps it; it
+opens on the first day, with no level or stars to reach.
+
+- **The hall** is open to the night sky; the stories fly round Tula with their covers for wings. A book
+  is picked in the air or on the list.
+- **Reading** (screen `library`): the book lands and opens, and every page stands up in paper. Short
+  text in large letters; the coloured words say their English name and make the thing on the page
+  jump; "Escuchar" reads the page aloud with each word lit as it is said. Pages turn with the arrows
+  or a swipe, back and forth, with no hurry. Leaving halfway keeps the page.
+- The player and their pet are characters of some stories, with the clothes they are wearing.
+- **Two or three questions** at the end, about what happened. A wrong answer goes back to the page
+  that tells it, and the question is asked again: nobody fails a story.
+- **Pays** the first time by level (12, 16 or 24 pearls, 1, 1 or 2 stars, and XP), and a little more when every
+  question was right at the first try. Reading again always works; it pays a little once a day per
+  story, for two stories a day.
+- **Shelves.** "Cuentos de la isla" (prize: Lámpara de Cuentos) and "Cuentos para soñar" (prize: Alas de
+  Cuento). Reading all of a shelf gives its prize once, plus a Cajita. The prizes are Legendario and
+  come from nowhere else.
+- **Runaway books.** Six of the fourteen stories escaped through the window. One of them at a time
+  flies about on Isla Shimu, in a place that changes with the day; the library says where. It lets
+  the player come near, laughs and flits away twice, then gets tired and can be caught with "Atrapar". It
+  never gets lost: until then it is a shadow on the shelf.
+- **Aventuras**: Un cuento con Tula (one reading, new or not), Tarde de cuentos (two), ¡Se escapó un
+  libro! (catch one; only while a book is out).
+- **Saved**: `Profile.library` (`LibraryState`, absent until the first story or catch), save version 8.
+
 ## 8. Brothers and sisters
 
 Up to four profiles, separate economies. Text never assumes how many siblings there are or their
@@ -640,6 +672,10 @@ bath to 100, not at 90 or more (`cleanAt`); game +45, not at 95 or more (`played
 (`bond`); levels at 0, 20, 50, 90, 140, 200, 270, 350, 440, 540 (`levels`); gift from level 3,
 4-8 Perlas or a common find (`gift`); tricks at levels 2 and 5 (`tricks`); name of at most 12
 characters, as a player's.
+
+**Biblioteca** (`CONFIG.library`): a story pays once by level 12 / 16 / 24 pearls, 1 / 1 / 2 stars, 14 / 20 / 30
+XP, plus 4 pearls when every answer was right the first time; again 5 pearls and 4 XP, once a day per
+story and at most 2 stories a day; a caught book 3 pearls and 8 XP; a finished shelf its prize and a Cajita.
 
 **Pociones** (`CONFIG.potions`): a potion works 10 minutes (`lastsMs`); at most 5 bottles of each
 (`maxEach`); 15 XP the first time a recipe is made (`firstXp`), then 3 XP (`xp`) for up to 3 brews a

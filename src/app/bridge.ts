@@ -19,8 +19,11 @@ import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
 import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
 import { potionOn } from '../core/potions';
+import { wildBook } from '../core/library';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
+import { enterLibrary } from '../ui/screens/library/enter';
+import { perchOf } from '../data/stories/perches';
 import { toast } from '../ui/kit';
 
 export interface BridgeOptions {
@@ -59,7 +62,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let mounted = false;
   let loading: IslandId | null = null;
   let shown: { island: IslandId | null; profile: string | null } = { island: null, profile: null };
-  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '', potion: '' };
+  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '', potion: '', wild: '' };
   let wordSeq = 1;
   /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
   let roomKey: number | null = null;
@@ -153,6 +156,14 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       if (fKey !== keys.fish) { keys.fish = fKey; world.setFishing(schools); }
     }
 
+    // the story that flew away from the library today, over Isla Shimu
+    const flying = p && wantIsland === 'shimu' ? wildBook(p, game.data, env.day) : null;
+    const wKey = JSON.stringify([world.island(), env.day, flying?.id ?? null]);
+    if (wKey !== keys.wild) {
+      keys.wild = wKey;
+      world.setRunaway(flying ? { id: flying.id, cover: flying.cover, label: 'Libro volador', at: perchOf(flying.id, env.day).at } : null);
+    }
+
     // season, lighthouse, garden and house colours
     const props: Record<string, Record<string, string | number | boolean>> = {};
     if (layout && p) {
@@ -196,6 +207,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       const spot = (id: string, kind: MarkerKind): void => { const s = layout.spots.find(q => q.id === id); if (s) add({ kind: 'spot', id, service: s.service }, kind); };
       const npc = (id: string, kind: MarkerKind): void => { if (layout.npcs.some(n => n.npc === id)) add({ kind: 'npc', id }, kind); };
       const pot = layout.spots.find(q => q.service === 'potions');
+      const shelf = layout.spots.find(q => q.service === 'library');
+      const books = (): void => { if (shelf) spot(shelf.id, 'island'); };
       const cauldron = (): void => { if (pot) spot(pot.id, 'island'); };
       const log = questLog(save, env, p.id);
       for (const q of log?.island ?? []) {
@@ -205,6 +218,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
         else if (g.type === 'deliver' || g.type === 'emote') npc(g.npc, 'island');
         else if (g.type === 'visit') spot(g.spot, 'island');
         else if (g.type === 'brew') cauldron();
+        else if (g.type === 'story') books();
+        else if (g.type === 'book' && flying) add({ kind: 'book', id: flying.id }, 'island');
       }
       if (pot && !p.potions && potionBook(save, env, p.id).ready > 0) cauldron(); // the first potion can be made now
       for (const q of log?.study ?? []) if (q.status === 'open') npc(q.npc, 'study');
@@ -271,8 +286,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       : top?.id === 'visitor' ? { target: { kind: 'visitor', id: (top.props as { profile: string }).profile } as InteractTarget }
       : top?.id === 'fishing' ? { target: { kind: 'spot', id: (top.props as { spot: string }).spot, service: 'fishing' } as InteractTarget }
       : {};
-    // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg); at the cauldron they stir
-    const input = (!top || inRoom || top.id === 'pet' || top.id === 'potions') && s.moments.length === 0;
+    // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg); at the
+    // cauldron they stir; in the library they call a book, turn a page and touch what is on it
+    const input = (!top || inRoom || top.id === 'pet' || top.id === 'potions' || top.id === 'library') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -292,6 +308,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (!active(save) || top === 'title' || top === 'creator') track = 'title';
     else if (top === 'shop' || top === 'boutique' || top === 'premios') track = 'shop';
     else if (top === 'map') track = 'balloon_ride';
+    else if (top === 'library') track = 'home_night'; // always early night in there
     else {
       const isl = world.island() ?? 'shimu';
       const h = hour();
@@ -450,6 +467,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'bench': world.emote('sit'); break;
       case 'fishing': ui.open('fishing', { spot: target.id }); break;
       case 'potions': ui.open('potions', {}); break;
+      case 'library': enterLibrary({ ui, world, audio }); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // looking through it is the visit ("Mira por el Gran Telescopio"), not walking past it
@@ -470,8 +488,24 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     audio.sfx('tap');
     if (target.kind === 'npc') ui.open('talk', { npc: target.id });
     else if (target.kind === 'visitor') ui.open('visitor', { profile: target.id });
+    else if (target.kind === 'book') caughtBook(target.id);
     else openSpot(target);
   }));
+  /** The runaway book was caught: it goes to the shelf, and in the library it shows its cover. */
+  function caughtBook(id: string): void {
+    const r = actions.catchBook(id);
+    if (!r.ok) return;
+    audio.sfx('rare');
+    world.celebrate('stars');
+    later(() => { if (!ui.get().stack.length) enterLibrary({ ui, world, audio }, { story: id, caught: true }); }, 1300);
+  }
+  off.push(world.on('bookHop', ({ left }) => {
+    audio.sfx('giggle');
+    toast(left > 0 ? { text: '¡Uy, se escapó! Síguelo.', icon: 'book', tone: 'lilac', id: 'book-hop' } : { text: '¡Ya se cansó! Atrápalo.', icon: 'book', tone: 'leaf', id: 'book-hop' });
+  }));
+  const LIBRARY_SFX = { swoop: 'whoosh', land: 'land', open: 'bookOpen', turn: 'page', pop: 'popUp', close: 'bookClose' } as const;
+  off.push(world.on('librarySound', what => { audio.sfx(LIBRARY_SFX[what]); }));
+
   off.push(world.on('petTap', () => {
     if (ui.get().stack.length || !active(game.store.get())) return;
     audio.sfx('tap');

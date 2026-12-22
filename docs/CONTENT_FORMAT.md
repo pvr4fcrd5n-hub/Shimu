@@ -14,6 +14,8 @@ classroom). Real cities and countries as general knowledge ("Mérida", "México"
 are invented first names (Ana, Leo, Mía, Tomás…) and the island's characters (Tula, Miss Robin,
 Castor, la Doctora Luna…).
 
+(Stories for the library are another format: `docs/STORIES.md`.)
+
 ## 1. The shape of a pack
 
 ```json

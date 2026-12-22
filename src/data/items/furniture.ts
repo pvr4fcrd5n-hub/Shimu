@@ -238,6 +238,8 @@ const MORE: ItemDef[] = [
   // ── Mora's prizes: a page of her recipe book brewed (never sold, never in a box) ──
   fu('fu_cauldron', 'fu_cauldron', 'Caldero Burbujeante', ['#5B4A86', '#8CE0B0', '#F6FF9E'], 3, { sources: ['friend'], desc: 'Regalo de Mora. Hace blup, blup, blup.' }),
   fu('fu_potions', 'fu_potions', 'Repisa de Pociones', [X.chestnut, '#8E7BEA', '#8CE0B0'], 3, { sources: ['friend'], desc: 'Los frascos brillan cuando se hace de noche.' }),
+  // ── Tula's prize: every story of "Cuentos de la isla" read ──
+  fu('fu_book_lamp', 'fu_book_lamp', 'Lámpara de Cuentos', ['#7C62C8', '#FFE9A0'], 4, { sources: ['friend'], desc: 'Regalo de Tula. Ábrela de noche: sale la luna.' }),
   // ── shop tier 15: the aquarium and a sea-at-night look (sold only) ──
   fu('fu_aquarium', 'fu_aquarium', 'Acuario de Arrecife', [P.cream, P.aqua, X.tangerine], 3,
     { shop: [300, 15], sources: HIGH_SRC, desc: 'Tres pececitos que nadan todo el día.' }),

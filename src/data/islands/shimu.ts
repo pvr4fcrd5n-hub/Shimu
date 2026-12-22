@@ -276,7 +276,7 @@ export const SHIMU: IslandDef = {
     ...FRUIT_TREES.map(t => ({ id: t.id, service: 'tree' as const, x: t.x, z: t.z, r: 1.5, label: 'Árbol frutal', prop: t.id, item: t.item })),
     // places to visit
     { id: 'fountain', service: 'none', x: 0, z: -2, r: 3.6, label: 'Fuente' },
-    { id: 'library', service: 'none', x: -10.3, z: -10.7, r: 2.1, label: 'Biblioteca' },
+    { id: 'library', service: 'library', x: -10.3, z: -10.7, r: 2.1, label: 'Biblioteca', top: 2.6 },
     { id: 'workshop', service: 'none', x: 8.7, z: -10.9, r: 2.1, label: 'Taller' },
     { id: 'observatory', service: 'none', x: 13.1, z: -13.1, r: 2.1, label: 'Observatorio' },
     { id: 'nest_school', service: 'none', x: 18.9, z: -2.0, r: 2.1, label: 'El Nido' },

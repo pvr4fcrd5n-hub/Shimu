@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
+  BrewCue, CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, LibraryCue, LibraryShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -17,6 +17,9 @@ import { Stage, type Quality } from './render/stage';
 import { Actor, wearParts } from './world/actor';
 import { FishingScene } from './world/fishing';
 import { BrewScene } from './world/brew';
+import type { LibraryScene } from './world/library';
+import { Runaway } from './world/runaway';
+import type { StoryMeta } from '../data/schema';
 import { PET_AT, PetFollower, PetScene } from './world/pet';
 import { PotionFx, type PotionLook } from './world/potion';
 import { Ambient, Markers, Particles, Rings, SNOW_FLAKES, Snow } from './world/fx';
@@ -61,7 +64,9 @@ const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#F
 const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
-const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet'];
+const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library'];
+/** In the library it is always early night. */
+const LIBRARY_HOUR = 20.5;
 /** A conversation needs this much room between the two (the player hops back to it). */
 const TALK_ROOM = 1.2;
 /** How steeply a conversation is filmed: nearly level when the view is clear, from higher up to look over things. */
@@ -92,6 +97,15 @@ class WorldImpl implements World {
   /** Mi mascota: the pet's corner ('pet' mode), and the player's own pet walking behind them. */
   private petScene = new PetScene(this.particles);
   private petLook: PetLook | null = null;
+  /** Biblioteca Mágica: built the first time somebody goes in (its code is a file of its own). */
+  private lib: LibraryScene | null = null;
+  private libShow: LibraryShow | null = null;
+  private libCues: LibraryCue[] = [];
+  private libLoading = false;
+  /** Frames of the hall still to draw before saying it is ready (null = said). */
+  private libFrames: number | null = null;
+  /** The story that flew away and is somewhere on this island today. */
+  private runaway: Runaway | null = null;
   /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
   private brewScene = new BrewScene(this.particles);
   private potion = new PotionFx(this.particles);
@@ -223,6 +237,7 @@ class WorldImpl implements World {
     this.fish.dispose();
     this.follower?.dispose(); this.follower = null;
     this.petScene.dispose();
+    this.lib?.dispose(); this.lib = null;
     this.particles.dispose();
     this.thumbs?.dispose();
     this.player.critter.dispose();
@@ -264,6 +279,7 @@ class WorldImpl implements World {
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
     if (this.snow) { this.snow.group.parent?.remove(this.snow.group); this.snow.dispose(); this.snow = null; }
     this.fish.setIsland(null);
+    this.runaway?.dispose(); this.runaway = null;
     this.isl?.dispose();
     this.isl = null; this.islId = null;
     this.near = null; this.nearKey = '';
@@ -396,6 +412,49 @@ class WorldImpl implements World {
 
   pet(cue: PetCue): void { if (this.modeV === 'pet') this.petScene.cue(cue); }
 
+  setRunaway(def: { id: string; cover: StoryMeta['cover']; label: string; at: Vec2[] } | null): void {
+    const isl = this.isl, stage = this.stage, was = this.runaway;
+    if (!isl || !stage) return;
+    if (def && was?.def.id === def.id) return;
+    if (was) {
+      // caught: a puff of light where it sat
+      if (was.tired) { this.particles.sparkle(was.x, was.y, was.z, 16, was.def.cover.trim); this.particles.hearts(was.x, was.y + 0.2, was.z, 2); }
+      was.dispose(); this.runaway = null;
+    }
+    if (!def) return;
+    const at = def.at.map(q => { const o = isl.nav.nearestOpen(q.x, q.z, 4); return o ? { x: o[0], z: o[1] } : q; });
+    this.runaway = new Runaway(def, at, (x, z) => isl.heightAt(x, z), this.particles, left => this.emit('bookHop', { left }));
+    stage.scene.add(this.runaway.book.root);
+  }
+
+  setLibrary(show: LibraryShow): void { this.libShow = show; this.lib?.show(show); }
+
+  library(cue: LibraryCue): void {
+    if (this.modeV !== 'library') return;
+    if (this.lib) this.lib.cue(cue); else this.libCues.push(cue); // said while the hall is still being built
+  }
+
+  /** Builds the hall the first time; it is ready at once after that. */
+  private enterLibrary(): void {
+    const go = (): void => {
+      if (this.modeV !== 'library' || !this.lib) return;
+      this.lib.enter(this.w - this.insets.left - this.insets.right > 1.18 * (this.h - this.insets.top - this.insets.bottom)); this.camSnap = true;
+      for (const c of this.libCues.splice(0)) this.lib.cue(c);
+      this.libFrames = 3;
+    };
+    if (this.lib) { go(); return; }
+    if (this.libLoading) return;
+    this.libLoading = true;
+    void import('./world/library').then(m => {
+      this.libLoading = false;
+      if (!this.stage) return; // the world was thrown away meanwhile
+      this.lib = new m.LibraryScene(this.particles, what => this.emit('librarySound', what));
+      this.stage.scene.add(this.lib.group);
+      if (this.libShow) this.lib.show(this.libShow);
+      go();
+    }, () => { this.libLoading = false; });
+  }
+
   brew(cue: BrewCue): void {
     if (this.modeV !== 'brew') return;
     // a find thrown from a chip on the screen starts where the finger was, a little in front of the pot
@@ -477,6 +536,10 @@ class WorldImpl implements World {
     if ((mode === 'pet') !== (prev === 'pet')) {
       this.camSnap = true; this.clockT = 99; this.ptr = null;
       if (mode === 'pet') this.petScene.enter();
+    }
+    if ((mode === 'library') !== (prev === 'library')) {
+      this.camSnap = true; this.clockT = 99; this.ptr = null; this.libCues.length = 0;
+      if (mode === 'library') this.enterLibrary(); else this.lib?.leave();
     }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     // Pociones: Mora's cauldron comes to life, and goes back to its own when the mode ends
@@ -592,6 +655,7 @@ class WorldImpl implements World {
       this.studioCritter?.play(kind === 'hearts' ? 'wave' : 'cheer');
       return;
     }
+    if (this.modeV === 'library') { this.lib?.cue({ op: 'cheer' }); return; }
     if (this.modeV === 'pet') { this.particles.burst(kind, PET_AT.x, PET_AT.y + 0.1, PET_AT.z, PET_AT.y); return; }
     const p = this.player;
     this.particles.burst(kind, p.x, p.y, p.z, p.y);
@@ -636,6 +700,10 @@ class WorldImpl implements World {
       const label = this.spotOv[s.def.id]?.label ?? s.def.label;
       return { x: s.x, y: s.y, z: s.z, reach: s.r, label, top: s.y + (s.def.top ?? (s.prop ? s.prop.height : 1.15)), friend: null };
     }
+    if (t.kind === 'book') {
+      const b = this.runaway;
+      return b?.def.id === t.id ? { x: b.x, y: this.isl!.heightAt(b.x, b.z), z: b.z, reach: 2.1, label: b.def.label, top: b.top, friend: null } : null;
+    }
     const f = this.friends.find(q => q.kind === t.kind && q.id === t.id);
     if (!f) return null;
     const a = f.actor, sc = a.critter.def.scale;
@@ -657,6 +725,10 @@ class WorldImpl implements World {
       } });
       return;
     }
+    if (target.kind === 'book') {
+      if (!this.runaway?.tired) return; // still too quick for you
+      p.critter.play('push');
+    }
     this.emit('interact', { target });
   }
 
@@ -667,11 +739,12 @@ class WorldImpl implements World {
     const inRoom = this.modeV === 'room';
     const studio = STUDIO_MODES.includes(this.modeV);
     const petMode = this.modeV === 'pet';
-    const away = studio || inRoom || petMode;
+    const libMode = this.modeV === 'library';
+    const away = studio || inRoom || petMode || libMode;
     this.clockT += dt;
     if (this.clockT > 4) {
       this.clockT = 0;
-      const h = studio || petMode ? 11.5 : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
+      const h = studio || petMode ? 11.5 : libMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
       if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
       // the room keeps its own key light and backdrop colours for the hour
       if (inRoom) this.room?.light(h, stage);
@@ -679,14 +752,16 @@ class WorldImpl implements World {
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     if (isl) isl.group.visible = !away;
     stage.sea.mesh.visible = !away;
-    stage.sky.group.visible = !inRoom;
+    stage.sky.group.visible = !inRoom && !libMode;
     this.studio.visible = studio;
     this.petScene.group.visible = petMode;
+    if (this.lib) this.lib.group.visible = libMode;
     if (this.room) this.room.group.visible = inRoom;
     p.critter.root.visible = !away && this.modeV !== 'cinematic';
     this.markers.group.visible = !away && this.modeV === 'explore';
     this.rings.group.visible = !away;
     if (this.ambient) this.ambient.group.visible = !away;
+    if (this.runaway) this.runaway.book.root.visible = !away;
     if (this.snow) this.snow.group.visible = !away;
     if (away) {
       for (const f of this.friends) { f.actor.critter.root.visible = false; f.pet?.hide(); }
@@ -696,6 +771,9 @@ class WorldImpl implements World {
       this.room?.update(dt, t, stage.camera.aspect);
     } else if (petMode) {
       this.petScene.update(dt, t, stage.camera);
+    } else if (libMode) {
+      this.lib?.update(dt, t);
+      if (this.libFrames !== null && --this.libFrames <= 0) { this.libFrames = null; this.emit('libraryReady', undefined); }
     } else if (studio) {
       const c = this.studioCritter;
       if (c) { c.root.rotation.y = this.studioYaw; c.update(dt, t); }
@@ -710,6 +788,7 @@ class WorldImpl implements World {
       this.follower?.update(dt, t, isl, p, stage.camera, this.modeV !== 'cinematic');
       for (const f of this.friends) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
       this.updateFinds(dt);
+      this.runaway?.update(dt, t, p.x, p.z);
       this.updateNear();
       isl.update(dt, t, FX.uGlow.value);
       this.ambient?.update(t);
@@ -751,6 +830,9 @@ class WorldImpl implements World {
     // side, so the faces we look at catch it), or between the two in a conversation
     const lit = away || this.modeV === 'cinematic' || !isl ? 0 : FX.uGlow.value * LANTERN;
     const lamp = this.lantern;
+    // in the library it is the hall's lamp, and the light over the open page
+    if (libMode && this.lib) { this.lib.lamp(lamp); return; }
+    if (lamp.distance !== 9) { lamp.distance = 9; lamp.color.set('#FFD6A8'); lamp.intensity = 0; }
     lamp.intensity = damp(lamp.intensity, lit, 3, dt); // stays in the scene at 0 by day: turning a light on recompiles every shader
     if (lamp.intensity > 0.01) {
       const talk = (this.modeV === 'dialogue' || this.modeV === 'lesson') && this.talk ? this.info(this.talk) : null;
@@ -866,6 +948,11 @@ class WorldImpl implements World {
         const score = d / 2.1;
         if (!best || score < best.score) { const target = { kind: f.kind, id: f.id } as InteractTarget; best = { target, info: this.info(target)!, score }; }
       }
+      const run = this.runaway;
+      if (run?.tired) {
+        const d = Math.hypot(p.x - run.x, p.z - run.z);
+        if (d < 2.1) { const target: InteractTarget = { kind: 'book', id: run.def.id }; const score = (d / 2.1) * 0.5; if (!best || score < best.score) best = { target, info: this.info(target)!, score }; }
+      }
       for (const s of isl.spots) {
         if (!this.spotOn(s)) continue;
         const d = Math.hypot(p.x - s.x, p.z - s.z);
@@ -976,6 +1063,11 @@ class WorldImpl implements World {
     } else if (mode === 'pet') {
       const v = this.petScene.view(portrait, this.h < 700);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 5;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+    } else if (mode === 'library' && this.lib) {
+      this.lib.setWide(freeW > 1.18 * freeH); // (a phone's shelves leave a square: the near view is the pretty one there)
+      const v = this.lib.view();
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'cinematic' && this.isl) {
       const sp = this.isl.def.spawn;
@@ -1112,8 +1204,9 @@ class WorldImpl implements World {
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       return;
     }
-    if (!studio && !petMode && (!this.inputOn || this.modeV !== 'explore')) return;
-    if (petMode && !this.inputOn) return;
+    const libMode = this.modeV === 'library';
+    if (!studio && !petMode && !libMode && (!this.inputOn || this.modeV !== 'explore')) return;
+    if ((petMode || libMode) && !this.inputOn) return;
     this.rubbed = 0;
     this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: e.timeStamp, stick: false };
     try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
@@ -1157,6 +1250,7 @@ class WorldImpl implements World {
       }
       return;
     }
+    if (this.modeV === 'library') { q.x = e.clientX; q.y = e.clientY; return; }
     if (this.modeV === 'pet') {
       // a finger moving over the pet rubs it (soap in the bath, a caress any other time)
       const step = Math.hypot(e.clientX - q.x, e.clientY - q.y);
@@ -1209,6 +1303,15 @@ class WorldImpl implements World {
       return;
     }
     if (this.modeV === 'brew') return;
+    if (this.modeV === 'library') {
+      if (e.type !== 'pointerup' || !this.lib) return;
+      const dx = e.clientX - q.x0, dy = e.clientY - q.y0;
+      // a sideways swipe turns the page; anything shorter is a tap
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) { this.emit('libraryTap', { kind: 'swipe', by: dx < 0 ? 1 : -1 }); return; }
+      const r = Math.hypot(dx, dy) < 24 ? this.rayAt(e.clientX, e.clientY) : null, hit = r && this.lib.tap(r);
+      if (hit) this.emit('libraryTap', hit);
+      return;
+    }
     if (this.modeV === 'pet') {
       if (!q.stick && e.type === 'pointerup' && e.timeStamp - q.t0 < 600) {
         const r = this.rayAt(q.x, q.y);
@@ -1317,6 +1420,7 @@ class WorldImpl implements World {
       const sc = a.critter.def.scale;
       test(a.x, a.y + (0.55 + (a.critter.def.hover ?? 0)) * sc, a.z, 0.62, { kind: f.kind, id: f.id } as InteractTarget);
     }
+    if (this.runaway) { const b = this.runaway; test(b.x, b.y, b.z, 0.8, { kind: 'book', id: b.def.id }); }
     for (const s of isl.spots) {
       if (!this.spotOn(s) || s.def.service === 'none') continue;
       const target: InteractTarget = { kind: 'spot', id: s.def.id, service: s.def.service };

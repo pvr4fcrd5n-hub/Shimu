@@ -445,6 +445,11 @@ export const POTION_PIECES: ItemDef[] = [
   piece('o_potion_broom', 'Escoba Estelar', 'broom', [X.chestnut, P.lemon, P.violet], 4, { sources: ['friend'], desc: 'Regalo de Mora. Barre las estrellas que se caen.' }),
 ];
 
+/** Tula's prize: every story of "Cuentos para soñar" read (src/data/stories/meta.ts). Never sold, never in a box. */
+export const LIBRARY_PIECES: ItemDef[] = [
+  piece('o_wings_story', 'Alas de Cuento', 'wings_story', ['#7C62C8', '#FFF4DC', '#FFD36A'], 4, { sources: ['friend'], desc: 'Regalo de Tula. Cada pluma es una página que ya leíste.' }),
+];
+
 export const OUTFITS: ItemDef[] = [
   ...STARTER,
   ...Object.values(POOL_SETS).flat(),
@@ -456,4 +461,5 @@ export const OUTFITS: ItemDef[] = [
   ...LEVEL_GIFTS,
   ...Object.values(FRIEND_PIECES).flatMap(f => [f.piece1, f.piece2]),
   ...POTION_PIECES,
+  ...LIBRARY_PIECES,
 ];

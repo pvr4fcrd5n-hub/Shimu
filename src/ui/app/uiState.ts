@@ -69,6 +69,8 @@ export interface ScreenProps {
   pet: Record<string, never>;
   /** Pociones (bare, world mode 'brew'): Mora's recipe book and her cauldron. */
   potions: Record<string, never>;
+  /** Biblioteca Mágica (bare, world mode 'library'): the shelf of stories and reading them. `story`: go straight to that book; `caught`: it was just caught on the island. */
+  library: { story?: string; caught?: boolean };
   /** Juegos de pensar (Doctora Luna's games table): the hub, or straight into `game`. */
   games: { game?: 'parejas' | 'luces' | 'patron' };
   /**

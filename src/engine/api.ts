@@ -5,6 +5,7 @@
  */
 import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
+import type { Story, StoryMeta } from '../data/stories/types';
 
 export type { SpotService };
 
@@ -23,13 +24,17 @@ export type { SpotService };
  * brew      at Mora's cauldron (`opts.target` = a 'potions' spot): the player walks round to one side of the
  *           pot, the camera comes close; a finger circling the pot stirs (`brewStir`) while the scene lets
  *           it. What happens there is driven by `brew(cue)`
+ * library   the Biblioteca Mágica: a hall open to the stars where the stories given by `setLibrary` fly;
+ *           taps reach the books and the open page (`libraryTap`). Driven by `library(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
   | { kind: 'visitor'; id: ProfileId }
+  /** The runaway book of the Biblioteca Mágica (`setRunaway`), once it is tired of flying. */
+  | { kind: 'book'; id: string }
   | { kind: 'spot'; id: string; service: SpotService };
 
 /**
@@ -95,6 +100,35 @@ export interface PetLook {
   /** What it asks for, shown as a small thought bubble over it (absent or null = content). */
   asks?: PetNeed | null;
 }
+
+/** Who is on the reader's cushion, and in the stories' "you" and "pet". */
+export interface LibraryShow {
+  /** The stories on the shelf: they fly round the hall. */
+  books: { id: string; cover: StoryMeta['cover']; read: boolean }[];
+  you: { avatar: AvatarSpec; outfit: EquippedOutfit } | null;
+  pet: { look: CritterLook; outfit: EquippedOutfit } | null;
+}
+
+/**
+ * What the Biblioteca Mágica shows next ('library' mode). The UI owns the rules and the pace
+ * (src/ui/screens/Library.tsx); the world only draws, so every cue is safe at any time.
+ *   shelf   the open book closes and flies off; every book goes round the hall
+ *   pick    this book comes to the front and shows its cover
+ *   open    it lands on the cloud and opens, as a pop-up book, at `page` (1 when absent)
+ *   page    a leaf turns and another scene stands up
+ *   point   a word of the text was tapped: whatever it names on the page jumps
+ *   cheer   the page, the player and Tula celebrate
+ */
+export type LibraryCue =
+  | { op: 'shelf' }
+  | { op: 'pick'; id: string }
+  | { op: 'open'; story: Story; page?: number }
+  | { op: 'page'; n: number }
+  | { op: 'point'; word: string }
+  | { op: 'cheer' };
+
+/** Moments of the library worth a sound. */
+export type LibrarySound = 'swoop' | 'land' | 'open' | 'turn' | 'pop' | 'close';
 
 /**
  * What the pet's corner shows next ('pet' mode). The UI owns the rules and the timing
@@ -172,6 +206,13 @@ export interface WorldEvents {
   petTouch: { kind: 'tap' | 'rub' };
   /** 'explore': the player's own pet, walking behind them, was tapped. */
   petTap: undefined;
+  /** 'library' mode: a book on the wing, something on the open page (its name), or a swipe that turns the page. */
+  libraryTap: { kind: 'book'; id: string } | { kind: 'word'; es: string; en: string } | { kind: 'swipe'; by: 1 | -1 };
+  librarySound: LibrarySound;
+  /** The library's hall is on the screen (sent each time it opens; the first time it has to be built). */
+  libraryReady: void;
+  /** The runaway book saw the player and flew off to another place (`left` more hops before it is tired). */
+  bookHop: { left: number };
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
 }
@@ -200,6 +241,8 @@ export type ThumbRequest =
   | { kind: 'avatar'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: 'bust' | 'full' }
   | { kind: 'npc'; npc: NpcId; size?: number }
   | { kind: 'pet'; pet: PetLook; size?: number }
+  /** A story's book, closed, its cover to the front. */
+  | { kind: 'book'; cover: StoryMeta['cover']; size?: number }
   /** A player's house at a stage of its growth (0 casita … 4 mansión); `frame`: the stage whose size sets the picture's scale, so two pictures compare. */
   | { kind: 'house'; stage: number; roof: string; door?: string; variant?: number; frame?: number; size?: number };
 
@@ -277,6 +320,16 @@ export interface WorldApi {
   fishing(cue: FishingCue): void;
   /** 'pet' mode: show the next moment of caring for the pet (see `PetCue`). Ignored in other modes. */
   pet(cue: PetCue): void;
+  /**
+   * The story that flies round the island today, or null. It waits at the first of `at`; when the player
+   * comes near it hops to the next ones, and at the last it rests: then it can be used (`interact` with
+   * kind 'book'). Calling again with the same id changes nothing.
+   */
+  setRunaway(book: { id: string; cover: StoryMeta['cover']; label: string; at: Vec2[] } | null): void;
+  /** Who reads and which books fly in 'library' mode. Safe to call again whenever it changes. */
+  setLibrary(show: LibraryShow): void;
+  /** 'library' mode: the next moment (see `LibraryCue`). Ignored in other modes. */
+  library(cue: LibraryCue): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
   brew(cue: BrewCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */

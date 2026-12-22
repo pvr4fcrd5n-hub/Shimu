@@ -23,6 +23,7 @@ import { COUPONS } from './coupons';
 import { CONSTELLATIONS, CONSTELLATION_ITEMS } from './constellations';
 import { FISHING } from './fishing';
 import { POTIONS, POTION_CATALOG } from './potions';
+import { SHELVES, STORIES } from './stories';
 
 const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
 
@@ -62,6 +63,7 @@ export const CATALOGS: Catalogs = {
   coupons: COUPONS,
   constellations: CONSTELLATIONS,
   potions: POTION_CATALOG,
+  library: { stories: STORIES, shelves: SHELVES },
   fishing: FISHING,
 };
 

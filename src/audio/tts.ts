@@ -18,7 +18,12 @@ export interface SpeakOpts {
   rate?: number;
   /** Called once when speech finishes, fails, is stopped or is replaced. */
   onEnd?: () => void;
+  /** The word being said now, counted from 0 (words = runs of letters and digits). Not every voice tells. */
+  onWord?: (index: number) => void;
 }
+
+/** How many words (runs of letters and digits) `text` has. */
+export const countWords = (text: string): number => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
 
 const settings = { enabled: true, rate: 0.95 };
 const DUCK_KEY = 'tts';
@@ -186,6 +191,13 @@ export function speak(text: string, lang: SpeechLang, opts?: SpeakOpts): void {
       u.rate = rate;
       u.pitch = 1;
       u.volume = 1;
+      if (opts?.onWord) {
+        const before = chunks.slice(0, i).reduce((a, c) => a + countWords(c), 0);
+        u.onboundary = (e) => {
+          if (id !== session || (e.name && e.name !== 'word')) return;
+          try { opts.onWord!(before + countWords(chunks[i].slice(0, e.charIndex))); } catch { /* the caller's problem */ }
+        };
+      }
       let done = false;
       const next = (): void => {
         if (done || id !== session) return;

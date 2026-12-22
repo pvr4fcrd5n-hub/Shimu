@@ -382,7 +382,8 @@ describe('Tito\'s Muebles and Castor\'s wallpapers and floors', () => {
       { id: 'expand', label: 'Ampliar mi casita', available: true }, { id: 'styles', label: 'Papel tapiz y pisos', available: true },
     ]);
     expect(sel.npcServices(h.save, env(h), pid, 'brisa')).toEqual([{ id: 'balloon', label: 'Volar', available: true }]);
-    expect(sel.npcServices(h.save, env(h), pid, 'tula')).toEqual([]);
+    expect(sel.npcServices(h.save, env(h), pid, 'tula').map(s => s.id)).toEqual(['library']);
+    expect(sel.npcServices(h.save, env(h), pid, 'olita')).toEqual([]);
     expect(sel.npcServices(h.save, env(h), pid, 'ghost')).toEqual([]);
     h.run(s => { s.profiles[pid].world.room.size = 16; });
     expect(sel.npcServices(h.save, env(h), pid, 'castor')[0]).toMatchObject({ id: 'expand', available: false });

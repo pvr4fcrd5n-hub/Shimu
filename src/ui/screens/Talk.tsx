@@ -23,16 +23,18 @@ import { Button, EmptyState, Hearts, Icon, IconButton, Sheet, SpeechBubble, conf
 import { NpcPortrait, ThumbTile, centerOf, npcTone, useOnce } from './shop/parts';
 import { shortTitle, subjectIcon } from './lesson/shared';
 import { INVITE_LINES } from './lesson/text';
+import { enterLibrary } from './library/enter';
 import './Talk.css';
 
 type Choice = 'study' | 'gift' | 'service' | 'workshop' | 'wave' | 'bye';
 
-const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon' | 'potion'; open: 'shop' | 'map' | 'mail' | 'premios' | 'potions' }> = {
+const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon' | 'potion' | 'book'; open: 'shop' | 'map' | 'mail' | 'premios' | 'potions' | 'library' }> = {
   shop: { label: 'Tiendita', icon: 'shop', open: 'shop' },
   balloon: { label: 'Volar', icon: 'balloon', open: 'map' },
   mail: { label: 'Buzón', icon: 'mail', open: 'mail' },
   cafe: { label: 'Premios', icon: 'coupon', open: 'premios' },
   potions: { label: 'Pociones', icon: 'potion', open: 'potions' },
+  library: { label: 'Cuentos', icon: 'book', open: 'library' },
 };
 
 const WAVE_BACK = ['¡Hola, hola! ¡Qué bonito saludo!', '¡Hola! Me alegra mucho verte.', '¡Hola! ¡Qué gusto que vinieras!', '¡Eso! Un saludo así me pone de buenas.'];
@@ -134,7 +136,8 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     }
     if (c === 'service') {
       const svc = def?.service ? SERVICE[def.service] : undefined;
-      if (svc) app.ui.open(svc.open, {});
+      if (svc?.open === 'library') enterLibrary(app);
+      else if (svc) app.ui.open(svc.open, {});
       return;
     }
     if (c === 'workshop') { app.ui.open('workshop', {}); return; }

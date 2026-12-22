@@ -47,6 +47,7 @@ import * as cloud from './cloud';
 import * as telescope from './telescope';
 import * as fishing from './fishing';
 import * as potions from './potions';
+import * as library from './library';
 import * as games from './games';
 import * as pet from './pet';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
@@ -225,6 +226,10 @@ export interface GameActions {
   drinkPotion(item: ItemId): Result<potions.DrinkResult>;
   /** End the potion's effect now (written at once). */
   stopPotion(): Result<null>;
+  /** Biblioteca Mágica: a story was read to the end, `right` of `of` questions at the first try (written at once). */
+  finishStory(id: string, right: number, of: number): Result<library.StoryResult>;
+  /** Today's runaway book was caught on the island (written at once). */
+  catchBook(id: string): Result<library.CatchBookResult>;
   /** Juegos de pensar: a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
   winGame(id: games.GameId, level: number): Result<games.GameResult>;
   // ── Mi mascota (core/pet.ts) ──
@@ -659,6 +664,8 @@ export function createGame(opts: GameOptions): Game {
     brewPotion: (item, used) => mine('brewPotion', (s, ctx, pid) => potions.brewPotion(s, ctx, pid, item, used), true),
     drinkPotion: item => mine('drinkPotion', (s, ctx, pid) => potions.drinkPotion(s, ctx, pid, item), true),
     stopPotion: () => mine('stopPotion', (s, ctx, pid) => potions.stopPotion(s, ctx, pid), true),
+    finishStory: (id, right, of) => mine('finishStory', (s, ctx, pid) => library.finishStory(s, ctx, pid, id, right, of), true),
+    catchBook: id => mine('catchBook', (s, ctx, pid) => library.catchBook(s, ctx, pid, id), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
     petChoose: species => mine('petChoose', (s, ctx, pid) => pet.choosePet(s, ctx, pid, species), true),

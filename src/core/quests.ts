@@ -8,7 +8,7 @@ import type {
   DayKey, IslandGoal, IslandQuest, ItemId, LifeQuest, Ms, NpcId, OutfitSlot, PackId, Profile, ProfileId, Quest, QuestId,
   QuestStatus, Reward, SaveFile, SessionResult, StudyQuest, TaskDef,
 } from './types';
-import type { IslandQuestTemplate } from '../data/schema';
+import type { Catalogs, IslandQuestTemplate, StoryMeta } from '../data/schema';
 import { bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, summaryFor, syncDaySummary, wornKey } from './common';
 import { grantReward } from './economy';
 import { emptyDay } from './save/defaults';
@@ -74,7 +74,7 @@ export type AnyIslandGoal = IslandGoal;
 function goalTarget(t: IslandQuestTemplate): number {
   const g = t.goal;
   switch (g.type) {
-    case 'collect': case 'water': case 'shake': case 'brew': return Math.max(1, Math.floor(g.count));
+    case 'collect': case 'water': case 'shake': case 'brew': case 'story': case 'book': return Math.max(1, Math.floor(g.count));
     case 'talk': return Math.max(1, g.npcs.length);
     default: return 1;
   }
@@ -133,6 +133,17 @@ function canBrewSomething(ctx: Ctx, p: Profile): boolean {
 }
 
 /**
+ * The runaway book flying around today: none before the first finished story, none for the rest of a
+ * day one was caught, else the first wild one neither caught nor read.
+ * (Lives here to avoid an import cycle: core/library feeds events back here; it re-exports this.)
+ */
+export function wildBook(p: Profile, data: Catalogs, day: DayKey): StoryMeta | null {
+  const st = p.library;
+  if (!st || !Object.keys(st.read).length || st.caughtDay === day) return null;
+  return data.library?.stories.find(s => s.wild && !st.caught.includes(s.id) && !Object.prototype.hasOwnProperty.call(st.read, s.id)) ?? null;
+}
+
+/**
  * Two goals that one action could advance together ("visit the fountain" twice, a talk round that
  * includes the same friend, two wear goals…): the day's Aventuras should not repeat themselves.
  */
@@ -163,6 +174,8 @@ export function pickIslandQuests(
     g.type === 'visit_home' ? !!opts.siblings
     : g.type === 'decorate' ? hasFurniture(ctx, p)
     : g.type === 'brew' ? canBrewSomething(ctx, p)
+    : g.type === 'story' ? !!ctx.data.library?.stories.length
+    : g.type === 'book' ? wildBook(p, ctx.data, day) !== null
     : true;
   const eligible = ctx.data.questTemplates.filter(t =>
     islandOpenFor(ctx, p, t.island, day) &&
@@ -768,7 +781,11 @@ export type IslandWorldEvent =
   /** The player walked into a sibling's casita. */
   | { type: 'visit_home'; owner: ProfileId }
   /** A potion was brewed at Mora's cauldron. */
-  | { type: 'brew'; item: ItemId };
+  | { type: 'brew'; item: ItemId }
+  /** A story was finished in the Biblioteca Mágica. */
+  | { type: 'story'; story: string }
+  /** A runaway book was caught. */
+  | { type: 'book'; story: string };
 
 /**
  * Feed a world event to today's open Aventuras. Quests that reach their target complete and pay.
@@ -802,6 +819,8 @@ export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: 
       case 'decorate': if (ev.type === 'decorate') progress = q.target; break;
       case 'visit_home': if (ev.type === 'visit_home') progress = q.target; break;
       case 'brew': if (ev.type === 'brew') progress += 1; break;
+      case 'story': if (ev.type === 'story') progress += 1; break;
+      case 'book': if (ev.type === 'book') progress += 1; break;
     }
     if (progress === q.progress) continue;
     q.progress = Math.min(progress, q.target);

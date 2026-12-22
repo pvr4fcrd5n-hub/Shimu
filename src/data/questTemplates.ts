@@ -216,6 +216,14 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
   { id: 'q_mora_feather', title: 'Lleva una pluma a Mora', subtitle: 'Caen de los árboles. A Mora le encantan.', icon: 'gift', island: 'shimu',
     goal: { type: 'deliver', item: 'f_feather', npc: 'mora' }, npc: 'mora' },
 
+  // ───────── Biblioteca Mágica ───────── (stories are read at the library; runaway books fly over Isla Shimu)
+  { id: 'q_tula_story', title: 'Un cuento con Tula', subtitle: 'Lee un cuento en la Biblioteca Mágica.', icon: 'book', island: 'shimu',
+    goal: { type: 'story', count: 1 }, npc: 'tula' },
+  { id: 'q_tula_story2', title: 'Tarde de cuentos', subtitle: 'Lee 2 cuentos en la Biblioteca Mágica.', icon: 'book', island: 'shimu',
+    goal: { type: 'story', count: 2 }, npc: 'tula', minLevel: 4 },
+  { id: 'q_mimi_book', title: '¡Se escapó un libro!', subtitle: 'Un libro salió volando. Búscalo y atrápalo.', icon: 'book', island: 'shimu',
+    goal: { type: 'book', count: 1 }, npc: 'mimi' },
+
   // ───────── Pesca ───────── (fish only come from the fishing spots: 3 a day at each)
   { id: 'q_fish2', title: 'Pesca 2 peces', subtitle: 'Lanza el anzuelo en el muelle de la isla.', icon: 'fish', island: 'shimu',
     goal: { type: 'collect', tag: 'pez', count: 2 } },
