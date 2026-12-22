@@ -17,6 +17,7 @@ import type { DayKey, ItemId, Ms, PotionEffect, PotionState, Profile, ProfileId,
 import { addItem, bumpStat, getProfile, itemDef, owned, removeItem } from './common';
 import { grantReward } from './economy';
 import { islandEvent } from './quests';
+import { storyWants } from './campaignStep';
 
 const has = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -134,9 +135,13 @@ export function partsStatus(p: Profile, data: Catalogs, r: PotionRecipeDef): Par
   });
 }
 
+/** Room for one more bottle. The story's own brew always fits: it may never wait for a bottle to be drunk. */
+export const roomForBottle = (p: Profile, data: Catalogs, item: ItemId): boolean =>
+  owned(p, item) < CONFIG.potions.maxEach + (storyWants(data, p, 'brew') ? 1 : 0);
+
 /** Ready exactly when `brewPotion` would accept some choice of finds (page open, room for a bottle, enough finds). */
 export function recipeReady(p: Profile, data: Catalogs, r: PotionRecipeDef): boolean {
-  if (!pageOpen(p, data, r.page) || owned(p, r.item) >= CONFIG.potions.maxEach) return false;
+  if (!pageOpen(p, data, r.page) || !roomForBottle(p, data, r.item)) return false;
   return pickFor(p, data, r) !== null;
 }
 
@@ -202,7 +207,7 @@ export function brewPotion(save: SaveFile, ctx: Ctx, profileId: ProfileId, item:
   if (!Array.isArray(used) || used.some(x => typeof x !== 'string') || !fitsRecipe(ctx.data, r, used)) return fail('invalid');
   const counts = countOf(used);
   for (const id of Object.keys(counts)) if (owned(p, id) < counts[id]) return fail('not_owned');
-  if (owned(p, item) >= CONFIG.potions.maxEach) return fail('limit_reached');
+  if (!roomForBottle(p, ctx.data, item)) return fail('limit_reached');
 
   // every check is done: from here the brew cannot fail
   const C = CONFIG.potions;

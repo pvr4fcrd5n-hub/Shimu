@@ -136,6 +136,48 @@ def('back', 'cape', colors => {
   return { torso: build(), over: build, hideTail: true };
 });
 
+// ── cape of seven colours: mist outside, the rainbow inside, a hem of little clouds ──
+const RAINBOW = ['#F2636B', '#FF9A4D', '#FFD54A', '#7BCB6B', '#4FA8E8', '#5560C8', '#A673E0'];
+def('back', 'cape_rainbow', colors => {
+  const mist = pick(colors, 0, '#DDE6FB'), puff = pick(colors, 1, '#FFFFFF'), clasp = pick(colors, 2, '#FFD45E');
+  const g = new Geo();
+  const prof: [number, number][] = [[0.29, 0.085], [0.262, 0.17], [0.236, 0.26], [0.202, 0.34], [0.163, 0.405], [0.127, 0.448], [0.113, 0.462]];
+  const open = 0.4, start = Math.PI / 2 + open, len = Math.PI - open * 2;
+  const fold = (v: THREE.Vector3, phi: number, t: number): void => {
+    const k = (1 - t) * 0.014 * Math.sin((phi - start) * 7);
+    v.x += Math.sin(phi) * k; v.z = (v.z + Math.cos(phi) * k) * TORSO_Z;
+  };
+  const bands = RAINBOW.map(c => new THREE.Color(c)), out = new THREE.Color(), pale = new THREE.Color(lighten(mist, 0.4)), deep = new THREE.Color(shade(mist, 0.12));
+  /** The band at a height of the cloth, with a soft edge between one and the next. */
+  const band = (y: number): THREE.Color => {
+    const u = Math.min(6.999, Math.max(0, (1 - (y - 0.085) / 0.375) * 7)), i = Math.floor(u), k = Math.min(1, Math.max(0, (u - i - 0.8) / 0.2));
+    return out.copy(bands[i]!).lerp(bands[Math.min(6, i + 1)]!, k);
+  };
+  // outside: mist, with the seven colours showing through along the bottom
+  const fine: [number, number][] = [];
+  for (let i = 0; i < prof.length - 1; i++) for (let k = 0; k < 5; k++) { const t = k / 5; fine.push([prof[i]![0] + (prof[i + 1]![0] - prof[i]![0]) * t, prof[i]![1] + (prof[i + 1]![1] - prof[i]![1]) * t]); }
+  fine.push(prof[prof.length - 1]!);
+  latheFn(g, fine, { c: { fn: p => {
+    const u = (p.y - 0.1) / 0.13;
+    if (u < 0 || u > 1) return out.copy(deep).lerp(pale, Math.min(1, Math.max(0, (p.y - 0.08) * 2.6)));
+    return out.copy(bands[Math.min(6, Math.floor((1 - u) * 7))]!).lerp(pale, 0.35);
+  } }, sway: [0.55, 0] }, 34, fold, start, len);
+  latheFn(g, fine.map(([r, y]): [number, number] => [r - 0.006, y]).reverse(), { c: { fn: p => band(p.y) }, sway: [0.55, 0] }, 34, (v, phi, t) => fold(v, phi, 1 - t), start, len);
+  // the hem: a row of small clouds; a line of mist up each side
+  for (let i = 0; i <= 15; i++) {
+    const phi = start + (i / 15) * len, r = 0.288 + 0.014 * Math.sin((phi - start) * 7), k = 0.024 + (i % 3) * 0.006;
+    g.ball(1, { at: [Math.sin(phi) * r, 0.084 + (i % 2) * 0.008, Math.cos(phi) * r * TORSO_Z], s: [k * 1.15, k * 0.85, k], c: { y: [mist, lighten(puff, 0.2)] }, sway: 0.55 }, 9);
+  }
+  for (const phi of [start, start + len]) g.tube(prof.map(([r, y]): V3 => [Math.sin(phi) * (r - 0.003), y, Math.cos(phi) * (r - 0.003) * TORSO_Z]), 0.0085, { c: puff, sway: [0.5, 0] }, 16, 5);
+  // a soft collar of mist, closed with a star
+  for (let i = 0; i <= 12; i++) {
+    const a = -Math.PI / 2 - open + (i / 12) * (Math.PI + 2 * open), r = torsoR(0.44) + 0.02, k = 0.026 + (i % 2) * 0.005;
+    g.ball(1, { at: [Math.sin(a) * r, 0.441 - 0.01 * Math.cos(a), Math.cos(a) * r * TORSO_Z], s: [k, k * 0.82, k], c: { y: [mist, puff] } }, 8);
+  }
+  g.star(0.036, 0.014, { at: [0, 0.426, torsoFront(0, 0.428) + 0.05], rot: [-0.3, 0, 0], c: { y: [shade(clasp, 0.12), lighten(clasp, 0.3)] }, glow: 0.3 });
+  return { torso: g, hideTail: true };
+});
+
 // ── turtle shell ──
 def('back', 'shell', colors => {
   const shellC = pick(colors, 0, '#7FD494'), plates = pick(colors, 1, '#E3F5C8');

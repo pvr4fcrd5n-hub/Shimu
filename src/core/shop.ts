@@ -6,7 +6,9 @@
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
-import type { CouponInstance, ItemDef, ItemId, ProfileId, SaveFile } from './types';
+import type { Catalogs } from '../data/schema';
+import type { CouponInstance, ItemDef, ItemId, Profile, ProfileId, SaveFile } from './types';
+import { storyKit } from './campaignStep';
 import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, shelfFor, spendPearls } from './common';
 import { grantReward } from './economy';
 import { furnitureShopStock, gardenShopStock, gardenStyleShopStock, styleShopStock } from './home';
@@ -86,6 +88,10 @@ export function sellPrice(def: ItemDef): number {
 
 // ───────────── selling: Tito's daily basket ─────────────
 
+/** Units of a find Tito can buy: what the story needs now stays in the bag. */
+export const sellQty = (p: Profile, data: Catalogs, item: ItemId): number =>
+  Math.max(0, (p.inventory[item] ?? 0) - (storyKit(data, p).find(x => x.item === item)?.qty ?? 0));
+
 export interface SellBasket {
   /** Most pearls Tito pays for finds in one game day. */
   cap: number;
@@ -125,7 +131,7 @@ export function sellItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: I
   if (!(n >= 1)) return fail('invalid');
   const price = sellPrice(def);
   if (price <= 0) return fail('not_allowed');
-  if ((p.inventory[item] ?? 0) < n) return fail('not_owned');
+  if (sellQty(p, ctx.data, item) < n) return fail('not_owned');
   ensureDay(save, ctx, p.id);
   const fit = Math.min(n, Math.floor(sellBasket(save, ctx, p.id).left / price));
   if (fit < 1) return fail('limit_reached');
@@ -175,7 +181,7 @@ export function sellPreview(save: SaveFile, ctx: Ctx, profileId: ProfileId, list
     const def = itemDef(ctx, row.item);
     const want = Math.floor(row.qty);
     const price = def ? sellPrice(def) : 0;
-    if (!p || price <= 0 || !(want >= 1) || (p.inventory[row.item] ?? 0) < want) continue;
+    if (!p || price <= 0 || !(want >= 1) || sellQty(p, ctx.data, row.item) < want) continue;
     const fit = Math.min(want, Math.floor(room / price));
     room -= fit * price; pearls += fit * price; sold += fit; left += want - fit;
   }

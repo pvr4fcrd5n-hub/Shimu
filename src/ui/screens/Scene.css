@@ -1,0 +1,83 @@
+/* A scene of the story: who speaks at the bottom, the world between, the clue held up in the middle. */
+.s-scene {
+  position: relative; display: flex; flex-direction: column; height: 100%;
+  padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 12px);
+  pointer-events: none;
+}
+.s-scene.is-over { pointer-events: auto; }
+.s-scene.is-over > * { opacity: 0; transition: opacity 220ms linear; pointer-events: none; }
+.s-scene.is-over > * > * { pointer-events: none !important; }
+.s-scene__top { display: flex; align-items: center; gap: 10px; }
+.s-scene__top > * { pointer-events: auto; flex: none; }
+.s-scene__title {
+  flex: 0 1 auto !important; min-width: 0; margin-inline: auto; padding: 5px 18px 7px; text-align: center;
+  border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-hud);
+  font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); line-height: 1.12; color: var(--c-violet-ink);
+}
+.s-scene__title small { display: block; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--ink-soft); }
+.s-scene__notes {
+  display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf7, #fff1d6); box-shadow: var(--shadow-hud), inset 5px 0 0 #d98a6a;
+  font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-xs); line-height: 1; color: var(--ink); cursor: pointer;
+}
+.s-scene__notes[data-got] { animation: k-bump 420ms var(--ease-spring) both; }
+.s-scene__notes:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.s-scene__mid { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding-bottom: 34px; }
+.s-scene__clue { position: relative; display: grid; justify-items: center; gap: 14px; width: 220px; animation: s-scene-clue 620ms var(--ease-spring) both; }
+.s-scene__clue > b { font-size: var(--fs-lg); }
+.s-scene__clue .t-clue { width: 100%; padding: 20px 14px 14px; }
+.s-scene__clue.is-flying { position: absolute; bottom: 34px; animation: s-scene-fly 620ms var(--ease-in) both; }
+@keyframes s-scene-clue { from { opacity: 0; transform: translateY(30px) scale(0.5) rotate(-14deg); } to { opacity: 1; transform: none; } }
+/* into the notebook, in the top left corner */
+@keyframes s-scene-fly { 35% { opacity: 1; transform: translate(6%, -8%) scale(0.92) rotate(5deg); } to { opacity: 0.2; transform: translate(-42vw, -46vh) scale(0.12) rotate(-30deg); } }
+
+.s-scene__gift {
+  display: flex; gap: 14px; padding: 12px 20px 14px; border-radius: var(--r-2xl); background: var(--surface); box-shadow: var(--shadow-hud);
+  animation: s-scene-clue 620ms var(--ease-spring) both;
+}
+.s-scene__gift-item { display: grid; justify-items: center; gap: 6px; max-width: 170px; text-align: center; font-family: var(--font-display); font-size: var(--fs-md); line-height: 1.12; color: var(--ink); }
+.s-scene__gift-item b { font-weight: var(--fw-semi); }
+.s-scene__gift-item > span { display: grid; place-items: center; width: 72px; height: 72px; border-radius: var(--r-lg); background: radial-gradient(100% 90% at 35% 25%, #fff, var(--c-honey-soft) 75%); }
+.s-scene__gift-item.is-big > span { width: 132px; height: 132px; }
+.s-scene__gift-item img { width: 100%; height: 100%; object-fit: contain; }
+
+.s-scene__bottom { display: flex; justify-content: center; min-height: 116px; align-items: flex-end; }
+.s-scene__say { pointer-events: auto; max-width: 720px; }
+.s-scene__say .k-say__text { font-size: 1.3125rem; }
+.s-scene__face { display: grid; place-items: center; width: 92px; height: 92px; }
+.s-scene__say.is-ask .k-say__choices { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.s-scene__say.is-ask .k-say__choices > .k-btn { width: 100%; min-height: 60px; font-size: var(--fs-lg); }
+
+.s-scene__sheet { display: grid; gap: 8px; padding-bottom: 12px; }
+.s-scene__color { min-height: 36px; text-align: center; font-size: var(--fs-md); color: var(--ink-soft); }
+.s-scene__color b { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--c); }
+.s-scene__color span { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--ink); }
+.s-scene__clues { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 20px 12px; padding: 12px 4px 4px; }
+
+@media (max-width: 520px) {
+  /* the face peeks over the top edge of the bubble */
+  .s-scene__say .k-say__avatar { top: -46px !important; left: 10px !important; }
+  .s-scene__say .k-say__name { left: 106px !important; }
+}
+@media (min-width: 521px) {
+  .s-scene__say.is-ask .k-say__choices:has(> :nth-child(2):last-child) { grid-template-columns: 1fr 1fr; }
+}
+/* a phone held sideways: everything in two low rows */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .s-scene { padding-block: calc(var(--safe-t) + 8px) calc(var(--safe-b) + 8px); }
+  .s-scene__say { max-width: 760px; }
+  .s-scene__say .k-say__card { min-height: 84px; padding-block: 18px 10px; }
+  .s-scene__say .k-say__text { font-size: 1.1875rem; line-height: 1.32; }
+  .s-scene__say .k-say__tools { flex-direction: row; align-items: center; }
+  .s-scene__say.is-ask .k-say__choices { grid-template-columns: repeat(3, 1fr); }
+  .s-scene__say.is-ask .k-say__choices > .k-btn { min-height: 54px; padding-inline: 12px; font-size: var(--fs-md); white-space: normal; line-height: 1.12; }
+  .s-scene__mid { flex-direction: row; justify-content: center; align-items: flex-end; padding-bottom: 24px; }
+  .s-scene__clue { grid-template-columns: auto; width: 300px; gap: 6px; }
+  .s-scene__clue .t-clue { flex-direction: row; text-align: left; padding: 12px 14px 10px; }
+  .s-scene__clue .t-clue::before { display: none; }
+  .s-scene__gift { padding: 8px 16px; }
+  .s-scene__gift-item.is-big { grid-template-columns: auto 1fr; align-items: center; max-width: 280px; }
+  .s-scene__gift-item.is-big > span { width: 84px; height: 84px; }
+}
+@media (prefers-reduced-motion: reduce) { .s-scene__clue, .s-scene__clue.is-flying, .s-scene__gift { animation: none; } .s-scene__clue.is-flying { opacity: 0; } }

@@ -2,7 +2,7 @@
  * Globo de Capitán Brisa (`map`, full): every island as a big postcard. Open → Volar, current →
  * Estás aquí, locked → stars missing with a bar, soon → Próximamente, out of season → when it returns.
  */
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { islandList, type IslandInfo } from '../../core/selectors';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
@@ -11,7 +11,7 @@ import { IslandArt } from './map/IslandArt';
 import { monthDay, worked } from './quests/shared';
 import './Map.css';
 
-function MapScreen({ close }: ScreenComponentProps<'map'>) {
+function MapScreen({ props, close }: ScreenComponentProps<'map'>) {
   const pid = useProfileId();
   const profile = useProfile();
   const islands = useSave((s, env) => (pid ? islandList(s, env, pid) : []), [pid]);
@@ -35,15 +35,16 @@ function MapScreen({ close }: ScreenComponentProps<'map'>) {
         </p>
       </div>
       <div class="s-map__grid">
-        {islands.map((isl, i) => <IslandCard key={isl.id} isl={isl} index={i} />)}
+        {islands.map((isl, i) => <IslandCard key={isl.id} isl={isl} index={i} marked={isl.id === props.mark && !isl.current} />)}
       </div>
     </Panel>
   );
 }
 
-function IslandCard({ isl, index }: { isl: IslandInfo; index: number }) {
+function IslandCard({ isl, index, marked }: { isl: IslandInfo; index: number; marked: boolean }) {
   const app = useApp();
   const ref = useRef<HTMLElement>(null);
+  useEffect(() => { if (marked) ref.current?.scrollIntoView({ block: 'center' }); }, []);
   const fly = (): void => {
     if (!worked(app, app.actions.travel(isl.id))) return;
     app.ui.home();
@@ -59,14 +60,15 @@ function IslandCard({ isl, index }: { isl: IslandInfo; index: number }) {
   const have = Math.max(0, isl.stars - isl.starsMissing);
   const state = isl.current ? 'current' : isl.state;
   return (
-    <article ref={ref} class={cx('s-map__card', `is-${state}`)} style={{ animationDelay: `${index * 60}ms` }} aria-label={isl.name}>
+    <article ref={ref} class={cx('s-map__card', `is-${state}`, marked && 'is-marked')} style={{ animationDelay: `${index * 60}ms` }} aria-label={isl.name}>
       <div class="s-map__pic" onClick={isl.state === 'locked' ? shake : undefined}>
         <IslandArt id={isl.id} accent={isl.accent} />
         {(isl.state === 'locked' || isl.state === 'soon') && <span class="s-map__clouds" aria-hidden="true" />}
+        {marked && <span class="s-map__here s-map__story"><Icon name="lighthouse" size={22} />La historia sigue aquí</span>}
         {isl.state === 'locked' && <span class="s-map__lock" aria-hidden="true"><Icon name="lock" size={36} /></span>}
         {isl.state === 'soon' && <span class="s-map__ribbon">Próximamente</span>}
         {isl.current && <span class="s-map__here"><Icon name="pin" size={22} />Estás aquí</span>}
-        {isl.state === 'open' && !isl.visited && !isl.current && <span class="s-map__new">¡Nueva!</span>}
+        {isl.state === 'open' && !isl.visited && !isl.current && !marked && <span class="s-map__new">¡Nueva!</span>}
       </div>
       <div class="s-map__info">
         <h3 class="s-map__name">{isl.name}</h3>

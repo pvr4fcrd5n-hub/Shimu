@@ -172,8 +172,8 @@ describe('outfits', () => {
     const box = boxPool();
     expect(box.length).toBeGreaterThanOrEqual(95);
     for (const r of [1, 2, 3, 4] as Rarity[]) expect(box.filter(o => o.rarity === r).length, `rarity ${r}`).toBeGreaterThan(4);
-    // The exceptions, never sold or boxed: the team ladder's last piece (earned together), Mora's page prize (earned brewing), Tula's shelf prize (earned reading).
-    for (const o of outfits.filter(o => o.rarity === 4 && !['o_team_crown', 'o_potion_broom', 'o_wings_story', 'o_glasses_secret', 'o_hat_duck'].includes(o.id))) expect(o.sources, o.id).toEqual(['box']);
+    // The exceptions, never sold or boxed: the team ladder's last piece (earned together), Mora's page prize (earned brewing), Tula's shelf prize (earned reading), Bruma's cape (the end of the story).
+    for (const o of outfits.filter(o => o.rarity === 4 && !['o_team_crown', 'o_potion_broom', 'o_wings_story', 'o_glasses_secret', 'o_hat_duck', 'o_camp_cape'].includes(o.id))) expect(o.sources, o.id).toEqual(['box']);
     // Enough Común/Especial so a 21-day break (55–65 pieces, mostly low rarity) never runs dry of new ones.
     expect(box.filter(o => o.rarity <= 2).length).toBeGreaterThanOrEqual(65);
   });
@@ -443,9 +443,9 @@ describe('furniture (Muebles)', () => {
   const shape = new Map(FURNITURE_MODELS.map(m => [m.id, m]));
   const fiestaShapes = ['fu_fiesta_tree', 'fu_gifts', 'fu_nochebuena', 'fu_pinata', 'fu_wreath', 'fu_lantern_paper', 'fu_snow_globe'];
 
-  it('about 165 pieces with fu_ ids, each copying its shape from the model kit', () => {
+  it('about 180 pieces with fu_ ids, each copying its shape from the model kit', () => {
     expect(furniture.length).toBeGreaterThanOrEqual(100);
-    expect(furniture.length).toBeLessThanOrEqual(175);
+    expect(furniture.length).toBeLessThanOrEqual(190);
     expect(furnitureItems().map(i => i.id)).toEqual(furniture.map(i => i.id));
     for (const f of furniture) {
       expect(f.id, f.id).toMatch(/^fu_[a-z0-9_]+$/);
@@ -482,7 +482,7 @@ describe('furniture (Muebles)', () => {
       if (f.rarity === 4) {
         expect(f.price, f.id).toBeUndefined();
         expect(f.minLevel, f.id).toBeUndefined();
-        expect(f.sources, f.id).toEqual([SHELVES.some(q => q.prize === f.id) ? 'friend' : 'box']); // a shelf's prize is earned reading (or at the cinema)
+        expect(f.sources, f.id).toEqual([SHELVES.some(q => q.prize === f.id) ? 'friend' : f.id === 'fu_camp_faro' ? 'quest' : 'box']); // a shelf's prize is earned reading (or at the cinema), the story's at its end
         continue;
       }
       expect(f.price !== undefined, f.id).toBe(f.sources.includes('shop'));
@@ -493,10 +493,10 @@ describe('furniture (Muebles)', () => {
     }
   });
 
-  it('rarity mix within 10 points of 45 / 33 / 17 / 5 %', () => {
-    const target: Record<Rarity, number> = { 1: 45, 2: 33, 3: 17, 4: 5 };
+  it('rarity mix of what is sold or comes in a box within 10 points of 45 / 33 / 17 / 5 %', () => {
+    const target: Record<Rarity, number> = { 1: 45, 2: 33, 3: 17, 4: 5 }, found = furniture.filter(f => f.price !== undefined || f.sources.includes('box'));
     for (const r of [1, 2, 3, 4] as Rarity[]) {
-      const pct = (100 * furniture.filter(f => f.rarity === r).length) / furniture.length;
+      const pct = (100 * found.filter(f => f.rarity === r).length) / found.length;
       expect(Math.abs(pct - target[r]), `${rarityName(r)} ${pct.toFixed(1)}%`).toBeLessThanOrEqual(10);
     }
   });
@@ -504,7 +504,7 @@ describe('furniture (Muebles)', () => {
   it('most pieces are sold by Tito and in the boxes; every tier has pieces, plenty at level 1', () => {
     const sold = furniture.filter(f => f.price !== undefined);
     const boxed = furniture.filter(f => f.sources.includes('box'));
-    const earned = furniture.filter(f => f.price === undefined && !f.sources.includes('box') && f.sources.includes('friend')); // prizes of Mora, Tula and the cinema, and Capitán Brisa's treasures
+    const earned = furniture.filter(f => f.price === undefined && !f.sources.includes('box') && (f.sources.includes('friend') || f.sources.includes('quest'))); // prizes of Mora, Tula, the cinema and the story, and Capitán Brisa's treasures
     expect(sold.length / (furniture.length - earned.length)).toBeGreaterThan(0.8);
     expect(boxed.length / (furniture.length - earned.length)).toBeGreaterThan(0.8);
     for (const t of SHOP_TIERS) expect(sold.some(f => f.minLevel === t), `tier ${t}`).toBe(true);

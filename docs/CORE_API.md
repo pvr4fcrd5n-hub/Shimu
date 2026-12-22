@@ -127,6 +127,17 @@ Actions without a profile id act on the active profile and roll its day first. E
 | `catchBook(id): Result<CatchBookResult>` | Today's runaway book (`locked` for any other). | `quest_done` (goal `book`) + R |
 | `finishFilm(id, right, of): Result<FilmResult>` | A film watched to the end: `{film, first, times, perfect, reward, shelfDone, prize}`. `not_found` (also for a story), `locked` (not seen yet and not today's), `invalid`. | `quest_done` (goal `film`) + R |
 
+**El secreto del Faro** (docs/GAME_DESIGN.md; all written at once)
+| Action | What it does | Events |
+| --- | --- | --- |
+| `startChapter(): Result<{chapter}>` | The opening was seen: the chapter begins. `locked` (its light or an island is missing), `already_done`. | none |
+| `storyReach(what): Result` | A goal only the island sees was reached (`meet`, `go`, `home`, `still`, `follow`, `catch`). `invalid` when the step is another one. | none |
+| `storyPick(i): Result<{have, need}>` | Thing number `i` of a `find` step. `already_done` when it was picked up before. | none |
+| `sceneSeen({chapter, step}): Result<{ended}>` | The step's scene was seen to its end: gives its gift, and begins the next step or ends the chapter and pays it. `not_ready`, `already_done` (a double tap). | `story_chapter {chapter, reward}` + R at the end of a chapter |
+
+The other goals count by themselves inside the actions that do them (`equip`, `placeFurniture`, `shakeTree`, `finishStory`,
+`finishFilm`, `brewPotion`, any counter of `stats`).
+
 **Buzón**
 | Action | What it does | Events |
 | --- | --- | --- |
@@ -220,9 +231,10 @@ All are pure and never mutate.
   - `{kind:'quest', quest}`
   - `{kind:'boxes', count}`
   - `{kind:'claim', what: 'lighthouse'|'collection'|'letter', id}`
+  - `{kind:'story', now}`
   - `{kind:'done'}`
 
-  Priority: gift, then day complete, then the first open Tarea, Estudio, Aventura, then boxes, then claims, then done. Tested.
+  Priority: gift, then day complete, then the first open Tarea, Estudio, the story, Aventura, then boxes, then claims, then done. Tested.
 - `questLog(save, env, pid) → {day, stale, life: LifeRow[], study, island, passesLeft, status: DayCompleteStatus, allDone} | null`
   - `LifeRow = {quest, timeOfDay: 'manana'|'tarde'|'noche'|null, carried}`, in design order; pending quests carried from earlier days come last.
   - `allDone` drives the "ya terminaste por hoy" state.
@@ -249,6 +261,9 @@ All are pure and never mutate.
 **Biblioteca Mágica y Cine Luciérnaga**
 - `library(save, env, pid) → {shelves: ShelfInfo[], read, total, wild}` (films never in it). Each `StoryInfo` has `mark: {page, done, right, of} | null`, `parts`, `chapterPays: Reward | null` (what each chapter still unread before the last pays; `null` when none is left or there are no chapters) and `chaptersPaid` (chapters finished; `parts` once the story was read).
 - `cinema(save, env, pid) → CinemaInfo = {films: FilmInfo[], today, seen, total, shelf, prize, prizeName, prizeWon}`; `FilmInfo = {id, title, english, cover, state: 'seen'|'today'|'later', times, pays}`. `today` = the premiere still waiting today, or `null`; `shelf` is an id. All empty while the catalogue has no films.
+- `campaign(save, env, pid) → StoryBook | null`: the notebook, `{title, now, chapters: ChapterView[], clues, light, island}`.
+- `campaignNow(save, env, pid) → StoryNow | null`: `{state: 'going'|'ready'|'light'|'island'|'over', chapter, title, step, todo, goal, have, need, scene, island, place, door, lamp, along}`; `scene` = the goal was reached and its scene waits. `null` when the catalog has no story.
+- `brumaLine(data, player, today) → string | null`: what Bruma says today, once the story is over.
 - `storyFamily(save) → StoryFamilyView`: who is who in the Cuentos de Lunaria, decided (names are `''` where the book's own stays).
 
 **Ropa, Mochila, Álbum**

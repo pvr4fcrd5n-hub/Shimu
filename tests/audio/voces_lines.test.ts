@@ -87,6 +87,15 @@ describe('the lines to record', () => {
   it('the races: everything Castor says is on the list', () => {
     for (const t of RACE_LINES) expect(has('es', t, 'castor')?.group, t).toBe('amigos');
   });
+  it('El secreto del Faro: whoever speaks in a scene, in an answer, on the way and when it is over', () => {
+    const { chapters, after, sparks } = CATALOGS.campaign!;
+    const step = chapters[0].steps[0], ask = step.scene.find(b => 'ask' in b)!;
+    expect(has('es', (chapters[0].opening[0] as { say: string }).say, 'lumi')).toMatchObject({ group: 'amigos', from: 'faro:1:0' });
+    if ('ask' in ask) for (const o of ask.options) for (const r of o.reply) if ('say' in r) expect(has('es', r.say, r.who), r.say).toBeTruthy();
+    for (const c of chapters) for (const s of c.steps) for (const t of s.meanwhile ?? []) expect(has('es', t, 'lumi'), t).toBeTruthy();
+    for (const t of after) expect(has('es', t, 'bruma')).toBeTruthy();
+    for (const s of sparks) expect(has('en', s.english)).toBeTruthy();
+  });
   it('every id once', () => expect(new Set(lines.map(l => l.id)).size).toBe(lines.length));
 });
 

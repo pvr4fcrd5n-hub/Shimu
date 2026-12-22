@@ -16,7 +16,7 @@
  * Tito hosts with a short line that changes with the tab and what just happened.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { errorText, furnitureStock, gardenStock, sellable, sellToday, tiendita, type SellEntry, type ShopEntry } from '../../core/selectors';
+import { errorText, furnitureStock, gardenStock, keptFinds, sellable, sellToday, tiendita, type SellEntry, type ShopEntry } from '../../core/selectors';
 import type { FurnitureSpec, Rarity } from '../../core/types';
 import type { Result } from '../../core/ctx';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
@@ -49,6 +49,7 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
   const furn = useSave((s, env) => (pid ? furnitureStock(s, env, pid) : []), [pid]);
   const outside = useSave((s, env) => (pid ? gardenStock(s, env, pid) : []), [pid]);
   const sells = useSave((s, env) => (pid ? sellable(s, env, pid) : []), [pid]);
+  const kept = useSave((s, env) => (pid ? keptFinds(s, env, pid) : 0), [pid]);
   const desk = useSave((s, env) => (pid ? sellToday(s, env, pid) : null), [pid]);
   const [tab, setTab] = useState<TabId>(props.tab ?? 'buy');
   const [buying, setBuying] = useState<ShopEntry | null>(null);
@@ -81,7 +82,7 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
     ? 'Semillas para tu huerto y golosinas para tus amigos. ¡Escoge con calma!'
     : tab === 'furniture' ? 'Muebles para tu casita y cosas para tu jardín. ¡Mañana traigo otros!'
     : closed ? '¡Mi canasta ya está llenita por hoy! Mañana te compro más.'
-    : sells.length ? '¡Uy, qué cositas tan bonitas! Te las compro.' : 'Cuando encuentres conchas o frutas, tráemelas.');
+    : sells.length ? '¡Uy, qué cositas tan bonitas! Te las compro.' : kept ? 'Esas no te las compro: ¡Mora las necesita para su poción!' : 'Cuando encuentres conchas o frutas, tráemelas.');
 
   const switchTab = (t: TabId): void => { setTab(t); setSaid(null); };
 
@@ -222,7 +223,15 @@ function ShopScreen({ props, close }: ScreenComponentProps<'shop'>) {
                 <ThumbTile key={s.item} item={s.item} count={s.qty} price={s.price} showLabel size="md" onClick={() => setSelling(s)} />
               ))}
             </div>
+            {kept > 0 && <p class="s-shop__note"><Icon name="potion" size={24} />Lo que Mora necesita para la poción se queda en tu Mochila.</p>}
           </>
+        ) : kept > 0 ? (
+          <EmptyState
+            icon="potion"
+            title="¡Guárdalas para Mora!"
+            text="Lo que llevas en tu Mochila es para la poción de la historia. Lo demás que encuentres, Tito te lo compra."
+            action={<Button variant="secondary" icon="explore" onClick={() => app.ui.home()}>Ir a explorar</Button>}
+          />
         ) : (
           <EmptyState
             icon="shell"

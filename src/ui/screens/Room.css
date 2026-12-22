@@ -707,3 +707,5 @@
   .s-room__picked .k-btn { padding-inline: 14px; }
   .s-room__picked-name { font-size: var(--fs-sm); }
 }
+/* the piece the story asks for */
+.s-room__cell.is-asked { animation: k-bob 1.2s var(--ease-in-out) infinite !important; filter: drop-shadow(0 0 6px var(--c-lemon)) drop-shadow(0 0 2px var(--c-honey)); }

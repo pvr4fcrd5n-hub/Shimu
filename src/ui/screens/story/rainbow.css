@@ -1,0 +1,26 @@
+.r-bow { position: relative; width: 100%; max-width: 380px; margin: 0 auto; }
+.r-bow svg { display: block; width: 100%; height: auto; overflow: visible; }
+.r-bow__face svg { width: 100%; height: 100%; }
+.r-bow__bed { fill: none; stroke: rgb(var(--shadow-rgb) / 0.1); stroke-linecap: butt; }
+.r-bow__band { fill: none; stroke-linecap: butt; }
+.r-bow__band.is-fresh { animation: r-bow-draw 1.5s var(--ease-in-out) 0.5s both; }
+@keyframes r-bow-draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+.r-bow__halo { fill: var(--c-lemon); opacity: 0; }
+.is-lit .r-bow__halo { opacity: 0.5; }
+.r-bow__tower { fill: var(--c-cloud); stroke: var(--c-ink); stroke-width: 2; stroke-linejoin: round; }
+.r-bow__stripe { fill: var(--c-coral); }
+.r-bow__glass { fill: #d9cfe6; stroke: var(--c-ink); stroke-width: 2; }
+.is-lit .r-bow__glass { fill: var(--c-lemon); }
+.r-bow__roof { fill: var(--c-coral); stroke: var(--c-ink); stroke-width: 2; stroke-linejoin: round; }
+.r-bow__ground { stroke: var(--c-ink); stroke-width: 2.4; stroke-linecap: round; }
+.r-bow__face {
+  position: absolute; translate: -50% -50%;
+  display: grid; place-items: center;
+  width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button.r-bow__face { cursor: pointer; transition: transform var(--dur-press) var(--ease-out); }
+button.r-bow__face:active { transform: scale(0.9); }
+button.r-bow__face:focus-visible { outline: 3px solid var(--focus); outline-offset: -1px; }
+.r-bow__face.is-on { background: radial-gradient(circle, #fff 45%, rgb(255 255 255 / 0) 72%); transform: scale(1.12); }
+@media (prefers-reduced-motion: reduce) { .r-bow__band.is-fresh { animation: none; } }

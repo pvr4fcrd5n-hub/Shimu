@@ -65,7 +65,7 @@ describe('fruit trees', () => {
     for (let i = 0; i < 1000; i++) {
       const r = h.run((s, ctx) => shakeTree(s, ctx, h.pid(), `t${i}`, 'apple'));
       if (!r.ok) throw new Error(r.error);
-      kinds[r.value.kind]++;
+      kinds[r.value.kind as keyof typeof kinds]++;
       if (r.value.kind === 'fruit') expect([1, 2]).toContain(r.value.qty);
     }
     expect(kinds.fruit / 1000).toBeGreaterThan(0.75);

@@ -225,6 +225,7 @@ export const SHIMU: IslandDef = {
     tree('tree_round', 3.5, 12.0, 0.9), { id: 'hide_tree_3', ...tree('tree_round', -2.7, 10.6, 0.85) },
     { model: 'log', x: 5.2, z: -14.4, rot: 0.6, label: L('tronco', 'log') },
     { model: 'stump', x: 7.4, z: -17.9 },
+    { model: 'rock_big', x: 9.1, z: -23.6, rot: 0.4, late: 1.1, label: L('piedra', 'rock') }, // (somebody hides behind it: engine/world/storyMoments.ts)
     { model: 'mushrooms', x: 6.4, z: -16.6, label: L('hongos', 'mushrooms') },
 
     // ── El Claro de Mora: the little witch's hut and her cauldron, in the northern woods ──

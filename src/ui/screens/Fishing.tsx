@@ -12,11 +12,13 @@
  *   card   after the catch (`catchFish`, once) and `feel.catchMs`: picture, name, English word (said
  *          once), rarity, fact, what was paid, "Pesca: N de M"; "¡Otra vez!" or "Listo"
  *   empty  nothing left here today
+ * At the pier where El secreto del Faro has a `catch` step, the first bite is the story's fish: no card,
+ * the scene follows.
  * Taps on the scene and Space/Enter do what the big button does. Leaving never loses anything.
  * A fish's name is never shown before it is caught.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { fishing as fishingOf } from '../../core/selectors';
+import { campaignNow, fishing as fishingOf } from '../../core/selectors';
 import { CONFIG } from '../../core/config';
 import type { CatchResult } from '../../core/fishing';
 import type { Rarity, Reward } from '../../core/types';
@@ -33,6 +35,7 @@ const RARITY_TONE: Record<Rarity, 'sky' | 'leaf' | 'lilac' | 'honey'> = { 1: 'sk
 
 export const HINTS = {
   ready: 'Toca Lanzar para pescar.',
+  tale: 'Algo brilla allá abajo. ¡Toca Lanzar!',
   cast: '¡Allá va!',
   wait: 'Espera a que el flotador se hunda…',
   early: 'Todavía no picaba. ¡Lanza otra vez!',
@@ -59,9 +62,16 @@ function FishingScreen({ props, close }: ScreenComponentProps<'fishing'>) {
   const info = useSave((s, env) => (pid ? fishingOf(s, env, pid, props.spot) : null), [pid, props.spot]);
   const reduced = prefersReducedMotion();
   const left = info?.slots.filter(s => !s.caught) ?? [];
+  // the story's own fish: at that pier it is what bites first, whatever was caught today
+  const tale = useSave((s, env) => {
+    const n = pid ? campaignNow(s, env, pid) : null;
+    return n?.goal === 'catch' && !n.scene && !!n.place && 'spot' in n.place && n.place.spot === props.spot;
+  }, [pid]);
+  const taleRef = useRef(tale);
+  taleRef.current = tale;
 
-  const [phase, setPhaseState] = useState<FishPhase>(() => (left.length ? 'ready' : 'empty'));
-  const [hint, setHint] = useState<string>(() => (left.length ? HINTS.ready : HINTS.empty));
+  const [phase, setPhaseState] = useState<FishPhase>(() => (left.length || tale ? 'ready' : 'empty'));
+  const [hint, setHint] = useState<string>(() => (tale ? HINTS.tale : left.length ? HINTS.ready : HINTS.empty));
   const [pulls, setPulls] = useState(0);
   const [need, setNeed] = useState(1);
   const [result, setResult] = useState<CatchResult | null>(null);
@@ -87,9 +97,9 @@ function FishingScreen({ props, close }: ScreenComponentProps<'fishing'>) {
 
   const toReadyOrEmpty = (text?: string): void => {
     const now = infoRef.current;
-    const any = !!now && now.slots.some(s => !s.caught);
+    const any = taleRef.current || (!!now && now.slots.some(s => !s.caught));
     setPhase(any ? 'ready' : 'empty');
-    setHint(any ? text ?? HINTS.ready : HINTS.empty);
+    setHint(any ? text ?? (taleRef.current ? HINTS.tale : HINTS.ready) : HINTS.empty);
     slotRef.current = null;
   };
 
@@ -132,9 +142,9 @@ function FishingScreen({ props, close }: ScreenComponentProps<'fishing'>) {
   const cast = (): void => {
     const now = infoRef.current;
     const pool = now?.slots.filter(s => !s.caught) ?? [];
-    if (!pool.length) { toReadyOrEmpty(); return; }
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    slotRef.current = { slot: pick.slot, rarity: pick.rarity };
+    if (!pool.length && !taleRef.current) { toReadyOrEmpty(); return; }
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? { slot: 0, rarity: 1 as Rarity };
+    slotRef.current = { slot: pick.slot, rarity: taleRef.current ? 2 : pick.rarity };
     setResult(null);
     setPhase('cast');
     setHint(HINTS.cast);
@@ -151,6 +161,12 @@ function FishingScreen({ props, close }: ScreenComponentProps<'fishing'>) {
     const s = slotRef.current;
     if (!s || catching.current) return;
     catching.current = true;
+    if (taleRef.current && app.actions.storyReach('catch').ok) {
+      cue({ op: 'idle' });
+      app.audio.sfx('splash');
+      later(450, () => app.ui.replace('scene', {}));
+      return;
+    }
     const r = app.actions.catchFish(props.spot, s.slot);
     if (!r.ok) {
       catching.current = false;
@@ -226,7 +242,7 @@ function FishingScreen({ props, close }: ScreenComponentProps<'fishing'>) {
 
   // opened with nothing left (or every fish got caught elsewhere while on ready): the empty state
   useEffect(() => {
-    if (phase === 'ready' && info && !info.slots.some(s => !s.caught)) toReadyOrEmpty();
+    if (phase === 'ready' && !tale && info && !info.slots.some(s => !s.caught)) toReadyOrEmpty();
   }, [info, phase]);
 
   const again = (): void => {

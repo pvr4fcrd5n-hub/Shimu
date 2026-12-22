@@ -9,9 +9,13 @@ import { createRng } from '../../src/core/util/rng';
 import { PLACE_WORDS } from '../../src/core/hide';
 import type { ContentPack, Question } from '../../src/core/types';
 import { CATALOGS, itemEnglish } from '../../src/data';
+import type { Beat } from '../../src/data/schema';
 import { HIDE_HOST, HIDE_LINES, HIDE_PLACES } from '../../src/data/hide';
 import { allClues, clueHelp, clueText, HEAT_WORDS, MAP_PLACES, MAPS_HELLO, MAPS_HOST, MAPS_SAY, SILLY_FINDS } from '../../src/data/maps';
+import { DYES } from '../../src/data/dyes';
 import { RACE_HOST, RACE_LINES } from '../../src/data/race';
+import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
+import { TOWN_PROJECTS } from '../../src/data/town';
 import { ISLAND_DEFS } from '../../src/data/islands';
 import { BODIES } from '../../src/data/stories/all';
 import type { FamilyNames } from '../../src/data/stories/family';
@@ -115,6 +119,37 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
 
   // Carrera de Planetitas: Castor at his start table and after a race
   for (const t of RACE_LINES) add('amigos', `${RACE_HOST}:carreras`, 'es', t, RACE_HOST);
+
+  // the town's projects, in Castor's words, and the paint pots of the Taller de color
+  for (const t of Object.values(TOWN_PROJECTS)) for (const s of t.stages) add('amigos', `${t.builder}:rueda`, 'es', s.cheer, t.builder);
+  for (const d of DYES) word(`color:${d.n}`, d.en);
+
+  // Secretos: whoever speaks in one borrows the voice of a friend; the sheep count in English
+  const secret = (who: SpeakerId, ...said: string[]): void => said.forEach(t => add('amigos', `secreto:${who}`, 'es', t.replace(/[«»]/g, ''), (SPEAKERS[who] as { voice?: string }).voice ?? null));
+  secret('tentaculo', SAY.bootAsk, SAY.bootLater, ...SAY.bootThanks);
+  secret('pulpo', SAY.octopusBow, SAY.octopusHi);
+  secret('puerta', SAY.noFit); secret('raton', SAY.mouse, SAY.mouseGift, SAY.mouseAgain);
+  secret('casita', ...SAY.knock); secret('cangrejo', SAY.crab); secret('luna', SAY.moon);
+  secret('pez', SAY.fish); secret('fuente', SAY.burp); secret('estrellas', SAY.star);
+  secret('concha', SAY.shell, SAY.shellAll, ...SECRETS.filter(s => s.id !== 'concha').map(s => s.riddle), ...DUCKS.map(d => d.riddle));
+  for (const n of SAY.sheep) word('secreto:borrego', n);
+  for (const t of ['¡Achís!', 'Perdón.']) add('amigos', 'secreto:lumi', 'es', t, 'lumi');
+
+  // El secreto del Faro: every scene with its answers, what is said on the way, and Bruma once it is over
+  const camp = CATALOGS.campaign;
+  for (const s of camp?.sparks ?? []) word(`faro:${s.id}`, s.english);
+  camp?.chapters.forEach((c, i) => {
+    const beats = (from: string, list: readonly Beat[]): void => list.forEach(b => {
+      if ('ask' in b) { add('amigos', from, 'es', b.ask, b.who); b.options.forEach(o => beats(from, o.reply)); }
+      else if ('say' in b) add('amigos', from, 'es', b.say, b.who);
+    });
+    beats(`faro:${i + 1}:0`, c.opening);
+    c.steps.forEach((s, k) => {
+      for (const t of s.meanwhile ?? []) add('amigos', `faro:${i + 1}:${k + 1}`, 'es', t, 'lumi');
+      beats(`faro:${i + 1}:${k + 1}`, s.scene);
+    });
+  });
+  for (const t of camp?.after ?? []) add('amigos', 'faro:despues', 'es', t, 'bruma');
 
   // ── lessons ──
   const engine = createLearning(packs);

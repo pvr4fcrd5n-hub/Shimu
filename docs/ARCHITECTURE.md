@@ -63,7 +63,7 @@ ever kept out by a tab left open somewhere.
   `fishing` (the player with a rod at a 'fishing' spot, camera on the player and the water, input
   off), `brew` (the player and Mora at a 'potions' spot, camera on the cauldron, input on so a finger
   can stir), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `library` (the hall of the
-  Biblioteca Mágica, its code loaded the first time), `cinema` (the stage of the Cine Luciérnaga, the same way), `wheel` (la Rueda de la Fortuna: up in a cabin, or a stage of it being built), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
+  Biblioteca Mágica, its code loaded the first time), `cinema` (the stage of the Cine Luciérnaga, the same way), `wheel` (la Rueda de la Fortuna: up in a cabin, or a stage of it being built), `story` (a scene of El secreto del Faro on the island), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
   framed in the free area.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
@@ -104,6 +104,17 @@ ever kept out by a tab left open somewhere.
   `racePick`, `raceLap`, `racePlace`, `raceAt`, `raceSound`, `raceDone`). The screen deals (`src/ui/screens/race/deal.ts`,
   core `raceGates`/`raceRivals`), shows, and calls `finishRace` once. While driving `ui.walk` lets the fingers through to the world.
   Selector `race()`. Thumbnails of the carts: `renderThumb({ kind: 'cart', cart })`.
+- El secreto del Faro: `setStory(show)` says what the story has on this island (`lamp`, the colours home; `along`, who floats
+  beside the player; `waits`, who stands at a place; `things` to pick up; `flees`, Bruma's points; `trail`, where the dots
+  lead; `over`), and `story(cue)` plays a scene in `story` mode (`open`, `say`, `cue`, `close`). Events: `storyPick {id}`,
+  `storyHop {left}`, `storyDone {cue}`; target `{kind: 'story', id}`; marker `'story'`. The world only draws
+  (`src/engine/world/story.ts`, `src/engine/story/`). `src/app/story.ts` is the bridge's part: it notices the places
+  reached, fills the ring of standing still, starts the scenes on a calm island and shows the lines on the way
+  (`ui.story`: `still`, `line`, `way`). Screens: `story` (the notebook, `src/ui/screens/Story.tsx`) and `scene`
+  (`Scene.tsx`), shared parts in `src/ui/screens/story/` (`goStory` is every "¡Vamos!"); the HUD's in
+  `src/ui/hud/StoryHud.tsx`. In a scene a `cue` always goes to the world before the `say` of the same line, and the screen
+  never waits for `storyDone` more than `cueMaxMs`. `ui.open('map', {mark})`, `('wardrobe', {item})` and `('room', {edit, item})` open
+  those screens with the story's island or piece at hand; at the pier of a `catch` step `Fishing.tsx` hooks the story's fish first.
 - Mi mascota: `setPet(look)` puts the player's hatched pet behind the avatar in `explore` (an egg
   stays at home), and a visitor's entry may carry a `pet` look too. `setPetScene(look)` sets what
   stands on the cushion in `pet` mode (an egg or a pet, `PetLook`), and `pet(cue)` plays a moment
@@ -325,6 +336,7 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   maps           Mapas del tesoro: a whole map with a wrong hole, and one left half-way (LEVEL=9, WRONG=5)
                      #   race           Carrera de Planetitas: with --stub a whole race (WRONG=2); in 3D its start (FULL=1: to the end)
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
+                     #   story          El secreto del Faro: chapter 1, one step of each kind and the end (PART=chapter|kinds|end)
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md
 npm run site:check   # bundle the Worker and its settings as a deploy would; uploads nothing
 ```

@@ -10,6 +10,7 @@ import { GARDEN_STARTER_FLAG, ROOM_STARTER_FLAG } from './save/defaults';
 import { grantReward } from './economy';
 import { sendSystemLetter } from './mail';
 import { islandEvent } from './quests';
+import { storyEvent } from './campaignStep';
 import { createRng, seedFrom } from './util/rng';
 import { inSeason, seasonYear } from './util/time';
 
@@ -75,7 +76,9 @@ export function collectFind(
 export type ShakeResult =
   | { kind: 'fruit'; item: ItemId; qty: number }
   | { kind: 'pearls'; pearls: number }
-  | { kind: 'treasure'; item: ItemId };
+  | { kind: 'treasure'; item: ItemId }
+  /** Nothing but a leaf: it already gave today, and the story wanted it shaken. */
+  | { kind: 'leaves' };
 
 const treeKey = (spotId: string) => `tree:${spotId}`;
 
@@ -89,7 +92,10 @@ export function shakeTree(save: SaveFile, ctx: Ctx, profileId: ProfileId, spotId
   if (!p) return fail('not_found');
   if (!itemDef(ctx, fruitItem)) return fail('not_found');
   const key = treeKey(spotId);
-  if (p.world.collected[key] === ctx.day) return fail('already_done');
+  if (p.world.collected[key] === ctx.day) {
+    // the story asks to shake trees: one that already gave today still drops a leaf for it
+    return storyEvent(ctx.data, p, 'shake') ? ok({ kind: 'leaves' }) : fail('already_done');
+  }
   p.world.collected[key] = ctx.day;
   const t = CONFIG.world.tree;
   const roll = ctx.rng.weighted(['fruit', 'pearls', 'treasure'] as const, k => t[k]);

@@ -254,6 +254,16 @@ const MORE: ItemDef[] = [
   // ── Tula's prize: every story of "Cuentos de la isla" read ──
   fu('fu_book_lamp', 'fu_book_lamp', 'Lámpara de Cuentos', ['#7C62C8', '#FFE9A0'], 4, { sources: ['friend'], desc: 'Regalo de Tula. Ábrela de noche: sale la luna.' }),
   // ── and the six Cuentos de Lunaria ──
+  // El secreto del Faro: only the story gives them
+  fu('fu_farol_rojo', 'fu_farol', 'Farolito rojo', ['#F3E3C8', '#F2636B'], 3, { sources: ['quest'], desc: 'Con la luz de Rojo. En inglés: red.' }),
+  fu('fu_farol_naranja', 'fu_farol', 'Farolito naranja', ['#F3E3C8', '#FF9A4D'], 3, { sources: ['quest'], desc: 'Con la luz de Naranja. En inglés: orange.' }),
+  fu('fu_farol_amarillo', 'fu_farol', 'Farolito amarillo', ['#F3E3C8', '#FFD54A'], 3, { sources: ['quest'], desc: 'Con la luz de Amarillo. En inglés: yellow.' }),
+  fu('fu_farol_verde', 'fu_farol', 'Farolito verde', ['#F3E3C8', '#7BCB6B'], 3, { sources: ['quest'], desc: 'Con la luz de Verde. En inglés: green.' }),
+  fu('fu_farol_azul', 'fu_farol', 'Farolito azul', ['#F3E3C8', '#4FA8E8'], 3, { sources: ['quest'], desc: 'Con la luz de Azul. En inglés: blue.' }),
+  fu('fu_farol_anil', 'fu_farol', 'Farolito añil', ['#F3E3C8', '#5560C8'], 3, { sources: ['quest'], desc: 'Con la luz de Añil. En inglés: indigo.' }),
+  fu('fu_farol_violeta', 'fu_farol', 'Farolito violeta', ['#F3E3C8', '#A673E0'], 3, { sources: ['quest'], desc: 'Con la luz de Violeta. En inglés: violet.' }),
+  fu('fu_camp_lamp', 'fu_camp_lamp', 'Lámpara Dormilona', ['#FFB26B', '#8E7BD0', '#FFF0D6'], 3, { sources: ['quest'], desc: 'La lámpara que ronca.' }),
+  fu('fu_camp_faro', 'fu_camp_faro', 'Farito con Niebla', ['#FFF6E4', '#F08FB4', '#E6EEFC'], 4, { sources: ['quest'], desc: 'Su luz se ve porque hay niebla. ¡Gracias, Bruma!' }),
   fu('fu_moon_mirror', 'fu_moon_mirror', 'Espejo de Luna', ['#D9DAF0', '#8FB4EC'], 4, { sources: ['friend'], desc: 'A veces el cristal ondula. ¿Lo viste?' }),
   // ── the prize of the Cine Luciérnaga: every film of the ticket seen ──
   fu('fu_projector', 'fu_projector', 'Proyector de Luciérnagas', ['#8E7FD2', '#FFE8A3'], 3, { sources: ['friend'], desc: 'Premio del Cine Luciérnaga. Llena tu piso de estrellas.' }),

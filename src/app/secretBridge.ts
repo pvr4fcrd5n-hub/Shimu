@@ -26,7 +26,8 @@ export function startSecrets(app: App): SecretBridge {
     window.clearTimeout(sayTimer);
     secretHud.set({ say: { key: seq++, who: speaker, text } });
     const voice = (SPEAKERS[speaker as SpeakerId] as { voice?: string } | undefined)?.voice;
-    app.say(text.replace(/[«»]/g, ''), speaker === 'borrego' && text !== 'Zzz…' ? 'en' : 'es', voice ? { who: voice } : undefined);
+    // (a snore is only read)
+    if (text !== SAY.sheepSleep) app.say(text.replace(/[«»]/g, ''), speaker === 'borrego' ? 'en' : 'es', voice ? { who: voice } : undefined);
     sayTimer = window.setTimeout(() => secretHud.set({ say: null }), hold * 1000);
   };
 

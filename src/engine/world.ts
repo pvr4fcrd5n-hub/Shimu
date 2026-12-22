@@ -8,7 +8,7 @@ import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
   BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, RaceCue, RaceShow, RoomScene,
-  SecretLook, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
+  SecretLook, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -24,6 +24,7 @@ import type { CinemaScene } from './world/cinema';
 import type { RaceScene } from './world/race';
 import type { LibraryScene } from './world/library';
 import { Runaway } from './world/runaway';
+import { StoryWorld } from './world/story';
 import { HideGame } from './world/hide';
 import { MapsGame } from './world/maps';
 import type { StoryMeta } from '../data/schema';
@@ -148,6 +149,9 @@ class WorldImpl implements World {
   /** Secretos: what the islands hide from this player. */
   private secrets = new SecretsWorld(this.particles, c => this.emit('secret', c));
   private follower: PetFollower | null = null;
+  private taleShow: StoryShow | null = null;
+  /** "El secreto del Faro": what the story has on this island. */
+  private tale = new StoryWorld(this.particles, (ev, payload) => this.emit(ev, payload), () => this.friends);
   /** Where round the pot the stirring finger was last (rad; null = too near the middle to tell). */
   private stirA: number | null = null;
   /** px a finger has moved over the pet since the last 'rub'. */
@@ -246,7 +250,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.potion.group, this.secrets.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.potion.group, this.secrets.group, this.tale.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -329,6 +333,7 @@ class WorldImpl implements World {
     if (this.snow) { this.snow.group.parent?.remove(this.snow.group); this.snow.dispose(); this.snow = null; }
     this.fish.setIsland(null);
     this.secrets.setIsland(null);
+    this.tale.setIsland(null);
     this.runaway?.dispose(); this.runaway = null;
     this.isl?.dispose();
     this.isl = null; this.islId = null;
@@ -355,6 +360,8 @@ class WorldImpl implements World {
     isl.setFinds(this.day, this.collected);
     this.fish.setIsland(isl);
     this.secrets.setIsland(isl);
+    this.tale.setIsland(isl);
+    if (this.taleShow) this.tale.set(this.taleShow);
     let seed = 11;
     for (const n of def.npcs) {
       const d = npcDef(n.npc);
@@ -477,6 +484,17 @@ class WorldImpl implements World {
     const at = def.at.map(q => { const o = isl.nav.nearestOpen(q.x, q.z, 4); return o ? { x: o[0], z: o[1] } : q; });
     this.runaway = new Runaway(def, at, (x, z) => isl.heightAt(x, z), this.particles, left => this.emit('bookHop', { left }));
     stage.scene.add(this.runaway.book.root);
+  }
+
+  // ── El secreto del Faro ──
+  setStory(show: StoryShow | null): void { this.taleShow = show; this.tale.set(show); this.nearKey = '#'; }
+
+  story(cue: StoryCue): void {
+    // the friend of the scene turns to the player, and talks when it is their line
+    if (cue.op === 'open') this.talk = cue.at && 'npc' in cue.at ? { kind: 'npc', id: cue.at.npc } : null;
+    else if (cue.op === 'close') this.talk = null;
+    else if (cue.op === 'say' && this.friends.some(f => f.kind === 'npc' && f.id === cue.who)) this.npcEmote(cue.who as NpcId, cue.feel === 'cheer' || cue.feel === 'wow' ? 'cheer' : cue.feel === 'think' ? 'think' : 'talk');
+    this.tale.cue(cue, this.player);
   }
 
   // ── Escondidas ──
@@ -884,6 +902,7 @@ class WorldImpl implements World {
       const b = this.runaway;
       return b?.def.id === t.id ? { x: b.x, y: this.isl!.heightAt(b.x, b.z), z: b.z, reach: 2.1, label: b.def.label, top: b.top, friend: null } : null;
     }
+    if (t.kind === 'story') return this.tale.info(t.id);
     if (t.kind === 'hider') {
       const h = this.hideGame?.open().find(q => q.friend.id === t.id);
       return h ? { x: h.def.x, y: h.friend.actor.y, z: h.def.z, reach: h.def.reach, label: h.friend.name, top: h.friend.actor.y + 1, friend: null } : null;
@@ -928,7 +947,10 @@ class WorldImpl implements World {
     const raceMode = this.modeV === 'race';
     const away = studio || inRoom || petMode || libMode || cineMode || raceMode;
     this.clockT += dt;
-    if (this.clockT > 4) {
+    // (a scene of the story may ask for the night: the clock takes over again as soon as it lets go)
+    const taleHour = away || this.playing ? null : this.tale.hour(this.clock.mode === 'fixed' ? this.clock.hour : realHour());
+    if (taleHour !== null) { if (Math.abs(taleHour - stage.hour) > 0.002) stage.setHour(taleHour); this.clockT = 5; }
+    else if (this.clockT > 4) {
       this.clockT = 0;
       const h = studio || petMode ? 11.5 : raceMode ? this.racing?.hour ?? 11 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
       if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
@@ -950,6 +972,7 @@ class WorldImpl implements World {
     if (this.ambient) this.ambient.group.visible = !away;
     if (this.runaway) this.runaway.book.root.visible = !away && !this.playing;
     if (this.hunt) this.hunt.group.visible = !away;
+    this.tale.group.visible = !away && !this.playing;
     if (this.snow) this.snow.group.visible = !away;
     if (away) {
       this.secrets.group.visible = false; this.secrets.stop();
@@ -991,7 +1014,9 @@ class WorldImpl implements World {
       for (const f of this.friends) if (!this.wheelScene.has(f.actor)) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
       this.hunt?.update(dt, t);
       if (!this.playing) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is a game
+      if (!this.playing) this.tale.update(dt, t, p, this.modeV === 'explore', stage.camera.position);
       this.updateNear();
+      if (this.tale.gaze) p.critter.lookAt(this.tale.gaze);
       isl.update(dt, t, FX.uGlow.value);
       this.wheelScene.update(dt, t, isl, p);
       this.ambient?.update(t);
@@ -1092,6 +1117,7 @@ class WorldImpl implements World {
       const a = f.actor;
       if (this.hideGame?.has(f)) continue; // hiding, or hopping behind the player
       if (this.wheelScene.has(a)) continue; // up in a cabin
+      if (this.tale.holds(f, !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id, dt, t)) continue; // here to see the light of the Faro
       const out = !f.hours || inHours(hour, f.hours) || this.wheelScene.keeps(f);
       a.visible = out;
       if (a.ride) a.rideOff = (this.talk?.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore') || !!this.hideGame || (!!a.critter.emoting && a.critter.emoting !== 'wave');
@@ -1166,6 +1192,10 @@ class WorldImpl implements World {
         if (d >= 2.1) continue;
         const score = d / 2.1;
         if (!best || score < best.score) { const target = { kind: f.kind, id: f.id } as InteractTarget; best = { target, info: this.info(target)!, score }; }
+      }
+      for (const id of this.tale.usable()) {
+        const i = this.tale.info(id), d = i ? Math.hypot(p.x - i.x, p.z - i.z) : 99;
+        if (i && d < i.reach) { const score = (d / i.reach) * 0.4; if (!best || score < best.score) best = { target: { kind: 'story', id }, info: i, score }; }
       }
       const run = this.runaway;
       if (run?.tired) {
@@ -1274,13 +1304,13 @@ class WorldImpl implements World {
     }
     const aspect = cam.aspect, portrait = aspect < 1;
     const fov = portrait ? 40 : 32;
-    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     const tanH = Math.tan((fov * Math.PI) / 360);
     const ins = this.insets;
     const freeW = Math.max(120, this.w - ins.left - ins.right), freeH = Math.max(120, this.h - ins.top - ins.bottom);
     let tx: number, ty: number, tz: number, dist: number, pitch: number, offY = 0, range = 16, yaw = 0;
     const mode = this.modeV;
-    const talk = (mode === 'dialogue' || mode === 'lesson') && this.talk ? this.info(this.talk) : null;
+    const stage2 = mode === 'story' ? this.tale.stage() : null;
+    const talk = (mode === 'dialogue' || mode === 'lesson') && this.talk ? this.info(this.talk) : stage2 ? ('npc' in stage2 ? this.info({ kind: 'npc', id: stage2.npc }) : stage2) : null;
     if (mode === 'room' && this.room) {
       const rc = this.room.cameraFor(fov, aspect, this.w, this.h, ins);
       tx = rc.tx; ty = rc.ty; tz = rc.tz; dist = rc.dist; pitch = rc.pitch; yaw = rc.yaw; range = rc.range;
@@ -1339,17 +1369,18 @@ class WorldImpl implements World {
       const ideal = pair * (1 - alone) + 0.42 * alone;
       const across = sep * Math.sin(ideal) * (1 - alone), deep = sep * Math.cos(ideal) * (1 - alone);
       range = 9;
+      const tale = mode === 'story' ? 0.42 : 0; // (room over their heads for whoever floats)
       // from how far both fit: side by side across the screen, and (seen from above) one behind the other
-      const fullAt = (pt: number): number => clamp(Math.max(((across + (portrait ? 0.78 : 1.2)) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + deep * Math.sin(pt)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
+      const fullAt = (pt: number): number => clamp(Math.max(((across + (portrait ? 0.78 : 1.2)) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + tale + deep * Math.sin(pt)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
       const at = this.talkAt;
       const stepped = (me.x - at[0]!) ** 2 + (me.z - at[1]!) ** 2 + (talk.x - at[2]!) ** 2 + (talk.z - at[3]!) ** 2 > 0.2;
-      if (this.talkPick !== this.talk || stepped) {
+      if ((this.talkPick !== this.talk && mode !== 'story') || stepped) {
         this.talkPick = this.talk; this.talkAt = [me.x, me.z, talk.x, talk.z];
         const view = this.pickTalkView(me, talk, fullAt, ideal, alone);
         this.talkYaw = view.yaw; this.talkZoom = view.zoom; this.talkPitch = view.pitch;
       }
       const t = this.talkTarget(me, talk, alone, this.talkZoom);
-      tx = t.x; ty = t.y; tz = t.z;
+      tx = t.x; ty = t.y + tale * 0.5; tz = t.z;
       pitch = this.talkPitch;
       dist = Math.max(3.4, fullAt(pitch) * this.talkZoom);
       yaw = this.talkYaw;
@@ -1411,6 +1442,10 @@ class WorldImpl implements World {
     }
     const flat = Math.cos(this.camP) * D;
     cam.position.set(look.x + Math.sin(this.camYaw) * flat, look.y + Math.sin(this.camP) * D, look.z + Math.cos(this.camYaw) * flat);
+    const film = this.tale.film(dt, { w: this.w, h: this.h, freeW, freeH, open: to => !this.isl?.crosses(cam.position.x, cam.position.y, cam.position.z, to[0], to[1], to[2]) });
+    const filmFov = film.on ? fov + (film.fov - fov) * film.weight : fov;
+    if (film.on) { cam.position.lerp(film.pos, film.weight); look.lerp(film.look, film.weight); }
+    if (Math.abs(cam.fov - filmFov) > 0.01) { cam.fov = filmFov; cam.updateProjectionMatrix(); }
     cam.lookAt(look);
     if (Math.abs(this.camOff.x) > 0.5 || Math.abs(this.camOff.y) > 0.5) cam.setViewOffset(this.w, this.h, -this.camOff.x, -this.camOff.y, this.w, this.h);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();

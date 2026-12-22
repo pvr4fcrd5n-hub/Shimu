@@ -105,11 +105,14 @@ Two scenarios check sizes for you (`node tools/play.mjs --port <port> --scenario
   - top-left: the avatar (`AvatarFrame` with a bust thumbnail) with the `LevelChip` → opens `menu`.
   - top-right: `Chip`s Perlas and Estrellas (`fxTarget` 'pearl' / 'star'), the Racha chip from 2
     days on; a round mail button with its count only when there is unread mail.
+  - top-left, under the avatar: Mi mascota, the potion working now, and the notebook of El secreto del Faro (seven
+    dots, the colours home; it sparkles when a chapter can be opened or a scene waits; a ribbon with what to do now).
   - next-step card (from `hud(save, env, pid).next`): one line + one big button. `daily_gift` →
     "¡Tu regalo del día!" opens `quests`; `day_complete` → "¡Día completo!" claims it; `quest`
     (life) → the task title with **¡Ya lo hice!** (completes it right there); `quest` (island) →
     title + progress; `boxes` → "Tienes N cajas" opens `box`; `claim` → opens the screen that
-    claims it; `done` → a small "¡Todo listo por hoy!" pill. Lumi (below) sits on this card.
+    claims it; `done` → a small "¡Todo listo por hoy!" pill.
+    `story` → El secreto del Faro, after today's tasks and before the Aventuras ("¡Vamos!", or "Abrir" the notebook). Lumi (below) sits on this card.
   - dock: Mi día (`quests`, badge), Mochila (`bag`), Ropa (`wardrobe`), Álbum (`album`),
     Amigos (`friends`).
   - layout (`kit/hud.css`): phones upright stack the card over the dock; tablets centre both
@@ -132,7 +135,8 @@ Two scenarios check sizes for you (`node tools/play.mjs --port <port> --scenario
 - **Moments** (`ui.moments[0]`, one at a time, big and joyful, confetti, "¡Genial!" button →
   `ui.nextMoment()`): `level_up` (new level, the box and pearls it paid), `day_complete`,
   `island_unlocked` (island name and tagline, "¡Volar ahora!" opens `map`), `collection_complete`,
-  `friend_level` (friend thumbnail, hearts), `streak` milestone, `team_goal`. A moment waits for
+  `friend_level` (friend thumbnail, hearts), `streak` milestone, `team_goal`.
+  `story_chapter` (the rainbow with its new band and who came home; at the end of the story, everybody and "Fin"). A moment waits for
   a calm screen (`hud/Moments.tsx`): never over the Zona de papás, the title, the creator, a lesson
   or a chat with a friend (a new heart shows when they say goodbye), and a little later over a
   screen that celebrates the same reward itself (`ownsRewards`).

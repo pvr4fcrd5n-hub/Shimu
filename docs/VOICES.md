@@ -15,7 +15,8 @@ With an empty `public/voces/index.json` the game is exactly the one without reco
   recording** until it is recorded again. Never change `clipId`: every recording is called by it.
 - `public/voces/<id>.<hash>.mp3`, and `index.json` = `{ "v": 1, "clips": { "<id>": ["<hash>", bytes] } }`.
   The start of every word is inside the MP3 (an ID3 tag called `w`): it lights the words as they are said.
-- `who` is a friend with a voice of their own (npc id, or `lumi`): theirs first, then the narrator's.
+- `who` is a friend with a voice of their own (npc id, or `lumi`; in El secreto del Faro also `bruma` and the
+  seven colours: `rojo`, `naranja`, `amarillo`, `verde`, `azul`, `anil`, `violeta`): theirs first, then the narrator's.
   Lessons are read by one voice, whoever teaches the subject.
 - **Names are never recorded** (this repository is public, and names differ in every family). Those lines
   keep the device's voice, unless they can be said without the name: `plain` is that line ("¡Hola! Soy

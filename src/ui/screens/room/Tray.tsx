@@ -105,16 +105,19 @@ function GrowCard({ info, onGo }: { info: RoomInfo; onGo: () => void }) {
 
 export interface TrayProps {
   info: RoomInfo;
+  /** The piece somebody asked for: its shelf first, and the piece at the front of it. */
+  asked?: string;
   /** A new piece was put in the room (the screen hides the first-time hint, plays the sound). */
   onAdded?: () => void;
 }
 
-export function Tray({ info, onAdded }: TrayProps) {
+export function Tray({ info, asked, onAdded }: TrayProps) {
   const app = useApp();
   const garden = info.where === 'garden';
   const TABS = garden ? GARDEN_TABS : HOUSE_TABS;
   const tabOf = (id: TabId): Tab => TABS.find(t => t.id === id)!;
-  const first = (): TabId => (TABS.find(t => t.id !== 'style' && info.tray.some(i => t.has(i) && i.fresh))?.id
+  const first = (): TabId => (TABS.find(t => asked && t.id !== 'style' && info.tray.some(i => t.has(i) && i.item === asked))?.id
+    ?? TABS.find(t => t.id !== 'style' && info.tray.some(i => t.has(i) && i.fresh))?.id
     ?? (info.walls.some(o => o.fresh) || info.floors.some(o => o.fresh) ? 'style' : TABS[0].id));
   const [tab, setTab] = useState<TabId>(first);
   const seen = useRef(new Set<string>());
@@ -124,7 +127,7 @@ export function Tray({ info, onAdded }: TrayProps) {
   const born = useRef(Date.now());
   const justOpened = (): boolean => Date.now() - born.current < 500;
 
-  const items = tab === 'style' ? [] : info.tray.filter(tabOf(tab).has);
+  const items = tab === 'style' ? [] : info.tray.filter(tabOf(tab).has).sort((a, b) => Number(b.item === asked) - Number(a.item === asked));
   const freshIn = (id: TabId): boolean => (id === 'style' ? info.walls.some(o => o.fresh) || info.floors.some(o => o.fresh) : info.tray.some(t => tabOf(id).has(t) && t.fresh));
 
   // "Nuevo": what the kid looked at is marked seen when they move on (or finish decorating)
@@ -230,7 +233,7 @@ export function Tray({ info, onAdded }: TrayProps) {
         ) : items.length ? (
           <>
             {items.map((t, i) => (
-              <div class="s-room__cell" key={t.item} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
+              <div class={cx('s-room__cell', t.item === asked && t.free > 0 && 'is-asked')} key={t.item} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
                 <FurnitureTile t={t} garden={garden} onPick={() => add(t)} />
               </div>
             ))}

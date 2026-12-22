@@ -97,6 +97,8 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
   const outfit = profile?.outfit ?? {};
 
   const firstSlot = (): View => {
+    const asked = props.item && slots.find(s => s.pieces.some(p => p.item === props.item))?.slot;
+    if (asked) return asked;
     if (props.slot === 'looks') return 'looks';
     if (props.slot && (OUTFIT_SLOTS as readonly string[]).includes(props.slot)) return props.slot as OutfitSlot;
     return slots.find(s => s.pieces.some(p => p.fresh))?.slot ?? 'head';
@@ -154,6 +156,8 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
     app.audio.sfx('equip');
     if ((def?.rarity ?? 1) >= 4) app.world.celebrate('sparkle');
     showTag(def?.name ?? '¡Listo!', def?.rarity as Rarity | undefined);
+    // the story asked for this piece: a look at it, and back to the island where it goes on
+    if (item === props.item) setTimeout(() => { if (app.ui.top()?.id === 'wardrobe') close(); }, 1900);
   };
 
   const takeOff = (): void => {
@@ -244,8 +248,8 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
                   aria-pressed={!current.equipped} aria-label="Sin nada">
                   <span class="s-wr__none-frame"><Icon name="close" size={28} mono /><span class="s-wr__none-label">Nada</span></span>
                 </button>
-                {current.pieces.map((p, i) => (
-                  <div class="s-wr__cell" key={p.item} style={{ animationDelay: `${Math.min(i + 1, 12) * 35}ms` }}>
+                {(props.item ? [...current.pieces].sort((a, b) => Number(b.item === props.item) - Number(a.item === props.item)) : current.pieces).map((p, i) => (
+                  <div class={cx('s-wr__cell', p.item === props.item && !p.worn && 'is-asked')} key={p.item} style={{ animationDelay: `${Math.min(i + 1, 12) * 35}ms` }}>
                     <ThingTile item={profile ? drawId(profile, p.item) : p.item} label={p.name} selected={p.worn} isNew={p.fresh} onClick={() => wear(p.item, p.worn)} />
                   </div>
                 ))}

@@ -1,7 +1,8 @@
 /**
  * The HUD over the island (only while no screen is open):
  *   top-left   the player (bust + level) → menu; under it Mi mascota (the pet's face, or its egg)
- *              and the potion working now, with its minutes left
+ *              and the potion working now, with its minutes left; El cuaderno del Faro, with a ribbon
+ *              that says what the story asks for now
  *   top-right  Perlas, Estrellas, Racha (2+ days), mail when there is something unread
  *   bottom     the next-step card with Lumi, the dock, the world action button
  *   floating   joystick, the English word bubble, the first-run "how to walk" hint
@@ -17,6 +18,7 @@ import { petLookOf } from '../screens/pet/model';
 import { minutesLeft } from '../screens/potions/shared';
 import { Joystick } from './Joystick';
 import { NextCard } from './NextCard';
+import { StillRing, StoryButton, StoryLine } from './StoryHud';
 import { WordBubble } from './WordBubble';
 import { Welcome } from './Welcome';
 import { SecretLayer } from './secrets/SecretLayer';
@@ -31,6 +33,7 @@ export function actionFor(t: InteractTarget, wheelUp = false): { verb: string; i
   if (t.kind === 'visitor') return { verb: 'Saludar', icon: 'heart', tone: 'berry' };
   if (t.kind === 'hider') return { verb: '¡Te encontré!', icon: 'eye', tone: 'honey' };
   if (t.kind === 'book') return { verb: '¡Atrapar!', icon: 'book', tone: 'lilac' };
+  if (t.kind === 'story') return { verb: 'Acercarte', icon: 'heart', tone: 'lilac' };
   switch (t.service) {
     case 'questboard': return { verb: 'Ver misiones', icon: 'quests', tone: 'honey' };
     case 'shop': return { verb: 'Entrar', icon: 'shop', tone: 'peach' };
@@ -163,6 +166,7 @@ export function Hud() {
             <Me onClick={() => ui.open('menu', {})} />
             {b.pet.show && <PetButton dot={b.pet.dot} onClick={() => ui.open('pet', {})} />}
             <PotionButton />
+            <StoryButton quiet={!welcome && info.next.kind === 'story'} />
             {!wide && mail}
           </div>
         }
@@ -189,6 +193,8 @@ export function Hud() {
           </Dock>
         }
       >
+        <StillRing />
+        <StoryLine />
         <WordBubble />
         {!welcome && <SecretLayer />}
         {!tipSeen && !welcome && (

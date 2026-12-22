@@ -59,6 +59,10 @@ async function main(): Promise<void> {
     // the race (see galleryRace.ts for its parameters)
     const mod = await import('./galleryRace');
     await mod.showRace(stage, view, params, extras);
+  } else if (view === 'sprites') {
+    // the little lights of "El secreto del Faro" (see gallerySprites.ts for its parameters)
+    const mod = await import('./gallerySprites');
+    mod.showSprites(stage, params, extras);
   } else if (['story', 'set', 'cutouts', 'props', 'cast', 'covers', 'library'].includes(view)) {
     // the library's books (see galleryStory.ts for its parameters)
     const mod = await import('./galleryStory');

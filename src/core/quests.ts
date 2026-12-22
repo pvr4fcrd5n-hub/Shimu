@@ -11,6 +11,7 @@ import type {
 import type { Catalogs, IslandQuestTemplate, StoryMeta } from '../data/schema';
 import { bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, summaryFor, syncDaySummary, wornKey } from './common';
 import { grantReward } from './economy';
+import { storyEvent } from './campaignStep';
 import { emptyDay } from './save/defaults';
 import { ensureStarterGarden, ensureStarterRoom } from './home';
 import { ctxFor } from './cloud/state';
@@ -820,6 +821,7 @@ export type IslandWorldEvent =
 export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: IslandWorldEvent): QuestId[] {
   const p = getProfile(save, profileId);
   if (!p) return [];
+  storyEvent(ctx.data, p, ev.type);
   ensureDay(save, ctx, profileId);
   if (p.day.day !== ctx.day) return [];
   const completed: QuestId[] = [];

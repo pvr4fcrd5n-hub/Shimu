@@ -15,6 +15,7 @@ import { CATEGORY_TONE, burstReward, centerOf, iconOr, rewardChips, useReader, w
 import { AddGoalSheet, AddGoalTile } from './quests/OwnGoals';
 import { StudyList } from './quests/StudyList';
 import { repeatText } from './quests/goalIdeas';
+import { StoryCard } from './story/StoryCard';
 import './Quests.css';
 
 type TabId = 'life' | 'island' | 'study';
@@ -482,13 +483,14 @@ function IslandList({ quests, here }: { quests: IslandQuest[]; here: string }) {
   const app = useApp();
   const read = useReader();
   if (!quests.length) {
-    return <EmptyState icon="map" title="Hoy no hay Aventuras" text="Vuelve mañana: siempre hay algo nuevo en la isla." class="s-quests__empty" />;
+    return <><StoryCard /><EmptyState icon="map" title="Hoy no hay Aventuras" text="Vuelve mañana: siempre hay algo nuevo en la isla." class="s-quests__empty" /></>;
   }
   const islandName = (id: string) => app.game.data.islands.find(i => i.id === id)?.name ?? id;
   const done = quests.filter(q => q.status === 'done').length;
   const sorted = [...quests.filter(q => q.status === 'open'), ...quests.filter(q => q.status !== 'open')];
   return (
     <>
+      <StoryCard />
       <p class="s-quests__hint">
         <Icon name="explore" size={28} />
         <span>Juega en la isla y se cumplen solitas.</span>

@@ -23,7 +23,7 @@ import {
 } from './quests';
 import { canHitPinata, fiestaActive, islandViews, plotView, roscaAvailable, spawnItem, type IslandView, type PlotView, type SpawnInput, type SpawnView } from './world';
 import {
-  boutiqueStock, couponList, ownedOnce, pendingCoupons, sellBasket, sellPreview, sellPrice, tienditaStock,
+  boutiqueStock, couponList, ownedOnce, pendingCoupons, sellBasket, sellPreview, sellPrice, sellQty, tienditaStock,
   type CouponView, type SellBasket, type SellManyResult, type StockEntry,
 } from './shop';
 import { rideShelf } from './rides';
@@ -54,11 +54,12 @@ import { secretBookOf, whisperOf, type SecretBook } from './secrets';
 import { owned } from './common';
 import { dressed, drawnOutfit } from './dye';
 import { isWished } from './wishes';
-import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady } from './potions';
+import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady, roomForBottle } from './potions';
 import { chaptersDone, payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
 import { filmPays, filmsOf, premiereFilm } from './cinema';
 import { GAME_IDS, HIDE_GAME, HIDES_WON_STAT, MAPS_GAME, MAPS_WON_STAT, gameInfo, type GameInfo } from './games';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
+import { storyBook, storyNow, type StoryBook, type StoryNow } from './campaign';
 import {
   asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
   questsDone, todayLeft, type BondProgress, type PetFoodEntry, type PetGiftState, type PetMood, type PetTodayLeft,
@@ -325,6 +326,8 @@ export type NextStep =
   | { kind: 'daily_gift' }
   | { kind: 'day_complete' }
   | { kind: 'quest'; quest: Quest }
+  /** El secreto del Faro: something to do, a chapter to open or a scene to see. */
+  | { kind: 'story'; now: StoryNow }
   | { kind: 'boxes'; count: number }
   | { kind: 'claim'; what: 'lighthouse' | 'collection' | 'letter'; id: string }
   | { kind: 'done' };
@@ -339,6 +342,8 @@ export function nextStep(save: SaveFile, env: SelectorEnv, pid: ProfileId): Next
   if (life) return { kind: 'quest', quest: life.quest };
   const study = log.study.find(q => q.status === 'open');
   if (study) return { kind: 'quest', quest: study };
+  const story = storyNow(save, readCtx(env), pid);
+  if (story && (story.state === 'going' || story.state === 'ready')) return { kind: 'story', now: story };
   const island = log.island.find(q => q.status === 'open');
   if (island) return { kind: 'quest', quest: island };
   if (p.boxes.length) return { kind: 'boxes', count: p.boxes.length };
@@ -823,8 +828,16 @@ export interface SellEntry { item: ItemId; name: string; rarity: Rarity; qty: nu
 
 /** Finds the Tiendita buys, with the price each and for all. */
 export function sellable(save: SaveFile, env: SelectorEnv, pid: ProfileId): SellEntry[] {
-  return inventory(save, env, pid).finds.filter(f => f.sell > 0)
-    .map(f => ({ item: f.item, name: f.name, rarity: f.rarity, qty: f.qty, price: f.sell, total: f.sell * f.qty }));
+  const p = getProfile(save, pid);
+  return (p ? inventory(save, env, pid).finds : [])
+    .map(f => ({ item: f.item, name: f.name, rarity: f.rarity, qty: sellQty(p!, env.data, f.item), price: f.sell }))
+    .filter(f => f.price > 0 && f.qty > 0).map(f => ({ ...f, total: f.price * f.qty }));
+}
+
+/** How many kinds of finds Tito leaves in the bag, because Mora needs them for the potion of the story. */
+export function keptFinds(save: SaveFile, env: SelectorEnv, pid: ProfileId): number {
+  const p = getProfile(save, pid);
+  return p ? inventory(save, env, pid).finds.filter(f => f.sell > 0 && f.qty > sellQty(p, env.data, f.item)).length : 0;
 }
 
 /** Tito's daily basket: { cap, sold, left } pearls for today. */
@@ -1043,7 +1056,6 @@ export function potionBook(save: SaveFile, env: SelectorEnv, pid: ProfileId): Po
   const book = env.data.potions;
   const out: PotionBook = { pages: [], brewed: 0, total: 0, ready: 0 };
   if (!p || !book) return out;
-  const maxEach = CONFIG.potions.maxEach;
   book.pages.forEach((pg, page) => {
     const recipes: PotionRecipeInfo[] = [];
     for (const r of book.recipes.filter(x => x.page === page)) {
@@ -1061,7 +1073,7 @@ export function potionBook(save: SaveFile, env: SelectorEnv, pid: ProfileId): Po
       const bottles = owned(p, r.item);
       recipes.push({
         item: r.item, name: def.name, english: def.potion.english, desc: def.desc ?? '', effect: def.potion.effect,
-        made: madeOf(p, r.item), bottles, full: bottles >= maxEach, ready: recipeReady(p, env.data, r),
+        made: madeOf(p, r.item), bottles, full: !roomForBottle(p, env.data, r.item), ready: recipeReady(p, env.data, r),
         parts, stir: r.stir, word: r.word,
       });
     }
@@ -1963,3 +1975,14 @@ export function whisper(save: SaveFile, env: SelectorEnv, pid: ProfileId): strin
   const p = getProfile(save, pid);
   return p ? whisperOf(p, env.data) : null;
 }
+
+// ───────────── El secreto del Faro ─────────────
+
+export type { ChapterView, StoryBook, StoryLight, StoryNow, StoryState } from './campaign';
+export { brumaLine } from './campaign';
+
+/** The notebook of the story: every chapter with its state, the clues found, the colours at home. */
+export const campaign = (save: SaveFile, env: SelectorEnv, pid: ProfileId): StoryBook | null => storyBook(save, readCtx(env), pid);
+
+/** Where the story is now (the HUD, the island): what to do and where, or what it waits for. */
+export const campaignNow = (save: SaveFile, env: SelectorEnv, pid: ProfileId): StoryNow | null => storyNow(save, readCtx(env), pid);

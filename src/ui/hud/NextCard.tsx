@@ -7,8 +7,9 @@ import type { LifeQuest, Quest } from '../../core/types';
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, Icon, ProgressBar, cx, isIconName, type IconName, type QuestReward, type Tone } from '../kit';
 import { useApp } from '../app/context';
-import type { LumiMood } from './Lumi';
+import { Lumi, type LumiMood } from './Lumi';
 import { LumiTickle } from './secrets/LumiTickle';
+import { goStory } from '../screens/story/go';
 import { plural } from './util';
 
 export function questIcon(q: Quest): IconName {
@@ -129,6 +130,17 @@ export function NextCard({ next }: { next: NextStep }) {
         <Step icon={questIcon(q)} tone="sky" title={q.title} progress={{ value: q.progress, max: q.target }}
           action={<Button variant="primary" icon="quests" onClick={() => ui.open('quests', { tab: 'island' })}>Ver</Button>} />
       );
+    }
+    // the real day is done: the story goes on
+    case 'story': {
+      const { now } = next;
+      if (now.state === 'ready') {
+        return <Step icon="lighthouse" tone="lilac" mood="cheer" title={now.chapter ? '¡Se abrió un capítulo!' : 'El secreto del Faro'} sub={now.title}
+          action={<Button variant="primary" icon="book" onClick={() => ui.open('story', {})}>Abrir</Button>} />;
+      }
+      return <Step icon="lighthouse" tone="lilac" title={now.todo} sub={now.need > 1 ? undefined : now.title}
+        progress={now.need > 1 ? { value: now.have, max: now.need } : undefined}
+        action={<Button variant="primary" icon="explore" onClick={() => goStory(app)}>¡Vamos!</Button>} />;
     }
     case 'done':
     default:

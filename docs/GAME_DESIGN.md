@@ -123,6 +123,12 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the pattern game | **¿Qué sigue?** | complete the pattern |
 | things to ride | **Paseos** | the shelf is "Para pasear" |
 | the family's Ferris wheel | **La Rueda de la Fortuna** | on its sign, **La Rueda** |
+| the story in chapters | **El secreto del Faro** | eight chapters (**capítulos**), one mystery |
+| where it is kept | **El cuaderno del Faro** | the round lighthouse button on the island |
+| the seven who left | **los colores**: Rojo, Naranja, Amarillo, Verde, Azul, Añil, Violeta | each with a face and a voice |
+| the shy little cloud | **Bruma** | who she is, is the secret: never named outside a scene before chapter 8 |
+| a clue | **pista** | a card taped in the notebook |
+| what opens a chapter | **la luz de tus tareas** | "1 de 2" |
 
 Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
 can be avoided (the twins may be any gender): "¡Bien hecho!", not "¡Qué buen niño!".
@@ -683,6 +689,41 @@ Something big the family builds together, on a wooden stage over the shallow wat
 - **The ride**: finished, it turns always (40 s a turn, by the clock) with its own waltz near it; its lights dance at
   night. "Subir" gets into the cabin passing by, with the pet beside and the siblings waving from other cabins;
   the only button is "Bajar". It is free and goes on for as long as one stays.
+### El secreto del Faro
+
+One story in eight chapters through every island and nearly every activity. The Faro woke up without its seven
+colours; every one that comes home tells one more true thing about Bruma, a cloud who thinks nobody wants
+her near. The text is data (`src/data/campaign/chapters.ts`, its shape in `types.ts`); rules in
+`src/core/campaign.ts` and `campaignStep.ts` (no DOM), numbers in `CONFIG.campaign`.
+
+- **A chapter opens** when the one before is finished, the islands it goes to are open, and it has its light:
+  2 quests done since the last one ended (`light`), counted as the pet's egg counts them (tasks, lessons and
+  Aventuras; what waits for a parent counts at once, and only for that chapter). It also opens when nothing needed is left today or a whole day
+  was finished, so it never sticks. The first chapter needs no light. Every player has their own story.
+- **A step** is one thing to do and the scene that follows. Kinds: `meet` (use a friend), `go` (a place), `home` (take who
+  came along to the Faro), `wear`, `decorate`, `shake`, `find`, `still`, `follow`, `catch`, `event` (a story read, a film
+  seen, a potion brewed) and `count` (a counter that went up: Escondidas, Juegos de pensar, Mapas del tesoro).
+  What was true before the step began counts at once (`wear`, `decorate`); no step waits for tomorrow, a tree already
+  shaken today still counts, and what a step needs is given again if the player no longer has it. (The finds for the
+  story's potion: while that step is open Tito does not buy them, so giving them again never pays.)
+- **Scenes** start by themselves once the goal is met and nothing else is on screen, never over a reward card; only
+  `meet` waits for the friend (its marker is the little rainbow lamp). One that belongs to a place (the light at the Faro)
+  is told only there: from anywhere else "¡A ver qué pasa!" is the map or the walk to it. Fingers that tap on and on answer
+  nothing, and the button of the chapter's card comes a little later than the card. A wrong guess gets its answer and the question
+  again: there is no losing. Leaving in the middle loses nothing: the scene is told again from its first line. Only its
+  last line closes the step (`sceneSeen`), so gifts are given once. "Saltar" shows only for a scene already seen to its
+  end since the game was opened (a sister's).
+- **The real day stays first**: in the next-step card the story comes after today's tasks and lessons and before the
+  Aventuras. It also has a card on top of the Aventuras in Mi día, and a ribbon beside its round button while a step is open.
+- **The notebook** says what a closed chapter needs, kindly; the titles of the ones after it are "???". The colours have
+  their English word (a touch says it).
+- **Only from the story**: the Gorra de Detective, the Capa de Siete Colores, the Lámpara Dormilona, seven Farolitos
+  and the Farito con Niebla. Never in a shop or a box, never sold.
+- **After the end** Bruma lives by the Faro and says one line a day (`after`), in order, round and round.
+- **Saved** as plain numbers in `stats` (`camp:ch`, `camp:st`, `camp:on`, `camp:n`, `camp:met`, `camp:from`, `camp:day`): no
+  field of its own, so an older version of the game keeps them without knowing them.
+- **To write more**: `Beat`, `Step` and `Chapter` in `types.ts`. `tests/core/campaign.test.ts` plays all of it with a bot and
+  `tests/data/campaign.test.ts` checks that every place, friend and thing exists and every point can be walked to.
 
 ## 8. Brothers and sisters
 
@@ -951,6 +992,12 @@ A story in chapters pays 6 pearls and 8 XP for each chapter but the last (`chapt
 **Cine Luciérnaga** (`CONFIG.cinema`): a film pays once 14 pearls, 1 star and 16 XP, plus 4 pearls when every answer
 was right the first time; again 4 pearls and 3 XP, once a day per film and at most 2 films a day; all of them, the
 shelf's prize and a Cajita.
+
+**El secreto del Faro** (`CONFIG.campaign`): 2 quests of light for a chapter (`light`); a place is reached from 2.6
+units (`reach`), standing still counts within 4 (`stillReach`) and empties at 0.6 of the speed it fills (`stillEase`);
+a scene starts 0.7 s after the island is calm (`sceneAfterMs`), waits at most 6 s for something to happen in the world
+(`cueMaxMs`), and what is said on the way stays 5.2 s (`lineMs`). Chapters pay 30 / 35 / 40 / 40 / 45 / 45 / 50 / 100 pearls and
+20 / 20 / 25 / 25 / 30 / 30 / 35 / 60 XP with their Farolito (the last one the Farito con Niebla and a Cajota).
 
 **Pociones** (`CONFIG.potions`): a potion works 10 minutes (`lastsMs`); at most 5 bottles of each
 (`maxEach`); 15 XP the first time a recipe is made (`firstXp`), then 3 XP (`xp`) for up to 3 brews a

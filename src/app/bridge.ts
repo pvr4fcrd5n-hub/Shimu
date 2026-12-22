@@ -4,6 +4,7 @@
  *   world → rules   picking up finds, shaking trees, visiting places, using spots and friends
  *   rules → world   celebrations and sounds for game events; full-screen "moments" for the UI
  *   UI    → world   which mode the world is in while a screen is open
+ *   the story       El secreto del Faro on the islands: ./story.ts
  *   casitas         the four lots (roofs, labels, empty lots hidden), entering a room behind the
  *                   cloud curtain, the 3D room kept in step with the save, decorating and visits
  */
@@ -26,6 +27,7 @@ import { townSeen, townState } from '../core/town';
 import { TOWN_PROJECTS } from '../data/town';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
+import { startStory } from './story';
 import { enterCinema } from '../ui/screens/cinema/enter';
 import { enterLibrary } from '../ui/screens/library/enter';
 import { enterRace } from '../ui/screens/race/enter';
@@ -39,7 +41,7 @@ export interface BridgeOptions {
   fixedHour?: number;
 }
 
-const MOMENTS: GameEvent['type'][] = ['level_up', 'day_complete', 'island_unlocked', 'collection_complete', 'friend_level', 'team_goal'];
+const MOMENTS: GameEvent['type'][] = ['level_up', 'day_complete', 'island_unlocked', 'collection_complete', 'friend_level', 'team_goal', 'story_chapter'];
 
 /** Cloud curtain timing for entering / leaving a casita (the clouds close in ~620 ms). */
 const CURTAIN_CLOSE_MS = 650;
@@ -85,6 +87,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const t = window.setTimeout(() => { timers.delete(t); if (!disposed) fn(); }, ms);
     timers.add(t);
   };
+
+  const story = startStory(app);
+  off.push(story.dispose);
 
   const hour = (): number => {
     if (opts.fixedHour !== undefined) return opts.fixedHour;
@@ -210,6 +215,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const sKey = JSON.stringify([ws, env.day, props]);
     if (sKey !== keys.state) { keys.state = sKey; world.setWorldState({ ...ws, day: env.day, props }); }
 
+    story.sync(p, layout ?? null);
+
     // markers
     const marks: { target: InteractTarget; kind: MarkerKind }[] = [];
     if (p && layout) {
@@ -226,6 +233,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       const cine = layout.spots.find(q => q.service === 'cinema');
       const books = (): void => { if (shelf) spot(shelf.id, 'island'); };
       const cauldron = (): void => { if (pot) spot(pot.id, 'island'); };
+      story.mark(add); // first: using that friend or place plays the story
       const log = questLog(save, env, p.id);
       for (const q of log?.island ?? []) {
         if (q.status !== 'open' || q.island !== wantIsland) continue;
@@ -538,6 +546,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   off.push(world.on('interact', ({ target }) => {
     if (ui.get().stack.length) return;
     audio.sfx('tap');
+    if (story.use(target)) return;
     if (target.kind === 'npc') ui.open('talk', { npc: target.id });
     else if (target.kind === 'visitor') ui.open('visitor', { profile: target.id });
     else if (target.kind === 'book') caughtBook(target.id);
@@ -597,7 +606,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const v = r.value;
     if (v.kind === 'fruit') toast({ text: `¡Cayó fruta! +${v.qty} ${itemDef(v.item)?.name ?? ''}`, icon: 'fruit', tone: 'leaf' });
     else if (v.kind === 'pearls') toast({ text: `¡Cayeron ${v.pearls} perlas del árbol!`, icon: 'pearl', tone: 'leaf' });
-    else toast({ text: `¡Un tesoro en el árbol! ${itemDef(v.item)?.name ?? ''}`, icon: 'sparkle', tone: 'leaf' });
+    else if (v.kind === 'treasure') toast({ text: `¡Un tesoro en el árbol! ${itemDef(v.item)?.name ?? ''}`, icon: 'sparkle', tone: 'leaf' });
   }));
 
   // ───────────── rules → world / UI ─────────────
@@ -617,6 +626,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'letter': audio.sfx('letter'); break;
       case 'item_new': break;
       case 'reward': if (e.reward.stars) audio.sfx('star'); else if (e.reward.pearls) audio.sfx('pearl'); break;
+      case 'story_chapter': audio.sfx('dayComplete'); world.celebrate('stars'); break;
       case 'streak': if (e.milestone) { audio.sfx('rare'); ui.pushMoment(e); } break;
       default: break;
     }
@@ -632,7 +642,12 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     queueMicrotask(() => { queued = false; sync(); syncRoom(); syncMode(); });
   };
   off.push(game.store.subscribe(queueSync));
-  off.push(ui.subscribe(() => { syncRoom(); syncMode(); if (!loading) secrets.sync(); }));
+  let way = '';
+  off.push(ui.subscribe(() => {
+    syncRoom(); syncMode(); if (!loading) secrets.sync();
+    const w = ui.get().story?.way ?? '';
+    if (w !== way) { way = w; queueSync(); } // the trail on the ground
+  }));
   off.push(() => secrets.dispose());
   // screens register lazily: the top screen's world mode and insets are only known once its module loaded
   off.push(onScreensDefined(() => { keys.mode = ''; syncMode(); }));

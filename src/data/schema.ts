@@ -3,6 +3,8 @@
  * Core logic never imports catalog files directly: it reads `ctx.data: Catalogs`, so logic can be
  * tested with tiny fixture catalogs and must work for any catalog content.
  */
+import type { Campaign } from './campaign/types';
+export type { Beat, Campaign, Chapter, Clue, Place, SparkId, Step, StepDoor, StoryGoal } from './campaign/types';
 import type { ShelfMeta, StoryMeta } from './stories/types';
 export type { ShelfMeta, StoryMeta };
 import type {
@@ -135,6 +137,8 @@ export interface Catalogs {
    * compiling; without it there is nothing to read.
    */
   library?: { stories: StoryMeta[]; shelves: ShelfMeta[] };
+  /** "El secreto del Faro", the story told over the islands. Optional like the others: without it there is no story. */
+  campaign?: Campaign;
   /** The paints of the Taller de color, in the tray's order. Optional only so older fixture catalogs keep compiling. */
   dyes?: DyeDef[];
 }

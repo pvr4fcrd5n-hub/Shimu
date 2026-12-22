@@ -259,7 +259,9 @@
   flex-direction: column;
   gap: 10px;
   margin-top: 8px;
+  transition: opacity 0.3s;
 }
+.m-card__actions.is-resting { opacity: 0; visibility: hidden; }
 
 @media (max-height: 700px) {
   .m-art { height: 120px; transform: scale(0.82); margin: -10px 0; }
@@ -357,4 +359,35 @@
   width: 22px;
   border-radius: var(--r-pill);
   background: var(--tone-face, var(--c-lilac));
+}
+
+/* a chapter of El secreto del Faro: the rainbow with its new band, and who came home */
+.m-art__bow { position: relative; display: block; width: 236px; margin-inline: -30px; }
+.m-art__spark { position: absolute !important; left: 50%; bottom: -26px; margin-left: -46px; filter: drop-shadow(0 3px 0 #fff) drop-shadow(0 5px 8px rgb(var(--shadow-rgb) / 0.3)); }
+.m-art__bow .r-bow__faro { display: none; }
+/* its end: everybody is here */
+.m-card.is-big { max-width: 620px; gap: 8px; }
+.m-card.is-big .m-card__title { font-size: 3rem; line-height: 1; color: var(--c-violet-ink); }
+.m-card.is-big .m-card__text { max-width: none; }
+.m-card.is-big .m-art { height: 140px; }
+@media (max-width: 519.98px) {
+  /* everybody, seven in a row */
+  .m-card.is-big { gap: 6px; }
+  .m-card.is-big .m-card__title { font-size: 2.8rem; line-height: 1; }
+  .m-card.is-big .m-cast { width: 296px; gap: 4px; }
+  .m-card.is-big .m-cast > * { width: 38px !important; height: 38px !important; }
+  .m-card.is-big .m-art { height: 132px; margin-top: -6px; }
+  .m-card.is-big .m-art__bow { width: 206px; margin-inline: -15px; }
+}
+.m-cast { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin: 2px 0; }
+.m-cast > * { animation: k-pop-in var(--dur-4) var(--ease-bounce) both; }
+.m-cast__npc { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: #fff; box-shadow: 0 0 0 2.5px #fff, 0 3px 0 2px var(--c-lilac); }
+.m-cast__npc img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-height: 520px) and (min-width: 520px) {
+  .m-art__bow { width: 178px; margin-inline: -15px; }
+  .m-card.is-big { max-width: 720px; }
+  .m-card.is-big .m-card__title { font-size: var(--fs-2xl); }
+  .m-card.is-big { gap: 3px; }
+  .m-cast { gap: 3px; margin: 0; max-width: 400px; }
+  .m-cast > * { width: 35px !important; height: 35px !important; }
 }

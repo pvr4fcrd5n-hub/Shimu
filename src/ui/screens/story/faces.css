@@ -1,0 +1,29 @@
+/* The colours and Bruma (Faces.tsx). Eyes, mouth and cheeks come from Lumi's own classes (hud/lumi.css). */
+.f-face { display: inline-block; flex: none; position: relative; line-height: 0; pointer-events: none; }
+.f-face svg { display: block; overflow: visible; }
+.f-face__body { transform-origin: 50px 86px; animation: f-breathe 3.2s var(--ease-in-out) infinite; }
+.f-face[data-feel='cheer'] .f-face__body { animation: f-hop 0.9s var(--ease-in-out) infinite; }
+.f-face[data-feel='wow'] .f-face__body { animation: f-wow 480ms var(--ease-spring) both; }
+.f-face[data-feel='sad'] .f-face__body { animation-duration: 4.6s; }
+.f-main { fill: var(--f-main); }
+.f-lip { fill: var(--f-deep); }
+.f-glow { fill: var(--f-light); opacity: 0.55; }
+.f-stem { fill: none; stroke: #3f9a58; stroke-width: 4; stroke-linecap: round; }
+.f-tear { fill: var(--c-sky); stroke: var(--c-sky-lip); stroke-width: 1; }
+.f-face .lumi__cheek { opacity: 0.8; }
+.f-face--rojo .lumi__cheek { fill: #ffc2be; }
+.f-face--anil .lumi__ink, .f-face--anil .lumi__mouth { fill: #1f2458; }
+.f-face--anil .lumi__line { stroke: #1f2458; }
+/* asleep somewhere, not home yet: the shape of the face and no colour */
+.f-face.is-off { filter: grayscale(1) brightness(1.24) contrast(0.6); opacity: 0.62; }
+.f-face.is-off .f-face__body { animation: none; }
+
+@keyframes f-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-1.5px) scale(1.02, 0.985); } }
+@keyframes f-hop {
+  0%, 100% { transform: none; }
+  18% { transform: scale(1.07, 0.92); }
+  48% { transform: translateY(-9px) scale(0.96, 1.05); }
+  74% { transform: scale(1.04, 0.96); }
+}
+@keyframes f-wow { from { transform: scale(0.82, 1.2); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .f-face__body { animation: none !important; } }

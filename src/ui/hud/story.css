@@ -1,0 +1,55 @@
+/* El secreto del Faro over the island (StoryHud.tsx). */
+.h-story { display: flex; align-items: center; margin-left: 3px; }
+.h-story__btn {
+  position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: none;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--dur-press) var(--ease-out);
+  filter: drop-shadow(0 3px 0 rgb(var(--shadow-rgb) / 0.3)) drop-shadow(0 5px 8px rgb(var(--shadow-rgb) / 0.22));
+}
+.h-story__btn:active { transform: translateY(2px) scale(0.96); }
+.h-story__btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.h-story__btn > * { grid-area: 1 / 1; }
+.h-story__btn > svg:first-child { width: 60px; height: 60px; }
+.h-story__disc { fill: var(--c-cream); stroke: #fff; stroke-width: 3; }
+.h-story__dot { fill: #e2d6ea; stroke: #fff; stroke-width: 1.4; }
+.h-story__faro { margin-top: 13px; }
+.h-story__spark { position: absolute; top: -8px; right: -8px; display: grid; animation: k-twinkle 1.4s var(--ease-in-out) infinite; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 1px 0 #fff); }
+.h-story__btn.is-calling { animation: h-story-call 2.6s var(--ease-in-out) infinite; }
+@keyframes h-story-call { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-7deg) scale(1.08); } 86% { transform: rotate(6deg) scale(1.08); } 94% { transform: rotate(-3deg); } }
+
+/* what to do now: a strip of paper that comes out from under the button */
+.h-story__ribbon {
+  display: flex; align-items: center; gap: 8px; min-height: 52px; max-width: 192px; margin-left: -26px; padding: 6px 14px 7px 34px; text-align: left;
+  border: 0; border-radius: 26px 16px 16px 26px; background: linear-gradient(180deg, var(--c-paper-hi), var(--c-lilac-soft)); box-shadow: var(--shadow-hud);
+  font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); line-height: 1.12; color: var(--ink); cursor: pointer;
+  animation: h-ribbon 520ms var(--ease-out) both; transform-origin: 0 50%;
+}
+.h-story__ribbon > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.h-story__ribbon b { flex: none; color: var(--c-violet-ink); }
+.h-story__ribbon:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@keyframes h-ribbon { from { opacity: 0; transform: translateX(-30px) scaleX(0.4); } to { opacity: 1; transform: none; } }
+
+/* a few words said on the way */
+.h-line {
+  position: absolute; left: 50%; top: 4px; translate: -50% 0; z-index: 2; display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(100%, 440px); padding: 6px 18px 8px 8px;
+  border-radius: var(--r-xl); background: linear-gradient(180deg, var(--c-paper-hi), var(--c-cream) 70%); box-shadow: var(--shadow-hud);
+  animation: k-enter var(--dur-4) var(--ease-out) both; pointer-events: none !important;
+}
+.h-line p { font-size: var(--fs-md); line-height: 1.24; color: var(--ink); text-wrap: balance; }
+.h-line b { display: block; font-family: var(--font-display); font-size: var(--fs-sm); color: var(--c-violet-ink); }
+
+.h-still { z-index: 3; position: absolute; left: 50%; top: 14%; translate: -50% 0; display: grid; justify-items: center; pointer-events: none !important; animation: k-pop-in var(--dur-4) var(--ease-bounce) both; }
+.h-still > svg:first-child { grid-area: 1 / 1; width: 108px; height: 108px; filter: drop-shadow(0 4px 8px rgb(var(--shadow-rgb) / 0.35)); }
+.h-still > .k-icon, .h-still > svg:nth-child(2) { grid-area: 1 / 1; align-self: center; position: relative; z-index: 1; }
+.h-still__bed { fill: rgb(255 250 240 / 0.9); stroke: #fff; stroke-width: 13; }
+.h-still__fill { fill: none; stroke: var(--c-moss); stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset 220ms linear; }
+.h-still > span { margin-top: 6px; white-space: nowrap; padding: 3px 16px 5px; border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow-hud); font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); }
+
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .h-story { margin-left: 0; }
+  .h-story { min-width: 0; }
+  .h-story__ribbon { flex: 0 1 auto; min-width: 0; max-width: 214px; padding-block: 3px 4px; line-height: 1.06; }
+  .h-story__ribbon > span { -webkit-line-clamp: 3; }
+  .h-still { top: -6px; scale: 0.72; transform-origin: 50% 0; }
+}
+@media (prefers-reduced-motion: reduce) { .h-story__btn.is-calling, .h-story__spark, .h-story__ribbon { animation: none; } }
+@media (min-width: 900px) { .h-story__ribbon { max-width: 300px; } }

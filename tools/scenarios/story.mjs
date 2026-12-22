@@ -1,0 +1,342 @@
+// "El secreto del Faro" with real taps (works with and without --stub).
+//   node tools/play.mjs --port <p> [--stub] --scenario tools/scenarios/story.mjs --out <dir> [--preset phone|tablet|phone-land]
+// The notebook opens from the HUD → chapter 1 whole: the opening, the walk to the Faro, Tula, the hat from the
+// wardrobe, three trees, Rojo home, its card → the next chapter asks for two tasks and opens with them → with a
+// prepared save, one step of each other kind: find, still, follow, catch, event, count, a piece in the casita, an
+// island far away (the map marks it) and one that is still closed → the last scene, "Fin", and Bruma's line of the day.
+// Then a scene left half-way or waiting far from its place, and a finger that taps on and on.
+// PART=chapter|kinds|end|away plays only that.
+export default async function ({ page, shot, tap, s, wait, log }) {
+  const part = process.env.PART ?? 'all';
+  const fails = [];
+  const ok = (name, cond, detail = '') => { log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`); if (!cond) fails.push(name); };
+  await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 120000 });
+  await s(x => x.dev.newGame({ profiles: 1, names: ['Luna'] }));
+  await s(x => { x.actions.addRoutine('vacaciones'); x.ui.home(); });
+  await wait(900);
+  const stub = await page.evaluate(() => new URLSearchParams(location.search).has('stub'));
+
+  const now = () => s(x => {
+    const st = x.store.get(), pid = st.activeProfile, p = st.profiles[pid];
+    const n = x.selectors.campaignNow(st, x.app.game.env(), pid);
+    return { ...n, stack: x.ui.get().stack.map(e => e.id), moments: x.ui.get().moments.map(m => m.event.type), island: p.world.island, to: n.island, pearls: p.wallet.pearls };
+  });
+  /** Puts the story at a step, on an island, as if everything before it had been played. */
+  const put = async (ch, st, { island = 'shimu', on = 1, met = 0, at } = {}) => {
+    await s(x => x.ui.home());
+    if ((await now()).island !== island) { await s((x, i) => x.actions.travel(i), island); await page.waitForFunction(i => window.__shimu.world.island?.() === i && window.__shimu.ui.get().worldReady, island, { timeout: 90000 }); await wait(stub ? 200 : 2500); }
+    await s((x, o) => {
+      const save = structuredClone(x.store.get()), p = save.profiles[save.activeProfile];
+      Object.assign(p.stats, { 'camp:ch': o.ch, 'camp:st': o.st, 'camp:on': o.on, 'camp:n': 0, 'camp:met': o.met, 'camp:from': o.on ? p.stats[o.stat] ?? 0 : p.stats.questsDone ?? 0 });
+      x.store.replace(save);
+      x.actions.savePosition(x.world.playerPos());
+      while (x.ui.get().moments.length) x.ui.nextMoment();
+    }, { ch, st, on, met, stat: { 32: 'hides', 61: 'games' }[`${ch}${st}`] ?? 'none' });
+    if (at) await s((x, p) => x.dev.teleport(p.x, p.z), at);
+    await wait(500);
+  };
+  const waitFor = (fn, arg, ms = 60000) => page.waitForFunction(`(${fn.toString()})(window.__shimu, ${JSON.stringify(arg ?? null)})`, null, { timeout: ms }).then(() => true, () => false);
+  const sceneOpen = () => page.waitForSelector('.s-scene [class*="k-say"]', { timeout: 60000 }).then(() => true, () => false);
+  const fits = sel => page.evaluate(q => [...document.querySelectorAll(q)].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.top < -0.5 || r.left < -0.5 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5); }).map(el => String(el.className).slice(0, 60)), sel);
+  let odd = [];
+  /**
+   * Plays the scene on screen to its end with taps. `pick` chooses the answers (their place in the list),
+   * `pics` = the beats to photograph: a number, 'ask', 'clue' or 'gift'.
+   */
+  const play = async (name, { pick = [], pics = [], last = 'on' } = {}) => {
+    const picks = [...pick], taken = new Set();
+    for (const t0 = Date.now(); Date.now() - t0 < 240000;) {
+      const st = await page.evaluate(() => {
+        const el = document.querySelector('.s-scene');
+        return el && (el.classList.contains('is-over') ? { over: true } : { key: el.dataset.scene, i: +el.dataset.beat, wait: 'wait' in el.dataset, text: document.querySelector('.s-scene .k-say__text')?.textContent ?? '', asks: !!document.querySelector('.s-scene .is-ask'), clue: !!document.querySelector('.s-scene__clue:not(.is-flying)'), gift: !!document.querySelector('.s-scene__gift'), says: !!document.querySelector('.s-scene .k-say') });
+      });
+      if (!st) return true;
+      if (st.over) { await wait(100); continue; }
+      if (st.wait || !st.says) { if (!st.says && pics.includes('cue') && !taken.has(`c${st.i}`)) { taken.add(`c${st.i}`); await wait(stub ? 0 : 900); await shot(`${name}-cue${st.i}`); } await wait(120); continue; }
+      // a first tap shows the whole line; the answers come with it
+      await page.locator('.s-scene .k-say__card').first().tap({ force: true, position: { x: 24, y: 40 } }).catch(() => {});
+      await wait(120);
+      const here = await page.evaluate(() => ({ asks: document.querySelectorAll('.s-scene .is-ask .k-say__choices button').length, two: [...document.querySelectorAll('.s-scene .k-say__choices button')].map(b => b.textContent), clue: !!document.querySelector('.s-scene__clue:not(.is-flying)'), i: +(document.querySelector('.s-scene')?.dataset.beat ?? -1) }));
+      const what = here.asks ? 'ask' : here.clue ? 'clue' : st.gift ? 'gift' : null;
+      if ((pics.includes(st.i) || (what && pics.includes(what))) && !taken.has(st.i)) { taken.add(st.i); await wait(stub ? 350 : 700); await shot(`${name}-${what ?? st.i}`); }
+      odd.push(...await fits('.s-scene .k-say__card, .s-scene .k-btn, .s-scene__clue:not(.is-flying), .s-scene__gift, .s-scene .k-ibtn, .s-scene__title'));
+      if (here.two.length) await wait(650); // (answers are taken once the finger rested)
+      if (here.asks) { await page.locator('.s-scene .is-ask .k-say__choices button').nth(picks.shift() ?? 0).tap({ force: true }); await wait(200); continue; }
+      if (here.two.length) { await page.locator('.s-scene .k-say__choices button').nth(last === 'talk' ? 1 : 0).tap({ force: true }); await wait(300); continue; }
+      if (here.i === st.i && here.i >= 0) await page.locator('.s-scene .k-say__card').first().tap({ force: true, position: { x: 24, y: 40 } }).catch(() => {});
+      await wait(160);
+    }
+    return false;
+  };
+  const closeMoments = async () => { for (let i = 0; i < 8 && (await s(x => x.ui.get().moments.length)); i++) { await s(x => x.ui.nextMoment()); await wait(150); } };
+  const step = async () => { const n = await now(); return `${n.chapter}:${n.step}${n.scene ? '!' : ''}`; };
+  /** Uses a friend or a place of the island, as a tap on it does once the player is there. */
+  const use = async target => { if (stub) await s((x, t) => x.world.fire('interact', { target: t }), target); else { await s((x, t) => { void x.world.walkTo(t, { interact: true }); }, target); } await wait(300); };
+
+  // ───────────── chapter 1, whole ─────────────
+  if (part === 'all' || part === 'chapter') {
+    ok('a new player finds the notebook on the HUD', await page.locator('.h-story__btn').isVisible() && (await now()).state === 'ready');
+    ok('the next-task card is still there', (await page.locator('.k-hudlayer__card').count()) === 1 && (await fits('.h-story__btn, .h-story__ribbon, .k-hudlayer__card > *')).length === 0);
+    await shot('hud');
+    await tap(page.locator('.h-story__btn'), { after: 900 });
+    ok('it opens', (await now()).stack.includes('story'));
+    await shot('notebook-new');
+    await tap(page.locator('.s-story__go'), { after: 700 });
+    ok('chapter 1 begins with Lumi', await sceneOpen());
+    ok('the opening is told', await play('opening', { pics: [1] }));
+    ok('the first step is open', (await step()) === '0:0');
+    await wait(700);
+    await shot('hud-step');
+    await tap(page.locator('.h-story__ribbon'), { after: 800 });
+    ok('the ribbon opens the notebook', (await now()).stack.includes('story'));
+    await shot('notebook-step');
+    await tap(page.getByRole('button', { name: '¡Vamos!' }).first(), { after: 600 });
+    ok('"¡Vamos!" closes the notebook', !(await now()).stack.length);
+    if (stub) await use({ kind: 'spot', id: 'lighthouse', service: 'none' });
+    else { await wait(1500); await shot('walking'); await waitFor(x => !x.ui.get().moving, null, 60000); if (!(await now()).scene) await use({ kind: 'spot', id: 'lighthouse', service: 'none' }); }
+    ok('the scene at the Faro begins', await sceneOpen());
+    ok('it is told with its clue and its question', await play('faro', { pick: [1], pics: [0, 'clue', 'ask'] }));
+    ok('Tula is next', (await step()) === '0:1');
+    await use({ kind: 'npc', id: 'tula' });
+    ok('Tula tells it instead of chatting', await sceneOpen() && !(await now()).stack.includes('talk'));
+    // left in the middle: nothing is lost, and it starts again from the first line
+    await wait(600);
+    await tap(page.getByRole('button', { name: 'Luego' }), { after: 500 });
+    ok('left in the middle, the scene waits', (await step()) === '0:1!');
+    await tap(page.locator('.h-story__btn'), { after: 800 });
+    await shot('notebook-scene-waits');
+    await tap(page.locator('.s-story__page .k-btn').first(), { after: 700 });
+    if (!(await now()).stack.includes('scene')) await use({ kind: 'npc', id: 'tula' });
+    ok('and it is told again from the start', await sceneOpen() && (await page.locator('.s-scene').getAttribute('data-beat')) === '0');
+    ok('Tula gives the hat', await play('tula', { pics: ['gift', 2] }));
+    ok('the hat is next', (await step()) === '0:2');
+    await wait(500);
+    await tap(page.locator('.h-story__btn'), { after: 800 });
+    await tap(page.getByRole('button', { name: '¡Vamos!' }).first(), { after: 1600 });
+    ok('the wardrobe opens with the hat at hand', (await now()).stack.includes('wardrobe') && (await page.locator('.s-wr__cell.is-asked').count()) === 1);
+    await shot('wardrobe');
+    await tap(page.locator('.s-wr__cell.is-asked button').first(), { after: 900 });
+    ok('the hat on, the wardrobe closes and the scene follows', await sceneOpen());
+    ok('it is told', await play('hat', { pics: [0, 'clue'] }));
+    ok('the trees are next', (await step()) === '0:3');
+    for (let i = 0; i < 3; i++) { await s(x => x.actions.shakeTree('tree_0', 'f_apple')); await wait(500); if (i === 0) await shot('ribbon-count'); }
+    ok('three trees and Rojo falls out', await sceneOpen(), await step());
+    ok('it is told', await play('trees', { pics: [0, 'ask'] }));
+    ok('Rojo goes along', (await now()).along === 'rojo');
+    const before = (await now()).pearls;
+    await s(x => x.dev.teleport(3.3, -13));
+    await wait(stub ? 200 : 1500);
+    await shot('along');
+    await use({ kind: 'spot', id: 'lighthouse', service: 'none' });
+    ok('at the Faro the lamp is filled', await sceneOpen() && await play('home', { pics: ['cue', 'clue'] }));
+    ok('the end of the chapter is a card', await page.waitForSelector('.m-card', { timeout: 9000 }).then(() => true, () => false));
+    await wait(1600);
+    ok('the card fits', (await fits('.m-card, .m-card .k-btn')).length === 0, String(await fits('.m-card, .m-card .k-btn')));
+    await shot('chapter-end');
+    ok('it pays', (await now()).pearls >= before + 25, `${before} → ${(await now()).pearls}`);
+    await closeMoments();
+    // the light of the next one
+    await tap(page.locator('.h-story__btn'), { after: 900 });
+    ok('the next chapter waits for the light of the tasks', (await now()).state === 'light');
+    await shot('notebook-light');
+    await s(x => x.ui.home());
+    await s(x => { const st = x.store.get(), pid = st.activeProfile; x.selectors.questLog(st, x.app.game.env(), pid).life.filter(r => r.quest.status === 'open').slice(0, 2).forEach(r => x.actions.completeQuest(r.quest.id)); });
+    await closeMoments();
+    await wait(700);
+    ok('two tasks open it', (await now()).state === 'ready' && (await page.locator('.h-story__btn.is-calling').count()) === 1);
+    await shot('hud-ready');
+    await s(x => x.ui.open('quests', {})); await wait(700);
+    await page.getByRole('tab', { name: /Aventuras/ }).tap(); await wait(500);
+    ok('Mi día has it on top of the Aventuras', await page.locator('.t-story').isVisible());
+    await shot('mi-dia');
+    await s(x => x.ui.home());
+  }
+
+  // ───────────── one step of each other kind ─────────────
+  if (part === 'all' || part === 'kinds') {
+    // every island open, and what that says out of the way
+    await s(x => x.actions.devGrant({ stars: 200 })); await wait(7000);
+    // a piece for the casita
+    await put(1, 4);
+    await tap(page.locator('.h-story__btn'), { after: 900 });
+    await tap(page.getByRole('button', { name: '¡Vamos!' }).first(), { after: stub ? 2500 : 6000 });
+    ok('the casita opens with the lamp at hand', (await now()).stack.includes('room') && (await page.locator('.s-room__cell.is-asked').count()) === 1);
+    await shot('room');
+    await tap(page.locator('.s-room__cell.is-asked button').first(), { after: 900 });
+    ok('the lamp is in', (await step()) === '1:4!');
+    await s(x => x.ui.home());
+    ok('back outside Naranja wakes up', await sceneOpen() && await play('lamp', { pick: [1], pics: ['ask', 5] }));
+
+    // another island, and one that is closed
+    await put(4, 0);
+    await tap(page.locator('.h-story__btn'), { after: 900 });
+    await shot('notebook-far');
+    await tap(page.getByRole('button', { name: '¡Vamos!' }).first(), { after: 1200 });
+    ok('"¡Vamos!" to another island is the map with that island marked', (await now()).stack.includes('map') && (await page.locator('.s-map__card.is-marked').count()) === 1);
+    await shot('map');
+
+    // find
+    await put(2, 3, { island: 'coral', at: { x: -9.2, z: 5.4 } });
+    await wait(stub ? 200 : 1500);
+    await shot('find');
+    for (let i = 0; i < 3; i++) {
+      if (stub) await s((x, i) => x.world.fire('storyPick', { id: i }), i);
+      else { const at = [[-9.2, 3.4], [2.6, 6.2], [10.4, -1.4]][i]; await s((x, a) => { void x.world.walkTo({ x: a[0], z: a[1] }); }, at); await waitFor((x, n) => { const st = x.store.get(); return x.selectors.campaignNow(st, x.app.game.env(), st.activeProfile).have >= n; }, i + 1, 40000); }
+      await wait(200);
+      if (i === 1) await shot('find-2');
+    }
+    ok('three shells found', (await step()) === '2:3!', await step());
+    ok('and their scene', await sceneOpen() && await play('shells', {}));
+
+    // catch
+    await put(2, 5, { island: 'coral' });
+    await s(x => x.ui.open('fishing', { spot: 'co_fish_pier' })); await wait(1500);
+    await shot('fishing');
+    const big = page.locator('.s-fish__btn');
+    for (let k = 0; k < 160 && !(await now()).stack.includes('scene'); k++) {
+      const ph = await page.evaluate(() => document.querySelector('.s-fish')?.getAttribute('data-state'));
+      if (ph === 'ready' || ph === 'bite' || ph === 'reel') await big.tap({ force: true, timeout: 1500 }).catch(() => {});
+      await wait(ph === 'reel' ? 90 : 120);
+    }
+    ok('the first bite is Azul, without a fish card', await sceneOpen() && (await page.locator('.s-fish__card').count()) === 0);
+    ok('it is told', await play('azul', { pics: [0] }));
+
+    // still
+    await put(4, 3, { island: 'bosque' });
+    await tap(page.locator('.h-story__btn'), { after: 900 });
+    await tap(page.getByRole('button', { name: '¡Vamos!' }).first(), { after: 600 });
+    if (stub) await s(x => x.dev.teleport(0, -13.6));
+    await waitFor(x => x.ui.get().story?.still != null, null, 60000);
+    await waitFor(x => (x.ui.get().story?.still ?? 0) > 0.15);
+    ok('standing still fills the ring', (await s(x => x.ui.get().story?.still ?? 0)) > 0.15, String(await s(x => x.ui.get().story?.still)));
+    await shot('still');
+    ok('and Verde shows up', await sceneOpen() && await play('verde', { pick: [0, 0], pics: [0] }));
+
+    // count and event: other screens do them, and the scene follows on the island
+    await put(3, 1);
+    await s(x => { x.actions.winGame('hide', 1); }); await closeMoments();
+    ok('a round of Escondidas counts', await sceneOpen() && await play('hides', {}));
+    await s(x => { const st = x.store.get(), lib = x.selectors.library(st, x.app.game.env(), st.activeProfile); x.actions.finishStory(lib.shelves.flatMap(q => q.stories).find(q => q.open).id, 1, 1); }); await closeMoments();
+    ok('a story of the library counts', await sceneOpen() && await play('library', {}));
+    ok('the story went on', (await step()) === '3:3', await step());
+  }
+
+  // ───────────── the end ─────────────
+  if (part === 'all' || part === 'end') {
+    await put(7, 1, { at: { x: 3.4, z: -13 } });
+    await wait(stub ? 200 : 1500);
+    await shot('follow');
+    if (stub) { for (const left of [3, 2, 1, 0]) { await s((x, l) => x.world.fire('storyHop', { left: l }), left); await wait(200); if (left === 2) await shot('line'); } await s(x => x.world.fire('interact', { target: { kind: 'story', id: '7:1' } })); }
+    else {
+      for (const p of [[3.4, -19.4], [4.8, -8.6], [-4.6, 2.2], [3.6, 11.6]]) { const hop = page.evaluate(() => new Promise(r => { const off = window.__shimu.world.on('storyHop', () => { off(); r(true); }); setTimeout(() => r(false), 45000); })); await s((x, a) => { void x.world.walkTo({ x: a[0], z: a[1] }); }, p); ok('Bruma flits on', await hop); await wait(900); await shot(`follow-${p[1]}`); }
+      ok('the drops lead to where she is', await s(x => x.ui.get().story.hop === 4));
+      await s(x => { void x.world.walkTo({ x: -2.8, z: 20.4 }); }); await waitFor(x => x.ui.get().near?.target?.kind === 'story', null, 45000); await shot('bruma-near'); await s(x => x.world.useNearest());
+    }
+    ok('Bruma waits to be spoken to', await sceneOpen());
+    ok('she says yes', await play('bruma', { pick: [2], pics: [0, 'ask'] }));
+    ok('she goes along', (await now()).along === 'bruma');
+    await s(x => x.dev.teleport(3.3, -13)); await wait(stub ? 200 : 1500);
+    await use({ kind: 'spot', id: 'lighthouse', service: 'none' });
+    ok('the last scene', await sceneOpen());
+    ok('the light is seen', await play('light', { pics: [0, 'ask', 'cue', 4, 6, 12, 'gift'] }));
+    ok('"Fin"', await page.waitForSelector('.m-card.is-big', { timeout: 9000 }).then(() => true, () => false));
+    await wait(2800);
+    ok('the card fits', (await fits('.m-card, .m-card .k-btn, .m-cast > *')).length === 0, String(await fits('.m-card, .m-card .k-btn, .m-cast > *')));
+    await shot('fin');
+    await tap(page.locator('.m-card .k-btn').last(), { after: 500 });
+    await closeMoments();
+    await wait(1200);
+    ok('the story is over', (await now()).state === 'over');
+    await shot('over');
+    await use({ kind: 'story', id: 'bruma' }); // (by name: a friend may stand nearer)
+    ok('Bruma has something to say today', await page.waitForSelector('.h-line', { timeout: 30000 }).then(() => true, () => false));
+    await shot('bruma-line');
+    await tap(page.locator('.h-story__btn'), { after: 900 });
+    await shot('notebook-over');
+  }
+
+  // ───────────── a scene and its place, and fast fingers ─────────────
+  if (part === 'all' || part === 'away') {
+    if (part === 'away') { await s(x => x.actions.devGrant({ stars: 200 })); await wait(7000); }
+    const go = async () => { await tap(page.locator('.h-story__btn'), { after: 900 }); await tap(page.locator('.s-story__go'), { after: 900 }); };
+    const stays = async ms => { for (let i = 0; i < ms / 200; i++) { if ((await now()).stack.length) return false; await wait(200); } return true; };
+    // Azul: fished up, left with "Luego"
+    await put(2, 5, { island: 'coral' });
+    await s(x => { x.dev.teleport(21, -1); x.ui.open('fishing', { spot: 'co_fish_pier' }); }); await wait(700);
+    await s(x => { x.actions.storyReach('catch'); x.app.ui.replace('scene', {}); });
+    ok('Azul speaks', await sceneOpen());
+    await wait(500);
+    await tap(page.getByRole('button', { name: 'Luego' }), { after: 300 });
+    ok('left once, her scene waits', await stays(3500));
+    // Rojo's homecoming waits on another island
+    await put(0, 4, { island: 'coral', met: 1 });
+    ok('the light of the Faro is not told on another island', await stays(3000));
+    await shot('away');
+    await go();
+    ok('the notebook shows the island on the map', (await now()).stack.includes('map') && (await page.locator('.s-map__card.is-marked').count()) === 1);
+    await shot('away-map');
+    await put(0, 4, { met: 1, at: { x: 0, z: 8 } });
+    if (!stub) {
+      ok('nor far from the Faro', await stays(2500));
+      await shot('away-far');
+      await go();
+      ok('"¡A ver qué pasa!" walks there and it begins', await sceneOpen() && (await s(x => { const p = x.world.playerPos(); return p.z < -10; })), JSON.stringify(await s(x => x.world.playerPos())));
+    } else await go();
+    // a finger on the bubble that never stops: the card of the chapter is still there to be seen
+    const c = await page.locator('.s-scene .k-say__card').first().boundingBox().catch(() => null);
+    let card = false;
+    for (const t0 = Date.now(); Date.now() - t0 < 180000 && !card;) {
+      card = (await page.locator('.m-card__title').count()) > 0;
+      if (!card) await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+      await wait(120);
+    }
+    for (let k = 0; k < 4; k++) { await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2); await wait(120); }
+    ok('the card of the chapter is still there', card && (await page.locator('.m-card__title').textContent()) === 'La noche gris');
+    await wait(1600);
+    await shot('fast-card');
+    await closeMoments();
+    // the same finger where an answer comes up: nothing is chosen until it rests
+    await put(0, 0, { met: 1, at: { x: 1, z: -13 } });
+    ok('the scene at the Faro, near it, begins by itself', await sceneOpen());
+    // (tapped from inside the page, from the moment the answers come up: a slow machine would space real taps out)
+    const beat = () => page.evaluate(() => document.querySelector('.s-scene')?.dataset.beat);
+    await page.evaluate(() => {
+      window.__fast = new Promise(done => {
+        let n = 0, last = 0, gap = 0, from = null;
+        const id = setInterval(() => {
+          const b = document.querySelector('.s-scene .is-ask .k-say__choices button'), at = document.querySelector('.s-scene')?.dataset.beat;
+          if (!b && !n) return;
+          const t = performance.now();
+          if (n) gap = Math.max(gap, t - last); else from = at;
+          last = t;
+          if (n && at !== from) { clearInterval(id); done({ n, gap, held: false }); return; }
+          b.click();
+          if (++n >= 12) { clearInterval(id); setTimeout(() => done({ n, gap, held: document.querySelector('.s-scene')?.dataset.beat === from }), 60); }
+        }, 90);
+      });
+    });
+    let fast = null;
+    void page.evaluate(() => window.__fast).then(r => { fast = r; });
+    for (const t0 = Date.now(); Date.now() - t0 < 120000 && !fast;) { if (!(await page.locator('.s-scene .is-ask .k-say__choices').count())) await page.locator('.s-scene .k-say__card').first().tap({ force: true, position: { x: 24, y: 40 } }).catch(() => {}); await wait(120); }
+    ok('a finger that never rests answers nothing', !!fast?.held, JSON.stringify(fast));
+    await shot('fast-ask');
+    const was = await beat();
+    await wait(800);
+    await page.locator('.s-scene .is-ask .k-say__choices button').first().tap({ force: true });
+    await wait(900);
+    ok('one tap after a rest does', (await beat()) !== was);
+    // following Bruma: "¡Vamos!" goes to where she is now
+    if (!stub) {
+      await put(7, 1, { at: { x: 3.4, z: -13 } });
+      await s(x => { void x.world.walkTo({ x: 3.4, z: -19 }); });
+      ok('Bruma flits on', await waitFor(x => x.ui.get().story.hop === 1, null, 60000));
+      await waitFor(x => !x.ui.get().moving); await wait(600);
+      await shot('hop-trail');
+      await go();
+      ok('"¡Vamos!" leads to where she is', await waitFor(x => x.ui.get().story.hop >= 2, null, 60000), JSON.stringify(await s(x => x.world.playerPos())));
+    }
+  }
+  odd = [...new Set(odd)];
+  ok('nothing of a scene ever leaves the screen', !odd.length, odd.join(', '));
+  if (fails.length) throw new Error(`${fails.length} checks failed: ${fails.join(' | ')}`);
+}

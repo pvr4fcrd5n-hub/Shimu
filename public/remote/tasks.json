@@ -99,11 +99,35 @@
       "gift": { "boxes": ["small"] }
     },
     {
+      "id": "novedades-14",
+      "to": "all",
+      "from": "Capitán Brisa",
+      "title": "¡Un mapa del tesoro!",
+      "body": "¡Ahoy! Encontré diez mapas viejísimos dentro de una botella. Te espero en mi Mesa de mapas, al este de la isla: te doy un mapa y una pista, y tú buscas dónde cavar. Unas pistas se cuentan en pasos, otras hablan del norte y del sur, y algunas están en inglés. Si vas bien, oirás «hot!»; si te alejas, «cold!». Cada tesoro abre el mapa que sigue. Te dejo una cajita para guardar la arena. ¡Buen viento!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-15",
+      "to": "all",
+      "from": "Lumi",
+      "title": "El secreto del Faro",
+      "body": "¡Psst! Es un secreto. Anoche el Faro hizo «clic», luego hizo «clac»… ¡y hoy su luz amaneció gris! Los siete colores ya no están. Necesito a alguien que busque pistas conmigo por todas las islas. Toca el botón redondo del Faro y se abre nuestro cuaderno: ahí se pegan las pistas. Son ocho capítulos, y cada uno se abre con la luz de tus tareas. Te dejo una cajita. ¿Me ayudas?",
+      "gift": { "boxes": ["small"] }
+    },
+    {
       "id": "novedades-16",
       "to": "all",
       "from": "Castor",
       "title": "¡Arrancan las carreras!",
       "body": "¡Hola! Medí, corté, lijé… ¡y me salieron seis carritos! Con ellos corremos alrededor de planetitas de verdad. Mientras manejas aparece una pregunta y tres burbujas: atraviesa la que tiene la respuesta y sales volando. Con diez rayitos se enciende el turbo. Al principio hay un planeta abierto, y tus estrellas abren los demás. Te espero junto al globo de las banderitas. Te dejo una cajita con tornillos… digo, ¡con un regalo!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-17",
+      "to": "all",
+      "from": "Mimi",
+      "title": "¡La Boutique creció!",
+      "body": "¡Zuuum, noticia voladora! La Boutique estrena tres cosas. Un catálogo con toda la ropa: marca tres deseos con un corazón y pronto llegan a la tienda. Una mesa para pintar tu ropa del color que quieras. Y paseos: triciclo, patineta… ¡y hasta una nube! Además, Castor quiere construir una Rueda de la Fortuna gigante. Cada quien pone las perlas que quiera y entre todos la terminamos. Está al oeste de la isla. Te dejo una cajita. ¡Zuuum!",
       "gift": { "boxes": ["small"] }
     }
   ]

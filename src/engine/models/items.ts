@@ -13,3 +13,4 @@ import './items/icons';
 import './items/cumbre';
 import './items/fish';
 import './items/potions';
+import './items/campaign';

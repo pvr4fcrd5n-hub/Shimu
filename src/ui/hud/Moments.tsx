@@ -1,6 +1,7 @@
 /**
  * Celebration moments (`ui.moments`), one at a time, big and joyful: level up, día completo,
- * a new island, a complete collection, a friend's new heart, a streak milestone, a team goal.
+ * a new island, a complete collection, a friend's new heart, a streak milestone, a team goal, a chapter
+ * of El secreto del Faro (a longer card with everybody at its end).
  * "¡Genial!" → `dismissMoment(app)`.
  *
  * A moment waits for a calm screen: not while the travel curtain is up, not during Lumi's welcome,
@@ -19,6 +20,8 @@ import { IslandArt } from '../screens/map/IslandArt';
 import { useApp, useSave, useThumb, useUi, type App } from '../app/context';
 import { screenDef } from '../app/screens';
 import type { Moment, ScreenId } from '../app/uiState';
+import { Face, SPARKS } from '../screens/story/Faces';
+import { Rainbow } from '../screens/story/Rainbow';
 import { Lumi } from './Lumi';
 import { useWelcomeOpen } from './util';
 import './moments.css';
@@ -76,6 +79,11 @@ function PieceThumb({ item }: { item: ItemId }) {
   return <span class="m-piece">{url ? <img src={url} alt="" /> : <Icon name="sparkle" size={30} />}</span>;
 }
 
+function CastFace({ npc }: { npc: string }) {
+  const url = useThumb({ kind: 'npc', npc, size: 96 });
+  return <span class="m-cast__npc">{url && <img src={url} alt="" />}</span>;
+}
+
 interface View {
   eyebrow: string;
   title: string;
@@ -87,6 +95,10 @@ interface View {
   /** Optional second action. */
   go?: { label: string; icon: IconName; run: () => void };
   ok?: string;
+  /** The card is a little wider and taller (the end of the story). */
+  big?: boolean;
+  /** Its button comes this much later (ms): the finger that tapped through a scene would close the card unseen. */
+  rest?: number;
 }
 
 function medal(icon: IconName, tone: Tone, label?: string) {
@@ -167,6 +179,25 @@ function useView(m: Moment): View {
         art: medal('lighthouse', 'honey'), reward: e.reward,
       };
     }
+    case 'story_chapter': {
+      const story = data.campaign, c = story?.chapters[e.chapter];
+      const spark = SPARKS.findIndex(s => s.id === c?.spark), who = SPARKS[spark];
+      const lamp = SPARKS.map(s => !!story?.chapters.some((x, i) => i <= e.chapter && x.spark === s.id));
+      if (who) {
+        return {
+          eyebrow: `Capítulo ${e.chapter + 1}`, title: c?.title ?? '', tone: 'lilac', text: `¡${who.name} ya está en casa!`,
+          art: <span class="m-art__bow"><Rainbow lamp={lamp} fresh={spark} faces={false} /><Face who={who.id} feel="cheer" size={92} class="m-art__spark" /></span>,
+          reward: e.reward, ok: '¡Qué bien!', rest: 1200,
+        };
+      }
+      return {
+        eyebrow: 'El secreto del Faro', title: 'Fin', tone: 'lilac', big: true,
+        text: '¡Resolviste el misterio! Gracias por buscar, por escuchar y por no dejar a nadie solo.',
+        art: <span class="m-art__bow is-end"><Rainbow lamp={lamp} faces={false} /><Face who="bruma" feel="happy" size={96} class="m-art__spark" /></span>,
+        extra: <span class="m-cast" aria-hidden="true">{SPARKS.map(s => <Face key={s.id} who={s.id} feel="cheer" size={44} />)}{Object.keys(data.npcs).map(n => <CastFace key={n} npc={n} />)}</span>,
+        reward: e.reward, ok: '¡Gracias a ti!', rest: 2400,
+      };
+    }
     default:
       // an event this card does not know yet: still a happy, wordless celebration (never an id)
       return { eyebrow: '¡Sorpresa!', title: '¡Bien hecho!', tone: 'honey', art: medal('sparkle', 'honey') };
@@ -177,18 +208,20 @@ function MomentCard({ m, more }: { m: Moment; more: number }) {
   const app = useApp();
   const v = useView(m);
   const card = useRef<HTMLDivElement>(null);
+  const [resting, setResting] = useState(!!v.rest);
 
   useEffect(() => {
     const t = setTimeout(() => {
       confetti({ origin: card.current ?? undefined, count: 70 });
     }, 180);
-    return () => clearTimeout(t);
+    const r = v.rest ? setTimeout(() => setResting(false), v.rest) : 0;
+    return () => { clearTimeout(t); clearTimeout(r); };
   }, [m.key]);
 
   return (
     <div class="m-host" role="dialog" aria-modal="true" aria-labelledby={`m-t-${m.key}`}>
       <div class="m-scrim" />
-      <div class={cx('m-card', `tone-${v.tone}`)} ref={card} key={m.key}>
+      <div class={cx('m-card', `tone-${v.tone}`, v.big && 'is-big')} ref={card} key={m.key}>
         <Lumi mood="cheer" size={78} glow class="m-card__lumi" />
         <span class="m-card__eyebrow u-washi">{v.eyebrow}</span>
         <div class="m-art">
@@ -208,7 +241,7 @@ function MomentCard({ m, more }: { m: Moment; more: number }) {
             {more === 1 ? '¡Hay una sorpresa más!' : `¡Hay ${more} sorpresas más!`}
           </p>
         )}
-        <div class="m-card__actions">
+        <div class={cx('m-card__actions', resting && 'is-resting')}>
           {v.go && <Button variant="primary" size="lg" icon={v.go.icon} onClick={v.go.run} block>{v.go.label}</Button>}
           <Button variant={v.go ? 'secondary' : 'primary'} size="lg" icon={v.go ? undefined : 'sparkle'} block class="m-card__ok"
             onClick={() => dismissMoment(app)}>
@@ -226,7 +259,7 @@ const AFTER_SCREEN_MS = 2400;
 // (a lesson ends with its own summary and prizes: a level-up waits until the child closes it;
 //  a chat with a friend is never interrupted: the new heart shows when they say goodbye;
 //  a treasure hunt pays when the hole is dug, and nothing may cover the chest that comes out of it)
-const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk', 'maps', 'race']);
+const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk', 'maps', 'race', 'scene']);
 
 let showing: Moment | null = null;
 const showingSubs = new Set<(v: boolean) => void>();

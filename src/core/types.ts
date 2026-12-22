@@ -969,6 +969,8 @@ export type GameEvent =
   | { type: 'box_opened'; profile: ProfileId; loot: BoxLoot }
   | { type: 'room_expanded'; profile: ProfileId; size: number }
   | { type: 'item_new'; profile: ProfileId; item: ItemId }
+  /** El secreto del Faro: the chapter at `chapter` (its place in the story) was finished; `reward` is what it paid. */
+  | { type: 'story_chapter'; profile: ProfileId; chapter: number; reward: Reward }
   | { type: 'new_day'; profile: ProfileId; day: DayKey }
   | { type: 'save_error'; message: string }
   /** Family cloud: this player now plays on another device (it became a copy here). If it was playing, `activeProfile` is now null. */

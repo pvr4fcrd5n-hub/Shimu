@@ -18,6 +18,8 @@ const FIRST_VOICE = 'ximena', ENGLISH = 'zoey';
 const WHO: Record<string, string> = {
   tula: 'ximena', robin: 'rebeca', castor: 'leonel', luna: 'danae', coco: 'jimena', tito: 'lalo', brisa: 'aldo', mimi: 'rebeca',
   olita: 'danae', pino: 'ulises', estela: 'ximena', mora: 'rebeca', lumi: 'danae', cuento: 'nico',
+  // El secreto del Faro: the seven colours, and Bruma
+  rojo: 'lalo', naranja: 'jimena', amarillo: 'nico', verde: 'ulises', azul: 'danae', anil: 'leonel', violeta: 'rebeca', bruma: 'ximena',
 };
 const WHO_ENGLISH: Record<string, string> = { robin: 'harper' };
 

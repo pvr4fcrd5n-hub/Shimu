@@ -231,6 +231,15 @@ function buildMarker(kind: MarkerKind): THREE.BufferGeometry {
     g.cyl(0.118, 0.118, 0.05, { at: [0, 0.035, z + 0.006], rot: [Math.PI / 2, 0, 0], c: '#FFC94F' }, 18);
     g.cyl(0.092, 0.092, 0.05, { at: [0, 0.035, z + 0.016], rot: [Math.PI / 2, 0, 0], c: '#FFE27A' }, 18);
     g.star(0.07, 0.03, { at: [0, 0.035, z + 0.04], c: '#FFFFFF' });
+  } else if (kind === 'story') {
+    // a small lamp, and the colours it looks for all around
+    ['#F2636B', '#FF9A4D', '#FFD54A', '#7BCB6B', '#4FA8E8', '#5560C8', '#A673E0'].forEach((c, i) => {
+      const a = Math.PI / 2 + 0.45 - (i / 7) * Math.PI * 2;
+      g.ball(0.044, { at: [Math.cos(a) * 0.17, Math.sin(a) * 0.17, z - 0.012], s: [1, 1, 0.6], c }, 10);
+    });
+    g.ball(0.08, { at: [0, 0.006, z + 0.012], s: [1, 1.05, 0.7], c: { y: ['#FFC94F', '#FFF1B0'] }, glow: 0.5 }, 14);
+    g.cyl(0.062, 0.072, 0.03, { at: [0, -0.076, z + 0.012], c: '#8E6BB8' }, 14);
+    g.cone(0.076, 0.055, { at: [0, 0.095, z + 0.012], c: '#8E6BB8' }, 14);
   } else g.star(0.15, 0.06, { at: [0, 0, z + 0.01], c: '#FFC94F' });
   geo = g.build();
   markerGeo.set(kind, geo);

@@ -3,7 +3,7 @@
  * celebration "moments", and what the 3D world tells the HUD (nearby target, joystick, tapped word).
  * Screens never talk to each other: they open/close through this API.
  */
-import type { GameEvent, HomePlace, ItemId, NpcId, PackId, ProfileId, QuestId, StudyMode } from '../../core/types';
+import type { GameEvent, HomePlace, IslandId, ItemId, NpcId, PackId, ProfileId, QuestId, StudyMode } from '../../core/types';
 import type { InteractTarget, ViewInsets } from '../../engine/api';
 
 /** Every screen of the game and the props it takes. A screen module registers itself with `defineScreen`. */
@@ -17,7 +17,8 @@ export interface ScreenProps {
   /** Mi día: Tareas de hoy / Aventuras / Estudio, Regalo del día, ¡Día completo! */
   quests: { tab?: 'life' | 'island' | 'study' };
   /** Ropero: dress the avatar (3D studio behind). */
-  wardrobe: { slot?: string };
+  /** `item`: its piece shown first (the story's hat). */
+  wardrobe: { slot?: string; item?: ItemId };
   /** Mochila: finds, gifts, seeds, gift boxes. */
   bag: { tab?: 'finds' | 'seeds' | 'boxes' | 'potions' | 'other' };
   /** Álbum: finds by kind with their English word, collections, stickers. */
@@ -25,7 +26,8 @@ export interface ScreenProps {
   /** Opening one gift box (interactive shake → loot). No boxId = the next unopened box. */
   box: { boxId?: string };
   /** Globo de Capitán Brisa: travel between islands. */
-  map: Record<string, never>;
+  /** `mark`: the island the story goes on, pointed out. */
+  map: { mark?: IslandId };
   /** Tiendita de Tito: buy seeds/treats, buy furniture (Muebles), sell finds. */
   /** `section: 'garden'` = Muebles, scrolled to "Para tu jardín". */
   shop: { tab?: 'buy' | 'furniture' | 'sell'; section?: 'garden' };
@@ -54,7 +56,7 @@ export interface ScreenProps {
    * `owner` = visiting that sibling's room (read-only). `edit` opens straight into "Decorar".
    * `place: 'garden'` starts out in the garden instead of inside the house.
    */
-  room: { owner?: ProfileId; edit?: boolean; place?: HomePlace };
+  room: { owner?: ProfileId; edit?: boolean; place?: HomePlace; /** with `edit`: this piece from "Mis muebles" in hand. */ item?: ItemId };
   /** Fiesta: the piñata and the Rosca de Reyes. */
   pinata: Record<string, never>;
   rosca: Record<string, never>;
@@ -96,6 +98,10 @@ export interface ScreenProps {
    * questions, and how it went. `planet`: show that one first.
    */
   race: { planet?: 'pradera' | 'playa' | 'dulce' | 'nieve' | 'luna' };
+  /** El cuaderno del Faro (full): the story's chapters, its clues and the rainbow of the colours that came home. */
+  story: Record<string, never>;
+  /** One scene of the story (bare, world mode 'story'): the one that waits, or with `opening` Lumi's words that begin a chapter. */
+  scene: { opening?: boolean };
   /**
    * A study lesson (full screen). `quest` = one of today's study quests; `practice` = extra practice without a quest.
    * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.
@@ -110,7 +116,7 @@ export type ScreenId = keyof ScreenProps;
 export interface ScreenEntry<K extends ScreenId = ScreenId> { key: number; id: K; props: ScreenProps[K] }
 
 /** Game events that deserve a full-screen celebration, shown one at a time over everything. */
-export type MomentEvent = Extract<GameEvent, { type: 'level_up' | 'day_complete' | 'island_unlocked' | 'collection_complete' | 'friend_level' | 'streak' | 'team_goal' }>;
+export type MomentEvent = Extract<GameEvent, { type: 'level_up' | 'day_complete' | 'island_unlocked' | 'collection_complete' | 'friend_level' | 'streak' | 'team_goal' | 'story_chapter' }>;
 export interface Moment { key: number; event: MomentEvent }
 
 export interface UiState {
@@ -142,6 +148,19 @@ export interface UiState {
   cover?: Partial<ViewInsets> | null;
   /** The top screen is a game played by walking about the island (Escondidas, Mapas del tesoro) or by steering in it (Carreras): fingers reach the world. That screen clears it. */
   walk?: boolean;
+  /** What the story does on the island now (src/app/story.ts writes it, src/ui/hud/StoryHud.tsx shows it). */
+  story?: StoryUi;
+}
+
+export interface StoryUi {
+  /** Standing still: how full the ring is (0 … 1); null = not that kind of step, or not there yet. */
+  still: number | null;
+  /** Something Lumi says while a step is being done. */
+  line: { key: number; who: 'lumi' | 'bruma'; text: string } | null;
+  /** The step (`stepKey`) whose way is shown on the ground: it began just now, or "¡Vamos!" was tapped. */
+  way: string | null;
+  /** `follow`: the point of the step where Bruma is now. */
+  hop: number;
 }
 
 export interface RoomUi {
@@ -151,6 +170,9 @@ export interface RoomUi {
   selected: { uid: string; item: ItemId } | null;
   insets: Partial<ViewInsets>;
 }
+
+/** Nothing going on. */
+export const STORY_QUIET: StoryUi = { still: null, line: null, way: null, hop: 0 };
 
 export interface UiApi {
   get(): UiState;

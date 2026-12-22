@@ -167,7 +167,7 @@ export function eggProgress(p: Profile): EggProgress | null {
 }
 
 /** Was there a day, from `day` on, with nothing left to do? (Today, or one the history remembers.) */
-function wholeDaySince(p: Profile, day: DayKey): boolean {
+export function wholeDaySince(p: Profile, day: DayKey): boolean {
   if (p.day.day >= day && dayStatusOf(p, p.day.day).complete) return true;
   return Object.entries(p.history).some(([d, s]) => {
     const total = s.lifeTotal + s.studyTotal;

@@ -5,6 +5,7 @@
  */
 import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
+import type { Feel, SceneCue, SparkId, Voice as StoryVoice } from '../data/campaign/types';
 import type { FamilyCast } from '../data/stories/family';
 import type { Story, StoryMeta } from '../data/stories/types';
 
@@ -33,15 +34,19 @@ export type { SpotService };
  *           `wheel(cue)`; nothing in it is tapped
  * race      Carrera de Planetitas: soap-box carts round a little planet (`setRace`). The finger steers and the
  *           race runs by itself, telling what happens (`raceAsk`, `raceGate`…). Driven by `race(cue)`
+ * story     a scene of "El secreto del Faro" on the island: the player and whoever speaks, side by side, with
+ *           room for the words; at the Faro the camera follows the light. Input off. Driven by `story(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
   | { kind: 'visitor'; id: ProfileId }
   /** The runaway book of the Biblioteca Mágica (`setRunaway`), once it is tired of flying. */
   | { kind: 'book'; id: string }
+  /** The story (`setStory`): Bruma or a colour that waits, within reach. */
+  | { kind: 'story'; id: string }
   /** Escondidas (`setHide`): a friend still hidden, within reach. */
   | { kind: 'hider'; id: NpcId }
   | { kind: 'spot'; id: string; service: SpotService };
@@ -304,8 +309,43 @@ export type EmoteName = 'wave' | 'cheer' | 'dance' | 'sit' | 'think' | 'sad' | '
 
 export type CelebrateKind = 'confetti' | 'hearts' | 'sparkle' | 'levelup' | 'stars';
 
-/** 'party' is a rosette: somebody finished their whole day (shown over a sibling's casita). */
-export type MarkerKind = 'study' | 'island' | 'life' | 'mail' | 'gift' | 'new' | 'party';
+/** 'party' is a rosette: somebody finished their whole day (shown over a sibling's casita). 'story' is a little lamp: El secreto del Faro goes on here. */
+export type MarkerKind = 'study' | 'island' | 'life' | 'mail' | 'gift' | 'new' | 'party' | 'story';
+
+
+/**
+ * "El secreto del Faro" on the islands: everything the story has in the world, as it should be now
+ * (the rules say what, src/engine/world/story.ts draws it).
+ */
+export interface StoryShow {
+  /** The colours back in the lamp, in the order of the rainbow (red first): 7 flags. Lit on Isla Shimu. */
+  lamp: boolean[];
+  /** The story is over: the beam crosses the sky and Bruma lives at the Faro (use her: kind 'story', id 'bruma'). */
+  over: boolean;
+  /** Who goes along with the player, floating behind, until they get to the Faro. */
+  along: SparkId | 'bruma' | null;
+  /** Who waits at a place of this island, to be seen from afar. */
+  waits: { who: SparkId | 'bruma'; at: Vec2 } | null;
+  /** Things of the story to pick up on this island (`storyPick`); `id` is their index in the step. */
+  things: { id: number; model: string; label: string; at: Vec2 }[];
+  /** Bruma, who flits from point to point when the player comes near (`storyHop`) and stays at the last one, where she can be used. */
+  flees: { id: string; at: Vec2[] } | null;
+  /** A trail of dew on the ground from the player to here (null = none): it shows the way to little ones. */
+  trail: Vec2 | null;
+}
+
+/**
+ * A moment of a scene. The screen owns the words and the timing; every cue is safe at any time.
+ *   open    a scene begins at `at` (null = where the player stands): the camera frames the player and whoever speaks
+ *   say     this one speaks now, feeling so: a friend of the island turns and talks, a colour or Bruma floats in beside the player
+ *   cue     see `SceneCue` in src/data/campaign/types.ts; resolves for the screen as `storyDone` when it has been seen
+ *   close   the scene is over: whoever floated in goes
+ */
+export type StoryCue =
+  | { op: 'open'; at: { npc: NpcId } | { spot: string } | { at: Vec2 } | null }
+  | { op: 'say'; who: StoryVoice; feel: Feel }
+  | { op: 'cue'; cue: SceneCue; spark?: SparkId }
+  | { op: 'close' };
 
 export interface WorldEvents {
   /** First frame of the current island/mode is on screen. */
@@ -324,6 +364,12 @@ export interface WorldEvents {
   visit: { spot: string };
   /** Finished arriving on an island. */
   arrive: { island: IslandId };
+  /** The story: one of `things` was picked up. */
+  storyPick: { id: number };
+  /** The story: Bruma flitted to her next point; `left` = how many she still has (0 = she stays there). */
+  storyHop: { left: number };
+  /** The story: a `cue` of a scene has been seen to the end. */
+  storyDone: { cue: SceneCue };
   /** Tapped a labelled world object (ambient English). */
   label: { es: string; en: string };
   /** The floating joystick changed (for drawing it in the HUD). null = hidden. */
@@ -555,6 +601,10 @@ export interface WorldApi {
   setMaps(hunt: MapsShow | null): void;
   /** The next moment of the hunt (see `MapsCue`). Ignored without one. */
   maps(cue: MapsCue): void;
+  /** The story's things on the islands. Safe to call again whenever it changes; null = no story. */
+  setStory(show: StoryShow | null): void;
+  /** The next moment of a scene of the story (see `StoryCue`). */
+  story(cue: StoryCue): void;
   /** Who reads and which books fly in 'library' mode. Safe to call again whenever it changes. */
   setLibrary(show: LibraryShow): void;
   /** 'library' mode: the next moment (see `LibraryCue`). Ignored in other modes. */

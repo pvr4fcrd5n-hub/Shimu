@@ -422,3 +422,5 @@
 @media (max-aspect-ratio: 9/10) and (max-height: 740px) {
   .s-wr { --slot-disc: 42px; }
 }
+/* the piece the story asks for */
+.s-wr__cell.is-asked { border-radius: var(--r-lg); animation: k-bob 1.2s var(--ease-in-out) infinite !important; filter: drop-shadow(0 0 6px var(--c-lemon)) drop-shadow(0 0 2px var(--c-honey)); }

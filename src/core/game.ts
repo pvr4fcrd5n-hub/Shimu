@@ -56,6 +56,7 @@ import * as race from './race';
 import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
+import * as campaign from './campaign';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
 import { createRng, seedFrom } from './util/rng';
@@ -251,6 +252,15 @@ export interface GameActions {
   /** Buy a cart with pearls (it becomes the chosen one), or choose one that is already theirs. Only a look. */
   buyRaceCart(cart: race.RaceCartId): Result<{ cart: race.RaceCartId; cost: number }>;
   chooseRaceCart(cart: race.RaceCartId): Result<{ cart: race.RaceCartId }>;
+  // ── El secreto del Faro (core/campaign.ts) ──
+  /** The next chapter's opening was seen: its first step begins. */
+  startChapter(): Result<{ chapter: number }>;
+  /** The goal of the open step was reached on the island (its scene waits, also after closing the app). */
+  storyReach(what: campaign.StoryReach): Result;
+  /** Picked up the thing number `i` of the open step. */
+  storyPick(i: number): Result<{ have: number; need: number }>;
+  /** The scene of that step was seen to the end: its gift, the next step, or the end of the chapter with its prize. */
+  sceneSeen(at: { chapter: number; step: number }): Result<{ ended: boolean }>;
   // ── Mi mascota (core/pet.ts) ──
   /** Choose an egg (only without a pet; for keeps). */
   petChoose(species: PetSpeciesId): Result<pet.PetChooseResult>;
@@ -491,7 +501,7 @@ function createBootBus(): BootBus {
 /** Events after which the save is written at once instead of debounced. */
 const IMPORTANT = new Set<GameEvent['type']>([
   'quest_done', 'quest_pending', 'day_complete', 'level_up', 'box_opened', 'island_unlocked', 'team_goal',
-  'collection_complete', 'friend_level', 'letter', 'streak', 'room_expanded',
+  'collection_complete', 'friend_level', 'letter', 'streak', 'room_expanded', 'story_chapter',
 ]);
 
 // ───────────── createGame ─────────────
@@ -587,7 +597,9 @@ export function createGame(opts: GameOptions): Game {
       const pid = s.activeProfile;
       if (!pid || !getProfile(s, pid)) return fail('not_found');
       quests.ensureDay(s, ctx, pid);
-      return fn(s, ctx, pid);
+      const r = fn(s, ctx, pid);
+      campaign.settleStory(s, ctx, s.profiles[pid]);
+      return r;
     }, important);
 
   /** An island-quest world event on the active profile. */
@@ -715,6 +727,10 @@ export function createGame(opts: GameOptions): Game {
     finishRace: end => mine('finishRace', (s, ctx, pid) => race.finishRace(s, ctx, pid, end), true),
     buyRaceCart: cart => mine('buyRaceCart', (s, ctx, pid) => race.buyRaceCart(s, ctx, pid, cart), true),
     chooseRaceCart: cart => mine('chooseRaceCart', (s, ctx, pid) => race.chooseRaceCart(s, ctx, pid, cart)),
+    startChapter: () => mine('startChapter', (s, ctx, pid) => campaign.startChapter(s, ctx, pid), true),
+    storyReach: what => mine('storyReach', (s, ctx, pid) => campaign.storyReach(s, ctx, pid, what), true),
+    storyPick: i => mine('storyPick', (s, ctx, pid) => campaign.storyPick(s, ctx, pid, i), true),
+    sceneSeen: at => mine('sceneSeen', (s, ctx, pid) => campaign.sceneSeen(s, ctx, pid, at), true),
     petChoose: species => mine('petChoose', (s, ctx, pid) => pet.choosePet(s, ctx, pid, species), true),
     petHatch: () => mine('petHatch', (s, ctx, pid) => pet.hatchPet(s, ctx, pid), true),
     petName: name => mine('petName', (s, ctx, pid) => pet.namePet(s, ctx, pid, name), true),

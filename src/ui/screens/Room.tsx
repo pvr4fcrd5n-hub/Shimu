@@ -255,7 +255,7 @@ function RoomScreen({ props, close }: ScreenComponentProps<'room'>) {
 
       {edit && info && (
         <div class="s-room__dock" data-inset="dock">
-          <Tray info={info} key={place} />
+          <Tray info={info} asked={props.item} key={place} />
         </div>
       )}
       {edit && picked && <PickedBar key={picked.uid} name={picked.name} wall={picked.kind === 'wallhang'} onTurn={turn} onStore={store} />}

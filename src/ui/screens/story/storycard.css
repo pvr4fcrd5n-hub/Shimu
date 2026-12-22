@@ -1,0 +1,16 @@
+.t-story {
+  position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 10px 14px; margin-bottom: 18px; padding: 16px 16px 18px 26px;
+  border-radius: var(--r-xl); background: linear-gradient(160deg, #fff8e8, var(--c-lilac-soft)); box-shadow: var(--shadow-paper);
+}
+/* the notebook's stitches */
+.t-story::before { content: ''; position: absolute; left: 10px; top: 14px; bottom: 14px; border-left: 4px dashed #d98a6a; }
+.t-story__text { display: grid; gap: 3px; font-size: var(--fs-md); }
+.t-story__text small { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-sm); line-height: 1.15; color: var(--c-violet-ink); }
+.t-story__text b { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); line-height: 1.15; }
+.t-story__act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+.t-story__act > .k-btn { flex: 1 1 130px; }
+.t-story__spark { position: absolute; top: -8px; right: 12px; }
+@media (min-width: 640px) {
+  .t-story { grid-template-columns: 128px minmax(0, 1fr) auto; }
+  .t-story__act { grid-column: auto; flex-wrap: nowrap; }
+}

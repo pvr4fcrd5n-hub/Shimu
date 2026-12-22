@@ -456,6 +456,12 @@ export const LIBRARY_PIECES: ItemDef[] = [
   piece('o_wings_story', 'Alas de Cuento', 'wings_story', ['#7C62C8', '#FFF4DC', '#FFD36A'], 4, { sources: ['friend'], desc: 'Regalo de Tula. Cada pluma es una página que ya leíste.' }),
 ];
 
+/** What "El secreto del Faro" gives (src/data/campaign). Never sold, never in a box. */
+export const STORY_PIECES: ItemDef[] = [
+  piece('o_camp_hat', 'Gorra de Detective', 'hat_detective', ['#D9B48A', '#A8744E', P.berry], 3, { sources: ['quest'], desc: 'Era de la tía Casilda de Tula. Resolvió el caso del queso perdido.' }),
+  piece('o_camp_cape', 'Capa de Siete Colores', 'cape_rainbow', ['#DDE6FB', P.cloud, X.gold], 4, { sources: ['quest'], desc: 'La hizo Bruma, para cuando tengas frío.' }),
+];
+
 export const OUTFITS: ItemDef[] = [
   ...STARTER,
   ...Object.values(POOL_SETS).flat(),
@@ -469,4 +475,5 @@ export const OUTFITS: ItemDef[] = [
   ...POTION_PIECES,
   ...LIBRARY_PIECES,
   ...SECRET_PIECES,
+  ...STORY_PIECES,
 ];

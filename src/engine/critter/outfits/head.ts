@@ -163,6 +163,46 @@ def('head', 'hat_explorer', colors => {
   return { head: g };
 });
 
+// ── detective cap: soft cloth in six panels, a peak in front and behind, the ear flaps tied on top ──
+def('head', 'hat_detective', colors => {
+  const cloth = pick(colors, 0, '#D9B48A'), line = pick(colors, 1, '#A8744E'), bow = pick(colors, 2, '#E86A9E');
+  const g = new Geo(), a = col(cloth), b = col(line), hi = col(lighten(cloth, 0.3)), out = new THREE.Color();
+  // checks: two soft sets of lines, light one way and dark the other
+  const check = (u: number, v: number): THREE.Color => {
+    const f = (x: number): number => Math.min(1, Math.max(0, 1 - Math.abs(((x % 1) + 1) % 1 - 0.5) * 9));
+    return out.copy(a).lerp(b, f(u) * 0.42).lerp(b, f(v) * 0.42).lerp(hi, f(u + 0.5) * 0.4).lerp(hi, f(v + 0.5) * 0.4);
+  };
+  g.add(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.acos(0.09 / (SK.b + 0.05))), {
+    s: [SK.a + 0.026, SK.b + 0.05, SK.c + 0.026],
+    c: { fn: p => check((Math.atan2(p.x, p.z) / (Math.PI * 2)) * 12, p.y * 5.5) },
+  });
+  headBand(g, 0.095, 0.03, 0.014, { c: shade(line, 0.05) });
+  // the two peaks: soft half moons that droop a little
+  for (const m of [1, -1]) {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.155, 0); sh.quadraticCurveTo(-0.15, 0.13, 0, 0.142); sh.quadraticCurveTo(0.15, 0.13, 0.155, 0); sh.quadraticCurveTo(0, 0.06, -0.155, 0);
+    const geo = extrudeGeo(sh, 0.018, 0.007, 10).rotateX(Math.PI / 2);
+    const z = skullR(0.095) * SKZ;
+    g.add(geo, { at: [0, 0.098, m * (z - 0.018)], q: new THREE.Quaternion().setFromEuler(new THREE.Euler(m > 0 ? 0.2 : 0.42, m > 0 ? 0 : Math.PI, 0, 'YXZ')), c: { y: [shade(line, 0.1), lighten(line, 0.12)] } });
+  }
+  // the flaps go up over the sides and meet in a bow
+  for (const m of [-1, 1]) {
+    const path: V3[] = [];
+    for (let i = 0; i <= 8; i++) { const s = onSkull(m * 1.5, 0.1 + (i / 8) * (SK.b - 0.115), 0.058); path.push(s.at); }
+    path.push([m * 0.035, SK.b + 0.066, 0]);
+    g.blade(path, t => 0.082 * Math.pow(Math.cos(t * 1.35), 0.6), 0.018, { c: { fn: (_p, _n, t) => out.copy(b).lerp(hi, 0.12 + t * 0.3) } }, 16, [0, 0, 1]);
+  }
+  const knot: V3 = [0, SK.b + 0.082, 0];
+  for (const m of [-1, 1]) {
+    g.ball(1, { at: [m * 0.048, knot[1] + 0.014, 0.004], rot: [0, 0, m * 0.35], s: [0.044, 0.027, 0.02], c: { y: [shade(bow, 0.16), lighten(bow, 0.14)] } }, 12);
+    g.blade([[m * 0.01, knot[1], 0.008], [m * 0.04, knot[1] - 0.012, 0.05], [m * 0.052, knot[1] - 0.045, 0.092]], t => 0.014 + t * 0.004, 0.007, { c: shade(bow, 0.08), sway: [0.1, 0] }, 8, [0, 1, 0]);
+  }
+  g.ball(0.018, { at: [knot[0], knot[1] + 0.006, 0.01], c: lighten(bow, 0.2) }, 10);
+  const h = new Geo();
+  h.merge(g, { rot: [-0.05, 0, 0.03] });
+  return { head: h };
+});
+
 // ── wizard hat ──
 /** A blackberry: a cluster of shiny beads with a little green cap. */
 function berryAt(g: Geo, at: V3, r: number, c: ColorLike): void {

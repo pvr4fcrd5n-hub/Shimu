@@ -515,6 +515,23 @@ export const CONFIG = {
     missMs: 2300,
   },
 
+  // ── El secreto del Faro: the story (src/data/campaign, core/campaign.ts). ──
+  campaign: {
+    /** Tasks, lessons or Aventuras done since a chapter ended that light the next one (a whole day finished counts as enough). */
+    light: 2,
+    /** How near its place a step counts as reached (world units), and how near is near enough to stand still. */
+    reach: 2.6,
+    stillReach: 4,
+    /** `still`: moving empties the ring at this share of the pace standing fills it: gently, never back to zero at once. */
+    stillEase: 0.6,
+    /** A scene that is waiting starts this long after nothing else is on screen. */
+    sceneAfterMs: 700,
+    /** The longest a scene waits for the world to finish what a cue shows. */
+    cueMaxMs: 16000,
+    /** How long a line said on the island stays (Lumi's while a step is done, Bruma's of the day). */
+    lineMs: 5200,
+  },
+
   // ── Mi mascota: one pet per player, hatched from an egg by doing quests (docs/GAME_DESIGN.md "Mi mascota"). ──
   pet: {
     /** Quests of any kind completed after choosing the egg that hatch it. */

@@ -159,6 +159,7 @@ function WheelShowScreen({ props, close }: ScreenComponentProps<'wheelShow'>) {
       app.audio.sfx('dayComplete');
       confetti({ count: all ? 110 : 60 });
       setBuilt(true);
+      if (stage) app.say(stage.cheer, 'es', { who: DEF.builder });
     });
     app.world.wheel({ op: 'show', stage: props.stage });
     // a device that cannot show it (or takes too long) still gets the new building and the button

@@ -409,6 +409,19 @@ export class Island {
     return cost;
   }
 
+  /** Would a camera that goes straight from one place to the other pass through something? (The crown of a tree fills the lens before it is touched.) */
+  crosses(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+    const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay, bz - az) / 0.4));
+    const hit = (list: ViewBlocker[]): boolean => list.some(b => {
+      for (let i = 1; i < n; i++) {
+        const k = i / n, y = ay + (by - ay) * k;
+        if (y > b.bottom - 0.3 && y < b.top + 0.3 && Math.hypot(ax + (bx - ax) * k - b.x, az + (bz - az) * k - b.z) < b.r + 0.55) return true;
+      }
+      return false;
+    });
+    return hit(this.blockers) || (this.season === 'fiesta' && hit(this.festBlockers));
+  }
+
   /** Height of the surface a critter stands on: the ground, or a deck above it. */
   heightAt(x: number, z: number): number {
     const y = this.terrain.heightAt(x, z);
@@ -577,6 +590,11 @@ export class Island {
     this.beam = { cone, halo, level: 0.3 };
   }
 
+  /** The lamp of the Faro is the story's now (./story.ts): it lights it, or not, its own way. */
+  storyLamp = false;
+  /** How far the family has lit the Faro (0 … 1). */
+  get lightLevel(): number { return this.beam?.level ?? 0; }
+
   update(dt: number, t: number, night: number): void {
     for (const f of this.dyn) f(dt, t);
     for (const p of this.props) {
@@ -604,7 +622,8 @@ export class Island {
         f.obj.scale.setScalar(1);
       }
     }
-    if (this.beam) {
+    if (this.beam && this.storyLamp) this.beam.cone.visible = this.beam.halo.visible = false;
+    else if (this.beam) {
       const on = Math.max(0, night - 0.25) / 0.75, lv = 0.35 + this.beam.level * 0.65;
       this.beam.cone.visible = on > 0.02;
       this.beam.cone.rotation.y = t * 0.35;
