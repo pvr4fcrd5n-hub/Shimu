@@ -230,7 +230,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     else {
       for (const p of [[3.4, -19.4], [4.8, -8.6], [-4.6, 2.2], [3.6, 11.6]]) { const hop = page.evaluate(() => new Promise(r => { const off = window.__shimu.world.on('storyHop', () => { off(); r(true); }); setTimeout(() => r(false), 45000); })); await s((x, a) => { void x.world.walkTo({ x: a[0], z: a[1] }); }, p); ok('Bruma flits on', await hop); await wait(900); await shot(`follow-${p[1]}`); }
       ok('the drops lead to where she is', await s(x => x.ui.get().story.hop === 4));
-      await s(x => { void x.world.walkTo({ x: -2.8, z: 20.4 }); }); await waitFor(x => x.ui.get().near?.target?.kind === 'story', null, 45000); await shot('bruma-near'); await s(x => x.world.useNearest());
+      await s(x => { void x.world.walkTo({ x: -2.8, z: 20.4 }); }); await waitFor(x => { const p = x.world.playerPos(); return x.ui.get().near?.target?.kind === 'story' && Math.hypot(p.x + 2.8, p.z - 20.4) < 1.5; }, null, 60000); await shot('bruma-near'); await s(x => x.world.useNearest()); // (not while she flits past)
     }
     ok('Bruma waits to be spoken to', await sceneOpen());
     ok('she says yes', await play('bruma', { pick: [2], pics: [0, 'ask'] }));

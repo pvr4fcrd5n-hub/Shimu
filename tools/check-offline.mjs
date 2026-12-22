@@ -57,7 +57,9 @@ const recordings = existsSync(join(root, 'voces/index.json')) ? Object.keys(JSON
 /** Says a line that has a recording: who said it, and did it get to its end? */
 const hear = async () => {
   await page.waitForFunction(() => window.__shimu.app.audio.clips.count > 0, null, { timeout: 15000 });
-  await page.waitForTimeout(300);
+  // The first seconds draw a picture of every animal, and with software rendering a frame then lasts long enough
+  // for the device to take the line over (START_MS): wait until frames come quickly again.
+  await page.evaluate(() => new Promise(done => { let last = performance.now(), calm = 0; const t0 = last; const f = t => { calm = t - last < 120 ? calm + 1 : 0; last = t; if (calm > 12 || t - t0 > 30000) done(); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
   await page.mouse.click(5, 5);
   return page.evaluate(() => new Promise(done => {
     const play = HTMLMediaElement.prototype.play, by = { recording: 0, device: 0 }, speak = speechSynthesis.speak;
