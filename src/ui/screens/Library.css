@@ -136,6 +136,7 @@
 .s-lib__text.is-short p { font-size: calc(var(--fs-story) * 1.18); }
 .s-lib__w { border-radius: 7px; transition: background-color 90ms; }
 .s-lib__w.is-now { background: #ffe07a; box-shadow: 0 0 0 3px #ffe07a; }
+.s-lib__stay { white-space: nowrap; }
 .s-lib__mark {
   appearance: none;
   display: inline;

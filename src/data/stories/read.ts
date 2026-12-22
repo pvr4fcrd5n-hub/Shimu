@@ -22,6 +22,21 @@ export function textSegs(text: string, name: string): TextSeg[] {
   return out;
 }
 
+/**
+ * The same runs with the signs that touch a marked word handed to it (`pre` "¡", `post` "."), so a line
+ * never starts with a lonely full stop.
+ */
+export function joinSigns(segs: TextSeg[]): (TextSeg & { pre?: string; post?: string })[] {
+  const out: (TextSeg & { pre?: string; post?: string })[] = segs.map(s => ({ ...s }));
+  out.forEach((s, i) => {
+    if (!s.en) return;
+    const a = out[i - 1], b = out[i + 1];
+    if (b && !b.en) b.text = b.text.replace(/^[^\s\p{L}\p{N}]+/u, m => { s.post = m; return ''; });
+    if (a && !a.en) a.text = a.text.replace(/[^\s\p{L}\p{N}]+$/u, m => { s.pre = m; return ''; });
+  });
+  return out.filter(s => s.text);
+}
+
 /** The page as it is read aloud. */
 export const plainText = (text: string, name: string): string => textSegs(text, name).map(s => s.text).join('');
 

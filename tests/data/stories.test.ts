@@ -11,7 +11,7 @@ import { PROPS } from '../../src/data/stories/props';
 import { SPECIES_WORDS } from '../../src/data/stories/words';
 import type { StoryBody, StoryMeta } from '../../src/data/stories/types';
 import { PERCHES, perchOf } from '../../src/data/stories/perches';
-import { plainText, splitWords, textSegs } from '../../src/data/stories/read';
+import { joinSigns, plainText, splitWords, textSegs } from '../../src/data/stories/read';
 
 const ONLY = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.STORY;
 const LEVEL = { 1: { pages: [7, 9], words: [7, 26], sentence: 13, quiz: [2, 3] }, 2: { pages: [8, 10], words: [12, 38], sentence: 17, quiz: [3, 3] }, 3: { pages: [10, 12], words: [20, 50], sentence: 20, quiz: [3, 3] } } as const;
@@ -97,6 +97,9 @@ describe.skipIf(!!ONLY)('a page as it is shown and said', () => {
   it('marks, the player\'s name and the words the voice counts', () => {
     const t = '{nombre} vio la [luna|moon]. —¡Qué [grande|big]! —dijo.';
     expect(textSegs(t, 'Sol')).toEqual([{ text: 'Sol vio la ' }, { text: 'luna', en: 'moon' }, { text: '. —¡Qué ' }, { text: 'grande', en: 'big' }, { text: '! —dijo.' }]);
+    expect(joinSigns(textSegs('¡[Sol|sun], [luna|moon]—[mar|sea]! Ay.', 'x'))).toEqual([
+      { text: 'Sol', en: 'sun', pre: '¡', post: ',' }, { text: ' ' }, { text: 'luna', en: 'moon', post: '—' }, { text: 'mar', en: 'sea', post: '!' }, { text: ' Ay.' },
+    ]);
     expect(plainText(t, 'Sol')).toBe('Sol vio la luna. —¡Qué grande! —dijo.');
     expect(splitWords('—¡Qué día 25, eh!').filter(w => w.word).map(w => w.t)).toEqual(['Qué', 'día', '25', 'eh']);
     expect(splitWords('—¡Qué día 25, eh!').map(w => w.t).join('')).toBe('—¡Qué día 25, eh!');

@@ -571,7 +571,7 @@ function stem(g: Geo, h: number): void {
 type AnyCutout = CutoutId | 'lumi';
 
 const starBody = (g: Geo, c: string): void => {
-  g.extrude(starShape(0.47, 5, 0.6, 0.24), 0.2, { at: [0, 0.5, 0], c: { y: [shade(c, 0.1), lighten(c, 0.22)] }, glow: 0.35 }, 0.07, 8);
+  g.extrude(starShape(0.47, 5, 0.6, 0.24), 0.2, { at: [0, 0.5, 0], c: { y: [shade(c, 0.1), lighten(c, 0.22)] }, glow: 0.5 }, 0.07, 8);
   g.ball(1, { at: [-0.13, 0.68, 0.1], s: [0.06, 0.035, 0.012], rot: [0, 0, 0.5], c: '#FFFFFF' }, 8);
 };
 

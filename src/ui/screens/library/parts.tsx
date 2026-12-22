@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
 import type { StoryResult } from '../../../core/library';
 import type { ShelfInfo, StoryInfo } from '../../../core/selectors';
-import { plainText, splitWords, textSegs } from '../../../data/stories/read';
+import { joinSigns, plainText, splitWords, textSegs } from '../../../data/stories/read';
 import type { StoryMeta } from '../../../data/stories';
 import { useApp, useThumb } from '../../app/context';
 import { Button, Icon, IconButton, cx, uiSound } from '../../kit';
@@ -121,8 +121,12 @@ export function StoryText({ text, name, saying, onWord }: { text: string; name: 
   return (
     <div class={cx('s-lib__text', plainText(text, name).length < 92 && 'is-short')}>
       <p>
-        {textSegs(text, name).map((s, i) => (s.en
-          ? <button key={i} type="button" class="s-lib__mark" onClick={() => onWord(s.text, s.en!)} aria-label={`${s.text}: escuchar en inglés`}>{words(s.text)}</button>
+        {joinSigns(textSegs(text, name)).map((s, i) => (s.en
+          ? (
+            <span key={i} class="s-lib__stay">
+              {s.pre}<button type="button" class="s-lib__mark" onClick={() => onWord(s.text, s.en!)} aria-label={`${s.text}: escuchar en inglés`}>{words(s.text)}</button>{s.post}
+            </span>
+          )
           : <span key={i}>{words(s.text)}</span>))}
       </p>
     </div>
