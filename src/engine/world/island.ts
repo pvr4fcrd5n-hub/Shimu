@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { DeckDef, FindSpawn, IslandDef, PropPlacement, ScatterDef, SpotDef } from '../../data/islandDef';
 import type { ItemId } from '../../core/types';
 import { itemColors, itemModel } from '../../data';
+import { spawnItem } from '../../core/world';
 import { Geo, rng } from '../kit/geo';
 import { MAT, flatMaterial } from '../kit/material';
 import { TAU, hash01 } from '../kit/math';
@@ -45,6 +46,9 @@ export interface FindInst {
   /** > 0 while the pick-up pop plays. */
   pop: number;
 }
+
+/** A find in the shallows (a water lily) floats on the water. */
+const FLOAT_Y = 0.02;
 
 /** Size of the ground tiles static props are merged into. */
 const TILE = 12;
@@ -295,7 +299,7 @@ export class Island {
     }
     for (const f of def.finds) {
       const lift = f.kind === 'air' ? 0.75 : f.kind === 'tree' ? 0.25 : 0.06;
-      this.finds.push({ def: f, item: null, obj: null, x: f.x, y: this.heightAt(f.x, f.z), z: f.z, lift, taken: false, pop: 0 });
+      this.finds.push({ def: f, item: null, obj: null, x: f.x, y: Math.max(FLOAT_Y, this.heightAt(f.x, f.z)), z: f.z, lift, taken: false, pop: 0 });
     }
     this.buildBeam();
   }
@@ -527,7 +531,7 @@ export class Island {
     }
   }
 
-  /** Pick today's finds (deterministic per day + spawn) and hide the collected ones. */
+  /** Today's finds (the same the rules give, core/world.ts `spawnItem`) and hide the collected ones. */
   setFinds(day: string, collected: string[]): void {
     const taken = new Set(collected);
     const rebuild = day !== this.day;
@@ -535,8 +539,7 @@ export class Island {
     for (const f of this.finds) {
       if (rebuild) {
         if (f.obj) { this.findGroup.remove(f.obj); f.obj = null; }
-        const present = strHash(day + '|' + f.def.id) < (f.def.chance ?? 1);
-        f.item = present && f.def.items.length ? f.def.items[Math.floor(strHash(day + '#' + f.def.id) * f.def.items.length)] : null;
+        f.item = spawnItem(day, f.def.id, f.def.items, f.def.chance ?? 1); // the rules' own answer: what is seen is what is given
         f.pop = 0;
         if (f.item) {
           const model = itemModel(f.item);

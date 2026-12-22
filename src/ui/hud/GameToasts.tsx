@@ -75,7 +75,7 @@ export function GameToasts() {
     };
 
     const letterToast = (from: string): void => {
-      toast({ text: `¡Te llegó una carta de ${from}!`, icon: 'mail', tone: 'sky', id: 'letter', duration: 3600 });
+      toast({ text: `¡Te llegó una carta ${from.startsWith('Capitán ') ? 'del' : from.startsWith('Doctora ') ? 'de la' : 'de'} ${from}!`, icon: 'mail', tone: 'sky', id: 'letter', duration: 3600 });
     };
     // a letter that came in the middle of a lesson: said once the lesson is closed
     let heldLetter: string | null = null;

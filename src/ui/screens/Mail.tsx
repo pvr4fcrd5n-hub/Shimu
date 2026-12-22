@@ -127,9 +127,12 @@ function MailScreen({ props, close }: ScreenComponentProps<'mail'>) {
 }
 
 function Sender({ l, size }: { l: Letter; size: number }) {
+  const { data } = useApp().game;
   const twin = useSave(s => (l.from.kind === 'twin' && l.from.id ? s.profiles[l.from.id as ProfileId] ?? null : null), [l.from.id]);
   const thumb = useThumb(twin ? { kind: 'avatar', avatar: twin.avatar, outfit: drawnOutfit(twin, twin.outfit), pose: 'bust', size: size * 2 } : null);
-  if (l.from.kind === 'npc' && l.from.id) return <NpcPortrait npc={l.from.id} size={size} />;
+  // the game's own news and the pilot's letters carry only a friend's name: his face, not a parent's icon
+  const friend = l.from.kind === 'npc' ? l.from.id : l.from.kind !== 'twin' && (l.from.kind !== 'parent' || l.id.startsWith('remote_novedades-')) ? data.npcList.find(n => n.name === l.from.name)?.id : undefined;
+  if (friend) return <NpcPortrait npc={friend} size={size} />;
   if (l.from.kind === 'twin') return <AvatarFrame src={thumb} label={l.from.name} size={size} tone="lilac">{!thumb && <Icon name="hug" size={size * 0.5} />}</AvatarFrame>;
   // a letter signed by Lumi (the island's own news, also when it comes through the family feed) shows Lumi
   if (l.from.name === 'Lumi') return <AvatarFrame label="Lumi" size={size} tone="honey"><Lumi size={Math.round(size * 0.8)} bob={false} /></AvatarFrame>;
