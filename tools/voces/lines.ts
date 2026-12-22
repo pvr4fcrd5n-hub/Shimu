@@ -11,6 +11,7 @@ import type { ContentPack, Question } from '../../src/core/types';
 import { CATALOGS, itemEnglish } from '../../src/data';
 import { HIDE_HOST, HIDE_LINES, HIDE_PLACES } from '../../src/data/hide';
 import { allClues, clueHelp, clueText, HEAT_WORDS, MAP_PLACES, MAPS_HELLO, MAPS_HOST, MAPS_SAY, SILLY_FINDS } from '../../src/data/maps';
+import { RACE_HOST, RACE_LINES } from '../../src/data/race';
 import { ISLAND_DEFS } from '../../src/data/islands';
 import { BODIES } from '../../src/data/stories/all';
 import type { FamilyNames } from '../../src/data/stories/family';
@@ -111,6 +112,9 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   for (const c of allClues()) { const t = clueText(c); if (t.en) word('mapas', t.en); else brisa(t.es); brisa(clueHelp(c)); }
   for (const t of [MAPS_HELLO.first, ...MAPS_HELLO.next, MAPS_HELLO.done, ...Object.values(MAPS_SAY), ...SILLY_FINDS.map(f => f.es)]) brisa(t);
   for (const w of [...MAP_PLACES, ...SILLY_FINDS, ...Object.values(HEAT_WORDS)]) word('mapas', w.en);
+
+  // Carrera de Planetitas: Castor at his start table and after a race
+  for (const t of RACE_LINES) add('amigos', `${RACE_HOST}:carreras`, 'es', t, RACE_HOST);
 
   // ── lessons ──
   const engine = createLearning(packs);

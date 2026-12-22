@@ -12,6 +12,7 @@ import './props/fishing';
 import './props/games';
 import './props/hide';
 import './props/maps';
+import './props/race';
 import './props/mora';
 import './props/ducks';
 import './props/secrets';

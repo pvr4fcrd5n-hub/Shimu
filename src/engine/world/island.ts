@@ -249,19 +249,26 @@ export class Island {
       if (/flower|tulip|meadow/.test(p.model)) this.meadows.push({ x: p.x, y, z: p.z });
     };
 
-    for (const p of def.props) place(p);
+    for (const p of def.props) if (!p.late) place(p);
     for (const p of def.festive ?? []) place(p, true, this.festColliders);
 
     // scatter (never on reserved ground: spots, spawn, NPC homes, in front of doors)
     const reserved: Collider[] = [
-      ...def.spots.map(s => ({ x: s.x, z: s.z, r: (s.r ?? 1.6) })),
+      ...def.spots.filter(s => !s.late).map(s => ({ x: s.x, z: s.z, r: (s.r ?? 1.6) })),
       ...def.npcs.map(n => ({ x: n.x, z: n.z, r: 1.5 })),
       ...def.finds.map(f => ({ x: f.x, z: f.z, r: 0.9 })),
       ...(def.festive ?? []).map(f => ({ x: f.x, z: f.z, r: 1.3 })),
       { x: def.spawn.x, z: def.spawn.z, r: 2.4 },
       ...(def.keepClear ?? []),
     ];
-    for (const sd of def.scatter) this.scatter(sd, reserved, p => place(p));
+    // what came later takes its ground without moving anything else: the rest stays as it was
+    const late: Collider[] = [
+      ...def.spots.filter(s => s.late).map(s => ({ x: s.x, z: s.z, r: s.r ?? 1.6 })),
+      ...def.props.filter(p => p.late).map(p => ({ x: p.x, z: p.z, r: p.late! })),
+    ];
+    // (the shape of each thing comes from the dice all of them share: one left out still throws its own)
+    for (const sd of def.scatter) this.scatter(sd, reserved, late, (p, there) => { if (there) place(p); else buildModel(p.model, p.params ?? {}, rnd); });
+    for (const p of def.props) if (p.late) place(p);
 
     const addStatic = (g: Geo, mat: THREE.Material, parent: THREE.Object3D, receive: boolean): void => {
       if (!g.vertexCount) return;
@@ -482,7 +489,7 @@ export class Island {
   /** Is the prop with this id hidden? */
   isHidden(id: string): boolean { return !!this.props.find(p => p.def.id === id)?.hidden; }
 
-  private scatter(sd: ScatterDef, reserved: Collider[], place: (p: PropPlacement) => void): void {
+  private scatter(sd: ScatterDef, reserved: Collider[], late: Collider[], place: (p: PropPlacement, there: boolean) => void): void {
     const { terrain, def } = this;
     const rnd = rng((sd.seed ?? 1) * 7919 + def.seed);
     const pts: [number, number][] = [];
@@ -502,7 +509,8 @@ export class Island {
       if (this.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + pad + 0.2)) continue;
       if (sd.minDist && pts.some(p => Math.hypot(p[0] - x, p[1] - z) < sd.minDist!)) continue;
       pts.push([x, z]);
-      place({ model: sd.models[Math.floor(rnd() * sd.models.length)], x, z, rot: rnd() * TAU, s: s0 + (s1 - s0) * rnd(), solid: sd.solid ? undefined : 0 });
+      const p: PropPlacement = { model: sd.models[Math.floor(rnd() * sd.models.length)], x, z, rot: rnd() * TAU, s: s0 + (s1 - s0) * rnd(), solid: sd.solid ? undefined : 0 };
+      place(p, !late.some(c => Math.hypot(c.x - x, c.z - z) < c.r + pad));
     }
   }
 

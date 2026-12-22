@@ -15,6 +15,7 @@ import { filmToday, welcomeLines } from '../../src/ui/spoken';
 import { asSaid, edgesByPauses } from '../../tools/voces/lib.mjs';
 import { collectLines } from '../../tools/voces/lines';
 import { allClues, clueText } from '../../src/data/maps';
+import { RACE_LINES } from '../../src/data/race';
 
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
   .filter(([f]) => index.packs.some(p => f.endsWith(p.file))).map(([, p]) => p);
@@ -82,6 +83,9 @@ describe('the lines to record', () => {
     expect(has('es', '¡Un calcetín!', 'brisa')?.group).toBe('amigos');
     for (const c of allClues()) { const t = clueText(c); expect(t.en ? has('en', t.en) : has('es', t.es, 'brisa'), t.es).toBeTruthy(); }
     for (const w of ['Cold', 'Warm', 'Hot', 'a sock', 'the lighthouse', 'giant coin']) expect(has('en', w)?.group, w).toBe('palabras');
+  });
+  it('the races: everything Castor says is on the list', () => {
+    for (const t of RACE_LINES) expect(has('es', t, 'castor')?.group, t).toBe('amigos');
   });
   it('every id once', () => expect(new Set(lines.map(l => l.id)).size).toBe(lines.length));
 });

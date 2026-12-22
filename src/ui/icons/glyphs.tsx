@@ -1122,4 +1122,23 @@ export const GLYPHS = {
       {C(12, 11, 1.9, K.lemon)}
     </>
   ),
+  /* A soap-box cart with its little flag. */
+  cart: () => (
+    <>
+      {L('M5.2 12.6V4.2')}
+      {P('M5.2 4.2 10 5.8 5.2 7.6Z', K.rose)}
+      {P('M3 12.2h9.6l1.8-2.6h2.4c2.6 0 4.6 2 4.6 4.6v1.4a1.6 1.6 0 0 1-1.6 1.6H4.6A1.6 1.6 0 0 1 3 15.6Z', K.honey)}
+      {HiP('M5.6 14.2h6.2')}
+      {C(7.4, 17.6, 3, K.lilac)}
+      {C(16.8, 17.6, 3, K.lilac)}
+      <circle class="ink" cx={7.4} cy={17.6} r={0.8} />
+      <circle class="ink" cx={16.8} cy={17.6} r={0.8} />
+    </>
+  ),
+  bolt: () => (
+    <>
+      {P('M13.6 2.6 5.4 13.2c-.5.7-.1 1.4.7 1.4h4.3l-1.6 6.2c-.2.9.7 1.3 1.3.6l8.5-10.6c.5-.7.1-1.4-.7-1.4h-4.1l1.4-6c.2-.9-.9-1.5-1.6-.8Z', K.lemon)}
+      {HiP('M11.6 7.4 8.8 11')}
+    </>
+  ),
 } satisfies Record<string, Glyph>;

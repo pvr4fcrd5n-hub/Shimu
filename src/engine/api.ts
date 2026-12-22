@@ -31,9 +31,11 @@ export type { SpotService };
  *           and the pet (`setCinema`). Driven by `cinema(cue)`; nothing in it is tapped
  * wheel     la Rueda de la Fortuna over the island: up in a cabin, or a stage of it being built. Driven by
  *           `wheel(cue)`; nothing in it is tapped
+ * race      Carrera de Planetitas: soap-box carts round a little planet (`setRace`). The finger steers and the
+ *           race runs by itself, telling what happens (`raceAsk`, `raceGate`…). Driven by `race(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -232,6 +234,34 @@ export type MapsCue =
   | { op: 'stars' }
   | { op: 'chest'; item: string };
 
+export type RacePlanet = 'pradera' | 'playa' | 'dulce' | 'nieve' | 'luna';
+export type RaceCart = 'cajon' | 'taza' | 'sandia' | 'tenis' | 'nube' | 'cohete';
+
+/** A Carrera de Planetitas: who runs, on which planet, and what the bubbles say. */
+export interface RaceShow {
+  planet: RacePlanet; laps: number;
+  /** The same number lays out the same road. */ seed: number;
+  cart: RaceCart; you: { avatar: AvatarSpec; outfit: EquippedOutfit }; pet?: PetLook;
+  rivals: { npc: NpcId; cart: RaceCart }[];
+  /** One question each: what the bubbles of the left, middle and right lane say (short), and which one is right. */
+  gates: { options: [string, string, string]; right: 0 | 1 | 2 }[];
+  /** Less movement: no lines of air. */ calm?: boolean;
+}
+
+/**
+ * What the player does in a race besides steering with the finger. The world runs the race by itself.
+ *
+ *   go      leave the view of the whole planet: down to the start line, 3, 2, 1
+ *   skip    straight to the start line
+ *   lane    one lane to a side (keys)
+ *   turbo   spend the full bar of little bolts
+ *   hold    everything waits (the player is being asked whether to leave), and goes on with `on: false`
+ */
+export type RaceCue = { op: 'go' } | { op: 'skip' } | { op: 'lane'; by: -1 | 1 } | { op: 'turbo' } | { op: 'hold'; on: boolean };
+
+/** Moments of a race worth a sound. */
+export type RaceSound = 'count' | 'go' | 'bolt' | 'full' | 'turbo' | 'pad' | 'jump' | 'land' | 'bump' | 'right' | 'wrong' | 'lap' | 'pass' | 'finish';
+
 /** Moments of the cinema worth a sound. */
 export type CinemaSound = 'curtain' | 'turn' | 'pop';
 
@@ -326,6 +356,25 @@ export interface WorldEvents {
   wheelSound: WheelSound;
   /** The cinema is on the screen (sent each time it opens; the first time it has to be built). */
   cinemaReady: void;
+  raceSound: RaceSound;
+  /** The planet is on the screen, seen from space (sent for each race; the first time it has to be built). */
+  raceReady: void;
+  /** 3, 2, 1 and 0 = go. */
+  raceCount: { n: 0 | 1 | 2 | 3 };
+  /** Question `gate` shows now; its bubbles come in about `secs`. */
+  raceAsk: { gate: number; secs: number };
+  /** The player drove through the bubble of this lane. */
+  raceGate: { gate: number; lane: 0 | 1 | 2; ok: boolean };
+  /** Little bolts in the bar now; `full` = the turbo is ready. */
+  racePick: { n: number; full: boolean };
+  /** Lap 2, 3… begins. */
+  raceLap: { lap: number };
+  /** 1 = first. */
+  racePlace: { place: number };
+  /** How far each one is, 0 … 1 of the race (about five times a second). */
+  raceAt: { me: number; rivals: number[] };
+  /** It is over, and the camera has come round to the front. */
+  raceDone: { place: number; right: number; asked: number; bolts: number; secs: number; order: (NpcId | 'me')[] };
   /** The runaway book saw the player and flew off to another place (`left` more hops before it is tired). */
   bookHop: { left: number };
   /** Escondidas: a hidden friend wiggled and giggled; `near` 0 (far away) … 1 (right here). */
@@ -373,6 +422,8 @@ export type ThumbRequest =
   | { kind: 'book'; cover: StoryMeta['cover']; size?: number }
   /** Any model by its id (the notebook of secrets, portraits of who speaks in one). */
   | { kind: 'model'; model: string; size?: number }
+  /** A cart of the Carrera de Planetitas, empty. */
+  | { kind: 'cart'; cart: RaceCart; size?: number }
   /** A player's house at a stage of its growth (0 casita … 4 mansión); `frame`: the stage whose size sets the picture's scale, so two pictures compare. */
   | { kind: 'house'; stage: number; roof: string; door?: string; variant?: number; frame?: number; size?: number };
 
@@ -514,6 +565,10 @@ export interface WorldApi {
   wheel(cue: WheelCue): void;
   /** 'cinema' mode: the next moment (see `CinemaCue`). Ignored in other modes. */
   cinema(cue: CinemaCue): void;
+  /** The next race: who, where and what the bubbles say. A new one starts with the view from space. */
+  setRace(show: RaceShow): void;
+  /** 'race' mode (see `RaceCue`). Ignored in other modes. */
+  race(cue: RaceCue): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
   brew(cue: BrewCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */

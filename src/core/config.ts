@@ -480,6 +480,41 @@ export const CONFIG = {
     treasures: ['fu_cap_coin', 'fu_cap_spyglass', 'fu_cap_compass', 'fu_cap_bottle', 'fu_cap_globe', 'fu_cap_music', 'fu_cap_hourglass', 'fu_cap_crown', 'fu_cap_lantern', 'fu_cap_chest'],
   },
 
+  // ── Carrera de Planetitas: soap-box races with Castor, answering by the lane one drives in. ──
+  race: {
+    laps: 3,
+    /** Questions of a race, and how many of each kind (what a kind cannot fill, sums do). */
+    questions: 7,
+    mix: { sums: 3, english: 2, study: 2 },
+    /** Longest text of a bubble and of a question: they are read while driving. */
+    optionMax: 12,
+    promptMax: 58,
+    /** Most words of a study question with its three answers, by age: there are about seven seconds to read them. */
+    wordsMax: { peque: 10, grande: 13 },
+    /** Right answers for two and for three stars (one is for finishing). */
+    starsAt: [5, 7] as [number, number],
+    /** The planets in order, and the stars (of all planets together) that open each. */
+    planets: [
+      { id: 'pradera', stars: 0 }, { id: 'playa', stars: 1 }, { id: 'dulce', stars: 3 }, { id: 'nieve', stars: 6 }, { id: 'luna', stars: 9 },
+    ] as { id: 'pradera' | 'playa' | 'dulce' | 'nieve' | 'luna'; stars: number }[],
+    /** The first race of a day; every right answer pays on top. */
+    daily: { pearls: 8, xp: 8 },
+    perRight: 1,
+    /** Later races of the day pay only the right answers, up to this many pearls a day. */
+    extraMax: 15,
+    /** The first 1st place of a day. */
+    winBonus: 2,
+    /** Three stars on a planet, the first time. */
+    fullBox: 'small' as BoxTier,
+    /** Carts: only a look, all equally fast. `stats['race:on']` is a place in this list: add at the end, never reorder. */
+    carts: [
+      { id: 'cajon', price: 0 }, { id: 'taza', price: 120 }, { id: 'tenis', price: 180 }, { id: 'sandia', price: 260 }, { id: 'nube', price: 380 }, { id: 'cohete', price: 520 },
+    ] as { id: 'cajon' | 'taza' | 'sandia' | 'tenis' | 'nube' | 'cohete'; price: number }[],
+    /** How long an answer stays on the screen after the bubbles (ms), and the right one after a miss: there is more to read. */
+    answerMs: 1200,
+    missMs: 2300,
+  },
+
   // ── Mi mascota: one pet per player, hatched from an egg by doing quests (docs/GAME_DESIGN.md "Mi mascota"). ──
   pet: {
     /** Quests of any kind completed after choosing the egg that hatch it. */

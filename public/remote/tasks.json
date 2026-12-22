@@ -97,6 +97,14 @@
       "title": "Hide and seek!",
       "body": "Hello! ¡Hola! Tengo un juego nuevo: las escondidas, hide and seek. Te espero en la base de las manitas, junto al Nido. Tú te tapas los ojos, contamos en inglés y… ready or not, here I come! Si alguien se esconde muy bien, te doy pistas. Y otra sorpresa: ¡ahora cada amigo de la isla tiene su propia voz! Escúchala cuando platiques. Te dejo una cajita. See you soon!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-16",
+      "to": "all",
+      "from": "Castor",
+      "title": "¡Arrancan las carreras!",
+      "body": "¡Hola! Medí, corté, lijé… ¡y me salieron seis carritos! Con ellos corremos alrededor de planetitas de verdad. Mientras manejas aparece una pregunta y tres burbujas: atraviesa la que tiene la respuesta y sales volando. Con diez rayitos se enciende el turbo. Al principio hay un planeta abierto, y tus estrellas abren los demás. Te espero junto al globo de las banderitas. Te dejo una cajita con tornillos… digo, ¡con un regalo!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

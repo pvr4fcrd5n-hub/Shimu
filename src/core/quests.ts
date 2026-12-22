@@ -809,7 +809,9 @@ export type IslandWorldEvent =
   /** A runaway book was caught. */
   | { type: 'book'; story: string }
   /** A film was watched to the end at the Cine Luciérnaga. */
-  | { type: 'film'; film: string };
+  | { type: 'film'; film: string }
+  /** A race was finished, with this many right answers. */
+  | { type: 'race'; right: number };
 
 /**
  * Feed a world event to today's open Aventuras. Quests that reach their target complete and pay.
@@ -846,6 +848,7 @@ export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: 
       case 'story': if (ev.type === 'story') progress += 1; break;
       case 'book': if (ev.type === 'book') progress += 1; break;
       case 'film': if (ev.type === 'film') progress += 1; break;
+      case 'race': if (ev.type === 'race' && ev.right >= g.right) progress = q.target; break;
     }
     if (progress === q.progress) continue;
     q.progress = Math.min(progress, q.target);

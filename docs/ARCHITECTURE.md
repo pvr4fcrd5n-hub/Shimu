@@ -97,6 +97,13 @@ ever kept out by a tab left open somewhere.
   (service `maps`). The screen `maps` walks with `ui.walk`, as `hide`. The map itself is a 2D canvas drawn once by
   `src/ui/screens/maps/draw.ts` from `IslandDef` data only. Core deals (`dealMap`), says how near a hole is
   (`heatOf`) and counts steps (`stepsFrom`); it is paid by `winGame('maps', level)`, selector `maps()`.
+- Carrera de Planetitas: mode `race`, a scene of its own loaded the first time. `setRace(show)` says planet, seed, carts,
+  drivers and what the bubbles carry (send it **before** the mode changes; the event `raceReady` = it is drawn; sending it again goes
+  back to the planet seen from space). `race(cue)`: `go`, `skip` (straight to the start line), `lane`, `turbo`, `hold`
+  (the world stands still until `on: false`: the pause, a locked screen). The world runs the race and tells it (`raceCount`, `raceAsk`, `raceGate`,
+  `racePick`, `raceLap`, `racePlace`, `raceAt`, `raceSound`, `raceDone`). The screen deals (`src/ui/screens/race/deal.ts`,
+  core `raceGates`/`raceRivals`), shows, and calls `finishRace` once. While driving `ui.walk` lets the fingers through to the world.
+  Selector `race()`. Thumbnails of the carts: `renderThumb({ kind: 'cart', cart })`.
 - Mi mascota: `setPet(look)` puts the player's hatched pet behind the avatar in `explore` (an egg
   stays at home), and a visitor's entry may carry a `pet` look too. `setPetScene(look)` sets what
   stands on the cushion in `pet` mode (an egg or a pet, `PetLook`), and `pet(cue)` plays a moment
@@ -316,6 +323,7 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   shops-flow     Tito's and Castor's shops by tapping, then level 15 (ok/FAIL per step)
                      #   hide           Escondidas: a whole game with taps, and one left half-way (LEVEL=10)
                      #   maps           Mapas del tesoro: a whole map with a wrong hole, and one left half-way (LEVEL=9, WRONG=5)
+                     #   race           Carrera de Planetitas: with --stub a whole race (WRONG=2); in 3D its start (FULL=1: to the end)
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md
 npm run site:check   # bundle the Worker and its settings as a deploy would; uploads nothing

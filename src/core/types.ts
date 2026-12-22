@@ -596,7 +596,8 @@ export type IslandGoal =
   | { type: 'brew'; count: number }                         // brew potions at Mora's cauldron
   | { type: 'story'; count: number }                        // finish stories in the Biblioteca Mágica
   | { type: 'book'; count: number }                         // catch a runaway book
-  | { type: 'film'; count: number };                        // watch films at the Cine Luciérnaga
+  | { type: 'film'; count: number }                         // watch films at the Cine Luciérnaga
+  | { type: 'race'; right: number };                        // finish a race of the Carrera de Planetitas with at least this many right answers
 
 export interface IslandQuest extends QuestBase {
   kind: 'island';

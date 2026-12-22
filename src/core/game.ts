@@ -52,6 +52,7 @@ import * as town from './town';
 import * as library from './library';
 import * as cinema from './cinema';
 import * as games from './games';
+import * as race from './race';
 import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
@@ -245,6 +246,11 @@ export interface GameActions {
   finishFilm(id: string, right: number, of: number): Result<cinema.FilmResult>;
   /** Juegos de pensar, Escondidas (`'hide'`) and Mapas del tesoro (`'maps'`): a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
   winGame<I extends games.LevelGameId>(id: I, level: number): Result<games.GameResult<I>>;
+  /** Carrera de Planetitas: a race was finished (stars, planets that open, and what it pays). */
+  finishRace(end: race.RaceEnd): Result<race.RaceResult>;
+  /** Buy a cart with pearls (it becomes the chosen one), or choose one that is already theirs. Only a look. */
+  buyRaceCart(cart: race.RaceCartId): Result<{ cart: race.RaceCartId; cost: number }>;
+  chooseRaceCart(cart: race.RaceCartId): Result<{ cart: race.RaceCartId }>;
   // ── Mi mascota (core/pet.ts) ──
   /** Choose an egg (only without a pet; for keeps). */
   petChoose(species: PetSpeciesId): Result<pet.PetChooseResult>;
@@ -706,6 +712,9 @@ export function createGame(opts: GameOptions): Game {
     throwPearl: () => mine('throwPearl', (s, ctx, pid) => secrets.throwPearl(s, ctx, pid), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
+    finishRace: end => mine('finishRace', (s, ctx, pid) => race.finishRace(s, ctx, pid, end), true),
+    buyRaceCart: cart => mine('buyRaceCart', (s, ctx, pid) => race.buyRaceCart(s, ctx, pid, cart), true),
+    chooseRaceCart: cart => mine('chooseRaceCart', (s, ctx, pid) => race.chooseRaceCart(s, ctx, pid, cart)),
     petChoose: species => mine('petChoose', (s, ctx, pid) => pet.choosePet(s, ctx, pid, species), true),
     petHatch: () => mine('petHatch', (s, ctx, pid) => pet.hatchPet(s, ctx, pid), true),
     petName: name => mine('petName', (s, ctx, pid) => pet.namePet(s, ctx, pid, name), true),

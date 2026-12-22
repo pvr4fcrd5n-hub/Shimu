@@ -63,7 +63,7 @@ export const MAPS: MapCatalog = {
     [8.5, -1], [12.5, -0.5], [16, 13.5], [18.5, -0.5], [18.5, 16], [19, 2], [20.5, 14.5], [24.5, 1.5], [25, -4],
   ] as [number, number][]).map(([x, z]) => at(x, z)),
   near: [
-    near('faro', 4.4, -2, -18.5), near('biblioteca', 4.2, -13.5, -11.5), near('taller', 4.2, 5.5, -12), near('observatorio', 4, 14, -13),
+    near('faro', 4.4, -2, -18.5), near('biblioteca', 4.2, -13.5, -11.5), near('taller', 4.2, 11.75, -14.75), near('observatorio', 4, 14, -13),
     near('escuela', 4.1, 22.5, -5), near('cafe', 4.1, -22.5, -4), near('boutique', 3.8, 6, 6.5),
     near('globo', 3.4, 25, 5.5), near('tablon', 2.6, 5.5, 2), near('espantapajaros', 2, -14.5, 2), near('castillo', 2.2, 2, 17.5),
     near('pelota', 2, -2, 20), near('sombrilla_amarilla', 2, -6.5, 19), near('sombrilla_rosa', 2, 8, 19.5), near('caldero', 2.8, -3.5, -18.5),
@@ -71,14 +71,14 @@ export const MAPS: MapCatalog = {
   ],
   between: [
     between('faro', 'taller', 5, -17.5), between('faro', 'cabana', -4.5, -22.5), between('biblioteca', 'caldero', -7, -17), between('biblioteca', 'cafe', -15.5, -9),
-    between('taller', 'caldero', 1.5, -16.5), between('taller', 'estanque', 13, -11.5), between('fuente', 'taller', 4.5, -8.5), between('tablon', 'juegos', 7.5, -4), between('escuela', 'juegos', 15.5, -7),
+    between('taller', 'caldero', 1.5, -16.5), between('taller', 'estanque', 13, -11.5), between('fuente', 'taller', 3.5, -7.5), between('tablon', 'juegos', 7.5, -4), between('escuela', 'juegos', 15.5, -7),
     between('escuela', 'boutique', 13.5, 0), between('boutique', 'letrero', 5.5, 6), between('letrero', 'castillo', 2.5, 12.5), between('letrero', 'sombrilla_rosa', 4.5, 12.5),
     between('castillo', 'pelota', 1.5, 18), between('pelota', 'sombrilla_rosa', 2, 19), between('castillo', 'muelle', 2, 20),
     between('sombrilla_amarilla', 'muelle', -3.5, 21), between('sombrilla_rosa', 'muelle', 3.5, 20.5),
   ],
   flags: [
     flag('biblioteca', -7.5, -12.5, '', 'S2E2 S2E3'),
-    flag('faro', 0.5, -16, '', 'N2O3 S5E2 S5O3 N2O4 S4E2 S5O2 S5E3'),
+    flag('faro', 0.5, -16, '', 'N2O3 S5O3 N2O4 S5O2'),
     flag('cafe', -24.5, -3, 'N3 S3 O3 S5 S4 S6', 'N2E2 S2O3 S5E2 S3O2 O3S2 O3S3 S5O2 O2S2'),
     flag('escuela', 14, -2.5, '', 'N2O4 O4N2 N2O5 O5N3 O4N3 O5N2'),
     flag('tablon', 9.5, -2, 'N3', 'N2E3 N2O2 E3N3 O2N2 N2E4 E4N3 E3N2 E3N4'),

@@ -238,6 +238,12 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
   { id: 'q_cine_film2', title: 'Función doble', subtitle: 'Ve 2 películas en el Cine Luciérnaga.', icon: 'tv', island: 'shimu',
     goal: { type: 'film', count: 2 }, minLevel: 5 },
 
+  // ───────── Carrera de Planetitas ─────────
+  { id: 'q_race', title: 'Corre una carrera', subtitle: 'Los carritos de Castor están junto a su taller.', icon: 'cart', island: 'shimu',
+    goal: { type: 'race', right: 0 }, npc: 'castor' },
+  { id: 'q_race_5', title: 'Atrapa 5 burbujas', subtitle: 'Contesta bien 5 burbujas en una carrera.', icon: 'cart', island: 'shimu',
+    goal: { type: 'race', right: 5 }, npc: 'castor', minLevel: 3 },
+
   // ───────── Pesca ───────── (fish only come from the fishing spots: 3 a day at each)
   { id: 'q_fish2', title: 'Pesca 2 peces', subtitle: 'Lanza el anzuelo en el muelle de la isla.', icon: 'fish', island: 'shimu',
     goal: { type: 'collect', tag: 'pez', count: 2 } },

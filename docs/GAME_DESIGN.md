@@ -97,6 +97,9 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | where he keeps them | **Mesa de mapas** | a barrel with a map on it, by his balloon |
 | going to look for it | **¡A buscar!** | the map rolls up into the small scroll |
 | digging | **Cavar** | three taps make a hole |
+| the cart races | **Carrera de Planetitas** (button **Carreras**) | Isla Shimu, spot `sh_race`, with Castor |
+| starting one | **¡A correr!** | from the card with the planets and the carts |
+| the full bar of bolts | **¡Turbo!** | ten **rayitos** fill it |
 | how near a hole was | **Frío**, **Tibio**, **¡Caliente!** | said in English: Cold, Warm, Hot |
 | what the chests hold | **Tesoros del Capitán** | ten pieces of furniture that cannot be bought |
 | a player's pet | **Mi mascota** | one per player; hatches from an egg |
@@ -433,6 +436,31 @@ with the drawing of the map in `src/ui/screens/maps/`.
   and in sight, with every casita grown to a mansion. (No clue digs by the Tiendita: its stall hides the ground behind it.) A new kind
   of prop needs a drawing in `src/ui/screens/maps/sketches.ts`, or it is not on the map.
 - Aventuras: `q_visit_maps` and `q_visit_maps_steps` (from level 3), visits to `sh_maps` with Capitán Brisa.
+
+### Carrera de Planetitas
+
+Soap-box carts around tiny planets, answering with the lane one drives in. Castor waits at the globe with the little
+flags (spot `sh_race`, service `race`). Rules: `src/core/race.ts` and `CONFIG.race`; names, words and Castor's lines:
+`src/data/race.ts`; the race itself: `src/engine/world/race.ts` and `src/engine/race/`; the screen:
+`src/ui/screens/Race.tsx` and `src/ui/screens/race/`.
+- **The card**: the planet turns behind it. Arrows look at all five; a closed one says how many stars open it. Six carts:
+  one is everybody's, the others are bought with pearls (the price is on the button) and are only a look: all are equally fast.
+- **The race**: three laps against three friends, the player in the middle lane. A tap on a side, a drag or the arrow keys change lane;
+  touching one of the three answers drives to its lane. The race waits under the pause and when the screen is locked or the game is left for a moment.
+  Seven questions: one shows on top with its three answers, in the colours of the lanes, and the same words come on three
+  bubbles. Through the right one: a push. Through another: a small wobble, and the right answer stays a moment. There is
+  no clock to be seen on a question, nobody crashes and nothing is taken away.
+- **The questions** suit the player (style, grade): sums by planet, words and pictures of their own album in English,
+  and short multiple-choice questions of their active study packs (already seen ones first). Short enough to be read while
+  driving (some 7 seconds: `wordsMax`), one right answer only (things that look alike never go together), never twice in a race, and not those of the last three races while there are others. They do **not** count for
+  mastery: study is measured in lessons only. With "leer en voz alta" the question is read, and the English word when it is answered.
+- **Stars** are for right answers, never for the place: one for finishing, two from 5, three with all 7. The stars of all
+  planets together open the next ones. **Prizes**: see the numbers below. No Estrellas del Faro.
+- **After it**: the place (a fourth place is "¡Qué carrera!"), the stars, exactly what was paid, and every missed question with its
+  answer and a speaker. The pause asks before leaving; a race left half-way pays nothing and costs nothing.
+- **Saved** in `profile.stats` and the per-day markers, with no save field of its own: `game:race` (races), the best stars of each
+  planet, the bought carts and `race:on` (the cart in use: its place in `CONFIG.race.carts`, so that list only ever grows at the end).
+- Aventuras: `q_race` (finish a race) and `q_race_5` (five right answers), goal type `race`.
 
 ### Mi mascota
 
@@ -896,6 +924,14 @@ sparkle lasts 3 s (`sparkMs`); 1.25 s per number (`countMs`), 2.6 s for "Ready o
 Hot within 2.6, Warm within 7 (`hot`, `warm`); 3 taps a hole (`taps`); help after 3 and 5 wrong holes
 (`simpler`, `stars`); the flag starts the count from 0.75 and the X glints from 5 (`flag`, `glint`); the
 map has 6 × 6 squares of 10 units (`grid`); how far each level sends the player is `away`.
+
+**Carrera de Planetitas** (`CONFIG.race`): 3 laps (`laps`), 7 questions (`questions`: 3 sums, 2 of English, 2 of study,
+`mix`; sums fill what the others cannot); 2 stars from 5 right and 3 with 7 (`starsAt`); planets open with 0 / 1 / 3 / 6 / 9
+stars in all (`planets`). The first race of a day pays 8 pearls and 8 XP (`daily`) and 1 pearl for each right answer
+(`perRight`); later ones only the right answers, up to 15 pearls a day (`extraMax`); the first 1st place of a day adds 2
+(`winBonus`); the first three stars of each planet a Cajita (`fullBox`). Carts: 0 / 120 / 180 / 260 / 380 / 520 pearls (`carts`).
+The answer stays 1.2 s (`answerMs`), 2.3 s when it was missed (`missMs`). A study question has at most 10 words with its three
+answers, 13 for the older style (`wordsMax`).
 
 **Mi mascota** (`CONFIG.pet`): 3 quests to hatch (`hatchQuests`); needs start at 70 (`bornNeeds`)
 and empty in 40 / 72 / 48 hours (`hours.food` / `clean` / `fun`); moods at 60 and 30 (`happyAt`,

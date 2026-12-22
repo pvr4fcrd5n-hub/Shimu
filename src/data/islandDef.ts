@@ -31,6 +31,8 @@ export type SpotService =
   | 'maps'
   /** The town's big project (la Rueda de la Fortuna): put in pearls, and ride it once built. */
   | 'wheel'
+  /** Castor's little planet (Carrera de Planetitas): soap-box races that are won by answering. */
+  | 'race'
   /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
   | 'none';
 
@@ -123,6 +125,11 @@ export interface PropPlacement {
   solid?: number;
   /** Name shown/spoken when tapped (ambient English). */
   label?: { es: string; en: string };
+  /**
+   * For what comes to an island that is already played on: the ground it needs free (radius). Nothing
+   * else there moves or changes its shape for it; only what was scattered on that ground is left out.
+   */
+  late?: number;
 }
 
 export interface ScatterDef {
@@ -158,6 +165,8 @@ export interface SpotDef {
   cast?: { x: number; z: number };
   /** Only usable during the fiesta season (piñata, Rosca de Reyes). */
   season?: 'fiesta';
+  /** It came later: nothing on the island moves for it (see `PropPlacement.late`). */
+  late?: boolean;
 }
 
 export interface NpcPlacement {

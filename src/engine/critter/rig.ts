@@ -35,14 +35,14 @@ export const DIM = {
 export const TORSO: [number, number][] = [[0, 0.068], [0.09, 0.074], [0.16, 0.115], [0.192, 0.19], [0.19, 0.262], [0.17, 0.328], [0.14, 0.39], [0.106, 0.445], [0.08, 0.482]];
 export const TORSO_Z = 0.9;
 
-export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce';
+export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive';
 
 interface EmoteDef { dur: number; hold?: boolean; upper?: boolean }
 const EMOTES: Record<EmoteId, EmoteDef> = {
   wave: { dur: 1.7, upper: true }, cheer: { dur: 1.5 }, dance: { dur: 3.2 }, sit: { dur: 0, hold: true }, think: { dur: 2.2, upper: true },
   sad: { dur: 2.4 }, spin: { dur: 0.9 }, talk: { dur: 1.6, upper: true }, nod: { dur: 0.9, upper: true }, surprise: { dur: 0.9 },
   pick: { dur: 0.75 }, push: { dur: 0.95 }, hop: { dur: 0.45 }, give: { dur: 1.0, upper: true }, sleep: { dur: 0, hold: true }, eat: { dur: 1.3, upper: true },
-  water: { dur: 1.3 }, bounce: { dur: 0, hold: true },
+  water: { dur: 1.3 }, bounce: { dur: 0, hold: true }, drive: { dur: 0, hold: true },
 };
 
 /** What an outfit piece adds to each body part (geometry in that part's space). */
@@ -313,6 +313,8 @@ export class Critter {
    * both paws are on a handlebar, so what it carries is out of sight; else the carrying arm stays as it is.
    */
   readonly ridePose: { w: number; hands: boolean; keys: Partial<Record<NumKey, number>> } = { w: 0, hands: false, keys: {} };
+  /** At the wheel ('drive'): where it is turned (−1 … 1, right is positive) and how high the arms go up for joy (0 … 1). */
+  readonly wheel = { turn: 0, joy: 0 };
   private earRest: [THREE.Euler, THREE.Euler] = [new THREE.Euler(), new THREE.Euler()];
   private tailRest = new THREE.Euler();
   private tuck = false;
@@ -751,6 +753,17 @@ export class Critter {
         to('sit', 1); to('legLs', 1.42); to('legRs', 1.42); to('legLr', 0.2); to('legRr', 0.2);
         to('armLr', 0.22); to('armRr', 0.22); to('armLs', 0.35); to('armRs', 0.35);
         to('lean', -0.05);
+        break;
+      }
+      case 'drive': {
+        const { turn, joy } = this.wheel, up = joy * (0.92 + Math.sin(tau * 15) * 0.08);
+        to('sit', 1); to('legLs', 1.42); to('legRs', 1.42); to('legLr', 0.16); to('legRr', 0.16);
+        // both paws on the wheel: one goes up when the other goes down
+        to('armLs', lerp(1.22 + turn * 0.32, 2.75, up)); to('armRs', lerp(1.22 - turn * 0.32, 2.75, up));
+        to('armLr', lerp(-0.1, 0.42, up)); to('armRr', lerp(-0.1, 0.42, up));
+        to('lean', 0.04 - joy * 0.08); to('roll', -turn * 0.13); to('headZ', turn * 0.16); to('headY', -turn * 0.24); to('headX', -joy * 0.12);
+        add('ears', 0.22 + Math.sin(t * 13) * 0.03); // the wind in the ears
+        face(joy > 0.4 ? 'happy' : 'open', joy > 0.4 ? 'open' : 'rest');
         break;
       }
       case 'sleep': {

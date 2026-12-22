@@ -18,7 +18,7 @@ import { getContext, getGraph, glideParam, isRunning, onEngineChange } from './e
 import { INSTRUMENTS, type InstrumentName, midiToFreq } from './instruments';
 
 export const MUSIC_TRACKS = [
-  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel',
+  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel', 'race', 'race_last',
 ] as const;
 
 export type MusicTrack = (typeof MUSIC_TRACKS)[number];
@@ -50,6 +50,31 @@ interface TrackDef {
 }
 
 // ───────────────────────────── the tracks ─────────────────────────────
+
+/** Carrera de Planetitas: skipping round a little planet. Marimba hopping up and down the chord, ukulele chops, a running middle. */
+const RACE: TrackDef = {
+  key: 'G major', tonic: 7, bpm: 150, meter: 4, form: 'AABAC',
+  sections: {
+    A: {
+      chords: 'G | G | C | D | G | Em | C D | G',
+      melody: 'd5:1 b4:1 d5:1 g5:2 d5:1 b4:2 | d5:1 b4:1 d5:1 a5:2 g5:1 d5:2 | e5:1 g5:1 e5:1 c5:2 e5:1 g5:2 | f#5:3 e5:1 d5:4~ | d5:1 b4:1 d5:1 g5:2 a5:1 b5:2 | g5:2 e5:1 b4:2 e5:1 g5:2? | c5:1 e5:1 g5:2 a5:1 f#5:1 d5:2 | g5:4~ r:4',
+    },
+    B: {
+      chords: 'C | D | Bm | Em | C | D | Am7 | D7',
+      melody: 'e5:1 g5:1 c6:3 b5:1 g5:2 | a5:2 f#5:1 d5:3 a5:2? | b5:2 a5:1 f#5:2 d5:1 f#5:2 | g5:6~ r:2 | e5:1 g5:1 c6:3 b5:1 a5:2 | f#5:1 a5:1 d6:3 c6:1 a5:2 | c6:2 a5:1 e5:2 a5:1 g5:2 | f#5:2 a5:2 f#5:2 d5:2',
+    },
+    C: {
+      chords: 'G | D | Em | C | G | D | C | D',
+      melody: 'g5:1 a5:1 b5:1 g5:1 d5:2 g5:2 | a5:1 b5:1 a5:1 f#5:1 d5:4 | g5:1 f#5:1 g5:1 b5:1 e5:2 g5:2 | e5:1 g5:1 e5:1 c5:1 g4:4 | b4:1 d5:1 g5:1 b5:1 d6:3 b5:1 | a5:2 f#5:1 a5:2 d5:3 | c5:1 e5:1 g5:1 c6:1 b5:2 g5:2 | a5:4 f#5:2 r:2',
+    },
+  },
+  lead: { inst: 'marimba', gain: 0.29, alt: 'glock' },
+  double: { inst: 'glock', gain: 0.06, octave: 12, when: 'odd' },
+  comp: { style: 'strum', inst: 'softPluck', gain: 0.08, low: 55 },
+  pad: { gain: 0.02 },
+  bass: { style: 'rootFifth', gain: 0.27 },
+  perc: { pattern: ['k.s.k.sS', 'k.s.kws.'], gain: 0.12 },
+};
 
 const TRACKS: Record<MusicTrack, TrackDef> = {
   // Inviting, a little magical: music box over a soft ukulele arpeggio.
@@ -298,6 +323,9 @@ const TRACKS: Record<MusicTrack, TrackDef> = {
     pad: { gain: 0.05, low: 52 },
     bass: { style: 'whole', gain: 0.2 },
   },
+  race: RACE,
+  // the last lap: the same tune, a little quicker
+  race_last: { ...RACE, bpm: 168 },
 };
 
 // ───────────────────────────── parsing ─────────────────────────────

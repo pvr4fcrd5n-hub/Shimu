@@ -7,8 +7,8 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode, RoomScene,
-  SecretLook,
+  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, RaceCue, RaceShow, RoomScene,
+  SecretLook, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -21,6 +21,7 @@ import { FishingScene } from './world/fishing';
 import { WheelScene } from './world/wheel';
 import { BrewScene } from './world/brew';
 import type { CinemaScene } from './world/cinema';
+import type { RaceScene } from './world/race';
 import type { LibraryScene } from './world/library';
 import { Runaway } from './world/runaway';
 import { HideGame } from './world/hide';
@@ -74,7 +75,9 @@ const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#F
 const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
-const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library', 'cinema'];
+const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library', 'cinema', 'race'];
+/** The middle of what throws a shadow in a race: a little ahead of the carts. */
+const RACE_SHADE = new THREE.Vector3(0, 0, -5);
 /** In the library and in the cinema it is always early night. */
 const LIBRARY_HOUR = 20.5;
 /** A conversation needs this much room between the two (the player hops back to it). */
@@ -121,6 +124,14 @@ class WorldImpl implements World {
   private cineCues: CinemaCue[] = [];
   private cineLoading = false;
   private cineFrames: number | null = null;
+  /** Carrera de Planetitas: its code comes the first time somebody races. */
+  private racing: RaceScene | null = null;
+  private raceShow: RaceShow | null = null;
+  private raceLoading = false;
+  private raceFrames: number | null = null;
+  /** The race waits while the player is asked something; its clock stops too, so that nothing jumps when it goes on. */
+  private raceHeld = false;
+  private raceTime = 0;
   /** Frames of the hall still to draw before saying it is ready (null = said). */
   private libFrames: number | null = null;
   /** The story that flew away and is somewhere on this island today. */
@@ -272,6 +283,7 @@ class WorldImpl implements World {
     this.petScene.dispose();
     this.lib?.dispose(); this.lib = null;
     this.cine?.dispose(); this.cine = null;
+    this.racing?.dispose(); this.racing = null;
     this.particles.dispose();
     this.thumbs?.dispose();
     this.player.dispose();
@@ -568,6 +580,34 @@ class WorldImpl implements World {
     }, () => { this.cineLoading = false; });
   }
 
+  setRace(show: RaceShow): void {
+    this.raceShow = show; this.raceHeld = false;
+    if (this.racing && this.modeV === 'race') { this.racing.set(show); this.clockT = 99; this.raceFrames = 3; }
+  }
+
+  race(cue: RaceCue): void {
+    if (this.modeV !== 'race') return;
+    if (cue.op === 'hold') this.raceHeld = cue.on;
+    this.racing?.cue(cue);
+  }
+
+  private enterRace(): void {
+    const go = (): void => {
+      if (this.modeV !== 'race' || !this.racing || !this.raceShow) return;
+      this.racing.set(this.raceShow); this.racing.enter(); this.clockT = 99; this.raceFrames = 3;
+    };
+    if (this.racing) { go(); return; }
+    if (this.raceLoading) return;
+    this.raceLoading = true;
+    void import('./world/race').then(m => {
+      this.raceLoading = false;
+      if (!this.stage) return; // the world was thrown away meanwhile
+      this.racing = new m.RaceScene((ev, payload) => this.emit(ev, payload));
+      this.stage.scene.add(this.racing.group);
+      go();
+    }, () => { this.raceLoading = false; });
+  }
+
   brew(cue: BrewCue): void {
     if (this.modeV !== 'brew') return;
     // a find thrown from a chip on the screen starts where the finger was, a little in front of the pot
@@ -662,6 +702,10 @@ class WorldImpl implements World {
     if (mode === 'wheel' && this.wheelNext) this.wheel(this.wheelNext);
     if (mode !== 'wheel') this.wheelNext = null;
     if (mode !== 'wheel' && prev === 'wheel') { const up = this.wheelScene.state === 'ride'; this.wheelScene.exit(this.isl, this.player); if (up) this.camSnap = true; }
+    if ((mode === 'race') !== (prev === 'race')) {
+      this.camSnap = true; this.clockT = 99; this.ptr = null; this.raceHeld = false;
+      if (mode === 'race') this.enterRace(); else { this.racing?.leave(); this.shadowR = 0; }
+    }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     // Pociones: Mora's cauldron comes to life, and goes back to its own when the mode ends
     const pot = mode === 'brew' ? this.isl?.spots.find(q => q.def.service === 'potions' && (this.talk?.kind !== 'spot' || q.def.id === this.talk.id)) : undefined;
@@ -881,11 +925,12 @@ class WorldImpl implements World {
     const petMode = this.modeV === 'pet';
     const libMode = this.modeV === 'library';
     const cineMode = this.modeV === 'cinema';
-    const away = studio || inRoom || petMode || libMode || cineMode;
+    const raceMode = this.modeV === 'race';
+    const away = studio || inRoom || petMode || libMode || cineMode || raceMode;
     this.clockT += dt;
     if (this.clockT > 4) {
       this.clockT = 0;
-      const h = studio || petMode ? 11.5 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
+      const h = studio || petMode ? 11.5 : raceMode ? this.racing?.hour ?? 11 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
       if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
       // the room keeps its own key light and backdrop colours for the hour
       if (inRoom) this.room?.light(h, stage);
@@ -893,7 +938,7 @@ class WorldImpl implements World {
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     if (isl) isl.group.visible = !away;
     stage.sea.mesh.visible = !away;
-    stage.sky.group.visible = !inRoom && !libMode && !cineMode;
+    stage.sky.group.visible = !inRoom && !libMode && !cineMode && !raceMode;
     this.studio.visible = studio;
     this.petScene.group.visible = petMode;
     if (this.lib) this.lib.group.visible = libMode;
@@ -918,6 +963,9 @@ class WorldImpl implements World {
     } else if (libMode) {
       this.lib?.update(dt, t);
       if (this.libFrames !== null && --this.libFrames <= 0) { this.libFrames = null; this.emit('libraryReady', undefined); }
+    } else if (raceMode) {
+      if (!this.raceHeld) this.racing?.update(dt, this.raceTime += dt);
+      if (this.raceFrames !== null && --this.raceFrames <= 0) { this.raceFrames = null; this.emit('raceReady', undefined); }
     } else if (cineMode) {
       this.cine?.update(dt, t);
       if (this.cineFrames !== null && --this.cineFrames <= 0) { this.cineFrames = null; this.emit('cinemaReady', undefined); }
@@ -992,6 +1040,7 @@ class WorldImpl implements World {
     // in the library it is the hall's lamp, and the light over the open page
     if (libMode && this.lib) { this.lib.lamp(lamp); return; }
     if (cineMode && this.cine) { this.cine.lamp(lamp); return; }
+    if (raceMode && this.racing) { this.racing.lamp(lamp); return; }
     if (lamp.distance !== 9) { lamp.distance = 9; lamp.color.set('#FFD6A8'); lamp.intensity = 0; }
     lamp.intensity = damp(lamp.intensity, lit, 3, dt); // stays in the scene at 0 by day: turning a light on recompiles every shader
     if (lamp.intensity > 0.01) {
@@ -1215,6 +1264,14 @@ class WorldImpl implements World {
   private updateCamera(dt: number): void {
     const stage = this.stage!, cam = stage.camera, p = this.player;
     if (this.free || !this.w || !this.h) return;
+    if (this.modeV === 'race') {
+      if (!this.racing) return;
+      this.racing.film(dt, cam, this.w, this.h, this.insets);
+      if (this.shadowR !== 17) { this.shadowR = 17; stage.setShadowRange(17); }
+      stage.focusShadow(this.camT.copy(this.racing.group.position).add(RACE_SHADE));
+      this.camSnap = true;
+      return;
+    }
     const aspect = cam.aspect, portrait = aspect < 1;
     const fov = portrait ? 40 : 32;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -1401,6 +1458,13 @@ class WorldImpl implements World {
       this.ptr.grab = r ? this.room.pointerDown(r, e.clientX, e.clientY) : 'none';
       return;
     }
+    if (this.modeV === 'race') {
+      if (!this.inputOn || !this.racing) return;
+      this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: e.timeStamp, stick: false };
+      this.racing.down(e.clientX);
+      try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      return;
+    }
     const studio = STUDIO_MODES.includes(this.modeV);
     const petMode = this.modeV === 'pet';
     if (this.modeV === 'brew') {
@@ -1459,6 +1523,7 @@ class WorldImpl implements World {
       return;
     }
     if (this.modeV === 'library') { q.x = e.clientX; q.y = e.clientY; return; }
+    if (this.modeV === 'race') { q.x = e.clientX; q.y = e.clientY; this.racing?.move(e.clientX, this.w); return; }
     if (this.modeV === 'pet') {
       // a finger moving over the pet rubs it (soap in the bath, a caress any other time)
       const step = Math.hypot(e.clientX - q.x, e.clientY - q.y);
@@ -1511,6 +1576,7 @@ class WorldImpl implements World {
       return;
     }
     if (this.modeV === 'brew') return;
+    if (this.modeV === 'race') { this.racing?.up(e.clientX - (this.canvas?.getBoundingClientRect().left ?? 0), this.w); return; }
     if (this.modeV === 'library') {
       if (e.type !== 'pointerup' || !this.lib) return;
       const dx = e.clientX - q.x0, dy = e.clientY - q.y0;
@@ -1600,8 +1666,12 @@ class WorldImpl implements World {
   private onKeyDown = (e: KeyboardEvent): void => {
     const el = document.activeElement;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
-    if (!this.inputOn || this.modeV !== 'explore') return;
     const key = e.key.toLowerCase();
+    if (this.modeV === 'race' && this.inputOn && !this.raceHeld) {
+      if (key === 'arrowleft' || key === 'a' || key === 'arrowright' || key === 'd') { if (!e.repeat) this.racing?.cue({ op: 'lane', by: key === 'arrowleft' || key === 'a' ? -1 : 1 }); e.preventDefault(); }
+      return;
+    }
+    if (!this.inputOn || this.modeV !== 'explore') return;
     if (key === 'e' || key === 'enter' || key === ' ') { if (!e.repeat) this.useNearest(); return; }
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) { this.keys.add(key); if (key.startsWith('arrow')) e.preventDefault(); }
   };

@@ -259,6 +259,8 @@ export const SHIMU: IslandDef = {
     { model: 'cinema_posters', x: CINE.x + 2.75, z: CINE.z + 0.35, rot: -0.35, label: L('cartel', 'poster') },
     // ── la Rueda de la Fortuna (docs/GAME_DESIGN.md §7c): the app sets its stage ──
     { id: 'town_wheel', model: 'town_wheel', x: WHEEL_AT.x, z: WHEEL_AT.z, y: 0, solid: 0.01, label: L('rueda de la fortuna', 'Ferris wheel') },
+    // Carrera de Planetitas: Castor's little planet, on the grass between the Faro's path and the workshop lane
+    { id: 'race_globe', model: 'race_globe', x: 4.2, z: -9.7, rot: -0.16, late: 1.7, label: L('planetita', 'little planet') },
   ],
 
   festive: [
@@ -314,6 +316,7 @@ export const SHIMU: IslandDef = {
     // Escondidas: hide-and-seek with Miss Robin
     { id: 'sh_hide', service: 'hide', x: 20.0, z: 0.9, r: 1.6, label: 'Escondidas', prop: 'hide_base', top: 1.9 },
     // Mapas del tesoro: read a map and dig up its treasure, with Capitán Brisa
+    { id: 'sh_race', service: 'race', x: 4, z: -8.6, r: 1.4, label: 'Carreras', prop: 'race_globe', top: 2.3, late: true },
     { id: 'sh_maps', service: 'maps', x: 18.35, z: 4.85, r: 1.4, label: 'Mesa de mapas', prop: 'maps_table', top: 1.9 },
     // Pociones: Mora's cauldron
     { id: 'sh_cauldron', service: 'potions', x: -4.9, z: -18.75, r: 1.6, label: 'Caldero de Mora', prop: 'mora_cauldron', top: 2.2 },

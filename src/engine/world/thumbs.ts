@@ -14,6 +14,7 @@ import { SPECIES_DEFS } from '../critter/species';
 import { FX, MAT } from '../kit/material';
 import { Geo, rng } from '../kit/geo';
 import { coverModel } from '../library/book';
+import { Cart } from '../race/cart';
 import { buildModel, modelObject } from '../models';
 import { rideOf, seatOn, wearParts } from './actor';
 import { petScale } from './pet';
@@ -409,6 +410,16 @@ export class Thumbs {
       look.copy(c).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, y0 + r);
       eye.copy(look).addScaledVector(fwd, (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.06 + (b.max.z - b.min.z) * 0.3);
       dispose = () => free(obj);
+    } else if (req.kind === 'cart') {
+      // a race cart, empty, seen from the front a little to one side
+      const cart = new Cart(req.cart, false);
+      cart.update(0, 0, 0, 0.3, false);
+      obj = cart.root; obj.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(obj), size = b.getSize(new THREE.Vector3());
+      b.getCenter(look);
+      const fwd = new THREE.Vector3(Math.sin(0.72) * Math.cos(0.34), Math.sin(0.34), Math.cos(0.72) * Math.cos(0.34));
+      eye.copy(look).addScaledVector(fwd, (Math.max(size.y, (size.x + size.z) * 0.62) * 0.56) / Math.tan((this.cam.fov * Math.PI) / 360));
+      dispose = () => cart.dispose();
     } else if (req.kind === 'pet') {
       // a player's pet: its egg (with the cracks it has so far) or the little one, whole, with what it wears
       const pet = req.pet;

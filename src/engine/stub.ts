@@ -3,7 +3,7 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { InteractTarget, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
 import { canPlace, firstFreeSpot } from '../core/room';
 import { CATALOGS } from '../data';
 
@@ -49,6 +49,41 @@ export function createStubWorld(): StubWorld {
   const fire = <K extends keyof WorldEvents>(ev: K, payload: WorldEvents[K]) => {
     handlers[ev]?.forEach(fn => fn(payload));
   };
+  // a pretend race: the count, then every question with its bubbles a moment later, bolts, laps and the end
+  let show: RaceShow | null = null, raceT = 0, lane = 1, bolts = 0, held = false;
+  const stopRace = (): void => { window.clearInterval(raceT); raceT = 0; held = false; };
+  const startRace = (r: RaceShow): void => {
+    stopRace(); lane = 1; bolts = 0;
+    const TICK = 100, plan: [number, () => void][] = [];
+    let at = 700, right = 0, picked = 0, me = 0;
+    for (const n of [3, 2, 1, 0] as const) { plan.push([at, () => { fire('raceCount', { n }); fire('raceSound', n ? 'count' : 'go'); }]); at += 700; }
+    plan.push([at, () => fire('racePlace', { place: 3 })]);
+    r.gates.forEach((g, gate) => {
+      plan.push([at + 200, () => { for (let i = 0; i < 2; i++) { picked++; if (bolts < 10) fire('racePick', { n: ++bolts, full: bolts >= 10 }); fire('raceSound', bolts >= 10 ? 'full' : 'bolt'); } }]);
+      plan.push([at + 600, () => fire('raceAsk', { gate, secs: 0.9 })]);
+      plan.push([at + 1500, () => { const ok = lane === g.right; if (ok) right++; fire('raceGate', { gate, lane: lane as 0 | 1 | 2, ok }); fire('raceSound', ok ? 'right' : 'wrong'); }]);
+      at += 2900;
+      const lap = Math.floor(((gate + 1) / r.gates.length) * r.laps) + 1;
+      if (lap <= r.laps && lap > Math.floor((gate / r.gates.length) * r.laps) + 1) plan.push([at, () => { fire('raceLap', { lap }); fire('raceSound', 'lap'); }]);
+      if (gate === 1 || gate === 4) plan.push([at, () => { fire('racePlace', { place: gate === 1 ? 2 : 1 }); fire('raceSound', 'pass'); }]);
+    });
+    const end = at;
+    plan.push([end, () => fire('raceSound', 'finish')]);
+    plan.push([end + 1200, () => { stopRace(); const place = right >= 5 ? 1 : 3, order: ('me' | string)[] = r.rivals.map(x => x.npc); order.splice(place - 1, 0, 'me'); fire('raceDone', { place, right, asked: r.gates.length, bolts: picked, secs: Math.round(end / 1000), order }); }]);
+    let t = 0;
+    raceT = window.setInterval(() => {
+      if (held) return;
+      t += TICK;
+      while (plan.length && raceT && plan[0]![0] <= t) plan.shift()![1]();
+      if (raceT && t % 200 === 0) { me = Math.min(1, Math.max(0, (t - 2800) / (end - 2800))); fire('raceAt', { me, rivals: r.rivals.map((_, i) => Math.min(1, me * (1.03 - i * 0.04))) }); }
+    }, TICK);
+  };
+  const raceCue = (cue: RaceCue): void => {
+    if (cue.op === 'go' || cue.op === 'skip') { if (show && !raceT) startRace(show); }
+    else if (cue.op === 'lane') lane = Math.min(2, Math.max(0, lane + cue.by));
+    else if (cue.op === 'hold') held = cue.on;
+    else if (cue.op === 'turbo' && bolts >= 10) { bolts = 0; fire('racePick', { n: 0, full: false }); fire('raceSound', 'turbo'); }
+  };
   return {
     log,
     fire,
@@ -73,6 +108,8 @@ export function createStubWorld(): StubWorld {
     setCinema() { note('setCinema'); },
     cinema(cue) { note('cinema ' + cue.op); },
     wheel(cue) { note('wheel ' + cue.op); if (cue.op === 'show') window.setTimeout(() => fire('wheelSound', 'built'), 300); },
+    setRace(r) { note('setRace ' + r.planet); show = r; stopRace(); if (mode === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
+    race(cue) { note('race ' + cue.op); if (mode === 'race') raceCue(cue); },
     brew(cue) { note('brew ' + cue.op); },
     setPotion(p) { note('setPotion ' + (p ? p.effect : 'null')); },
     setSpots(o) { note('setSpots ' + Object.keys(o).length); },
@@ -105,7 +142,7 @@ export function createStubWorld(): StubWorld {
     setCollected(ids) { note('setCollected ' + ids.length); },
     setMarkers(list) { note('setMarkers ' + list.length); },
     setWorldState() { note('setWorldState'); },
-    setMode(m) { mode = m; note('setMode ' + m); if (m === 'library') window.setTimeout(() => fire('libraryReady', undefined), 60); if (m === 'cinema') window.setTimeout(() => fire('cinemaReady', undefined), 60); },
+    setMode(m) { if (m !== 'race') stopRace(); mode = m; note('setMode ' + m); if (m === 'library') window.setTimeout(() => fire('libraryReady', undefined), 60); if (m === 'cinema') window.setTimeout(() => fire('cinemaReady', undefined), 60); if (m === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
     mode: () => mode,
     setViewInsets() { /* no-op */ },
     fishing() { /* no-op */ },
@@ -136,6 +173,7 @@ export function createStubWorld(): StubWorld {
       if (req.kind === 'house') return placeholder('house ' + req.stage, size);
       if (req.kind === 'book') return placeholder('book ' + req.cover.emblem, size);
       if (req.kind === 'model') return placeholder(req.model, size);
+      if (req.kind === 'cart') return placeholder('cart ' + req.cart, size);
       return placeholder(req.avatar.species, size);
     },
     on(ev, fn) {

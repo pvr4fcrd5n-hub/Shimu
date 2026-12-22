@@ -58,6 +58,7 @@ import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady } from './
 import { chaptersDone, payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
 import { filmPays, filmsOf, premiereFilm } from './cinema';
 import { GAME_IDS, HIDE_GAME, HIDES_WON_STAT, MAPS_GAME, MAPS_WON_STAT, gameInfo, type GameInfo } from './games';
+import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
 import {
   asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
   questsDone, todayLeft, type BondProgress, type PetFoodEntry, type PetGiftState, type PetMood, type PetTodayLeft,
@@ -1682,6 +1683,33 @@ function levelGame<I extends 'hide' | 'maps'>(save: SaveFile, env: SelectorEnv, 
 }
 export const hide = (save: SaveFile, env: SelectorEnv, pid: ProfileId): HideInfo => levelGame(save, env, pid, HIDE_GAME, HIDES_WON_STAT);
 export const maps = (save: SaveFile, env: SelectorEnv, pid: ProfileId): MapsInfo => levelGame(save, env, pid, MAPS_GAME, MAPS_WON_STAT);
+
+// ───────────── Carrera de Planetitas ─────────────
+
+export interface RaceInfo {
+  planets: RacePlanetInfo[];
+  /** Stars of all planets together. */
+  stars: number;
+  /** What a race finished now pays. */
+  pay: RacePay;
+  /** The cart they drive, and all of them with their price. */
+  cart: RaceCartId;
+  carts: { id: RaceCartId; price: number; owned: boolean }[];
+  pearls: number;
+  /** Races finished ever. */
+  races: number;
+}
+
+/** The race's start card (null without that player). */
+export function race(save: SaveFile, env: SelectorEnv, pid: ProfileId): RaceInfo | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  return {
+    planets: racePlanets(p), stars: raceStars(p), pay: racePay(p, env.day), cart: raceCart(p),
+    carts: CONFIG.race.carts.map(c => ({ id: c.id, price: c.price, owned: hasRaceCart(p, c.id) })),
+    pearls: p.wallet.pearls, races: Math.max(0, Math.floor(p.stats[RACE_STAT] ?? 0)),
+  };
+}
 
 // ───────────── Mi mascota ─────────────
 

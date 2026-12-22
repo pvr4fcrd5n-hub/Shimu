@@ -25,6 +25,7 @@ export const SFX_NAMES = [
   'teehee', 'rustle', 'found', 'dig',
   ...RIDE_SFX_NAMES,
   ...SECRET_SFX,
+  'raceCount', 'raceGo', 'raceBolt', 'raceFull', 'raceTurbo', 'racePad', 'raceJump', 'raceLand', 'raceBump', 'raceRight', 'raceWrong', 'raceLap', 'racePass', 'raceFinish',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -422,6 +423,56 @@ const RECIPES: Record<SfxName, Recipe> = {
 
   // ── Secretos (sfxSecrets.ts) ──
   ...SECRET_RECIPES,
+
+  // ── Carrera de Planetitas ── (the bolt, the bump and the pad play again and again: short and soft)
+  raceCount: (c) => Math.max(n(c, marimba, 72, 0, 0.22, 0.5), n(c, woodblock, 0, 0, 0.05, 0.14)),
+  raceGo: (c) => Math.max(
+    chord(c, marimba, [72, 76, 79, 84], 0, 0.34, 0.24, 0.018),
+    run(c, glock, [[91, 0.06], [96, 0.13]], 0.5, 0.18, 0.5),
+    noiseSweep(c.ctx, c.out, { freq: 420, to: 1900, time: c.t, dur: 0.34, gain: 0.12, attack: 0.05 }),
+  ),
+  raceBolt: (c) => Math.max(n(c, glock, 79, 0, 0.18, 0.2), n(c, marimba, 79, 0, 0.09, 0.2)),
+  raceFull: (c) => Math.max(
+    run(c, glock, [[79, 0], [83, 0.05], [86, 0.1], [91, 0.15], [95, 0.2]], 0.42, 0.19, 0.7),
+    chord(c, pad, [67, 71, 74], 0.05, 0.4, 0.05),
+  ),
+  raceTurbo: (c) => Math.max(
+    noiseSweep(c.ctx, c.out, { freq: 260, to: 2100, time: c.t, dur: 0.62, gain: 0.34, q: 0.7, attack: 0.16 }),
+    glide(c.ctx, c.out, { freq: 196 * c.p, to: 588 * c.p, time: c.t, dur: 0.46, gain: 0.13, type: 'triangle', attack: 0.06 }),
+    run(c, glock, [[86, 0.2], [91, 0.27], [98, 0.34]], 0.4, 0.12, 0.8),
+  ),
+  racePad: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 330 * c.p, to: 760 * c.p, time: c.t, dur: 0.2, gain: 0.13, type: 'triangle', attack: 0.03 }),
+    noiseSweep(c.ctx, c.out, { freq: 700, to: 1900, time: c.t, dur: 0.22, gain: 0.14, attack: 0.05 }),
+  ),
+  raceJump: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 262 * c.p, to: 880 * c.p, time: c.t, dur: 0.34, gain: 0.2, type: 'triangle', attack: 0.02 }),
+    glide(c.ctx, c.out, { freq: 524 * c.p, to: 1760 * c.p, time: c.t + 0.02, dur: 0.32, gain: 0.04 }),
+  ),
+  raceLand: (c) => Math.max(
+    softKick(c.ctx, c.out, { freq: 118 * c.p, time: c.t, dur: 0.2, gain: 0.52 }),
+    noiseSweep(c.ctx, c.out, { freq: 620, to: 230, time: c.t, dur: 0.15, gain: 0.2, attack: 0.012 }),
+  ),
+  /** A rubber "boing": down a little and up again, never a crash. */
+  raceBump: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 250 * c.p, to: 150 * c.p, time: c.t, dur: 0.09, gain: 0.26, type: 'triangle', attack: 0.008 }),
+    glide(c.ctx, c.out, { freq: 160 * c.p, to: 330 * c.p, time: c.t + 0.08, dur: 0.17, gain: 0.2, type: 'triangle', attack: 0.012 }),
+    softKick(c.ctx, c.out, { freq: 104 * c.p, time: c.t, dur: 0.12, gain: 0.26 }),
+  ),
+  raceRight: (c) => Math.max(
+    run(c, marimba, [[79, 0], [83, 0.065], [86, 0.13]], 0.16, 0.32),
+    run(c, glock, [[91, 0.13], [95, 0.2]], 0.42, 0.17, 0.5),
+  ),
+  raceWrong: (c) => run(c, softPluck, [[67, 0], [64, 0.13]], 0.24, 0.27),
+  raceLap: (c) => Math.max(run(c, glock, [[86, 0], [91, 0.09], [86, 0.18], [94, 0.27]], 0.42, 0.18, 0.6), chord(c, softPluck, [67, 71, 74], 0, 0.3, 0.14, 0.02)),
+  racePass: (c) => run(c, marimba, [[74, 0], [79, 0.06], [83, 0.12]], 0.13, 0.26),
+  /** Home! Up the chord, a breath, and the last one held. */
+  raceFinish: (c) => Math.max(
+    run(c, marimba, [[67, 0], [71, 0.11], [74, 0.22], [79, 0.33], [76, 0.52], [79, 0.63]], 0.22, 0.36, 0.4),
+    chord(c, musicBox, [79, 83, 86, 91], 0.8, 1, 0.17, 0.03),
+    chord(c, pad, [55, 62, 67, 71], 0.8, 1, 0.07),
+    run(c, glock, [[95, 0.92], [98, 1], [103, 1.08]], 0.6, 0.11, 0.8),
+  ),
 };
 
 /** Per-sfx level trims (set by measurement: see the audio lab). */
@@ -430,11 +481,12 @@ const LEVEL: Partial<Record<SfxName, number>> = {
   whoosh: 1.9, splash: 2, water: 1.6, xp: 0.72, buy: 0.8, sell: 0.85, correct: 0.8, success: 0.8,
   wrong: 0.85, questDone: 0.8, dayComplete: 0.8, levelUp: 0.82, rare: 0.85, unlock: 0.88, boxShake: 1.3, treeShake: 2.4, rustle: 1.9,
   ...SECRET_LEVEL,
+  raceCount: 0.75, raceBolt: 0.5, racePad: 1.4, raceWrong: 1.2,
 };
 
 /** Jingles that push the music down while they play: [duck amount, extra ms]. */
 const DUCKS: Partial<Record<SfxName, number>> = {
-  levelUp: 0.55, questDone: 0.55, dayComplete: 0.65, rare: 0.55, unlock: 0.6, boxOpen: 0.35, pinataBreak: 0.4,
+  levelUp: 0.55, questDone: 0.55, dayComplete: 0.65, rare: 0.55, unlock: 0.6, raceFinish: 0.6, boxOpen: 0.35, pinataBreak: 0.4,
   ...SECRET_DUCKS,
 };
 

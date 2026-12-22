@@ -55,6 +55,10 @@ async function main(): Promise<void> {
     await (await import('./galleryThumbs')).thumbsPage(params);
     (window as unknown as { __ready: boolean }).__ready = true;
     return;
+  } else if (view === 'race' || view === 'carts') {
+    // the race (see galleryRace.ts for its parameters)
+    const mod = await import('./galleryRace');
+    await mod.showRace(stage, view, params, extras);
   } else if (['story', 'set', 'cutouts', 'props', 'cast', 'covers', 'library'].includes(view)) {
     // the library's books (see galleryStory.ts for its parameters)
     const mod = await import('./galleryStory');
@@ -69,7 +73,7 @@ async function main(): Promise<void> {
   const frozen = params.has('t');
   let frames = 0;
   const loop = (now: number): void => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     if (!frozen) time += dt;
     for (const f of extras) f(dt, time);

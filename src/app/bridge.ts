@@ -28,6 +28,8 @@ import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
 import { enterCinema } from '../ui/screens/cinema/enter';
 import { enterLibrary } from '../ui/screens/library/enter';
+import { enterRace } from '../ui/screens/race/enter';
+import { raceSounds } from '../ui/screens/race/sounds';
 import { perchOf } from '../data/stories/perches';
 import { toast } from '../ui/kit';
 import { startSecrets } from './secretBridge';
@@ -235,6 +237,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
         else if (g.type === 'story') books();
         else if (g.type === 'film' && cine) spot(cine.id, 'island');
         else if (g.type === 'book' && flying) add({ kind: 'book', id: flying.id }, 'island');
+        else if (g.type === 'race') { const s = layout.spots.find(q => q.service === 'race'); if (s) spot(s.id, 'island'); }
       }
       if (cine) { const c = cinema(save, env, p.id); if (!c.seen && c.today) spot(cine.id, 'island'); } // the first film is waiting
       if (pot && !p.potions && potionBook(save, env, p.id).ready > 0) cauldron(); // the first potion can be made now
@@ -305,7 +308,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg); at the
     // cauldron they stir; in the library they call a book, turn a page and touch what is on it
     // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
-    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library') && s.moments.length === 0;
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -327,6 +330,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     else if (top === 'map') track = 'balloon_ride';
     else if (top === 'wheelRide' || (wheelNear && (!top || top === 'wheelShow'))) track = 'wheel';
     else if (top === 'library' || top === 'cinema') track = 'home_night'; // always early night in there
+    else if (top === 'race') track = 'race';
     else {
       const isl = world.island() ?? 'shimu';
       const h = hour();
@@ -488,6 +492,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'library': enterLibrary({ ui, world, audio }); break;
       case 'cinema': enterCinema({ ui, world, audio }); break;
       case 'wheel': openWheel(); break;
+      case 'race': enterRace(app); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       case 'hide': ui.open('hide', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
@@ -558,6 +563,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
 
   const CINEMA_SFX = { curtain: 'curtain', turn: 'page', pop: 'popUp' } as const;
   off.push(world.on('cinemaSound', what => { audio.sfx(CINEMA_SFX[what], what === 'curtain' ? undefined : { gain: 0.5 }); }));
+
+  off.push(world.on('raceSound', raceSounds(audio)));
 
   off.push(world.on('petTap', () => {
     if (ui.get().stack.length || !active(game.store.get())) return;

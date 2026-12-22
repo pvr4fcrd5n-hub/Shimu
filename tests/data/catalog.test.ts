@@ -42,7 +42,7 @@ const ICONS = new Set(('explore quests boxes bag outfits fly map home shop pearl
   'cuerpo familia creatividad habito otro ingles mate espanol ciencias shirt hat sofa shell bug fish fruit ' +
   'flower seed boxSmall boxMedium boxBig coupon balloon lighthouse book pencil bed broom tooth plate paw sun ' +
   'moon cloud rain snow trophy medal crown key bell note dice puzzle water tree pet shower clothes trashbin dish ' +
-  'backpack ball bike paint piano pray hug sleep apple glass tv phone telescope').split(' '));
+  'backpack ball bike paint piano pray hug sleep apple glass tv phone telescope cart bolt').split(' '));
 
 const C = CATALOGS;
 // (the Paseos, slot 'ride', have rules of their own: tests/data/rides.test.ts)
