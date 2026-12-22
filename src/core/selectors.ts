@@ -50,6 +50,7 @@ import { cloudStatus, type CloudStatus } from './cloud/select';
 import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } from './telescope';
 import type { ConstellationDef, StoryMeta } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
+import { secretBookOf, whisperOf, type SecretBook } from './secrets';
 import { owned } from './common';
 import { dressed, drawnOutfit } from './dye';
 import { isWished } from './wishes';
@@ -1919,4 +1920,18 @@ export function town(save: SaveFile, pid: ProfileId, id: TownId): TownView | nul
   if (!p) return null;
   const st = townState(save, id);
   return { ...st, givers: townGivers(save, id), offers: townOffers(st), pearls: p.wallet.pearls, seen: townSeen(p, id) };
+}
+
+// ───────────── Secretos ─────────────
+
+/** The notebook of secrets and the ducks' page of a player (`open: false` = nothing may speak of them yet). */
+export function secretBook(save: SaveFile, env: SelectorEnv, pid: ProfileId): SecretBook | null {
+  const p = getProfile(save, pid);
+  return p ? secretBookOf(p, env.data) : null;
+}
+
+/** What the giant shell of Cayo Coral whispers next (null = this player knows it all). */
+export function whisper(save: SaveFile, env: SelectorEnv, pid: ProfileId): string | null {
+  const p = getProfile(save, pid);
+  return p ? whisperOf(p, env.data) : null;
 }

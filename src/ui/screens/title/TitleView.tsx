@@ -67,16 +67,18 @@ export interface TitleViewProps {
   onNew: () => void;
   onJoin: () => void;
   onParent: () => void;
+  /** The name of the game, drawn (the real title's letters sound when they are touched). */
+  Brand?: (props: object) => VNode;
 }
 
-export function TitleView({ model: m, canGoBack, Pic, onBack, onPick, onPickAway, onNew, onJoin, onParent }: TitleViewProps) {
+export function TitleView({ model: m, Brand = Logo, canGoBack, Pic, onBack, onPick, onPickAway, onNew, onJoin, onParent }: TitleViewProps) {
   const parents = m.case === 'parents';
   const n = m.local.length;
   return (
     <div class={cx('t-screen', m.case === 'empty' && 't-screen--empty', parents && 't-screen--parents', m.elsewhere.length > 0 && 't-screen--away')}>
       {canGoBack && <IconButton icon="back" label="Volver al juego" hud class="t-back" onClick={onBack} />}
       <header class="t-top">
-        <Logo />
+        <Brand />
       </header>
 
       <section class="t-bottom" aria-labelledby="t-who">

@@ -8,7 +8,7 @@ import { setWish, wishKey } from '../../src/core/wishes';
 import { CATALOGS } from '../../src/data';
 import { createHarness, type Harness } from './fixtures';
 
-const sold = CATALOGS.itemList.filter(i => i.kind === 'outfit' && i.sources.includes('shop') && i.price && i.rarity <= 3 && !i.season);
+const sold = CATALOGS.itemList.filter(i => i.kind === 'outfit' && i.outfit!.slot !== 'ride' && i.sources.includes('shop') && i.price && i.rarity <= 3 && !i.season);
 const easy = sold.filter(i => (i.minLevel ?? 1) === 1), hard = sold.find(i => (i.minLevel ?? 1) >= 9)!;
 
 function game(): Harness {
@@ -136,6 +136,11 @@ describe('wishes', () => {
 });
 
 describe('the catalogue', () => {
+  it('leaves out the things to ride: they are always on their own shelf', () => {
+    const h = game();
+    expect(catalogue(h.save, h.ctx(), h.pid()).flatMap(g => g.rows).filter(r => r.slot === 'ride')).toEqual([]);
+  });
+
   it('every piece the shop sells, once, with what is owned, wished, locked and on sale today', () => {
     const h = game();
     const today = new Set(ids(h));

@@ -123,6 +123,8 @@ export interface Catalogs {
    * older fixture catalogs keep compiling; without it nobody fishes.
    */
   fishing?: FishingSpotDef[];
+  /** Secretos: the hidden surprises, the rubber ducks and their prizes (src/data/secrets.ts). */
+  secrets?: SecretCatalog;
   /**
    * Mora's recipe book (docs/GAME_DESIGN.md "Pociones"). Optional only so older fixture catalogs keep
    * compiling; without it nobody brews.
@@ -223,4 +225,55 @@ export interface ConstellationDef {
   lines?: [number, number][];
   /** One short true fact (Spanish, at most 90 characters). */
   fact: string;
+}
+
+/** A hidden surprise (Secretos). `id` is remembered in saves as `stats['sec:<id>']`: never rename or reuse one. */
+export interface SecretDef {
+  id: string;
+  title: string;
+  /** The clue, shown in the notebook while it is not found. */
+  riddle: string;
+  /** What the notebook remembers once it is found (one short line). */
+  line: string;
+  /** Where it lives: its clue waits until this island is open (none = anywhere). */
+  island?: IslandId;
+  /** An item it gives the first time. */
+  gift?: ItemId;
+}
+
+/** A hidden rubber duck, remembered as `stats['duck:<id>']`: never rename or reuse one. */
+export interface DuckDef {
+  id: string;
+  name: string;
+  /** What it wears (kid-facing). */
+  costume: string;
+  riddle: string;
+  island: IslandId;
+  /** Where it hides and which way it looks (radians, 0 = +z). */
+  x: number;
+  z: number;
+  yaw: number;
+  /** Lift over the ground (a duck in a shallow pool floats). */
+  y?: number;
+}
+
+/** What the fountain answers to a pearl, always in this order. */
+export interface WishDef {
+  id: string;
+  /** What the notebook card says when it is over (kid-facing). */
+  line: string;
+  /** The pearl comes back. */
+  back?: boolean;
+  /** Something for the Mochila. */
+  item?: ItemId;
+}
+
+export interface SecretCatalog {
+  secrets: SecretDef[];
+  ducks: DuckDef[];
+  wishes: WishDef[];
+  /** The prize for every secret, and for every duck. */
+  prizes: { secrets: ItemId; ducks: ItemId };
+  /** The secret that is counted in boots, and what a boot is. */
+  boots: { secret: string; item: ItemId };
 }

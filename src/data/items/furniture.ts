@@ -257,6 +257,8 @@ const MORE: ItemDef[] = [
   fu('fu_moon_mirror', 'fu_moon_mirror', 'Espejo de Luna', ['#D9DAF0', '#8FB4EC'], 4, { sources: ['friend'], desc: 'A veces el cristal ondula. ¿Lo viste?' }),
   // ── the prize of the Cine Luciérnaga: every film of the ticket seen ──
   fu('fu_projector', 'fu_projector', 'Proyector de Luciérnagas', ['#8E7FD2', '#FFE8A3'], 3, { sources: ['friend'], desc: 'Premio del Cine Luciérnaga. Llena tu piso de estrellas.' }),
+  // ── a present from Migaja, the mouse of the tiny door (Secretos) ──
+  fu('fu_mouse_chair', 'fu_mouse_chair', 'Sillita de Migaja', [X.tan, P.berry, P.lemon], 3, { sources: ['friend'], desc: 'Un carrete de hilo con cojín. Aquí se sienta un ratón muy educado.' }),
   // ── shop tier 15: the aquarium and a sea-at-night look (sold only) ──
   fu('fu_aquarium', 'fu_aquarium', 'Acuario de Arrecife', [P.cream, P.aqua, X.tangerine], 3,
     { shop: [300, 15], sources: HIGH_SRC, desc: 'Tres pececitos que nadan todo el día.' }),

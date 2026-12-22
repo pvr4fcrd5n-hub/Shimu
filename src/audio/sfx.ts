@@ -8,6 +8,7 @@ import {
 } from './instruments';
 import { duck } from './music';
 import { RIDE_RECIPES, RIDE_SFX_NAMES } from './rides';
+import { SECRET_DUCKS, SECRET_LEVEL, SECRET_RECIPES, SECRET_SFX } from './sfxSecrets';
 
 export const SFX_NAMES = [
   'tap', 'toggle', 'open', 'close', 'tabSwitch', 'error', 'success',
@@ -23,6 +24,7 @@ export const SFX_NAMES = [
   'curtain', 'projector', 'leader', 'popcorn',
   'teehee', 'rustle', 'found', 'dig',
   ...RIDE_SFX_NAMES,
+  ...SECRET_SFX,
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -417,6 +419,9 @@ const RECIPES: Record<SfxName, Recipe> = {
 
   // ── paseos and building site (./rides) ──
   ...RIDE_RECIPES,
+
+  // ── Secretos (sfxSecrets.ts) ──
+  ...SECRET_RECIPES,
 };
 
 /** Per-sfx level trims (set by measurement: see the audio lab). */
@@ -424,11 +429,13 @@ const LEVEL: Partial<Record<SfxName, number>> = {
   toggle: 0.75, open: 0.72, close: 0.72, cardFlip: 1.6, step: 1.5, typewriter: 3.6, jump: 1.25, land: 1.3,
   whoosh: 1.9, splash: 2, water: 1.6, xp: 0.72, buy: 0.8, sell: 0.85, correct: 0.8, success: 0.8,
   wrong: 0.85, questDone: 0.8, dayComplete: 0.8, levelUp: 0.82, rare: 0.85, unlock: 0.88, boxShake: 1.3, treeShake: 2.4, rustle: 1.9,
+  ...SECRET_LEVEL,
 };
 
 /** Jingles that push the music down while they play: [duck amount, extra ms]. */
 const DUCKS: Partial<Record<SfxName, number>> = {
   levelUp: 0.55, questDone: 0.55, dayComplete: 0.65, rare: 0.55, unlock: 0.6, boxOpen: 0.35, pinataBreak: 0.4,
+  ...SECRET_DUCKS,
 };
 
 /** Schedule `name` on any context. Returns the time it ends (before reverb tail). */

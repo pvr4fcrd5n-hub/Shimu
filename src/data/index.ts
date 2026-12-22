@@ -30,6 +30,7 @@ import { SHELVES, STORIES } from './stories';
 import { DYES } from './dyes';
 // (the one rule module the catalogs read: what a drawing id, a painted piece, looks like)
 import { dyedColors, splitId } from '../core/dye';
+import { SECRET_CATALOG } from './secrets';
 
 const FURNITURE: ItemDef[] = [...FURNITURE_BASE, ...ROOM_FURNITURE], ROOM_STYLES: ItemDef[] = [...ROOM_STYLES_BASE, ...ROOM_LOOKS];
 const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...RIDES, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
@@ -73,6 +74,7 @@ export const CATALOGS: Catalogs = {
   library: { stories: STORIES, shelves: SHELVES },
   fishing: FISHING,
   dyes: DYES,
+  secrets: SECRET_CATALOG,
 };
 
 /**

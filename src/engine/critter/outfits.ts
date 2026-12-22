@@ -31,6 +31,7 @@ import './outfits/gala';
 import './outfits/hero';
 import './outfits/stage';
 import './outfits/winter';
+import './outfits/secrets';
 
 export * from './outfits/fit';
 

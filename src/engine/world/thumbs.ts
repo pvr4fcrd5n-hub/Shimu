@@ -351,6 +351,15 @@ export class Thumbs {
       const yaw = m.thumb?.yaw ?? 0.5;
       eye.set(look.x + Math.sin(yaw) * d * 0.92, look.y + d * 0.42, look.z + Math.cos(yaw) * d * 0.92);
       dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+    } else if (req.kind === 'model') {
+      // any model by its id, a little from above (its `thumb` says how near and from which side)
+      const m = buildModel(req.model, {}, rng(3));
+      obj = modelObject(m, false);
+      const b = new THREE.Box3().setFromObject(obj), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+      look.set(c.x, c.y, c.z);
+      const d = ((Math.max(size.x, size.y, size.z * 0.8) * 0.5 || 0.3) / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.2 * (m.thumb?.zoom ?? 1), yaw = m.thumb?.yaw ?? 0.4;
+      eye.set(look.x + Math.sin(yaw) * d * 0.95, look.y + d * 0.24, look.z + Math.cos(yaw) * d * 0.95);
+      dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
     } else if (req.kind === 'book') {
       obj = coverModel(req.cover);
       const b = new THREE.Box3().setFromObject(obj), c = b.getCenter(new THREE.Vector3()), h = b.max.y - b.min.y;

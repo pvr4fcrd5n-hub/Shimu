@@ -30,6 +30,7 @@ import { enterCinema } from '../ui/screens/cinema/enter';
 import { enterLibrary } from '../ui/screens/library/enter';
 import { perchOf } from '../data/stories/perches';
 import { toast } from '../ui/kit';
+import { startSecrets } from './secretBridge';
 
 export interface BridgeOptions {
   /** Freeze the island's hour (URL ?time=18.5). */
@@ -77,6 +78,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let roomDoor: { x: number; z: number } | null = null;
   let entering = false;
   const timers = new Set<number>();
+  const secrets = startSecrets(app); // Secretos: hidden surprises of the islands (./secretBridge.ts)
   const later = (fn: () => void, ms: number): void => {
     const t = window.setTimeout(() => { timers.delete(t); if (!disposed) fn(); }, ms);
     timers.add(t);
@@ -132,6 +134,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       if (p) world.teleport(p.world.pos.x || p.world.pos.z ? p.world.pos : islandLayout(wantIsland)?.spawn ?? { x: 0, z: 0 });
     }
     if (loading) return;
+    secrets.sync();
     const layout = islandLayout(wantIsland);
 
     // looks
@@ -622,7 +625,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     queueMicrotask(() => { queued = false; sync(); syncRoom(); syncMode(); });
   };
   off.push(game.store.subscribe(queueSync));
-  off.push(ui.subscribe(() => { syncRoom(); syncMode(); }));
+  off.push(ui.subscribe(() => { syncRoom(); syncMode(); if (!loading) secrets.sync(); }));
+  off.push(() => secrets.dispose());
   // screens register lazily: the top screen's world mode and insets are only known once its module loaded
   off.push(onScreensDefined(() => { keys.mode = ''; syncMode(); }));
 

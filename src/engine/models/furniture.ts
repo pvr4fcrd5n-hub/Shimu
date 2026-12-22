@@ -18,3 +18,4 @@ import './furniture/library';
 import './furniture/captain';
 import './furniture/castle';
 import './furniture/dino';
+import './furniture/secrets';

@@ -21,7 +21,7 @@ export interface ScreenProps {
   /** Mochila: finds, gifts, seeds, gift boxes. */
   bag: { tab?: 'finds' | 'seeds' | 'boxes' | 'potions' | 'other' };
   /** Álbum: finds by kind with their English word, collections, stickers. */
-  album: { tab?: 'finds' | 'collections' | 'stickers'; /** Hallazgos: scroll to this find tag's section ('constelacion'). */ section?: string };
+  album: { tab?: 'finds' | 'collections' | 'stickers' | 'secrets'; /** Hallazgos: scroll to this find tag's section ('constelacion'). */ section?: string };
   /** Opening one gift box (interactive shake → loot). No boxId = the next unopened box. */
   box: { boxId?: string };
   /** Globo de Capitán Brisa: travel between islands. */

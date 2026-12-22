@@ -46,6 +46,7 @@ import * as home from './home';
 import * as cloud from './cloud';
 import * as telescope from './telescope';
 import * as fishing from './fishing';
+import * as secrets from './secrets';
 import * as potions from './potions';
 import * as town from './town';
 import * as library from './library';
@@ -403,6 +404,18 @@ export interface GameActions {
   /** Remember that a tutorial tip was shown on this device. */
   markTipSeen(tip: string): Result;
 
+  // ── Secretos (docs/GAME_DESIGN.md "Secretos") ──
+  /** A secret was seen to its end (pays the first time; written at once). */
+  seeSecret(id: string): Result<secrets.SecretResult>;
+  /** A rubber duck was found: it goes to the pond. */
+  findDuck(id: string): Result<secrets.DuckResult>;
+  /** The Pato Enorme was seen arriving. */
+  seeBigDuck(): Result<null>;
+  /** An old boot from the Mochila for Don Pulpo. */
+  giveBoot(): Result<{ boots: number; of: number }>;
+  /** A pearl into the plaza's fountain: the next thing on the list happens. */
+  throwPearl(): Result<secrets.WishResult>;
+
   // ── family cloud (docs/FAMILY_CLOUD.md; the network client src/app/cloud.ts calls these) ──
   /** "Crear código de familia": `POST /families` gave `code`; every player becomes local. Also "upload the family again" after `problem: 'gone'`. */
   cloudLink(code: string): Result<{ code: string }>;
@@ -686,6 +699,11 @@ export function createGame(opts: GameOptions): Game {
     markStory: (id, at) => mine('markStory', (s, ctx, pid) => library.markStory(s, ctx, pid, id, at), true),
     catchBook: id => mine('catchBook', (s, ctx, pid) => library.catchBook(s, ctx, pid, id), true),
     finishFilm: (id, right, of) => mine('finishFilm', (s, ctx, pid) => cinema.finishFilm(s, ctx, pid, id, right, of), true),
+    seeSecret: id => mine('seeSecret', (s, ctx, pid) => secrets.seeSecret(s, ctx, pid, id), true),
+    findDuck: id => mine('findDuck', (s, ctx, pid) => secrets.findDuck(s, ctx, pid, id), true),
+    seeBigDuck: () => mine('seeBigDuck', (s, ctx, pid) => secrets.seeBigDuck(s, ctx, pid), true),
+    giveBoot: () => mine('giveBoot', (s, ctx, pid) => secrets.giveBoot(s, ctx, pid), true),
+    throwPearl: () => mine('throwPearl', (s, ctx, pid) => secrets.throwPearl(s, ctx, pid), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
     petChoose: species => mine('petChoose', (s, ctx, pid) => pet.choosePet(s, ctx, pid, species), true),

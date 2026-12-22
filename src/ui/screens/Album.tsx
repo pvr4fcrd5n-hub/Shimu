@@ -5,18 +5,20 @@
  *                the last section, Constelaciones (Gran Telescopio), draws each one on a night tile
  *   Colecciones  sets of 4 outfit pieces; a complete set is claimed once (`claimCollection`)
  *   Estampas     the milestone stickers, earned ones shiny, the rest with how to earn them
+ *   Secretos     only once something was found (./album/SecretsTab.tsx)
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { album as albumOf, collections as collectionsOf, type CollectionInfo } from '../../core/selectors';
+import { album as albumOf, collections as collectionsOf, secretBook, type CollectionInfo } from '../../core/selectors';
 import type { IslandId, Reward } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Chip, EmptyState, Icon, Panel, ProgressBar, Tabs, confetti, cx, formatNumber, rewardBurst, toast, uiSound, type IconName, type TabItem } from '../kit';
 import { ThingTile } from './bag/things';
 import { ConstellationArt } from './telescope/ConstellationArt';
+import { SecretsTab } from './album/SecretsTab';
 import './Album.css';
 
-type Tab = 'finds' | 'collections' | 'stickers';
+type Tab = 'finds' | 'collections' | 'stickers' | 'secrets';
 
 const TAGS: Record<string, { name: string; icon: IconName; tone: string }> = {
   concha: { name: 'Conchas', icon: 'shell', tone: 'peach' },
@@ -257,10 +259,12 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
     const a = albumOf(s, env, pid);
     return { found: a.found, total: a.total, claimable: collectionsOf(s, env, pid).filter(c => c.claimable).length };
   }, [pid]);
+  const secrets = useSave((s, env) => !!pid && !!secretBook(s, env, pid)?.open, [pid]); // until then nothing says that they exist
   const tabs: TabItem<Tab>[] = [
     { id: 'finds', label: 'Hallazgos', icon: 'shell' },
     { id: 'collections', label: 'Colecciones', icon: 'outfits', count: summary.claimable || undefined },
     { id: 'stickers', label: 'Estampas', icon: 'sparkle' },
+    ...(secrets ? [{ id: 'secrets' as const, label: 'Secretos', icon: 'eye' as const }] : []),
   ];
   return (
     <Panel
@@ -269,7 +273,7 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
       iconTone="sky"
       onClose={close}
       class="s-album"
-      tabs={<Tabs items={tabs} value={tab} onChange={setTab} label="Partes del álbum" tone="sky" idBase="s-album" class="t-tabs-fit" />}
+      tabs={<Tabs items={tabs} value={tab} onChange={setTab} label="Partes del álbum" tone="sky" idBase="s-album" class={cx('t-tabs-fit', secrets && 't-tabs-fit--many s-album__four')} />}
       headerExtra={tab === 'collections'
         ? <Chip icon="pearl" value={profile?.wallet.pearls ?? 0} label="Perlas" fxTarget="pearl" size="sm" />
         : <span class="s-album__total" aria-label={`Encontraste ${summary.found} de ${summary.total}`}><Icon name="book" size={22} />{summary.found}/{summary.total}</span>}
@@ -278,6 +282,7 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
         {tab === 'finds' && <FindsTab section={props.section} />}
         {tab === 'collections' && <CollectionsTab />}
         {tab === 'stickers' && <StickersTab />}
+        {tab === 'secrets' && <SecretsTab />}
       </div>
     </Panel>
   );

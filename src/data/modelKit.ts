@@ -38,6 +38,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'hat_winter', slot: 'head', es: 'gorro de invierno con borla', colors: ['gorro', 'borde', 'borla'] },
   { id: 'hat_tiara', slot: 'head', es: 'tiara de conchas y perlas', colors: ['tiara', 'perlas'] },
   { id: 'hat_mushroom', slot: 'head', es: 'gorro de honguito', colors: ['sombrerillo', 'lunares'] },
+  { id: 'hat_duck', slot: 'head', es: 'patito de hule sentado en la cabeza', colors: ['patito', 'pico'] },
   // ── face ──
   { id: 'glasses_round', slot: 'face', es: 'lentes redondos', colors: ['armazón'] },
   { id: 'glasses_star', slot: 'face', es: 'lentes de estrella', colors: ['armazón'] },
@@ -46,6 +47,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'goggles', slot: 'face', es: 'goggles de aviador o de buceo', colors: ['armazón', 'micas', 'correa'] },
   { id: 'mustache', slot: 'face', es: 'bigote', colors: ['bigote'] },
   { id: 'nose_red', slot: 'face', es: 'nariz roja de reno', colors: ['nariz'] },
+  { id: 'glasses_secret', slot: 'face', es: 'lentes redondos con narizota y bigote', colors: ['armazón', 'nariz', 'bigote'] },
   // ── neck ──
   { id: 'scarf', slot: 'neck', es: 'bufanda', colors: ['bufanda', 'rayas'] },
   { id: 'paliacate', slot: 'neck', es: 'paliacate al cuello', colors: ['tela', 'puntitos'] },
@@ -387,6 +389,7 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_cap_crown', 'surface', 1, 1, 0.3, 'corona de coral con perlas sobre un cojín', 'coral crown', ['coral', 'cojín']),
   F('fu_cap_lantern', 'floor', 1, 1, 0.92, 'farol de barco en un poste curvo, con una medusa de luz', 'sea lantern', ['latón', 'luz', 'poste'], { glow: true }),
   F('fu_cap_chest', 'floor', 2, 1, 0.62, 'cofre abierto lleno de tesoro, con una luz suave que sale de adentro', 'captain\'s chest', ['oro', 'joyas'], { glow: true }),
+  F('fu_mouse_chair', 'surface', 1, 1, 0.3, 'sillita hecha con un carrete de hilo, con cojín de botón y respaldo de alfiler', 'mouse chair', ['carrete', 'hilo', 'cojín']),
   // ── fiesta (Dec 16 – Jan 6) ──
   F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),

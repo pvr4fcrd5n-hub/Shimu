@@ -173,7 +173,7 @@ describe('outfits', () => {
     expect(box.length).toBeGreaterThanOrEqual(95);
     for (const r of [1, 2, 3, 4] as Rarity[]) expect(box.filter(o => o.rarity === r).length, `rarity ${r}`).toBeGreaterThan(4);
     // The exceptions, never sold or boxed: the team ladder's last piece (earned together), Mora's page prize (earned brewing), Tula's shelf prize (earned reading).
-    for (const o of outfits.filter(o => o.rarity === 4 && !['o_team_crown', 'o_potion_broom', 'o_wings_story'].includes(o.id))) expect(o.sources, o.id).toEqual(['box']);
+    for (const o of outfits.filter(o => o.rarity === 4 && !['o_team_crown', 'o_potion_broom', 'o_wings_story', 'o_glasses_secret', 'o_hat_duck'].includes(o.id))) expect(o.sources, o.id).toEqual(['box']);
     // Enough Común/Especial so a 21-day break (55–65 pieces, mostly low rarity) never runs dry of new ones.
     expect(box.filter(o => o.rarity <= 2).length).toBeGreaterThanOrEqual(65);
   });

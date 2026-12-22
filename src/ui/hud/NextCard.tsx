@@ -7,7 +7,8 @@ import type { LifeQuest, Quest } from '../../core/types';
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, Icon, ProgressBar, cx, isIconName, type IconName, type QuestReward, type Tone } from '../kit';
 import { useApp } from '../app/context';
-import { Lumi, type LumiMood } from './Lumi';
+import type { LumiMood } from './Lumi';
+import { LumiTickle } from './secrets/LumiTickle';
 import { plural } from './util';
 
 export function questIcon(q: Quest): IconName {
@@ -25,7 +26,7 @@ export function questRewards(q: Quest): QuestReward[] {
 function Step({ icon, tone, title, sub, action, mood = 'happy', progress, rewards }: { icon: IconName; tone: Tone; title: string; sub?: string; action: ComponentChildren; mood?: LumiMood; progress?: { value: number; max: number }; rewards?: QuestReward[] }) {
   return (
     <div class="h-next">
-      <Lumi mood={mood} size={58} class="h-next__lumi" />
+      <LumiTickle mood={mood} size={58} class="h-next__lumi" />
       <Card hud padding="sm" class="h-step">
         <span class={cx('h-step__medal', `tone-${tone}`)} aria-hidden="true">
           <Icon name={icon} size={38} />
@@ -133,7 +134,7 @@ export function NextCard({ next }: { next: NextStep }) {
     default:
       return (
         <div class="h-done k-hud" role="status">
-          <Lumi mood="sleepy" size={44} />
+          <LumiTickle mood="sleepy" size={44} class="h-done__lumi" />
           <span>¡Todo listo por hoy!</span>
         </div>
       );

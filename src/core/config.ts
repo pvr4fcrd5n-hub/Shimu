@@ -709,6 +709,19 @@ export const CONFIG = {
   dye: { perPart: 15, base: 100, maxParts: 6 },
   /** `max`: hearts at a time. The rest is only for the words "como 4 tareas" / "como 2 días": about what a task and a day of playing give, and from how many tasks on it is said in days. */
   wishes: { max: 3, pearlsPerTask: 16, pearlsPerDay: 250, tasksMax: 12 },
+  // ── Secretos: the hidden surprises and the twelve rubber ducks (GAME_DESIGN "Secretos") ──
+  secrets: {
+    /** What a secret pays, once. Seeing it again is free fun. */
+    reward: { pearls: 25, xp: 15 },
+    /** Secrets found → a box. (All of them: the glasses; all the ducks: the hat. See src/data/secrets.ts.) */
+    boxes: [{ found: 5, box: 'small' }, { found: 10, box: 'big' }] as readonly { found: number; box: 'small' | 'medium' | 'big' }[],
+    /** Riddles shown at a time, of the ones not found yet. */
+    riddles: 3,
+    /** Old boots Don Pulpo is waiting for. */
+    boots: 8,
+    /** Pearls a wish at the fountain costs. */
+    wishPearls: 1,
+  },
 } as const;
 
 export type Config = typeof CONFIG;

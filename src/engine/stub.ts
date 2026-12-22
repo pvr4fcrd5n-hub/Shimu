@@ -125,6 +125,8 @@ export function createStubWorld(): StubWorld {
     celebrate(kind) { note('celebrate ' + kind); },
     setClock() { /* no-op */ },
     setInputEnabled() { /* no-op */ },
+    setSecrets(look) { note('setSecrets ' + (look ? `${look.seen.length}+${look.ducks.length}` : 'none')); },
+    playSecret(id, step) { note(`playSecret ${id} ${step ?? ''}`); },
     useNearest() { note('useNearest'); },
     async renderThumb(req: ThumbRequest) {
       const size = req.size ?? 128;
@@ -133,6 +135,7 @@ export function createStubWorld(): StubWorld {
       if (req.kind === 'pet') return placeholder(req.pet.stage + ' ' + req.pet.species, size);
       if (req.kind === 'house') return placeholder('house ' + req.stage, size);
       if (req.kind === 'book') return placeholder('book ' + req.cover.emblem, size);
+      if (req.kind === 'model') return placeholder(req.model, size);
       return placeholder(req.avatar.species, size);
     },
     on(ev, fn) {

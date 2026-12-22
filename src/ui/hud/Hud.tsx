@@ -19,6 +19,7 @@ import { Joystick } from './Joystick';
 import { NextCard } from './NextCard';
 import { WordBubble } from './WordBubble';
 import { Welcome } from './Welcome';
+import { SecretLayer } from './secrets/SecretLayer';
 import { WIDE, useMedia, useWelcomeOpen } from './util';
 import './hud.css';
 
@@ -188,6 +189,7 @@ export function Hud() {
         }
       >
         <WordBubble />
+        {!welcome && <SecretLayer />}
         {!tipSeen && !welcome && (
           <div class="h-tip k-hud" role="note">
             <span class="h-tip__hand" aria-hidden="true">

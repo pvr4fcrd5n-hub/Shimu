@@ -584,6 +584,40 @@ its totals, prizes, runaway books or story Aventuras).
   fewer films than that can be watched that day (the ones seen and today's), so never while there are none.
 - **Saved**: films seen go in `LibraryState.read`; `premiere` is the last new one and its day.
 
+### Secretos
+
+Small surprises hidden in the islands that make a child run to tell somebody. **The game never
+announces them**: no marker, no letter, no line anywhere until this player has found one (or a duck).
+With the first: a card "¡Encontraste un secreto!" and a new tab **Secretos** in the Álbum, a violet
+notebook with the found ones as round stamps, the riddles of the next three (of open islands only, in
+the catalogue's order) and "???" for the rest, plus the page of the ducks.
+
+- Fifteen secrets and twelve rubber ducks: words, places and riddles in `src/data/secrets.ts`; rules in
+  `src/core/secrets.ts`; what happens in `src/engine/world/secrets.ts` (when) and `secretActs.ts` (the
+  scenes, one class each); what is said and shown in `src/ui/hud/secrets/`; sounds in `src/audio/sfxSecrets.ts`.
+- A secret pays **once**, when it has been seen to its end: 25 pearls and 15 XP (`CONFIG.secrets`). It can be
+  repeated for ever, for nothing. 5 found: a Cajita; 10: a Cajota; all: Lentes de Incógnito
+  (`o_glasses_secret`). La puertita also gives `fu_mouse_chair` the first time.
+- No secret needs luck, hurry, a date or a purchase, and none interrupts anything: they only happen while
+  the player walks about freely, and end quietly when a screen opens. The two that need the night say so.
+- The button **Gestos** (a hand, over the island) has six gestures: Saludar, Bailar, Sentarse, Festejar,
+  Pensar, Girar. Dancing, sitting and waving in the right place is how several secrets are found; the button
+  is there for everybody and says nothing about them.
+- Un deseo de una perla: one pearl, price on the button. Eight answers **in a fixed order**, never by luck: the
+  fish gives the pearl back, the boot is really yours (`f_boot`), the rest is only for fun.
+- Los zapatos de Don Pulpo: at the pier with a Bota vieja in the Mochila a tentacle asks "¿Me la regalas?"
+  (Sí / Hoy no; "Hoy no" costs nothing). One boot at a time, eight in all; its riddle is always in sight once
+  begun, with "3 de 8 botas". With eight he comes out and tap-dances: that is when the secret counts. From
+  then on he greets with one boot, and dances again for whoever dances on the pier.
+- Los doce patitos: walking up to one finds it (nothing to press). It flies to the pond of Isla Shimu, where a
+  tap makes it quack its note of a scale. Ducks pay nothing one by one; the twelfth brings Patito en la Cabeza
+  (`o_hat_duck`) and the Pato Enorme, who arrives once from the horizon and stays in the bay (a lantern at night).
+- La canción del título belongs to nobody while it is played: it counts for the player who enters next.
+- Saved in `profile.stats` only (no new field, no migration): `sec:<id>` times seen, `duck:<id>`, `sec:boots`,
+  `sec:wishes`, `sec:big`. Ids are forever.
+
+Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/secrets.mjs --out <dir>` (`PART=` one of its parts).
+
 ## 7b. Paseos (things to ride)
 
 Ten rides, a piece of clothing like any other (outfit slot `ride`, "Paseo", the last tab of Ropa): Patineta

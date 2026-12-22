@@ -8,7 +8,7 @@
 import { cx } from '../kit';
 import './lumi.css';
 
-export type LumiMood = 'happy' | 'cheer' | 'sleepy';
+export type LumiMood = 'happy' | 'cheer' | 'sleepy' | 'dizzy';
 
 export interface LumiProps {
   mood?: LumiMood;
@@ -73,6 +73,13 @@ export function Lumi({ mood = 'happy', size = 64, bob = true, glow, class: cls, 
               <path d="M55 56.5 Q59 50.5 63 56.5" class="lumi__line" />
               <path d="M44.5 62.5 Q50 63.5 55.5 62.5 Q55 70.5 50 70.5 Q45 70.5 44.5 62.5 Z" class="lumi__mouth" />
               <ellipse cx="50" cy="68" rx="2.8" ry="1.6" class="lumi__tongue" />
+            </>
+          )}
+          {mood === 'dizzy' && (
+            <>
+              <path d="M41 55 m0 -0.4 a1.3 1.3 0 0 1 1.3 1.6 a2.6 2.6 0 0 1 -4.6 -1 a4 4 0 0 1 7.2 -1.6 a5.4 5.4 0 0 1 -1.4 6.6" class="lumi__line" />
+              <path d="M59 55 m0 -0.4 a1.3 1.3 0 0 0 -1.3 1.6 a2.6 2.6 0 0 0 4.6 -1 a4 4 0 0 0 -7.2 -1.6 a5.4 5.4 0 0 0 1.4 6.6" class="lumi__line" />
+              <path d="M43.5 67 q2.2 -3 4.3 0 t4.3 0 t4.3 0" class="lumi__line" />
             </>
           )}
           {mood === 'sleepy' && (

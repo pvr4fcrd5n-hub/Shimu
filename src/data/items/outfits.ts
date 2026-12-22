@@ -445,6 +445,12 @@ export const POTION_PIECES: ItemDef[] = [
   piece('o_potion_broom', 'Escoba Estelar', 'broom', [X.chestnut, P.lemon, P.violet], 4, { sources: ['friend'], desc: 'Regalo de Mora. Barre las estrellas que se caen.' }),
 ];
 
+/** Secretos: every secret found, and every duck (src/data/secrets.ts). Never sold, never in a box. */
+export const SECRET_PIECES: ItemDef[] = [
+  piece('o_glasses_secret', 'Lentes de Incógnito', 'glasses_secret', [P.ink, '#FFC2A8', P.cocoa], 4, { sources: ['event'], desc: 'Con nariz y bigote. Nadie sabrá quién eres.' }),
+  piece('o_hat_duck', 'Patito en la Cabeza', 'hat_duck', ['#FFD84F', '#FF9A4D'], 4, { sources: ['event'], desc: 'Le gusta la vista desde allá arriba. ¡Cuac!' }),
+];
+
 /** Tula's prize: every story of "Cuentos para soñar" read (src/data/stories/meta.ts). Never sold, never in a box. */
 export const LIBRARY_PIECES: ItemDef[] = [
   piece('o_wings_story', 'Alas de Cuento', 'wings_story', ['#7C62C8', '#FFF4DC', '#FFD36A'], 4, { sources: ['friend'], desc: 'Regalo de Tula. Cada pluma es una página que ya leíste.' }),
@@ -462,4 +468,5 @@ export const OUTFITS: ItemDef[] = [
   ...Object.values(FRIEND_PIECES).flatMap(f => [f.piece1, f.piece2]),
   ...POTION_PIECES,
   ...LIBRARY_PIECES,
+  ...SECRET_PIECES,
 ];

@@ -341,6 +341,8 @@ export interface WorldEvents {
   mapsMoment: 'glow' | 'pop' | 'land' | 'open' | 'rise' | 'told';
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
+  /** Secretos: something of a hidden surprise happened (see `SecretCue`). */
+  secret: SecretCue;
 }
 
 /** A character shown inside a room. */
@@ -369,8 +371,43 @@ export type ThumbRequest =
   | { kind: 'pet'; pet: PetLook; size?: number }
   /** A story's book, closed, its cover to the front. */
   | { kind: 'book'; cover: StoryMeta['cover']; size?: number }
+  /** Any model by its id (the notebook of secrets, portraits of who speaks in one). */
+  | { kind: 'model'; model: string; size?: number }
   /** A player's house at a stage of its growth (0 casita … 4 mansión); `frame`: the stage whose size sets the picture's scale, so two pictures compare. */
   | { kind: 'house'; stage: number; roof: string; door?: string; variant?: number; frame?: number; size?: number };
+
+// ───────────── Secretos (src/engine/world/secrets.ts, src/data/secrets.ts) ─────────────
+
+/** What the player's secrets change on the islands. */
+export interface SecretLook {
+  /** Secrets seen at least once, and the ducks that are home (in the pond of Isla Shimu). */
+  seen: string[];
+  ducks: string[];
+  /** The Pato Enorme: not yet, about to arrive in front of the player, or in its place for ever. */
+  bigDuck: 'none' | 'new' | 'here';
+  /** Old boots Don Pulpo has, and whether there is one in the Mochila. */
+  boots: number;
+  hasBoot: boolean;
+  /** What the giant shell tells next (null = nothing left to tell). */
+  whisper: string | null;
+  /** Reduced motion: the camera cuts instead of sweeping, and the big shows are calmer. */
+  calm: boolean;
+}
+
+export type SecretCue =
+  /** The player stands where something can be pressed or answered (`pulpo` = he asks for the boot), or left (null). */
+  | { what: 'near'; id: 'deseo' | 'ocupado' | 'raton' | 'concha' | 'pulpo' | null }
+  /** Somebody speaks (`who`: SPEAKERS in src/data/secrets.ts) for `hold` seconds; `hush` ends it early. */
+  | { what: 'say'; who: string; text: string; hold: number }
+  | { what: 'hush' }
+  /** A surprise starts or ends. */
+  | { what: 'scene'; on: boolean }
+  | { what: 'sound'; name: string; pitch?: number; gain?: number }
+  /** A secret was seen to its end: count it. */
+  | { what: 'done'; id: string }
+  /** A duck was found and flew to the pond; the Pato Enorme finished arriving. */
+  | { what: 'duck'; id: string }
+  | { what: 'bigDuck' };
 
 export interface ViewInsets { top: number; right: number; bottom: number; left: number }
 
@@ -499,6 +536,14 @@ export interface WorldApi {
 
   /** Render a small PNG of an item / avatar / NPC. Cached. Returns a data: or blob: URL. */
   renderThumb(req: ThumbRequest): Promise<string>;
+
+  /** Secretos: what this player has found (null = no secrets on this world). Safe to call again whenever it changes. */
+  setSecrets(look: SecretLook | null): void;
+  /**
+   * Play what a press or an answer starts: 'deseo' (step = the wish, by its order), 'ocupado', 'raton',
+   * 'concha', 'pulpo' (step = boots he has now; −1 = "Hoy no"). Ignored while another surprise is on.
+   */
+  playSecret(id: string, step?: number): void;
 
   on<K extends keyof WorldEvents>(ev: K, fn: (payload: WorldEvents[K]) => void): () => void;
   stats(): { fps: number; drawCalls: number; triangles: number };

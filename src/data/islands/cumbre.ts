@@ -165,7 +165,7 @@ export const CUMBRE: IslandDef = {
     // ── the first terrace: campfire (west), snowman and snowballs (east), crystal garden (west edge) ──
     { model: 'campfire', x: FIRE[0], z: FIRE[1], label: L('fogata', 'campfire') },
     ...SEATS.map((s): PropPlacement => ({ id: s.id, model: 'log_seat', x: s.x, z: s.z, rot: s.rot, params: { snow: 0.6 }, label: L('tronco', 'log') })),
-    { model: 'snowman', x: 4.5, z: -4.6, rot: -0.2, label: L('muñeco de nieve', 'snowman') },
+    { model: 'snowman', x: 4.5, z: -4.6, rot: -0.2, params: { bare: true }, label: L('muñeco de nieve', 'snowman') },
     { model: 'sled', x: 5.9, z: -3.6, rot: -0.9, solid: 0.3, label: L('trineo', 'sled') },
     { model: 'snowball_pile', x: 3.0, z: -4.9, solid: 0, label: L('bolas de nieve', 'snowballs') },
     { model: 'ice_crystal', x: -6.6, z: -9.6, s: 1.5, rot: 0.3, label: L('cristal de hielo', 'ice') },

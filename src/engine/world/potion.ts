@@ -38,7 +38,7 @@ const put = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number,
 const free = (o: THREE.InstancedMesh): void => { o.geometry.dispose(); o.dispose(); };
 
 /** Soap bubbles you can see through, with a rainbow edge. */
-function soapMaterial(): THREE.ShaderMaterial {
+export function soapMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     vertexShader: /* glsl */ `

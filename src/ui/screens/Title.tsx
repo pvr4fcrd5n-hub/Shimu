@@ -27,6 +27,7 @@ import { useCloudStatus, useNow } from '../cloud/useCloud';
 import { Gate } from './parent/Gate';
 import { titleModel } from './title/model';
 import { AwaySheet, TitleFlowFrame, TitleView, type PicComponent } from './title/TitleView';
+import { SingingLogo } from '../hud/secrets/SingingLogo';
 import './Title.css';
 
 /** The 3D bust of a player (the initial until it is drawn). */
@@ -100,6 +101,7 @@ function TitleScreen({ props, close }: ScreenComponentProps<'title'>) {
         model={model}
         canGoBack={canGoBack}
         Pic={ThumbPic}
+        Brand={SingingLogo}
         onBack={close}
         onPick={pick}
         onPickAway={openAway}

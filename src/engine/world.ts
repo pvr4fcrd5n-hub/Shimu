@@ -8,6 +8,7 @@ import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
   BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode, RoomScene,
+  SecretLook,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -26,6 +27,7 @@ import { HideGame } from './world/hide';
 import { MapsGame } from './world/maps';
 import type { StoryMeta } from '../data/schema';
 import { PET_AT, PetFollower, PetScene } from './world/pet';
+import { SecretsWorld } from './world/secrets';
 import { PotionFx, type PotionLook } from './world/potion';
 import { Ambient, Markers, Particles, Rings, SNOW_FLAKES, Snow } from './world/fx';
 import { Island } from './world/island';
@@ -132,6 +134,8 @@ class WorldImpl implements World {
   /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
   private brewScene = new BrewScene(this.particles);
   private potion = new PotionFx(this.particles);
+  /** Secretos: what the islands hide from this player. */
+  private secrets = new SecretsWorld(this.particles, c => this.emit('secret', c));
   private follower: PetFollower | null = null;
   /** Where round the pot the stirring finger was last (rad; null = too near the middle to tell). */
   private stirA: number | null = null;
@@ -231,7 +235,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.potion.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.potion.group, this.secrets.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -263,6 +267,7 @@ class WorldImpl implements World {
     window.removeEventListener('blur', this.onBlur);
     this.clearIsland();
     this.fish.dispose();
+    this.secrets.dispose();
     this.follower?.dispose(); this.follower = null;
     this.petScene.dispose();
     this.lib?.dispose(); this.lib = null;
@@ -311,6 +316,7 @@ class WorldImpl implements World {
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
     if (this.snow) { this.snow.group.parent?.remove(this.snow.group); this.snow.dispose(); this.snow = null; }
     this.fish.setIsland(null);
+    this.secrets.setIsland(null);
     this.runaway?.dispose(); this.runaway = null;
     this.isl?.dispose();
     this.isl = null; this.islId = null;
@@ -336,6 +342,7 @@ class WorldImpl implements World {
     for (const [pid, params] of Object.entries(this.propParams)) isl.setPropParams(pid, params);
     isl.setFinds(this.day, this.collected);
     this.fish.setIsland(isl);
+    this.secrets.setIsland(isl);
     let seed = 11;
     for (const n of def.npcs) {
       const d = npcDef(n.npc);
@@ -626,6 +633,7 @@ class WorldImpl implements World {
     this.talk = opts.target ?? (opts.npc ? { kind: 'npc', id: opts.npc } : null);
     if (mode !== 'dialogue' && mode !== 'lesson') this.talkPick = null;
     // (walking round to their side of the cauldron goes on when only the covered area changed)
+    if (mode !== 'explore') this.secrets.stop();
     if (mode !== 'explore') { this.releaseStick(); if (mode !== 'brew' || prev !== 'brew') this.player.cancel(false); }
     if (mode === 'dialogue' || mode === 'lesson') {
       const i = this.talk ? this.info(this.talk) : null;
@@ -784,6 +792,12 @@ class WorldImpl implements World {
     p.critter.happy = 1;
   }
 
+  setSecrets(look: SecretLook | null): void { this.secrets.set(look); }
+
+  playSecret(id: string, step = 0): void {
+    if (this.isl && this.modeV === 'explore' && !this.playing) this.secrets.play(id, step, { dt: 0, t: this.time, a: this.player, isl: this.isl, night: false, potion: this.potion });
+  }
+
   setClock(c: { mode: 'real' } | { mode: 'fixed'; hour: number }): void { this.clock = c; this.clockT = 99; }
 
   setInputEnabled(on: boolean): void { this.inputOn = on; if (!on) this.releaseStick(); }
@@ -892,6 +906,7 @@ class WorldImpl implements World {
     if (this.hunt) this.hunt.group.visible = !away;
     if (this.snow) this.snow.group.visible = !away;
     if (away) {
+      this.secrets.group.visible = false; this.secrets.stop();
       for (const f of this.friends) { f.actor.visible = false; f.pet?.hide(); }
       this.follower?.hide();
     }
@@ -938,6 +953,7 @@ class WorldImpl implements World {
       this.brewScene.update(dt, t);
       this.brewScene.billboard(stage.camera, t);
       this.potion.update(dt, t, p, isl, this.modeV === 'explore', p.critter.root.visible);
+      this.secrets.update({ dt, t, a: p, isl, night: false, potion: this.potion, hour: stage.hour }, this.modeV === 'explore' && !this.playing && this.inputOn, true);
       const moving = p.speed > 0.4;
       if (moving !== this.wasMoving) { this.wasMoving = moving; this.emit('moving', { moving }); }
       if (p.speed > 3.6 && !p.mounted) {
@@ -1296,6 +1312,12 @@ class WorldImpl implements World {
         }
       }
       [pitch, yaw] = this.chestView;
+    } else if (mode === 'explore' && this.secrets.shot) {
+      // Secretos: while a surprise goes on the camera frames it (and cuts instead of sweeping with reduced motion)
+      const v = this.secrets.shot;
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+      if (this.secrets.calm && Math.abs(angleDelta(this.camYaw, yaw)) > 0.8) this.camSnap = true;
     } else {
       // how many world units fit across the screen: a phone held upright is narrow, so it comes in closer
       const W = portrait ? 5.4 : clamp(11 + aspect * 2.6, 13, 17);
@@ -1616,6 +1638,7 @@ class WorldImpl implements World {
       test(s.x, s.y + 0.5, s.z, 0.8, target);
       if (s.prop) test(s.prop.x, s.prop.y + s.prop.height * 0.5, s.prop.z, Math.max(0.5, Math.min(s.prop.height * 0.5, s.prop.radius + 0.4)), target);
     }
+    if (!game && this.modeV === 'explore' && this.secrets.tap(ray)) return;
     const found = best as { d: number; target: InteractTarget } | null;
     // the player's own pet, unless a friend or a place is in front of it
     if (!game && this.follower?.hit(ray)) {

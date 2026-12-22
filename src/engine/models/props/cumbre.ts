@@ -666,8 +666,8 @@ function logSeat(p: Params): Model {
 
 // ─────────────────────────── snow play ───────────────────────────
 
-/** Snowman, about 1.6 tall: twig arms, carrot nose, lilac scarf with a star, a bucket for a hat. */
-function snowman(): Model {
+/** Snowman, about 1.6 tall: twig arms, carrot nose, lilac scarf with a star, a bucket for a hat (`bare`: without hat or right arm, which the secret of the snowman moves). */
+function snowman(p: Params = {}): Model {
   const g = new Geo(), s = new Geo();
   s.ball(0.39, { at: [0, 0.35, 0], s: [1, 0.92, 1], c: snowPaint }, 12);
   s.ball(0.29, { at: [0, 0.86, 0], s: [1, 0.94, 1], c: snowPaint }, 12);
@@ -691,12 +691,13 @@ function snowman(): Model {
   for (const x of [0.07, 0.12, 0.17]) s.ball(0.018, { at: [x + 0.01, 0.7, 0.26], c: '#C4B4F2' }, 5);
   star(s, 0.045, 0.02, { at: [0.12, 0.82, 0.26], rot: [0.25, 0, 0.15], c: GOLD });
   // twig arms with a little fork
-  for (const k of [-1, 1]) {
+  for (const k of p.bare ? [-1] : [-1, 1]) {
     const a0: V3 = [k * 0.24, 0.92, 0.02], a1: V3 = [k * 0.48, 1.08, 0.06], a2: V3 = [k * 0.62, 1.22, 0.05];
     g.taper([a0, a1, a2], t => 0.03 - t * 0.012, { c: { y: [BARK, BARK_L] } }, 6, 5, false);
     g.taper([a1, [k * 0.6, 1.1, 0.12], [k * 0.66, 1.08, 0.16]], t => 0.02 - t * 0.008, { c: BARK_L }, 3, 4, false);
   }
   // upside-down bucket hat
+  if (p.bare) return { hard: g, soft: s, radius: 0.4, thumb: { y: 0.85 } };
   g.cyl(0.13, 0.17, 0.2, { at: [0.02, 1.47, 0], rot: [0, 0, -0.12], c: { y: [shade(CORAL, 0.12), lighten(CORAL, 0.15)] } }, 11);
   g.ring(0.17, 0.02, { at: [0.008, 1.375, 0], rot: [0, 0, -0.12], c: shade(CORAL, 0.25) }, 11, 3);
   g.hoop(0.16, 0.012, { at: [0.02, 1.44, 0], rot: [0, 0, -0.12], c: BRASS_D }, 12, 4, Math.PI);
