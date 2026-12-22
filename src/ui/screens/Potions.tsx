@@ -21,6 +21,7 @@ import type { BrewCue } from '../../engine/api';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Icon, IconButton, confetti, cx, prefersReducedMotion, uiSound } from '../kit';
+import { brewAddEn, brewAddEs, brewCount, brewOtherWay, brewStirEn, brewStirEs, brewWordEs, numberEn, partEs } from '../spoken';
 import { NpcPortrait } from './shop/parts';
 import { BOX_ICON, BOX_NAME } from './quests/shared';
 import { BottlePic, drink } from './potions/shared';
@@ -28,14 +29,9 @@ import './Potions.css';
 
 export type BrewPhase = 'book' | 'add' | 'stir' | 'word' | 'magic' | 'done';
 
-const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six'];
 const sideways = (w: number, h: number): boolean => w > h;
 const short = (h: number): boolean => h < 560;
 
-const listEs = (a: string[]): string => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} y ${a[a.length - 1]}`);
-const listEn = (a: string[]): string => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
-const partEs = (p: PotionRecipeInfo['parts'][number]): string => `${p.need} ${p.need === 1 ? p.one : p.many}`;
-const partEn = (p: PotionRecipeInfo['parts'][number]): string => `${p.need} ${p.english[p.need === 1 ? 0 : 1]}`;
 
 /** What a brew uses, sorted by the part each find counts for. */
 interface Chip { key: number; item: ItemId; part: number; in: boolean }
@@ -73,7 +69,7 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
   /** A line of Mora's; read aloud when a step starts (for the players who asked for it). */
   const tell = (es: string, en?: string, speak = false): void => {
     setHint({ es, ...(en ? { en } : {}) });
-    if (speak && aloud) app.say(es, 'es');
+    if (speak && aloud) app.say(es, 'es', { who: 'mora' });
   };
 
   useEffect(() => () => { clearTimers(); cue({ op: 'idle' }); }, []);
@@ -112,7 +108,7 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
     cue({ op: 'start', colors: cols, kind: Math.min(3, Math.max(0, def.page)) as 0 | 1 | 2 | 3, drops: list.length });
     app.audio.sfx('bubble');
     setPhase('add');
-    tell(`Echa ${listEs(rec.parts.map(partEs))}.`, listEn(rec.parts.map(partEn)), true);
+    tell(brewAddEs(rec.parts), brewAddEn(rec.parts), true);
   };
 
   const drop = (c: Chip, el: Element | null): void => {
@@ -127,7 +123,7 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
     later(620, () => app.audio.sfx('splash', { gain: 0.6, pitch: 1 + next.filter(x => x.in).length * 0.06 }));
     // counted in English, kind by kind: "one shell", "two shells"
     const n = next.filter(x => x.part === c.part && x.in).length, words = r.parts[c.part]?.english;
-    if (words) app.say(`${NUM[n] ?? n} ${words[n === 1 ? 0 : 1]}`, 'en');
+    if (words) app.say(brewCount(n, words), 'en');
     if (next.every(x => x.in)) {
       tell('¡Ya está todo adentro!');
       later(1500, startStir);
@@ -138,10 +134,9 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
   const startStir = (): void => {
     const rec = recRef.current;
     if (!rec) return;
-    const right = rec.stir.dir === 'right';
     setPhase('stir');
     cue({ op: 'stir', dir: rec.stir.dir });
-    tell(`Revuelve ${rec.stir.turns} vueltas a la ${right ? 'derecha' : 'izquierda'}.`, `Stir ${rec.stir.turns} times to the ${right ? 'right' : 'left'}`, true);
+    tell(brewStirEs(rec.stir), brewStirEn(rec.stir), true);
   };
   const recRef = useRef(r);
   recRef.current = r;
@@ -159,7 +154,7 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
       if (wrong.current > 0.45) {
         wrong.current = 0;
         app.audio.sfx('hint');
-        tell('¡Al otro lado! Sigue las flechas.', rec.stir.dir === 'right' ? 'To the right!' : 'To the left!');
+        tell('¡Al otro lado! Sigue las flechas.', brewOtherWay(rec.stir));
       }
     } else wrong.current = Math.max(0, wrong.current - good);
     const q0 = Math.floor(was * 4 + 1e-6), q1 = Math.floor(now * 4 + 1e-6);
@@ -169,7 +164,7 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
       app.audio.sfx('water', { gain: 0.55, pitch: 0.8 + 0.5 * (now / need) });
       if (Math.floor(q1 / 4) > Math.floor(q0 / 4)) {
         const n = Math.floor(q1 / 4);
-        app.say(NUM[n] ?? String(n), 'en');
+        app.say(numberEn(n), 'en');
         app.audio.sfx('bubble', { pitch: 1 + n * 0.12 });
       }
     }
@@ -183,7 +178,7 @@ function PotionsScreen({ close }: ScreenComponentProps<'potions'>) {
         const x = recRef.current;
         if (!x) return;
         setPhase('word');
-        tell(`La palabra mágica: ¿cómo se dice «${x.word.es}» en inglés?`, undefined, true);
+        tell(brewWordEs(x.word.es), undefined, true);
       });
     }
   };

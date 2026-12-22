@@ -17,11 +17,12 @@ import { cinema, pet as petOf, readAloud, storyFamily, type FilmInfo } from '../
 import { petLook } from '../../data/pets';
 import { loadStory, type Story } from '../../data/stories';
 import { familyCast, familyNames } from '../../data/stories/family';
-import { plainText, storyText, textSegs } from '../../data/stories/read';
+import { plainText, storyText, textSegs, unnamedText } from '../../data/stories/read';
 import type { CinemaCue } from '../../engine/api';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { Button, Icon, IconButton, confetti, cx, prefersReducedMotion, toast, uiSound } from '../kit';
+import { filmToday } from '../spoken';
 import { leaveCinema } from './cinema/enter';
 import { REST_MS, giveUpMs, holes, nextFilm, readMs, stayMs } from './cinema/pace';
 import { Caption, Pay, Poster, Ticket } from './cinema/parts';
@@ -95,7 +96,7 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
   useEffect(() => {
     const f = props.film ? info?.films.find(x => x.id === props.film && x.state !== 'later') : null;
     if (f) start(f);
-    else if (aloud && info?.today) later(900, () => app.say(`Hoy hay película: ${info.films.find(x => x.id === info.today)?.title ?? ''}`, 'es'));
+    else if (aloud && info?.today) later(900, () => app.say(filmToday(info.films.find(x => x.id === info.today)?.title ?? ''), 'es'));
     return () => { newTurn(); clearTimeout(hideAt.current); if (app.ui.get().cover) app.ui.set({ cover: null }); };
   }, []);
 
@@ -126,6 +127,16 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
   };
   /** The curtains open on the first scene. */
   const roll = (): void => { newTurn(); setPhase('film'); play(1, 1900); };
+
+  // the recorded voice of this scene, its word and the next two; and of the questions near the end
+  useEffect(() => {
+    if (!story || phase === 'done') return;
+    const at = phase === 'leader' || phase === 'film' || phase === 'look' ? story.pages.slice(page - 1, page + 2) : [];
+    app.audio.prepare([
+      ...at.flatMap(p => [{ text: plainText(p.text, names), plain: unnamedText(p.text), lang: 'es' as const }, ...textSegs(p.text, names).flatMap(s => (s.en ? [{ text: s.en, lang: 'en' as const }] : []))]),
+      ...(!at.length || page === story.pages.length ? story.quiz.map(i => ({ text: storyText(i.ask, names), lang: 'es' as const })) : []),
+    ]);
+  }, [story, page, phase]);
 
   // ── the film ──
   /** Goes to a scene and tells it after `wait` ms (the time the world needs to change it). */
@@ -161,7 +172,7 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
       } else later(stay, forward);
     };
     if (spoken) {
-      app.audio.say(text, 'es', { onWord: i => { if (t === turn.current && !over) setSaying(i); }, onEnd: () => rest(true) });
+      app.audio.say(text, 'es', { plain: unnamedText(st.pages[n - 1]!.text), onWord: i => { if (t === turn.current && !over) setSaying(i); }, onEnd: () => rest(true) });
       later(giveUpMs(text), () => rest(false));
     } else later(readMs(text), () => rest(false));
   };

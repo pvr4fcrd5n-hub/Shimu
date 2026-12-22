@@ -47,6 +47,17 @@ export function joinSigns(segs: TextSeg[]): (TextSeg & { pre?: string; post?: st
 /** The page as it is read aloud (paragraphs stay on their own lines: the voice rests between them). */
 export const plainText = (text: string, names: FamilyNames): string => textSegs(text, names).map(s => s.text).join('');
 
+/**
+ * The page as it can be recorded, when it only calls the reader by name ("¡Eres tú, {nombre}!" → "¡Eres tú!"):
+ * names are never recorded (docs/VOICES.md). undefined = it has no name, or it cannot be said without it.
+ */
+export function unnamedText(text: string): string | undefined {
+  if (!text.includes('{nombre}')) return undefined;
+  const t = text.replace(/,\s*\{nombre\}(?=[!?.…,])/g, '')
+    .replace(/(^|[.!?…»]\s+|—)\{nombre\},\s*([¡¿]?)(\p{L})/gu, (_, a: string, sign: string, c: string) => a + sign + c.toLocaleUpperCase('es-MX'));
+  return /\{\w+\}/.test(t) ? undefined : plainText(t, {});
+}
+
 /** Splits a run into words and what is between them; words are runs of letters and digits (as the voice counts them). */
 export const splitWords = (text: string): { t: string; word: boolean }[] =>
   (text.match(/[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu) ?? []).map(t => ({ t, word: /^[\p{L}\p{N}]/u.test(t) }));

@@ -113,7 +113,7 @@ const app: App = {
     toast({ text: errorText(result.error), icon: 'info', id: 'err-' + result.error });
     return null;
   },
-  say(text, lang = 'es') { if (game.store.get().settings.voice) audio.say(text, lang); },
+  say(text, lang = 'es', opts) { if (game.store.get().settings.voice) audio.say(text, lang, opts); },
 };
 
 // keep audio in step with the settings
@@ -165,6 +165,8 @@ void Promise.all([loadScreens(), firstScreen]).then(() => {
   // the first-paint splash from index.html fades out once the real UI is up
   const boot = document.getElementById('boot');
   if (boot) { boot.classList.add('is-gone'); window.setTimeout(() => boot.remove(), 600); }
+  // the list of recorded lines (docs/VOICES.md) is asked for once the first screen is painted
+  window.setTimeout(() => audio.clips.start(), 400);
 });
 
 // installable + works without a connection after the first visit (production builds only)

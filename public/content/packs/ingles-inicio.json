@@ -1,6 +1,6 @@
 {
   "id": "ingles-inicio",
-  "version": 1,
+  "version": 2,
   "title": "Inglés para empezar",
   "subject": "ingles",
   "promptLang": "es",
@@ -400,7 +400,7 @@
           "goal": "Decir, leer y escribir los números del 1 al 10.",
           "teach": [
             {
-              "title": "Del 1 al 10",
+              "title": "Numbers 1 to 10",
               "text": "one, two, three, four, five, six, seven, eight, nine, ten",
               "lang": "en",
               "say": {
@@ -531,7 +531,7 @@
           "goal": "Decir, leer y escribir los números del 11 al 20.",
           "teach": [
             {
-              "title": "Del 11 al 20",
+              "title": "Numbers 11 to 20",
               "text": "eleven, twelve, thirteen, fourteen, fifteen, sixteen, seventeen, eighteen, nineteen, twenty",
               "lang": "en",
               "say": {

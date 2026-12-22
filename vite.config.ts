@@ -4,11 +4,15 @@ import preact from '@preact/preset-vite';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { keptOffline } from './src/app/offlineFiles.ts';
 
 /**
  * After a build: write `asset-list.json` (every file the service worker keeps for offline play) and
  * stamp a build id — a hash of all of them — into `sw.js` and `index.html`. A new build therefore
  * means a new service worker, which is how tablets pick up an update (see src/app/offline.ts).
+ *
+ * The recorded voices (`voces/`) stay out of the list and of the build id: the service worker keeps them
+ * in a cache of their own, and an update never downloads them again (docs/VOICES.md).
  */
 function offlineList(): Plugin {
   return {
@@ -26,9 +30,7 @@ function offlineList(): Plugin {
         }
       };
       walk(out, '');
-      const skip = (f: string): boolean =>
-        f === 'sw.js' || f === 'asset-list.json' || f.endsWith('.html') || f.endsWith('.map') || /(^|\/)[_.]/.test(f);
-      const list = files.filter(f => !skip(f));
+      const list = files.filter(keptOffline);
       const hash = createHash('sha256');
       for (const f of [...list, 'index.html', 'sw.js']) { hash.update(f); hash.update(readFileSync(join(out, f))); }
       const build = hash.digest('hex').slice(0, 12);

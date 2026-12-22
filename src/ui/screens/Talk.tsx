@@ -20,6 +20,7 @@ import type { NpcId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
 import { Button, EmptyState, Hearts, Icon, IconButton, Sheet, SpeechBubble, confetti, cx, rewardBurst, type SpeechChoice } from '../kit';
+import { GIFT_ALREADY, GIFT_DEFAULT, GIFT_EMPTY, TALK_HELLO, WAVE_BACK, talkIntro } from '../spoken';
 import { NpcPortrait, ThumbTile, centerOf, npcTone, useOnce } from './shop/parts';
 import { shortTitle, subjectIcon } from './lesson/shared';
 import { INVITE_LINES } from './lesson/text';
@@ -37,8 +38,6 @@ const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail'
   library: { label: 'Cuentos', icon: 'book', open: 'library' },
 };
 
-const WAVE_BACK = ['¡Hola, hola! ¡Qué bonito saludo!', '¡Hola! Me alegra mucho verte.', '¡Hola! ¡Qué gusto que vinieras!', '¡Eso! Un saludo así me pone de buenas.'];
-const GIFT_DEFAULT = { loved: '¡Me encanta! ¡Muchas gracias!', liked: '¡Qué detalle! Muchas gracias.' };
 const GIFTABLE_OTHER = new Set(['material']);
 
 function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
@@ -86,10 +85,10 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     app.audio.sfx('talkOpen');
     const r = app.actions.talk(npc);
     if (!r.ok) {
-      setQueue([def ? `¡Hola! Soy ${def.name}.` : '¡Hola!']);
+      setQueue([def ? talkIntro(def.name) : '¡Hola!']);
       return;
     }
-    const lines = r.value.lines.length ? r.value.lines.slice() : ['¡Hola! ¡Qué gusto verte!'];
+    const lines = r.value.lines.length ? r.value.lines.slice() : [TALK_HELLO];
     if (r.value.cheer) lines.push(r.value.cheer);
     if (lesson) lines.push(INVITE_LINES[app.game.env().day.length % INVITE_LINES.length]);
     setQueue(lines);
@@ -98,6 +97,9 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     const pts = r.value.reward?.friendship?.points;
     if (pts) later(900, () => heartsFly(pts, 2));
   }, [pid, npc]);
+
+  // the friend's recorded lines, ready before they are asked for
+  useEffect(() => { if (queue.length) app.audio.prepare(queue.map(l => ({ text: l, lang: 'es', who: npc }))); }, [queue]);
 
   const say = (line: string): void => { setQueue([line]); setI(0); };
 
@@ -148,8 +150,8 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
   const giftOff = (): void => {
     app.world.npcEmote(npc, 'nod');
     say(info && !info.canGift && !asked.length
-      ? '¡Hoy ya me diste un regalo! Gracias. Mañana con gusto recibo otro.'
-      : '¡Tu Mochila está vacía! Busca cosas por la isla o compra algo en la Tiendita de Tito.');
+      ? GIFT_ALREADY
+      : GIFT_EMPTY);
   };
 
   const give = once((item: string): void => {
@@ -209,7 +211,7 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
             onChoice={choose}
             onDisabledChoice={giftOff}
             onNext={last ? undefined : () => setI(n => n + 1)}
-            onSpeak={() => app.say(text)}
+            onSpeak={() => app.say(text, 'es', { who: npc })}
             class={cx('s-talk__say', last && lesson && 'has-study')}
           />
         )}

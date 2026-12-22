@@ -30,7 +30,7 @@ export type { Library, ItemEntry } from './library';
 export { checkAnswer, correctAnswer, matchTyped } from './check';
 export type { CheckResult } from './check';
 export {
-  presentQuestion, normalizeChoice, speakOf, mcqAnswer, matchAnswer, sortAnswer, orderAnswer, spellAnswer, fillAnswer, memoryMatch,
+  presentQuestion, normalizeChoice, speakOf, spokenChoices, mcqAnswer, matchAnswer, sortAnswer, orderAnswer, spellAnswer, fillAnswer, memoryMatch,
 } from './present';
 export type { Presentation, PresentOptions, SpeakTarget, Langs } from './present';
 export { createSessionRun, restoreSessionRun } from './run';

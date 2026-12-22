@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20",
+  "updated": "2026-12-22",
   "packs": [
     {
       "id": "mate-tablas",
@@ -14,7 +14,7 @@
     {
       "id": "ingles-inicio",
       "file": "packs/ingles-inicio.json",
-      "version": 1,
+      "version": 2,
       "title": "Inglés para empezar",
       "subject": "ingles",
       "default": true,

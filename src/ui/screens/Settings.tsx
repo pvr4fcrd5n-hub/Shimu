@@ -6,6 +6,7 @@ import type { DeviceSettings } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useSave } from '../app/context';
 import { Button, Icon, Panel, Segmented, Slider, Toggle, type IconName } from '../kit';
+import { VOICE_TRY } from '../spoken';
 import './Settings.css';
 
 type Quality = DeviceSettings['quality'];
@@ -52,7 +53,7 @@ function SettingsScreen({ close }: ScreenComponentProps<'settings'>) {
           <div class="st-voice">
             <Segmented label="Velocidad de la voz" options={SPEED.map(o => ({ value: o.value, label: o.label }))} value={speedOf(s.voiceRate)}
               onChange={v => set({ voiceRate: SPEED.find(o => o.value === v)!.rate })} block />
-            <Button variant="secondary" icon="speaker" onClick={() => app.say('¡Hola! Así leo las palabras.')} class="st-try">Probar</Button>
+            <Button variant="secondary" icon="speaker" onClick={() => app.say(VOICE_TRY)} class="st-try">Probar</Button>
           </div>
         )}
       </Group>

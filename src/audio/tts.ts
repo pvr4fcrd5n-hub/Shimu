@@ -1,5 +1,7 @@
-// Read-aloud through window.speechSynthesis. Never throws; when speech is missing or turned off,
-// `onEnd` still fires (asynchronously) so the UI never waits forever.
+// Read-aloud: a recorded clip when there is one for the line (./voices.ts), and window.speechSynthesis
+// for everything else and whenever a clip does not sound. Never both, and never a change in the middle
+// of a line. Never throws; when speech is missing or turned off, `onEnd` still fires (asynchronously)
+// so the UI never waits forever.
 //
 // Browser quirks handled here:
 // - voices arrive late (voiceschanged) and may be empty on the first call;
@@ -10,6 +12,7 @@
 // - iOS needs the first speak() inside a gesture: `primeSpeech()` is called from unlock().
 
 import { duckHold, duckRelease } from './music';
+import { findClip, type Line, playFound, prepareClips } from './voices';
 
 export type SpeechLang = 'es' | 'en';
 
@@ -20,6 +23,13 @@ export interface SpeakOpts {
   onEnd?: () => void;
   /** The word being said now, counted from 0 (words = runs of letters and digits). Not every voice tells. */
   onWord?: (index: number) => void;
+  /** The friend who says it (npc id): their own recorded voice first, then the narrator's. */
+  who?: string;
+  /**
+   * The same line without the player's name ("¡Hola! Soy Lumi." for "¡Hola, Ana! Soy Lumi."). Names are
+   * never recorded: this is only looked for among the recordings, and then it is what is heard.
+   */
+  plain?: string;
 }
 
 /** How many words (runs of letters and digits) `text` has. */
@@ -36,6 +46,7 @@ let primed = false;
 let session = 0;
 let pendingEnd: (() => void) | null = null;
 let currentUtterance: SpeechSynthesisUtterance | null = null;
+let stopClip: (() => void) | null = null;
 let watchdog: ReturnType<typeof setTimeout> | null = null;
 let startTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -154,6 +165,7 @@ function clearTimers(): void {
 function finish(): void {
   clearTimers();
   currentUtterance = null;
+  stopClip = null;
   duckRelease(DUCK_KEY);
   const cb = pendingEnd;
   pendingEnd = null;
@@ -172,13 +184,37 @@ export function speak(text: string, lang: SpeechLang, opts?: SpeakOpts): void {
     stopSpeaking();
     const id = ++session;
     pendingEnd = opts?.onEnd ?? null;
+    const clip = settings.enabled && text ? findClip({ text, lang, who: opts?.who, plain: opts?.plain }) : null;
+    if (!clip) { speakByDevice(id, busy, text, lang, opts); return; }
+    duckHold(DUCK_KEY, DUCK_AMOUNT);
+    stopClip = playFound(clip, clampRate(opts?.rate), {
+      onWord: opts?.onWord && (i => { if (id === session) try { opts.onWord!(i); } catch { /* the caller's problem */ } }),
+      onEnd: () => { if (id === session) finish(); },
+      onFail: () => { if (id === session) { stopClip = null; speakByDevice(id, busy, text, lang, opts); } },
+    });
+  } catch {
+    finish();
+  }
+}
+
+/** Brings the recordings of lines that will be said soon (nothing is heard). A new call replaces the last one. */
+export function prepareSpeech(lines: Line[]): void {
+  try { if (settings.enabled) prepareClips(lines); } catch { /* it only saves time */ }
+}
+
+const clampRate = (rate = settings.rate): number => Math.min(1.5, Math.max(0.5, rate));
+
+/** The device's own voice. `id` is the session it belongs to. */
+function speakByDevice(id: number, busy: boolean, text: string, lang: SpeechLang, opts?: SpeakOpts): void {
+  try {
+    const s = synth();
     const chunks = chunkText(text ?? '');
     if (!s || !settings.enabled || chunks.length === 0) {
       setTimeout(() => { if (id === session) finish(); }, 0);
       return;
     }
     const voice = pickVoice(lang);
-    const rate = Math.min(1.5, Math.max(0.5, opts?.rate ?? settings.rate));
+    const rate = clampRate(opts?.rate);
     duckHold(DUCK_KEY, DUCK_AMOUNT);
 
     const sayChunk = (i: number): void => {
@@ -243,6 +279,7 @@ export function speak(text: string, lang: SpeechLang, opts?: SpeakOpts): void {
 export function stopSpeaking(): void {
   session++;
   clearTimers();
+  stopClip?.();
   const s = synth();
   if (s) {
     try { if (s.speaking || s.pending || currentUtterance) s.cancel(); } catch { /* ignore */ }
@@ -266,5 +303,5 @@ export function primeSpeech(): void {
 }
 
 export function isSpeaking(): boolean {
-  return currentUtterance !== null;
+  return currentUtterance !== null || stopClip !== null;
 }

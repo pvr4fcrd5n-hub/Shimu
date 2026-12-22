@@ -7,19 +7,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, SpeechBubble, cx } from '../kit';
 import { useApp, useProfile, useUi } from '../app/context';
-import { Lumi, type LumiMood } from './Lumi';
+import { welcomeLines } from '../spoken';
+import { Lumi } from './Lumi';
 import { WIDE, setWelcomeOpen, useMedia } from './util';
 import './welcome.css';
-
-interface Bubble { text: string; mood: LumiMood }
-
-function bubbles(name: string): Bubble[] {
-  return [
-    { text: `¡Hola, ${name}! Soy Lumi, la estrellita de la isla. ¡Te voy a ayudar!`, mood: 'cheer' },
-    { text: 'Tu día está aquí: tus tareas, tus aventuras y un regalo cada día.', mood: 'happy' },
-    { text: 'Toca Mi día para empezar.', mood: 'cheer' },
-  ];
-}
 
 /** Where the dock and its first button (Mi día) are, so the bubble sits above them. */
 function useDockGeo(on: boolean): { dockTop: number; btn: DOMRect | null } {
@@ -77,7 +68,7 @@ export function Welcome() {
   }, [show]);
 
   if (!show || !profile) return null;
-  const list = bubbles(profile.name);
+  const list = welcomeLines(profile.name);
   const b = list[Math.min(step, list.length - 1)];
   const last = step >= list.length - 1;
   const next = (): void => { if (last) return; setStep(s => s + 1); };
@@ -97,7 +88,7 @@ export function Welcome() {
           text={b.text}
           speed={34}
           onNext={last ? undefined : next}
-          onSpeak={() => app.say(b.text)}
+          onSpeak={() => app.say(b.text, 'es', { who: 'lumi', plain: b.plain })}
           choices={last ? [{ value: 'go', label: 'Abrir Mi día', icon: 'quests' }] : undefined}
           onChoice={openDay}
         />

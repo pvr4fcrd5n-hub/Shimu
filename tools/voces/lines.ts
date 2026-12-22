@@ -1,0 +1,122 @@
+/**
+ * Every line the game can say, taken from the game's own data with the game's own functions, so the id
+ * of a line here is the id the game asks for (src/audio/clipId.ts). Used by collect.mjs and by
+ * tests/audio/voces_lines.test.ts. A new thing that speaks needs its lines here (docs/VOICES.md).
+ */
+import { clipId } from '../../src/audio/clipId';
+import { createLearning, generatorFacts, makeFactQuestion, genContextOf, speakOf, spokenChoices } from '../../src/core/learning';
+import { createRng } from '../../src/core/util/rng';
+import type { ContentPack, Question } from '../../src/core/types';
+import { CATALOGS, itemEnglish } from '../../src/data';
+import { ISLAND_DEFS } from '../../src/data/islands';
+import { BODIES } from '../../src/data/stories/all';
+import type { FamilyNames } from '../../src/data/stories/family';
+import { SHELVES, STORIES } from '../../src/data/stories/meta';
+import { PROPS } from '../../src/data/stories/props';
+import { plainText, storyText, textSegs, unnamedText } from '../../src/data/stories/read';
+import type { StoryBody, StoryMeta } from '../../src/data/stories/types';
+import { SPECIES_WORDS } from '../../src/data/stories/words';
+import { INVITE_LINES } from '../../src/ui/screens/lesson/text';
+import * as spoken from '../../src/ui/spoken';
+
+export type Group = 'cuentos' | 'cine' | 'palabras' | 'lecciones' | 'amigos';
+export interface VoiceLine {
+  id: string; lang: 'es' | 'en';
+  /** A friend with a voice of their own (in a lesson, the one who teaches the subject); null = the narrator. */
+  who: string | null;
+  group: Group;
+  /** Where it comes from ("farolito:3", "tula:daily"): for picking with --only and --skip. */
+  from: string;
+  text: string;
+}
+/** A line that is never recorded. `plain`: what is recorded in its place, when it can be said without the name. */
+export interface NamedLine { group: Group; from: string; text: string; reason: string; plain?: string }
+
+const NO_NAMES: FamilyNames = {};
+const NAME = /\{(\w+)\}/;
+
+export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named: NamedLine[] } {
+  const lines = new Map<string, VoiceLine>(), named: NamedLine[] = [];
+  const add = (group: Group, from: string, lang: 'es' | 'en', text: string | undefined, who: string | null = null, plain?: string): void => {
+    if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
+    const name = NAME.exec(text);
+    if (name) {
+      named.push({ group, from, text, reason: name[1] === 'nombre' ? 'lleva el nombre de quien juega' : 'lleva un nombre de la familia', ...(plain ? { plain } : {}) });
+      if (plain) add(group, from, lang, plain, who);
+      return;
+    }
+    const id = clipId(lang, text, who ?? undefined), old = lines.get(id);
+    if (!old) lines.set(id, { id, lang, who, group, from, text });
+    else if (old.text.replace(/\s+/g, ' ').trim() !== text.replace(/\s+/g, ' ').trim()) throw new Error(`two lines with the id ${id}: "${old.text}" / "${text}"`);
+  };
+
+  // ── stories and films ──
+  const films = new Set(SHELVES.filter(s => s.film).map(s => s.id));
+  const word = (from: string, en: string | undefined): void => add('palabras', from, 'en', en);
+  add('cuentos', 'ajustes', 'es', spoken.VOICE_TRY);
+  const story = (m: StoryMeta, b: StoryBody): void => {
+    const group: Group = films.has(m.shelf) ? 'cine' : 'cuentos';
+    add(group, `${m.id}:titulo`, 'es', group === 'cine' ? spoken.filmToday(m.title) : storyText(m.title, NO_NAMES));
+    b.pages.forEach((p, i) => {
+      add(group, `${m.id}:${i + 1}`, 'es', plainText(p.text, NO_NAMES), null, unnamedText(p.text));
+      for (const s of textSegs(p.text, NO_NAMES)) word(`${m.id}:${i + 1}`, s.en);
+      for (const x of p.scene.props ?? []) word(`${m.id}:${i + 1}`, PROPS[x.is].en);
+    });
+    b.quiz.forEach((q, i) => add(group, `${m.id}:pregunta${i + 1}`, 'es', storyText(q.ask, NO_NAMES)));
+    for (const c of Object.values(b.cast ?? {})) word(`${m.id}:quien`, c.en);
+    if (group !== 'cine') word(`${m.id}:titulo`, m.english);
+  };
+  for (const m of STORIES) story(m, BODIES[m.id]!);
+
+  // ── English words ──
+  for (const [k, w] of Object.entries(SPECIES_WORDS)) word(`especie:${k}`, w[1]);
+  // (the family and Lumi on a story's page: src/engine/library/actors.ts)
+  for (const w of ['girl', 'cousin', 'brother', 'dad', 'mom', 'grandmother', 'little star', 'you', 'pet']) word('cuentos:quien', w);
+  for (const i of CATALOGS.itemList) word(`cosa:${i.id}`, itemEnglish(i.id));
+  for (const c of CATALOGS.constellations ?? []) word(`cielo:${c.id}`, c.english);
+  for (const [id, isl] of Object.entries(ISLAND_DEFS)) for (const p of isl.props) word(`isla:${id}`, p.label?.en);
+  for (let n = 1; n <= 6; n++) word('numero', spoken.numberEn(n));
+  const brew = CATALOGS.potions;
+  for (const r of brew?.recipes ?? []) {
+    const parts = r.parts.map(q => ({ ...brew!.parts.find(x => x.id === q.part)!, need: q.n })), from = `pocion:${r.item}`;
+    word(from, CATALOGS.items[r.item]?.potion?.english);
+    for (const w of [r.word, ...r.word.others]) word(from, w.en);
+    for (const p of parts) for (let n = 1; n <= p.need; n++) word(from, spoken.brewCount(n, p.english));
+    for (const t of [spoken.brewAddEn(parts), spoken.brewStirEn(r.stir), spoken.brewOtherWay(r.stir)]) word(from, t);
+    for (const t of [spoken.brewAddEs(parts), spoken.brewStirEs(r.stir), spoken.brewWordEs(r.word.es)]) add('amigos', from, 'es', t, 'mora');
+  }
+
+  // ── the friends, each with their own voice ──
+  for (const w of spoken.welcomeLines('{nombre}')) add('amigos', 'lumi:hola', 'es', w.text, 'lumi', w.plain);
+  for (const [who, def] of Object.entries(CATALOGS.npcs)) {
+    const d = CATALOGS.dialogue[who as keyof typeof CATALOGS.dialogue];
+    const say = (kind: string, t: string[]): void => t.forEach(x => add('amigos', `${who}:${kind}`, 'es', x, who));
+    add('amigos', `${who}:nombre`, 'es', def.name);
+    say('first', d.first); say('daily', d.daily.flat()); say('fiesta', (d.fiesta ?? []).flat());
+    for (const [n, t] of Object.entries(d.levels)) say(`amistad${n}`, t);
+    say('regalo', [...d.giftLoved, ...d.giftLiked]); say('animo', [...d.cheerTodo, ...d.cheerDone]);
+    say('comun', [spoken.talkIntro(def.name), spoken.TALK_HELLO, ...spoken.WAVE_BACK, ...Object.values(spoken.GIFT_DEFAULT), spoken.GIFT_ALREADY, spoken.GIFT_EMPTY]);
+    say('invita', INVITE_LINES);
+  }
+
+  // ── lessons ──
+  const engine = createLearning(packs);
+  for (const pack of engine.lib.packs()) {
+    const langs = { promptLang: pack.promptLang, targetLang: pack.targetLang }, teacher = spoken.teacherOf(CATALOGS.npcList, pack.subject);
+    const said = (from: string, l: { text: string; lang: 'es' | 'en' }[]): void => l.forEach(s => add('lecciones', from, s.lang, s.text, spoken.byTeacher(s, teacher).who));
+    const ask = (from: string, q: Question): void => {
+      said(from, speakOf({ prompt: q }, langs));
+      if (q.say) said(from, [q.say]);
+      for (const option of spokenChoices(q)) said(from, speakOf({ option }, langs));
+      if (q.explain) said(from, [{ text: q.explain, lang: langs.promptLang }]);
+    };
+    for (const passage of pack.passages ?? []) said(`${pack.id}:${passage.id}`, speakOf({ passage }, langs));
+    for (const u of pack.units) for (const k of u.skills) {
+      for (const teach of k.teach ?? []) said(`${pack.id}:${k.id}`, speakOf({ teach }, langs));
+      for (const q of k.items ?? []) ask(`${pack.id}:${q.id}`, q);
+      // exercises made up by the game: a finite list too, "calc" sets them apart (there are many)
+      for (const g of k.generators ?? []) for (const f of generatorFacts(g)) ask(`${pack.id}:calc:${g.id}`, makeFactQuestion(g, f.id, createRng(1), genContextOf(pack)));
+    }
+  }
+  return { lines: [...lines.values()], named };
+}

@@ -8,6 +8,7 @@ import type { FamilyOptions } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, PinPad, Sheet, Stepper, Toggle } from '../../kit';
 import { Section, notify } from './common';
+import { VoicesRow } from './VoicesRow';
 import { tooEasy } from './Gate';
 
 /** "9:00 p. m." */
@@ -87,11 +88,13 @@ export function OptionsPage() {
       </Section>
 
       <Section title="PIN y sonido" icon="lock" tone="sky">
-        <div class="s-parent__quick">
+        <div class="s-parent__two">
           <Button variant="secondary" size="md" icon="key" onClick={() => setPinOpen(true)}>Cambiar PIN</Button>
           <Button variant="secondary" size="md" icon="speaker" onClick={() => app.ui.open('settings', {})}>Sonido y voz</Button>
         </div>
       </Section>
+
+      <VoicesRow />
 
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
     </div>

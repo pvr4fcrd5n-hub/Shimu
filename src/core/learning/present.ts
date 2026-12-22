@@ -178,6 +178,13 @@ const say = (text: string, lang: Lang): Speak[] => {
   return t ? [{ text: t, lang }] : [];
 };
 
+/** The choices of a question that say something when they are touched (the ones with a `say` of their own). */
+export function spokenChoices(q: Question): ChoiceLike[] {
+  const all: ChoiceLike[] = q.type === 'mcq' ? q.options : q.type === 'match' ? q.pairs.flatMap(p => [p.left, p.right])
+    : q.type === 'memory' ? q.pairs.flatMap(p => [p.a, p.b]) : q.type === 'sort' ? q.groups.flatMap(g => g.items) : [];
+  return all.filter(c => !!normalizeChoice(c).say);
+}
+
 /**
  * What to read aloud, in order, and in which language:
  *  prompt  → the prompt in `question.lang ?? promptLang` (fill: then the sentence in targetLang),

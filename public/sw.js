@@ -11,6 +11,10 @@
  *  - a new worker waits until the old page is closed, or until the page says 'activate' at a moment
  *    it can restart (see src/app/offline.ts). Only then are the old build's files removed.
  *
+ *  - the recorded voices (`voces/`, docs/VOICES.md) are not files of the build: they have a cache of their
+ *    own that no update touches. A recording is kept when it is first heard (cache first, its name carries
+ *    a hash); their list is network first. The page drops the ones the list no longer has.
+ *
  *  - the family cloud (`api/…`) is never touched: its answers always come from the network and are
  *    never stored on the device.
  *
@@ -18,6 +22,7 @@
  */
 const BUILD = '__SHIMU_BUILD__';
 const CACHE = 'shimu-v1';
+const VOICES = 'shimu-voces-v1'; // the same name is in src/audio/clipSet.ts
 const LIST = 'asset-list.json';
 const PAGE_WAIT_MS = 3500;
 const DATA_WAIT_MS = 2500;
@@ -60,10 +65,12 @@ self.addEventListener('activate', event => {
     // answers of the family cloud that an earlier build stored by mistake: they hold a family's data
     for (const req of await cache.keys()) {
       if (/\/api\//.test(new URL(req.url).pathname)) await cache.delete(req);
+      // recordings that an earlier worker, which did not know them, put among the game's files
+      if (req.url.startsWith(at('voces/'))) await cache.delete(req);
     }
     for (const key of await caches.keys()) {
       // older builds of this game, and the caches of the study site that lived at this address before it
-      if ((key.startsWith('shimu-') && key !== CACHE) || key.startsWith('club-')) await caches.delete(key);
+      if ((key.startsWith('shimu-') && key !== CACHE && key !== VOICES) || key.startsWith('club-')) await caches.delete(key);
     }
     await self.clients.claim();
     for (const client of await self.clients.matchAll({ type: 'window' })) {
@@ -79,8 +86,8 @@ self.addEventListener('message', event => {
 const wait = ms => new Promise(resolve => setTimeout(() => resolve(null), ms));
 
 /** Fresh copy when the network answers in time, else the stored one; the store is refreshed either way. */
-async function networkFirst(event, key, ms) {
-  const cache = await caches.open(CACHE);
+async function networkFirst(event, key, ms, name = CACHE) {
+  const cache = await caches.open(name);
   const stored = await cache.match(key);
   const fresh = fetch(event.request).then(async res => {
     if (sameOrigin(res)) await cache.put(key, res.clone());
@@ -98,6 +105,18 @@ async function cacheFirst(request) {
   if (stored) return stored;
   const res = await fetch(request);
   if (sameOrigin(res)) await cache.put(request.url, res.clone());
+  return res;
+}
+
+/** A recording: kept once heard. A device with no room left still plays it. */
+async function voice(key, request) {
+  const cache = await caches.open(VOICES);
+  const stored = await cache.match(key);
+  if (stored) return stored;
+  const res = await fetch(request);
+  if (sameOrigin(res) && res.status === 200) {
+    try { await cache.put(key, res.clone()); } catch { /* full: it is only not kept */ }
+  }
   return res;
 }
 
@@ -125,6 +144,8 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     const isShell = plain === SHELL || plain === SHELL + 'index.html';
     event.respondWith(networkFirst(event, isShell ? SHELL : plain, PAGE_WAIT_MS));
+  } else if (plain.startsWith(at('voces/'))) {
+    event.respondWith(plain.endsWith('.mp3') ? voice(plain, request) : networkFirst(event, plain, DATA_WAIT_MS, VOICES));
   } else if (/\/(content|remote)\//.test(path)) {
     event.respondWith(networkFirst(event, plain, DATA_WAIT_MS));
   } else if (/\/assets\//.test(path)) {

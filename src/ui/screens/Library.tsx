@@ -20,7 +20,7 @@ import { petLook } from '../../data/pets';
 import { loadStory, type Story } from '../../data/stories';
 import { familyCast, familyNames } from '../../data/stories/family';
 import { perchOf } from '../../data/stories/perches';
-import { plainText, storyText } from '../../data/stories/read';
+import { plainText, storyText, textSegs, unnamedText } from '../../data/stories/read';
 import type { LibraryCue } from '../../engine/api';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
@@ -178,10 +178,20 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
       if (aloud) later(reduced ? 900 : 2300, () => tellPage(st, n));
     });
   };
+  // the recorded voice of what comes next: this page with its words, the one after, or the questions
+  useEffect(() => {
+    if (!story || (phase !== 'read' && phase !== 'quiz')) return;
+    const at = phase === 'read' ? [page, page + 1].flatMap(n => story.pages[n - 1] ?? []) : [];
+    app.audio.prepare([
+      ...at.map(p => ({ text: plainText(p.text, names), plain: unnamedText(p.text), lang: 'es' as const })),
+      ...at.slice(0, 1).flatMap(p => textSegs(p.text, names)).flatMap(s => (s.en ? [{ text: s.en, lang: 'en' as const }] : [])),
+      ...(phase === 'quiz' || closes(story, page, run) ? questionsOf(story, chapterAt(story, page)).map(i => ({ text: storyText(story.quiz[i]!.ask, names), lang: 'es' as const })) : []),
+    ]);
+  }, [story, page, phase]);
   const tellPage = (st: Story, n: number): void => {
     const text = plainText(st.pages[n - 1]!.text, names);
     setSaying(-1);
-    app.audio.say(text, 'es', { onWord: i => setSaying(i), onEnd: () => setSaying(null) });
+    app.audio.say(text, 'es', { plain: unnamedText(st.pages[n - 1]!.text), onWord: i => setSaying(i), onEnd: () => setSaying(null) });
   };
   const listen = (): void => {
     if (!story) return;

@@ -29,8 +29,11 @@ export interface App {
    *   const loot = app.ok(app.actions.openBox(id)); if (!loot) return;
    */
   ok<T>(result: Result<T>): (T extends void ? true : T) | null;
-  /** Read a word or sentence aloud (respects the voice setting). */
-  say(text: string, lang?: 'es' | 'en'): void;
+  /**
+   * Read a word or sentence aloud (respects the voice setting): its recording when there is one, else the
+   * device's voice. `who`: the friend who says it; `plain`: the line without the player's name, when it has it.
+   */
+  say(text: string, lang?: 'es' | 'en', opts?: { who?: string; plain?: string }): void;
   /**
    * The learning engine (one per app; `src/app/content.ts` feeds it the packs). Lessons:
    * `buildSession`, `startRun`, `restoreRun`, `summarize`, `checkAnswer`; parent pages: `parentReport`,

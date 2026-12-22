@@ -207,6 +207,30 @@
 .s-parent__bar-actions > .k-btn {
   flex: 1 1 200px;
 }
+.s-parent__voices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.s-parent__voices > .k-prog {
+  align-self: stretch;
+}
+/* (a long label: two lines on a phone) */
+.s-parent__voices > .k-btn {
+  max-width: 100%;
+  padding-block: var(--sp-2);
+}
+.s-parent__voices .k-btn__label {
+  white-space: normal;
+}
+.s-parent__voices-ok {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+}
 /* What a parent can do, on the first screen: a medal over two short words. */
 .s-parent__quick {
   display: grid;

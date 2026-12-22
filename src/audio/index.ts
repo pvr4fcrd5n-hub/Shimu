@@ -6,13 +6,16 @@ import {
 } from './engine';
 import { currentMusic, duck, MUSIC_TRACKS, type MusicTrack, setMusic, trackInfo } from './music';
 import { playSfx, SFX_NAMES, type SfxName, type SfxOpts } from './sfx';
+import { type Line, siteClips, startVoices } from './voices';
 import {
-  initTts, primeSpeech, setTtsSettings, speak, type SpeakOpts, type SpeechLang, stopSpeaking, ttsAvailable,
+  initTts, prepareSpeech, primeSpeech, setTtsSettings, speak, type SpeakOpts, type SpeechLang, stopSpeaking, ttsAvailable,
 } from './tts';
 
 export type { MusicTrack } from './music';
 export type { SfxName, SfxOpts } from './sfx';
 export type { SpeakOpts, SpeechLang } from './tts';
+export type { SaveEnd, Saved } from './clipSet';
+export type { Line } from './voices';
 export { MUSIC_TRACKS, SFX_NAMES, trackInfo };
 
 /** Subset of `DeviceSettings` (src/core/types.ts) the audio layer uses. */
@@ -59,6 +62,25 @@ export const audio = {
     speak(text, lang, opts);
   },
 
+  /**
+   * Brings the recorded voice of lines that will be said soon, so they start at once (nothing is heard;
+   * lines without a recording are skipped). Each call replaces the one before.
+   */
+  prepare(lines: Line[]): void {
+    prepareSpeech(lines);
+  },
+
+  /** The recorded voices (docs/VOICES.md). `start` once, after the first paint; the rest is for the parents' page. */
+  clips: {
+    start(): void { try { startVoices(); } catch { /* the device's voice says everything */ } },
+    /** What there is to keep. `count` 0 = no recordings (or the list has not come yet: `ready`). */
+    get count(): number { return siteClips.size; },
+    get bytes(): number { return siteClips.bytes; },
+    ready: () => siteClips.start(),
+    saved: () => siteClips.saved(),
+    saveAll: siteClips.saveAll,
+  },
+
   stopSay(): void {
     stopSpeaking();
   },
@@ -91,8 +113,9 @@ export const audio = {
     return audioSupported();
   },
 
+  /** Can anything be read aloud here: by the device or by the recordings. */
   get ttsAvailable(): boolean {
-    return ttsAvailable();
+    return ttsAvailable() || siteClips.size > 0;
   },
 
   get currentTrack(): MusicTrack | null {
