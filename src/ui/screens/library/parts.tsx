@@ -45,7 +45,7 @@ export function Shelf({ shelf, onPick }: { shelf: ShelfInfo; onPick: (s: StoryIn
           {shelf.prizeWon && <span class="s-lib__gift-ok"><Icon name="check" size={14} mono /></span>}
         </button>
       </header>
-      {told && <p class="s-lib__told">{shelf.prizeWon ? <>¡Leíste todo el estante! Ya es tuyo: <b>{shelf.prizeName}</b>.</> : <>Lee los {shelf.total} y gana <b>{shelf.prizeName}</b> {boxes}.</>}</p>}
+      {told && <p class="s-lib__told">{shelf.prizeWon ? <>¡Leíste todo el estante! Premio ganado: <b>{shelf.prizeName}</b>.</> : <>Premio por leer los {shelf.total}: <b>{shelf.prizeName}</b> {boxes}.</>}</p>}
       <div class="s-lib__board">
         <div class="s-lib__row" ref={row}>
           {shelf.stories.map(s => (

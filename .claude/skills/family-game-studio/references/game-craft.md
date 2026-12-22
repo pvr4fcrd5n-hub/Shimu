@@ -78,6 +78,25 @@ is the part of the work that stays with the lead.
   coming in, with a letter. Never promise on a card what did not really open.
 - Where a note says where more comes from ("X vende…"), make the note a button to that shop.
 
+## Stories, picture books, little films
+
+- Make the story **data** (words plus a scene told by names: place, time, things, who does what) and
+  write one engine that draws it. Then cheap helpers can write in bulk to a checker (words per page by
+  level, one or two marked words, questions whose answer is on a page), and the lead reads the texts and
+  looks at one contact sheet. Write two model stories first: the helpers copy their tone.
+- A page is a place in three or four layers, at most three characters, and one thing that changed since
+  the page before. If the words name a thing (a castle, a map, a root), make that thing: a stand-in
+  shows.
+- **Another time of day is a turn of the hue, not a mix.** Blending every colour towards orange or
+  blue gives mud. Send water to lavender and grass to sage at dusk, greens to teal and warm colours to
+  violet at night, and let what shines (moon, stars, lamps) shine by itself.
+- For pictures of many pages keep one browser open, let the page be told "go to page n, standing", and
+  photograph: a whole book takes seconds. Loading the site once per picture takes minutes.
+- Few words on a page get bigger letters. A word in a coloured chip is a box of its own: the line can
+  break between it and its full stop, so keep the signs that touch it in one unbreakable piece.
+- Something that hides in the world is photographed at every one of its spots from where the player
+  comes, and its spots are checked on the walk map: trees and roofs hide more than one expects.
+
 ## Originality and privacy
 
 - In the spirit of a genre, never a copy: no existing game's characters, names, art, music, map
