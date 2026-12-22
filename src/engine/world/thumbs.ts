@@ -13,6 +13,7 @@ import { Critter, DIM } from '../critter/rig';
 import { SPECIES_DEFS } from '../critter/species';
 import { FX, MAT } from '../kit/material';
 import { Geo, rng } from '../kit/geo';
+import { giftSample } from '../gift/samples';
 import { coverModel } from '../library/book';
 import { Cart } from '../race/cart';
 import { buildModel, modelObject } from '../models';
@@ -40,7 +41,7 @@ interface Shot { obj: THREE.Object3D; look: THREE.Vector3; eye: THREE.Vector3; d
 const WAIT_FRAMES = 120;
 
 /** The plush doll that models outfit pieces in the shop and the wardrobe: pale, so the piece pops. */
-const DOLL = { fur: '#F1ECF8', belly: '#FFFFFF', accent: '#DDD3EE', eyes: 'dot' } as const;
+export const DOLL = { fur: '#F1ECF8', belly: '#FFFFFF', accent: '#DDD3EE', eyes: 'dot' } as const;
 
 /**
  * Where to point the camera for each outfit slot, in rig units (the critter stands at the origin,
@@ -113,7 +114,7 @@ function roundRect(w: number, h: number, r: number): THREE.Shape {
 }
 
 /** A stretch of fence on a strip of grass, built like the garden's own. */
-function fenceSample(style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
+export function fenceSample(style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
   const g = new THREE.Group(), L = 1.7, run = fenceRun(style, L, 5);
   const land = new Geo();
   land.box(L + 0.2, 0.16, 0.66, { at: [L / 2, -0.08, 0.02], c: { y: ['#7CC987', '#A6DC8E'] } }, 0.08);
@@ -135,7 +136,7 @@ function fenceSample(style: { pattern: string; colors: string[] }): { obj: THREE
  * rounded tile) or a garden's ground (the same tile, of earth), drawn with the room's own pattern
  * shader, so it looks just like the room.
  */
-function swatch(surface: Surface, style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
+export function swatch(surface: Surface, style: { pattern: string; colors: string[] }): { obj: THREE.Object3D; dispose: () => void } {
   const g = new THREE.Group();
   const mats: THREE.Material[] = [], geos: THREE.BufferGeometry[] = [];
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, f?: (m: THREE.Mesh) => void): THREE.Mesh => {
@@ -181,7 +182,7 @@ function swatch(surface: Surface, style: { pattern: string; colors: string[] }):
 }
 
 /** A pair of shoes on their own (as they would stand on the doll's feet), or null when the piece adds nothing to the legs. */
-function shoePair(item: string, species: AnySpeciesId): THREE.Group | null {
+export function shoePair(item: string, species: AnySpeciesId): THREE.Group | null {
   const model = itemModel(item);
   if (!model) return null;
   const def = SPECIES_DEFS[species];
@@ -449,6 +450,15 @@ export class Thumbs {
       look.copy(c).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, y0 + r);
       eye.copy(look).addScaledVector(fwd, (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.06 + (b.max.z - b.min.z) * 0.3);
       dispose = () => free(obj);
+    } else if (req.kind === 'gift') {
+      // a roll of paper, a spool of ribbon, a bow, or the whole present: big in the frame
+      obj = giftSample(req.part, req.look);
+      obj.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(obj), size = b.getSize(new THREE.Vector3()), pitch = req.part === 'bow' ? 0.62 : req.part === 'paper' ? 0.3 : 0.36;
+      b.getCenter(look);
+      const fwd = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
+      eye.copy(look).addScaledVector(fwd, (Math.max(size.x, size.y * Math.cos(pitch) + size.z * Math.sin(pitch)) * 0.55) / Math.tan((this.cam.fov * Math.PI) / 360) + size.z * 0.35);
+      dispose = () => obj.traverse(o => { const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (g && !g.userData.shared) g.dispose(); });
     } else if (req.kind === 'cart') {
       // a race cart, empty, seen from the front a little to one side
       const cart = new Cart(req.cart, false);

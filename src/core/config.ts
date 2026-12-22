@@ -956,6 +956,20 @@ export const CONFIG = {
     /** Inventing a water: a secret recipe found for the first time pays this. */
     recipe: { pearls: 4, xp: 5 },
   },
+
+  // ── Regalos: wrapped presents between siblings (core/gifts.ts) ──
+  gifts: {
+    /** Presents a player can send in a day, to anyone. */
+    perDay: 3,
+    /** Presents that can wait unopened at one door (as far as the sender's device knows). */
+    waiting: 5,
+    /** XP for the sender, with the first present of the day. */
+    xp: 10,
+    /** Presents drawn at a door at most (all of them wait there). */
+    atDoor: 3,
+    /** The same present to the same sibling again within this time is a double touch, not a second one. */
+    againMs: 3000,
+  },
 } as const;
 
 export type Config = typeof CONFIG;

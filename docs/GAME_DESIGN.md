@@ -65,6 +65,7 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | real-life coupons | **Premios** | |
 | parent area | **Zona de papás** | |
 | sibling's daily greeting | **Cariñito** | |
+| wrapped present between siblings | **Regalo** | "Enviar", "Dar las gracias" |
 | the inside of the house | **Mi casita** ("Casita de Sol" for a sibling's) | |
 | decorate mode | **Decorar** | |
 | furniture | **Muebles** | wallpaper "Papel tapiz", floor "Piso" |
@@ -889,6 +890,7 @@ gender: always the sibling's name.
   no side-by-side comparisons anywhere: you look at their world, not at a scoreboard.
 - **Cariñito.** Once a day you can send each sibling a Cariñito: a system-made letter with a few
   pearls for them (nothing leaves the sender's wallet). One per sender and receiver pair per day.
+- **Regalo.** A present bought with one's own pearls, wrapped and sent: see "Regalos" below.
 - Shared team milestones at the lighthouse count everyone's stars.
 
 **Play style** (`Profile.stage`, asked in the creator as an age, only the band is stored; a parent
@@ -900,6 +902,35 @@ can change it in Zona de papás):
   OK before paying (family option), and at most 6 are active and 3 are added per day. Parents see
   and can edit or remove them in Tareas. Starter routine "Hermana o hermano mayor" in
   `src/data/routines.ts`.
+
+### Regalos
+
+A reason to save pearls and the best use of a sibling's wishes, all year round (birthdays). Rules: `src/core/gifts.ts` and `CONFIG.gifts`; words, papers,
+ribbons and bows: `src/data/gifts.ts` (`data.gifts`); selectors `gifts`, `doorGifts`, `present`.
+
+- **Give.** What: clothes and furniture the shops sell for pearls (what can be wished for; never a ride). First the sibling's wishes, always possible, then what the giver's
+  Boutique, Muebles and garden shelves have today. The giver pays the shop's price and needs the thing's level; the receiver's level does not matter (a present may be a treat).
+  Clothes the sibling already has, or that already wait at their door, cannot be sent (as far as this device knows); furniture can repeat. At most 3 presents a day for
+  each giver and 5 unopened at one door. The first one of the day gives the giver 10 XP. The same present again within 3 seconds is a double touch: nothing is paid.
+- **Wrap.** Eight papers, six ribbons, three bows and a card with one of eight phrases. No free text.
+- **Wait.** It is a letter in the Buzón ("¡Un regalo de Sol!") and stands wrapped at the door of the sibling's casita on every device until it is opened. It never expires, cannot
+  be thrown away unopened, and stays if the giver leaves the family. If the one who gets it is deleted before opening it, the pearls go back to the giver with a letter.
+- **Open.** The thing is theirs. A piece they already had by then becomes its price in pearls (the same for any letter with a gift). If it was one of their wishes, the wish came true.
+- **Thanks.** Once for each opened present: a letter back with one of four phrases.
+- **The table, giving** (screen `gift`; one panel of paper under the 3D, or at its right when the screen is wide). *¿Para quién es?* only with two or more siblings and no door that says
+  who; a full door shows and cannot be chosen. *¿Qué le regalas?*: "Lo que quiere", then "Hoy en las tiendas"; what cannot be given stays and says why ("Te faltan 20", "Ya lo tiene",
+  "Ya va en camino", "Nivel 8"). Touching a thing puts it over the open box with its English word. *¡A envolver!* starts with a wrapping chosen for them; paper, ribbon, bow and card wrap it
+  again at each touch and say their English (the card, its phrase), the die picks others. "Atrás" keeps everything. Pearls are spent only at "Enviar por 90 perlas", once, and that button is
+  deaf for its first 0.7 s. Then the controls go, Mimi takes it, and "¡Listo!" offers another one while today's are not all sent.
+- **The table, opening** (screen `present`): three touches, on the present or on the button (¡Desatar!, ¡Abrir el papel!, ¡Destapar!); one eager touch is remembered, not more. It counts as
+  opened at the third; leaving before leaves it wrapped. Then "¡Ponérmelo!", or "Ponerlo en mi casita" / "en mi jardín" (no room: it waits in the Mochila and that is said), its pearls if they
+  had it, "Dar las gracias" (never needed) and "Abrir otro (2)".
+- **The ways in.** The visit card, the sibling's room and the Buzón ("Regalo" beside the Cariñito); under a thing of the Boutique or of Muebles, "Regalárselo a Sol" ("Regalar" with several) when
+  it can be given now; the presents at one's own door open the oldest. In the Buzón a wrapped present shows as it is wrapped, never what is inside. Nothing of this shows for somebody who plays alone.
+- **No pressure.** Nobody is told they got none, nothing counts who gives more, no streak, no last day.
+
+Saved: a present is a letter with `wrap` (`{paper, ribbon, bow, card}`, optional; older versions show a normal letter with a gift); the day's count is the daily counter
+`gift`; `stats['gift:sent']`, `stats['gift:opened']`; `stats['gift:thx:<letterId>']` = thanked, gone with the letter. Paper, ribbon and bow ids are forever; one a device does not know shows as the first.
 
 ## 8b. Mi casita (the inside)
 
@@ -1011,6 +1042,7 @@ says only what differs.
 - Regalo del día, cycle by number of claims: 8, 10, 12 pearls, Cajita, 12, 15 pearls, Caja.
 - Cariñito: receiver 5 pearls + 2 XP by letter; sender 2 XP. Once per day per sender and
   receiver pair (with three siblings each can send two and receive two a day).
+- Regalos: the shop's price; 3 a day for each giver, 5 waiting at a door; 10 XP with the first of the day.
 - Visiting a sibling's casita: 2 XP for the first visit of the day to each sibling.
 - Mis metas (grande players): at most 6 active, at most 3 added per day; rewards by effort like
   any life quest.

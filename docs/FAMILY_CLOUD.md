@@ -267,7 +267,7 @@ applies it for real, with its events (the child sees "¡Te aprobaron…!").
 type CommandBody =
   | { t: 'approve'; quests: QuestId[]; approve: boolean }      // parent: approve / send back
   | { t: 'coupon'; instance: string }                          // parent: premio delivered
-  | { t: 'letter'; letter: Letter }                            // parent letter, Cariñito, visit note
+  | { t: 'letter'; letter: Letter }                            // parent letter, Cariñito, visit note, wrapped present, thank-you
   | { t: 'bonus'; stars: number; note?: string }               // parent: bonus stars
   | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage }    // parent edits
   | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number };
@@ -278,6 +278,12 @@ type CommandBody =
 - Sender-side effects of sibling actions (the Cariñito daily pair counter, the visit XP and
   counter) always happen on the sender's device; the receiver's device only receives the letter and
   must not re-check the sender's limits.
+- **Wrapped presents** (`letter.wrap`, `src/core/gifts.ts`) take the same road as a Cariñito: pearls, limits and XP on the giver's device, the letter to the receiver's. A build that does
+  not know `wrap` drops it and shows a letter with a gift. Somebody paid for a present, so its message is never thrown away: neither the 60 days nor the 100 of the outbox drop it; one that was
+  sent and is no longer listed when it is about as old as the server keeps messages (59 days: the receiver was away that long) is sent again with the same id; and one that never left the device
+  when it is unlinked (or the family is uploaded again under a new code) comes back to the giver as pearls, with a letter. The same
+  happens when its player is deleted with it unopened, or when the family is gone from the server with it not collected. A present given here to a player who had already moved away
+  (this device had not heard it) would only be in the progress set aside: the pull that learns of the move sends it after them as a message.
 - Applying is at-most-once: the id is added to the player's `received` whether or not the action
   succeeded (a quest already approved, a premio already delivered are fine). An id the server still
   lists is never forgotten to make room in `received` (else it would be applied again).
@@ -367,7 +373,7 @@ Stories (each runs alone with `--story <letter>`):
 | --- | --- |
 | a | A tablet with three players creates the family; a phone joins as a parents' device; a second tablet joins and brings a player; that player plays (Tareas, finds, a lesson) and the others see the same progress after a round. |
 | b | A task from the phone, done on the tablet, approved on the phone: the reward and the `quest_done` event arrive exactly once, also when the first send's answer is lost (sent twice), a second tap, reloads on both sides and a late re-approval. |
-| c | A letter and bonus stars from the phone; a Cariñito and a visit note between two tablets (sender's limits on the sender's device, nothing twice); the study plan from the phone re-plans the child's open study quests; two devices add a task at the same moment (both kept). |
+| c | A letter and bonus stars from the phone; a Cariñito and a visit note between two tablets (sender's limits on the sender's device, nothing twice); a wrapped present, opened there, and the thanks back; the study plan from the phone re-plans the child's open study quests; two devices add a task at the same moment (both kept). |
 | d | A day offline on the tablet while the phone approves; a reload before the cloud is back; then both converge, nothing lost. Closing the tab right after playing still uploads. |
 | e | A move while the old device is offline and plays on: the progress is parked, unlink is refused, "Usar este avance" and "Descartar" both work, the server keeps the other version in `prev`. |
 | f | A player deleted from the phone leaves every device (tombstone); unlink, play unlinked (no request), join again (parked, then used); delete the family from the phone: the server answers 404 for everything, other devices get `problem: 'gone'`, keep their players and stop syncing. |

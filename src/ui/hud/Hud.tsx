@@ -33,6 +33,7 @@ export function actionFor(t: InteractTarget, wheelUp = false): { verb: string; i
   if (t.kind === 'visitor') return { verb: 'Saludar', icon: 'heart', tone: 'berry' };
   if (t.kind === 'hider') return { verb: '¡Te encontré!', icon: 'eye', tone: 'honey' };
   if (t.kind === 'book') return { verb: '¡Atrapar!', icon: 'book', tone: 'lilac' };
+  if (t.kind === 'gift') return { verb: '¡Abrir!', icon: 'gift', tone: 'berry' };
   if (t.kind === 'story') return { verb: 'Acercarte', icon: 'heart', tone: 'lilac' };
   switch (t.service) {
     case 'questboard': return { verb: 'Ver misiones', icon: 'quests', tone: 'honey' };

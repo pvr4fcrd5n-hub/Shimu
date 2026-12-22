@@ -8,7 +8,7 @@
  */
 import { CONFIG } from '../config';
 import type {
-  BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, Letter, LibraryState,
+  BoxInstance, BoxTier, CloudCommand, CloudSeen, CloudState, CommandBody, CouponInstance, DayKey, DayState, DaySummary, FriendState, IslandGoal, GiftWrap, Letter, LibraryState,
   Ms, OutfitSlot, PetNeed, PetSpeciesId, PetState, PlacedFurniture, PlantState, PotionState, Profile, ProfileStage, Quest, QuestKind, QuestStatus,
   RoomState, SaveFile, StoryMark, StudyMode, SubjectId, TaskDef, TaskCategory,
 } from '../types';
@@ -653,7 +653,15 @@ export function normalizeLetter(v: unknown): Letter | null {
     sentAt: num(v.sentAt, 0),
     read: bool(v.read, false),
     claimed: hasGift ? bool(v.claimed, false) : true,
+    // a wrapping without a thing inside is no present
+    ...(gift?.items?.length && isObj(v.wrap) ? { wrap: normalizeWrap(v.wrap) } : {}),
   };
+}
+
+/** The wrapping of a present. An id nobody knows here stays as it is: a newer build knows it (it is shown as the first one, core/gifts.wrapFor). */
+function normalizeWrap(v: Record<string, unknown>): GiftWrap {
+  const id = (x: unknown): string => (typeof x === 'string' && /^[a-z0-9_]{1,24}$/.test(x) ? x : '');
+  return { paper: id(v.paper), ribbon: id(v.ribbon), bow: id(v.bow), card: Math.min(99, nonNegInt(v.card)) };
 }
 
 function normalizeCouponInstance(v: unknown): CouponInstance | null {

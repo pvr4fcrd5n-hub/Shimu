@@ -74,6 +74,11 @@ export interface DebugApi {
     finishQuest(id: string): void;
     /** Unlock every island that exists (gives stars) and fly to one. */
     fly(island: string): void;
+    /**
+     * Regalos: the next player of the family sends the active one `n` presents (at most what a day allows), each wrapped
+     * differently; `item` = that thing (it becomes a wish when it is not in the shops today). Returns their letters.
+     */
+    presents(n?: number, opts?: { item?: string; from?: string; card?: number }): string[];
     /** Escondidas, for a scripted player (on Isla Shimu). */
     hide: {
       /** Open the game and start counting at `level` (default: the next one); levels below it become won. */
@@ -239,6 +244,22 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
       teleport(x, z) { world.teleport({ x, z }); },
       finishQuest(id) { actions.completeQuest(id); },
       fly(island) { actions.devGrant({ stars: 200 }); actions.travel(island as IslandId); },
+      presents(n = 1, opts = {}) {
+        const save = game.store.get(), me = save.activeProfile, from = opts.from ?? save.order.find(id => id !== me && save.profiles[id]);
+        const g = game.data.gifts, out: string[] = [];
+        if (!me || !from || !g) return out;
+        if (opts.item) actions.wish(opts.item, true);
+        actions.selectProfile(from);
+        actions.devGrant({ pearls: 2000 });
+        for (let i = 0; i < n; i++) {
+          const t = selectors.gifts(game.store.get(), game.env(), from).siblings.find(s => s.card.id === me);
+          const item = opts.item ?? [...(t?.wishes ?? []), ...(t?.today ?? [])].filter(r => r.canBuy)[i * 3]?.item;
+          const r = item ? actions.sendGift(me, { item, paper: g.papers[(i * 3) % g.papers.length]!.id, ribbon: g.ribbons[(i + 1) % g.ribbons.length]!.id, bow: g.bows[i % g.bows.length]!.id, card: opts.card ?? i }) : null;
+          if (r?.ok) out.push(r.value.letter.id);
+        }
+        actions.selectProfile(me);
+        return out;
+      },
       maps: {
         start: level => startLevel('maps', level),
         hunt: () => (world as Partial<World>).debug?.hunt() ?? null,

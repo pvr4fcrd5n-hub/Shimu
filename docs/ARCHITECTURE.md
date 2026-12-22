@@ -169,6 +169,11 @@ ever kept out by a tab left open somewhere.
   `wheel(cue)`: `ride`, or `show` a stage being built (`wheelSound`: `hammer`, `built`, `top`; the screen calls
   `seeTown` at `built`, inside the dust, and the new parameter rebuilds the prop). Its lights are one instanced draw, their
   gleam on the water another. Rules `src/core/town.ts`, screens `src/ui/screens/Wheel.tsx`.
+- Regalos (GAME_DESIGN "Regalos"): rules `src/core/gifts.ts`, words `src/data/gifts.ts` (`giftPaper`, `giftRibbon`, `giftBow` always give something to draw); a present is a `Letter` with `wrap`, and
+  `selectors.doorGifts` tells the island what stands at each house lot (the bridge, `setDoorGifts`, only when it changes).
+  Mode `gift` is the wrapping table: screens `gift` and `present` (`src/ui/screens/Gift.tsx`, `Present.tsx`, parts in `src/ui/screens/gift/`) call `setGift(table)` and `gift(cue)` and wait for `giftMoment`,
+  each with a time limit so that nothing gets stuck without 3D; `ui.cover` says what the panel leaves free. `GIFT_EMBLEMS` is the drawing of each card, on the screen and on the 3D card.
+  `GiftStrip` and `GiveThing` (`gift/door.tsx`) are the ways in. `__shimu.dev.presents(n, {item, from})` has a sibling send some.
 - Biblioteca Mágica: `setLibrary(show)` says which stories fly and what the hall shows (`LibraryShow`:
   the shelf, one book picked, a story open at a page), and the world answers with `libraryReady` (the hall is built)
   and `libraryTap` (a flying book, a thing of the page with its two names, or a swipe). `LibraryScene`
@@ -356,6 +361,7 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   chimes         Cristales que cantan: a song, the echo and free play with --stub; in 3D by touching the crystals
                      #   bowling        Boliche de Cuarzo: whole games with --stub (BIG=1, LEVEL=9, WRONG=2); in 3D two turns
                      #   aguas          Puesto de Aguas Frescas: a whole game with a wrong glass and a wrong sum, the shop, a recipe (STAGE=grande, LEVEL=9, KINDS=1)
+                     #   regalos        Regalos: a wish given, three touches, thanks, the Buzón, every way in (ONLY=give,open,home,doors; LONG=1: four players, longest names)
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
                      #   story          El secreto del Faro: chapter 1, one step of each kind and the end (PART=chapter|kinds|end|away, or nadie: the ninth)
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md

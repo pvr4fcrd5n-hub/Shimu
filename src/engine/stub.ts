@@ -3,9 +3,10 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { AguaCue, AguaMoment, AguaSound, BowlCue, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { AguaCue, AguaMoment, AguaSound, BowlCue, GiftLook, GiftMoment, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
 import { canPlace, firstFreeSpot } from '../core/room';
 import { CATALOGS } from '../data';
+import { giftPaper, giftRibbon } from '../data/gifts';
 
 type Handlers = { [K in keyof WorldEvents]?: Set<(p: WorldEvents[K]) => void> };
 
@@ -28,6 +29,18 @@ function placeholder(label: string, size: number): string {
     `<circle cx="50" cy="46" r="26" fill="hsl(${hue} 60% 72%)"/>` +
     `<text x="50" y="56" font-family="sans-serif" font-size="24" font-weight="700" text-anchor="middle" fill="hsl(${hue} 40% 30%)">${text}</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+/** A roll, a spool, a bow or a present in their real colours: enough to judge a screen by. */
+function giftPicture(part: 'paper' | 'ribbon' | 'bow' | 'present', look: GiftLook, size: number): string {
+  const [a, b, c] = giftPaper(look.paper).colors, r = giftRibbon(look.ribbon).color, stroke = 'stroke="#4b3069" stroke-opacity=".35" stroke-width="2"';
+  const pattern = `<defs><pattern id="p" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="${a}"/><circle cx="4" cy="4" r="3" fill="${b}"/><circle cx="12" cy="12" r="3" fill="${c ?? b}"/></pattern></defs>`;
+  const bow = (x: number, y: number, k: number): string => `<g transform="translate(${x} ${y}) scale(${k})" fill="${r}" ${stroke}>${look.bow === 'mono' ? '<path d="M0 0C-12-22-34-20-32 0s20 18 32 0C12-22 34-20 32 0S12 18 0 0Z"/><circle r="8"/>' : look.bow === 'rosa' ? '<circle r="26"/><circle r="18"/><circle r="10"/>' : '<path d="M0 0C-30-6-34 20-22 30M0 0C30-6 34 20 22 30M0 0C-8-30 20-34 24-20M0 0C6-26-26-34-26-16" fill="none" stroke="'.concat(r, '" stroke-opacity="1" stroke-width="8" stroke-linecap="round"/><circle r="9"/>')}</g>`;
+  const body = part === 'paper' ? `<g transform="rotate(-38 50 50)"><rect x="6" y="32" width="88" height="36" rx="10" fill="url(#p)" ${stroke}/><ellipse cx="91" cy="50" rx="7" ry="18" fill="#fff6e4" ${stroke}/></g>`
+    : part === 'ribbon' ? `<rect x="24" y="26" width="52" height="48" fill="${r}" ${stroke}/><ellipse cx="50" cy="26" rx="34" ry="11" fill="#fff6e4" ${stroke}/><ellipse cx="50" cy="76" rx="34" ry="11" fill="#fff6e4" ${stroke}/>`
+    : part === 'bow' ? bow(50, 50, 1.3)
+    : `<rect x="16" y="42" width="68" height="50" rx="8" fill="url(#p)" ${stroke}/><rect x="42" y="42" width="16" height="50" fill="${r}"/><rect x="11" y="32" width="78" height="17" rx="7" fill="url(#p)" ${stroke}/><rect x="42" y="32" width="16" height="17" fill="${r}"/>${bow(50, 26, 0.7)}`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">${pattern}${body}</svg>`);
 }
 
 export function createStubWorld(): StubWorld {
@@ -118,6 +131,7 @@ export function createStubWorld(): StubWorld {
     else if (c.op === 'leave') later(200, 'gone');
     else if (c.op === 'idle') aguaClose();
   };
+  const gift = { wrapped: false };
   return {
     log,
     fire,
@@ -146,6 +160,17 @@ export function createStubWorld(): StubWorld {
     wheel(cue) { note('wheel ' + cue.op); if (cue.op === 'show') window.setTimeout(() => fire('wheelSound', 'built'), 300); },
     setRace(r) { note('setRace ' + r.planet); show = r; stopRace(); if (mode === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
     race(cue) { note('race ' + cue.op); if (mode === 'race') raceCue(cue); },
+    setGift(table) { note(`setGift ${table.side} ${table.item ?? 'null'}`); },
+    gift(cue) {
+      note('gift ' + cue.op + (cue.op === 'open' ? ' ' + cue.step : ''));
+      if (mode !== 'gift') return;
+      const wrapped = cue.op === 'wrap' && !gift.wrapped;
+      if (cue.op === 'wrap') { if (!wrapped) fire('giftSound', 'puff'); gift.wrapped = true; }
+      if (cue.op === 'unwrap' || cue.op === 'thing') gift.wrapped = false;
+      const moment: GiftMoment | null = wrapped ? 'wrapped' : cue.op === 'send' ? 'gone' : cue.op === 'open' ? (['bow', 'paper', 'thing'] as const)[cue.step - 1]! : null;
+      if (moment) window.setTimeout(() => fire('giftMoment', moment), 260);
+    },
+    setDoorGifts(doors) { note('setDoorGifts ' + doors.map(d => d.gifts.length).join(' ')); },
     brew(cue) { note('brew ' + cue.op); },
     spotGame(game, cue) {
       note(game + ' ' + cue.op);
@@ -186,7 +211,7 @@ export function createStubWorld(): StubWorld {
     setCollected(ids) { note('setCollected ' + ids.length); },
     setMarkers(list) { note('setMarkers ' + list.length); },
     setWorldState() { note('setWorldState'); },
-    setMode(m) { if (m !== 'race') stopRace(); mode = m; note('setMode ' + m); if (m === 'library') window.setTimeout(() => fire('libraryReady', undefined), 60); if (m === 'cinema') window.setTimeout(() => fire('cinemaReady', undefined), 60); if (m === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
+    setMode(m) { if (m !== 'race') stopRace(); mode = m; note('setMode ' + m); if (m === 'library') window.setTimeout(() => fire('libraryReady', undefined), 60); if (m === 'cinema') window.setTimeout(() => fire('cinemaReady', undefined), 60); if (m === 'gift') { gift.wrapped = false; window.setTimeout(() => fire('giftReady', undefined), 60); } if (m === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
     mode: () => mode,
     setViewInsets() { /* no-op */ },
     fishing() { /* no-op */ },
@@ -218,6 +243,7 @@ export function createStubWorld(): StubWorld {
       if (req.kind === 'book') return placeholder('book ' + req.cover.emblem, size);
       if (req.kind === 'model') return placeholder(req.model, size);
       if (req.kind === 'cart') return placeholder('cart ' + req.cart, size);
+      if (req.kind === 'gift') return giftPicture(req.part, req.look, size);
       return placeholder(req.avatar.species, size);
     },
     on(ev, fn) {

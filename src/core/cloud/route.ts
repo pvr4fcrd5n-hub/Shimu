@@ -17,6 +17,7 @@ import {
   type ParentLetterInput,
 } from '../family';
 import { sendCarinito } from '../mail';
+import { sendGift, thankGift, type GiftInput } from '../gifts';
 import { visitSibling } from '../siblings';
 import { queueCommand } from './commands';
 import { ctxFor, isCopy } from './state';
@@ -97,5 +98,20 @@ export function routeVisitSibling(save: SaveFile, ctx: Ctx, visitorId: ProfileId
 export function routeSetStudyPlan(save: SaveFile, ctx: Ctx, pid: ProfileId, patch: StudyPlanPatch): Result<StudyPlanPatch> {
   const r = setStudyPlan(save, ctxFor(save, ctx, pid), pid, patch);
   if (r.ok) queueCommand(save, ctx, pid, { t: 'study', ...r.value });
+  return r;
+}
+
+/** A wrapped present: pearls, limits and XP here; the letter with it, exactly as built, goes to a copy's device. */
+export function routeSendGift(save: SaveFile, ctx: Ctx, fromId: ProfileId, toId: ProfileId, input: GiftInput): Result<{ letter: Letter; spent: number }> {
+  const r = sendGift(save, ctx, fromId, toId, input);
+  if (r.ok) queueCommand(save, ctx, toId, { t: 'letter', letter: r.value.letter });
+  return r;
+}
+
+/** The thank-you letter goes to the giver's device the same way. */
+export function routeThankGift(save: SaveFile, ctx: Ctx, pid: ProfileId, letterId: string, phrase: number): Result<Letter> {
+  const giver = getProfile(save, pid)?.mailbox.find(l => l.id === letterId)?.from.id;
+  const r = thankGift(save, ctx, pid, letterId, phrase);
+  if (r.ok && giver) queueCommand(save, ctx, giver, { t: 'letter', letter: r.value });
   return r;
 }

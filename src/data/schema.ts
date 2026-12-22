@@ -141,6 +141,32 @@ export interface Catalogs {
   campaign?: Campaign;
   /** The paints of the Taller de color, in the tray's order. Optional only so older fixture catalogs keep compiling. */
   dyes?: DyeDef[];
+  /** Regalos: papers, ribbons, bows and phrases (src/data/gifts.ts). Optional like the others: without it a present has no words. */
+  gifts?: GiftCatalog;
+}
+
+export type PaperPattern = 'rayas' | 'lunares' | 'estrellas' | 'corazones' | 'flores' | 'olas' | 'cuadros' | 'papel_picado';
+/** A wrapping paper. Its id travels between devices and stays in saves: never rename or reuse one (ribbons and bows the same). */
+export interface GiftPaper {
+  id: string;
+  name: string;
+  /** What the speaker says ("light pink"). */
+  en: string;
+  pattern: PaperPattern;
+  /** The ground first, then the drawing (one or two colours). */
+  colors: [Hex, Hex] | [Hex, Hex, Hex];
+}
+export interface GiftRibbon { id: string; name: string; en: string; color: Hex }
+export interface GiftBow { id: 'mono' | 'rosa' | 'rizos'; name: string; en: string }
+
+export interface GiftCatalog {
+  papers: GiftPaper[];
+  ribbons: GiftRibbon[];
+  bows: GiftBow[];
+  /** What the card can say (a wrap keeps the index: add new ones at the end). */
+  cards: string[];
+  /** What a thank-you can say (`{cosa}` = the name of the present). */
+  thanks: string[];
 }
 
 /** One paint pot (src/data/dyes.ts). */

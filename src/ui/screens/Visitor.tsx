@@ -18,6 +18,7 @@ import { Button, EmptyState, Icon, Panel, confetti, cx, prefersReducedMotion, ui
 import { centerOf, useOnce } from './shop/parts';
 import { updatedText } from '../cloud/model';
 import { useNow } from '../cloud/useCloud';
+import { GiftStrip } from './gift/door';
 import { petLookOf } from './pet/model';
 import './Visitor.css';
 
@@ -169,6 +170,7 @@ function VisitorScreen({ props, close }: ScreenComponentProps<'visitor'>) {
             {other && <Button variant="primary" size="md" icon="heart" onClick={() => app.ui.replace('visitor', { profile: other.id })}>Mandar a {other.name}</Button>}
           </section>
         )}
+        <GiftStrip to={twin.id} replace />
       </div>
     </Panel>
   );

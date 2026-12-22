@@ -451,7 +451,12 @@ export interface Letter {
   sentAt: Ms;
   read: boolean;
   claimed: boolean;
+  /** A present from another player, still in its paper until it is claimed (core/gifts.ts). Without it: any other letter. An older build drops it and shows a letter with a gift. */
+  wrap?: GiftWrap;
 }
+
+/** How a present is wrapped: ids of src/data/gifts.ts (one this build does not know shows as the first), and which phrase its card carries. */
+export interface GiftWrap { paper: string; ribbon: string; bow: string; card: number }
 
 export interface AlbumState {
   /** Times each find (shell, bug, fish…) was collected. */

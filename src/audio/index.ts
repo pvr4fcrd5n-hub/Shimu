@@ -9,6 +9,7 @@ import { type CrystalOpts, playCrystal } from './crystals';
 import { currentMusic, duck, duckHold, duckRelease, MUSIC_TRACKS, type MusicTrack, setMusic, trackInfo } from './music';
 import { natural } from './natural';
 import { playSfx, SFX_NAMES, type SfxName, type SfxOpts } from './sfx';
+import { GIFT_NOISES, type GiftNoise } from './sfxGifts';
 import { type Line, siteClips, startVoices } from './voices';
 import {
   initTts, prepareSpeech, primeSpeech, setTtsSettings, speak, type SpeakOpts, type SpeechLang, stopSpeaking, ttsAvailable,
@@ -16,6 +17,7 @@ import {
 
 export type { MusicTrack } from './music';
 export type { SfxName, SfxOpts } from './sfx';
+export type { GiftNoise } from './sfxGifts';
 export type { SpeakOpts, SpeechLang } from './tts';
 export type { SaveEnd, Saved } from './clipSet';
 export type { Line } from './voices';
@@ -75,6 +77,11 @@ export const audio = {
   /** The drinks stand (sfxAguas.ts): what the world says in `aguaSound`, and the screen's own. `hard` 0 … 1. */
   agua(what: AguaSfx, hard?: number): void {
     playAgua(what, hard);
+  },
+
+  /** The wrapped presents (sfxGifts.ts): what the world says in `giftSound`, and the screens' own (`card`, `pick`, `coin`). */
+  gift(what: GiftNoise): void {
+    playSfx(GIFT_NOISES[what]);
   },
 
   say(text: string, lang: SpeechLang, opts?: SpeakOpts): void {

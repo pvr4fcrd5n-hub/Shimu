@@ -71,6 +71,9 @@ async function main(): Promise<void> {
     await (await import('./galleryThumbs')).thumbsPage(params);
     (window as unknown as { __ready: boolean }).__ready = true;
     return;
+  } else if (view === 'gifts' || view === 'papers' || view === 'gift') {
+    // the wrapped presents and their table (see galleryGifts.ts for its parameters)
+    await (await import('./galleryGifts')).showGifts(stage, view, params, extras);
   } else if (view === 'race' || view === 'carts') {
     // the race (see galleryRace.ts for its parameters)
     const mod = await import('./galleryRace');

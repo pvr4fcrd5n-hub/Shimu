@@ -138,13 +138,28 @@ export function addReceived(p: Profile, id: string, keep?: ReadonlySet<string>):
 
 const DAY_MS = 86_400_000;
 
+/** A message that carries a wrapped present: a player paid for it, so it is never thrown away before it arrives. */
+export const carriesPresent = (c: CloudCommand): boolean => c.body.t === 'letter' && !!c.body.letter?.wrap;
+
 /**
  * Drop outbox entries older than CONFIG.cloud.commandDays (only when `byAge`: the device clock is
- * trusted, see `clockAgrees`), then the oldest beyond outboxMax.
+ * trusted, see `clockAgrees`), then the oldest beyond outboxMax. Never a present.
  */
 export function pruneOutbox(outbox: CloudCommand[], now: Ms, byAge = true): CloudCommand[] {
-  const fresh = byAge ? outbox.filter(c => !(now - c.at > CONFIG.cloud.commandDays * DAY_MS)) : outbox;
-  return fresh.length > CONFIG.cloud.outboxMax ? fresh.slice(fresh.length - CONFIG.cloud.outboxMax) : fresh;
+  const fresh = byAge ? outbox.filter(c => !(now - c.at > CONFIG.cloud.commandDays * DAY_MS) || carriesPresent(c)) : outbox;
+  let extra = fresh.length - CONFIG.cloud.outboxMax;
+  return extra > 0 ? fresh.filter(c => carriesPresent(c) || extra-- <= 0) : fresh;
+}
+
+/**
+ * The outbox after a listing: an entry already sent that the server no longer lists was confirmed.
+ * Except a present as old as the server keeps messages: it may have been swept because its player was
+ * away that long, so it is sent again with the same id (applied at most once, `received`). A device
+ * clock that jumped only makes it go once more.
+ */
+export function settleOutbox(outbox: CloudCommand[], listed: ReadonlySet<string>, now: Ms): CloudCommand[] {
+  const swept = (c: CloudCommand): boolean => carriesPresent(c) && Math.abs(now - c.at) > (CONFIG.cloud.commandDays - 1) * DAY_MS;
+  return outbox.flatMap(c => (!c.sent || listed.has(c.id) ? [c] : swept(c) ? [{ ...c, sent: false, at: now }] : []));
 }
 
 /**

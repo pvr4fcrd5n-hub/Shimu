@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PictureInfo, RaceCue, RaceShow, RoomScene,
+  BrewCue, CelebrateKind, CinemaCue, CinemaShow, DoorGifts, EmoteName, FishShadow, FishingCue, GiftCue, GiftTable, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PictureInfo, RaceCue, RaceShow, RoomScene,
   SecretLook, SpotCues, SpotGame, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
@@ -30,6 +30,8 @@ import { GeodeShow } from './world/geodes';
 import { GemRing } from './world/gemRing';
 import type { SpotShow } from './world/spotShow';
 import type { CinemaScene } from './world/cinema';
+import type { GiftScene } from './gift/scene';
+import { DoorPresents } from './gift/doors';
 import type { RaceScene } from './world/race';
 import type { LibraryScene } from './world/library';
 import { Runaway } from './world/runaway';
@@ -85,7 +87,7 @@ const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#F
 const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
-const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library', 'cinema', 'race'];
+const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library', 'cinema', 'race', 'gift'];
 /** The middle of what throws a shadow in a race: a little ahead of the carts. */
 const RACE_SHADE = new THREE.Vector3(0, 0, -5);
 /** In the library and in the cinema it is always early night. */
@@ -137,6 +139,13 @@ class WorldImpl implements World {
   private libLoading = false;
   /** The Cine Luciérnaga, built the first time somebody goes in; and the same as above for it. */
   private cine: CinemaScene | null = null;
+  /** Regalos: the wrapping table (built the first time it is needed), and the presents at the doors. */
+  private wrapping: GiftScene | null = null;
+  private giftTable: GiftTable | null = null;
+  private giftCues: GiftCue[] = [];
+  private giftLoading = false;
+  private giftFrames: number | null = null;
+  private doors = new DoorPresents(this.particles);
   private cineShow: CinemaShow | null = null;
   private cineCues: CinemaCue[] = [];
   private cineLoading = false;
@@ -294,7 +303,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, ...Object.values(this.shows).map(q => q.group), this.gemRing.group, this.potion.group, this.secrets.group, this.tale.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, ...Object.values(this.shows).map(q => q.group), this.gemRing.group, this.potion.group, this.secrets.group, this.tale.group, this.doors.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -332,6 +341,7 @@ class WorldImpl implements World {
     this.petScene.dispose();
     this.lib?.dispose(); this.lib = null;
     this.cine?.dispose(); this.cine = null;
+    this.wrapping?.dispose(); this.wrapping = null; this.doors.dispose();
     this.racing?.dispose(); this.racing = null;
     this.particles.dispose();
     this.thumbs?.dispose();
@@ -397,6 +407,7 @@ class WorldImpl implements World {
     this.secrets.setIsland(null);
     this.tale.setIsland(null);
     this.runaway?.dispose(); this.runaway = null;
+    this.doors.build(null);
     this.isl?.dispose();
     this.isl = null; this.islId = null;
     this.near = null; this.nearKey = '';
@@ -428,6 +439,7 @@ class WorldImpl implements World {
     this.secrets.setIsland(isl);
     this.tale.setIsland(isl);
     if (this.taleShow) this.tale.set(this.taleShow);
+    this.doors.build(isl, this.propParams);
     let seed = 11;
     for (const n of def.npcs) {
       const d = npcDef(n.npc);
@@ -652,6 +664,34 @@ class WorldImpl implements World {
   /** Is what is left of the screen wide enough for the wide stage? */
   private wideRoom(): boolean { return this.w - this.insets.left - this.insets.right > 1.18 * (this.h - this.insets.top - this.insets.bottom); }
 
+  // ───────────────────────── Regalos ─────────────────────────
+
+  setGift(table: GiftTable): void { this.giftTable = table; this.wrapping?.show(table); }
+  gift(cue: GiftCue): void {
+    if (this.modeV !== 'gift') return;
+    if (this.wrapping) this.wrapping.cue(cue); else this.giftCues.push(cue);
+  }
+  private enterGift(): void {
+    const go = (): void => {
+      if (this.modeV !== 'gift' || !this.wrapping) return;
+      if (this.giftTable) this.wrapping.show(this.giftTable);
+      this.wrapping.enter(); this.camSnap = true;
+      for (const c of this.giftCues.splice(0)) this.wrapping.cue(c);
+      this.giftFrames = 3;
+    };
+    if (this.wrapping) { go(); return; }
+    if (this.giftLoading) return;
+    this.giftLoading = true;
+    void import('./gift/scene').then(m => {
+      this.giftLoading = false;
+      if (!this.stage) return; // the world was thrown away meanwhile
+      this.wrapping = new m.GiftScene(this.particles, { sound: what => this.emit('giftSound', what), moment: what => this.emit('giftMoment', what) });
+      this.stage.scene.add(this.wrapping.group);
+      go();
+    }, () => { this.giftLoading = false; });
+  }
+  setDoorGifts(doors: readonly DoorGifts[]): void { this.doors.set(doors); }
+
   private enterCinema(): void {
     const go = (): void => {
       if (this.modeV !== 'cinema' || !this.cine) return;
@@ -778,7 +818,14 @@ class WorldImpl implements World {
     if (state.lighthouse !== undefined) this.state.lighthouse = state.lighthouse;
     if (state.season !== undefined) this.state.season = state.season;
     this.isl?.setState(this.state);
-    if (state.props) for (const [pid, params] of Object.entries(state.props)) { this.propParams[pid] = params; this.isl?.setPropParams(pid, params); }
+    if (state.props) {
+      let house = false;
+      for (const [pid, params] of Object.entries(state.props)) {
+        if (this.doors.stands(pid) && JSON.stringify(params) !== JSON.stringify(this.propParams[pid])) house = true;
+        this.propParams[pid] = params; this.isl?.setPropParams(pid, params);
+      }
+      if (house) this.doors.build(this.isl, this.propParams); // (a house that grew: its presents stand somewhere else)
+    }
     if (state.day !== undefined && state.day !== this.day) { this.day = state.day; this.isl?.setFinds(this.day, this.collected); }
   }
 
@@ -815,6 +862,10 @@ class WorldImpl implements World {
     if ((mode === 'cinema') !== (prev === 'cinema')) {
       this.camSnap = true; this.clockT = 99; this.ptr = null; this.cineCues.length = 0;
       if (mode === 'cinema') this.enterCinema(); else this.cine?.leave();
+    }
+    if ((mode === 'gift') !== (prev === 'gift')) {
+      this.camSnap = true; this.clockT = 99; this.ptr = null; this.giftCues.length = 0;
+      if (mode === 'gift') this.enterGift(); else this.wrapping?.leave();
     }
     if (mode === 'wheel' && this.wheelNext) this.wheel(this.wheelNext);
     if (mode !== 'wheel') this.wheelNext = null;
@@ -953,6 +1004,7 @@ class WorldImpl implements World {
     }
     if (this.modeV === 'library') { this.lib?.cue({ op: 'cheer' }); return; }
     if (this.modeV === 'cinema') { this.cine?.cue({ op: 'cheer' }); return; }
+    if (this.modeV === 'gift') { this.wrapping?.cheer(kind); return; }
     if (this.modeV === 'pet') { this.particles.burst(kind, PET_AT.x, PET_AT.y + 0.1, PET_AT.z, PET_AT.y); return; }
     const p = this.player;
     this.particles.burst(kind, p.x, p.y, p.z, p.y);
@@ -1007,6 +1059,7 @@ class WorldImpl implements World {
       const b = this.runaway;
       return b?.def.id === t.id ? { x: b.x, y: this.isl!.heightAt(b.x, b.z), z: b.z, reach: 2.1, label: b.def.label, top: b.top, friend: null } : null;
     }
+    if (t.kind === 'gift') return this.doors.info(t.id);
     if (t.kind === 'story') return this.tale.info(t.id);
     if (t.kind === 'hider') {
       const h = this.hideGame?.open().find(q => q.friend.id === t.id);
@@ -1049,15 +1102,16 @@ class WorldImpl implements World {
     const petMode = this.modeV === 'pet';
     const libMode = this.modeV === 'library';
     const cineMode = this.modeV === 'cinema';
+    const giftMode = this.modeV === 'gift';
     const raceMode = this.modeV === 'race';
-    const away = studio || inRoom || petMode || libMode || cineMode || raceMode;
+    const away = studio || inRoom || petMode || libMode || cineMode || raceMode || giftMode;
     this.clockT += dt;
     // (a scene of the story may ask for the night: the clock takes over again as soon as it lets go)
     const taleHour = away || this.playing ? null : this.tale.hour(this.clock.mode === 'fixed' ? this.clock.hour : realHour());
     if (taleHour !== null) { if (Math.abs(taleHour - stage.hour) > 0.002) stage.setHour(taleHour); this.clockT = 5; }
     else if (this.clockT > 4) {
       this.clockT = 0;
-      const h = studio || petMode ? 11.5 : raceMode ? this.racing?.hour ?? 11 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
+      const h = studio || petMode || giftMode ? 11.5 : raceMode ? this.racing?.hour ?? 11 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
       if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
       // the room keeps its own key light and backdrop colours for the hour
       if (inRoom) this.room?.light(h, stage);
@@ -1070,12 +1124,14 @@ class WorldImpl implements World {
     this.petScene.group.visible = petMode;
     if (this.lib) this.lib.group.visible = libMode;
     if (this.cine) this.cine.group.visible = cineMode;
+    if (this.wrapping) this.wrapping.group.visible = giftMode;
     if (this.room) this.room.group.visible = inRoom;
     p.visible = !away && this.modeV !== 'cinematic';
     this.markers.group.visible = !away && this.modeV === 'explore' && !this.playing;
     this.rings.group.visible = !away;
     if (this.ambient) this.ambient.group.visible = !away;
     if (this.runaway) this.runaway.book.root.visible = !away && !this.playing;
+    this.doors.group.visible = !away;
     if (this.hunt) this.hunt.group.visible = !away;
     this.tale.group.visible = !away && !this.playing; if (away || this.playing) this.tale.unseen.off();
     if (this.snow) this.snow.group.visible = !away;
@@ -1088,6 +1144,9 @@ class WorldImpl implements World {
       this.room?.update(dt, t, stage.camera.aspect);
     } else if (petMode) {
       this.petScene.update(dt, t, stage.camera);
+    } else if (giftMode) {
+      this.wrapping?.update(dt, t);
+      if (this.giftFrames !== null && --this.giftFrames <= 0) { this.giftFrames = null; this.emit('giftReady', undefined); }
     } else if (libMode) {
       this.lib?.update(dt, t);
       if (this.libFrames !== null && --this.libFrames <= 0) { this.libFrames = null; this.emit('libraryReady', undefined); }
@@ -1119,6 +1178,7 @@ class WorldImpl implements World {
       for (const f of this.friends) if (!this.wheelScene.has(f.actor)) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
       this.hunt?.update(dt, t);
       if (!this.playing) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is a game
+      this.doors.update(dt, t, p.x, p.z);
       if (!this.playing) this.tale.update(dt, t, p, this.modeV === 'explore', stage.camera.position);
       this.updateNear();
       if (this.tale.gaze) p.critter.lookAt(this.tale.gaze);
@@ -1313,6 +1373,8 @@ class WorldImpl implements World {
         const d = Math.hypot(p.x - run.x, p.z - run.z);
         if (d < 2.1) { const target: InteractTarget = { kind: 'book', id: run.def.id }; const score = (d / 2.1) * 0.5; if (!best || score < best.score) best = { target, info: this.info(target)!, score }; }
       }
+      const own = this.doors.near(p.x, p.z);
+      if (own && (!best || own.score < best.score)) { const target: InteractTarget = { kind: 'gift', id: own.id }; best = { target, info: this.info(target)!, score: own.score }; }
       for (const s of isl.spots) {
         if (!this.spotOn(s)) continue;
         const d = Math.hypot(p.x - s.x, p.z - s.z);
@@ -1433,6 +1495,10 @@ class WorldImpl implements World {
       pitch = 0.12; range = 5;
     } else if (mode === 'pet') {
       const v = this.petScene.view(portrait, this.h < 700);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 5;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+    } else if (mode === 'gift' && this.wrapping) {
+      const v = this.wrapping.view(freeW / freeH);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 5;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'library' && this.lib) {
@@ -1639,7 +1705,7 @@ class WorldImpl implements World {
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       return;
     }
-    const libMode = this.modeV === 'library';
+    const libMode = this.modeV === 'library' || this.modeV === 'gift';
     if (!studio && !petMode && !libMode && (!this.inputOn || this.modeV !== 'explore')) return;
     if ((petMode || libMode) && !this.inputOn) return;
     this.rubbed = 0;
@@ -1698,6 +1764,13 @@ class WorldImpl implements World {
       return;
     }
     if (this.modeV === 'library') { q.x = e.clientX; q.y = e.clientY; return; }
+    if (this.modeV === 'gift') {
+      // a finger moving sideways turns the present round
+      if (Math.abs(e.clientX - q.x0) > 12) q.stick = true;
+      if (q.stick) this.wrapping?.turn(e.clientX - q.x);
+      q.x = e.clientX; q.y = e.clientY;
+      return;
+    }
     if (this.modeV === 'race') { q.x = e.clientX; q.y = e.clientY; this.racing?.move(e.clientX, this.w); return; }
     if (this.modeV === 'pet') {
       // a finger moving over the pet rubs it (soap in the bath, a caress any other time)
@@ -1761,6 +1834,11 @@ class WorldImpl implements World {
       if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) { this.emit('libraryTap', { kind: 'swipe', by: dx < 0 ? 1 : -1 }); return; }
       const r = Math.hypot(dx, dy) < 24 ? this.rayAt(e.clientX, e.clientY) : null, hit = r && this.lib.tap(r);
       if (hit) this.emit('libraryTap', hit);
+      return;
+    }
+    if (this.modeV === 'gift') {
+      const r = !q.stick && e.type === 'pointerup' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 24 ? this.rayAt(e.clientX, e.clientY) : null;
+      if (r && this.wrapping?.hit(r)) { this.wrapping.nudge(); this.emit('giftTouch', undefined); }
       return;
     }
     if (this.modeV === 'pet') {
@@ -1880,6 +1958,7 @@ class WorldImpl implements World {
       test(a.x, a.y + (0.55 + (a.critter.def.hover ?? 0)) * sc, a.z, 0.62, { kind: f.kind, id: f.id } as InteractTarget);
     }
     if (this.runaway && !game) { const b = this.runaway; test(b.x, b.y, b.z, 0.8, { kind: 'book', id: b.def.id }); }
+    if (!game && this.modeV === 'explore') { const own = this.doors.hit(ray); if (own) best = own; }
     for (const s of game ? [] : isl.spots) {
       if (!this.spotOn(s) || s.def.service === 'none') continue;
       const target: InteractTarget = { kind: 'spot', id: s.def.id, service: s.def.service };

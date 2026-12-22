@@ -17,12 +17,13 @@ import { SAVE_VERSION, type CloudState, type Ms, type Profile, type ProfileId, t
 import { getProfile } from '../common';
 import { ensureDay, refreshAllLifeQuests } from '../quests';
 import { forgetInFamily, removePlayer } from '../family';
+import { giftsWaiting, returnDoorPresents, returnUnsentPresents } from '../gifts';
 import { isObj } from '../save/validate';
 import { uid } from '../util/id';
-import { applyCommand, isNewerCommand, overlayOutbox } from './commands';
+import { applyCommand, isNewerCommand, overlayOutbox, queueCommand } from './commands';
 import { applyDoc, familyDoc, mergeDocs, mergeOrder } from './merge';
 import {
-  clockAgrees, cloudDevice, emptyCloud, isCloudId, markFeedLettersReceived, normalizeCode, pruneOutbox, pruneParked,
+  clockAgrees, cloudDevice, emptyCloud, isCloudId, markFeedLettersReceived, normalizeCode, pruneOutbox, pruneParked, settleOutbox,
 } from './state';
 import { packPlayer, playerTextVersion, profileSum, progressSum, stableStringify, unpackDoc, unpackPlayer, type FamilyDoc } from './text';
 
@@ -173,6 +174,7 @@ export function cloudLink(save: SaveFile, ctx: Ctx, rawCode: unknown): Result<{ 
   const prev = save.cloud;
   if (prev && prev.problem !== 'gone') return fail('already_done');
   if (prev) {
+    returnUnsentPresents(save, ctx);
     for (const id of save.order.slice()) if (!prev.local.includes(id)) removePlayer(save, id);
   }
   const local = save.order.filter(id => save.profiles[id]);
@@ -349,10 +351,11 @@ function rekeyPlayer(save: SaveFile, from: ProfileId, to: ProfileId): void {
  * `cloud` is deleted (the server is not told). Refused with `not_allowed` while there is parked
  * progress, unless `discardParked` (the parent chose: it would be lost).
  */
-export function cloudUnlink(save: SaveFile, _ctx: Ctx, opts: { discardParked?: boolean } = {}): Result {
+export function cloudUnlink(save: SaveFile, ctx: Ctx, opts: { discardParked?: boolean } = {}): Result {
   const cloud = save.cloud;
   if (!cloud) return fail('not_found');
   if (Object.keys(cloud.parked).length && opts?.discardParked !== true) return fail('not_allowed');
+  returnUnsentPresents(save, ctx);
   for (const id of save.order.slice()) if (!cloud.local.includes(id)) removePlayer(save, id);
   delete save.cloud;
   if (save.activeProfile && !save.profiles[save.activeProfile]) save.activeProfile = save.order[0] ?? null;
@@ -410,6 +413,7 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
     if (!p) continue;
     const name = p.name;
     const wasActive = save.activeProfile === r.id;
+    returnDoorPresents(save, ctx, r.id);
     removePlayer(save, r.id);
     if (wasActive) save.activeProfile = null;
     res.removed.push(r.id);
@@ -425,6 +429,7 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
   if (res.doc === 'update') update = true;
 
   // 3. players
+  const playedHere = new Set(cloud.local);
   for (const r of snap.profiles) {
     if (r.deleted || gone.has(r.id)) continue;
     const seen = cloud.seen[r.id];
@@ -444,6 +449,7 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
         if (!there?.ok || progressSum(p) !== progressSum(there.value)) cloud.parked[r.id] = { at: ctx.now, data: packPlayer(p) };
       }
       cloud.local = cloud.local.filter(id => id !== r.id);
+      forwardPresents(save, ctx, p, playedHere, seen?.at ?? 0);
       delete cloud.seen[r.id];
       leaveIfActive(save, r.id);
       res.moved.push(r.id);
@@ -502,7 +508,7 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
 
   // 5. outbox: entries already sent that the server no longer lists were confirmed (or expired)
   const clockOk = clockAgrees(ctx.now, snap.now);
-  cloud.outbox = pruneOutbox(cloud.outbox.filter(c => !c.sent || snap.listed.has(c.id)), ctx.now, clockOk);
+  cloud.outbox = pruneOutbox(settleOutbox(cloud.outbox, snap.listed, ctx.now), ctx.now, clockOk);
 
   // 6. upkeep
   if (clockOk) pruneParked(cloud, ctx.now);
@@ -511,6 +517,18 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
   res.problem = cloud.problem;
   res.again = res.need.length > 0;
   return ok(res);
+}
+
+/**
+ * A player moved away while this device did not know it: a present given to them here since their last
+ * upload is only in the progress set aside, so it goes after them as a message (the same letter id: if
+ * that progress is used later, it is not there twice).
+ */
+function forwardPresents(save: SaveFile, ctx: Ctx, p: Profile, givers: ReadonlySet<ProfileId>, uploadedAt: Ms): void {
+  for (const g of giftsWaiting(save, p.id)) {
+    const letter = p.mailbox.find(l => l.id === g.letterId);
+    if (letter && g.from.id && givers.has(g.from.id) && g.sentAt > uploadedAt) queueCommand(save, ctx, p.id, { t: 'letter', letter });
+  }
 }
 
 /**

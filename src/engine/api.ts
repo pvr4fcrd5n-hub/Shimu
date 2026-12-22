@@ -40,9 +40,11 @@ export type { SpotService };
  * spotgame  a game played at a place of the island (`opts.target` = its spot; which one, its service says: see
  *           `SpotGame`): the player and a friend go to their places and the camera comes close. A finger reaches
  *           the crystals and the alley (`chimeTap`, `bowlGo`). Driven by `spotGame(game, cue)`
+ * gift      the wrapping table (Regalos): the player behind it, a present in the middle, made for a sibling or
+ *           opened (`setGift`). A tap on it is `giftTouch`. Driven by `gift(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'spotgame' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'spotgame' | 'gift' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -53,6 +55,8 @@ export type InteractTarget =
   | { kind: 'story'; id: string }
   /** Escondidas (`setHide`): a friend still hidden, within reach. */
   | { kind: 'hider'; id: NpcId }
+  /** The presents that wait at the player's own door (`setDoorGifts`); `id` = the spot of that casita. */
+  | { kind: 'gift'; id: string }
   | { kind: 'spot'; id: string; service: SpotService };
 
 /**
@@ -535,11 +539,73 @@ export interface WorldEvents {
   aguaFull: undefined;
   aguaAt: AguaMoment;
   aguaSound: { what: AguaSound; hard: number };
+  /** 'gift' mode: the present (or the open box) was tapped; what a cue started is over; and what is heard. */
+  giftTouch: void;
+  giftMoment: GiftMoment;
+  giftSound: GiftSound;
+  /** The wrapping table is on the screen (sent each time it opens; the first time it has to be built). */
+  giftReady: void;
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
   /** Secretos: something of a hidden surprise happened (see `SecretCue`). */
   secret: SecretCue;
 }
+
+// ───────────── Regalos (src/engine/gift/*, src/data/gifts.ts) ─────────────
+
+/** How a present looks from outside: ids of src/data/gifts.ts (one this build does not know shows as the first). */
+export interface GiftLook { paper: string; ribbon: string; bow: string }
+
+/** The wrapping table ('gift' mode): who is behind it and what stands on it. */
+export interface GiftTable {
+  /** 'wrap': a present is being made (the box is open). 'open': one that came stands closed, waiting for its first touch. */
+  side: 'wrap' | 'open';
+  player: { avatar: AvatarSpec; outfit: EquippedOutfit };
+  /** What it is, or null while nothing is chosen. Over the open box while it is being made; inside once it is wrapped. */
+  item: ItemId | null;
+  /** The species of whoever will get it: a piece of clothing is shown on a little doll like them. */
+  doll: AvatarSpec['species'];
+  look: GiftLook;
+  /** Which phrase the card carries (its little drawing goes with it). */
+  card: number;
+}
+
+/**
+ * What the wrapping table shows next. The UI owns the rules (src/ui/screens/Gift.tsx, Present.tsx); the world only
+ * draws it, so every cue is safe to send at any time and in any order (one that comes in the middle of
+ * another finishes it first).
+ *
+ *   thing    another thing pops up over the open box (null = the box waits empty). Wrapped already: it comes out first
+ *   wrap     the thing hops in, the lid lands, the paper folds up round it, the ribbon runs and the bow pops
+ *            (about 3 s, then `giftMoment` 'wrapped'). Wrapped already: it spins once and has the new look (half a
+ *            second, no `giftMoment`), so it may be sent for every paper, ribbon or bow that is touched
+ *   unwrap   back to the open box with the thing over it (quick)
+ *   send     Mimi flies in, takes it by the bow and flies away with it (about 4 s, then 'gone'); the player waves
+ *   open     the three touches: 1 the bow comes undone ('bow'), 2 the paper falls open ('paper'), 3 the lid flies
+ *            off and the thing rises, turning, with rays of light ('thing')
+ *   pearls   it was a piece they already had: the thing becomes its pearls
+ *   cheer    the player jumps for joy (a thank-you was sent, somebody was chosen)
+ */
+export type GiftCue =
+  | { op: 'thing'; item: ItemId | null }
+  | { op: 'wrap'; look: GiftLook; card: number }
+  | { op: 'unwrap' }
+  | { op: 'send' }
+  | { op: 'open'; step: 1 | 2 | 3 }
+  | { op: 'pearls' }
+  | { op: 'cheer' };
+export type GiftMoment = 'wrapped' | 'gone' | 'bow' | 'paper' | 'thing';
+/**
+ * Moments of the wrapping table worth a sound: a thing shows up (`pop`), lands in the box (`in`), the lid closes
+ * (`lid`), the paper folds (`paper`), the ribbon runs round (`ribbon`), the bow (`bow`), another look (`puff`), Mimi's
+ * wings (`wings`), up it goes (`lift`); the bow comes undone (`untie`), the paper opens (`rip`), the lid trembles
+ * (`tremble`) and flies off (`lidoff`), the thing is up (`tada`), it became pearls (`pearls`), a present that hops
+ * because it wants to be opened (`hop`).
+ */
+export type GiftSound = 'pop' | 'in' | 'lid' | 'paper' | 'ribbon' | 'bow' | 'puff' | 'wings' | 'lift' | 'untie' | 'rip' | 'tremble' | 'lidoff' | 'tada' | 'pearls' | 'hop';
+
+/** The presents at one casita's door: the spot of that casita, whether it is the player's own, and up to three (the oldest first). */
+export interface DoorGifts { spot: string; mine: boolean; gifts: (GiftLook & { id: string })[] }
 
 /** A character shown inside a room. */
 export interface RoomActor { name: string; avatar: AvatarSpec; outfit: EquippedOutfit }
@@ -571,6 +637,8 @@ export type ThumbRequest =
   | { kind: 'model'; model: string; size?: number }
   /** A cart of the Carrera de Planetitas, empty. */
   | { kind: 'cart'; cart: RaceCart; size?: number }
+  /** For the wrapping table: a roll of a paper, a spool of a ribbon, a bow in its ribbon's colour, or a whole present. */
+  | { kind: 'gift'; part: 'paper' | 'ribbon' | 'bow' | 'present'; look: GiftLook; size?: number }
   /** A player's house at a stage of its growth (0 casita … 4 mansión); `frame`: the stage whose size sets the picture's scale, so two pictures compare. */
   | { kind: 'house'; stage: number; roof: string; door?: string; variant?: number; frame?: number; size?: number };
 
@@ -739,6 +807,15 @@ export interface WorldApi {
   jarTags(): { x: number; y: number; w: number }[] | null;
   /** The gems the player has found: they float on the ring round the Great Crystal of Laguna Cristal. */
   setGems(gems: readonly GemId[]): void;
+  /**
+   * What stands on the wrapping table and who is behind it. The present starts again as `side` says, except when
+   * only `player` changed (they put on what came out): then only the player does, and what is on the table stays as it is.
+   */
+  setGift(table: GiftTable): void;
+  /** 'gift' mode: the next moment (see `GiftCue`). Ignored in other modes. */
+  gift(cue: GiftCue): void;
+  /** The presents that wait at the doors of the casitas of Isla Shimu. Safe to call again whenever it changes. */
+  setDoorGifts(doors: readonly DoorGifts[]): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
   brew(cue: BrewCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */

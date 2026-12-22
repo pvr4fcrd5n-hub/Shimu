@@ -32,6 +32,7 @@ import { DYES } from './dyes';
 import { dyedColors, splitId } from '../core/dye';
 import { SECRET_CATALOG } from './secrets';
 import { CAMPAIGN } from './campaign/chapters';
+import { GIFTS, clothesEnglish } from './gifts';
 
 const FURNITURE: ItemDef[] = [...FURNITURE_BASE, ...ROOM_FURNITURE], ROOM_STYLES: ItemDef[] = [...ROOM_STYLES_BASE, ...ROOM_LOOKS];
 const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...RIDES, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
@@ -77,6 +78,7 @@ export const CATALOGS: Catalogs = {
   dyes: DYES,
   secrets: SECRET_CATALOG,
   campaign: CAMPAIGN,
+  gifts: GIFTS,
 };
 
 /**
@@ -126,12 +128,13 @@ export const furnitureWord = (id: ItemId): string | undefined => furnitureModel(
 
 const MISC_WORDS = new Map<string, string>(MISC_MODELS.map(m => [m.id, m.en]));
 
-/** The English word of any item that has one: a find, a furniture piece, a treat or a sticker. */
+/** The English word of any item that has one: a find, a furniture piece, clothes of the shops, a treat or a sticker. */
 export function itemEnglish(id: ItemId): string | undefined {
   const it = ITEMS[id];
   if (!it) return undefined;
   if (it.find?.english) return it.find.english;
   if (it.furniture) return furnitureWord(id);
+  if (it.outfit) return clothesEnglish(id, it.outfit.model);
   return it.model ? MISC_WORDS.get(it.model) : undefined;
 }
 

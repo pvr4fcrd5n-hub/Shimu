@@ -12,6 +12,7 @@ import type { TaskTemplate } from '../data/schema';
 import { bumpDaily, clampInt, clone, cleanText, dailyCount, getProfile } from './common';
 import { checkLevelGifts, grantReward } from './economy';
 import { deliverLetter } from './mail';
+import { returnDoorPresents } from './gifts';
 import { approveQuest, ensureDay, refreshAllLifeQuests } from './quests';
 import { newProfile } from './save/defaults';
 import { applySelfApproval, forgetProfileFlags, isStage, READ_ALOUD_FLAG } from './siblings';
@@ -384,13 +385,13 @@ export function setProfileStage(save: SaveFile, _ctx: Ctx, profileId: ProfileId,
  */
 export function deleteProfile(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result {
   if (!getProfile(save, profileId)) return fail('not_found');
+  returnDoorPresents(save, ctx, profileId);
   removePlayer(save, profileId);
   const cloud = save.cloud;
   if (cloud) {
     // the server still has to hear it (the parent is told it is deleted on every device)
     if (!cloud.removed.includes(profileId)) cloud.removed.push(profileId);
   }
-  void ctx;
   return okVoid;
 }
 

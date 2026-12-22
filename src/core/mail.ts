@@ -5,9 +5,11 @@
  */
 import { CONFIG } from './config';
 import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
-import type { Letter, ProfileId, Reward, SaveFile } from './types';
-import { bumpDaily, clone, cleanText, dailyCount, getProfile } from './common';
+import type { GiftWrap, ItemGrant, Letter, Profile, ProfileId, Reward, SaveFile } from './types';
+import { bumpDaily, bumpStat, clone, cleanText, dailyCount, getProfile, itemDef, owned } from './common';
 import { grantReward, isEmptyReward, normalizeReward } from './economy';
+import { ownedOnce } from './shop';
+import { wishGranted } from './wishes';
 import { uid } from './util/id';
 import { normalizeLetter } from './save/migrations';
 import { ctxFor } from './cloud/state';
@@ -19,6 +21,8 @@ export interface LetterInput {
   gift?: Reward;
   /** Stable id (remote letters); generated when absent. */
   id?: string;
+  /** A present from another player (core/gifts.ts): only with a thing in `gift`. */
+  wrap?: GiftWrap;
 }
 
 /** Put a letter in a profile's mailbox and announce it. */
@@ -38,9 +42,10 @@ export function deliverLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, in
     sentAt: ctx.now,
     read: false,
     claimed: !hasGift,
+    ...(input.wrap && gift?.items?.length ? { wrap: { ...input.wrap } } : {}),
   };
   p.mailbox.push(letter);
-  pruneMailbox(p.mailbox);
+  pruneMailbox(p);
   ctx.emit({ type: 'letter', profile: p.id, letter: clone(letter) });
   return ok(clone(letter));
 }
@@ -66,16 +71,20 @@ export function receiveLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, ra
     claimed: !valid.gift,
   };
   p.mailbox.push(letter);
-  pruneMailbox(p.mailbox);
+  pruneMailbox(p);
   ctx.emit({ type: 'letter', profile: p.id, letter: clone(letter) });
   return ok(clone(letter));
 }
 
+/** `Profile.stats` key: the thank-you for this present was sent (core/gifts.ts). It goes with the letter. */
+export const thanksKey = (letterId: string): string => `gift:thx:${letterId}`;
+
 /** Keep the mailbox bounded: drop the oldest letters that are read and have nothing to claim. */
-function pruneMailbox(box: Letter[]): void {
+function pruneMailbox(p: Profile): void {
+  const box = p.mailbox;
   let excess = box.length - CONFIG.limits.mailboxMax;
   for (let i = 0; i < box.length && excess > 0;) {
-    if (box[i].read && box[i].claimed) { box.splice(i, 1); excess--; } else i++;
+    if (box[i].read && box[i].claimed) { delete p.stats[thanksKey(box[i].id)]; box.splice(i, 1); excess--; } else i++;
   }
 }
 
@@ -99,7 +108,25 @@ export function claimLetterGift(save: SaveFile, ctx: Ctx, profileId: ProfileId, 
   if (l.claimed) return fail('already_done');
   l.claimed = true;
   l.read = true;
-  return grantReward(save, ctx, p.id, clone(l.gift), 'letter', l.title);
+  const gift = usefulGift(p, ctx, clone(l.gift));
+  // the thing was a wish: it came true
+  for (const g of l.gift.items ?? []) wishGranted(p, ctx, g.item, false);
+  if (l.wrap) bumpStat(p, 'gift:opened');
+  return grantReward(save, ctx, p.id, gift, 'letter', l.title);
+}
+
+/** What a letter's gift really gives: a second copy of something that is owned once becomes its price in pearls. */
+function usefulGift(p: Profile, ctx: Ctx, gift: Reward): Reward {
+  const items: ItemGrant[] = [];
+  let pearls = gift.pearls ?? 0;
+  for (const g of gift.items ?? []) {
+    const def = itemDef(ctx, g.item);
+    if (!def || !ownedOnce(def)) { items.push(g); continue; }
+    const keep = owned(p, g.item) > 0 || items.some(x => x.item === g.item) ? 0 : 1;
+    if (keep) items.push({ item: g.item, qty: 1 });
+    pearls += (g.qty - keep) * (def.price ?? CONFIG.boxes.ownedAllPearls[def.rarity - 1] ?? 0);
+  }
+  return { ...gift, items, pearls };
 }
 
 export function deleteLetter(save: SaveFile, _ctx: Ctx, profileId: ProfileId, letterId: string): Result {
@@ -109,6 +136,7 @@ export function deleteLetter(save: SaveFile, _ctx: Ctx, profileId: ProfileId, le
   if (i < 0) return fail('not_found');
   if (!p.mailbox[i].claimed) return fail('not_allowed');
   p.mailbox.splice(i, 1);
+  delete p.stats[thanksKey(letterId)];
   return okVoid;
 }
 

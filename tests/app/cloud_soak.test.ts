@@ -76,6 +76,8 @@ async function soak(seed: number, steps: number) {
   net.fault = () => (faultP > 0 && r.chance(faultP) ? r.pick(FAULTS) : undefined);
   const letters = new Map<string, ProfileId>();
   const sentTo = new Map<ProfileId, number>();
+  const presents = new Map<string, ProfileId>();
+  let thanks = 0;
   let n = 0;
   const stats: Record<string, number> = {};
   const count = (k: string) => { stats[k] = (stats[k] ?? 0) + 1; };
@@ -96,8 +98,15 @@ async function soak(seed: number, steps: number) {
       } else if (k === 3) { if (d.a.claimDayComplete().ok) count('dayComplete'); }
       else if (k === 4) {
         const l = r.pick(d.save.profiles[pid]!.mailbox.filter(x => x.gift && !x.claimed));
-        if (l && d.a.claimLetter(l.id).ok) count('claim');
-      } else if (k === 5) { const to = r.pick(others); if (to && d.a.sendCarinito(to, r.int(3)).ok) count('carinito'); }
+        if (l?.wrap ? d.a.openGift(l.id).ok : l && d.a.claimLetter(l.id).ok) count(l!.wrap ? 'open' : 'claim');
+        if (l?.wrap && d.a.thankGift(l.id, 1).ok) thanks++;
+      } else if (k === 5) {
+        const to = r.pick(others);
+        if (to && d.a.sendCarinito(to, r.int(3)).ok) count('carinito');
+        const row = sel.gifts(d.save, d.game.env(), pid).siblings.find(x => x.card.id === to)?.today.find(x => x.canBuy);
+        const sent = to && row ? d.a.sendGift(to, { item: row.item, paper: 'mar', ribbon: 'oro', bow: 'mono', card: 0 }) : null;
+        if (sent?.ok) { presents.set(sent.value.letter.id, to!); count('present'); }
+      }
       else if (k === 6) { const to = r.pick(others); if (to && d.a.visitSibling(to).ok) count('visit'); }
       else if (k === 7) {
         const c = r.pick(Object.values(d.save.family.coupons).filter(x => x.active));
@@ -179,6 +188,9 @@ async function soak(seed: number, steps: number) {
     const d = owner(pid)!;
     expect(d.save.profiles[pid]!.mailbox.filter(l => l.title === title)).toHaveLength(1);
   }
+  // every present that was paid for is with the player it was for, once; every thank-you too
+  for (const [id, pid] of presents) expect(owner(pid)!.save.profiles[pid]!.mailbox.filter(l => l.id === id && l.wrap)).toHaveLength(1);
+  expect(players.flatMap(pid => owner(pid)!.save.profiles[pid]!.mailbox.filter(l => l.title === '¡Gracias por tu regalo!'))).toHaveLength(thanks);
   return { stats, paid: paid.size };
 }
 
@@ -188,6 +200,7 @@ describe('seeded random soak across three devices', () => {
       const { stats, paid } = await soak(seed, 1500);
       // the soak really did things
       expect(stats.sync ?? 0).toBeGreaterThan(50);
+      expect(stats.present ?? 0).toBeGreaterThan(3);
       expect(stats.approve ?? 0).toBeGreaterThan(5);
       expect(stats.letter ?? 0).toBeGreaterThan(10);
       expect(stats.reload ?? 0).toBeGreaterThan(5);

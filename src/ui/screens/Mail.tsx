@@ -4,6 +4,8 @@
  *   list     letters newest first (`mailbox`) as envelopes: who sent it (papás, a friend's
  *            portrait, the twin, Lumi), the title, "Nueva" when unread, a bouncing gift when there
  *            is one to take.
+ *   present  a wrapped present (`wrap`, docs/GAME_DESIGN.md "Regalos") shows as it stands at the door, and is opened on
+ *            its table (`present`), never here; opened, it can still be thanked for. "Regalo" beside the Cariñito gives one.
  *   letter   lined paper: from, title, body, a speaker to hear it; the gift with "Abrir regalo"
  *            (`claimLetter`, pearls fly to the chip, confetti); "Borrar" after the gift was taken
  *            (confirm first). Opening marks it read (`readLetter`).
@@ -11,13 +13,15 @@
  * `props.compose` opens the Cariñito straight away.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { carinito, mailbox, otherProfiles, type ProfileCard } from '../../core/selectors';
+import { carinito, mailbox, otherProfiles, present, type ProfileCard } from '../../core/selectors';
 import { drawnOutfit } from '../../core/dye';
 import type { Letter, ProfileId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { AvatarFrame, Badge, Button, Chip, ConfirmDialog, EmptyState, Icon, IconButton, Panel, confetti, cx, rewardBurst, toast } from '../kit';
 import { Host, NpcPortrait, RewardPills, centerOf, useOnce } from './shop/parts';
+import { GiftPic, lookOf } from './gift/shared';
+import { ThankButton } from './gift/thanks';
 import { Lumi } from '../hud/Lumi';
 import './Mail.css';
 
@@ -73,6 +77,18 @@ function MailScreen({ props, close }: ScreenComponentProps<'mail'>) {
     ? `¡Zum, zum! Tienes ${box.unread === 1 ? 'una carta nueva' : `${box.unread} cartas nuevas`}.`
     : letters.length ? '¡Hola! Aquí guardo todas tus cartas.' : '¡Zum! Todavía no llegan cartas. ¡Pronto!';
 
+  // a present that waits comes before anything else
+  const waiting = letters.filter(l => l.wrap && !l.claimed), others = letters.filter(l => !l.wrap || l.claimed);
+  const list = (some: Letter[], label: string) => (
+    <ul class="s-mail__list" aria-label={label}>
+      {some.map((l, i) => (
+        <li key={l.id} style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
+          <Envelope l={l} now={now} selected={l.id === openId} onOpen={() => read(l)} />
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <Panel
       title="Buzón"
@@ -85,16 +101,10 @@ function MailScreen({ props, close }: ScreenComponentProps<'mail'>) {
       <div class="s-mail__cols">
         <div class="s-mail__side">
           <Host npc="mimi" text={line} />
+          {waiting.length > 0 && list(waiting, 'Regalos por abrir')}
           {twins.map(t => <CarinitoCard key={t.id} twin={t} canSend={!!car?.canSend && car.targets.some(x => x.id === t.id)} />)}
-          {letters.length ? (
-            <ul class="s-mail__list" aria-label="Cartas">
-              {letters.map((l, i) => (
-                <li key={l.id} style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
-                  <Envelope l={l} now={now} selected={l.id === openId} onOpen={() => read(l)} />
-                </li>
-              ))}
-            </ul>
-          ) : (
+          {others.length > 0 && list(others, 'Cartas')}
+          {!letters.length && (
             <EmptyState icon="mail" title="Tu buzón está vacío" text="Mimi te avisa cuando llegue una carta." class="s-mail__empty" />
           )}
         </div>
@@ -142,6 +152,7 @@ function Sender({ l, size }: { l: Letter; size: number }) {
 
 function Envelope({ l, now, selected, onOpen }: { l: Letter; now: number; selected: boolean; onOpen: () => void }) {
   const gift = !!l.gift && !l.claimed;
+  const wrapped = useWrap(l);
   return (
     <button type="button" class={cx('s-mail__env', !l.read && 'is-new', selected && 'is-selected')} onClick={onOpen}>
       <Sender l={l} size={56} />
@@ -149,10 +160,17 @@ function Envelope({ l, now, selected, onOpen }: { l: Letter; now: number; select
         <small>{l.from.name} · {when(l.sentAt, now)}</small>
         <b>{l.title}</b>
       </span>
-      {gift && <span class="s-mail__envGift" aria-label="Trae regalo"><Icon name="gift" size={34} /></span>}
+      {gift && <span class="s-mail__envGift" aria-label="Trae regalo">{wrapped ? <GiftPic part="present" look={wrapped} size={52} /> : <Icon name="gift" size={34} />}</span>}
       {!l.read && <Badge variant="new" text="Nueva" class="s-mail__new" />}
     </button>
   );
+}
+
+/** How a present that waits is wrapped (null = any other letter, or it is open). */
+function useWrap(l: Letter) {
+  const pid = useProfileId();
+  const p = useSave((s, env) => (pid && l.wrap && !l.claimed ? present(s, env, pid, l.id) : null), [pid, l.id, l.claimed]);
+  return p ? lookOf(p.wrap) : null;
 }
 
 function Reader({ l, now, onBack, onDelete }: { l: Letter; now: number; onBack: () => void; onDelete: () => void }) {
@@ -170,9 +188,10 @@ function Reader({ l, now, onBack, onDelete }: { l: Letter; now: number; onBack: 
     if (r.pearls && from) rewardBurst({ from, to: 'pearl', icon: 'pearl', amount: r.pearls });
     if (r.boxes?.length) toast({ text: '¡Una caja nueva en tu Mochila!', icon: 'boxSmall', tone: 'berry' });
   });
+  const wrapped = useWrap(l);
   const hasGift = !!l.gift && (l.gift.pearls || l.gift.stars || l.gift.boxes?.length || l.gift.items?.length || l.gift.xp);
   return (
-    <article class="s-mail__letter" aria-label={l.title}>
+    <article class={cx('s-mail__letter', l.wrap && 'has-present')} aria-label={l.title}>
       <div class="s-mail__bar">
         <Button variant="secondary" size="sm" icon="back" onClick={onBack} class="s-mail__back">Volver</Button>
         <span class="s-mail__barGap" />
@@ -187,7 +206,12 @@ function Reader({ l, now, onBack, onDelete }: { l: Letter; now: number; onBack: 
         <h3 class="s-mail__title">{l.title}</h3>
         <p class="s-mail__body">{l.body}</p>
       </div>
-      {hasGift ? (
+      {wrapped ? (
+        <div class="s-mail__gift is-wrapped">
+          <span class="s-mail__giftArt"><GiftPic part="present" look={wrapped} size={132} /></span>
+          <Button size="lg" icon="gift" onClick={() => app.ui.open('present', { letter: l.id })} class="s-mail__take">Abrir mi regalo</Button>
+        </div>
+      ) : hasGift ? (
         <div ref={giftBox} class={cx('s-mail__gift', l.claimed && 'is-taken', opened && 'is-opened')}>
           <span class="s-mail__giftArt"><Icon name="gift" size={52} /></span>
           <div class="s-mail__giftText">
@@ -195,6 +219,7 @@ function Reader({ l, now, onBack, onDelete }: { l: Letter; now: number; onBack: 
             <RewardPills reward={l.gift} />
           </div>
           {!l.claimed && <Button variant="good" size="lg" icon="gift" onClick={take} class="s-mail__take">Abrir regalo</Button>}
+          {l.wrap && <ThankButton letter={l.id} />}
         </div>
       ) : null}
     </article>
@@ -211,9 +236,12 @@ function CarinitoCard({ twin, canSend }: { twin: ProfileCard; canSend: boolean }
         <b>Cariñito para {twin.name}</b>
         <small>{canSend ? 'Mándale un abrazo y unas perlitas.' : '¡Listo por hoy! Mañana mandas otro.'}</small>
       </span>
-      {canSend
-        ? <Button variant="primary" size="md" icon="heart" onClick={() => app.ui.open('visitor', { profile: twin.id })}>Mandar</Button>
-        : <span class="s-mail__carDone"><Icon name="check" size={26} mono /></span>}
+      <span class="s-mail__carDo">
+        {canSend
+          ? <Button variant="primary" size="md" icon="heart" onClick={() => app.ui.open('visitor', { profile: twin.id })}>Mandar</Button>
+          : <span class="s-mail__carDone"><Icon name="check" size={26} mono /></span>}
+        <Button variant="secondary" size="md" icon="gift" onClick={() => app.ui.open('gift', { to: twin.id })} data-gift-to={twin.id}>Regalo</Button>
+      </span>
     </div>
   );
 }

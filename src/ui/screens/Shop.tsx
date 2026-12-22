@@ -26,6 +26,7 @@ import { Host, ItemPic, Price, ThumbTile, centerOf, plural, pluralName, useNope,
 import { HeartShape, WishBox } from './boutique/wish';
 import { awayText } from './boutique/words';
 import { wishable as isWishable } from '../../core/wishes';
+import { GiveThing } from './gift/door';
 import './Shop.css';
 
 type TabId = 'buy' | 'furniture' | 'sell';
@@ -418,6 +419,7 @@ function PieceSheet({ entry, pearls, onBuy, onClose }: { entry: ShopEntry | null
         <p class="s-shop__about">{def?.desc ? `${def.desc} ` : ''}{spec ? goesIn(spec) : 'Para tu casita.'}</p>
         {short > 0 && <p class="s-shop__save"><Price value={e.price} size={24} />{awayText(short)}</p>}
         {isWishable(def) && <WishBox item={e.item} />}
+        <GiveThing item={e.item} before={onClose} />
       </div>
     </Sheet>
   );

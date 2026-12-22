@@ -37,6 +37,8 @@ import { raceSounds } from '../ui/screens/race/sounds';
 import { perchOf } from '../data/stories/perches';
 import { toast } from '../ui/kit';
 import { startSecrets } from './secretBridge';
+import { giftsWaiting } from '../core/gifts';
+import { doorGifts } from '../core/selectors';
 
 export interface BridgeOptions {
   /** Freeze the island's hour (URL ?time=18.5). */
@@ -77,7 +79,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let mounted = false;
   let loading: IslandId | null = null;
   let shown: { island: IslandId | null; profile: string | null } = { island: null, profile: null };
-  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '', potion: '', wild: '', gems: '' };
+  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '', potion: '', wild: '', gems: '', gifts: '' };
   let wordSeq = 1;
   /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
   let roomKey: number | null = null;
@@ -240,6 +242,11 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const gKey = JSON.stringify([world.island(), gems]);
     if (gKey !== keys.gems) { keys.gems = gKey; world.setGems(gems); }
 
+    // Regalos: the presents that wait at each casita's door (a sibling's copy too, which changes silently)
+    const doors = lots.length ? doorGifts(save, env).flatMap((l, i) => (l.length && lots[i] ? [{ spot: lots[i].id, mine: !!homes[i]?.mine, gifts: l.map(g => ({ id: g.letterId, paper: g.wrap.paper, ribbon: g.wrap.ribbon, bow: g.wrap.bow })) }] : [])) : [];
+    const pKey = JSON.stringify([world.island(), doors]);
+    if (pKey !== keys.gifts) { keys.gifts = pKey; world.setDoorGifts(doors); }
+
     story.sync(p, layout ?? null);
 
     // markers
@@ -281,6 +288,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       if (f.active && f.canHitPinata) { const s = layout.spots.find(q => q.service === 'pinata'); if (s) spot(s.id, 'gift'); }
       // a sibling's ¡Día completo!: a rosette over their casita
       lots.forEach((s, i) => { const h = homes[i]; if (h?.profile && !h.mine && h.dayComplete) spot(s.id, 'party'); });
+      for (const d of doors) if (d.mine) add({ kind: 'gift', id: d.spot }, 'gift'); // presents at the player's own door
     }
     const mKey = JSON.stringify(marks);
     if (mKey !== keys.markers) { keys.markers = mKey; world.setMarkers(marks); }
@@ -343,7 +351,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // cauldron they stir; in the library they call a book, turn a page and touch what is on it; the crystals
     // ring under them, and in the alley they aim
     // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
-    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas') && s.moments.length === 0;
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas' || top.id === 'gift' || top.id === 'present') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -361,7 +369,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const save = game.store.get();
     let track: MusicTrack | null;
     if (!active(save) || top === 'title' || top === 'creator') track = 'title';
-    else if (top === 'shop' || top === 'boutique' || top === 'dye' || top === 'premios') track = 'shop';
+    else if (top === 'shop' || top === 'boutique' || top === 'dye' || top === 'premios' || top === 'gift' || top === 'present') track = 'shop';
     else if (top === 'map') track = 'balloon_ride';
     else if (top === 'wheelRide' || (wheelNear && (!top || top === 'wheelShow'))) track = 'wheel';
     else if (top === 'library' || top === 'cinema') track = 'home_night'; // always early night in there
@@ -579,8 +587,14 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (target.kind === 'npc') ui.open('talk', { npc: target.id });
     else if (target.kind === 'visitor') ui.open('visitor', { profile: target.id });
     else if (target.kind === 'book') caughtBook(target.id);
+    else if (target.kind === 'gift') openPresent();
     else if (target.kind === 'spot') openSpot(target); // ('hider' only exists while the hide screen is open: it listens itself)
   }));
+  /** The presents at the player's own door: the one that waits longest. */
+  function openPresent(): void {
+    const save = game.store.get(), p = active(save), oldest = p ? giftsWaiting(save, p.id)[0] : undefined;
+    if (oldest) ui.open('present', { letter: oldest.letterId });
+  }
   /** The runaway book was caught: it goes to the shelf, and in the library it shows its cover. */
   function caughtBook(id: string): void {
     const r = actions.catchBook(id);

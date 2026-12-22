@@ -21,6 +21,7 @@ import { Catalogue } from './boutique/Catalogue';
 import { PaintTable } from './boutique/PaintTable';
 import { HeartShape, WishBox } from './boutique/wish';
 import { awayText } from './boutique/words';
+import { GiveThing } from './gift/door';
 import { RideShelf } from './shop/RideShelf';
 import './Boutique.css';
 
@@ -208,6 +209,7 @@ function PieceSheet({ entry, onClose }: { entry: CatalogueRow | null; onClose: (
         {!owned && short > 0 && <p class="bq-away"><Icon name="pearl" size={26} />{awayText(short)}</p>}
         {!owned && !e.today && !e.wish && short === 0 && !e.locked && <p class="bq-away is-enough"><Icon name="sparkle" size={26} />¡Ya te alcanza! Pídela y llega a la Boutique.</p>}
         {!owned && forSale && short === 0 && !onWheels && <WishBox item={e.item} />}
+        {!bought && <GiveThing item={e.item} before={onClose} />}
       </div>
     </Sheet>
   );

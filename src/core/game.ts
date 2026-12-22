@@ -60,6 +60,7 @@ import * as aguas from './aguas';
 import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
+import { openGift, type GiftInput } from './gifts';
 import * as campaign from './campaign';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
@@ -347,6 +348,13 @@ export interface GameActions {
   deleteLetter(letterId: string): Result;
   /** Send a sibling today's Cariñito (one per sibling per day; `to` may be omitted when there is exactly one other profile). `message` picks one of the fixed messages. */
   sendCarinito(to?: ProfileId, message?: number): Result<Letter>;
+  // ── Regalos (core/gifts.ts); each one is written at once ──
+  /** Buy something for a sibling with my pearls, wrap it and send it: it waits at their door until they open it. */
+  sendGift(toId: ProfileId, input: GiftInput): Result<{ letter: Letter; spent: number }>;
+  /** Unwrap a present: the thing is mine. `pearls` > 0: I already had that piece and got its price instead. */
+  openGift(letterId: string): Result<{ item: ItemId; pearls: number }>;
+  /** A thank-you letter for an opened present (once each): one of the fixed phrases (`data.gifts.thanks`). */
+  thankGift(letterId: string, phrase: number): Result<Letter>;
 
   // ── siblings ──
   /** Walk into a sibling's casita. The first visit of the day to them pays a little XP and leaves them a note. Feeds "visit_home" Aventuras. */
@@ -805,6 +813,9 @@ export function createGame(opts: GameOptions): Game {
       }
       return cloud.routeSendCarinito(s, ctx, pid, target, message);
     }, true),
+    sendGift: (toId, input) => mine('sendGift', (s, ctx, pid) => cloud.routeSendGift(s, ctx, pid, toId, input), true),
+    openGift: id => mine('openGift', (s, ctx, pid) => openGift(s, ctx, pid, id), true),
+    thankGift: (id, phrase) => mine('thankGift', (s, ctx, pid) => cloud.routeThankGift(s, ctx, pid, id, phrase), true),
 
     // siblings
     visitSibling: ownerId => mine('visitSibling', (s, ctx, pid) => {

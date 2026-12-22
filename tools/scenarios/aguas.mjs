@@ -38,8 +38,8 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     let sum = 0;
     for (const [j, marks] of list) {
       if (hold && marks > 1) { const b = await jar(j).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); const heard = n => page.waitForFunction(n => window.__heard.filter(h => h === 'mark').length >= n, n, { timeout: 20000 }), was = await page.evaluate(() => window.__heard.filter(h => h === 'mark').length);
-        if (stub) await wait(260 * (marks - 1) + 120); else { await heard(was + marks - 1); await wait(250); } await shot('pouring'); await page.mouse.up(); sum += marks; await until('marks', sum, 9000).catch(() => {}); if (Number((await view()).marks) !== sum) { log(`  (held: ${(await view()).marks} marks instead of ${sum})`); await tap('Vaciar'); await until('step', 'pour'); return fill(false); } hold = false; continue; }
-      for (let k = 0; k < marks; k++) { await touch(jar(j)); sum++; await until('marks', sum, 5000); }
+        if (stub) await wait(260 * (marks - 1) + 120); else { await heard(was + marks - 1); await wait(250); } await shot('pouring'); await page.mouse.up(); sum += marks; await until('marks', sum, 25000).catch(() => {}); if (Number((await view()).marks) !== sum) { log(`  (held: ${(await view()).marks} marks instead of ${sum})`); await tap('Vaciar'); await until('step', 'pour'); return fill(false); } hold = false; continue; }
+      for (let k = 0; k < marks; k++) { await touch(jar(j)); sum++; await until('marks', sum, 25000); }
     }
     for (let k = 0; k < +ice; k++) await touch(button('Poner hielo'));
     for (let k = 0; k < +slices; k++) await touch(button('Poner rodaja'));

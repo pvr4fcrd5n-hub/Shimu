@@ -431,6 +431,26 @@ STORIES.c = ['letters, bonus stars, a Cariñito and a visit between two tablets,
   ok(again.mail === sol1.mail, 'more rounds: no letter twice', again.mail);
   ok(lunaXp1 === (await sum(t1, 'Luna')).xp, 'tablet-1: Luna\'s XP is not counted twice');
 
+  // a wrapped present, tablet-1 (Luna) → tablet-2 (Sol), and the thanks back
+  const gave = await t1.s((x, p) => {
+    const me = x.store.get().activeProfile, purse = () => x.store.get().profiles[me].wallet.pearls;
+    x.dev.give({ pearls: 500 });
+    const row = x.selectors.gifts(x.store.get(), x.app.game.env(), me).siblings.find(s => s.card.id === p).today.find(r => r.canBuy);
+    const before = purse(), r = x.actions.sendGift(p, { item: row.item, paper: 'mar', ribbon: 'oro', bow: 'rizos', card: 0 });
+    return { ok: r.ok, error: r.error, item: row.item, paid: before - purse() === row.price };
+  }, solId);
+  ok(gave.ok && gave.paid, 'tablet-1: Luna sends Sol a wrapped present and pays its price', gave);
+  await settle([t1, t2, t1]);
+  const opened = await t2.s((x, n, E) => {
+    const id = E.id(n); x.actions.selectProfile(id);
+    const wait = x.selectors.doorGifts(x.store.get(), x.app.game.env()).flat(), r = wait.length === 1 ? x.actions.openGift(wait[0].letterId) : null;
+    return { wait: wait.length, wrap: wait[0]?.wrap, item: r?.ok && r.value.item, thanks: !!r?.ok && x.actions.thankGift(wait[0].letterId, 1).ok };
+  }, 'Sol');
+  ok(opened.wait === 1 && opened.wrap?.paper === 'mar' && opened.item === gave.item && opened.thanks, 'tablet-2: it waits at Sol\'s door in its paper; Sol opens it and says thank you', opened);
+  await settle([t2, t1, t2]);
+  const back = await t1.s((x, n, E) => ({ thanks: x.store.get().profiles[E.id(n)].mailbox.filter(l => l.title === '¡Gracias por tu regalo!').length, door: x.selectors.doorGifts(x.store.get(), x.app.game.env()).flat().length }), 'Luna');
+  ok(back.thanks === 1 && back.door === 0, 'tablet-1: Luna gets the thanks once, and nothing waits at Sol\'s door any more', back);
+
   // the study plan from the phone
   const plan0 = await t2.s((x, n, E) => { x.actions.selectProfile(E.id(n)); return x.dev.study.plan(); }, 'Sol');
   const max = await t2.s(x => x.store.get().family.options.maxStudyQuestsPerDay ?? null);
@@ -800,8 +820,8 @@ STORIES.i = ['load: 4 players, 30 game days of real play, sizes and requests per
       for (const n of plays[d.label]) {
         const r = await play(d, n, { finds: 3, tag: `i${day}` });
         if (r.error || !r.lesson) errors++;
-        // siblings: a Cariñito and a visit to the next player
-        await d.s((x, a, E) => { const to = E.id(a.to); x.actions.sendCarinito(to, a.day % 4); x.actions.visitSibling(to); for (const l of x.store.get().profiles[E.id(a.me)].mailbox.filter(l => !l.claimed)) x.actions.claimLetter(l.id); }, { me: n, to: names[(names.indexOf(n) + 1) % 4], day });
+        // siblings: a Cariñito, a visit and a present to the next player
+        await d.s((x, a, E) => { const to = E.id(a.to); x.actions.sendCarinito(to, a.day % 4); x.actions.visitSibling(to); const g = x.selectors.gifts(x.store.get(), x.app.game.env(), E.id(a.me)).siblings.find(s => s.card.id === to)?.today.find(r => r.canBuy); if (g) x.actions.sendGift(to, { item: g.item, paper: 'mar', ribbon: 'oro', bow: 'mono', card: a.day % 8 }); for (const l of x.store.get().profiles[E.id(a.me)].mailbox.filter(l => !l.claimed)) if (l.wrap) { x.actions.openGift(l.id); x.actions.thankGift(l.id, a.day % 4); } else x.actions.claimLetter(l.id); }, { me: n, to: names[(names.indexOf(n) + 1) % 4], day });
       }
     }
     for (const d of devs) {
@@ -829,7 +849,7 @@ STORIES.i = ['load: 4 players, 30 game days of real play, sizes and requests per
     }
   }
   await settle([t1, t2, phone, t1, t2]);
-  ok(errors === 0, '30 days × 4 players played (every day: Tareas, 3 finds, a lesson, a Cariñito, a visit)', { errors });
+  ok(errors === 0, '30 days × 4 players played (every day: Tareas, 3 finds, a lesson, a Cariñito, a visit, a present when it can be paid)', { errors });
   for (const n of names) {
     const home = n === 'Luna' || n === 'Sol' ? t1 : t2;
     const local = await sum(home, n);

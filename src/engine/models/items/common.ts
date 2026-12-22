@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Geo, type Paint, type Part, type V3 } from '../../kit/geo';
+import { Geo, sg, type Paint, type Part, type V3 } from '../../kit/geo';
 import { mix, type ColorLike } from '../../kit/palette';
 import type { Params } from '../types';
 
@@ -88,7 +88,7 @@ export function pose(g: Geo, rot: V3, sink = 0): Geo {
 
 /** Low-poly ellipsoid (cheaper than `ball` for many small parts). */
 export function bead(g: Geo, o: Parameters<Geo['add']>[1], w = 7, h = 5): void {
-  g.add(new THREE.SphereGeometry(1, w, h), o);
+  g.add(new THREE.SphereGeometry(1, Math.max(w, sg(w)), Math.max(h, sg(h))), o); // (rounder where it is seen from very near)
 }
 
 /**

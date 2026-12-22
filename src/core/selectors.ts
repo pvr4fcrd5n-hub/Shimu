@@ -61,6 +61,7 @@ import { GAME_IDS, GEODES_GAME, GEODES_WON_STAT, HIDE_GAME, HIDES_WON_STAT, MAPS
 import { GEMS, gemCount, gemDue, gemsFound, geodeStars, type GemId } from './geodes';
 import { chimesInfo, type ChimesInfo } from './chimes';
 import { bowlingInfo, type BowlingInfo } from './bowling';
+import { giftShelf, giftsLeft, giftsWaiting, thanked, thanksText, wrapFor, type GiftRow, type WaitingGift } from './gifts';
 import { aguasInfo, type AguasInfo } from './aguas';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
 import { storyBook, storyNow, type StoryBook, type StoryNow } from './campaign';
@@ -1501,6 +1502,12 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   buyCoupon: { limit_reached: 'Ya lo canjeaste esta semana. ¡Pronto podrás otra vez!' },
   giveGift: { limit_reached: 'Hoy ya le diste un regalo. ¡Mañana puedes darle otro!' },
   sendCarinito: { limit_reached: 'Hoy ya le mandaste un Cariñito. ¡Mañana le mandas otro!' },
+  sendGift: {
+    limit_reached: 'Ya van muchos regalos en camino. ¡Mañana mandas otro!', already_done: 'Eso ya lo tiene, o ya va en camino. Escoge otra cosa.',
+    locked: 'Eso lo podrás regalar cuando subas de nivel.', not_found: 'Hoy eso no está en las tiendas. Escoge otra cosa.',
+  },
+  openGift: { already_done: '¡Este regalo ya está abierto!' },
+  thankGift: { already_done: '¡Ya diste las gracias!', not_allowed: 'Primero abre tu regalo.' },
   addOwnTask: { limit_reached: 'Por ahora ya no caben más metas. Quita una o espera a mañana.', not_allowed: 'Mis metas se abren en el modo grande.' },
   removeOwnTask: { not_allowed: 'Esa meta no se puede quitar aquí.' },
   visitSibling: { not_allowed: 'Esa es tu casita.' },
@@ -2037,3 +2044,72 @@ export const campaign = (save: SaveFile, env: SelectorEnv, pid: ProfileId): Stor
 
 /** Where the story is now (the HUD, the island): what to do and where, or what it waits for. */
 export const campaignNow = (save: SaveFile, env: SelectorEnv, pid: ProfileId): StoryNow | null => storyNow(save, readCtx(env), pid);
+
+// ───────────── Regalos (core/gifts.ts) ─────────────
+
+export type { GiftInput, GiftRow, WaitingGift } from './gifts';
+
+/** A sibling on the giving screen. */
+export interface GiftTarget {
+  card: ProfileCard;
+  /** Their wishes, in their order. */
+  wishes: GiftRow[];
+  /** The giver's shelves of today, without repeating the wishes. */
+  today: GiftRow[];
+  /** Presents waiting unopened at their door; `full` = no more fit today. */
+  waiting: number;
+  full: boolean;
+}
+
+export interface GiftsInfo {
+  /** Pearls the player has, and presents they can still send today. */
+  pearls: number;
+  left: number;
+  perDay: number;
+  siblings: GiftTarget[];
+}
+
+/** Everything the giving screen needs, for every sibling (none = there is nobody to give to). */
+export function gifts(save: SaveFile, env: SelectorEnv, pid: ProfileId): GiftsInfo {
+  const p = getProfile(save, pid);
+  const siblings = !p ? [] : otherProfiles(save, pid).map(card => {
+    const waiting = giftsWaiting(save, card.id).length;
+    return { card, ...giftShelf(save, env, pid, card.id), waiting, full: waiting >= CONFIG.gifts.waiting };
+  });
+  return { pearls: p?.wallet.pearls ?? 0, left: giftsLeft(save, env, pid), perDay: CONFIG.gifts.perDay, siblings };
+}
+
+/** The presents standing at each house (lot 0..3, as in `houses`), the oldest first, `CONFIG.gifts.atDoor` at most: players of this device and copies alike. */
+export function doorGifts(save: SaveFile, env: SelectorEnv): WaitingGift[][] {
+  const owners = save.order.filter(id => save.profiles[id]);
+  return Array.from({ length: CONFIG.limits.maxProfiles }, (_, lot) => (owners[lot] ? giftsWaiting(save, owners[lot]!, env.data).slice(0, CONFIG.gifts.atDoor) : []));
+}
+
+/** One present of the player, for the opening screen. */
+export interface PresentInfo extends WaitingGift {
+  name: string;
+  clothes: boolean;
+  opened: boolean;
+  /** Before opening: the player already has this piece, so its price in pearls comes out. (After: what `openGift` answered.) */
+  duplicate: boolean;
+  thanked: boolean;
+  /** "Dar las gracias" can be offered: opened, not thanked yet, and the giver is in the family. */
+  canThank: boolean;
+  /** The thank-you phrases, ready to read, in `thankGift` order. */
+  thanks: string[];
+}
+
+/** A present by its letter, opened or not (null = that letter is not a present). */
+export function present(save: SaveFile, env: SelectorEnv, pid: ProfileId, letterId: string): PresentInfo | null {
+  const p = getProfile(save, pid);
+  const l = p?.mailbox.find(x => x.id === letterId);
+  const item = l?.gift?.items?.[0]?.item;
+  if (!p || !l?.wrap || !item) return null;
+  const def = itemOf(env, item), done = thanked(save, pid, letterId);
+  return {
+    letterId, from: { name: l.from.name, ...(l.from.id ? { id: l.from.id } : {}) }, wrap: wrapFor(env.data, l.wrap), item, phrase: l.body, sentAt: l.sentAt,
+    name: def?.name ?? item, clothes: def?.kind === 'outfit', opened: l.claimed, duplicate: !l.claimed && def?.kind === 'outfit' && owned(p, item) > 0,
+    thanked: done, canThank: l.claimed && !done && !!l.from.id && !!getProfile(save, l.from.id),
+    thanks: (env.data.gifts?.thanks ?? []).map((_, i) => thanksText(env.data, i, item)),
+  };
+}

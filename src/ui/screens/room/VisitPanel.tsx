@@ -9,6 +9,7 @@ import { carinito, profileList, visitCard } from '../../../core/selectors';
 import type { ProfileId } from '../../../core/types';
 import { useApp, useProfileId, useSave, useThumb } from '../../app/context';
 import { Button, Icon, Sheet, cx, formatNumber, toast, uiSound, type IconName } from '../../kit';
+import { GiftStrip } from '../gift/door';
 import { updatedText } from '../../cloud/model';
 import { useNow } from '../../cloud/useCloud';
 
@@ -83,11 +84,14 @@ export function VisitPanel({ ownerId, folded, onFold }: { ownerId: ProfileId; fo
               </li>
             ))}
           </ul>
-          {sent ? (
-            <p class="s-room__sent" role="status"><Icon name="heart" size={26} />¡Cariñito enviado!</p>
-          ) : (
-            <Button icon="heart" tone="berry" size="lg" block class="s-room__send" onClick={() => setPicking(true)}>Mandar un Cariñito</Button>
-          )}
+          <div class="gf-beside">
+            {sent ? (
+              <p class="s-room__sent" role="status"><Icon name="heart" size={26} />¡Cariñito enviado!</p>
+            ) : (
+              <Button icon="heart" tone="berry" size="lg" block class="s-room__send" onClick={() => setPicking(true)}>Mandar un Cariñito</Button>
+            )}
+            <GiftStrip to={ownerId} />
+          </div>
         </div>
       )}
 

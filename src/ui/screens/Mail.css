@@ -71,8 +71,9 @@
   box-shadow: inset 0 0 0 2px var(--c-berry);
 }
 @container s-mail-side (max-width: 560px) {
-  .s-mail__car:not(.is-sent) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
-  .s-mail__car:not(.is-sent) > .k-btn { grid-column: 1 / -1; }
+  .s-mail__car { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .s-mail__carDo { grid-column: 1 / -1; }
+  .s-mail__carDo .k-btn { flex: 1 1 0; }
 }
 .s-mail__car.is-sent { background: var(--surface-sunken); box-shadow: none; }
 .s-mail__car .k-avatar { flex: none; }
@@ -89,6 +90,8 @@
   color: var(--good-ink);
   background: var(--good-soft);
 }
+
+.s-mail__carDo { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); }
 
 /* reader */
 .s-mail__letter { display: flex; flex-direction: column; gap: var(--sp-4); animation: k-enter var(--dur-4) var(--ease-out) both; }
@@ -136,6 +139,18 @@
 .s-mail__giftText b { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: var(--fs-lg); }
 .s-mail__take { flex: 1 1 100%; }
 @media (min-width: 560px) { .s-mail__take { flex: none; } }
+
+@media (max-width: 379px) { .s-mail__carDo { gap: var(--sp-2); } .s-mail__carDo .k-btn { padding-inline: 10px; } }
+
+/* a wrapped present: as it stands at the door */
+.s-mail__gift.is-wrapped { flex-direction: column; background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)) 50% 26% / 260px 200px no-repeat, var(--c-berry-soft); box-shadow: inset 0 0 0 2px var(--c-rose); }
+.s-mail__gift.is-wrapped .s-mail__take { flex: none; width: 100%; max-width: 360px; }
+/* a phone on its side: the present beside the letter, whole */
+@media (max-height: 519px) and (min-aspect-ratio: 9/10) {
+  .s-mail__letter.has-present { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); align-items: start; }
+  .s-mail__letter.has-present > .s-mail__bar { grid-column: 1 / -1; }
+  .s-mail__gift.is-wrapped .gf-pic { width: 96px !important; height: 96px !important; }
+}
 
 .s-mail__pick {
   display: flex;

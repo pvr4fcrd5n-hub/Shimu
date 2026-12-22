@@ -116,6 +116,10 @@ export interface ScreenProps {
    * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.
    */
   lesson: { quest?: QuestId; practice?: { packId: PackId; skills: string[]; mode: StudyMode; questions: number } };
+  /** Regalos (bare, world mode 'gift'): a present for a sibling. `to`: for them; `item`: that thing, when it can be given today. */
+  gift: { to?: ProfileId; item?: ItemId };
+  /** Opening the present of that letter in three touches (the same table). */
+  present: { letter: string };
   /** Zona de papás (PIN gate inside). */
   parent: { page?: 'home' | 'tasks' | 'approvals' | 'premios' | 'letters' | 'family' | 'options' | 'backup' };
 }
