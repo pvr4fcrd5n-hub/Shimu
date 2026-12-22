@@ -32,7 +32,7 @@ learning engine in `core/learning`, content packs in `public/content`, the lesso
 parents' "Estudio" page (lessons per day, subjects, how each child is doing).
 
 **Later layers (do not build yet unless asked):** more islands (Laguna Cristal is marked
-`soon`); the family cloud is built but switched off (`docs/DEPLOY.md` §4): a
+`soon`); the family cloud is on (`docs/DEPLOY.md` §4): a
 family code so siblings on different devices see each other and the parent manages tasks from their
 own phone.
 When no study pack is loaded, `ctx.learning.planStudyTargets` returns nothing and the day is made of
