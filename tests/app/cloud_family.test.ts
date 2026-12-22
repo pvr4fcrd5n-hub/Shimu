@@ -115,7 +115,7 @@ describe('the family story', () => {
 
     const paid = questPayouts(all);
     expect([...paid.values()].every(v => v === 1)).toBe(true);
-    expect(paid.size).toBe(4); // Ana ×2, Beto, Dani
+    expect([...paid.keys()].filter(k => k.includes(':life:')).length).toBe(4); // Ana ×2, Beto, Dani (the day's Aventuras may pay too: Dani visited)
     expect(beto.d.save.profiles[beto.id]!.wallet.pearls).toBeGreaterThan(before.beto.pearls);
     expectAgreement(all, net);
   });

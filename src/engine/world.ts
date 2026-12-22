@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, EmoteName, FishShadow, FishingCue, InteractTarget, LibraryCue, LibraryShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
+  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, InteractTarget, LibraryCue, LibraryShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -17,6 +17,7 @@ import { Stage, type Quality } from './render/stage';
 import { Actor, wearParts } from './world/actor';
 import { FishingScene } from './world/fishing';
 import { BrewScene } from './world/brew';
+import type { CinemaScene } from './world/cinema';
 import type { LibraryScene } from './world/library';
 import { Runaway } from './world/runaway';
 import type { StoryMeta } from '../data/schema';
@@ -64,8 +65,8 @@ const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#F
 const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
-const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library'];
-/** In the library it is always early night. */
+const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library', 'cinema'];
+/** In the library and in the cinema it is always early night. */
 const LIBRARY_HOUR = 20.5;
 /** A conversation needs this much room between the two (the player hops back to it). */
 const TALK_ROOM = 1.2;
@@ -102,6 +103,12 @@ class WorldImpl implements World {
   private libShow: LibraryShow | null = null;
   private libCues: LibraryCue[] = [];
   private libLoading = false;
+  /** The Cine Luciérnaga, built the first time somebody goes in; and the same as above for it. */
+  private cine: CinemaScene | null = null;
+  private cineShow: CinemaShow | null = null;
+  private cineCues: CinemaCue[] = [];
+  private cineLoading = false;
+  private cineFrames: number | null = null;
   /** Frames of the hall still to draw before saying it is ready (null = said). */
   private libFrames: number | null = null;
   /** The story that flew away and is somewhere on this island today. */
@@ -238,6 +245,7 @@ class WorldImpl implements World {
     this.follower?.dispose(); this.follower = null;
     this.petScene.dispose();
     this.lib?.dispose(); this.lib = null;
+    this.cine?.dispose(); this.cine = null;
     this.particles.dispose();
     this.thumbs?.dispose();
     this.player.critter.dispose();
@@ -455,6 +463,36 @@ class WorldImpl implements World {
     }, () => { this.libLoading = false; });
   }
 
+  setCinema(show: CinemaShow): void { this.cineShow = show; this.cine?.show(show); }
+
+  cinema(cue: CinemaCue): void {
+    if (this.modeV !== 'cinema') return;
+    if (this.cine) this.cine.cue(cue); else this.cineCues.push(cue);
+  }
+
+  /** Is what is left of the screen wide enough for the wide stage? */
+  private wideRoom(): boolean { return this.w - this.insets.left - this.insets.right > 1.18 * (this.h - this.insets.top - this.insets.bottom); }
+
+  private enterCinema(): void {
+    const go = (): void => {
+      if (this.modeV !== 'cinema' || !this.cine) return;
+      this.cine.enter(this.wideRoom()); this.camSnap = true;
+      for (const c of this.cineCues.splice(0)) this.cine.cue(c);
+      this.cineFrames = 3;
+    };
+    if (this.cine) { go(); return; }
+    if (this.cineLoading) return;
+    this.cineLoading = true;
+    void import('./world/cinema').then(m => {
+      this.cineLoading = false;
+      if (!this.stage) return; // the world was thrown away meanwhile
+      this.cine = new m.CinemaScene(this.particles, what => this.emit('cinemaSound', what));
+      this.stage.scene.add(this.cine.group);
+      if (this.cineShow) this.cine.show(this.cineShow);
+      go();
+    }, () => { this.cineLoading = false; });
+  }
+
   brew(cue: BrewCue): void {
     if (this.modeV !== 'brew') return;
     // a find thrown from a chip on the screen starts where the finger was, a little in front of the pot
@@ -540,6 +578,10 @@ class WorldImpl implements World {
     if ((mode === 'library') !== (prev === 'library')) {
       this.camSnap = true; this.clockT = 99; this.ptr = null; this.libCues.length = 0;
       if (mode === 'library') this.enterLibrary(); else this.lib?.leave();
+    }
+    if ((mode === 'cinema') !== (prev === 'cinema')) {
+      this.camSnap = true; this.clockT = 99; this.ptr = null; this.cineCues.length = 0;
+      if (mode === 'cinema') this.enterCinema(); else this.cine?.leave();
     }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     // Pociones: Mora's cauldron comes to life, and goes back to its own when the mode ends
@@ -656,6 +698,7 @@ class WorldImpl implements World {
       return;
     }
     if (this.modeV === 'library') { this.lib?.cue({ op: 'cheer' }); return; }
+    if (this.modeV === 'cinema') { this.cine?.cue({ op: 'cheer' }); return; }
     if (this.modeV === 'pet') { this.particles.burst(kind, PET_AT.x, PET_AT.y + 0.1, PET_AT.z, PET_AT.y); return; }
     const p = this.player;
     this.particles.burst(kind, p.x, p.y, p.z, p.y);
@@ -740,11 +783,12 @@ class WorldImpl implements World {
     const studio = STUDIO_MODES.includes(this.modeV);
     const petMode = this.modeV === 'pet';
     const libMode = this.modeV === 'library';
-    const away = studio || inRoom || petMode || libMode;
+    const cineMode = this.modeV === 'cinema';
+    const away = studio || inRoom || petMode || libMode || cineMode;
     this.clockT += dt;
     if (this.clockT > 4) {
       this.clockT = 0;
-      const h = studio || petMode ? 11.5 : libMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
+      const h = studio || petMode ? 11.5 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
       if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
       // the room keeps its own key light and backdrop colours for the hour
       if (inRoom) this.room?.light(h, stage);
@@ -752,10 +796,11 @@ class WorldImpl implements World {
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     if (isl) isl.group.visible = !away;
     stage.sea.mesh.visible = !away;
-    stage.sky.group.visible = !inRoom && !libMode;
+    stage.sky.group.visible = !inRoom && !libMode && !cineMode;
     this.studio.visible = studio;
     this.petScene.group.visible = petMode;
     if (this.lib) this.lib.group.visible = libMode;
+    if (this.cine) this.cine.group.visible = cineMode;
     if (this.room) this.room.group.visible = inRoom;
     p.critter.root.visible = !away && this.modeV !== 'cinematic';
     this.markers.group.visible = !away && this.modeV === 'explore';
@@ -774,6 +819,9 @@ class WorldImpl implements World {
     } else if (libMode) {
       this.lib?.update(dt, t);
       if (this.libFrames !== null && --this.libFrames <= 0) { this.libFrames = null; this.emit('libraryReady', undefined); }
+    } else if (cineMode) {
+      this.cine?.update(dt, t);
+      if (this.cineFrames !== null && --this.cineFrames <= 0) { this.cineFrames = null; this.emit('cinemaReady', undefined); }
     } else if (studio) {
       const c = this.studioCritter;
       if (c) { c.root.rotation.y = this.studioYaw; c.update(dt, t); }
@@ -832,6 +880,7 @@ class WorldImpl implements World {
     const lamp = this.lantern;
     // in the library it is the hall's lamp, and the light over the open page
     if (libMode && this.lib) { this.lib.lamp(lamp); return; }
+    if (cineMode && this.cine) { this.cine.lamp(lamp); return; }
     if (lamp.distance !== 9) { lamp.distance = 9; lamp.color.set('#FFD6A8'); lamp.intensity = 0; }
     lamp.intensity = damp(lamp.intensity, lit, 3, dt); // stays in the scene at 0 by day: turning a light on recompiles every shader
     if (lamp.intensity > 0.01) {
@@ -1067,6 +1116,11 @@ class WorldImpl implements World {
     } else if (mode === 'library' && this.lib) {
       this.lib.setWide(freeW > 1.18 * freeH); // (a phone's shelves leave a square: the near view is the pretty one there)
       const v = this.lib.view();
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+    } else if (mode === 'cinema' && this.cine) {
+      this.cine.setWide(freeW > 1.18 * freeH);
+      const v = this.cine.view();
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'cinematic' && this.isl) {

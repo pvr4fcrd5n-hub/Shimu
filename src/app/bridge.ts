@@ -11,7 +11,7 @@ import { itemColors, itemDef, npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type { SpotDef } from '../data/islandDef';
 import { CONFIG } from '../core/config';
-import { errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, potionBook, questLog, roomState, worldState } from '../core/selectors';
+import { cinema, errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, potionBook, questLog, roomState, worldState } from '../core/selectors';
 import type { GameEvent, IslandId, Profile, ProfileId, SaveFile } from '../core/types';
 import type { FishShadow, InteractTarget, MarkerKind, RoomScene, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
@@ -22,6 +22,7 @@ import { potionOn } from '../core/potions';
 import { wildBook } from '../core/library';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
+import { enterCinema } from '../ui/screens/cinema/enter';
 import { enterLibrary } from '../ui/screens/library/enter';
 import { perchOf } from '../data/stories/perches';
 import { toast } from '../ui/kit';
@@ -208,6 +209,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       const npc = (id: string, kind: MarkerKind): void => { if (layout.npcs.some(n => n.npc === id)) add({ kind: 'npc', id }, kind); };
       const pot = layout.spots.find(q => q.service === 'potions');
       const shelf = layout.spots.find(q => q.service === 'library');
+      const cine = layout.spots.find(q => q.service === 'cinema');
       const books = (): void => { if (shelf) spot(shelf.id, 'island'); };
       const cauldron = (): void => { if (pot) spot(pot.id, 'island'); };
       const log = questLog(save, env, p.id);
@@ -219,8 +221,10 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
         else if (g.type === 'visit') spot(g.spot, 'island');
         else if (g.type === 'brew') cauldron();
         else if (g.type === 'story') books();
+        else if (g.type === 'film' && cine) spot(cine.id, 'island');
         else if (g.type === 'book' && flying) add({ kind: 'book', id: flying.id }, 'island');
       }
+      if (cine) { const c = cinema(save, env, p.id); if (!c.seen && c.today) spot(cine.id, 'island'); } // the first film is waiting
       if (pot && !p.potions && potionBook(save, env, p.id).ready > 0) cauldron(); // the first potion can be made now
       for (const q of log?.study ?? []) if (q.status === 'open') npc(q.npc, 'study');
       if (mailbox(save, p.id).unread > 0) { const m = layout.spots.find(s => s.service === 'mailbox'); if (m) spot(m.id, 'mail'); }
@@ -308,7 +312,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (!active(save) || top === 'title' || top === 'creator') track = 'title';
     else if (top === 'shop' || top === 'boutique' || top === 'premios') track = 'shop';
     else if (top === 'map') track = 'balloon_ride';
-    else if (top === 'library') track = 'home_night'; // always early night in there
+    else if (top === 'library' || top === 'cinema') track = 'home_night'; // always early night in there
     else {
       const isl = world.island() ?? 'shimu';
       const h = hour();
@@ -468,6 +472,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'fishing': ui.open('fishing', { spot: target.id }); break;
       case 'potions': ui.open('potions', {}); break;
       case 'library': enterLibrary({ ui, world, audio }); break;
+      case 'cinema': enterCinema({ ui, world, audio }); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // looking through it is the visit ("Mira por el Gran Telescopio"), not walking past it
@@ -505,6 +510,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   }));
   const LIBRARY_SFX = { swoop: 'whoosh', land: 'land', open: 'bookOpen', turn: 'page', pop: 'popUp', close: 'bookClose' } as const;
   off.push(world.on('librarySound', what => { audio.sfx(LIBRARY_SFX[what]); }));
+
+  const CINEMA_SFX = { curtain: 'curtain', turn: 'page', pop: 'popUp' } as const;
+  off.push(world.on('cinemaSound', what => { audio.sfx(CINEMA_SFX[what], what === 'curtain' ? undefined : { gain: 0.5 }); }));
 
   off.push(world.on('petTap', () => {
     if (ui.get().stack.length || !active(game.store.get())) return;

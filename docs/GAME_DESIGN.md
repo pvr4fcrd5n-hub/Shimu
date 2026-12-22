@@ -451,6 +451,14 @@ opens on the first day, with no level or stars to reach.
 
 ### Cine Luciérnaga
 
+On the sand south-east of the boardwalk: a cloth screen, cushions on a patchwork blanket, a projector whose beam
+shows from dusk and a popcorn cart ("Ver la película"). Inside: the lobby (today's poster, the ticket card
+**Mi boleto** with a hole per film, the films to repeat and the ones to come, asleep), 3-2-1, the film, "Fin",
+its questions and what was won. The film goes on by itself: 0.9 s after the voice, or, without one, after a
+reading time (0.42 s a word, at least 4 s). A touch brings pause, back, next, repeat and leave. A wrong answer
+shows its scene again and asks again. It pauses when the app is hidden, and leaving in the middle loses nothing.
+The ticket's prize is the **Proyector de Luciérnagas** (`fu_projector`).
+
 Rules in `src/core/cinema.ts`, numbers in `CONFIG.cinema`. An open-air cinema on Isla Shimu. A film is a
 story on a shelf with `film: true`; it is only watched here and counts for nothing in the library (not
 its totals, prizes, runaway books or story Aventuras).

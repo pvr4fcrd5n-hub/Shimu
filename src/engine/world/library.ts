@@ -82,9 +82,9 @@ export class LibraryScene {
     });
     this.seat(1, 'tula', () => { const d = npcDef('tula')!; const c = new Critter(d.avatar, { seed: 0.31, blob: true, shadows: true }); wearParts(c, d.outfit); return c; }, '#7FC48A');
     if (s.you) { const y = s.you; this.seat(-1, JSON.stringify(y), () => { const c = new Critter(y.avatar, { seed: 0.62, blob: true, shadows: true }); wearParts(c, y.outfit); return c; }, '#FF9CB4'); }
-    this.you = s.you; this.pet = s.pet;
+    this.you = s.you; this.pet = s.pet; this.family = s.family;
   }
-  private you: LibraryShow['you'] = null; private pet: LibraryShow['pet'] = null;
+  private you: LibraryShow['you'] = null; private pet: LibraryShow['pet'] = null; private family: LibraryShow['family'];
 
   private seat(side: -1 | 1, key: string, make: () => Critter, color: string): void {
     const have = this.seats.find(q => q.side === side);
@@ -145,7 +145,7 @@ export class LibraryScene {
       case 'open': {
         if (this.reading && this.popup.isOpen) this.popup.unload();
         this.reading = true; this.openAt = c.page ?? 1;
-        this.popup.load(c.story, { you: this.you, pet: this.pet });
+        this.popup.load(c.story, { you: this.you, pet: this.pet, family: this.family });
         this.popup.group.visible = false;
         for (const f of this.flyers) if (f.id !== c.story.id && f.state !== 'fly') this.start(f, 'fly');
         const f = this.flyers.find(q => q.id === c.story.id);

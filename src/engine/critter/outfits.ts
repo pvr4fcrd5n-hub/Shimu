@@ -25,6 +25,7 @@ import './outfits/body';
 import './outfits/back';
 import './outfits/hand';
 import './outfits/feet';
+import './outfits/story';
 
 export * from './outfits/fit';
 

@@ -30,7 +30,6 @@ export type { Reader, StoryCast } from './actors';
 
 /** How tall a character of one unit stands on the page. In a theatre there is more round them, and more of them. */
 export const ACTOR = 0.5;
-const THEATRE = 0.86;
 
 // ───────────────────────────── the pieces of a page ─────────────────────────────
 
@@ -38,7 +37,7 @@ const THEATRE = 0.86;
 type Moving = (dt: number, t: number) => void;
 
 /** On the way from where it was to where it goes. */
-interface Trip { t: number; T: number; x: number; y: number; z: number; yaw: number; size: number; arc: number; fall?: true }
+interface Trip { t: number; T: number; x: number; y: number; z: number; yaw: number; size: number; arc: number; /** Aside, towards the front or the back, while it crosses the stage. */ lane: number; fall?: true }
 
 interface Piece {
   /** Hinge at the foot of the piece. */
@@ -84,6 +83,9 @@ export class PopupBook {
   private story: Story | null = null; private who: StoryCast = { you: null, pet: null };
   private pages = new Map<number, PageBuilt>();
   private stages = new Map<string, Stage>();
+  private crowd = new Map<string, number>();
+  /** Whoever crosses the stage keeps to the front or to the back of the way, in turns, so nobody walks through anybody. */
+  private lanes = 0;
   private actors = new Map<string, StageActor>();
   private propCache = new Map<string, { obj: THREE.Group; h: number; r: number }>();
   private geos: THREE.BufferGeometry[] = [];
@@ -139,7 +141,7 @@ export class PopupBook {
     for (const a of this.actors.values()) a.dispose();
     this.actors.clear();
     for (const p of this.propCache.values()) p.obj.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
-    this.propCache.clear();
+    this.propCache.clear(); this.crowd.clear();
     this.dropBody();
     this.story = null; this.group.visible = false; this.phase = 'closed'; this.after = null;
     this.fx.set(null);
@@ -253,13 +255,23 @@ export class PopupBook {
     return st;
   }
 
+  /** In a theatre everybody keeps one size while the place is the same: bigger when they are few. */
+  private scaleIn(sc: SceneSpec): number {
+    const key = (q: SceneSpec): string => `${q.set}:${q.time ?? 'day'}`, k = key(sc), have = this.crowd.get(k);
+    if (have) return have;
+    const n = Math.max(...this.story!.pages.filter(p => key(p.scene) === k).map(p => p.scene.cast?.length ?? 0));
+    const v = Math.max(0.82, Math.min(1.08, 1.08 - (n - 3) * 0.065));
+    this.crowd.set(k, v);
+    return v;
+  }
+
   /** Builds a page's things (once); its characters join when it is shown. */
   private prepare(n: number): PageBuilt | null {
     const s = this.story, page = s?.pages[n - 1];
     if (!s || !page) return null;
     const have = this.pages.get(n);
     if (have) return have;
-    const { f } = this, sc = page.scene, unit = ACTOR * (s.theatre ? THEATRE : 1);
+    const { f } = this, sc = page.scene, unit = ACTOR * (s.theatre ? this.scaleIn(sc) : 1);
     const group = new THREE.Group(), pieces: Piece[] = [];
     const X = (x: number): number => x * f.hw * 0.84, Z = (z: number): number => lerp(-0.5, 0.84, (z + 1) / 2) * f.hd;
     (sc.props ?? []).forEach((p: PropAt, i) => {
@@ -309,7 +321,7 @@ export class PopupBook {
     p.yawNow = from.yaw;
     if (d < 0.02 && dy < 0.02 && Math.abs(p.size - from.size) < 0.01) { p.trip = undefined; if (walks) this.act(p); return; }
     const T = fall ? 0.7 : walks && d > 0.05 ? Math.min(WALK_MAX, Math.max(WALK_MIN, d / WALK)) : 0.55;
-    p.trip = { t: 0, T, ...from, arc: fall ? 0 : walks ? (dy > 0.06 ? 0.16 : 0) : d > 0.12 ? 0.1 : 0, ...(fall ? { fall: true as const } : {}) };
+    p.trip = { t: 0, T, ...from, arc: fall ? 0 : walks ? (dy > 0.06 ? 0.16 : 0) : d > 0.12 ? 0.1 : 0, lane: walks && !fall && Math.abs(p.x - from.x) > 0.3 ? (this.lanes++ % 2 ? 0.13 : -0.13) : 0, ...(fall ? { fall: true as const } : {}) };
     if (walks) p.actor?.play('idle');
   }
 
@@ -320,6 +332,12 @@ export class PopupBook {
     if (from === 'above' || from === 'below') return { x: p.x, y: from === 'above' ? back * 0.98 : -0.3, z: p.z, yaw: p.yaw, size: p.size };
     const side = from === 'left' ? -1 : 1;
     return { x: side * hw * 0.93, y: p.y, z: p.z, yaw: -side * 1.4, size: p.size };
+  }
+
+  /** Whoever comes in from the wings does it one after the other; who goes farthest is first. */
+  private enter(pieces: Piece[], wait: number): void {
+    const all = pieces.flatMap(p => { const w = this.wings(p); return w ? [{ p, w }] : []; }).sort((a, b) => Math.abs(b.p.x - b.w.x) - Math.abs(a.p.x - a.w.x));
+    all.forEach(({ p, w }, i) => { const fall = p.at?.from === 'above'; this.send(p, w, fall); p.wait = wait + (fall ? 0.2 : 0) + i * 0.3; });
   }
 
   private paint(m: THREE.Mesh, geo: THREE.BufferGeometry | null): void { m.visible = !!geo; if (geo) m.geometry = geo; }
@@ -352,7 +370,7 @@ export class PopupBook {
     this.seat(b);
     this.fx.set(b.page.scene.fx ?? null);
     for (const p of [...b.stage.pieces, ...b.pieces]) { p.to = 1; p.spring.x = 0; p.spring.v = 0; p.wait = p.delay + wait; p.pivot.visible = false; }
-    for (const p of b.pieces) { const w = this.wings(p); if (w) this.send(p, w, p.at?.from === 'above'); }
+    this.enter(b.pieces, 0.3 + wait);
     this.idle = 0;
   }
 
@@ -388,7 +406,7 @@ export class PopupBook {
     }
     for (const q of left) q.to = 0;
     this.seat(b);
-    for (const p of fresh) { const w = this.wings(p); if (w) { this.send(p, w, p.at?.from === 'above'); p.wait = p.at?.from === 'above' ? 0.25 : 0.05; } }
+    this.enter(fresh, 0.05);
     this.fx.set(b.page.scene.fx ?? null);
     this.idle = 0;
     this.onSound(fresh.length ? 'pop' : 'turn');
@@ -544,7 +562,7 @@ export class PopupBook {
       if (q) {
         q.t += dt;
         const u = clamp01(q.t / q.T), e = q.fall ? u * u : u * u * (3 - 2 * u), dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
-        x = lerp(q.x, p.x, e); z = lerp(q.z, p.z, e); y = lerp(q.y, p.y, e) + Math.sin(u * Math.PI) * q.arc; size = lerp(q.size, p.size, smoothstep(0, 1, u));
+        x = lerp(q.x, p.x, e); z = lerp(q.z, p.z, e) + Math.sin(u * Math.PI) * q.lane; y = lerp(q.y, p.y, e) + Math.sin(u * Math.PI) * q.arc; size = lerp(q.size, p.size, smoothstep(0, 1, u));
         if (p.kind === 'cast' && !q.fall && d > 0.05) { if (u < 0.86 && !p.actor?.paper) yaw = Math.atan2(dx, dz); p.actor?.walk(((d / q.T) * 6 * u * (1 - u)) / size); }
         if (u >= 1) { p.trip = undefined; if (p.kind === 'cast') this.act(p); if (q.fall) { s.v -= 5; this.onSound('pop'); } }
       }

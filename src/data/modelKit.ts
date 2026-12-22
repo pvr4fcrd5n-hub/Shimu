@@ -323,6 +323,8 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_cauldron', 'floor', 1, 1, 0.75, 'caldero panzón sobre tres patas con poción que hace burbujas', 'cauldron', ['caldero', 'poción', 'burbujas'], { glow: true }),
   F('fu_potions', 'floor', 2, 1, 1.3, 'repisa de madera con frascos de pociones que brillan', 'potion shelf', ['madera', 'pociones', 'pociones 2'], { glow: true }),
   F('fu_book_lamp', 'surface', 1, 1, 0.48, 'lámpara que es un libro abierto: salen una luna y estrellas que dan vueltas', 'story lamp', ['libro', 'luz'], { glow: true }),
+  F('fu_moon_mirror', 'floor', 2, 1, 1.32, 'espejo ovalado de plata con siete lunas talladas; a ratos el cristal ondula como agua', 'moon mirror', ['plata', 'cristal'], { glow: true }),
+  F('fu_projector', 'floor', 1, 1, 0.86, 'proyector gordito en su banquito, con dos carretes que giran; echa estrellas y una luciérnaga de luz en el piso', 'projector', ['proyector', 'luz'], { glow: true }),
   // ── fiesta (Dec 16 – Jan 6) ──
   F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),

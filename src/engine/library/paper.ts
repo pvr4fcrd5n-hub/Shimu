@@ -278,13 +278,18 @@ const PAPER_PROPS: Record<string, PropPainter | PaperThing> = {
     const R = rng(9);
     for (let i = 0; i < 11; i++) g.star(0.075 + R() * 0.03, 0.035, { at: [-0.22 + (i % 5) * 0.11 + (R() - 0.5) * 0.04, 0.32 + (i % 3) * 0.035, -0.09 + (i % 4) * 0.07], rot: [-0.7 + R() * 0.8, (R() - 0.5) * 0.9, R() * 1.2], c: i % 4 ? '#FFD95E' : '#FFF0A8', glow: 0.75 });
   },
-  mirror: (g, c = '#E9B94E') => {
+  mirror: (g, c = '#E9B94E', o) => {
     g.ball(1, { at: [0, 0.03, 0], s: [0.2, 0.05, 0.13], c: shade(c, 0.12) }, 16);
     g.taper([[0, 0.04, 0], [0.01, 0.16, 0], [0, 0.27, 0]], t => 0.036 - t * 0.012, { c }, 8, 8);
     g.ball(1, { at: [0, 0.58, 0], s: [0.31, 0.35, 0.035], c }, 26);
     g.ball(1, { at: [0, 0.58, 0.02], s: [0.262, 0.3, 0.026], c: { y: ['#9FDDF2', '#EFFCFF'] }, glow: 0.45 }, 26);
     for (const [x, y, w] of [[-0.06, 0.64, 0.13], [0.03, 0.58, 0.07]] as const) g.capsule(0.014, w, { at: [x, y, 0.05], rot: [0, 0, -0.75], c: '#FFFFFF', glow: 0.5 }, 6);
     g.star(0.07, 0.03, { at: [0, 0.95, 0.01], c: '#FFE27A', glow: 0.4 });
+    // a crack as thin as a hair, that nobody had seen yesterday
+    if (o?.crack) for (const l of [[[0.2, 0.75], [0.12, 0.68], [0.13, 0.6], [0.03, 0.53], [0.04, 0.44], [-0.06, 0.37]], [[0.13, 0.6], [0.2, 0.56]], [[0.03, 0.53], [-0.07, 0.52], [-0.11, 0.47]]] as [number, number][][]) {
+      g.taper(l.map(([x, y]): V3 => [x, y, 0.05]), t => 0.0085 * (1 - t * 0.5), { c: '#4A6FB5' }, l.length * 2, 5);
+      g.taper(l.map(([x, y]): V3 => [x + 0.009, y + 0.007, 0.049]), t => 0.006 * (1 - t * 0.5), { c: '#FFFFFF', glow: 0.5 }, l.length * 2, 5);
+    }
   },
   map: (g, c = '#FFF1CC') => {
     // an open sheet leaning back a little, with an island, a dotted way and an X

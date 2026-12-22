@@ -27,9 +27,11 @@ export type { SpotService };
  *           it. What happens there is driven by `brew(cue)`
  * library   the Biblioteca Mágica: a hall open to the stars where the stories given by `setLibrary` fly;
  *           taps reach the books and the open page (`libraryTap`). Driven by `library(cue)`
+ * cinema    the Cine Luciérnaga: a little picture palace where the paper stage plays a film for the player
+ *           and the pet (`setCinema`). Driven by `cinema(cue)`; nothing in it is tapped
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -130,6 +132,32 @@ export type LibraryCue =
   | { op: 'point'; word: string }
   | { op: 'cheer' };
 
+/** Who sits in the cinema (and plays "you" and "pet" in the films). */
+export type CinemaShow = Omit<LibraryShow, 'books'>;
+
+/**
+ * What the Cine Luciérnaga shows next ('cinema' mode). The UI owns the rules and the pace
+ * (src/ui/screens/Cinema.tsx); the world only draws, so every cue is safe at any time.
+ *   lobby     the curtains close and the lights come back; the film is put away
+ *   load      the lights go down; the film waits behind the closed curtains
+ *   lead      3, 2 or 1 thrown on the curtains
+ *   page      this scene of the film; the first one opens the curtains, another place comes through an iris
+ *   end       the curtains close, the lights come back, the film stays loaded (`page` opens them again)
+ *   popcorn   somebody eats popcorn
+ *   cheer     the audience and whoever is on the stage celebrate
+ */
+export type CinemaCue =
+  | { op: 'lobby' }
+  | { op: 'load'; story: Story }
+  | { op: 'lead'; n: 3 | 2 | 1 }
+  | { op: 'page'; n: number }
+  | { op: 'end' }
+  | { op: 'popcorn' }
+  | { op: 'cheer' };
+
+/** Moments of the cinema worth a sound. */
+export type CinemaSound = 'curtain' | 'turn' | 'pop';
+
 /** Moments of the library worth a sound. */
 export type LibrarySound = 'swoop' | 'land' | 'open' | 'turn' | 'pop' | 'close';
 
@@ -214,6 +242,9 @@ export interface WorldEvents {
   librarySound: LibrarySound;
   /** The library's hall is on the screen (sent each time it opens; the first time it has to be built). */
   libraryReady: void;
+  cinemaSound: CinemaSound;
+  /** The cinema is on the screen (sent each time it opens; the first time it has to be built). */
+  cinemaReady: void;
   /** The runaway book saw the player and flew off to another place (`left` more hops before it is tired). */
   bookHop: { left: number };
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
@@ -333,6 +364,10 @@ export interface WorldApi {
   setLibrary(show: LibraryShow): void;
   /** 'library' mode: the next moment (see `LibraryCue`). Ignored in other modes. */
   library(cue: LibraryCue): void;
+  /** Who sits in the cinema. Safe to call again whenever it changes. */
+  setCinema(show: CinemaShow): void;
+  /** 'cinema' mode: the next moment (see `CinemaCue`). Ignored in other modes. */
+  cinema(cue: CinemaCue): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
   brew(cue: BrewCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */

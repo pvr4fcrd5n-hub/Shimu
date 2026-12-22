@@ -108,6 +108,7 @@ const DEFS = {
   letter: p('letter', 'carta', 'letter'),
   star_box: p('star_box', 'caja de estrellas', 'box of stars'),
   mirror: p('mirror', 'espejo', 'mirror'),
+  moon_mirror: p('moon_mirror', 'espejo', 'mirror', 1.3),
   map: p('map', 'mapa', 'map'),
   compass: p('compass', 'brújula', 'compass'),
   gift: m('box_medium', 1, 'regalo', 'gift'),

@@ -8,6 +8,7 @@ import type { ProfileStage } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Sheet, TextField, formatNumber, uiSound } from '../../kit';
 import { ChildAvatar, Choices, Note, notify } from './common';
+import { StoryFamilyCard } from './StoryFamilyCard';
 import { isLinkedSave, reachesLater } from '../../cloud/elsewhere';
 
 /** Estilo de juego (GAME_DESIGN §8): what changes for the player, one line each. */
@@ -84,6 +85,7 @@ export function PlayersPage() {
         ))}
       </div>
       <Note icon="info" tone="sky">Para agregar a alguien más, usa «Nuevo jugador» en la pantalla de «¿Quién juega hoy?».</Note>
+      <StoryFamilyCard />
       <RenameSheet p={renaming} onClose={() => setRenaming(null)} />
       <DeleteSheet p={deleting} onClose={() => setDeleting(null)} />
     </div>

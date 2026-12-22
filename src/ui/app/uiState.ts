@@ -71,6 +71,8 @@ export interface ScreenProps {
   potions: Record<string, never>;
   /** Biblioteca Mágica (bare, world mode 'library'): the shelf of stories and reading them. `story`: go straight to that book; `caught`: it was just caught on the island. */
   library: { story?: string; caught?: boolean };
+  /** Cine Luciérnaga (bare, world mode 'cinema'): today's film and the ones already seen. `film`: play that one at once (it must be open). */
+  cinema: { film?: string };
   /** Juegos de pensar (Doctora Luna's games table): the hub, or straight into `game`. */
   games: { game?: 'parejas' | 'luces' | 'patron' };
   /**

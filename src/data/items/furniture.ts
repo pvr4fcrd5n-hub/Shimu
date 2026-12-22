@@ -240,6 +240,10 @@ const MORE: ItemDef[] = [
   fu('fu_potions', 'fu_potions', 'Repisa de Pociones', [X.chestnut, '#8E7BEA', '#8CE0B0'], 3, { sources: ['friend'], desc: 'Los frascos brillan cuando se hace de noche.' }),
   // ── Tula's prize: every story of "Cuentos de la isla" read ──
   fu('fu_book_lamp', 'fu_book_lamp', 'Lámpara de Cuentos', ['#7C62C8', '#FFE9A0'], 4, { sources: ['friend'], desc: 'Regalo de Tula. Ábrela de noche: sale la luna.' }),
+  // ── and the six Cuentos de Lunaria ──
+  fu('fu_moon_mirror', 'fu_moon_mirror', 'Espejo de Luna', ['#D9DAF0', '#8FB4EC'], 4, { sources: ['friend'], desc: 'A veces el cristal ondula. ¿Lo viste?' }),
+  // ── the prize of the Cine Luciérnaga: every film of the ticket seen ──
+  fu('fu_projector', 'fu_projector', 'Proyector de Luciérnagas', ['#8E7FD2', '#FFE8A3'], 3, { sources: ['friend'], desc: 'Premio del Cine Luciérnaga. Llena tu piso de estrellas.' }),
   // ── shop tier 15: the aquarium and a sea-at-night look (sold only) ──
   fu('fu_aquarium', 'fu_aquarium', 'Acuario de Arrecife', [P.cream, P.aqua, X.tangerine], 3,
     { shop: [300, 15], sources: HIGH_SRC, desc: 'Tres pececitos que nadan todo el día.' }),

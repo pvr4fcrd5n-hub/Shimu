@@ -24,6 +24,8 @@ const GROUND = 0.99;
 /** Lamp posts around the plaza, clockwise from the east. Festive lines hang between them. */
 const LAMPS: [number, number][] = [[5.64, -4.05], [2.54, -7.44], [-2.54, -7.44], [-5.64, -4.05], [-3.0, 3.2], [3.0, 3.2]];
 const PLAZA: [number, number] = [0, -2];
+/** The Cine Luciérnaga: the middle of its screen, facing south. */
+const CINE = { x: 11.4, z: 15.0 };
 
 /** A festive line (string lights and bunting are 6 long with ends at 2.5) hung between two posts. */
 function span(model: string, a: [number, number], b: [number, number]): PropPlacement {
@@ -225,7 +227,7 @@ export const SHIMU: IslandDef = {
 
     // ── beach ──
     { model: 'palm', x: -9.2, z: 20.8, label: L('palmera', 'palm tree') }, { model: 'palm', x: -16.2, z: 18.6, s: 1.1 },
-    { model: 'palm', x: 9.0, z: 15.2, s: 1.05, label: L('palmera', 'palm tree') }, { model: 'palm', x: 12.4, z: 17.8 },
+    { model: 'palm', x: 7.4, z: 14.5, s: 1.05, label: L('palmera', 'palm tree') }, { model: 'palm', x: 15.9, z: 18.9 },
     { model: 'palm', x: -4.6, z: 21.2 }, { model: 'palm', x: 5.4, z: 21.4, s: 1.1 }, { model: 'palm', x: 17.2, z: 13.9, s: 0.95 }, { model: 'palm', x: -18.8, z: 14.8 },
     { model: 'parasol', x: -6.6, z: 17.6, rot: 0.4, label: L('sombrilla', 'umbrella') },
     { model: 'parasol', x: 7.4, z: 18.4, rot: -0.5, params: { c0: '#FF9CC0', c1: '#FFE27A' }, label: L('sombrilla', 'umbrella') },
@@ -236,6 +238,14 @@ export const SHIMU: IslandDef = {
     // Juegos de pensar: Doctora Luna's games table, on the grass where the workshop lane meets the stone lane
     { id: 'games_table', model: 'games_table', x: 10.4, z: -9.4, rot: 0.1, s: 1.1, label: L('juegos', 'games') },
     { model: 'rock_big', x: -16.4, z: 16.6 }, { model: 'rock_big', x: 15.8, z: 17.2, rot: 2 },
+    // ── Cine Luciérnaga: on the wide sand east of the boardwalk, its screen toward the sea ──
+    { model: 'cinema_screen', x: CINE.x, z: CINE.z, label: L('cine', 'movies') },
+    { model: 'cinema_lights', x: CINE.x, z: CINE.z, params: { dz: 3.9, px: 2.4 } },
+    { model: 'cinema_seats', x: CINE.x, z: CINE.z + 2.25, solid: 0, label: L('cojines', 'cushions') },
+    { model: 'cinema_projector', x: CINE.x + 1.25, z: CINE.z + 4.05, rot: facing(1.25, 4.05, [0, 0]), params: { len: 3.6 }, label: L('proyector', 'projector') },
+    { model: 'cinema_popcorn', x: CINE.x - 2.75, z: CINE.z + 1.9, rot: 0.5, label: L('palomitas', 'popcorn') },
+    { model: 'cinema_bench', x: CINE.x + 2.65, z: CINE.z + 2.3, rot: 2.6, label: L('tronco', 'log') },
+    { model: 'cinema_posters', x: CINE.x + 2.75, z: CINE.z + 0.35, rot: -0.35, label: L('cartel', 'poster') },
   ],
 
   festive: [
@@ -277,6 +287,7 @@ export const SHIMU: IslandDef = {
     // places to visit
     { id: 'fountain', service: 'none', x: 0, z: -2, r: 3.6, label: 'Fuente' },
     { id: 'library', service: 'library', x: -10.3, z: -10.7, r: 2.1, label: 'Biblioteca', top: 2.6 },
+    { id: 'cinema', service: 'cinema', x: CINE.x, z: CINE.z + 2.35, r: 2.0, label: 'Cine Luciérnaga', top: 1.7 },
     { id: 'workshop', service: 'none', x: 8.7, z: -10.9, r: 2.1, label: 'Taller' },
     { id: 'observatory', service: 'none', x: 13.1, z: -13.1, r: 2.1, label: 'Observatorio' },
     { id: 'nest_school', service: 'none', x: 18.9, z: -2.0, r: 2.1, label: 'El Nido' },

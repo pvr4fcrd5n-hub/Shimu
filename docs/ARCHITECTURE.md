@@ -63,7 +63,7 @@ ever kept out by a tab left open somewhere.
   `fishing` (the player with a rod at a 'fishing' spot, camera on the player and the water, input
   off), `brew` (the player and Mora at a 'potions' spot, camera on the cauldron, input on so a finger
   can stir), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `library` (the hall of the
-  Biblioteca Mágica, its code loaded the first time), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
+  Biblioteca Mágica, its code loaded the first time), `cinema` (the stage of the Cine Luciérnaga, the same way), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
   framed in the free area.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
@@ -98,6 +98,14 @@ ever kept out by a tab left open somewhere.
   player (`PotionFx`, `src/engine/world/potion.ts`: size, speed, hover, a skin, things that follow);
   the bridge sets it when no screen covers the island and ends it on time. As with Pesca, setting the
   mode again for the same spot keeps the scene as it is.
+- Cine Luciérnaga: `setCinema({ you, pet, family })` says who sits in front and `cinema(cue)` what happens
+  (`CinemaCue`: `lobby`, `load` a story, `lead` 3-2-1, `page` n, `end`, `popcorn`, `cheer`); cues sent before the
+  stage is built wait in a line. The world answers with `cinemaReady` and `cinemaSound` (`curtain`, `turn`, `pop`).
+  `CinemaScene` (`src/engine/world/cinema.ts`) is a proscenium with a bare `PopupBook` inside: the frame and the
+  camera stay still, and the paper is scaled and slid behind the opening after `page.shot`, so nothing behind the
+  scenery is ever seen; an iris covers a change of place. The place on the island is made of the `cinema_*` models
+  (`src/engine/models/cinema.ts`). The screen is `src/ui/screens/Cinema.tsx`: every timer belongs to a turn and a
+  new turn forgets the old one; how long a scene stays is `src/ui/screens/cinema/pace.ts` (tested, no DOM).
 - Biblioteca Mágica: `setLibrary(show)` says which stories fly and what the hall shows (`LibraryShow`:
   the shelf, one book picked, a story open at a page), and the world answers with `libraryReady` (the hall is built)
   and `libraryTap` (a flying book, a thing of the page with its two names, or a swipe). `LibraryScene`

@@ -19,6 +19,7 @@ export const SFX_NAMES = [
   'pinataHit', 'pinataBreak', 'chime', 'notification', 'unlock', 'gift', 'sticker',
   'bubble', 'magic', 'drink',
   'page', 'bookOpen', 'bookClose', 'popUp', 'giggle',
+  'curtain', 'projector', 'leader', 'popcorn',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -348,6 +349,31 @@ const RECIPES: Record<SfxName, Recipe> = {
     run(c, marimba, [[64, 0], [69, 0.07], [71, 0.14], [76, 0.22], [81, 0.31]], 0.18, 0.16, 0.6),
     noiseSweep(c.ctx, c.out, { freq: 1500 * c.p, to: 4600 * c.p, time: c.t, dur: 0.34, gain: 0.06, q: 1.2, attack: 0.1 }),
   ),
+  /** Velvet curtains on their rail: a long soft brush and the little rings. */
+  curtain: (c) => {
+    const end = Math.max(
+      noiseSweep(c.ctx, c.out, { freq: 420 * c.p, to: 1500 * c.p, time: c.t, dur: 1.35, gain: 0.17, q: 0.5, attack: 0.5 }),
+      noiseSweep(c.ctx, c.out, { freq: 1900 * c.p, to: 900 * c.p, time: c.t + 0.25, dur: 1.0, gain: 0.05, q: 0.7, attack: 0.4 }),
+    );
+    for (let i = 0; i < 6; i++) n(c, glock, 96 + (i % 3) * 2, 0.12 + i * 0.17, 0.12, 0.018, i % 2 ? 0.4 : -0.4);
+    return Math.max(end, n(c, softKick, 0, 1.25, 0.2, 0.2));
+  },
+  /** The projector starts: a click and its quick soft purr. */
+  projector: (c) => {
+    let end = n(c, woodblock, 0, 0, 0.06, 0.2);
+    for (let i = 0; i < 30; i++) end = Math.max(end, n(c, shaker, 0, 0.12 + i * 0.075, 0.03, 0.05 * Math.min(1, (30 - i) / 10) * (i % 2 ? 0.7 : 1)));
+    return end;
+  },
+  /** 3, 2, 1. */
+  leader: (c) => Math.max(n(c, marimba, 76, 0, 0.16, 0.2), n(c, softKick, 0, 0, 0.12, 0.16)),
+  /** A crunchy mouthful. */
+  popcorn: (c) => {
+    let end = c.t;
+    [0, 0.05, 0.15, 0.2, 0.34, 0.38, 0.5].forEach((dt, i) => {
+      end = Math.max(end, noiseSweep(c.ctx, c.out, { freq: (2600 + (i * 677) % 1500) * c.p, to: 1300 * c.p, time: c.t + dt, dur: 0.045, gain: 0.2 - i * 0.012, q: 1.6, attack: 0.002, pan: i % 2 ? 0.15 : -0.15 }));
+    });
+    return Math.max(end, n(c, woodblock, 0, 0.02, 0.04, 0.05));
+  },
   /** A runaway book laughs and gets away. */
   giggle: (c) => {
     let end = c.t;

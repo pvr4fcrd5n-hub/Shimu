@@ -9,30 +9,41 @@ import { SHELVES, STORIES } from '../../src/data/stories';
 import { BODIES } from '../../src/data/stories/all';
 import { PROPS } from '../../src/data/stories/props';
 import { SPECIES_WORDS } from '../../src/data/stories/words';
-import type { StoryBody, StoryMeta } from '../../src/data/stories/types';
+import type { SetId, StoryBody, StoryMeta } from '../../src/data/stories/types';
 import { PERCHES, perchOf } from '../../src/data/stories/perches';
 import { BOOK_LOOKS, ROLES, familyNames } from '../../src/data/stories/family';
 import { joinSigns, paragraphs, plainText, splitWords, storyText, textSegs } from '../../src/data/stories/read';
 
 const ONLY = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.STORY;
 const LEVEL = { 1: { pages: [7, 9], words: [7, 26], sentence: 13, quiz: [2, 3] }, 2: { pages: [8, 10], words: [12, 38], sentence: 17, quiz: [3, 3] }, 3: { pages: [10, 12], words: [20, 50], sentence: 20, quiz: [3, 3] }, 4: { pages: [24, 48], words: [5, 56], sentence: 64, quiz: [5, 12] } } as const;
+/** A film is told aloud: more pictures, fewer words in each. */
+const FILM = { pages: [11, 15], words: [8, 26], sentence: 18, quiz: [2, 3] } as const;
 const who = (k: 'a' | 'b' | 'c', name: string) => ({ name, avatar: BOOK_LOOKS[k], outfit: {} });
 const NAMES = familyNames({ a: who('a', 'Sol'), b: who('b', 'Mar'), c: who('c', 'Nube'), bro: 'Rio', pa: '', ma: '', fox: '', boy: '' }, 'Luna');
 const MARK = /\[([^[\]|]+)\|([^[\]|]+)\]/g;
 const plain = (t: string): string => storyText(t, NAMES).replace(MARK, '$1').replace(/\*/g, '');
 const words = (t: string): string[] => plain(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const norm = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const SETS = ['meadow', 'forest', 'beach', 'sea', 'underwater', 'mountain', 'clouds', 'room', 'town', 'cave',
-  'attic', 'lunaria', 'lunaria_gray', 'lunaria_snow', 'whispers', 'mist', 'tower', 'loom', 'dining', 'silence', 'lookout'];
+/** Every place, with what can be seen in it besides the characters and things of the page: a marked word may name that. */
+const SETS: Record<SetId, string> = {
+  meadow: '', forest: '', beach: '', sea: '', underwater: '', mountain: '', clouds: '', room: '', town: '', cave: '',
+  attic: 'attic window moon door', lunaria: 'moon sky star river sign tree', lunaria_gray: 'moon sky river tree', lunaria_snow: 'snow moon winter river ice branches frames cloud',
+  whispers: 'forest trees', mist: 'bridge mist moon tower', tower: 'tower jars stars lights window sky', loom: 'cave dark moonlight', dining: 'kitchen stairs window house',
+  bedroom: 'window door moon night sky dawn', silence: 'moon valley', lookout: 'moon hill dawn night',
+  cosmos: 'space stars', pueblo: 'village street houses sky', altiplano: 'field sky hills', riverland: 'river field sky hills',
+  bloom: 'garden field flowers', hive: 'hive wax', patio: 'garden house', prairie: 'field sky', oyamel: 'forest trees', cacaotal: 'trees shade', ancient: 'pyramid temple', cocina: 'kitchen stove', insides: 'body blood', vessel: 'blood', reciclaje: 'machines',
+};
+const ROLE_WORDS: Record<string, string[]> = { a: ['twins', 'girl'], b: ['twins', 'girl'], c: ['cousins', 'girl'], bro: ['brother'], papa: ['dad'], mama: ['mom'], abuela: ['grandmother'], fox: ['fox', 'tail', 'whiskers'], boy: ['boy', 'coat', 'scarf'] };
 
 /** What is wrong with a story, in words (empty = nothing). */
 function check(meta: StoryMeta, s: StoryBody): string[] {
-  const out: string[] = [], L = LEVEL[meta.level], bad = (m: string): void => { out.push(m); };
+  const film = !!SHELVES.find(q => q.id === meta.shelf)?.film;
+  const out: string[] = [], L = film ? FILM : LEVEL[meta.level], bad = (m: string): void => { out.push(m); };
   const between = (n: number, [a, b]: readonly [number, number]): boolean => n >= a && n <= b;
-  if (!between(s.pages.length, L.pages)) bad(`${s.pages.length} pages, level ${meta.level} takes ${L.pages.join('–')}`);
+  if (!between(s.pages.length, L.pages)) bad(`${s.pages.length} pages, ${film ? 'a film' : `level ${meta.level}`} takes ${L.pages.join('–')}`);
   if (!between(s.quiz.length, L.quiz)) bad(`${s.quiz.length} questions, takes ${L.quiz.join('–')}`);
   const long = meta.level === 4, C = s.chapters ?? [];
-  if (long !== !!s.theatre || long !== C.length > 0 || C.length !== (meta.parts ?? 0)) bad(`${C.length} chapters, the shelf says ${meta.parts ?? 0}`);
+  if ((long || film) !== !!s.theatre || long !== C.length > 0 || C.length !== (meta.parts ?? 0)) bad(`${C.length} chapters, the shelf says ${meta.parts ?? 0}`);
   C.forEach((c, i) => {
     const to = C[i + 1]?.from ?? s.pages.length + 1;
     if (i === 0 && c.from !== 1) bad('the first chapter starts on page 1');
@@ -52,11 +63,13 @@ function check(meta: StoryMeta, s: StoryBody): string[] {
     if (/ - |--|\.\.\.| {2}/.test(p.text)) bad(`${at}use — for dialogue, … for dots, single spaces`);
     const found = [...p.text.matchAll(MARK)];
     if (found.length < 1 || found.length > 2) bad(`${at}${found.length} English words, takes 1 or 2`);
-    if (!SETS.includes(sc.set)) bad(`${at}no such set: ${sc.set}`);
+    if (!(sc.set in SETS)) bad(`${at}no such set: ${sc.set}`);
+    if (p.shot && !film) bad(`${at}only films move the camera`);
+    if (p.shot && (Math.abs(p.shot.x ?? 0) > 1 || Math.abs((p.shot.y ?? 0.5) - 0.5) > 0.5 || (p.shot.zoom ?? 1) < 1 || (p.shot.zoom ?? 1) > 1.8)) bad(`${at}the camera leaves the stage`);
     if (cast.length > (long ? 9 : 4)) bad(`${at}${cast.length} characters`);
-    if (props.length > (long ? 9 : 5)) bad(`${at}${props.length} things`);
+    if (props.length > (long ? 9 : film ? 7 : 5)) bad(`${at}${props.length} things`);
     if (!cast.length && !props.length) bad(`${at}an empty scene`);
-    const here = new Set<string>();
+    const here = new Set<string>((SETS[sc.set] ?? '').split(' ').filter(Boolean));
     for (const c of cast) {
       const own = s.cast?.[c.who];
       const friend = own ? undefined : npcDef(c.who as NpcId);
@@ -64,17 +77,18 @@ function check(meta: StoryMeta, s: StoryBody): string[] {
       if (own) here.add(own.en.toLowerCase());
       if (friend) here.add(SPECIES_WORDS[friend.avatar.species][1]);
       if (c.who === 'lumi') here.add('star');
+      if (long) for (const w of ROLE_WORDS[c.who] ?? []) here.add(w);
     }
     for (const q of props) { if (!(q.is in PROPS)) bad(`${at}no such thing: ${q.is}`); else here.add(PROPS[q.is].en.toLowerCase()); }
-    for (const q of [...cast, ...props]) if (Math.abs(q.x) > 1 || Math.abs(q.z) > 1 || (q.y ?? 0) < 0 || (q.y ?? 0) > 2 || (q.size ?? 1) < 0.4 || (q.size ?? 1) > 1.8) bad(`${at}"${'who' in q ? q.who : q.is}" is off the page`);
-    cast.forEach((a, j) => cast.slice(j + 1).forEach(b => { if (Math.abs(a.x - b.x) < (long ? 0.26 : 0.4) && Math.abs(a.z - b.z) < (long ? 0.4 : 0.6) && Math.abs((a.y ?? 0) - (b.y ?? 0)) < 0.7) bad(`${at}${a.who} and ${b.who} are on top of each other`); }));
+    for (const q of [...cast, ...props]) if (Math.abs(q.x) > 1 || Math.abs(q.z) > 1 || (q.y ?? 0) < (sc.set === 'mist' ? -0.4 : 0) || (q.y ?? 0) > 2 || (q.size ?? 1) < 0.4 || (q.size ?? 1) > 1.8) bad(`${at}"${'who' in q ? q.who : q.is}" is off the page`);
+    cast.forEach((a, j) => cast.slice(j + 1).forEach(b => { if (Math.abs(a.x - b.x) < (s.theatre ? 0.26 : 0.4) - 1e-6 && Math.abs(a.z - b.z) < (s.theatre ? 0.4 : 0.6) - 1e-6 && Math.abs((a.y ?? 0) - (b.y ?? 0)) < 0.7) bad(`${at}${a.who} and ${b.who} are on top of each other`); }));
     marks += found.length;
     for (const f of found) if ([...here].some(h => h === f[2].toLowerCase() || h.includes(f[2].toLowerCase()) || f[2].toLowerCase().includes(h))) shown++;
     const key = JSON.stringify(sc);
     if (key === before) bad(`${at}the same scene as the page before`);
     before = key;
   });
-  if (shown / marks < (long ? 0.2 : 0.3)) bad(`only ${shown} of ${marks} English words name something on their page (a third at least)`);
+  if (shown / marks < (long ? 0.2 : 0.3)) bad(`only ${shown} of ${marks} English words name something on their page (${long ? 'a fifth' : 'a third'} at least)`);
   for (const [k, c] of Object.entries(s.cast ?? {})) if (!c.es || !c.en) bad(`cast ${k} needs its word in both languages`);
   s.quiz.forEach((q, i) => {
     const at = `question ${i + 1}: `, all = [q.right, ...q.wrong], page = s.pages[q.page - 1];

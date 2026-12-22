@@ -7,7 +7,7 @@ import { lighten, mix, shade, type ColorLike } from '../../kit/palette';
 import { WHITE, backCard, bumps, curve, lerpC, noise2, panel, ridge, type Panel, type SetMaker } from '../paperKit';
 import { HALO, VEIL, band, curl, cut, greatMoon, halo, longCloud, skyStars, strip } from './kit';
 
-export type LunariaSetId = Extract<SetId, 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'silence' | 'lookout'>;
+export type LunariaSetId = Extract<SetId, 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'bedroom' | 'silence' | 'lookout'>;
 
 const patch = (x: number, z: number, k = 3): number => noise2(x * k + 5, z * k + 9);
 /** A soft light on its own card, a little in front of what shines. */
@@ -121,6 +121,73 @@ const dining: SetMaker = (f, time) => {
         g.taper([[x0 + 0.5 * sw, n * sh + 0.27, 0.016], [x0 + (n - 0.5) * sw, sh + 0.27, 0.016], [x0 + (n + 0.1) * sw, sh + 0.2, 0.016]], () => 0.02, { c: T('#8A5434') }, 8, 7); g.ball(0.034, { at: [x0 + (n + 0.1) * sw, sh + 0.2, 0.016], c: T('#8A5434') }, 12);
       }),
       ...(night ? [glow(-0.6, g => halo(g, f, [hw * 0.24, back * 0.62, 0], 0.8, '#FFB45E', 0.24))] : []),
+    ],
+  };
+};
+
+/** The girls' room at the grandmother's, with the window that matters: night, the first light (`sunset`), or a bright morning. */
+const bedroom: SetMaker = (f, time) => {
+  const { hw, back } = f, night = time === 'night', dawn = time === 'sunset', w = hw * 0.965;
+  const wall: [string, string, string] = night ? ['#8E9BDC', '#7A86CE', '#6570B8'] : dawn ? ['#DCCBF0', '#CDB4E6', '#B79AD6'] : ['#DDF5EC', '#C6EBE2', '#A8DAD4'];
+  const T = (c: ColorLike): THREE.Color => mix(c, night ? '#4E57A6' : '#A58AD0', night ? 0.34 : dawn ? 0.14 : 0);
+  const wx = hw * 0.46, wy = back * 0.63, ww = 0.62, wh = 0.56, x0 = wx - ww / 2, y0 = wy - wh / 2;
+  const sky = night ? ['#7E86DA', '#474FB0', '#2C327E'] : dawn ? ['#FFD08E', '#F297A8', '#6E78D0'] : ['#CDEFFC', '#9FD9F6', '#6DBDEC'];
+  const frame = T('#FFFDF6'), cloth = T(night ? '#F08AA8' : '#FF9DB6');
+  return {
+    fine: true,
+    light: night ? { color: '#D9DCFF', k: 0.92 } : dawn ? { color: '#FFE3D6', k: 0.98 } : { color: '#FFF8E6', k: 1.02 },
+    ground: (x, z) => {
+      const c = boards(T('#DDB083'), T('#EDC79C'), T('#A8764E'))(x, z);
+      // a round rug with a ring of stars
+      const rx = x * hw, rz = (z - 0.36) * 0.74, d = Math.hypot(rx, rz * 1.5), a = Math.atan2(rz * 1.5, rx);
+      if (d < 0.72) { const ring = d > 0.64 ? 0 : d > 0.58 ? 1 : 2, k = Math.floor((a / (Math.PI * 2)) * 14 + 14); c.copy(T(ring === 0 ? '#F7A8C0' : ring === 1 ? '#FFF6E8' : '#A9D6EE')); if (ring === 2) { const ca = ((k + 0.5) / 14) * Math.PI * 2, sx = Math.cos(ca) * 0.47 - Math.cos(a) * d, sz = Math.sin(ca) * 0.47 - Math.sin(a) * d; if (Math.hypot(sx, sz) < 0.036) c.copy(T('#FFF3C4')); if (d < 0.26) c.lerp(T('#FFF6E8'), 0.75); } }
+      // the light of the window lies on the floor
+      const l = Math.max(Math.abs((x * hw - wx + (z + 1) * 0.16) / 0.3), Math.abs((z + 0.36) / 0.42));
+      return c.lerp(lerpC(night ? '#C9CCFF' : dawn ? '#FFD2BC' : '#FFF6D2', '#FFFFFF', 0.1), (1 - smoothstep(0.82, 1.04, l)) * (night ? 0.42 : 0.5));
+    },
+    panels: [
+      backCard(f, wall, { arch: 0.05, deco: g => {
+        // wallpaper with small stars, and white boards below
+        for (let r = 0; r < 9; r++) for (let i = -8; i <= 8; i++) { const x = i * 0.19 + (r % 2) * 0.095, y = back * 0.34 + r * 0.115; if (Math.abs(x) < w - 0.05 && y < back * 0.95) g.star(0.015, 0.003, { at: [x, y, 0.003], c: night ? '#C6CDFF' : dawn ? '#F6E9FF' : '#FFFFFF', glow: night ? 0.35 : 0 }); }
+        g.box(w * 1.97, back * 0.27, 0.008, { at: [0, back * 0.135, 0.004], c: { y: [T('#EDE6F4'), T('#FFFFFF')] } }, 0); g.box(w * 1.97, 0.03, 0.016, { at: [0, back * 0.275, 0.008], c: frame }, 0);
+        for (let i = -9; i <= 9; i++) if (Math.abs(i * 0.16) < w) g.box(0.006, back * 0.24, 0.004, { at: [i * 0.16, back * 0.135, 0.01], c: T('#D6CCE4') }, 0);
+        // the window and what is outside at that hour
+        g.box(ww + 0.12, wh + 0.12, 0.01, { at: [wx, wy, 0.008], c: WHITE }, 0); g.box(ww + 0.085, wh + 0.085, 0.014, { at: [wx, wy, 0.014], c: frame }, 0);
+        for (const k of [0, 1]) g.box(ww, wh / 2, 0.008, { at: [wx, wy + (k - 0.5) * wh * 0.5, 0.022], c: { y: [sky[k], sky[k + 1]] }, glow: night ? 0.3 : 0.08 }, 0);
+        if (night) { skyStarsAt(g, wx, wy, ww, wh); g.ball(1, { at: [wx - 0.17, wy + 0.13, 0.03], s: [0.062, 0.062, 0.004], c: '#FFF1C6', glow: 0.9 }, 20); }
+        if (dawn) { for (const [dx, dy, s] of [[-0.2, 0.2, 0.012], [-0.05, 0.235, 0.009], [0.2, 0.22, 0.01]] as const) g.star(s, 0.004, { at: [wx + dx, wy + dy, 0.03], c: '#FFFBE6', glow: 0.8 }); g.ball(1, { at: [wx + 0.1, y0 + 0.13, 0.028], s: [0.085, 0.085, 0.004], c: '#FFE79A', glow: 0.35 }, 20); }
+        if (!night) for (const [dx, dy, r] of [[-0.14, 0.06, 0.05], [-0.07, 0.075, 0.062], [0.0, 0.06, 0.046]] as const) g.ball(1, { at: [wx + dx, wy + dy, 0.029], s: [r * 1.25, r * 0.72, 0.004], c: dawn ? '#FFE3E6' : '#FFFFFF' }, 14);
+        const hills = night ? ['#4A5BB0', '#37468F'] : dawn ? ['#A88AC8', '#7F72B8'] : ['#A6DFA2', '#74C592'];
+        for (const [i, dx, r, h] of [[0, -0.16, 0.2, 0.13], [0, 0.18, 0.22, 0.15], [1, 0.02, 0.24, 0.09]] as const) { const p: [number, number][] = []; for (let k = 0; k <= 18; k++) { const u = k / 18, x = wx + dx + (u * 2 - 1) * r; if (x < x0 || x > x0 + ww) continue; p.push([x, y0 + h * Math.sin(u * Math.PI)]); } if (p.length > 2) { p.push([p[p.length - 1][0], y0], [p[0][0], y0]); g.extrude(p, 0.004, { at: [0, 0, 0.03 + i * 0.003], c: hills[i] }, 0); } }
+        for (const [a, b] of [[0.02, wh], [ww, 0.02]] as const) g.box(a, b, 0.008, { at: [wx, wy, 0.042], c: frame }, 0);
+        // a door on the left, for whoever comes in at midnight
+        const dx = -hw * 0.8, dh = back * 0.68; g.box(0.38, dh + 0.05, 0.01, { at: [dx, dh / 2 + 0.02, 0.01], c: WHITE }, 0); g.box(0.35, dh + 0.03, 0.014, { at: [dx, dh / 2 + 0.01, 0.014], c: T('#B98458') }, 0); g.box(0.29, dh, 0.014, { at: [dx, dh / 2, 0.02], c: { y: [T('#D39A68'), T('#E8B684')] } }, 0);
+        for (const y of [0.27, 0.72]) g.box(0.19, dh * 0.34, 0.006, { at: [dx, dh * y, 0.03], c: T('#F3CB9C') }, 0.004); g.ball(0.02, { at: [dx + 0.11, dh * 0.47, 0.04], c: T('#FFD25E') }, 12); g.star(0.055, 0.006, { at: [dx, dh * 0.74, 0.04], c: T('#FFF3C4') });
+        // drawings on the wall, stuck with tape
+        for (const [x, y, s, c, k] of [[-0.42, 0.72, 0.085, '#BFE3FF', 0], [-0.2, 0.61, 0.075, '#FFE3EE', 1], [-0.45, 0.47, 0.066, '#FFF0C4', 2]] as const) {
+          const X = hw * x, Y = back * y, r = k === 1 ? -0.09 : 0.07; g.box(s * 2.2, s * 1.8, 0.006, { at: [X, Y, 0.008], rot: [0, 0, r], c: WHITE }, 0); g.box(s * 1.95, s * 1.55, 0.006, { at: [X, Y, 0.013], rot: [0, 0, r], c: T(c) }, 0); g.box(s * 0.6, s * 0.24, 0.004, { at: [X, Y + s * 0.92, 0.02], rot: [0, 0, r], c: T('#FFD98A') }, 0);
+          if (k === 0) { g.ball(1, { at: [X, Y - s * 0.1, 0.02], s: [s * 0.42, s * 0.36, 0.004], c: T('#7FC8FF') }, 14); for (const d of [-1, 1]) g.cone(s * 0.15, s * 0.34, { at: [X + d * s * 0.26, Y + s * 0.28, 0.02], c: T('#7FC8FF') }, 3); }
+          if (k === 1) for (const d of [-1, 0, 1]) { g.ball(1, { at: [X + d * s * 0.5, Y - s * 0.12, 0.02], s: [s * 0.2, s * 0.2, 0.004], c: T(['#F7A8C0', '#FFC25E', '#A98AE0'][d + 1]) }, 10); g.ball(1, { at: [X + d * s * 0.5, Y - s * 0.44, 0.02], s: [s * 0.16, s * 0.22, 0.004], c: T(['#EE7FA2', '#F2A03C', '#8A6ACB'][d + 1]) }, 10); }
+          if (k === 2) g.star(s * 0.5, 0.006, { at: [X, Y, 0.02], c: T('#FFC24A') });
+        }
+      } }),
+      // curtains, the sill with a little cactus, and a garland of paper moons
+      panel(-0.88, g => {
+        const top = wy + wh / 2 + 0.1; g.cyl(0.013, 0.013, ww + 0.36, { at: [wx, top, 0], rot: [0, 0, Math.PI / 2], c: T('#D9A05E') }, 10); for (const d of [-1, 1]) g.star(0.036, 0.012, { at: [wx + d * (ww / 2 + 0.18), top, 0], c: T('#FFD25E') });
+        for (const d of [-1, 1]) {
+          const e = wx + d * (ww / 2 + 0.15), pts: [number, number][] = [[e, top - 0.01]], N = 14; for (let i = 0; i <= N; i++) { const t = i / N; pts.push([e - d * (0.2 - 0.12 * Math.sin(Math.min(1, t * 1.35) * Math.PI * 0.5) + (t > 0.74 ? (t - 0.74) * 0.24 : 0)), top - 0.01 - t * (wh + 0.16)]); } pts.push([e + d * 0.01, top - 0.01 - wh - 0.16]);
+          cut(g, pts, [shade(cloth, 0.1), lighten(cloth, 0.12)], 0, { edge: 0.012 });
+          for (const k of [0.25, 0.55]) g.taper([[e - d * 0.17 * k, top - 0.03, 0.014], [e - d * (0.1 * k + 0.02), top - 0.3, 0.014], [e - d * 0.1 * k, top - wh - 0.1, 0.014]], () => 0.005, { c: shade(cloth, 0.1) }, 8, 5);
+          g.box(0.115, 0.03, 0.016, { at: [e - d * 0.052, top - 0.02 - (wh + 0.16) * 0.74, 0.008], c: T('#FFD98A') }, 0.004);
+        }
+        g.box(ww + 0.18, 0.045, 0.05, { at: [wx, y0 - 0.06, 0.0], c: { y: [T('#E4DCEE'), frame] } }, 0.008);
+      }),
+      panel(-0.8, g => {
+        const a: V3 = [-hw * 0.6, back * 0.9, 0], b: V3 = [hw * 0.1, back * 0.92, 0], at = (t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 0.1 * Math.sin(t * Math.PI), 0];
+        g.taper(Array.from({ length: 13 }, (_, i) => at(i / 12)), () => 0.004, { c: T('#FFFFFF') }, 24, 5);
+        for (let i = 0; i < 6; i++) { const p = at((i + 0.5) / 6), y = p[1] - 0.05; g.box(0.004, 0.04, 0.004, { at: [p[0], p[1] - 0.02, 0], c: T('#FFFFFF') }, 0); if (i % 2) g.star(0.036, 0.006, { at: [p[0], y - 0.016, 0.002], c: T(['#FFD25E', '#F7A8C0', '#8FD8EE'][(i >> 1) % 3]), glow: night ? 0.4 : 0 }); else { const m: [number, number][] = []; for (let k = 0; k <= 14; k++) { const u = -1.9 + (k / 14) * 3.8; m.push([p[0] + Math.cos(u) * -0.036, y - 0.014 + Math.sin(u) * 0.036]); } for (let k = 14; k >= 0; k--) { const u = -1.35 + (k / 14) * 2.7; m.push([p[0] + 0.02 + Math.cos(u) * -0.034, y - 0.014 + Math.sin(u) * 0.029]); } g.extrude(m, 0.006, { at: [0, 0, 0.002], c: T('#FFF3C4'), glow: night ? 0.45 : 0 }, 0); } }
+      }),
+      glow(-0.7, g => halo(g, f, [wx, wy, 0], night ? 0.62 : 0.66, night ? '#9BA4FF' : dawn ? '#FFA88C' : '#FFF0C0', night ? 0.32 : dawn ? 0.16 : 0.08)),
     ],
   };
 };
@@ -494,10 +561,18 @@ const lookout: SetMaker = (f, time, seed) => {
         for (let i = 0; i < 26; i++) { const x = lerp(-0.96, 0.96, i / 25) * hw + (hash01(i) - 0.5) * 0.04, h = 0.035 + hash01(i * 3.1) * 0.05; for (const s of [-1, 0, 1]) g.extrude([[-0.006, 0], [0.006, 0], [s * 0.02, h * (s ? 0.75 : 1)]], 0.006, { at: [x + s * 0.008, top(x) - 0.004, 0.012], c: lighten(c[1], 0.1) }, 0); }
         for (const [x, h] of [[-0.8, 0.3], [0.84, 0.36]] as const) moonTree(g, x * hw, top(x * hw) - 0.01, h, warm ? '#FFB8D0' : '#8E88E0', warm ? '#6E5AB0' : '#403A86', 0.02, x < 0 ? 1 : -1);
       }),
+      // the very top, a knoll in front of the moon, where somebody has waited for a long time (stand at 0.16, -0.52, y 0.76)
+      panel(-0.46, g => {
+        const cx = hw * 0.16, W = 0.42, top = (x: number): number => 0.38 * Math.exp(-(((x - cx) / 0.27) ** 4)), pts: [number, number][] = [[cx - W, 0]], c: [string, string] = warm ? ['#8C78CC', '#C0A6EA'] : ['#5650A6', '#7C76CC'];
+        for (let k = 0; k <= 34; k++) { const x = cx - W + (k / 34) * W * 2; pts.push([x, top(x) + 0.004]); } pts.push([cx + W, 0]);
+        cut(g, pts, c, 0, { edge: 0.014 });
+        for (let k = 0; k < 17; k++) { const x = cx + (k / 16 - 0.5) * 0.56 + (hash01(k * 5.3) - 0.5) * 0.02, h = 0.03 + hash01(k * 3.7) * 0.035; for (const d of [-1, 0, 1]) g.extrude([[-0.005, 0], [0.005, 0], [d * 0.017, h * (d ? 0.75 : 1)]], 0.006, { at: [x + d * 0.007, top(x) - 0.004, 0.012], c: lighten(c[1], 0.16) }, 0); }
+        for (const [dx, y, r] of [[-0.16, 0.1, 0.026], [0.1, 0.16, 0.02], [0.02, 0.06, 0.022], [0.2, 0.07, 0.018]] as const) { for (let q = 0; q < 5; q++) { const a = (q / 5) * Math.PI * 2 + dx * 9; g.ball(1, { at: [cx + dx + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, 0.012], s: [r * 0.46, r * 0.46, 0.004], c: warm ? '#FFD3DC' : '#C9C4FF' }, 8); } g.ball(1, { at: [cx + dx, y, 0.017], s: [r * 0.36, r * 0.36, 0.004], c: '#FFE9A8', glow: 0.5 }, 8); }
+      }),
     ],
   };
 };
 
 export const LUNARIA_SETS: Record<LunariaSetId, SetMaker> = {
-  attic, dining, lunaria, lunaria_gray: lunariaGray, lunaria_snow: lunariaSnow, whispers, mist, tower, loom, silence, lookout,
+  attic, dining, bedroom, lunaria, lunaria_gray: lunariaGray, lunaria_snow: lunariaSnow, whispers, mist, tower, loom, silence, lookout,
 };

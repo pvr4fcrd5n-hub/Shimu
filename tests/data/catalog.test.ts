@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SHELVES } from '../../src/data/stories';
 import { SPECIES, OUTFIT_SLOTS, type ItemDef, type Rarity } from '../../src/core/types';
 import {
   FENCE_PATTERNS, FIND_MODELS, FLOOR_PATTERNS, FURNITURE_MODELS, GARDEN_MODELS, GROUND_PATTERNS, MISC_MODELS, OUTFIT_MODELS, PRODUCE_FOR_GARDEN, WALL_PATTERNS,
@@ -480,7 +481,7 @@ describe('furniture (Muebles)', () => {
       if (f.rarity === 4) {
         expect(f.price, f.id).toBeUndefined();
         expect(f.minLevel, f.id).toBeUndefined();
-        expect(f.sources, f.id).toEqual([f.id === 'fu_book_lamp' ? 'friend' : 'box']); // Tula's shelf prize is earned reading
+        expect(f.sources, f.id).toEqual([SHELVES.some(q => q.prize === f.id) ? 'friend' : 'box']); // a shelf's prize is earned reading (or at the cinema)
         continue;
       }
       expect(f.price !== undefined, f.id).toBe(f.sources.includes('shop'));
@@ -502,8 +503,9 @@ describe('furniture (Muebles)', () => {
   it('most pieces are sold by Tito and in the boxes; every tier has pieces, plenty at level 1', () => {
     const sold = furniture.filter(f => f.price !== undefined);
     const boxed = furniture.filter(f => f.sources.includes('box'));
-    expect(sold.length / furniture.length).toBeGreaterThan(0.8);
-    expect(boxed.length / furniture.length).toBeGreaterThan(0.8);
+    const earned = furniture.filter(f => f.price === undefined && !f.sources.includes('box') && f.sources.includes('friend')); // prizes of Mora, Tula and the cinema
+    expect(sold.length / (furniture.length - earned.length)).toBeGreaterThan(0.8);
+    expect(boxed.length / (furniture.length - earned.length)).toBeGreaterThan(0.8);
     for (const t of SHOP_TIERS) expect(sold.some(f => f.minLevel === t), `tier ${t}`).toBe(true);
     expect(sold.filter(f => f.minLevel === 1 && !f.season).length).toBeGreaterThanOrEqual(CONFIG.room.shopSize * 2);
     for (const r of [1, 2, 3, 4] as Rarity[]) expect(boxed.some(f => f.rarity === r), `box rarity ${r}`).toBe(true);

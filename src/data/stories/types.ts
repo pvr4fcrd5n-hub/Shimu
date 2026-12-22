@@ -54,7 +54,7 @@ export interface ShelfMeta {
 export type SetId =
   | 'meadow' | 'forest' | 'beach' | 'sea' | 'underwater' | 'mountain' | 'clouds' | 'room' | 'town' | 'cave'
   // Cuentos de Lunaria (src/engine/library/lunaria/sets.ts says what each `time` means there)
-  | 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'silence' | 'lookout'
+  | 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'bedroom' | 'silence' | 'lookout'
   // the films of the cinema (./films/)
   | SkySetId | LifeSetId;
 export type TimeId = 'day' | 'sunset' | 'night';

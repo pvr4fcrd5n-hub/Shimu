@@ -19,6 +19,8 @@ export type SpotService =
   | 'potions'
   /** The Biblioteca Mágica: the stories that fly, and reading them. */
   | 'library'
+  /** The Cine Luciérnaga: one short film a day. */
+  | 'cinema'
   /** A place to fish (Pesca): the player stands on the spot and casts to `cast`. */
   | 'fishing'
   /** Doctora Luna's games table (Juegos de pensar). */

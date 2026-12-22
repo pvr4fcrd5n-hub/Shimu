@@ -276,7 +276,10 @@ describe('Aventuras: the least recently offered quest comes first', () => {
     const after = days.slice(20);
     // never offered before, so they come first (two goals one action finishes may wait a day)
     expect(after[0]!.picks.some(q => bosque.includes(q.template))).toBe(true);
-    const within = Math.ceil(bosque.length / CONFIG.islandQuest.perDayBoosted) + 2;
+    // they share those days with whatever the other islands had not offered yet
+    const before = new Set(days.slice(0, 20).flatMap(d => d.picks.map(q => q.template)));
+    const unseen = new Set([...bosque, ...after.flatMap(d => d.picks.map(q => q.template)).filter(id => !before.has(id))]);
+    const within = Math.ceil(unseen.size / CONFIG.islandQuest.perDayBoosted) + 2;
     for (const id of bosque) {
       const at = after.findIndex(d => d.picks.some(q => q.template === id));
       expect(at, id).toBeGreaterThanOrEqual(0);

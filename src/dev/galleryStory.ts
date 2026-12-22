@@ -24,6 +24,14 @@ const CUT_COLORS: Record<string, string> = {
   boat: '#6FB7E8', whale: '#6FA8E0', octopus: '#F08FB8', book: '#8E6BC4', island: '#8FD67E', kite: '#F59A6A', lamp: '#C9785E',
 };
 
+/** Three sample families of players for the Cuentos de Lunaria. */
+const FAMS: AvatarSpec[][] = [
+  [{ species: 'conejito', fur: '#F6D3DF', belly: '#FFF6F0', accent: '#FF9CC0', eyes: 'sparkle' }, { species: 'gatito', fur: '#F7C08A', belly: '#FFF6E8', accent: '#F28CA8', eyes: 'oval' }, { species: 'unicornio', fur: '#FDEBFA', belly: '#FFFFFF', accent: '#A98BE0', eyes: 'sparkle' }],
+  [{ species: 'panda', fur: '#FFFFFF', belly: '#FFFFFF', accent: '#5A4C6E', eyes: 'dot' }, { species: 'ajolote', fur: '#FFB8CE', belly: '#FFF0F4', accent: '#F0708F', eyes: 'oval' }, { species: 'zorrito', fur: '#F29A5C', belly: '#FFF3E0', accent: '#8A4A3C', eyes: 'oval' }],
+  [{ species: 'osito', fur: '#8E5E4A', belly: '#F2D9B8', accent: '#F28CA8', eyes: 'dot' }, { species: 'perrito', fur: '#C9B4F4', belly: '#FFFFFF', accent: '#7E5CB4', eyes: 'sparkle' }, { species: 'conejito', fur: '#9BC8F0', belly: '#FFFFFF', accent: '#5B86D8', eyes: 'sleepy' }],
+];
+const sample = (n: number): FamilyCast => { const [a, b, c] = FAMS[n]; return { a: { name: 'Mía', avatar: a, outfit: {} }, b: { name: 'Vale', avatar: b, outfit: {} }, c: { name: 'Caro', avatar: c, outfit: {} }, bro: '', pa: '', ma: '', fox: '', boy: '' }; };
+
 export async function showStory(stage: Stage, view: string, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
   stage.sea.mesh.visible = false; stage.sky.group.visible = false;
   stage.renderer.setClearColor('#2E3168');
@@ -89,13 +97,8 @@ export async function showStory(stage: Stage, view: string, params: URLSearchPar
   }
   // ?view=cast&who=fai,a,b,c,bro,papa,mama,abuela&fam=0|1|2&act=wave&mood=happy    the people of Lunaria in a row (fam = three sample families)
   if (view === 'cast') {
-    const FAMS: AvatarSpec[][] = [
-      [{ species: 'conejito', fur: '#F6D3DF', belly: '#FFF6F0', accent: '#FF9CC0', eyes: 'sparkle' }, { species: 'gatito', fur: '#F7C08A', belly: '#FFF6E8', accent: '#F28CA8', eyes: 'oval' }, { species: 'unicornio', fur: '#FDEBFA', belly: '#FFFFFF', accent: '#A98BE0', eyes: 'sparkle' }],
-      [{ species: 'panda', fur: '#FFFFFF', belly: '#FFFFFF', accent: '#5A4C6E', eyes: 'dot' }, { species: 'ajolote', fur: '#FFB8CE', belly: '#FFF0F4', accent: '#F0708F', eyes: 'oval' }, { species: 'zorrito', fur: '#F29A5C', belly: '#FFF3E0', accent: '#8A4A3C', eyes: 'oval' }],
-      [{ species: 'osito', fur: '#8E5E4A', belly: '#F2D9B8', accent: '#F28CA8', eyes: 'dot' }, { species: 'perrito', fur: '#C9B4F4', belly: '#FFFFFF', accent: '#7E5CB4', eyes: 'sparkle' }, { species: 'conejito', fur: '#9BC8F0', belly: '#FFFFFF', accent: '#5B86D8', eyes: 'sleepy' }],
-    ];
-    const [a, b, c] = FAMS[Number(params.get('fam') ?? 0)], who = (params.get('who') ?? 'fai').split(','), gap = Number(params.get('gap') ?? 1.25);
-    const family: FamilyCast = { a: { name: 'Mía', avatar: a, outfit: {} }, b: { name: 'Vale', avatar: b, outfit: {} }, c: { name: 'Caro', avatar: c, outfit: {} }, bro: '', pa: '', ma: '', fox: '', boy: '' };
+    const who = (params.get('who') ?? 'fai').split(','), gap = Number(params.get('gap') ?? 1.25);
+    const family = sample(Number(params.get('fam') ?? 0));
     const tale = { ...STORIES[0], cast: LUNARIA_CAST, pages: [], quiz: [] } as Story;
     who.forEach((id, i) => {
       const s = makeActor(id, tale, { you: null, pet: null, family }, 0.1 + i * 0.13);
@@ -167,7 +170,7 @@ export async function showStory(stage: Stage, view: string, params: URLSearchPar
     story = { ...STORIES[0], pages: [{ text: '', scene: { set, time, cast: [{ who: 'mora', x: -0.4, z: 0.2, does: 'wave' }, { who: 'lumi', x: 0.4, z: 0, does: 'cheer' }] } }], quiz: [] };
   } else story = await loadStory(params.get('id') ?? 'farolito');
   if (!story) throw new Error('no such story');
-  book.load(story, { you: { avatar: { species: 'conejito', fur: '#F6D3DF', belly: '#FFF6F0', accent: '#FF9CC0', eyes: 'sparkle' }, outfit: {} }, pet: null });
+  book.load(story, { you: { avatar: { species: 'conejito', fur: '#F6D3DF', belly: '#FFF6F0', accent: '#FF9CC0', eyes: 'sparkle' }, outfit: {} }, pet: null, family: sample(Number(params.get('fam') ?? 0)) });
   const page = Number(params.get('page') ?? 1);
   if (page > 0) book.open(page);
   extras.push((dt, t) => {

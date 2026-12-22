@@ -1,6 +1,7 @@
-/** The library's prize for the casita: a lamp that is an open book with the night of a story coming out of it. */
+/** The library's prizes for the casita: a lamp that is an open book, and the Moon Mirror of the Cuentos de Lunaria. */
 import * as THREE from 'three';
 import { Geo } from '../../kit/geo';
+import { CY, RX, RY, frame, moons, plates } from '../../library/lunaria/mirrorShapes';
 import { MAT } from '../../kit/material';
 import { TAU } from '../../kit/math';
 import { defineModels, type Model, type Params } from '../types';
@@ -48,4 +49,37 @@ function bookLamp(p: Params): Model {
   };
 }
 
-defineModels({ fu_book_lamp: bookLamp });
+/** The Moon Mirror, 2 × 1 cells, 1.3 tall, with its seven moons. c0 silver, c1 glass. Every now and then the glass moves like a pond. */
+function moonMirror(p: Params): Model {
+  const silver = colorP(p, 'c0', '#D9DAF0'), water = colorP(p, 'c1', '#8FB4EC'), K = 0.94;
+  const h = new Geo(), s = new Geo(), a = new Geo(), b = new Geo();
+  frame(a, silver); plates(a, 7, silver);
+  moons(b, 7, { foxes: true });
+  const deep = new THREE.Color(shade(water, 0.12)), top = new THREE.Color(lighten(water, 0.62)), out = new THREE.Color(), white = new THREE.Color('#FFFFFF');
+  b.add(new THREE.RingGeometry(0.0001, 1, 48, 12), { at: [0, CY, 0.022], s: [RX + 0.004, RY + 0.004, 1], glow: 0.35, c: { fn: q => {
+    const u = Math.min(1, Math.max(0, (q.y + q.x * 0.4 + 1) / 2)), w = Math.abs(q.x * 0.8 + q.y * 0.6 - 0.18); // a slanted gleam across the glass
+    return out.copy(deep).lerp(top, u).lerp(white, w < 0.14 ? 0.6 : w < 0.2 ? 0.25 : 0);
+  } } });
+  h.merge(a, { s: K }); s.merge(b, { s: K });
+  return {
+    hard: h, soft: s, thumb: { y: 0.66 },
+    dyn: () => {
+      const grp = new THREE.Group(), ring = new Geo(), star = new Geo();
+      ring.add(new THREE.TorusGeometry(1, 0.05, 5, 40), { c: '#F3F0FF', glow: 0.7 });
+      star.star(0.03, 0.012, { c: '#FFF3C0', glow: 0.95 });
+      const rg = ring.build(), sg = star.build();
+      const make = (g: THREE.BufferGeometry): THREE.Mesh => { const m = new THREE.Mesh(g, MAT.lit); m.castShadow = false; m.visible = false; grp.add(m); return m; };
+      const rings = [0, 1, 2].map(() => make(rg)), stars = [0, 1, 2, 3, 4].map(() => make(sg));
+      grp.position.set(0, CY * K, 0.03 * K);
+      const update = (_dt: number, t: number): void => {
+        const u = (t % 13) / 4.5; // it wakes for a few seconds and goes back to sleep
+        rings.forEach((m, i) => { const k = u * 1.5 - i * 0.28; m.visible = k > 0.02 && k < 1; if (m.visible) m.scale.set(RX * K * k * 0.94, RY * K * k * 0.94, Math.max(0.03, 0.22 * (1 - k))); });
+        stars.forEach((m, i) => { const k = u * 1.3 - 0.15 - i * 0.09, q = i * 2.4; m.visible = k > 0 && k < 1; if (m.visible) { m.position.set(Math.sin(q) * RX * (0.2 + k * 0.45), Math.cos(q) * RY * (0.2 + k * 0.45), 0.03 + k * 0.12); m.rotation.z = t + i; m.scale.setScalar(Math.sin(k * Math.PI)); } });
+      };
+      update(0, 2.2);
+      return { obj: grp, update };
+    },
+  };
+}
+
+defineModels({ fu_book_lamp: bookLamp, fu_moon_mirror: moonMirror });

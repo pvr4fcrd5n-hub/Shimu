@@ -13,38 +13,59 @@ function finish(m: THREE.MeshLambertMaterial, key: string, code: string, vertex?
   const base = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
-    if (vertex) {
+    if (vertex !== undefined) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvLocal = position;\n${vertex}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;');
     }
     sh.uniforms.uTimeF = FX.uTime;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTimeF;').replace('#include <opaque_fragment>', `${code}\n#include <opaque_fragment>`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTimeF;\nuniform mat3 normalMatrix;').replace('#include <opaque_fragment>', `${code}\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `shimu-lunaria-${key}`;
   return m;
 }
 
-const facets = (tint: string, clear: number, shine: number): string => /* glsl */ `
+/**
+ * Cut crystal. Every rounded part gets the 26 faces of a cut gem (the nearest of 26 directions, so the cut does
+ * not depend on the mesh and does not swim when it moves): each face has one tone, a bright line where two
+ * meet, and the colour of the part itself deepens in the shade. Eyes, nose and mouth are dark paint: they stay
+ * as they are, so the face is always easy to read. (`vLocal` carries the normal of the part.)
+ */
+const facets = (o: { clear: number; shine: number; deep: number; line: number; dull: number }): string => /* glsl */ `
 {
-  vec3 vd = normalize( vViewPosition );
+  const mat3 TILT = mat3( 0.970, 0.150, -0.190, -0.127, 0.984, 0.129, 0.206, -0.101, 0.973 );
+  vec3 q = normalize( vLocal ) * TILT, a = abs( q ), best = vec3( 0.0 );
+  float m1 = 0.0, m2 = 0.0, d;
+  vec3 c[7];
+  c[0] = vec3( 1.0, 0.0, 0.0 ); c[1] = c[0].yxy; c[2] = c[0].yyx;
+  c[3] = vec3( 0.7071, 0.7071, 0.0 ); c[4] = c[3].xzx; c[5] = c[3].zxx; c[6] = vec3( 0.5774 );
+  for ( int i = 0; i < 7; i ++ ) {
+    d = dot( a, c[i] );
+    if ( d > m1 ) { m2 = m1; m1 = d; best = c[i]; } else if ( d > m2 ) m2 = d;
+  }
+  vec3 face = normalize( normalMatrix * ( TILT * ( best * sign( q ) ) ) );
+  vec3 vd = normalize( vViewPosition ), base = diffuseColor.rgb;
   float f = 1.0 - saturate( dot( normal, vd ) );
-  vec3 h = normalize( vd + vec3( -0.35, 0.8, 0.5 ) );
-  float sp = pow( saturate( dot( normal, h ) ), 22.0 );
-  float band = 0.5 + 0.5 * sin( normal.x * 9.0 + normal.y * 14.0 + uTimeF * 0.7 );
-  outgoingLight = mix( outgoingLight, ${tint}, 0.34 );
-  outgoingLight += ${tint} * ( pow( f, 2.0 ) * 0.7 + band * 0.12 ) + vec3( 1.0 ) * sp * ${shine.toFixed(2)};
-  diffuseColor.a = saturate( ${clear.toFixed(2)} + 0.55 * pow( f, 1.4 ) + sp );
+  float play = sin( dot( face, vec3( 9.0, 14.0, 5.0 ) ) + uTimeF * 0.6 );
+  float tone = smoothstep( 0.12, 0.92, 0.5 + 0.5 * dot( face, vec3( -0.40, 0.76, 0.51 ) ) + 0.14 * play );
+  float sp = pow( saturate( dot( face, normalize( vd + vec3( -0.35, 0.75, 0.5 ) ) ) ), 26.0 ) + 0.5 * pow( saturate( dot( normal, normalize( vd + vec3( -0.5, 0.9, 0.4 ) ) ) ), 60.0 );
+  float line = 1.0 - smoothstep( 0.004, 0.022, m1 - m2 );
+  float ink = 1.0 - smoothstep( 0.10, 0.24, dot( base, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+  vec3 gem = outgoingLight * mix( mix( vec3( 1.0 ), base * base, ${o.deep.toFixed(2)} ), vec3( 1.02 ), tone );
+  gem *= 1.0 - 0.3 * smoothstep( 0.3, 0.62, f ) * ( 1.0 - smoothstep( 0.72, 0.95, f ) );
+  gem += mix( base, vec3( 1.0 ), 0.55 ) * ( line * ${o.line.toFixed(2)} + smoothstep( 0.7, 1.0, f ) * 0.45 * ${(1 - o.dull).toFixed(2)} ) + vec3( 1.0 ) * sp * ${o.shine.toFixed(2)};
+  gem = mix( gem, outgoingLight, ${o.dull.toFixed(2)} );
+  outgoingLight = mix( gem, outgoingLight, ink );
+  diffuseColor.a = max( ink, saturate( ${o.clear.toFixed(2)} + 0.3 * f + 0.3 * line + sp ) );
 }
 `;
-/** The foxes of Lunaria: cut crystal, clear in the middle and bright on its edges. */
-export const CRYSTAL = finish(softMaterial({ wrap: 0.7, rim: 1.6, selfGlow: 0.24, transparent: true }), 'crystal', facets('vec3( 0.72, 0.93, 1.0 )', 0.62, 0.9));
+/** The foxes of Lunaria: cut crystal, coloured by its own fur, bright on its edges. */
+export const CRYSTAL = finish(softMaterial({ wrap: 0.7, rim: 0.6, selfGlow: 0.16, transparent: true }), 'crystal', facets({ clear: 0.86, shine: 0.4, deep: 0.95, line: 0.3, dull: 0 }), 'vLocal = normal;');
 /** The same crystal clouded over, when hardly anybody says its name. */
-export const CLOUDED = finish(softMaterial({ wrap: 0.8, rim: 0.5, selfGlow: 0.12, transparent: true }), 'clouded', facets('vec3( 0.62, 0.62, 0.70 )', 0.86, 0.12));
-CRYSTAL.flatShading = true; CLOUDED.flatShading = true;
+export const CLOUDED = finish(softMaterial({ wrap: 0.8, rim: 0.4, selfGlow: 0.12, transparent: true }), 'clouded', facets({ clear: 0.94, shine: 0.05, deep: 0.6, line: 0.1, dull: 0.35 }), 'vLocal = normal;');
 
 const glass = (live: number): string => /* glsl */ `
 {
-  float d = length( ( vLocal.xy - vec2( 0.0, 0.72 ) ) * vec2( 1.25, 1.0 ) );
+  float d = length( ( vLocal.xy - vec2( 0.0, 0.76 ) ) * vec2( 1.25, 1.0 ) );
   float ring = sin( d * 46.0 - uTimeF * 4.2 ) * exp( -d * 3.0 ) * ${live.toFixed(2)};
   float sheen = smoothstep( 0.86, 1.0, sin( vLocal.x * 3.4 + vLocal.y * 2.6 - ${live > 0 ? 'uTimeF * 0.9' : '0.8'} ) );
   outgoingLight += vec3( 0.55, 0.62, 0.95 ) * ring * 0.55 + vec3( 0.75, 0.88, 1.0 ) * sheen * 0.3 + vec3( 0.35, 0.3, 0.7 ) * max( 0.0, 0.5 - d ) * ${(live * 0.7).toFixed(2)};

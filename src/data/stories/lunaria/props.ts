@@ -1,5 +1,48 @@
 /** The things of the Cuentos de Lunaria, drawn in src/engine/library/lunaria/props.ts. */
-import { type PropDef } from '../propDef';
+import { p, type PropDef } from '../propDef';
 
 export const LUNARIA_DEFS = {
+  // ── the attic and the violet land ──
+  trunk: p('trunk', 'baúl', 'trunk'),
+  hat_boxes: p('hat_boxes', 'sombreros', 'hats'),
+  lunaria_sign: p('lunaria_sign', 'letrero', 'sign'),
+  big_firefly: p('big_firefly', 'luciérnaga', 'firefly'),
+  jar: p('jar', 'frasco', 'jar'),
+  star_dust: p('star_dust', 'polvo de estrella', 'stardust'),
+  moon_ray: p('moon_ray', 'rayo de luna', 'moonbeam'),
+  work_table: p('work_table', 'mesa', 'table'),
+  notebook: p('notebook', 'libreta', 'notebook'),
+  big_loom: p('big_loom', 'telar', 'loom'),
+  yarn: p('yarn', 'estambre', 'yarn'),
+  silver_net: p('silver_net', 'red', 'net'),
+  hammock: p('hammock', 'hamaca', 'hammock'),
+  silver_thread: p('silver_thread', 'hilo de plata', 'silver thread'),
+  name_fish: p('name_fish', 'nombre', 'name'),
+  name_bird: p('name_bird', 'nombre', 'name'),
+  smoke_raven: p('smoke_raven', 'cuervo de humo', 'smoke raven'),
+  gold_drop: p('gold_drop', 'gota dorada', 'golden drop'),
+  // ── mirrors ──
+  empty_frame: p('empty_frame', 'marco', 'frame'),
+  broken_mirror: p('broken_mirror', 'espejo roto', 'broken mirror'),
+  shards: p('shards', 'pedazos de espejo', 'pieces of mirror'),
+  stitched_mirror: p('stitched_mirror', 'espejo', 'mirror'),
+  mirror_piece: p('mirror_piece', 'pedacito de espejo', 'piece of mirror'),
+  // ── at home ──
+  dinner_table: p('dinner_table', 'mesa', 'table'),
+  water_jug: p('water_jug', 'jarra', 'jug'),
+  phone: p('phone', 'teléfono', 'phone'),
+  choco_pot: p('choco_pot', 'olla de chocolate', 'chocolate pot'),
+  soup_bowl: p('soup_bowl', 'caldo', 'soup'),
+  broom: p('broom', 'escoba', 'broom'),
+  flowerpot: p('flowerpot', 'maceta', 'flowerpot'),
+  thermometer: p('thermometer', 'termómetro', 'thermometer'),
+  syrup: p('syrup', 'jarabe', 'syrup'),
+  sea_window: p('sea_window', 'ventana', 'window'),
+  bedroom_window: p('bedroom_window', 'ventana', 'window'),
+  study_book: p('study_book', 'libro', 'book'),
+  sums: p('sums', 'cuaderno', 'notebook'),
+  guitar: p('guitar', 'guitarra', 'guitar'),
+  roof_edge: p('roof_edge', 'techo', 'roof'),
+  suitcase: p('suitcase', 'maleta', 'suitcase'),
+  sick_bed: p('sick_bed', 'cama', 'bed'),
 } satisfies Record<string, PropDef>;
