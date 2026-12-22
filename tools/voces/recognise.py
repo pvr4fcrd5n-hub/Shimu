@@ -7,6 +7,7 @@
 The first form prints one line of JSON for each file: {"file", "seconds", "text", "words": [{"w", "s", "e"}]}.
 cut.mjs and check.mjs call it (VOCES_PYTHON says which python has the library). A long recording is listened
 to in pieces cut at its pauses: over a list of loose words the recogniser skips some if it hears it whole.
+VOCES_BEAM=1 is about three times faster and good enough to find where known words are (cut.mjs has the text).
 """
 import glob, json, os, subprocess, sys
 
@@ -53,7 +54,7 @@ def listen(sound, lang, least=16, most=27):
     pad, words, text = RATE // 2, [], []
     edges = pieces(sound, least, most)
     for a, b in zip(edges, edges[1:]):
-        parts, _ = whisper.transcribe(np.pad(sound[a:b], pad), language=lang, beam_size=5, word_timestamps=True, condition_on_previous_text=False)
+        parts, _ = whisper.transcribe(np.pad(sound[a:b], pad), language=lang, beam_size=int(os.environ.get("VOCES_BEAM", "5")), word_timestamps=True, condition_on_previous_text=False)
         for p in parts:
             text.append(p.text.strip())
             for w in p.words or []:
