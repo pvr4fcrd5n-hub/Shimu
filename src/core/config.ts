@@ -342,7 +342,10 @@ export const CONFIG = {
       1: { pearls: 12, stars: 1, xp: 14 },
       2: { pearls: 16, stars: 1, xp: 20 },
       3: { pearls: 24, stars: 2, xp: 30 },
-    } as Record<1 | 2 | 3, { pearls: number; stars: number; xp: number }>,
+      4: { pearls: 20, stars: 3, xp: 24 },
+    } as Record<1 | 2 | 3 | 4, { pearls: number; stars: number; xp: number }>,
+    /** A story in chapters also pays each chapter, once, the first time it is read. */
+    chapter: { pearls: 6, xp: 8 },
     /** On top the first time when every question was right at the first try. */
     perfect: { pearls: 4 },
     /** Re-reading: once a day per story, and at most `againPerDay` stories a day. */
@@ -355,6 +358,8 @@ export const CONFIG = {
     /** Most times read that are counted, and most questions a story can report. */
     maxCount: 999,
     maxQuestions: 12,
+    /** Longest story, in pages (a mark further on is not a real one). */
+    maxPages: 60,
   },
 
   // ── Pesca: each fishing spot has a small school a day; a catch is a find (Mochila + Álbum). ──

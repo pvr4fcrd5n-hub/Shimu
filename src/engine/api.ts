@@ -5,6 +5,7 @@
  */
 import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
+import type { FamilyCast } from '../data/stories/family';
 import type { Story, StoryMeta } from '../data/stories/types';
 
 export type { SpotService };
@@ -107,6 +108,8 @@ export interface LibraryShow {
   books: { id: string; cover: StoryMeta['cover']; read: boolean }[];
   you: { avatar: AvatarSpec; outfit: EquippedOutfit } | null;
   pet: { look: CritterLook; outfit: EquippedOutfit } | null;
+  /** Who plays the family of the Cuentos de Lunaria (their stories say 'a', 'b', 'bro'…). */
+  family?: FamilyCast;
 }
 
 /**

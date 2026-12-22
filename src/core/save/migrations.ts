@@ -451,7 +451,7 @@ export function normalizeLibrary(v: unknown): LibraryState {
     return { n: int(val.n, 1, L.maxCount), last: isDayKey(val.last) ? val.last : '1970-01-01', right: int(val.right, 0, of), of };
   });
   const again = isObj(s.again) && isDayKey(s.again.day) ? { day: s.again.day, ids: ids(s.again.ids) } : null;
-  return { read, caught: ids(s.caught), caughtDay: dayOrNull(s.caughtDay), prizes: ids(s.prizes), again };
+  return { read, caught: ids(s.caught), caughtDay: dayOrNull(s.caughtDay), prizes: ids(s.prizes), again, marks: {} };
 }
 
 /** A pet of a species this version does not know is kept as stored up to this many characters of JSON. */

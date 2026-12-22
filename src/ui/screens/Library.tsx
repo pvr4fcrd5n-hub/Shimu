@@ -13,9 +13,10 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { StoryResult } from '../../core/library';
-import { library, pet as petOf, readAloud, type ShelfInfo, type StoryInfo } from '../../core/selectors';
+import { library, pet as petOf, readAloud, storyFamily, type ShelfInfo, type StoryInfo } from '../../core/selectors';
 import { petLook } from '../../data/pets';
 import { loadStory, type Story } from '../../data/stories';
+import { familyCast, familyNames } from '../../data/stories/family';
 import { perchOf } from '../../data/stories/perches';
 import { plainText } from '../../data/stories/read';
 import type { LibraryCue } from '../../engine/api';
@@ -53,6 +54,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
     const q = petOf(s, env, p.id);
     return { name: p.name, avatar: p.avatar, outfit: p.outfit, pet: q && q.state === 'pet' && q.species ? { look: petLook(q.species, q.variant), outfit: q.outfit } : null };
   }, [pid]);
+  const kin = useSave(s => storyFamily(s), []);
   const aloud = useSave(s => (pid ? readAloud(s, pid) : false), [pid]);
   const voice = useSave(s => s.settings.voice, []);
   const reduced = prefersReducedMotion();
@@ -69,7 +71,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
 
   const all = info?.shelves.flatMap(s => s.stories) ?? [];
   const sel = id ? all.find(s => s.id === id) ?? null : null;
-  const name = me?.name ?? '';
+  const family = familyCast(kin), names = familyNames(family, me?.name ?? '');
 
   // what the world's events and the timers see
   const live = useRef({ phase, page, story, quiz });
@@ -84,12 +86,12 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   const setPhase = (p: LibraryPhase): void => { live.current.phase = p; setPhaseState(p); };
 
   // ── who reads and which books are on the wing ──
-  const shown = JSON.stringify([all.filter(s => s.open).map(s => [s.id, s.times > 0]), me?.avatar, me?.outfit, me?.pet]);
+  const shown = JSON.stringify([all.filter(s => s.open).map(s => [s.id, s.times > 0]), me?.avatar, me?.outfit, me?.pet, kin]);
   useLayoutEffect(() => {
     if (!me) return;
     app.world.setLibrary({
       books: all.filter(s => s.open).map(s => ({ id: s.id, cover: s.cover, read: s.times > 0 })),
-      you: { avatar: me.avatar, outfit: me.outfit }, pet: me.pet,
+      you: { avatar: me.avatar, outfit: me.outfit }, pet: me.pet, family,
     });
   }, [shown]);
   useEffect(() => {
@@ -142,7 +144,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
     });
   };
   const tellPage = (st: Story, n: number): void => {
-    const text = plainText(st.pages[n - 1]!.text, name);
+    const text = plainText(st.pages[n - 1]!.text, names);
     setSaying(-1);
     app.audio.say(text, 'es', { onWord: i => setSaying(i), onEnd: () => setSaying(null) });
   };
@@ -307,7 +309,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
 
       {phase === 'read' && story && (
         <div class="s-lib__panel s-lib__page" ref={panel}>
-          <StoryText key={page} text={story.pages[page - 1]!.text} name={name} saying={saying} onWord={(es, en) => sayWord(es, en, true)} />
+          <StoryText key={page} text={story.pages[page - 1]!.text} names={names} saying={saying} onWord={(es, en) => sayWord(es, en, true)} />
           <div class="s-lib__turn">
             <IconButton icon="back" label="Página anterior" size="lg" onClick={prev} disabled={page === 1} />
             {voice && app.audio.ttsAvailable
@@ -325,7 +327,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
           {quiz.look ? (
             <>
               <p class="s-lib__look"><Icon name="search" size={26} />Casi. Aquí está la respuesta, léela otra vez:</p>
-              <StoryText text={story.pages[ask.page - 1]!.text} name={name} saying={null} onWord={(es, en) => sayWord(es, en, true)} />
+              <StoryText text={story.pages[ask.page - 1]!.text} names={names} saying={null} onWord={(es, en) => sayWord(es, en, true)} />
               <Button variant="primary" size="lg" icon="check" block onClick={() => { uiSound('tap'); setQuiz({ ...quiz, look: false }); }}>¡Ya sé!</Button>
             </>
           ) : (

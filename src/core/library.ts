@@ -30,7 +30,7 @@ export function shelfOf(data: Catalogs, id: string): ShelfMeta | null {
   return (story && data.library?.shelves.find(s => s.id === story.shelf)) || null;
 }
 
-export const newLibraryState = (): LibraryState => ({ read: {}, caught: [], caughtDay: null, prizes: [], again: null });
+export const newLibraryState = (): LibraryState => ({ read: {}, caught: [], caughtDay: null, prizes: [], again: null, marks: {} });
 
 export const timesRead = (p: Profile, id: string): number => (p.library && has(p.library.read, id) ? p.library.read[id].n : 0);
 
@@ -89,6 +89,7 @@ export function finishStory(save: SaveFile, ctx: Ctx, profileId: ProfileId, id: 
   }
   const times = Math.min(C.maxCount, timesRead(p, id) + 1);
   st.read[id] = { n: times, last: ctx.day, right, of };
+  delete st.marks[id];
 
   const shelf = shelfOf(ctx.data, id);
   let shelfDone: string | null = null;
@@ -104,6 +105,43 @@ export function finishStory(save: SaveFile, ctx: Ctx, profileId: ProfileId, id: 
   bumpStat(p, STORIES_STAT);
   islandEvent(save, ctx, p.id, { type: 'story', story: id });
   return ok({ story: id, first, times, perfect, reward: granted.ok ? granted.value : reward, shelfDone, prize });
+}
+
+export interface MarkResult {
+  story: string;
+  /** Page to go on from. */
+  page: number;
+  /** Chapters finished so far, in this reading or an earlier one that was started over. */
+  done: number;
+  /** What the chapter just finished paid (empty: none, or read before). */
+  reward: Reward;
+}
+
+/**
+ * Where the player is in a story with chapters: on `page`, with `chapter` chapters finished in this
+ * reading. The first time a chapter is finished in the first reading, it pays (once, even if the story is
+ * started over); the last chapter is finished with `finishStory`.
+ */
+export function markStory(
+  save: SaveFile, ctx: Ctx, profileId: ProfileId, id: string, at: { page: number; chapter: number; right: number; of: number },
+): Result<MarkResult> {
+  const C = CONFIG.library;
+  const p = getProfile(save, profileId);
+  const story = storyOf(ctx.data, id);
+  if (!p || !story) return fail('not_found');
+  if (!storyOpen(p, ctx.data, id)) return fail('locked');
+  const parts = story.parts ?? 0, whole = (n: number, min: number, max: number): boolean => Number.isInteger(n) && n >= min && n <= max;
+  const before = p.library && has(p.library.marks, id) ? p.library.marks[id].done : 0;
+  if (!whole(at.page, 1, C.maxPages) || !whole(at.chapter, 0, Math.min(parts - 1, before + 1)) || !whole(at.of, 0, C.maxQuestions) || !whole(at.right, 0, at.of)) return fail('invalid');
+  const st = p.library ?? (p.library = newLibraryState());
+  const done = Math.max(before, at.chapter);
+  st.marks[id] = { page: at.page, done, right: at.right, of: at.of };
+  let reward: Reward = {};
+  if (done > before && timesRead(p, id) === 0) {
+    const granted = grantReward(save, ctx, p.id, { ...C.chapter }, 'friend', story.title);
+    reward = granted.ok ? granted.value : {};
+  }
+  return ok({ story: id, page: at.page, done, reward });
 }
 
 export interface CatchBookResult { story: string; reward: Reward }

@@ -1,26 +1,33 @@
 /**
  * A page's text, ready to show and to say. `[luna|moon]` marks a word to tap (Spanish on the page,
- * English in the ear); `{nombre}` is the player's name.
+ * English in the ear); `{nombre}` is the player's name and the Cuentos de Lunaria have the family's
+ * (`familyNames`, ./family.ts); a line break is a new paragraph; `*…*` is said in a whisper.
  */
+import type { FamilyNames } from './family';
 
-/** A run of text: plain, or a marked word with its English. */
-export interface TextSeg { text: string; en?: string }
+/** A run of text: plain, or a marked word with its English; `soft` when it is whispered. */
+export interface TextSeg { text: string; en?: string; soft?: true }
 
-const MARK = /\[([^\]|]+)\|([^\]]+)\]/g;
+const TOKEN = /\[([^\]|]+)\|([^\]]+)\]|\*/g;
 
-export const storyText = (text: string, name: string): string => text.replace(/\{nombre\}/g, name);
+/** The text with everybody's name in its place (a name nobody knows stays in braces, so a test sees it). */
+export const storyText = (text: string, names: FamilyNames): string => text.replace(/\{(\w+)\}/g, (all, k: string) => names[k] ?? all);
 
-export function textSegs(text: string, name: string): TextSeg[] {
-  const src = storyText(text, name), out: TextSeg[] = [];
-  let at = 0;
-  for (const m of src.matchAll(MARK)) {
-    if (m.index > at) out.push({ text: src.slice(at, m.index) });
-    out.push({ text: m[1]!, en: m[2]! });
+export function textSegs(text: string, names: FamilyNames): TextSeg[] {
+  const src = storyText(text, names), out: TextSeg[] = [];
+  let at = 0, soft = false;
+  const push = (t: string, en?: string): void => { if (t) out.push({ text: t, ...(en ? { en } : {}), ...(soft ? { soft: true as const } : {}) }); };
+  for (const m of src.matchAll(TOKEN)) {
+    push(src.slice(at, m.index));
+    if (m[0] === '*') soft = !soft; else push(m[1]!, m[2]!);
     at = m.index + m[0].length;
   }
-  if (at < src.length) out.push({ text: src.slice(at) });
+  push(src.slice(at));
   return out;
 }
+
+/** The runs of every paragraph of a page. */
+export const paragraphs = (text: string, names: FamilyNames): TextSeg[][] => text.split('\n').map(p => textSegs(p, names));
 
 /**
  * The same runs with the signs that touch a marked word handed to it (`pre` "¡", `post` "."), so a line
@@ -37,8 +44,8 @@ export function joinSigns(segs: TextSeg[]): (TextSeg & { pre?: string; post?: st
   return out.filter(s => s.text);
 }
 
-/** The page as it is read aloud. */
-export const plainText = (text: string, name: string): string => textSegs(text, name).map(s => s.text).join('');
+/** The page as it is read aloud (paragraphs stay on their own lines: the voice rests between them). */
+export const plainText = (text: string, names: FamilyNames): string => textSegs(text, names).map(s => s.text).join('');
 
 /** Splits a run into words and what is between them; words are runs of letters and digits (as the voice counts them). */
 export const splitWords = (text: string): { t: string; word: boolean }[] =>

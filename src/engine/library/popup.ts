@@ -112,6 +112,7 @@ const FX_COLORS: Record<SceneFx, string[]> = {
   stars: ['#FFE27A', '#FFF6CF', '#FFD25E'], snow: ['#FFFFFF', '#EEF5FF'], rain: ['#9ADCF7', '#C4EDFC'], bubbles: ['#D9F7FF', '#FFFFFF', '#B8ECF7'],
   petals: ['#FF9CC0', '#FFC4D8', '#FFE0EA'], leaves: ['#8FD67E', '#F7C35C', '#F59A6A'], fireflies: ['#FFF08A', '#E9FF9E'], sparkles: ['#FFFFFF', '#FFE98A', '#C9B4F4'],
   hearts: ['#FF8FB4', '#FFB8D2', '#F0606A'], notes: ['#8E7BC9', '#3FAFC0', '#E86A9E'], zzz: ['#FFFFFF', '#D9DCFF'],
+  lights: ['#FFE27A', '#FFF3C4', '#FFC94F'], dust: ['#FFF6DA', '#FFE9B8'], mist: ['#FFFFFF', '#E3EAFF'],
 };
 const fxGeo = new Map<string, THREE.BufferGeometry>();
 function shapeOf(kind: SceneFx): THREE.BufferGeometry {

@@ -145,7 +145,29 @@ export interface FamilyOptions {
   maxStudyQuestsPerDay: number;
   /** Goals a 'grande' player adds for themself ("Mis metas") wait for a parent's OK before paying. */
   selfTasksNeedApproval: boolean;
+  /** Cuentos de Lunaria: who is who in the family's own stories (v9). Absent = the book's own names. */
+  storyFamily?: StoryFamily;
 }
+
+/** Who a heroine is: a player of this family, or only a name (she plays on a device that is not linked). */
+export type Heroine = { id: ProfileId } | { name: string };
+
+/**
+ * The people of the Cuentos de Lunaria, as the family named them in Zona de papás. The names live only
+ * here, in the family's own save: the stories in the repository say {a}, {b}, {bro}… Absent parts keep
+ * the book's own name.
+ */
+export interface StoryFamily {
+  /** The twin who climbs trees; the twin who keeps pretty words; the older cousin with the long braid. */
+  a?: Heroine; b?: Heroine; c?: Heroine;
+  /** The older brother, the dad, the mom, the crystal fox's new name and the boy of the mirrors. */
+  bro?: string; pa?: string; ma?: string; fox?: string; boy?: string;
+}
+
+/** One heroine, decided: a player (with their look), only a name, or nobody (`name` ''). */
+export interface HeroineView { id: ProfileId | null; name: string; avatar: AvatarSpec | null; outfit: EquippedOutfit }
+/** `StoryFamily` decided (src/core/selectors.ts `storyFamily`). Names are '' where the book's own name stays. */
+export interface StoryFamilyView { a: HeroineView; b: HeroineView; c: HeroineView; bro: string; pa: string; ma: string; fox: string; boy: string }
 
 export type TaskCategory = 'hogar' | 'estudio' | 'lectura' | 'cuerpo' | 'familia' | 'creatividad' | 'habito' | 'otro';
 
@@ -340,6 +362,17 @@ export interface LibraryState {
   prizes: string[];
   /** Stories paid again today (re-reading). */
   again: { day: DayKey; ids: string[] } | null;
+  /** Stories in chapters left halfway (v9): gone when the story is finished. */
+  marks: Record<string, StoryMark>;
+}
+
+export interface StoryMark {
+  /** Page (from 1) to go on from. */
+  page: number;
+  /** Chapters finished so far (0 … chapters − 1): they were paid, if it was the first reading. */
+  done: number;
+  /** Questions right at the first try so far, and how many were asked. */
+  right: number; of: number;
 }
 
 /** A player's pet (rules in src/core/pet.ts, looks in src/data/pets.ts). */

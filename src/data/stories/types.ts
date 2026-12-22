@@ -26,11 +26,15 @@ export interface StoryMeta {
   english: string;
   /** Which shelf it lives on (`SHELVES`). */
   shelf: string;
-  /** 1 = a new reader, 2 = reads alone, 3 = long and with a mystery. */
-  level: 1 | 2 | 3;
+  /** 1 = a new reader, 2 = reads alone, 3 = long and with a mystery, 4 = in chapters, for several days. */
+  level: 1 | 2 | 3 | 4;
   cover: { color: Hex; trim: Hex; emblem: EmblemId };
   /** It flew away: it must be caught on the island before it is on the shelf. */
   wild?: boolean;
+  /** Level 4: how many chapters it has (`StoryBody.chapters` has as many). Each one pays a little the first time. */
+  parts?: number;
+  /** Who is in it, under the title: 'Con {a} y {b}' (the family's own names are put in when it is shown). */
+  starring?: string;
 }
 
 export interface ShelfMeta {
@@ -38,15 +42,23 @@ export interface ShelfMeta {
   name: string;
   /** Given once, when every story of the shelf was read. */
   prize: string;
+  /** Its stories are films: they are watched in the island's cinema and not on the library's shelves. */
+  film?: true;
 }
 
 // ───────────── scenes ─────────────
 
 /** The paper background that stands up behind the page. */
-export type SetId = 'meadow' | 'forest' | 'beach' | 'sea' | 'underwater' | 'mountain' | 'clouds' | 'room' | 'town' | 'cave';
+export type SetId =
+  | 'meadow' | 'forest' | 'beach' | 'sea' | 'underwater' | 'mountain' | 'clouds' | 'room' | 'town' | 'cave'
+  // Cuentos de Lunaria (src/engine/library/lunaria.ts); they have their own light and take no `time`
+  | 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'silence' | 'lookout';
 export type TimeId = 'day' | 'sunset' | 'night';
 /** What moves in the air. */
-export type SceneFx = 'stars' | 'snow' | 'rain' | 'bubbles' | 'petals' | 'leaves' | 'fireflies' | 'sparkles' | 'hearts' | 'notes' | 'zzz';
+export type SceneFx =
+  | 'stars' | 'snow' | 'rain' | 'bubbles' | 'petals' | 'leaves' | 'fireflies' | 'sparkles' | 'hearts' | 'notes' | 'zzz'
+  /** Little lights that rise and swirl (stars let out of their jars, names flying home); dust in a ray of light; low mist. */
+  | 'lights' | 'dust' | 'mist';
 
 /** What a character is doing. (Paper characters bob, shake, spin or sleep: the nearest thing is used.) */
 export type ActId =
@@ -55,11 +67,23 @@ export type MoodId = 'happy' | 'sad' | 'sleepy' | 'surprise' | 'angry';
 
 /** Paper characters with a face, for things that come alive. */
 export type CutoutId =
-  | 'star' | 'cloud' | 'moon' | 'sun' | 'drop' | 'seed' | 'seed_root' | 'seedling' | 'bud' | 'sunflower' | 'leaf' | 'snowflake' | 'lighthouse' | 'boat' | 'whale' | 'octopus' | 'book' | 'island' | 'kite' | 'lamp';
+  | 'star' | 'cloud' | 'moon' | 'sun' | 'drop' | 'seed' | 'seed_root' | 'seedling' | 'bud' | 'sunflower' | 'leaf' | 'snowflake' | 'lighthouse' | 'boat' | 'whale' | 'octopus' | 'book' | 'island' | 'kite' | 'lamp'
+  // Cuentos de Lunaria
+  | 'spark' | 'spark_out' | 'weaver' | 'swallower' | 'echo' | 'pillow';
 
-/** How a story's own character looks. Island friends, 'lumi', 'you' and 'pet' need no entry. */
+/**
+ * How a story's own character looks. Island friends, 'lumi', 'you' and 'pet' need no entry, and neither
+ * do the family of the Cuentos de Lunaria (`RoleId`, src/data/stories/family.ts).
+ */
 export type CastLook =
-  | { critter: AnySpeciesId; fur?: Hex; belly?: Hex; accent?: Hex; eyes?: 'dot' | 'oval' | 'sparkle' | 'sleepy'; outfit?: EquippedOutfit; size?: number; es: string; en: string }
+  | {
+    critter: AnySpeciesId; fur?: Hex; belly?: Hex; accent?: Hex; eyes?: 'dot' | 'oval' | 'sparkle' | 'sleepy'; outfit?: EquippedOutfit;
+    /** Clothes that only exist in stories: model id → colours (src/engine/critter/outfits/story.ts). */
+    costume?: Record<string, Hex[]>;
+    /** Made of crystal, as the foxes of Lunaria are: clear, or clouded over when nobody says its name. */
+    skin?: 'crystal' | 'clouded';
+    size?: number; es: string; en: string;
+  }
   | { cutout: CutoutId; color: Hex; size?: number; es: string; en: string };
 
 /**
@@ -73,6 +97,8 @@ export interface CastAt extends At {
   who: NpcId | 'lumi' | 'you' | 'pet' | string;
   /** Where it looks. 'front' = at the reader (default). */
   look?: 'left' | 'right' | 'front' | 'back';
+  /** In a `theatre` story: it comes in from beyond that side instead of standing up out of the page. */
+  from?: 'left' | 'right' | 'above' | 'below';
   does?: ActId;
   mood?: MoodId;
 }
@@ -83,6 +109,8 @@ export interface PropAt extends At {
   turn?: number;
   /** Main colour, for props that take one (house roof, balloon, moon…). */
   color?: Hex;
+  /** How it is right now, for props that change ({ moons: 3, cloth: true } on the Moon Mirror). */
+  with?: Record<string, string | number | boolean>;
 }
 
 export interface SceneSpec {
@@ -98,7 +126,8 @@ export interface SceneSpec {
 export interface StoryPage {
   /**
    * One to four short sentences. `[luna|moon]` marks a word the child can tap to hear in English.
-   * `{nombre}` is the player's name.
+   * `{nombre}` is the player's name; the Cuentos de Lunaria use the family's (`FamilyNames`).
+   * A line break starts a new paragraph and `*…*` is said in a whisper (slanted letters).
    */
   text: string;
   scene: SceneSpec;
@@ -112,12 +141,21 @@ export interface StoryQuestion {
   page: number;
 }
 
+export interface StoryChapter { /** Page (from 1) where it starts. */ from: number; title: string }
+
 export interface StoryBody {
   id: StoryId;
   cast?: Record<string, CastLook>;
   pages: StoryPage[];
-  /** Two or three questions whose answer is said on a page. */
+  /** Two or three questions whose answer is said on a page. In a story with chapters, one or two of each. */
   quiz: StoryQuestion[];
+  /** Level 4: where each chapter starts. Its questions (those whose page is in it) are asked at its end. */
+  chapters?: StoryChapter[];
+  /**
+   * Told like a puppet theatre: while the place is the same the paper stays up, and what changes from
+   * one page to the next moves there on its own (characters walk, things appear and go).
+   */
+  theatre?: true;
 }
 
 export type Story = StoryMeta & StoryBody;

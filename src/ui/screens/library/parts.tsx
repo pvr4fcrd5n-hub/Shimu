@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
 import type { StoryResult } from '../../../core/library';
 import type { ShelfInfo, StoryInfo } from '../../../core/selectors';
+import type { FamilyNames } from '../../../data/stories/family';
 import { joinSigns, plainText, splitWords, textSegs } from '../../../data/stories/read';
 import type { StoryMeta } from '../../../data/stories';
 import { useApp, useThumb } from '../../app/context';
 import { Button, Icon, IconButton, cx, uiSound } from '../../kit';
 import { BOX_ICON, BOX_NAME } from '../quests/shared';
 
-const LEVEL = { 1: 'Cortito', 2: 'Mediano', 3: 'Largo, con misterio' } as const;
+const LEVEL = { 1: 'Cortito', 2: 'Mediano', 3: 'Largo, con misterio', 4: 'Por capítulos' } as const;
 
 /** A story's book, as the world draws it. */
 export function BookPic({ cover, size, dim }: { cover: StoryMeta['cover']; size: number; dim?: boolean }) {
@@ -114,14 +115,14 @@ export function PickCard({ s, caught, near, mark, cardRef, onRead, onOther, onSe
 }
 
 /** The text of a page: marked words can be tapped, and the word being said is lit. */
-export function StoryText({ text, name, saying, onWord }: { text: string; name: string; saying: number | null; onWord: (es: string, en: string) => void }) {
+export function StoryText({ text, names, saying, onWord }: { text: string; names: FamilyNames; saying: number | null; onWord: (es: string, en: string) => void }) {
   let n = 0;
   // (a dash that opens somebody's words stays with the first of them: U+2060 forbids the line break)
   const words = (t: string) => splitWords(t).map((w, i) => (w.word ? <span key={i} class={cx('s-lib__w', saying === n++ && 'is-now')}>{w.t}</span> : w.t.replace(/—(?=\S|$)/g, '—\u2060')));
   return (
-    <div class={cx('s-lib__text', plainText(text, name).length < 92 && 'is-short')}>
+    <div class={cx('s-lib__text', plainText(text, names).length < 92 && 'is-short')}>
       <p>
-        {joinSigns(textSegs(text, name)).map((s, i) => (s.en
+        {joinSigns(textSegs(text, names)).map((s, i) => (s.en
           ? (
             <span key={i} class="s-lib__stay">
               {s.pre}<button type="button" class="s-lib__mark" onClick={() => onWord(s.text, s.en!)} aria-label={`${s.text}: escuchar en inglés`}>{words(s.text)}</button>{s.post}

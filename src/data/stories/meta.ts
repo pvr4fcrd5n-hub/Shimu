@@ -7,6 +7,7 @@ import type { ShelfMeta, StoryMeta } from './types';
 export const SHELVES: ShelfMeta[] = [
   { id: 'isla', name: 'Cuentos de la isla', prize: 'fu_book_lamp' },
   { id: 'noche', name: 'Cuentos para soñar', prize: 'o_wings_story' },
+  { id: 'lunaria', name: 'Cuentos de Lunaria', prize: 'fu_moon_mirror' },
 ];
 
 export const STORIES: StoryMeta[] = [
@@ -26,4 +27,11 @@ export const STORIES: StoryMeta[] = [
   { id: 'dragon', title: 'El dragoncito que estornudaba estrellas', english: 'The Dragon Who Sneezed Stars', shelf: 'noche', level: 2, wild: true, cover: { color: '#C9584E', trim: '#FFD978', emblem: 'star' } },
   { id: 'telescopio', title: 'El secreto del Gran Telescopio', english: 'The Secret of the Great Telescope', shelf: 'noche', level: 3, wild: true, cover: { color: '#37508F', trim: '#9FE0F0', emblem: 'key' } },
   { id: 'viajera', title: 'La isla que viajaba', english: 'The Traveling Island', shelf: 'noche', level: 3, wild: true, cover: { color: '#2E8C8C', trim: '#FFE0A0', emblem: 'heart' } },
+  // ── Cuentos de Lunaria: written by a family for their girls; the people in them are the players (./family.ts) ──
+  { id: 'lu_espejo', title: 'El Espejo de Luna', english: 'The Moon Mirror', shelf: 'lunaria', level: 4, parts: 5, starring: 'Con {a} y {b}', cover: { color: '#6E56B8', trim: '#E9E4FF', emblem: 'moon' } },
+  { id: 'lu_tercera', title: 'La Tercera Luna', english: 'The Third Moon', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b} y {c}', cover: { color: '#4C5FB0', trim: '#DCE6FF', emblem: 'heart' } },
+  { id: 'lu_traganombres', title: 'El Traganombres', english: 'The Name Swallower', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b}, {c}, su hermano mayor {bro}, {papa}, {mama}… y {fox}', cover: { color: '#6C6A86', trim: '#F1F0FA', emblem: 'cloud' } },
+  { id: 'lu_zorra', title: 'La Zorra que Esperaba', english: 'The Fox Who Waited', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b}, {c}, {bro}, {papa}, {mama}, {fox}… y la abuela', cover: { color: '#C27A54', trim: '#FFF0D2', emblem: 'paw' } },
+  { id: 'lu_espejos_rotos', title: 'El Chico que Rompía Espejos', english: 'The Boy Who Broke Mirrors', shelf: 'lunaria', level: 4, parts: 7, starring: 'Con {c}, {a}, {b} y {fox}', cover: { color: '#2F5E86', trim: '#D3F0FA', emblem: 'snow' } },
+  { id: 'lu_estrella', title: 'La Estrella que se Caía', english: 'The Star That Kept Falling', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b}, {c}, {fox}, la abuela, {papa}, {mama}… y Chispa', cover: { color: '#3A3F7E', trim: '#FFDE82', emblem: 'star' } },
 ];

@@ -13,7 +13,7 @@ import type {
   BoxInstance, BoxTier, CouponInstance, DayKey, DaySummary, EquippedOutfit, FurnitureSpec, IslandId, IslandQuest, ItemDef,
   ItemId, ItemKind, Letter, LifeQuest, Ms, NpcId, OutfitSlot, PackId, PlacedFurniture, Profile, ProfileId, ProfileStage, Quest,
   QuestId, QuestStatus, Rarity, Reward, RoomState, SaveFile, StudyMode, StudyQuest, SubjectId, TaskDef, AvatarSpec, Hex,
-  PetNeed, PetSpeciesId, PetTrick, HomePlace, PotionEffect,
+  PetNeed, PetSpeciesId, PetTrick, HomePlace, PotionEffect, Heroine, HeroineView, StoryFamilyView, StoryMark,
 } from './types';
 import { OUTFIT_SLOTS } from './types';
 import { getProfile, shopTierOf } from './common';
@@ -1716,8 +1716,13 @@ export interface StoryInfo {
   id: string;
   title: string;
   english: string;
-  level: 1 | 2 | 3;
+  level: StoryMeta['level'];
   cover: StoryMeta['cover'];
+  /** Level 4: how many chapters, and who is in it ('Con {a} y {b}'). */
+  parts: number;
+  starring: string | null;
+  /** Where they left it (stories with chapters only). */
+  mark: StoryMark | null;
   open: boolean;
   /** Still flying around, not on the shelf. */
   wild: boolean;
@@ -1742,6 +1747,27 @@ export interface ShelfInfo {
 
 export interface LibraryInfo { shelves: ShelfInfo[]; read: number; total: number; /** Today's runaway book. */ wild: string | null }
 
+/**
+ * Who is who in the Cuentos de Lunaria. What Zona de papás says goes first; a heroine nobody chose is
+ * the next player in order: the two twins from the younger ones, the cousin from the older one.
+ */
+export function storyFamily(save: SaveFile): StoryFamilyView {
+  const set = save.family.options.storyFamily ?? {};
+  const chosen = (h: Heroine | undefined): Profile | null => (h && 'id' in h ? getProfile(save, h.id) : null) ?? null;
+  const taken = new Set([set.a, set.b, set.c].map(h => chosen(h)?.id).filter(Boolean));
+  const free = save.order.map(id => getProfile(save, id)).filter((p): p is Profile => !!p && !taken.has(p.id));
+  const take = (stage: ProfileStage): Profile | null => { const i = free.findIndex(p => p.stage === stage); return i < 0 ? null : free.splice(i, 1)[0]!; };
+  const view = (h: Heroine | undefined, stage: ProfileStage): HeroineView => {
+    if (h && 'name' in h) return { id: null, name: h.name, avatar: null, outfit: {} };
+    const p = chosen(h) ?? take(stage);
+    return p ? { id: p.id, name: p.name, avatar: p.avatar, outfit: p.outfit } : { id: null, name: '', avatar: null, outfit: {} };
+  };
+  return {
+    a: view(set.a, 'peque'), b: view(set.b, 'peque'), c: view(set.c, 'grande'),
+    bro: set.bro ?? '', pa: set.pa ?? '', ma: set.ma ?? '', fox: set.fox ?? '', boy: set.boy ?? '',
+  };
+}
+
 /** The library card of a player: shelves, covers, what was read and what reading pays today. */
 export function library(save: SaveFile, env: SelectorEnv, pid: ProfileId): LibraryInfo {
   const p = getProfile(save, pid);
@@ -1754,7 +1780,7 @@ export function library(save: SaveFile, env: SelectorEnv, pid: ProfileId): Libra
       const r = times ? p.library!.read[x.id] : null;
       const open = storyOpen(p, env.data, x.id);
       return {
-        id: x.id, title: x.title, english: x.english, level: x.level, cover: x.cover, open, wild: !open,
+        id: x.id, title: x.title, english: x.english, level: x.level, cover: x.cover, parts: x.parts ?? 0, starring: x.starring ?? null, mark: p.library?.marks[x.id] ?? null, open, wild: !open,
         times, last: r?.last ?? null, right: r?.right ?? 0, of: r?.of ?? 0, pays: payFor(p, x, env.day),
       };
     });
