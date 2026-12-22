@@ -14,6 +14,7 @@ import { plainText, storyText, textSegs, unnamedText } from '../../src/data/stor
 import { filmToday, welcomeLines } from '../../src/ui/spoken';
 import { asSaid, edgesByPauses } from '../../tools/voces/lib.mjs';
 import { collectLines } from '../../tools/voces/lines';
+import { allClues, clueText } from '../../src/data/maps';
 
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
   .filter(([f]) => index.packs.some(p => f.endsWith(p.file))).map(([, p]) => p);
@@ -75,6 +76,12 @@ describe('the lines to record', () => {
   it('hide-and-seek: Miss Robin counts and says the places, and whoever is found answers', () => {
     expect(has('en', 'one', 'robin')?.group).toBe('amigos');
     expect(has('en', 'Ready or not, here I come!', 'robin')?.group).toBe('amigos');
+  });
+  it('treasure maps: the captain reads the clues, the narrator says the English ones', () => {
+    expect(has('es', 'Cava junto al faro.', 'brisa')?.group).toBe('amigos');
+    expect(has('es', '¡Un calcetín!', 'brisa')?.group).toBe('amigos');
+    for (const c of allClues()) { const t = clueText(c); expect(t.en ? has('en', t.en) : has('es', t.es, 'brisa'), t.es).toBeTruthy(); }
+    for (const w of ['Cold', 'Warm', 'Hot', 'a sock', 'the lighthouse', 'giant coin']) expect(has('en', w)?.group, w).toBe('palabras');
   });
   it('every id once', () => expect(new Set(lines.map(l => l.id)).size).toBe(lines.length));
 });

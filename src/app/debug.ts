@@ -89,6 +89,15 @@ export interface DebugApi {
       /** Put one friend at one hiding place, without a game (to look at it). null = everybody back. */
       show(place: string | null, friend?: string): void;
     };
+    /** Mapas del tesoro, for a scripted player (on Isla Shimu). */
+    maps: {
+      /** Open a new map of `level` (default: the next one); levels below it become won. */
+      start(level?: number): void;
+      /** Where the treasure and the flag of the hunt going on are (null = no hunt). */
+      hunt(): { at: { x: number; z: number }; flag?: { x: number; z: number } } | null;
+      /** Walk to a point of the island. False = the way was cut. */
+      walkTo(x: number, z: number): Promise<boolean>;
+    };
   };
   /** The family cloud client (null when the app runs without one). Never prints the family code. */
   cloud: {
@@ -108,6 +117,15 @@ const NO_CLOUD = async (): Promise<{ ok: false; error: 'unavailable' }> => ({ ok
 
 export function installDebug(app: App, clock: ManualClock | null, cloud: CloudClientImpl | null = null): DebugApi {
   const { game, actions, world, ui } = app;
+  /** Open a game with levels at `level`; the levels below it become won. */
+  const startLevel = (id: 'hide' | 'maps', level?: number): void => {
+    const save = game.store.get(), pid = save.activeProfile, p = pid ? save.profiles[pid] : undefined;
+    if (!p) return;
+    const best = Math.floor(p.stats[`game:${id}`] ?? 0), want = Math.min(CONFIG.games.maxLevel, Math.max(1, level ?? best + 1));
+    if (want > best + 1) for (let l = best + 1; l < want; l++) actions.winGame(id, l);
+    ui.home();
+    ui.open(id, { level: want });
+  };
   const api: DebugApi = {
     ready: false,
     app, actions, selectors, config: CONFIG, store: game.store, world,
@@ -221,15 +239,13 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
       teleport(x, z) { world.teleport({ x, z }); },
       finishQuest(id) { actions.completeQuest(id); },
       fly(island) { actions.devGrant({ stars: 200 }); actions.travel(island as IslandId); },
+      maps: {
+        start: level => startLevel('maps', level),
+        hunt: () => (world as Partial<World>).debug?.hunt() ?? null,
+        walkTo: (x, z) => world.walkTo({ x, z }),
+      },
       hide: {
-        start(level) {
-          const save = game.store.get(), pid = save.activeProfile, p = pid ? save.profiles[pid] : undefined;
-          if (!p) return;
-          const best = Math.floor(p.stats['game:hide'] ?? 0), want = Math.min(CONFIG.games.maxLevel, Math.max(1, level ?? best + 1));
-          if (want > best + 1) for (let l = best + 1; l < want; l++) actions.winGame('hide', l);
-          ui.home();
-          ui.open('hide', { level: want });
-        },
+        start: level => startLevel('hide', level),
         places: () => HIDE_PLACES.map(q => ({ id: q.id, x: q.at.x, z: q.at.z, near: q.near, word: q.word, en: q.en, es: q.es })),
         hidden: () => (world as Partial<World>).debug?.hidden() ?? [],
         walkTo: id => world.walkTo({ kind: 'hider', id }),

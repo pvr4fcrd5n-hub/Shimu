@@ -111,6 +111,11 @@ export class Particles {
     }
   }
 
+  /** One star that hangs in the air a moment, turning: many of them in a row show a way. */
+  hang(x: number, y: number, z: number, color: string): void {
+    this.add('star', color, { x, y, z, vx: 0, vy: 0.22, vz: 0, grav: 0, drag: 1, max: 1.5, size: rand(1, 1.35), wy: 2.4, wz: rand(-1, 1), grow: 0.14 });
+  }
+
   /** A few hearts floating up (a caress, a favourite food). */
   hearts(x: number, y: number, z: number, n = 2, spread = 0.12): void {
     for (let i = 0; i < n; i++) {

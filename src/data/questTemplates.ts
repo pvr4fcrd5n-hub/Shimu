@@ -13,7 +13,7 @@ import { FIESTA_SEASON } from './items/outfits';
 /** Spot ids that exist on Isla Shimu and may be used by 'visit' goals. */
 export const SHIMU_SPOTS = [
   'lighthouse', 'fountain', 'pier', 'quest_board', 'orchard', 'garden', 'balloon_deck', 'cafe',
-  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita', 'sh_games', 'sh_hide',
+  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita', 'sh_games', 'sh_hide', 'sh_maps',
 ] as const;
 
 /**
@@ -97,6 +97,10 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'visit', spot: 'sh_hide' }, npc: 'robin' },
   { id: 'q_visit_hide_count', title: '¿Dónde se escondieron?', subtitle: 'Cuenta hasta diez en inglés con Miss Robin.', icon: 'eye', island: 'shimu',
     goal: { type: 'visit', spot: 'sh_hide' }, npc: 'robin', minLevel: 3 },
+  { id: 'q_visit_maps', title: 'Busca un tesoro', subtitle: 'El Capitán Brisa tiene un mapa junto a su globo.', icon: 'pin', island: 'shimu',
+    goal: { type: 'visit', spot: 'sh_maps' }, npc: 'brisa' },
+  { id: 'q_visit_maps_steps', title: 'Cuenta tus pasos', subtitle: 'Norte, sur, este, oeste… ¡y a cavar con el Capitán Brisa!', icon: 'search', island: 'shimu',
+    goal: { type: 'visit', spot: 'sh_maps' }, npc: 'brisa', minLevel: 3 },
 
   // ───────── Isla Shimu: talk ─────────
   { id: 'q_talk_plaza', title: 'Saluda a 3 amigos', subtitle: 'Nana Coco, Tito y Mimi.', icon: 'heart', island: 'shimu',

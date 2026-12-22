@@ -192,6 +192,8 @@ export const SHIMU: IslandDef = {
     { model: 'rope_post', x: 20.3, z: 7.6 },
     { model: 'rope_post', x: 22.8, z: 7.5 },
     { model: 'crate_stack', x: 24.0, z: 3.5, rot: -0.5, s: 0.85 },
+    // Mapas del tesoro: Capitán Brisa's chart table, on the grass between the stone lane and his deck
+    { id: 'maps_table', model: 'maps_table', x: 18.35, z: 4.3, rot: 0.15, label: L('mesa de mapas', 'map table') },
 
     // ── the Nest and the pond ──
     // Escondidas: Miss Robin's base, on the grass between the Nest and the balloon
@@ -303,6 +305,8 @@ export const SHIMU: IslandDef = {
     { id: 'sh_games', service: 'games', x: 10.4, z: -9.4, r: 1.8, label: 'Mesa de juegos', prop: 'games_table', top: 2.2 },
     // Escondidas: hide-and-seek with Miss Robin
     { id: 'sh_hide', service: 'hide', x: 20.0, z: 0.9, r: 1.6, label: 'Escondidas', prop: 'hide_base', top: 1.9 },
+    // Mapas del tesoro: read a map and dig up its treasure, with Capitán Brisa
+    { id: 'sh_maps', service: 'maps', x: 18.35, z: 4.85, r: 1.4, label: 'Mesa de mapas', prop: 'maps_table', top: 1.9 },
     // Pociones: Mora's cauldron
     { id: 'sh_cauldron', service: 'potions', x: -4.9, z: -18.75, r: 1.6, label: 'Caldero de Mora', prop: 'mora_cauldron', top: 2.2 },
     // fiesta season

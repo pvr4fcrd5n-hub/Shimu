@@ -51,6 +51,7 @@ const META: Meta[] = [
   { id: 'col_room_bosque', name: 'Cuarto del Bosque', theme: 'room:bosque' },
   { id: 'col_room_estelar', name: 'Cuarto Estelar', theme: 'room:estelar' },
   { id: 'col_room_juegos', name: 'Cuarto de Juegos', theme: 'room:juegos' },
+  { id: 'col_room_capitan', name: 'Tesoros del Capitán', theme: 'room:capitan' },
   { id: 'col_room_posada', name: 'Cuarto de Posada', theme: 'room:posada' },
   // ── garden sets (theme `garden:<look>`; furniture too, for the garden) ──
   { id: 'col_garden_cuento', name: 'Jardín de Cuento', theme: 'garden:cuento' },

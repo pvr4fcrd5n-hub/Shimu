@@ -122,6 +122,19 @@ export const FURNITURE_SETS: Record<string, ItemDef[]> = {
     fu('fu_blocks', 'fu_blocks', 'Cubos de Colores', [X.cherry, P.sky, P.lemon], 1, { shop: [25, 1] }),
     fu('fu_teddy', 'fu_teddy', 'Osito Abrazos', [X.chestnut, P.sand, P.sky], 1, { shop: [40, 1] }),
   ],
+  // Capitán Brisa's ten treasures: one for each level of Mapas del tesoro (CONFIG.maps.treasures), never sold.
+  col_room_capitan: [
+    fu('fu_cap_coin', 'fu_cap_coin', 'Moneda Gigante', [X.gold, X.chestnut], 2, { sources: ['friend'], desc: 'El primer tesoro del Capitán Brisa. ¡Tiene una patita!' }),
+    fu('fu_cap_spyglass', 'fu_cap_spyglass', 'Catalejo del Capitán', [P.honey, '#E86A5E', P.cocoa], 2, { sources: ['friend'], desc: 'Con él, el capitán encuentra las islas.' }),
+    fu('fu_cap_compass', 'fu_cap_compass', 'Brújula del Capitán', [P.honey, P.cream, '#E8574F'], 2, { sources: ['friend'], desc: 'Su aguja siempre busca el norte.' }),
+    fu('fu_cap_bottle', 'fu_cap_bottle', 'Barco en Botella', ['#C9764F', P.cream, '#5FC3D6'], 2, { sources: ['friend'], desc: '¿Cómo entró el barquito? ¡Nadie lo sabe!' }),
+    fu('fu_cap_globe', 'fu_cap_globe', 'Mapamundi Viajero', ['#BFE3DC', '#E9B872', '#A8704A'], 3, { sources: ['friend'], desc: 'Un globito le da la vuelta al mundo.' }),
+    fu('fu_cap_music', 'fu_cap_music', 'Almeja Musical', ['#F58AB0', '#FFE3EC', '#7FC4D8'], 3, { sources: ['friend'], desc: 'Dos pececitos bailan alrededor de una perla.' }),
+    fu('fu_cap_hourglass', 'fu_cap_hourglass', 'Reloj de Arena Rosa', ['#A8704A', '#F58AB0'], 3, { sources: ['friend'], desc: 'Su arena nunca se acaba.' }),
+    fu('fu_cap_crown', 'fu_cap_crown', 'Corona de Coral', ['#FF7F72', '#8E7BEA'], 3, { sources: ['friend'], desc: 'La hizo el mar, ramita por ramita.' }),
+    fu('fu_cap_lantern', 'fu_cap_lantern', 'Farol del Mar', [P.honey, '#8CEBE0', '#6F87B8'], 3, { sources: ['friend'], desc: 'Adentro nada una medusa de luz.' }),
+    fu('fu_cap_chest', 'fu_cap_chest', 'Gran Cofre del Capitán', ['#FFD75E', '#F58AB0'], 3, { sources: ['friend'], desc: 'El último tesoro, y el más brillante de todos.' }),
+  ],
   // Fiesta pieces (Dec 16 – Jan 6), sold only in season.
   col_room_posada: [
     fu('fu_fiesta_tree', 'fu_fiesta_tree', 'Arbolito de Posada', [P.moss, X.cherry, X.gold], 3,

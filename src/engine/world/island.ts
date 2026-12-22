@@ -410,6 +410,17 @@ export class Island {
   }
 
   /**
+   * Can a hole be dug here (Mapas del tesoro)? On grass or sand one can walk on, never a path, a
+   * plaza or a deck, nor among things that lie flat (a garden plot, a flower patch, cushions).
+   */
+  canDig(x: number, z: number): boolean {
+    const k = this.terrain.kindAt(x, z);
+    if (k !== 'grass' && k !== 'sand' && k !== 'bank') return false;
+    if (this.deckAt(x, z) || !this.nav.free(x, z)) return false;
+    return !this.def.props.some(p => p.solid === 0 && Math.hypot(p.x - x, p.z - z) < 0.95);
+  }
+
+  /**
    * Rebuild a prop that has an id with new model parameters (garden plots grow, signs change).
    * `hidden: true` takes the prop away (drawn, collider, view blocker, tap label); `hidden: false` brings it back.
    */

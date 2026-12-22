@@ -235,7 +235,7 @@ export interface GameActions {
   catchBook(id: string): Result<library.CatchBookResult>;
   /** Cine Luciérnaga: a film was watched to the end, `right` of `of` questions at the first try (written at once). */
   finishFilm(id: string, right: number, of: number): Result<cinema.FilmResult>;
-  /** Juegos de pensar and Escondidas (`'hide'`): a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
+  /** Juegos de pensar, Escondidas (`'hide'`) and Mapas del tesoro (`'maps'`): a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
   winGame<I extends games.LevelGameId>(id: I, level: number): Result<games.GameResult<I>>;
   // ── Mi mascota (core/pet.ts) ──
   /** Choose an egg (only without a pet; for keeps). */

@@ -88,6 +88,15 @@ ever kept out by a tab left open somewhere.
   `sh_hide` (service `hide`). The screen `hide` stays open while the player walks about: it sets
   `ui.walk`, and the bridge then leaves the joystick on under it. `IslandDef.keepClear` keeps scattered plants
   away from the hiding places. Core only deals (`dealHide`) and pays (`winGame('hide', level)`, selector `hide()`).
+- Mapas del tesoro: `setMaps(show)` starts a hunt on the island (`null` ends it, also on leaving the island); while
+  it is on nothing else can be used, as in Escondidas. `maps(cue)`: `dig` (one blow of the shovel), `silly`
+  (something jumps out, with the ring of its heat), `stars` (they lead to the X), `chest`. Events: `mapsAt` (each
+  step, square or change of ground: where, whether it can be dug, whether steps are counted), `mapsHole` (a hole is
+  finished: the screen decides what is in it) and `mapsMoment` (the beats of the chest, for the sounds and the
+  card). `MapsGame` is `src/engine/world/maps.ts`; the table is the prop `maps_table` with the spot `sh_maps`
+  (service `maps`). The screen `maps` walks with `ui.walk`, as `hide`. The map itself is a 2D canvas drawn once by
+  `src/ui/screens/maps/draw.ts` from `IslandDef` data only. Core deals (`dealMap`), says how near a hole is
+  (`heatOf`) and counts steps (`stepsFrom`); it is paid by `winGame('maps', level)`, selector `maps()`.
 - Mi mascota: `setPet(look)` puts the player's hatched pet behind the avatar in `explore` (an egg
   stays at home), and a visitor's entry may carry a `pet` look too. `setPetScene(look)` sets what
   stands on the cushion in `pet` mode (an egg or a pet, `PetLook`), and `pet(cue)` plays a moment
@@ -271,6 +280,7 @@ window.__shimu = {
       walkTo(friend): Promise<boolean>, find(),   // walk up to a hidden friend · press the button
       show(place | null, friend?),     // one friend at one place, without a game (to look at it)
     },
+    maps: { start(level?), hunt(), walkTo(x, z) },   // Mapas del tesoro: open the map of a level · where its X is · walk there
   },
   cloud: {                             // the family-cloud client (src/app/cloud.ts)
     status(), syncNow(), available(), create(), join(code), unlink(opts?), bringHere(id), useParked(id),
@@ -295,6 +305,7 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   screens-sweep  every screen, what is cut off, one picture each
                      #   shops-flow     Tito's and Castor's shops by tapping, then level 15 (ok/FAIL per step)
                      #   hide           Escondidas: a whole game with taps, and one left half-way (LEVEL=10)
+                     #   maps           Mapas del tesoro: a whole map with a wrong hole, and one left half-way (LEVEL=9, WRONG=5)
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md
 npm run site:check   # bundle the Worker and its settings as a deploy would; uploads nothing

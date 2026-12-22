@@ -172,6 +172,7 @@ function CollectionCard({ c, index }: { c: CollectionInfo; index: number }) {
           <ThingTile key={p.item} item={p.item} size="sm" silhouette={!p.owned} owned={p.owned && !c.claimed} label={p.owned ? (app.game.data.items[p.item]?.name ?? p.item) : 'Te falta esta'} />
         ))}
       </div>
+      {c.id === 'col_room_capitan' && !c.complete && <p class="s-album__col-label">Salen en los Mapas del tesoro, con el Capitán Brisa.</p>}
       <footer class="s-album__col-foot" ref={btn}>
         {c.claimable ? (
           <Button variant="good" icon="gift" onClick={claim} class="s-album__claim">¡Reclamar premio!</Button>
@@ -191,7 +192,7 @@ function CollectionsTab() {
   const done = list.filter(c => c.complete).length;
   return (
     <div class="s-album__cols-wrap">
-      <p class="s-album__lead"><Icon name="outfits" size={28} /><span>Junta las 4 piezas de un juego de ropa y gana un premio. Salen en cajas y en la Boutique.</span></p>
+      <p class="s-album__lead"><Icon name="outfits" size={28} /><span>Junta todas las piezas de una colección y gana un premio. Salen en cajas, en las tiendas y al jugar.</span></p>
       {done > 0 && <p class="s-album__cols-done"><Icon name="trophy" size={24} />Completas: {done} de {list.length}</p>}
       <div class="s-album__cols">
         {list.map((c, i) => <CollectionCard key={c.id} c={c} index={i} />)}

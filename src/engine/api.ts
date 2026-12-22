@@ -197,6 +197,35 @@ export type HideCue =
   | { op: 'spark'; id: NpcId; ms: number }
   | { op: 'party'; at: Vec2 };
 
+/** A hunt of Mapas del tesoro on this island: where the X is, and the flag the steps are counted from. */
+export interface MapsShow {
+  at: Vec2;
+  flag?: Vec2;
+  /** Standing this near the flag starts the count; one step is this long (world units). */
+  flagReach: number;
+  step: number;
+  /** Blows of the shovel that dig a hole. */
+  taps: number;
+  /** The X shines on the ground when the player is this near (always, once the stars lead there). */
+  glint: boolean;
+  near: number;
+  /** Less movement ("Menos movimiento"). */
+  calm?: boolean;
+}
+
+/**
+ * What the hunt shows next. The UI owns the rules (src/ui/screens/Maps.tsx); the world only draws.
+ *   dig     one blow of the shovel beside the player; the last one sends `mapsHole`
+ *   silly   something silly (a model) jumps out of that hole, with a ring of the heat's colour
+ *   stars   from now on a string of stars runs from the player to the X
+ *   chest   the treasure: the chest hops out of that hole and opens (`mapsMoment`), with `item` inside
+ */
+export type MapsCue =
+  | { op: 'dig' }
+  | { op: 'silly'; model: string; heat: 'cold' | 'warm' | 'hot' }
+  | { op: 'stars' }
+  | { op: 'chest'; item: string };
+
 /** Moments of the cinema worth a sound. */
 export type CinemaSound = 'curtain' | 'turn' | 'pop';
 
@@ -291,6 +320,15 @@ export interface WorldEvents {
   bookHop: { left: number };
   /** Escondidas: a hidden friend wiggled and giggled; `near` 0 (far away) … 1 (right here). */
   hideRustle: { id: NpcId; near: number };
+  /**
+   * Mapas del tesoro: the player took another step (`x`, `z`: the point of that step while they are
+   * counted from the flag, `count`), stepped on the flag (`start`), or can or cannot dig here now.
+   */
+  mapsAt: { x: number; z: number; dig: boolean; count: boolean; start: boolean };
+  /** A hole is dug: where it is, and where the player stands. */
+  mapsHole: { x: number; z: number; px: number; pz: number };
+  /** The chest: the earth glows, it hops out, lands, opens, the treasure is up, all is told. */
+  mapsMoment: 'glow' | 'pop' | 'land' | 'open' | 'rise' | 'told';
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
 }
@@ -412,6 +450,13 @@ export interface WorldApi {
   setHide(game: HideShow | null): void;
   /** The next moment of the game (see `HideCue`). Ignored without one. */
   hide(cue: HideCue): void;
+  /**
+   * Mapas del tesoro: a hunt on this island (null = over, which leaving the island also does). While it
+   * lasts nothing on the island can be used, and markers, finds, visits and the runaway book wait.
+   */
+  setMaps(hunt: MapsShow | null): void;
+  /** The next moment of the hunt (see `MapsCue`). Ignored without one. */
+  maps(cue: MapsCue): void;
   /** Who reads and which books fly in 'library' mode. Safe to call again whenever it changes. */
   setLibrary(show: LibraryShow): void;
   /** 'library' mode: the next moment (see `LibraryCue`). Ignored in other modes. */

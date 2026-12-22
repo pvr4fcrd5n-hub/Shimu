@@ -81,6 +81,11 @@ export interface ScreenProps {
    */
   hide: { level?: number };
   /**
+   * Mapas del tesoro (bare, over the island): Capitán Brisa's maps on their string, the map, the hunt,
+   * the chest. `level` (debug): open that map at once, if it can be played.
+   */
+  maps: { level?: number };
+  /**
    * A study lesson (full screen). `quest` = one of today's study quests; `practice` = extra practice without a quest.
    * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.
    */
@@ -124,7 +129,7 @@ export interface UiState {
    * over a `bare` screen): the 3D picture is framed in what is left. The screen that sets it clears it.
    */
   cover?: Partial<ViewInsets> | null;
-  /** The top screen is a game played by walking about the island (Escondidas): fingers reach the world. That screen clears it. */
+  /** The top screen is a game played by walking about the island (Escondidas, Mapas del tesoro): fingers reach the world. That screen clears it. */
   walk?: boolean;
 }
 

@@ -20,7 +20,7 @@ export const SFX_NAMES = [
   'bubble', 'magic', 'drink',
   'page', 'bookOpen', 'bookClose', 'popUp', 'giggle',
   'curtain', 'projector', 'leader', 'popcorn',
-  'teehee', 'rustle', 'found',
+  'teehee', 'rustle', 'found', 'dig',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -404,6 +404,13 @@ const RECIPES: Record<SfxName, Recipe> = {
     glide(c.ctx, c.out, { freq: 380 * c.p, to: 860 * c.p, time: c.t, dur: 0.15, gain: 0.2, type: 'triangle' }),
     run(c, marimba, [[79, 0.1], [84, 0.17], [88, 0.24]], 0.2, 0.34, 0.4),
     run(c, glock, [[91, 0.31], [96, 0.38]], 0.45, 0.2, 0.6),
+  ),
+  /** Mapas del tesoro: the shovel comes down (a round thump) and the sand rains back. */
+  dig: (c) => Math.max(
+    noiseSweep(c.ctx, c.out, { freq: 1100 * c.p, to: 2100 * c.p, time: c.t, dur: 0.12, gain: 0.08, q: 0.8, attack: 0.08 }),
+    softKick(c.ctx, c.out, { freq: 128 * c.p, time: c.t + 0.13, dur: 0.2, gain: 0.62 }),
+    noiseSweep(c.ctx, c.out, { freq: 1700 * c.p, to: 480 * c.p, time: c.t + 0.13, dur: 0.15, gain: 0.36, q: 0.7, attack: 0.006 }),
+    noiseSweep(c.ctx, c.out, { freq: 3000 * c.p, to: 1900 * c.p, time: c.t + 0.27, dur: 0.26, gain: 0.08, q: 0.9, attack: 0.06 }),
   ),
 };
 

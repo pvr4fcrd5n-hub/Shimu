@@ -66,8 +66,11 @@ describe('21-day pacing: typical + light twins (real catalogs)', () => {
       expect(log.boxFurniture).toBeGreaterThan(0);
       expect(log.boxOutfits).toBeGreaterThan(0);
     }
-    expect(T.boxOutfits).toBeGreaterThan(T.boxFurniture);
-  });
+    // one child's 21 days are too few boxes to tell (about a third of the seeds go the other way): sixteen of them
+    let outfits = 0, furniture = 0;
+    for (let seed = 1; seed <= 16; seed++) { const { A } = simulate(TYPICAL, LIGHT, data, 21, seed); outfits += A.boxOutfits; furniture += A.boxFurniture; }
+    expect(outfits).toBeGreaterThan(furniture);
+  }, 60_000);
 
   it('the typical kid can furnish: owns more than the starter furniture by the end', () => {
     const p = t.game.store.get().profiles[pa];

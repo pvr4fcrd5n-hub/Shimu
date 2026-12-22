@@ -224,8 +224,9 @@ function MomentCard({ m, more }: { m: Moment; more: number }) {
 const AFTER_SCREEN_MS = 2400;
 /** Screens a celebration never covers: the grown-ups' zone and the "who plays" / creator screens. */
 // (a lesson ends with its own summary and prizes: a level-up waits until the child closes it;
-//  a chat with a friend is never interrupted: the new heart shows when they say goodbye)
-const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk']);
+//  a chat with a friend is never interrupted: the new heart shows when they say goodbye;
+//  a treasure hunt pays when the hole is dug, and nothing may cover the chest that comes out of it)
+const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk', 'maps']);
 
 let showing: Moment | null = null;
 const showingSubs = new Set<(v: boolean) => void>();

@@ -292,12 +292,12 @@ export function report(name: string, log: KidLog): string {
 
 const AVATAR = { species: 'zorrito', fur: '#F2A65A', belly: '#FFF3E2', accent: '#7A4A2A', eyes: 'dot' } as const;
 
-export function simulate(a: Style, b: Style, catalogs: Catalogs = CATALOGS, days = 21) {
+export function simulate(a: Style, b: Style, catalogs: Catalogs = CATALOGS, days = 21, seed?: number) {
   data = catalogs;
   SPAWNS = { shimu: islandSpawns(data, 'shimu'), coral: islandSpawns(data, 'coral'), bosque: islandSpawns(data, 'bosque'), cumbre: islandSpawns(data, 'cumbre') };
   HOME_NPCS = data.npcList.filter(n => n.island === 'shimu').map(n => n.id);
   POOL_SIZE = boxPool({ data } as never, '2026-12-20').length;
-  const t = makeGame({ start: localMs(2026, 12, 19, 9), data });
+  const t = makeGame({ start: localMs(2026, 12, 19, 9), data, seed });
   const act = t.game.actions;
   const pa = expectOk(act.createProfile({ name: 'Uno', avatar: AVATAR }));
   const pb = expectOk(act.createProfile({ name: 'Dos', avatar: { ...AVATAR, species: 'conejito' } }));

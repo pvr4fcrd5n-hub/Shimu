@@ -27,6 +27,8 @@ export type SpotService =
   | 'games'
   /** Miss Robin's base (Escondidas): hide-and-seek with the island's friends. */
   | 'hide'
+  /** Capitán Brisa's chart table (Mapas del tesoro): read a map, dig up its treasure. */
+  | 'maps'
   /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
   | 'none';
 

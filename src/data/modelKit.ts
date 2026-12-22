@@ -325,6 +325,17 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_book_lamp', 'surface', 1, 1, 0.48, 'lámpara que es un libro abierto: salen una luna y estrellas que dan vueltas', 'story lamp', ['libro', 'luz'], { glow: true }),
   F('fu_moon_mirror', 'floor', 2, 1, 1.32, 'espejo ovalado de plata con siete lunas talladas; a ratos el cristal ondula como agua', 'moon mirror', ['plata', 'cristal'], { glow: true }),
   F('fu_projector', 'floor', 1, 1, 0.86, 'proyector gordito en su banquito, con dos carretes que giran; echa estrellas y una luciérnaga de luz en el piso', 'projector', ['proyector', 'luz'], { glow: true }),
+  // ── Tesoros del Capitán (Mapas del tesoro) ──
+  F('fu_cap_coin', 'floor', 1, 1, 0.55, 'moneda de oro gigante con una patita, en su base', 'giant coin', ['oro', 'madera']),
+  F('fu_cap_spyglass', 'floor', 1, 1, 0.8, 'catalejo de latón y cuero en un pie de madera', 'spyglass', ['latón', 'cuero', 'madera']),
+  F('fu_cap_compass', 'surface', 1, 1, 0.52, 'brújula grande abierta; su aguja se mueve', 'compass', ['latón', 'carátula', 'aguja']),
+  F('fu_cap_bottle', 'surface', 1, 1, 0.32, 'botella acostada con un barquito adentro que se mece', 'ship in a bottle', ['barco', 'vela', 'mar']),
+  F('fu_cap_globe', 'floor', 1, 1, 0.82, 'mapamundi antiguo que gira en su mueble, con un globito que le da la vuelta', 'world globe', ['mar', 'tierra', 'madera']),
+  F('fu_cap_music', 'surface', 1, 1, 0.36, 'cajita de música en una concha: una perla y dos pececitos que bailan', 'shell music box', ['concha', 'adentro', 'caja']),
+  F('fu_cap_hourglass', 'surface', 1, 1, 0.46, 'reloj de arena con postes torcidos', 'hourglass', ['madera', 'arena']),
+  F('fu_cap_crown', 'surface', 1, 1, 0.3, 'corona de coral con perlas sobre un cojín', 'coral crown', ['coral', 'cojín']),
+  F('fu_cap_lantern', 'floor', 1, 1, 0.92, 'farol de barco en un poste curvo, con una medusa de luz', 'sea lantern', ['latón', 'luz', 'poste'], { glow: true }),
+  F('fu_cap_chest', 'floor', 2, 1, 0.62, 'cofre abierto lleno de tesoro, con una luz suave que sale de adentro', 'captain\'s chest', ['oro', 'joyas'], { glow: true }),
   // ── fiesta (Dec 16 – Jan 6) ──
   F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),

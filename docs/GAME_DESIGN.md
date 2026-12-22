@@ -90,6 +90,12 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | start counting | **¡A contar!** | the player covers their eyes and counts to ten |
 | finding somebody | **¡Te encontré!** | the action button next to a hidden friend |
 | leaving a game | **Terminar** | any time, nothing is lost |
+| the treasure hunt | **Mapas del tesoro** | Isla Shimu, spot `sh_maps`, with Capitán Brisa |
+| where he keeps them | **Mesa de mapas** | a barrel with a map on it, by his balloon |
+| going to look for it | **¡A buscar!** | the map rolls up into the small scroll |
+| digging | **Cavar** | three taps make a hole |
+| how near a hole was | **Frío**, **Tibio**, **¡Caliente!** | said in English: Cold, Warm, Hot |
+| what the chests hold | **Tesoros del Capitán** | ten pieces of furniture that cannot be bought |
 | a player's pet | **Mi mascota** | one per player; hatches from an egg |
 | the egg it comes from | **Huevo** (sol, menta, cielo, hoja) | the species inside is a surprise |
 | the pet's needs | **Pancita**, **Limpieza**, **Alegría** | food, clean, fun |
@@ -364,6 +370,45 @@ and the friends' lines: `src/data/hide.ts`; the island's part: `src/engine/world
   8 words, 5 units to the others, and a look at it with `tools/scenarios/hide-places.mjs`.
 - Aventuras: `q_visit_hide` and `q_visit_hide_count` (from level 3), visits to `sh_hide` with Miss Robin.
 
+### Mapas del tesoro
+
+Read a map of Isla Shimu, understand its clue, walk there and dig: compass points, counting steps, place
+words, coordinates. Capitán Brisa waits at his table by the balloon (spot `sh_maps`, service `maps`).
+Dealing and rules: `src/core/maps.ts` and `CONFIG.maps`; places, clues and what the captain says:
+`src/data/maps.ts`; the island's part: `src/engine/world/maps.ts`; the screen: `src/ui/screens/Maps.tsx`,
+with the drawing of the map in `src/ui/screens/maps/`.
+- **His card**: ten maps hang from a string. A solved one is open, with its treasure and a paw stamp, and can be
+  played again; the next one is closed with red wax; the others are rolled and quiet. After the ten,
+  "Mapa sorpresa": a new map of one of the levels 6–10 every time.
+- **The map** is this island, drawn by code from the same data as the island (coast, paths, houses, trees), so it
+  is always true. A tap on a drawing says its name in English. "¡A buscar!" rolls it up into a small
+  scroll; the scroll opens it again at any time.
+- **The clues**, by level: 1 the X and "Tú estás aquí", near · 2 the same, farther · 3 only the X ·
+  4 "Cava junto al…" · 5 "Cava entre … y …" · 6 steps one way from the banderín · 7 two ways ·
+  8 the same in English (a tap shows the Spanish) · 9 a square of the map ("El tesoro está en C4.") · 10 a place
+  to find first, and steps from its flag.
+- **Counted steps**: on the flag it chimes, a compass with N, S, E, O lies down around the player and
+  each step leaves a paw print and is counted ("Norte 3 · Este 1"). Going back to the flag starts again.
+- **Digging**: "Cavar" shows wherever the ground can be dug; three taps make a hole. A wrong one throws out
+  something silly (its name in both languages) and says **Cold**, **Warm** or **Hot**. It costs nothing
+  and there is no limit. After 3 wrong holes the clue is said in a simpler way and its places are circled on
+  the map; after 5 a string of stars leads to the X.
+- **The chest** hops out, opens, and its treasure rises turning in the light. Whatever else the prize brings (a new
+  level, the whole set) is celebrated once the hunt is closed: no card ever covers the chest.
+- **No clock, no losing, no scolding.** "Terminar" ends it at any time, without a prize. While it lasts
+  shops, doors, talking and finds do not react and the task tracker is put away.
+- **Rewards** as in the thinking games: the first win of a game day pays, levels 3, 6 and 10 add a
+  box the first time, a win opens the next level. The first time a level is solved its treasure is the
+  player's: a piece of furniture of the set **Tesoros del Capitán**, which no shop and no box ever
+  offers. Never stars.
+- **Saved**: nothing of a hunt in progress. The highest level is `stats['game:maps']`, "paid today" the
+  per-day marker `world.collected['game:maps']`, the treasures are in the inventory. No save field of its own.
+- **A new place for the clues** (`MAP_PLACES`) needs to be the only one of its kind on the island, with ground that can
+  be dug next to it; `tests/data/maps.test.ts` deals hundreds of maps and checks that every clue is true
+  and in sight, with every casita grown to a mansion. (No clue digs by the Tiendita: its stall hides the ground behind it.) A new kind
+  of prop needs a drawing in `src/ui/screens/maps/sketches.ts`, or it is not on the map.
+- Aventuras: `q_visit_maps` and `q_visit_maps_steps` (from level 3), visits to `sh_maps` with Capitán Brisa.
+
 ### Mi mascota
 
 Rules in `src/core/pet.ts`, looks in `src/data/pets.ts`, numbers in `CONFIG.pet`. One pet per
@@ -579,7 +624,7 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
   Estilo shelf "Ir al Taller", and the card with the casita's size opens "Ampliar" while the
   casita can still grow. Gift boxes can hold
   furniture (a piece not owned yet); furniture sets are **Colecciones** with a bonus; fiesta
-  pieces are sold only in season.
+  pieces are sold only in season; the ten **Tesoros del Capitán** only come out of the chests of Mapas del tesoro.
 - Two showpieces move: the **Acuario de Arrecife** (fish swim, bubbles rise, its own cool glow at
   night) and the **Carrusel de Feria** (the ponies turn and bob, its bulbs light at night).
 
@@ -742,6 +787,12 @@ win of the day, boxes at 3 / 6 / 10): friends by level 3 / 3 / 4 / 4 / 5 / 5 / 6
 how far they hide by level, 1 near la base to 3 across the island (`near`: only 1 on levels 1–2, 1 and 2
 on 3–6, 2 and 3 on 7–10); found from 2 units (`reach`); a giggle every 4–7 s each (`wiggleS`); the
 sparkle lasts 3 s (`sparkMs`); 1.25 s per number (`countMs`), 2.6 s for "Ready or not" (`callMs`).
+
+**Mapas del tesoro** (`CONFIG.maps`; levels and prizes are those of `CONFIG.games`, as Escondidas): a step is
+1 unit (`step`); a hole finds the chest within 1.4 units of the X (`reach`), 2.2 for "between" (`between`);
+Hot within 2.6, Warm within 7 (`hot`, `warm`); 3 taps a hole (`taps`); help after 3 and 5 wrong holes
+(`simpler`, `stars`); the flag starts the count from 0.75 and the X glints from 5 (`flag`, `glint`); the
+map has 6 × 6 squares of 10 units (`grid`); how far each level sends the player is `away`.
 
 **Mi mascota** (`CONFIG.pet`): 3 quests to hatch (`hatchQuests`); needs start at 70 (`bornNeeds`)
 and empty in 40 / 72 / 48 hours (`hours.food` / `clean` / `fun`); moods at 60 and 30 (`happyAt`,

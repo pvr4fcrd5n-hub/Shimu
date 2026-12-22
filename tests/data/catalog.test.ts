@@ -442,9 +442,9 @@ describe('furniture (Muebles)', () => {
   const shape = new Map(FURNITURE_MODELS.map(m => [m.id, m]));
   const fiestaShapes = ['fu_fiesta_tree', 'fu_gifts', 'fu_nochebuena', 'fu_pinata', 'fu_wreath', 'fu_lantern_paper', 'fu_snow_globe'];
 
-  it('about 130 pieces with fu_ ids, each copying its shape from the model kit', () => {
+  it('about 145 pieces with fu_ ids, each copying its shape from the model kit', () => {
     expect(furniture.length).toBeGreaterThanOrEqual(100);
-    expect(furniture.length).toBeLessThanOrEqual(140);
+    expect(furniture.length).toBeLessThanOrEqual(150);
     expect(furnitureItems().map(i => i.id)).toEqual(furniture.map(i => i.id));
     for (const f of furniture) {
       expect(f.id, f.id).toMatch(/^fu_[a-z0-9_]+$/);
@@ -503,7 +503,7 @@ describe('furniture (Muebles)', () => {
   it('most pieces are sold by Tito and in the boxes; every tier has pieces, plenty at level 1', () => {
     const sold = furniture.filter(f => f.price !== undefined);
     const boxed = furniture.filter(f => f.sources.includes('box'));
-    const earned = furniture.filter(f => f.price === undefined && !f.sources.includes('box') && f.sources.includes('friend')); // prizes of Mora, Tula and the cinema
+    const earned = furniture.filter(f => f.price === undefined && !f.sources.includes('box') && f.sources.includes('friend')); // prizes of Mora, Tula and the cinema, and Capitán Brisa's treasures
     expect(sold.length / (furniture.length - earned.length)).toBeGreaterThan(0.8);
     expect(boxed.length / (furniture.length - earned.length)).toBeGreaterThan(0.8);
     for (const t of SHOP_TIERS) expect(sold.some(f => f.minLevel === t), `tier ${t}`).toBe(true);
@@ -753,15 +753,15 @@ describe('garden (Mi jardín): pieces, fences and grounds', () => {
 });
 
 describe('furniture sets (Colecciones)', () => {
-  it('six sets of 5–6 existing furniture pieces, tagged, no piece in two sets', () => {
+  it('six sets of 5–6 existing furniture pieces and the captain\'s ten treasures, tagged, no piece in two sets', () => {
     expect(furnitureCollections.map(c => c.name)).toEqual([
-      'Cuarto de Nubes', 'Cuarto Marino', 'Cuarto del Bosque', 'Cuarto Estelar', 'Cuarto de Juegos', 'Cuarto de Posada',
+      'Cuarto de Nubes', 'Cuarto Marino', 'Cuarto del Bosque', 'Cuarto Estelar', 'Cuarto de Juegos', 'Tesoros del Capitán', 'Cuarto de Posada',
     ]);
     const all = furnitureCollections.flatMap(c => c.pieces);
     expect(new Set(all).size).toBe(all.length);
     for (const c of furnitureCollections) {
-      expect(c.pieces.length, c.id).toBeGreaterThanOrEqual(5);
-      expect(c.pieces.length, c.id).toBeLessThanOrEqual(6);
+      if (c.id === 'col_room_capitan') expect(c.pieces).toEqual(CONFIG.maps.treasures);
+      else { expect(c.pieces.length, c.id).toBeGreaterThanOrEqual(5); expect(c.pieces.length, c.id).toBeLessThanOrEqual(6); }
       const defs = c.pieces.map(id => itemDef(id)!);
       for (const d of defs) {
         expect(d?.kind, `${c.id} ${d?.id}`).toBe('furniture');
@@ -773,11 +773,11 @@ describe('furniture sets (Colecciones)', () => {
     }
   });
 
-  it('every set can be completed: from boxes or Tito, the posada set in the fiesta season', () => {
+  it('every set can be completed: from boxes or Tito, the treasures by finding them, the posada set in the fiesta season', () => {
     for (const c of furnitureCollections) {
       for (const id of c.pieces) {
         const d = itemDef(id)!;
-        expect(d.sources.includes('box') || d.price !== undefined, `${c.id} ${id}`).toBe(true);
+        expect(d.sources.includes('box') || d.price !== undefined || (CONFIG.maps.treasures as readonly string[]).includes(id), `${c.id} ${id}`).toBe(true);
       }
     }
     const posada = furnitureCollections.find(c => c.name === 'Cuarto de Posada')!;

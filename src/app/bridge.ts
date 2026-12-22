@@ -292,8 +292,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       : {};
     // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg); at the
     // cauldron they stir; in the library they call a book, turn a page and touch what is on it
-    // (and while playing hide-and-seek the player walks about, with the screen over the island)
-    const input = (!top || inRoom || (top.id === 'hide' && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library') && s.moments.length === 0;
+    // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -477,6 +477,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       case 'hide': ui.open('hide', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
+      case 'maps': ui.open('maps', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // looking through it is the visit ("Mira por el Gran Telescopio"), not walking past it
       case 'telescope': ui.open('telescope', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       default: break;

@@ -486,6 +486,9 @@ const brisa: NpcDialogue = {
     ['Desde el globo vi sombras de peces junto al muelle.', 'Busca el letrero con un pez de madera. ¡Buena pesca!'],
     ['Mi silbato hace ¡fiuuu! Así aviso que el globo va a despegar.'],
     ['Atardecer desde el globo: el mar se pone naranja y rosa. ¡Precioso!'],
+    ['¡Ahoy! Junto a mi globo hay diez mapas con un tesoro cada uno.', 'Yo pongo la pala. ¿Tú buscas la X?'],
+    ['Truco de capitán: en el mapa, el norte siempre está arriba.', 'Así encontré mi primer tesoro. ¡Era una cuchara!'],
+    ['Para un mapa del tesoro se cuentan los pasos: one, two, three…', '¡Y luego se cava! Te espero en mi mesa de mapas.'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! Desde hoy eres parte de mi tripulación.'],

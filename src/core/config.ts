@@ -452,6 +452,34 @@ export const CONFIG = {
     callMs: 2600,
   },
 
+  // ── Mapas del tesoro: treasure maps with Capitán Brisa on Isla Shimu. Levels, daily prize and boxes are those of `games`. ──
+  maps: {
+    /** One counted step, in world units. */
+    step: 1,
+    /** How far from the X (or from the middle of "between") a hole still finds the chest. */
+    reach: 1.4,
+    between: 2.2,
+    /** Beyond that, a hole this near is "Hot", then "Warm"; farther is "Cold". */
+    hot: 2.6,
+    warm: 7,
+    /** Taps to dig a hole. */
+    taps: 3,
+    /** Wrong holes before the clue is said in a simpler way, and before the stars lead to the X. */
+    simpler: 3,
+    stars: 5,
+    /** How far the player walks to the treasure (or to the flag), by level: from, to. */
+    away: [[3.5, 10], [12, 22], [8, 26], [6, 60], [6, 60], [5, 26], [5, 30], [5, 40], [8, 60], [10, 60]] as [number, number][],
+    /** Standing this near, the flag starts the count; and on a map with squares the X glints on the ground. */
+    flag: 0.75,
+    glint: 5,
+    /** The squares of the map: how many each way, and how wide (world units). */
+    grid: { side: 6, cell: 10 },
+    /** Once the ten are solved: a new map of one of these levels, every time. */
+    surprise: [6, 10] as [number, number],
+    /** What the chest of each level holds the first time ("Tesoros del Capitán"). */
+    treasures: ['fu_cap_coin', 'fu_cap_spyglass', 'fu_cap_compass', 'fu_cap_bottle', 'fu_cap_globe', 'fu_cap_music', 'fu_cap_hourglass', 'fu_cap_crown', 'fu_cap_lantern', 'fu_cap_chest'],
+  },
+
   // ── Mi mascota: one pet per player, hatched from an egg by doing quests (docs/GAME_DESIGN.md "Mi mascota"). ──
   pet: {
     /** Quests of any kind completed after choosing the egg that hatch it. */

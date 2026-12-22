@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
+  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
@@ -21,6 +21,7 @@ import type { CinemaScene } from './world/cinema';
 import type { LibraryScene } from './world/library';
 import { Runaway } from './world/runaway';
 import { HideGame } from './world/hide';
+import { MapsGame } from './world/maps';
 import type { StoryMeta } from '../data/schema';
 import { PET_AT, PetFollower, PetScene } from './world/pet';
 import { PotionFx, type PotionLook } from './world/potion';
@@ -57,6 +58,7 @@ export interface World extends WorldApi {
     /** Escondidas: who is still hidden and can be found. */
     hidden(): { id: string; x: number; z: number; reach: number }[];
     /** The inside of a casita ('room' mode). */
+    hunt(): MapsShow | null;
     room(): RoomView | null;
   };
 }
@@ -118,6 +120,10 @@ class WorldImpl implements World {
   private runaway: Runaway | null = null;
   /** Escondidas: the game on this island now. */
   private hideGame: HideGame | null = null;
+  /** Mapas del tesoro: the hunt on this island now. */
+  private hunt: MapsGame | null = null;
+  /** A game that is played walking about: the rest of the island waits. */
+  private get playing(): boolean { return !!(this.hideGame || this.hunt); }
   /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
   private brewScene = new BrewScene(this.particles);
   private potion = new PotionFx(this.particles);
@@ -164,6 +170,8 @@ class WorldImpl implements World {
   private inside = new Set<string>();
   private timers: { t: number; fn: () => void }[] = [];
   // camera
+  /** From where the open chest is filmed: pitch and yaw, and for which place that was chosen. */
+  private chestView: [number, number] = [0.42, 0]; private chestAt = '';
   private camT = new THREE.Vector3(); private camD = 18; private camP = 0.66; private camSnap = true;
   private camOff = new THREE.Vector2(); private shadowR = 0; private free = false; private camYaw = 0;
   /** 0–1: how far the window through things that hide the player is open. */
@@ -204,6 +212,7 @@ class WorldImpl implements World {
     freeCam: (on: boolean): void => { this.free = on; if (on) this.stage?.camera.clearViewOffset(); },
     friends: (): { id: string; x: number; z: number }[] => this.friends.map(f => ({ id: f.id, x: f.actor.x, z: f.actor.z })),
     hidden: (): { id: string; x: number; z: number; reach: number }[] => (this.hideGame?.open() ?? []).map(h => ({ id: h.friend.id, x: h.def.x, z: h.def.z, reach: h.def.reach })),
+    hunt: (): MapsShow | null => this.hunt?.show ?? null,
     room: (): RoomView | null => this.room,
   };
 
@@ -289,6 +298,7 @@ class WorldImpl implements World {
 
   private clearIsland(): void {
     this.hideGame?.end(); this.hideGame = null;
+    this.hunt?.end(); this.hunt = null;
     for (const f of this.friends) { f.actor.critter.dispose(); f.pet?.dispose(); }
     this.friends = [];
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
@@ -464,6 +474,19 @@ class WorldImpl implements World {
     else if (cue.op === 'spark') g.spark(cue.id, cue.ms);
     else { g.gather(cue.at); if (this.follower && this.isl) this.follower.place(this.player, this.isl); this.camSnap = true; }
   }
+
+  // ── Mapas del tesoro ──
+  setMaps(hunt: MapsShow | null): void {
+    this.hunt?.end(); this.hunt = null;
+    if (hunt && this.isl && this.stage) {
+      this.player.cancel(false);
+      this.hunt = new MapsGame(hunt, this.isl, this.player, this.particles, (ev, p) => this.emit(ev, p));
+      this.stage.scene.add(this.hunt.group);
+    }
+    this.nearKey = '#'; // announce `near` again: other things can be used now
+  }
+
+  maps(cue: MapsCue): void { this.hunt?.cue(cue); }
 
   setLibrary(show: LibraryShow): void { this.libShow = show; this.lib?.show(show); }
 
@@ -837,10 +860,11 @@ class WorldImpl implements World {
     if (this.cine) this.cine.group.visible = cineMode;
     if (this.room) this.room.group.visible = inRoom;
     p.critter.root.visible = !away && this.modeV !== 'cinematic';
-    this.markers.group.visible = !away && this.modeV === 'explore' && !this.hideGame;
+    this.markers.group.visible = !away && this.modeV === 'explore' && !this.playing;
     this.rings.group.visible = !away;
     if (this.ambient) this.ambient.group.visible = !away;
-    if (this.runaway) this.runaway.book.root.visible = !away && !this.hideGame;
+    if (this.runaway) this.runaway.book.root.visible = !away && !this.playing;
+    if (this.hunt) this.hunt.group.visible = !away;
     if (this.snow) this.snow.group.visible = !away;
     if (away) {
       for (const f of this.friends) { f.actor.critter.root.visible = false; f.pet?.hide(); }
@@ -870,7 +894,8 @@ class WorldImpl implements World {
       if (this.hideGame) { this.hideGame.petAhead = !!this.follower; this.hideGame.update(dt, t); }
       this.follower?.update(dt, t, isl, p, stage.camera, this.modeV !== 'cinematic');
       for (const f of this.friends) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
-      if (!this.hideGame) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is hide-and-seek
+      this.hunt?.update(dt, t);
+      if (!this.playing) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is a game
       this.updateNear();
       isl.update(dt, t, FX.uGlow.value);
       this.ambient?.update(t);
@@ -897,16 +922,19 @@ class WorldImpl implements World {
     // the player opens the window (a post that grazes the view does not)
     const fishing = this.modeV === 'fishing';
     const walkCam = this.modeV === 'explore' || fishing;
-    const hidden = !!isl && walkCam && !this.free && isl.blockedView(cam.position.x, cam.position.y, cam.position.z, p.x, p.y + 0.55, p.z, fishing) > (fishing ? 0.6 : 0);
+    // (when a treasure comes out, the window is for it and the player together)
+    const w = this.hunt?.shot ?? { x: p.x, y: p.y + 0.55, z: p.z }, wide = this.hunt?.shot ? 1.9 : 1.25;
+    const behind = (x: number, y: number, z: number): number => isl!.blockedView(cam.position.x, cam.position.y, cam.position.z, x, y, z, fishing || !!this.hunt);
+    const hidden = !!isl && walkCam && !this.free && Math.max(behind(w.x, w.y, w.z), wide > 1.5 ? Math.max(behind(w.x - 0.8, w.y, w.z), behind(w.x + 0.8, w.y, w.z)) : 0) > (fishing ? 0.6 : this.hunt ? 0.3 : 0);
     this.hole = walkCam ? damp(this.hole, hidden ? 1 : 0, hidden ? 7 : 4, dt) : 0; // only while walking or fishing
     if (this.hole > 0.02) {
       cam.updateMatrixWorld();
-      const v = this.holeV.set(p.x, p.y + 0.55, p.z);
+      const v = this.holeV.set(w.x, w.y, w.z);
       const depth = cam.position.distanceTo(v);
       v.project(cam);
       const size = stage.renderer.getDrawingBufferSize(this.holeSize);
       const pxPerUnit = size.y / (2 * Math.tan((cam.fov * Math.PI) / 360) * depth);
-      FX.uHole.value.set((v.x * 0.5 + 0.5) * size.x, (v.y * 0.5 + 0.5) * size.y, this.hole * 1.25 * pxPerUnit, depth);
+      FX.uHole.value.set((v.x * 0.5 + 0.5) * size.x, (v.y * 0.5 + 0.5) * size.y, this.hole * wide * pxPerUnit, depth);
     } else FX.uHole.value.z = 0;
     // the lantern: off by day and indoors; at night it hangs a little in front of the player (camera
     // side, so the faces we look at catch it), or between the two in a conversation
@@ -954,7 +982,7 @@ class WorldImpl implements World {
     }
     const mag = this.inputOn && this.modeV === 'explore' ? Math.min(1, Math.hypot(sx, sy)) : 0;
     if (mag > 0.14) {
-      const sp = (2.3 + 2.9 * smoothstep(0.4, 0.85, mag)) * this.potion.speed;
+      const sp = (2.3 + 2.9 * smoothstep(0.4, 0.85, mag)) * this.potion.speed * (this.hunt?.pace ?? 1);
       p.wishX = (sx / mag) * sp; p.wishZ = (sy / mag) * sp;
     } else { p.wishX = 0; p.wishZ = 0; }
   }
@@ -1030,7 +1058,7 @@ class WorldImpl implements World {
         const d = Math.hypot(p.x - h.def.x, p.z - h.def.z), score = d / h.def.reach;
         if (score < 1 && (!best || score < best.score)) { const target: InteractTarget = { kind: 'hider', id: h.friend.id }; best = { target, info: this.info(target)!, score }; }
       }
-    } else if (this.modeV === 'explore') {
+    } else if (this.modeV === 'explore' && !this.hunt) {
       for (const f of this.friends) {
         if (!f.actor.critter.root.visible) continue;
         const d = Math.hypot(p.x - f.actor.x, p.z - f.actor.z);
@@ -1065,7 +1093,9 @@ class WorldImpl implements World {
       this.nearLook.set(i.x, i.friend ? i.top - 0.3 : i.y + 0.7, i.z);
       p.critter.lookAt(p.speed < 3 ? this.nearLook : null);
     } else {
-      this.rings.setTarget(null);
+      // on a hunt, the flag calls
+      const w = this.hunt?.waiting;
+      this.rings.setTarget(w ? { x: w.x, y: isl.heightAt(w.x, w.z), z: w.z, r: 1.1 } : null);
       p.critter.lookAt(null);
     }
   }
@@ -1209,6 +1239,23 @@ class WorldImpl implements World {
       pitch = this.talkPitch;
       dist = Math.max(3.4, fullAt(pitch) * this.talkZoom);
       yaw = this.talkYaw;
+    } else if (this.hunt?.shot) {
+      // the chest is out: the player and the treasure, close, over the card
+      const s = this.hunt.shot;
+      tx = s.x; ty = s.y; tz = s.z; range = 9;
+      dist = clamp(Math.max((3.0 * (this.w / freeW)) / (2 * tanH * aspect), (3.0 * (this.h / freeH)) / (2 * tanH)), 5, 17);
+      // from low when nothing is in the way; else from a side, or from above the roof that stands there
+      const key = `${s.x.toFixed(1)},${s.z.toFixed(1)},${Math.round(dist)}`, isl = this.isl;
+      if (isl && this.chestAt !== key) {
+        this.chestAt = key;
+        let least = Infinity;
+        for (const [pt, yw] of [[0.42, 0], [0.42, 0.45], [0.42, -0.45], [0.66, 0], [0.66, 0.4], [0.66, -0.4], [0.9, 0], [1.1, 0]] as const) {
+          const cx = tx + Math.sin(yw) * Math.cos(pt) * dist, cy = ty + Math.sin(pt) * dist, cz = tz + Math.cos(yw) * Math.cos(pt) * dist;
+          const cost = Math.max(...[-0.8, 0, 0.8].map(o => isl.blockedView(cx, cy, cz, tx + o, ty - 0.4, tz, true)));
+          if (cost < least - 0.01) { least = cost; this.chestView = [pt, yw]; }
+        }
+      }
+      [pitch, yaw] = this.chestView;
     } else {
       // how many world units fit across the screen: a phone held upright is narrow, so it comes in closer
       const W = portrait ? 5.4 : clamp(11 + aspect * 2.6, 13, 17);
@@ -1509,9 +1556,9 @@ class WorldImpl implements World {
       const d = hit.distanceTo(ray.origin);
       if (!best || d < best.d) best = { d, target };
     };
-    const game = this.hideGame;
+    const game = this.playing;
     if (game) {
-      for (const h of game.open()) { const a = h.friend.actor; test(a.x, a.y + 0.5, a.z, 0.8, { kind: 'hider', id: h.friend.id }); }
+      for (const h of this.hideGame?.open() ?? []) { const a = h.friend.actor; test(a.x, a.y + 0.5, a.z, 0.8, { kind: 'hider', id: h.friend.id }); }
     }
     for (const f of game ? [] : this.friends) {
       const a = f.actor;
@@ -1566,6 +1613,6 @@ class WorldImpl implements World {
     if (!path) return;
     this.rings.tapAt(open[0], isl.heightAt(open[0], open[1]), open[1]);
     if (this.player.critter.emoting) this.player.critter.stop();
-    this.player.follow(path, 4.8 * this.potion.speed);
+    this.player.follow(path, 4.8 * this.potion.speed * (this.hunt?.pace ?? 1));
   }
 }

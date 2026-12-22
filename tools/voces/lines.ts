@@ -10,6 +10,7 @@ import { PLACE_WORDS } from '../../src/core/hide';
 import type { ContentPack, Question } from '../../src/core/types';
 import { CATALOGS, itemEnglish } from '../../src/data';
 import { HIDE_HOST, HIDE_LINES, HIDE_PLACES } from '../../src/data/hide';
+import { allClues, clueHelp, clueText, HEAT_WORDS, MAP_PLACES, MAPS_HELLO, MAPS_HOST, MAPS_SAY, SILLY_FINDS } from '../../src/data/maps';
 import { ISLAND_DEFS } from '../../src/data/islands';
 import { BODIES } from '../../src/data/stories/all';
 import type { FamilyNames } from '../../src/data/stories/family';
@@ -104,6 +105,12 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   // Escondidas: Miss Robin counts and gives the hints in English; each friend has a word on being found
   for (const w of [...spoken.HIDE_COUNT, spoken.HIDE_CALL, ...PLACE_WORDS, ...HIDE_PLACES.map(p => p.en)]) add('amigos', `${HIDE_HOST}:escondidas`, 'en', w, HIDE_HOST);
   for (const [who, t] of Object.entries(HIDE_LINES)) for (const x of t) add('amigos', `${who}:escondidas`, 'es', x, who);
+
+  // Mapas del tesoro: Capitán Brisa reads the clues; the English of the map is the narrator's
+  const brisa = (t: string): void => add('amigos', `${MAPS_HOST}:mapas`, 'es', t, MAPS_HOST);
+  for (const c of allClues()) { const t = clueText(c); if (t.en) word('mapas', t.en); else brisa(t.es); brisa(clueHelp(c)); }
+  for (const t of [MAPS_HELLO.first, ...MAPS_HELLO.next, MAPS_HELLO.done, ...Object.values(MAPS_SAY), ...SILLY_FINDS.map(f => f.es)]) brisa(t);
+  for (const w of [...MAP_PLACES, ...SILLY_FINDS, ...Object.values(HEAT_WORDS)]) word('mapas', w.en);
 
   // ── lessons ──
   const engine = createLearning(packs);
