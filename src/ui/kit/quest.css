@@ -51,6 +51,30 @@
   box-shadow: inset 0 0 0 2px var(--tone-face), 0 3px 0 var(--tone-lip);
   transform: rotate(-3deg);
 }
+/* The picture that reads the quest aloud: a small speaker peeks from its corner. */
+.k-quest__hear {
+  position: relative;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  transition: transform var(--dur-2) var(--ease-spring);
+}
+.k-quest__hear:active {
+  transform: rotate(-3deg) translateY(2px) scale(0.96);
+}
+.k-quest__ear {
+  position: absolute;
+  right: -5px;
+  bottom: -10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--tone-face), 0 2px 4px rgb(var(--shadow-rgb) / 0.22);
+}
 .k-quest__text {
   flex: 1 1 auto;
   min-width: 0;

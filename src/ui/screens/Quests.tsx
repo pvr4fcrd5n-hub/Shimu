@@ -11,7 +11,7 @@ import {
   Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, QuestCard, Ring, Tabs, confetti, cx, prefersReducedMotion, toast, type FxPoint, type IconName, type QuestStatus, type TabItem, type Tone,
 } from '../kit';
 import { DailyGiftCard } from './quests/DailyGift';
-import { CATEGORY_TONE, burstReward, centerOf, iconOr, rewardChips, worked } from './quests/shared';
+import { CATEGORY_TONE, burstReward, centerOf, iconOr, rewardChips, useReader, worked } from './quests/shared';
 import { AddGoalSheet, AddGoalTile } from './quests/OwnGoals';
 import { StudyList } from './quests/StudyList';
 import { repeatText } from './quests/goalIdeas';
@@ -448,6 +448,7 @@ function LifeCard({ row, index, settled, fresh, passesLeft, onDone, onPass, mine
   mine?: 'today' | 'daily' | 'other'; onRemove?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const read = useReader();
   const q = row.quest;
   const status = kitStatus(q.status);
   // A task that waits for the parents still shows its prize: say when it arrives, or the unchanged
@@ -462,6 +463,7 @@ function LifeCard({ row, index, settled, fresh, passesLeft, onDone, onPass, mine
         tone={CATEGORY_TONE[q.category] ?? 'sky'}
         title={q.title}
         subtitle={sub}
+        onSpeak={read(q.title, q.subtitle)}
         rewards={rewardChips(q.reward)}
         status={status}
         onPrimary={() => onDone(q, ref.current)}
@@ -478,6 +480,7 @@ function LifeCard({ row, index, settled, fresh, passesLeft, onDone, onPass, mine
 
 function IslandList({ quests, here }: { quests: IslandQuest[]; here: string }) {
   const app = useApp();
+  const read = useReader();
   if (!quests.length) {
     return <EmptyState icon="map" title="Hoy no hay Aventuras" text="Vuelve mañana: siempre hay algo nuevo en la isla." class="s-quests__empty" />;
   }
@@ -503,6 +506,7 @@ function IslandList({ quests, here }: { quests: IslandQuest[]; here: string }) {
                 tone={away ? 'sky' : 'leaf'}
                 title={q.title}
                 subtitle={away ? `En ${islandName(q.island)}. ${q.subtitle ?? ''}`.trim() : q.subtitle}
+                onSpeak={read(q.title, away ? `En ${islandName(q.island)}. ${q.subtitle ?? ''}` : q.subtitle)}
                 rewards={rewardChips(q.reward)}
                 status={status}
                 progress={status === 'open' && q.target > 1 ? { value: q.progress, max: q.target } : undefined}

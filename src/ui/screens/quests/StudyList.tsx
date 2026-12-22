@@ -12,7 +12,7 @@ import type { StudyQuest } from '../../../core/types';
 import { useApp, useProfileId, useSave } from '../../app/context';
 import { EmptyState, Icon, QuestCard, cx } from '../../kit';
 import { shortTitle, subjectIcon, subjectTone } from '../lesson/shared';
-import { rewardChips } from './shared';
+import { rewardChips, useReader } from './shared';
 import './StudyList.css';
 
 /** `quests` is the quest log's study list (kept for the call site); the cards come from studyToday. */
@@ -47,6 +47,7 @@ export function StudyList(_: { quests?: StudyQuest[] }) {
   const practiceDraft = !!app.drafts.loadDraft(pid, `practice:${packId}`);
   const packTitle = app.learning.lib.pack(packId)?.title;
 
+  const read = useReader();
   let n = 0;
   return (
     <div class="s-study">
@@ -61,6 +62,7 @@ export function StudyList(_: { quests?: StudyQuest[] }) {
                 tone={subjectTone(c.subject)}
                 title={shortTitle(c.title)}
                 subtitle={resume ? `Con ${c.npcName} · ya empezaste` : `Con ${c.npcName} · ${c.questions} preguntas`}
+                onSpeak={read(shortTitle(c.title), `Con ${c.npcName}`)}
                 rewards={rewardChips(c.reward)}
                 status="open"
                 primaryLabel={resume ? 'Seguir' : 'Empezar'}

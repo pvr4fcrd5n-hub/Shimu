@@ -1,6 +1,7 @@
 import { Icon, type IconName } from '../icons';
 import { Button, type Tone } from './Button';
 import { cx, formatNumber } from './motion';
+import { uiSound } from './sound';
 import './quest.css';
 
 export type QuestStatus = 'open' | 'pending' | 'done' | 'passed';
@@ -35,6 +36,8 @@ export interface QuestCardProps {
   compact?: boolean;
   /** Extra progress line for island quests, e.g. { value: 2, max: 3 }. */
   progress?: { value: number; max: number };
+  /** Reads it aloud: the picture becomes a button with a little speaker on its corner. */
+  onSpeak?: () => void;
   class?: string;
 }
 
@@ -61,15 +64,23 @@ export function QuestCard({
   busy,
   compact,
   progress,
+  onSpeak,
   class: cls,
 }: QuestCardProps) {
   const st = status === 'open' ? null : STATUS[status];
   return (
     <article class={cx('k-quest', `is-${status}`, compact && 'k-quest--compact k-hud', cls)} aria-label={`${title}${st ? `, ${st.text}` : ''}`}>
       <div class="k-quest__main">
-        <span class={cx('k-quest__tile', `tone-${tone}`)} aria-hidden="true">
-          <Icon name={icon} size={compact ? 38 : 44} />
-        </span>
+        {onSpeak ? (
+          <button type="button" class={cx('k-quest__tile', 'k-quest__hear', `tone-${tone}`)} onClick={() => { uiSound('tap'); onSpeak(); }} aria-label={`Escuchar: ${title}`}>
+            <Icon name={icon} size={compact ? 38 : 44} />
+            <span class="k-quest__ear"><Icon name="speaker" size={20} /></span>
+          </button>
+        ) : (
+          <span class={cx('k-quest__tile', `tone-${tone}`)} aria-hidden="true">
+            <Icon name={icon} size={compact ? 38 : 44} />
+          </span>
+        )}
         <div class="k-quest__text">
           <h3 class="k-quest__title">{title}</h3>
           {subtitle && <p class="k-quest__sub">{subtitle}</p>}

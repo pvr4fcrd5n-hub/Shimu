@@ -1,12 +1,19 @@
 /** Small helpers shared by the Mi día screens (Quests, Lighthouse, Map, Friends, Premios). */
 import type { Result } from '../../../core/game';
 import type { Reward } from '../../../core/types';
-import type { App } from '../../app/context';
+import { useApp, useSave, type App } from '../../app/context';
 import { isIconName, rewardBurst, type FxPoint, type IconName, type QuestReward, type Tone } from '../../kit';
 
 /** A catalogue icon id, or the fallback when the id is not one of ours. */
 export function iconOr(name: string | undefined, fallback: IconName): IconName {
   return name && isIconName(name) ? name : fallback;
+}
+
+/** What the picture of a quest reads aloud, for `QuestCard onSpeak`. Nothing while the voice is off. */
+export function useReader(): (...parts: (string | undefined)[]) => (() => void) | undefined {
+  const app = useApp();
+  const on = useSave(s => s.settings.voice);
+  return (...parts) => (on ? () => app.say(parts.map(p => p?.trim()).filter(Boolean).map(p => (/[.!?…]$/.test(p!) ? p : `${p}.`)).join(' ')) : undefined);
 }
 
 /** Reward chips for a QuestCard (pearls, stars, xp in that order). */

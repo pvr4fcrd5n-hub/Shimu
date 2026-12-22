@@ -21,6 +21,7 @@
     "@fontsource-variable/dynapuff": "^5.3.1",
     "@fontsource/andika": "^5.3.1",
     "immer": "^11.2.15",
+    "phonon-tts": "0.10.0",
     "preact": "^11.3.0",
     "three": "^0.187.0"
   },
