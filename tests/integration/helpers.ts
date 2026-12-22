@@ -58,6 +58,7 @@ const SPAWN_PLAN: Record<string, Record<string, { n: number; chance: number }>> 
   coral: { concha: { n: 5, chance: 0.9 }, fruta: { n: 2, chance: 0.9 }, tesoro: { n: 2, chance: 0.5 } },
   bosque: { bicho: { n: 4, chance: 0.8 }, flor: { n: 3, chance: 0.9 }, tesoro: { n: 3, chance: 0.6 }, fruta: { n: 1, chance: 0.9 } },
   cumbre: { flor: { n: 4, chance: 0.9 }, bicho: { n: 3, chance: 0.8 }, tesoro: { n: 4, chance: 0.6 }, fruta: { n: 2, chance: 0.8 } },
+  numeros: { flor: { n: 4, chance: 0.9 }, bicho: { n: 3, chance: 0.8 }, tesoro: { n: 4, chance: 0.6 }, fruta: { n: 2, chance: 0.8 } },
 };
 
 export function islandSpawns(data: Catalogs, island: IslandId): SpawnRef[] {

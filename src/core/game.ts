@@ -52,7 +52,10 @@ import * as town from './town';
 import * as library from './library';
 import * as cinema from './cinema';
 import * as games from './games';
+import * as geodes from './geodes';
 import * as race from './race';
+import * as chimes from './chimes';
+import * as bowling from './bowling';
 import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
@@ -247,11 +250,18 @@ export interface GameActions {
   finishFilm(id: string, right: number, of: number): Result<cinema.FilmResult>;
   /** Juegos de pensar, Escondidas (`'hide'`) and Mapas del tesoro (`'maps'`): a round of `id` at `level` was won (levels 1 … best + 1; pays today's reward once a day per game). */
   winGame<I extends games.LevelGameId>(id: I, level: number): Result<games.GameResult<I>>;
+  /** Geodas: the three stones of a round are open (its gems, its stars, and what any small game pays). */
+  winGeodes(round: geodes.GeodeRound): Result<geodes.GeodesResult>;
   /** Carrera de Planetitas: a race was finished (stars, planets that open, and what it pays). */
   finishRace(end: race.RaceEnd): Result<race.RaceResult>;
   /** Buy a cart with pearls (it becomes the chosen one), or choose one that is already theirs. Only a look. */
   buyRaceCart(cart: race.RaceCartId): Result<{ cart: race.RaceCartId; cost: number }>;
   chooseRaceCart(cart: race.RaceCartId): Result<{ cart: race.RaceCartId }>;
+  /** Cristales que cantan: a song was played to its end; a round of the echo of `length` notes was repeated well. */
+  finishSong(end: { song: string; misses: number }): Result<chimes.SongResult>;
+  finishEcho(length: number): Result<{ best: number; record: boolean; reward: Reward }>;
+  /** Boliche de Cuarzo: a game was played to its end (won or not). */
+  finishBowling(end: bowling.BowlEnd): Result<bowling.BowlResult>;
   // ── El secreto del Faro (core/campaign.ts) ──
   /** The next chapter's opening was seen: its first step begins. */
   startChapter(): Result<{ chapter: number }>;
@@ -724,9 +734,13 @@ export function createGame(opts: GameOptions): Game {
     throwPearl: () => mine('throwPearl', (s, ctx, pid) => secrets.throwPearl(s, ctx, pid), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
+    winGeodes: round => mine('winGeodes', (s, ctx, pid) => geodes.winGeodes(s, ctx, pid, round), true),
     finishRace: end => mine('finishRace', (s, ctx, pid) => race.finishRace(s, ctx, pid, end), true),
     buyRaceCart: cart => mine('buyRaceCart', (s, ctx, pid) => race.buyRaceCart(s, ctx, pid, cart), true),
     chooseRaceCart: cart => mine('chooseRaceCart', (s, ctx, pid) => race.chooseRaceCart(s, ctx, pid, cart)),
+    finishSong: end => mine('finishSong', (s, ctx, pid) => chimes.finishSong(s, ctx, pid, end), true),
+    finishEcho: length => mine('finishEcho', (s, ctx, pid) => chimes.finishEcho(s, ctx, pid, length), true),
+    finishBowling: end => mine('finishBowling', (s, ctx, pid) => bowling.finishBowling(s, ctx, pid, end), true),
     startChapter: () => mine('startChapter', (s, ctx, pid) => campaign.startChapter(s, ctx, pid), true),
     storyReach: what => mine('storyReach', (s, ctx, pid) => campaign.storyReach(s, ctx, pid, what), true),
     storyPick: i => mine('storyPick', (s, ctx, pid) => campaign.storyPick(s, ctx, pid, i), true),

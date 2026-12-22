@@ -6,6 +6,6 @@ export const SPECIES_WORDS: Readonly<Record<AnySpeciesId, readonly [string, stri
   ajolote: ['ajolote', 'axolotl'], perrito: ['perrito', 'puppy'], panda: ['panda', 'panda'], unicornio: ['unicornio', 'unicorn'],
   tortuga: ['tortuga', 'turtle'], castor: ['castor', 'beaver'], petirrojo: ['petirrojo', 'robin'], capibara: ['capibara', 'capybara'],
   mapache: ['mapache', 'raccoon'], pelicano: ['pelícano', 'pelican'], colibri: ['colibrí', 'hummingbird'], borreguito: ['borreguita', 'lamb'],
-  zorrillo: ['zorrillita', 'skunk'],
+  zorrillo: ['zorrillita', 'skunk'], armadillo: ['armadillo', 'armadillo'],
   pollito: ['pollito', 'chick'], dragoncito: ['dragoncito', 'dragon'], pinguinito: ['pingüinito', 'penguin'], ranita: ['ranita', 'frog'],
 };

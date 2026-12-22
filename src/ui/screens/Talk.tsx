@@ -29,13 +29,14 @@ import './Talk.css';
 
 type Choice = 'study' | 'gift' | 'service' | 'workshop' | 'wave' | 'bye';
 
-const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon' | 'potion' | 'book'; open: 'shop' | 'map' | 'mail' | 'premios' | 'potions' | 'library' }> = {
+const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon' | 'potion' | 'book' | 'geode'; open: 'shop' | 'map' | 'mail' | 'premios' | 'potions' | 'library' | 'geodes' }> = {
   shop: { label: 'Tiendita', icon: 'shop', open: 'shop' },
   balloon: { label: 'Volar', icon: 'balloon', open: 'map' },
   mail: { label: 'Buzón', icon: 'mail', open: 'mail' },
   cafe: { label: 'Premios', icon: 'coupon', open: 'premios' },
   potions: { label: 'Pociones', icon: 'potion', open: 'potions' },
   library: { label: 'Cuentos', icon: 'book', open: 'library' },
+  geodes: { label: 'Geodas', icon: 'geode', open: 'geodes' },
 };
 
 const GIFTABLE_OTHER = new Set(['material']);

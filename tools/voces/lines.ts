@@ -14,6 +14,11 @@ import { HIDE_HOST, HIDE_LINES, HIDE_PLACES } from '../../src/data/hide';
 import { allClues, clueHelp, clueText, HEAT_WORDS, MAP_PLACES, MAPS_HELLO, MAPS_HOST, MAPS_SAY, SILLY_FINDS } from '../../src/data/maps';
 import { DYES } from '../../src/data/dyes';
 import { RACE_HOST, RACE_LINES } from '../../src/data/race';
+import { GEM_WORDS } from '../../src/data/gems';
+import { GEODES_HOST, GEODES_LINES } from '../../src/data/geodes';
+import { englishNumber } from '../../src/core/geodes';
+import { CHIMES_HOST, CHIMES_LINES } from '../../src/data/chimes';
+import { BOWL_HOST, BOWL_LINES } from '../../src/data/bowling';
 import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
 import { TOWN_PROJECTS } from '../../src/data/town';
 import { ISLAND_DEFS } from '../../src/data/islands';
@@ -119,6 +124,14 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
 
   // Carrera de Planetitas: Castor at his start table and after a race
   for (const t of RACE_LINES) add('amigos', `${RACE_HOST}:carreras`, 'es', t, RACE_HOST);
+
+  // Geodas: Cuarzo at his workbench, the numbers asked in English and the twelve gems
+  for (const t of GEODES_LINES) add('amigos', `${GEODES_HOST}:geodas`, 'es', t, GEODES_HOST);
+  for (const g of Object.values(GEM_WORDS)) { word('geodas', g.en); add('amigos', 'geodas', 'es', g.es); }
+  for (let n = 13; n <= 100; n++) word('geodas', englishNumber(n));
+  // Laguna Cristal: Cuarzo beside his crystals and at his alley
+  for (const t of CHIMES_LINES) add('amigos', `${CHIMES_HOST}:cristales`, 'es', t, CHIMES_HOST);
+  for (const t of BOWL_LINES) add('amigos', `${BOWL_HOST}:boliche`, 'es', t, BOWL_HOST);
 
   // the town's projects, in Castor's words, and the paint pots of the Taller de color
   for (const t of Object.values(TOWN_PROJECTS)) for (const s of t.stages) add('amigos', `${t.builder}:rueda`, 'es', s.cheer, t.builder);

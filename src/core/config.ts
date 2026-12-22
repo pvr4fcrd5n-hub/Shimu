@@ -29,6 +29,10 @@ export interface TeamMilestoneConfig {
 
 export interface StreakMilestoneConfig { days: number; boxes: BoxTier[]; sticker?: string }
 
+/** What a stone of Geodas asks (core/geodes.ts), and one of its levels: kinds, how big the numbers are, those told in English, its own hammers. */
+export type GeodeKind = 'plain' | 'tens' | 'part' | 'english' | 'plus' | 'minus' | 'times' | 'bigTimes' | 'over' | 'half' | 'double' | 'quarter' | 'percent';
+export interface GeodeLevel { deal: readonly GeodeKind[]; to: readonly [number, number]; english?: readonly [number, number]; tools?: readonly number[] }
+
 export const CONFIG = {
   // ── §10 Life quest reward by effort ──
   lifeReward: {
@@ -116,7 +120,7 @@ export const CONFIG = {
 
   // ── §10 Islands (profile lifetime stars). The catalog's IslandMeta.stars is what logic reads;
   //    these mirror the design so a catalog test can compare. ──
-  islandStars: { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 280 } as Record<string, number>,
+  islandStars: { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 200 } as Record<string, number>,
 
   // ── §10 Team milestones (family lifetime stars) ──
   team: {
@@ -597,7 +601,7 @@ export const CONFIG = {
     coralByDay: 2,
     bosqueAroundDay: 4,
     cumbreAroundDay: 11,
-    lagunaAroundDay: 24,
+    lagunaAroundDay: 17,
     level9AroundDay: 6,
     level15AroundDay: 15,
     boxPiecesIn21Days: [70, 85] as [number, number],
@@ -773,6 +777,114 @@ export const CONFIG = {
     boots: 8,
     /** Pearls a wish at the fountain costs. */
     wishPearls: 1,
+  },
+  // ── Geodas: Cuarzo's stones and the twelve gems (Laguna Cristal, core/geodes.ts). Levels, daily prize and boxes are those of `games`. ──
+  geodes: {
+    /** Stones in a round. */
+    stones: 3,
+    /** What each stone takes at its best: fewer is no puzzle, more is tiring. */
+    minBlows: 2,
+    maxBlows: 14,
+    /** Blows too many on one stone before the missing blocks are drawn as ghosts. */
+    help: 3,
+    /** The hammers, by how big the number is (up to 100, up to 999, thousands). */
+    tools: { small: [10, 5, 1], big: [100, 10, 1], huge: [1000, 100, 10] } as { small: readonly number[]; big: readonly number[]; huge: readonly number[] },
+    /** A stone that already has some blows has at least these. */
+    partFrom: 12,
+    /** Percentages asked, and the numbers they are taken of (multiples of `step`, up to `percentOf`). */
+    percents: [{ of: 10, step: 10 }, { of: 25, step: 20 }, { of: 50, step: 10 }, { of: 20, step: 50 }, { of: 75, step: 20 }],
+    percentOf: 800,
+    /**
+     * What each level asks, by play style: the kinds of its three stones (more kinds than stones: the first one always,
+     * the others by turns), how big the numbers are (`english`: those told in English), and its hammers when they are not the usual ones.
+     */
+    levels: {
+      peque: [
+        { deal: ['plain'], to: [11, 20], tools: [10, 1] },
+        { deal: ['plain'], to: [21, 50], tools: [10, 1] },
+        { deal: ['plain'], to: [16, 50] },
+        { deal: ['plain'], to: [51, 100] },
+        { deal: ['part'], to: [28, 50] },
+        { deal: ['part'], to: [55, 100] },
+        { deal: ['english'], to: [13, 50] },
+        { deal: ['plus'], to: [21, 60] },
+        { deal: ['plain'], to: [101, 500] },
+        { deal: ['english', 'plain', 'plain'], to: [201, 999], english: [21, 100] },
+      ],
+      grande: [
+        { deal: ['plain'], to: [41, 100] },
+        { deal: ['plain'], to: [201, 999] },
+        { deal: ['part'], to: [250, 990] },
+        { deal: ['times'], to: [12, 81] },
+        { deal: ['english'], to: [21, 100] },
+        { deal: ['minus'], to: [45, 700] },
+        { deal: ['half', 'double', 'quarter'], to: [20, 999] },
+        { deal: ['over', 'bigTimes', 'over'], to: [12, 144] },
+        { deal: ['tens'], to: [1010, 9990] },
+        { deal: ['percent', 'part', 'times', 'english', 'minus', 'half', 'quarter', 'over', 'bigTimes', 'tens'], to: [15, 990], english: [21, 100] },
+      ],
+    } as Record<'peque' | 'grande', readonly GeodeLevel[]>,
+    /** The twelve gems. This list only grows at its end (it is also the ring round the Great Crystal). */
+    gems: ['ruby', 'emerald', 'sapphire', 'amethyst', 'topaz', 'diamond', 'amber', 'turquoise', 'jade', 'opal', 'rose_quartz', 'moonstone'] as const,
+    /** What the two small stones hold while the player has no gem at all. */
+    firstGems: ['rose_quartz', 'amethyst', 'topaz'] as const,
+    /** For the twelve (given once the catalogue has it). */
+    prize: 'o_gem_crown',
+  },
+
+  // ── Cristales que cantan (core/chimes.ts) ──
+  chimes: {
+    /** The songs of src/data/songs.ts in the order they open. */
+    songs: ['buns', 'pollitos', 'luna', 'estrellita', 'corderito', 'martinillo', 'abc', 'bote', 'puente', 'viejo', 'cascabeles', 'granja', 'alegria', 'cuna'],
+    /** Songs open from the start; every other song finished opens one more. */
+    open: 3,
+    /** Most misses for two and for three stars (one is for finishing). */
+    missesAt: [3, 0] as [number, number],
+    /** Songs finished (different ones) → a box, the first time. The first song of a day pays `games.daily`. */
+    songBoxes: { 4: ['small'], 8: ['small'], 14: ['medium'] } as Record<number, BoxTier[]>,
+    /** Without a touch for this long, the crystal that comes next calls again. */
+    idleMs: 10_000,
+    /** Two crystals touched within this long are one touch of a hand: the wrong one of them is no miss. */
+    togetherMs: 80,
+    echo: {
+      from: 2, to: 9,
+      /** The crystals of the short melodies of the small ones; from `allFrom` notes on, all eight. */
+      first: [1, 3, 5, 8], allFrom: 5,
+      /** Notes in a row that count as today's prize when no song did. */
+      prizeAt: 4,
+      /** Ms per note, and how much slower it is played again after a mistake. */
+      stepMs: 620, slower: 1.5,
+      /** Mistakes of a round that are only listened to again. */
+      again: 1,
+    },
+    /** Notes of a recording ("Tocar libre"), and its longest silence (ms). */
+    record: { notes: 40, gapMs: 3000 },
+  },
+
+  // ── Boliche de Cuarzo (core/bowling.ts); levels and prizes as every small game (`games`). ──
+  bowling: {
+    turns: 5,
+    /** Right answers of the five that win the level. */
+    pass: 4,
+    /**
+     * What each level asks. `worth`: points of a pin (several = one of them each turn, told on a board); `rolls` of a turn.
+     *   left   how many stand      sum      how many fell in the two rolls    points  what this turn is worth
+     *   so_far the points so far    to_goal  how many are missing for `goal`   english how many stand, in English
+     *   part   what fraction fell, or its decimal    percent  what percentage fell or stands, or the points
+     */
+    levels: {
+      peque: [
+        { ask: 'left', rolls: 1, worth: [1] }, { ask: 'sum', rolls: 2, worth: [1] }, { ask: 'points', rolls: 1, worth: [2] }, { ask: 'so_far', rolls: 1, worth: [1] },
+        { ask: 'points', rolls: 1, worth: [10] }, { ask: 'points', rolls: 1, worth: [5] }, { ask: 'to_goal', rolls: 1, worth: [1] }, { ask: 'english', rolls: 1, worth: [1] },
+        { ask: 'points', rolls: 1, worth: [2, 5, 10] }, { ask: 'so_far', rolls: 1, worth: [2] },
+      ],
+      grande: [
+        { ask: 'points', rolls: 1, worth: [3] }, { ask: 'points', rolls: 1, worth: [4] }, { ask: 'points', rolls: 2, worth: [6] }, { ask: 'so_far', rolls: 1, worth: [6] },
+        { ask: 'points', rolls: 1, worth: [7] }, { ask: 'points', rolls: 1, worth: [8] }, { ask: 'points', rolls: 1, worth: [9] }, { ask: 'points', rolls: 1, worth: [12] },
+        { ask: 'part', rolls: 1, worth: [1] }, { ask: 'percent', rolls: 1, worth: [25] },
+      ],
+    } as Record<'peque' | 'grande', { ask: 'left' | 'sum' | 'points' | 'so_far' | 'to_goal' | 'english' | 'part' | 'percent'; rolls: 1 | 2; worth: number[] }[]>,
+    goal: 50,
   },
 } as const;
 

@@ -917,4 +917,85 @@ const mora: NpcDialogue = {
   ],
 };
 
-export const DIALOGUE: Record<NpcId, NpcDialogue> = { tula, robin, castor, luna, coco, tito, brisa, mimi, olita, pino, estela, mora };
+/** Cuarzo (Laguna Cristal): shy and loving. Rolls up when he feels shy, peeps out, and believes in every stone. */
+const cuarzo: NpcDialogue = {
+  first: [
+    '¡Ay! Perdón, me hice bolita. Es que casi nunca llega nadie en globo.',
+    'Ya me asomé. Hola… Soy Cuarzo. Busco piedras que guardan sorpresas.',
+    'Se llaman geodas. Por fuera son feítas. Por dentro… ¡uf, por dentro!',
+    '¿Abrimos una? Mira cómo brilla la laguna. Creo que le caíste bien.',
+  ],
+  daily: [
+    ['Encontré una piedra redondita, como yo.', '¿Qué habrá adentro? La guardé para abrirla contigo.'],
+    ['Una geoda empieza siendo un huequito en una roca.', 'El agua entra, gota a gota, y crecen cristales. ¡Tarda miles de años!'],
+    ['Ayer una hoja me hizo ¡zas! y me hice bolita.', 'Era una hoja. Nada más una hoja. Ya somos amigos.'],
+    ['¿Sabías que la sal de tu cocina son cristales?', 'Mírala con lupa: ¡son cubitos! Muchos, muchos cubitos.'],
+    ['Me llamo Cuarzo, como la piedra.', 'La arena de la playa tiene muchísimo cuarzo. ¡Ando por todos lados!'],
+    ['Los cristales de la laguna cantan si los tocas bajito.', 'Yo canto también, pero solo cuando estoy hecho bolita.'],
+    ['Rock es piedra. Crystal es cristal. Shy es… es como yo.', 'Quiere decir que me da penita. Pero contigo ya casi no.'],
+    ['En el boliche, la bola soy yo. ¡Me encanta rodar!', 'Ayer tiré nueve pinos. El último se veía tan contento que lo dejé.'],
+    ['El diamante es la piedra más dura que hay.', 'Y aun así se deja querer. Eso me gusta de él.'],
+    ['La amatista es un cuarzo que se puso morado.', 'Es como de mi familia. Mi prima elegante, digo yo.'],
+    ['De noche la laguna se prende solita.', 'Me siento en la orilla y no digo nada. Es mi plática favorita.'],
+    ['Tu lápiz tiene un mineral adentro. Se llama grafito.', '¡Llevas una piedra en la mochila y ni te habías dado cuenta!'],
+    ['El rubí y el zafiro son la misma piedra con distinto color.', 'Como dos hermanas con vestidos diferentes.'],
+    ['Cuando me da pena, me hago bolita y cuento hasta diez.', 'Casi siempre me asomo en el cuatro. ¡Voy mejorando!'],
+    ['No todas las piedras tienen cristales adentro.', 'Pero todas guardan algo. A veces es solo un buen recuerdo.'],
+    ['Estela me saludó desde su cumbre con una lucecita.', 'Yo le contesté con un cristal. ¡Tardé una hora en atreverme!'],
+    ['Castor quiso ponerle ruedas a mi carretilla de piedras.', 'Ya tenía rueda. Ahora tiene tres. Da vueltas solita.'],
+    ['Olita me enseñó a flotar en la laguna.', 'Hecho bolita floto muy bien. Lo difícil es parar de girar.'],
+    ['¿Has visto las gotitas de una cueva?', 'Cada una deja un poquito de piedra. Así crecen los picos del techo.'],
+    ['Pino vino a contarle un cuento a mi cueva.', 'La cueva se lo repitió todito. ¡Qué buena memoria tiene el eco!'],
+    ['La nieve también está hecha de cristales. ¡Cristales de agua!', 'Por eso brilla. Me lo escribió Estela con letra muy redonda.'],
+    ['Si tocas una piedra al sol, está calientita.', 'Si la tocas en la sombra, está fresca. A mí me gustan las dos.'],
+    ['Hoy escogí una piedra para ti.', 'Luego me dio pena dártela. Luego ya no. Luego sí. ¡Uf, ser tímido cansa!'],
+  ],
+  levels: {
+    1: ['¿Amistad? ¿Conmigo? Perdón… me hice bolita de la emoción. Ya salí.'],
+    2: ['Dos corazones. Como una geoda: una mitad tú y la otra mitad yo.'],
+    3: ['Te hice un collar con la geoda más bonita que he abierto.', 'Póntelo cuando algo te dé pena. A mí me funciona.'],
+    4: ['¡Cuatro corazones y hoy no me hice bolita ni una vez!', 'Bueno, una. Pero de pura alegría.'],
+    5: ['Siempre me pregunté qué habrá adentro de una amistad.', 'Ya sé: brilla todo el tiempo. Toma, un caparazón como el mío.'],
+  },
+  giftLoved: [
+    '¡Ay, ay, ay! ¡Es preciosa! Espera, me hago bolita y vuelvo… ¡Ya! ¡Gracias!',
+    '¿De verdad es para mí? La voy a poner donde le dé la primera luz.',
+    'Esto brilla casi tanto como tú. Lo dije en voz alta, ¿verdad? Qué pena.',
+  ],
+  giftLiked: [
+    'Gracias… Lo guardo en mi caparazón, cerquita de la panza.',
+    '¡Un regalo! Ya no me quiero hacer bolita: así no lo podría ver.',
+    'Qué bonito detalle. Le voy a buscar una repisa junto a mis piedras.',
+  ],
+  thanks: [
+    '¡Gracias! La laguna brilló tantito más, ¿la viste?',
+    'Contigo hasta lo difícil sale suavecito. Gracias.',
+    'Gracias por ayudarme. Solito me habría tardado hasta el jueves.',
+  ],
+  cheerTodo: [
+    'Una tarea es como una geoda: por fuera cuesta, por dentro brilla.',
+    'Si hoy algo te da flojera, hazte bolita, cuenta hasta tres… ¡y ya!',
+    'Empieza por la tarea más chiquita. Así empiezo yo con las piedras.',
+    'Golpecito a golpecito se abre la piedra más dura. Tú puedes.',
+  ],
+  cheerDone: [
+    '¿Terminaste todo? ¡Me asomé nada más para aplaudirte!',
+    '¡Día completo! Por dentro has de estar brillando como geoda.',
+    'Ya no te falta nada hoy. ¿Miramos el agua un ratito?',
+    '¡Todo listo! Le conté a la laguna y se puso a brillar.',
+  ],
+  fiesta: [
+    ['Puse un cristal en cada farolito de la posada.', 'Ahora las paredes tienen arcoíris que bailan.'],
+    ['La piñata me dio tantita lástima… hasta que vi los dulces.', '¡Es una geoda de papel! ¡Trae la sorpresa adentro!'],
+    ['En la posada me tocó cantar «entren, santos peregrinos».', 'Lo canté hecho bolita. Dicen que se oyó muy bonito.'],
+    ['El ponche tiene tejocote, caña y ciruela.', 'Es como una cueva calientita llena de tesoros.'],
+    ['Mi deseo de Año Nuevo es ser un poquito más valiente.', 'Hoy te saludé yo primero. ¡Creo que está funcionando!'],
+    ['Le puse un gorrito al Gran Cristal.', 'Se resbala. Se lo pongo otra vez. Se resbala. Es nuestro juego.'],
+    ['La rosca de Reyes es la mejor geoda del mundo.', '¿Qué habrá adentro? ¡Un muñequito!'],
+    ['Las luces de la fiesta se ven dobles en la laguna.', 'Unas arriba y otras abajo. ¡Una fiesta y su espejo!'],
+    ['Envolví una piedra para cada quien.', 'Todos dicen: «¿qué será?». Yo ya sé: es una piedra. ¡Je, je!'],
+    ['En la noche de Reyes se deja un zapato en la puerta.', 'Yo dejo uno y me duermo en el otro. ¡Quepo muy bien!'],
+  ],
+};
+
+export const DIALOGUE: Record<NpcId, NpcDialogue> = { tula, robin, castor, luna, coco, tito, brisa, mimi, olita, pino, estela, mora, cuarzo };

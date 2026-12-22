@@ -1,11 +1,13 @@
 /**
  * Collections (Colecciones). Two kinds, both completed by owning every piece; completing one pays
- * its bonus once:
+ * its bonus once (a find counts once it is in the Álbum, even if it was sold or given away later):
  *  - outfit sets: 4 outfit pieces, each in a different slot. The pieces are defined in
  *    items/outfits.ts (each carries `outfit.collection`).
  *  - furniture sets (docs/GAME_DESIGN.md §8b): 5–6 furniture pieces of mixed kinds sharing a look.
  *    The pieces are defined in items/furniture.ts (each carries `furniture.collection`); sets hold
  *    furniture only, never wallpapers or floors.
+ *
+ *  - what an island hides (theme `finds:<island>`): eight finds, for a piece of furniture nobody sells.
  *
  * The design does not fix collection bonuses; they are set here: 20 pearls + 10 per rarity point
  * of the pieces, and 25 XP (a set of four Común pieces pays 60 pearls, a fancy set ~120; a furniture
@@ -13,6 +15,7 @@
  * take many days to finish.
  */
 import type { CollectionDef, ItemDef, Reward } from '../core/types';
+import { FINDS } from './items/finds';
 import { FIESTA, LEVEL_GIFTS, POOL_SETS, TEAM } from './items/outfits';
 import { WARDROBE_SETS } from './items/wardrobe';
 import { FURNITURE_SETS } from './items/furniture';
@@ -71,9 +74,14 @@ const META: Meta[] = [
   // ── two more rooms (items/rooms.ts) ──
   { id: 'col_room_castillo', name: 'Cuarto de Castillo', theme: 'room:castillo' },
   { id: 'col_room_dino', name: 'Cuarto de Dinosaurios', theme: 'room:dino' },
+  // ── what Laguna Cristal hides: nothing in it asks for an hour, luck in a box or pearls ──
+  { id: 'col_laguna', name: 'Brillos de la Laguna', theme: 'finds:numeros', extra: { pearls: 60, items: [{ item: 'fu_lamp_geode', qty: 1 }] } },
 ];
 
-const PIECES: Record<string, ItemDef[]> = { ...POOL_SETS, ...WARDROBE_SETS, col_team: TEAM, col_fiesta: FIESTA, col_aurora: LEVEL_GIFTS, ...FURNITURE_SETS, ...ROOM_SETS, ...GARDEN_SETS };
+/** The finds of an island that make a collection, easiest first. */
+const LAGUNA = ['f_smooth_pebble', 'f_water_lily', 'f_shiny_snail', 'f_crystal_point', 'f_crystal_flower', 'f_crystal_dragonfly', 'f_mini_geode', 'f_moon_drop'];
+
+const PIECES: Record<string, ItemDef[]> = { col_laguna: LAGUNA.map(id => FINDS.find(f => f.id === id)!), ...POOL_SETS, ...WARDROBE_SETS, col_team: TEAM, col_fiesta: FIESTA, col_aurora: LEVEL_GIFTS, ...FURNITURE_SETS, ...ROOM_SETS, ...GARDEN_SETS };
 
 export const COLLECTION_BONUS = { base: 20, perRarity: 10, xp: 25 } as const;
 
@@ -90,3 +98,6 @@ export const COLLECTIONS: CollectionDef[] = META.map(m => {
 
 /** Is this a furniture set (its pieces are furniture, not outfit pieces)? */
 export const isFurnitureCollection = (c: CollectionDef): boolean => /^(room|garden):/.test(c.theme ?? '');
+
+/** Is this one of finds (what an island hides)? */
+export const isFindCollection = (c: CollectionDef): boolean => !!c.theme?.startsWith('finds:');

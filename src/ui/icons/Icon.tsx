@@ -19,7 +19,7 @@ export const ICON_NAMES = [
   'trophy', 'medal', 'crown', 'key', 'bell', 'note', 'dice', 'puzzle', 'water', 'tree', 'pet',
   'shower', 'clothes', 'trashbin', 'dish', 'backpack', 'ball', 'bike', 'paint', 'piano', 'pray',
   'hug', 'sleep', 'apple', 'glass', 'tv', 'phone', 'telescope', 'potion', 'popcorn', 'shovel',
-  'ride', 'wheel', 'cart', 'bolt',
+  'ride', 'wheel', 'cart', 'bolt', 'geode', 'gem', 'hammer', 'bowl',
   'drop', 'coin', 'film', 'leaf',
 ] as const;
 

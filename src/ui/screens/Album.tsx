@@ -2,7 +2,7 @@
  * Álbum (`album`, full): what the kid has found and collected.
  *   Hallazgos    every find by kind; found ones with picture, Spanish name and the English word
  *                (tap = hear it), missing ones as silhouettes with the island where they live;
- *                the last section, Constelaciones (Gran Telescopio), draws each one on a night tile
+ *                the last two draw their own: Constelaciones (Gran Telescopio) and Gemas (./album/GemsSection.tsx)
  *   Colecciones  sets of 4 outfit pieces; a complete set is claimed once (`claimCollection`)
  *   Estampas     the milestone stickers, earned ones shiny, the rest with how to earn them
  *   Secretos     only once something was found (./album/SecretsTab.tsx)
@@ -15,6 +15,7 @@ import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/cont
 import { Button, Chip, EmptyState, Icon, Panel, ProgressBar, Tabs, confetti, cx, formatNumber, rewardBurst, toast, uiSound, type IconName, type TabItem } from '../kit';
 import { ThingTile } from './bag/things';
 import { ConstellationArt } from './telescope/ConstellationArt';
+import { GemsSection } from './album/GemsSection';
 import { SecretsTab } from './album/SecretsTab';
 import './Album.css';
 
@@ -131,6 +132,7 @@ function FindsTab({ section }: { section?: string }) {
           </section>
         );
       })}
+      <GemsSection />
     </div>
   );
 }
@@ -138,10 +140,12 @@ function FindsTab({ section }: { section?: string }) {
 /* ── Colecciones ───────────────────────────────────────────────────────── */
 
 function RewardLine({ r }: { r: Reward }) {
+  const items = useApp().game.data.items;
   const parts: { icon: IconName; text: string }[] = [];
   if (r.pearls) parts.push({ icon: 'pearl', text: formatNumber(r.pearls) });
   if (r.stars) parts.push({ icon: 'star', text: formatNumber(r.stars) });
   for (const b of r.boxes ?? []) parts.push({ icon: b === 'big' ? 'boxBig' : b === 'medium' ? 'boxMedium' : 'boxSmall', text: b === 'big' ? 'Cajota' : b === 'medium' ? 'Caja' : 'Cajita' });
+  for (const g of r.items ?? []) parts.push({ icon: 'gift', text: items[g.item]?.name ?? '' });
   return (
     <span class="s-album__prize">
       {parts.map(p => <span key={p.icon + p.text} class="s-album__prize-part"><Icon name={p.icon} size={24} />{p.text}</span>)}
@@ -159,6 +163,7 @@ function CollectionCard({ c, index }: { c: CollectionInfo; index: number }) {
     if (got.pearls && from) rewardBurst({ from, to: 'pearl', icon: 'pearl', amount: got.pearls });
     if (got.stars && from) rewardBurst({ from, to: 'star', icon: 'star', amount: got.stars });
     if (got.boxes?.length) toast({ text: got.boxes.length === 1 ? '¡Ganaste una caja! Está en tu Mochila.' : `¡Ganaste ${got.boxes.length} cajas! Están en tu Mochila.`, icon: 'gift', tone: 'berry', id: 'col-box', duration: 3000 });
+    if (got.items?.length) toast({ text: `¡Ganaste: ${got.items.map(g => app.game.data.items[g.item]?.name).join(', ')}! Está en tu Mochila.`, icon: 'gift', tone: 'berry', id: 'col-item', duration: 3000 });
     confetti({ count: 90 });
   };
   return (
@@ -175,6 +180,7 @@ function CollectionCard({ c, index }: { c: CollectionInfo; index: number }) {
         ))}
       </div>
       {c.id === 'col_room_capitan' && !c.complete && <p class="s-album__col-label">Salen en los Mapas del tesoro, con el Capitán Brisa.</p>}
+      {c.id === 'col_laguna' && !c.complete && <p class="s-album__col-label">Están por toda Laguna Cristal. Si vendes una, igual cuenta.</p>}
       <footer class="s-album__col-foot" ref={btn}>
         {c.claimable ? (
           <Button variant="good" icon="gift" onClick={claim} class="s-album__claim">¡Reclamar premio!</Button>

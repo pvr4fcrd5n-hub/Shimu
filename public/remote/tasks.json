@@ -129,6 +129,14 @@
       "title": "¡La Boutique creció!",
       "body": "¡Zuuum, noticia voladora! La Boutique estrena tres cosas. Un catálogo con toda la ropa: marca tres deseos con un corazón y pronto llegan a la tienda. Una mesa para pintar tu ropa del color que quieras. Y paseos: triciclo, patineta… ¡y hasta una nube! Además, Castor quiere construir una Rueda de la Fortuna gigante. Cada quien pone las perlas que quiera y entre todos la terminamos. Está al oeste de la isla. Te dejo una cajita. ¡Zuuum!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-18",
+      "to": "all",
+      "from": "Cuarzo",
+      "title": "Mi laguna ya está abierta",
+      "body": "Ho… hola. Soy Cuarzo. Los pájaros me contaron de tu isla y de la luz que haces con tus tareas. Me dio un poquito de pena escribirte, ¡pero ya lo hice! Mi casa es la Laguna Cristal, y se abre con 200 estrellas. Aquí abrimos piedras para ver qué hay adentro. También hay cristales que cantan cuando los tocas, y una pista de boliche: la bola… soy yo, hecho bolita. Llega cuando puedas, la laguna no se va. Te dejo una cajita. ¿Qué habrá adentro?",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

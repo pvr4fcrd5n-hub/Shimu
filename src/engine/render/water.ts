@@ -33,6 +33,7 @@ uniform vec3 uSparkle;
 uniform float uSpark;
 uniform float uFlat;
 uniform float uCloud;
+uniform vec3 uShine;
 varying vec3 vWorld;
 varying vec2 vUv;
 #include <common>
@@ -92,6 +93,12 @@ void main() {
   float spark = smoothstep( 0.12, 0.0, sd ) * smoothstep( 0.8, 1.0, tw ) * step( 0.7, h.x );
   c += uSparkle * spark * uSpark;
 
+  // water with its own light (Laguna Cristal at night): along the net, brightest in the shallows, breathing slowly
+  if ( uShine.g > 0.002 ) {
+    float near = smoothstep( 5.4, 0.3, depth ), breath = 0.8 + 0.2 * sin( uTime * 0.6 + vWorld.x * 0.21 + vWorld.z * 0.17 );
+    c += uShine * near * breath * ( 0.3 + 0.75 * line + 0.35 * n ) + uShine * spark * 2.2 * near;
+  }
+
   float alpha = mix( 0.55, 1.0, smoothstep( 0.0, 2.4, depth ) );
   alpha = max( alpha, foam );
 
@@ -140,7 +147,7 @@ export interface Sea {
   uniforms: {
     uSdf: { value: THREE.Texture | null }; uHalf: { value: number };
     uShallow: { value: THREE.Color }; uDeep: { value: THREE.Color }; uFoam: { value: THREE.Color };
-    uSparkle: { value: THREE.Color }; uSpark: { value: number }; uCloud: { value: number };
+    uSparkle: { value: THREE.Color }; uSpark: { value: number }; uCloud: { value: number }; uShine: { value: THREE.Color };
   };
   setIsland(sdf: THREE.Texture, half: number): void;
   dispose(): void;
@@ -159,6 +166,7 @@ export function createSea(size = 1400): Sea {
     uSpark: { value: 1 },
     uFlat: { value: 0 },
     uCloud: { value: 0 },
+    uShine: { value: new THREE.Color(0, 0, 0) },
   };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, depthWrite: false });
   const geo = new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2);
@@ -187,6 +195,7 @@ export function createPondMaterial(shallow = '#8FE6E0', deep = '#5CC5D8'): THREE
     uSpark: { value: 1 },
     uFlat: { value: 1 },
     uCloud: { value: 0 },
+    uShine: { value: new THREE.Color(0, 0, 0) },
   };
   return new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, depthWrite: false });
 }

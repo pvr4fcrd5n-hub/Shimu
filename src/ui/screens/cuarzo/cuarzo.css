@@ -1,0 +1,102 @@
+/* Cuarzo's games at the lagoon (Cristales que cantan, Boliche): the paper card and what is on it. Prefix .cz- */
+
+.cz-card {
+  position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+  width: min(100%, 560px); max-height: calc(100% - var(--safe-t) - 8px); padding: 14px 16px calc(var(--safe-b) + 18px); overflow-y: auto; pointer-events: auto;
+  color: var(--ink); background: var(--surface); border-radius: 28px 28px 0 0; box-shadow: 0 -6px 30px rgb(var(--shadow-rgb) / 0.3), inset 0 2px 0 var(--c-paper-hi);
+  animation: cz-up var(--dur-4) var(--ease-spring) both;
+}
+@keyframes cz-up { from { transform: translateY(70px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cz-card > * { flex: none; }
+.cz-x { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.cz-x.is-hud { top: var(--edge-t); right: var(--edge-r); pointer-events: auto; }
+
+.cz-host { display: flex; align-items: center; gap: 10px; min-height: 66px; padding-right: 58px; }
+.cz-host__face { flex: none; width: 66px; height: 66px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #fdf3ff, #cfc0f6); box-shadow: inset 0 -4px 0 rgb(120 90 200 / 0.24); }
+.cz-host__face img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cz-host__say { position: relative; margin: 0; padding: 8px 14px 9px; border-radius: 18px; font-size: 18px; line-height: 1.24; background: #fff; box-shadow: 0 2px 6px rgb(var(--shadow-rgb) / 0.1); text-wrap: pretty; }
+.cz-host__say::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right: 8px solid #fff; border-left: 0; }
+.cz-host.is-small { min-height: 0; padding-right: 0; width: 100%; }
+.cz-host.is-small .cz-host__face { width: 52px; height: 52px; }
+
+.cz-prize { align-self: center; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; min-height: 36px; margin: 0; padding: 4px 16px; border-radius: var(--r-pill); font: 700 18px/1.2 var(--font-display); color: var(--c-honey-ink); background: var(--c-honey-soft); }
+.cz-xp { margin-left: 9px; font-weight: inherit; }
+.cz-prize.is-paid { color: var(--c-moss-ink); background: var(--c-leaf-soft); }
+
+.cz-stars { display: inline-flex; gap: 2px; }
+.cz-stars i { display: grid; }
+.cz-stars i:not(.is-on) { opacity: 0.4; filter: grayscale(0.9) brightness(1.25); }
+.cz-stars.is-pop { gap: 8px; }
+.cz-stars.is-pop i:nth-child(2) { margin-top: -10px; }
+.cz-stars.is-pop i.is-on { animation: cz-star 520ms var(--ease-bounce) calc(200ms + var(--i) * 360ms) both; }
+@keyframes cz-star { from { opacity: 0; transform: scale(2.4) rotate(-50deg); } to { opacity: 1; transform: none; } }
+
+.cz-ribbon { position: relative; align-self: center; margin: -22px 0 0; --r1: #ffd866; --r2: #f3ae2d; --rt: #7a4300; --rb: #d08a15; font: 700 28px/1.1 var(--font-display); color: var(--rt); }
+.cz-ribbon span { position: relative; z-index: 1; display: block; padding: 9px 24px 12px; border-radius: 10px; background: linear-gradient(var(--r1), var(--r2)); box-shadow: 0 5px 12px rgb(var(--shadow-rgb) / 0.28); white-space: nowrap; }
+.cz-ribbon::before, .cz-ribbon::after { content: ''; position: absolute; top: 9px; bottom: -8px; width: 28px; background: var(--rb); }
+.cz-ribbon::before { right: calc(100% - 8px); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
+.cz-ribbon::after { left: calc(100% - 8px); clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+.cz-ribbon.is-pink { --r1: #ffd3e4; --r2: #f7a5c6; --rt: #7a2350; --rb: #dd7fa6; }
+.cz-ribbon.is-sky { --r1: #dff2ff; --r2: #a9d6f5; --rt: #21527a; --rb: #7cb2d8; }
+.cz-end { align-items: center; padding-top: 0; overflow: visible; }
+.cz-got { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.cz-got span { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 3px 14px 4px 9px; border-radius: var(--r-pill); font: 700 21px/1.1 var(--font-display); color: var(--c-honey-ink); background: var(--c-honey-soft); }
+.cz-note { margin: 0; font-size: 17px; line-height: 1.25; text-align: center; color: var(--ink-soft); text-wrap: balance; }
+.cz-actions { display: grid; gap: 9px; width: 100%; margin-top: 2px; }
+.cz-actions > div { display: grid; grid-template-columns: 1.3fr 1fr; gap: 9px; }
+.cz-actions .k-btn { padding-inline: 12px; }
+.cz-actions .k-btn__label { white-space: nowrap; }
+
+/* words over the picture: as big as they can be, white with a thick edge of colour */
+.cz-shout { position: absolute; z-index: 5; left: 0; right: 0; top: 24%; margin: 0; padding: 0 10px; text-align: center; pointer-events: none; font: 700 min(15vw, 92px)/1.02 var(--font-display); color: #fff; -webkit-text-stroke: 0.16em #d8568c; paint-order: stroke fill; animation: cz-shout 1700ms var(--ease-out) both; }
+.cz-shout.is-gold { -webkit-text-stroke-color: #d9770f; }
+.cz-shout.is-sky { -webkit-text-stroke-color: #3f7fc9; }
+@keyframes cz-shout { 0% { opacity: 0; transform: scale(0.4) rotate(-5deg); } 14% { opacity: 1; transform: scale(1.12) rotate(2deg); } 24% { transform: none; } 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }
+
+/* sideways: the card stands at the right */
+@media (min-aspect-ratio: 11/10) {
+  .cz-card { left: auto; right: calc(var(--safe-r) + 14px); top: 0; bottom: 0; margin: auto 0; height: fit-content; width: min(440px, 50vw); max-height: calc(100% - 16px); padding: 16px; border-radius: 28px; box-shadow: var(--shadow-paper), var(--shadow-4); }
+  .cz-end { padding-top: 0; }
+  .cz-end .cz-ribbon { margin-top: -14px; }
+  .cz-shout { right: 40%; font-size: min(10vw, 92px); }
+}
+/* tablet: one size up */
+@media (min-width: 700px) and (min-height: 640px) {
+  .cz-card { gap: 14px; padding: 20px 22px 22px; }
+  .cz-end { padding-top: 0; }
+  .cz-host__face { width: 82px; height: 82px; }
+  .cz-host__say { font-size: 20px; }
+  .cz-host.is-small .cz-host__face { width: 66px; height: 66px; }
+  .cz-ribbon { font-size: 34px; }
+  .cz-prize { font-size: 20px; }
+  .cz-note { font-size: 19px; }
+}
+/* a small phone upright */
+@media (max-width: 480px) and (max-height: 740px) {
+  .cz-card { gap: 8px; }
+  .cz-host__say { font-size: 17px; }
+  .cz-end .cz-ribbon { margin-top: -14px; }
+}
+/* a phone on its side */
+@media (max-height: 480px) {
+  .cz-card { gap: 7px; padding: 10px 14px 12px; width: min(440px, 54vw); }
+  .cz-x { top: 7px; right: 8px; }
+  .cz-host { min-height: 52px; }
+  .cz-host__face, .cz-host.is-small .cz-host__face { width: 48px; height: 48px; }
+  .cz-host__say { padding: 5px 12px 6px; font-size: 17px; line-height: 1.16; }
+  .cz-end { padding-top: 0; overflow-y: auto; }
+  .cz-end .cz-ribbon { margin-top: 4px; font-size: 23px; }
+  .cz-ribbon span { padding: 5px 20px 7px; }
+  .cz-prize { min-height: 32px; font-size: 17px; }
+  .cz-got span { min-height: 34px; font-size: 18px; }
+  .cz-stars.is-pop svg { width: 38px; height: 38px; }
+  .cz-actions { grid-template-columns: 1.15fr 1fr; align-items: center; margin-top: 0; }
+  .cz-actions .k-btn { padding-inline: 6px; font-size: 18px; }
+}
+
+:root[data-motion='reduced'] .cz-card, :root[data-motion='reduced'] .cz-stars i { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+:root[data-motion='reduced'] .cz-shout { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .cz-card, .cz-stars i { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  .cz-shout { animation: none !important; }
+}

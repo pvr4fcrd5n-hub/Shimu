@@ -17,7 +17,7 @@ const FIRST_VOICE = 'ximena', ENGLISH = 'zoey';
 /** Each friend, with the voice nearest to their recorded one. `cuento`: who tells a story or a film. */
 const WHO: Record<string, string> = {
   tula: 'ximena', robin: 'rebeca', castor: 'leonel', luna: 'danae', coco: 'jimena', tito: 'lalo', brisa: 'aldo', mimi: 'rebeca',
-  olita: 'danae', pino: 'ulises', estela: 'ximena', mora: 'rebeca', lumi: 'danae', cuento: 'nico',
+  olita: 'danae', pino: 'ulises', estela: 'ximena', mora: 'rebeca', cuarzo: 'nico', lumi: 'danae', cuento: 'nico',
   // El secreto del Faro: the seven colours, and Bruma
   rojo: 'lalo', naranja: 'jimena', amarillo: 'nico', verde: 'ulises', azul: 'danae', anil: 'leonel', violeta: 'rebeca', bruma: 'ximena',
 };

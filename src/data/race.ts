@@ -28,7 +28,7 @@ export const RACE_CARTS: Record<RaceCartId, { name: string; line: string }> = {
 export const RACE_FAVOURITES: Record<NpcId, [RaceCartId, RaceCartId]> = {
   castor: ['cajon', 'cohete'], tula: ['taza', 'sandia'], robin: ['nube', 'tenis'], luna: ['cohete', 'nube'],
   coco: ['taza', 'nube'], tito: ['tenis', 'cohete'], brisa: ['nube', 'cohete'], mimi: ['tenis', 'taza'],
-  olita: ['sandia', 'tenis'], pino: ['sandia', 'cajon'], estela: ['cohete', 'taza'], mora: ['taza', 'sandia'],
+  olita: ['sandia', 'tenis'], pino: ['sandia', 'cajon'], estela: ['cohete', 'taza'], mora: ['taza', 'sandia'], cuarzo: ['cajon', 'nube'],
 };
 /** Who races when few friends are known yet (all of them live on Isla Shimu). */
 export const RACE_NEIGHBOURS: readonly NpcId[] = ['coco', 'robin', 'tito', 'mimi', 'tula'];

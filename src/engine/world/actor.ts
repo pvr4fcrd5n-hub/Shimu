@@ -46,6 +46,8 @@ export class Actor {
   speed = 0;
   /** A potion at work: drawn this much bigger, floating this high, gliding without moving the legs. */
   grow = 1; hover = 0; glide = false;
+  /** How high the step is that it stands on (a scene's own stage): added to the ground. */
+  step = 0;
   /** What it rides (its outfit's `ride`), or null. */
   ride: Ride | null = null;
   /** Not now: it is on its own feet until it may ride and walks on (a talk, an emote, a potion that floats…). */
@@ -168,7 +170,7 @@ export class Actor {
       this.speed = 0;
       if (this.faceYaw !== null) this.yaw = dampAngle(this.yaw, this.faceYaw, 9, dt);
     }
-    if (island) this.y = damp(this.y, island.heightAt(this.x, this.z), 20, dt);
+    if (island) this.y = damp(this.y, island.heightAt(this.x, this.z) + this.step, 20, dt);
     if (this.ride) {
       if (this.rideOff) { this.riding = false; this.hopOn = false; }
       else if (!this.riding && (this.hopOn || this.speed > 0.5)) { this.riding = true; this.hopOn = false; }

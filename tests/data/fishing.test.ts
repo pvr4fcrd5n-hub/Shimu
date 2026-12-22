@@ -8,13 +8,14 @@ import { FISHING } from '../../src/data/fishing';
 import { BOSQUE } from '../../src/data/islands/bosque';
 import { CORAL } from '../../src/data/islands/coral';
 import { CUMBRE } from '../../src/data/islands/cumbre';
+import { LAGUNA } from '../../src/data/islands/laguna';
 import { SHIMU } from '../../src/data/islands/shimu';
 import { CONFIG } from '../../src/core/config';
 import type { IslandDef } from '../../src/data/islandDef';
 import type { ItemDef } from '../../src/core/types';
 
 const C = CATALOGS;
-const LAYOUTS: Record<string, IslandDef> = { shimu: SHIMU, coral: CORAL, bosque: BOSQUE, cumbre: CUMBRE };
+const LAYOUTS: Record<string, IslandDef> = { shimu: SHIMU, coral: CORAL, bosque: BOSQUE, cumbre: CUMBRE, numeros: LAGUNA };
 
 /** A catch of the Pesca activity: a find with a shadow size (every fish, and the old boot). */
 const isCatch = (def: ItemDef | undefined): boolean => def?.find?.size !== undefined;

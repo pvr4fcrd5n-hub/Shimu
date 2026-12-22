@@ -51,6 +51,7 @@ const GLOW_LOOK: Record<string, { pool: THREE.Color; halo: THREE.Color; size: nu
   fu_camp_faro: { pool: new THREE.Color('#C98F6A'), halo: new THREE.Color('#A88C74'), size: 0.55 },
   fu_aquarium: { pool: new THREE.Color('#3FC4D6'), halo: new THREE.Color('#8FE6EE'), size: 0.62 },
   fu_lamp_volcano: { pool: new THREE.Color('#FF9A5E'), halo: new THREE.Color('#FFC48A'), size: 0.9 },
+  fu_lamp_geode: { pool: new THREE.Color('#9A6FD0'), halo: new THREE.Color('#7E5CA8'), size: 0.75 },
 };
 /** The seven little lanterns give the light of their own glass, in a small pool: all together they make a rainbow, not a white patch. */
 const lanternLook = new Map<string, (typeof GLOW_LOOK)[string]>();

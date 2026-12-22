@@ -36,4 +36,17 @@ describe('music tracks', () => {
     // passes are not identical (variation keeps a 20-minute visit fresh)
     expect(passEvents('cumbre', 1).length).not.toBe(passEvents('cumbre', 0).length);
   });
+
+  it('laguna: a slow waltz by day and a slower one by night, no drums, a far crystal now and then, seamless', () => {
+    expect(ISLAND_DEFS.numeros?.ambient.music).toEqual({ day: 'laguna', evening: 'laguna', night: 'laguna_night' });
+    for (const t of ['laguna', 'laguna_night'] as const) {
+      const info = trackInfo(t);
+      expect(info.meter).toBe('3/4'); expect(info.bpm).toBeLessThanOrEqual(92); expect(info.loopSeconds).toBeGreaterThan(80);
+      for (let pass = 0; pass < 6; pass++) {
+        const ev = passEvents(t, pass);
+        expect(ev.some(e => e.inst === 'softKick' || e.inst === 'shaker' || e.inst === 'woodblock')).toBe(false);
+        for (const e of ev) { expect(e.beat).toBeGreaterThanOrEqual(-0.2); expect(e.beat).toBeLessThan(info.bars * 3); expect(Number.isFinite(e.midi)).toBe(true); }
+      }
+    }
+  });
 });

@@ -3,7 +3,7 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { BowlCue, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
 import { canPlace, firstFreeSpot } from '../core/room';
 import { CATALOGS } from '../data';
 
@@ -84,6 +84,19 @@ export function createStubWorld(): StubWorld {
     else if (cue.op === 'hold') held = cue.on;
     else if (cue.op === 'turbo' && bolts >= 10) { bolts = 0; fire('racePick', { n: 0, full: false }); fire('raceSound', 'turbo'); }
   };
+  // a pretend alley: a set of ten, then what still stands; how many fall comes from a short list, always the same
+  let pins: number[] = [], rolls = 0;
+  const FIRST = [7, 10, 4, 8, 6, 9, 5, 3], SECOND = [2, 9, 1, 3, 0, 4];
+  const bowlCue = (cue: BowlCue): void => {
+    if (cue.op === 'set') pins = Array.from({ length: 10 }, (_, i) => i).filter(i => cue.up?.[i] ?? true);
+    if (cue.op !== 'roll') return;
+    const list = pins.length === 10 ? FIRST : SECOND, n = Math.min(pins.length, list[rolls % list.length]!), from = (rolls * 3) % Math.max(1, pins.length - n + 1);
+    const fell = pins.slice(from, from + n);
+    rolls++; pins = pins.filter(i => !fell.includes(i));
+    fire('bowlSound', { what: 'curl', hard: 1 });
+    window.setTimeout(() => fell.forEach(() => fire('bowlSound', { what: 'pin', hard: 0.7 })), 600);
+    window.setTimeout(() => { fire('bowlSound', { what: 'stop', hard: 1 }); fire('bowlRolled', { fell, up: pins.length }); }, 900);
+  };
   return {
     log,
     fire,
@@ -113,6 +126,9 @@ export function createStubWorld(): StubWorld {
     setRace(r) { note('setRace ' + r.planet); show = r; stopRace(); if (mode === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
     race(cue) { note('race ' + cue.op); if (mode === 'race') raceCue(cue); },
     brew(cue) { note('brew ' + cue.op); },
+    spotGame(game, cue) { note(game + ' ' + cue.op); if (game === 'bowling' && mode === 'spotgame') bowlCue(cue as BowlCue); },
+    crystalTips: () => null,
+    setGems(gems) { note('setGems ' + gems.length); },
     setPotion(p) { note('setPotion ' + (p ? p.effect : 'null')); },
     setSpots(o) { note('setSpots ' + Object.keys(o).length); },
     setRoom(scene) {

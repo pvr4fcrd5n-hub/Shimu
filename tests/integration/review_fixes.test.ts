@@ -235,10 +235,10 @@ describe('kid-facing wording', () => {
     expect(quiz).toEqual([]);
   });
 
-  it('find and treat names do not cross find tags ("concha" names only shells, "caracol de jardín" only bugs)', () => {
+  it('find and treat names do not cross find tags ("concha" names only shells; a snail that crawls is never just "caracol")', () => {
     for (const i of data.itemList) {
       if (/^Concha/.test(i.name)) expect(i.find?.tag).toBe('concha');
-      if (i.find?.tag === 'bicho' && /Caracol/.test(i.name)) expect(i.name).toMatch(/Caracol de jardín/);
+      if (i.find?.tag === 'bicho' && /Caracol/.test(i.name)) expect(i.name).toMatch(/Caracol (de jardín|brillante)/);
     }
   });
 });

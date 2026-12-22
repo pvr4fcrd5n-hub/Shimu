@@ -18,7 +18,7 @@ import { getContext, getGraph, glideParam, isRunning, onEngineChange } from './e
 import { INSTRUMENTS, type InstrumentName, midiToFreq } from './instruments';
 
 export const MUSIC_TRACKS = [
-  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel', 'race', 'race_last',
+  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel', 'race', 'race_last', 'laguna', 'laguna_night',
 ] as const;
 
 export type MusicTrack = (typeof MUSIC_TRACKS)[number];
@@ -47,6 +47,8 @@ interface TrackDef {
   pad?: { gain: number; low?: number };
   bass?: { style: BassStyle; gain: number };
   perc?: { pattern: string[]; gain: number; from?: number };
+  /** Now and then, far away: two or three high notes of the chord ringing by themselves (once in every `every` bars). */
+  far?: { inst: InstrumentName; gain: number; every: number };
 }
 
 // ───────────────────────────── the tracks ─────────────────────────────
@@ -322,6 +324,59 @@ const TRACKS: Record<MusicTrack, TrackDef> = {
     comp: { style: 'twinkle', inst: 'musicBox', gain: 0.06, low: 55 },
     pad: { gain: 0.05, low: 52 },
     bass: { style: 'whole', gain: 0.2 },
+  },
+  // Laguna Cristal by day: a slow waltz. Marimba ripples under a glass melody that climbs three steps and falls
+  // like a drop (a d f#); the borrowed G minor and B flat are the secret inside the stone. The lagoon has no
+  // sound of its own: the ripples are the water, and `far` is a crystal that rings by itself across it.
+  laguna: {
+    key: 'D major (borrowed Bb)', tonic: 2, bpm: 88, meter: 3, form: 'ABACDB', level: 1.15,
+    sections: {
+      A: {
+        chords: 'Dmaj7 | Bm7 | Gmaj7 | A | Dmaj7 | F#m7 | Gmaj7 | Asus4',
+        melody: 'a4:2 d5:1 f#5:3 | e5:1 f#5:1 d5:4 | b4:2 d5:1 g5:3 | f#5:1 e5:5~ | a4:2 d5:1 f#5:3 | a5:3 f#5:1 c#5:2 | d5:2 e5:1 b4:3 | e5:5~ r:1',
+      },
+      B: {
+        chords: 'Bm7 | Gmaj7 | Em7 | A | Gm | D/F# | Em7 | A7',
+        melody: 'f#5:2 b5:1 a5:3 | g5:1 f#5:1 d5:4 | e5:2 g5:1 b5:3 | a5:5~ r:1 | bb5:2 a5:1 g5:3 | f#5:2 a5:1 d5:3 | e5:1 f#5:1? g5:2 e5:2 | c#5:5 r:1',
+      },
+      C: {
+        chords: 'Gmaj7 | A/G | F#m7 | Bm7 | Gmaj7 | D/F# | Em7 | Asus4',
+        melody: 'b5:3 d6:1 b5:2 | c#6:3 a5:3 | a5:2 c#6:1? f#5:3 | d5:1 e5:1 f#5:4~ | g5:2 b5:1 d6:3 | a5:3 f#5:1 d5:2 | e5:2 g5:1 f#5:1 e5:2 | a5:5 r:1',
+      },
+      D: {
+        chords: 'Dmaj7 | Bbmaj7 | Dmaj7 | Bbmaj7 | Gm | D/F# | Em7 | A7',
+        melody: 'f#5:6 | r:2 a5:1 f5:3 | f#5:4 a4:2 | r:2 d5:1 f5:3 | g5:2 bb5:1 d5:3 | f#5:5 r:1 | g5:2 e5:1 b4:3 | a4:2 c#5:2 e5:2',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.22, alt: 'glock' },
+    double: { inst: 'flute', gain: 0.05, octave: -12, when: 'odd', pan: -0.2 },
+    comp: { style: 'arp8', inst: 'marimba', gain: 0.075, low: 54 },
+    pad: { gain: 0.04, low: 52 },
+    bass: { style: 'whole', gain: 0.17 },
+    far: { inst: 'glock', gain: 0.045, every: 4 },
+  },
+  // by night the same tune, half asleep: fewer notes, the water almost still
+  laguna_night: {
+    key: 'B minor / D major', tonic: 2, bpm: 68, meter: 3, form: 'ABACB', level: 1.05,
+    sections: {
+      A: {
+        chords: 'Bm7 | Gmaj7 | D | A/C# | Bm7 | Gmaj7 | Em7 | F#m7',
+        melody: 'f#5:4 d5:2 | b4:5 r:1 | a4:2 d5:1 f#5:3 | e5:5~ r:1 | f#5:4 a5:2 | g5:2 f#5:1 d5:3 | e5:2 g5:1? b4:3 | c#5:5 r:1',
+      },
+      B: {
+        chords: 'Gmaj7 | D/F# | Em7 | D | Gm | D | Em7 | Asus4',
+        melody: 'b5:4 a5:2 | f#5:5~ r:1 | g5:2 e5:1 b4:3 | a4:2 d5:1 f#5:3 | bb5:4 g5:2 | a5:4 f#5:2 | e5:2 f#5:1 g5:3 | e5:5 r:1',
+      },
+      C: {
+        chords: 'Dmaj7 | Bbmaj7 | Dmaj7 | Bbmaj7 | Gmaj7 | F#m7 | Em7 | Asus4',
+        melody: 'a5:6 | r:2 f5:1 d5:3 | f#5:6 | r:2 a5:1? f5:3 | d5:2 b4:1 g5:3 | f#5:1 e5:1 c#5:4 | b4:2 e5:1 g5:3 | e5:5 r:1',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.18 },
+    comp: { style: 'lullaby', inst: 'marimba', gain: 0.08, low: 54 },
+    pad: { gain: 0.05, low: 50 },
+    bass: { style: 'whole', gain: 0.17 },
+    far: { inst: 'glock', gain: 0.05, every: 3 },
   },
   race: RACE,
   // the last lap: the same tune, a little quicker
@@ -643,6 +698,15 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
           }
         }
       }
+    }
+
+    // the far crystal: somewhere in every few bars, never on the melody's own beats
+    if (def.far) for (let bar = 0; bar < sec.bars; bar += def.far.every) {
+      const b = Math.min(sec.bars - 1, bar + Math.floor(rnd() * def.far.every)), at = b * def.meter + 1.25 + rnd() * 0.5;
+      const span = [...sec.chords].reverse().find(c => c.beat <= at + 1e-6);
+      if (!span) continue;
+      const hi = voicing(span.chord, 81), n = 2 + Math.floor(rnd() * 2), from = Math.floor(rnd() * hi.length), pan = rnd() < 0.5 ? -0.7 : 0.7;
+      for (let i = 0; i < n; i++) add(offset + at + i * 0.4, def.far.inst, hi[(from + i) % hi.length]!, 1.6, def.far.gain * (1 - i * 0.22), pan);
     }
 
     // percussion

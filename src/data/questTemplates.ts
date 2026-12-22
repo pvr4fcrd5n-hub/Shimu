@@ -24,6 +24,9 @@ export const CUMBRE_SPOTS = [
   'cu_cabin', 'cu_hotspring', 'cu_lookout', 'cu_campfire', 'cu_snowman', 'cu_crystals', 'cu_telescope',
 ] as const;
 
+/** Spot ids of Laguna Cristal for 'visit' goals. Its three games count when the kid opens them, like the telescope. */
+export const LAGUNA_SPOTS = ['la_cave', 'la_islet', 'la_bench', 'la_chimes', 'la_lane'] as const;
+
 /**
  * Mi casita goals (core/quests.ts `RoomGoal`): 'decorate' = put any piece of furniture in your room;
  * 'visit_home' = visit a sibling's casita (only offered when there is a sibling).
@@ -277,6 +280,34 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'visit', spot: 'cu_hotspring' } },
   { id: 'q_cumbre_snowman', title: 'Saluda al muñeco de nieve', subtitle: 'Está en la primera terraza, a la derecha.', icon: 'snow', island: 'cumbre',
     goal: { type: 'visit', spot: 'cu_snowman' } },
+
+  // ───────── Laguna Cristal ───────── (visit goals: LAGUNA_SPOTS)
+  { id: 'q_laguna_flowers3', title: 'Flores de la laguna', subtitle: 'Busca en la orilla del agua y entre el pasto.', icon: 'flower', island: 'numeros',
+    goal: { type: 'collect', tag: 'flor', count: 3 } },
+  { id: 'q_laguna_bugs3', title: 'Bichitos que brillan', subtitle: 'Las libélulas vuelan junto al agua.', icon: 'bug', island: 'numeros',
+    goal: { type: 'collect', tag: 'bicho', count: 3 } },
+  { id: 'q_laguna_fruit3', title: 'Pitayas y tunas', subtitle: 'Sacude los árboles que tienen fruta.', icon: 'fruit', island: 'numeros',
+    goal: { type: 'collect', tag: 'fruta', count: 3 } },
+  { id: 'q_laguna_treasure2', title: 'Piedras con secreto', subtitle: 'Busca en la arena y cerca de la cueva.', icon: 'sparkle', island: 'numeros',
+    goal: { type: 'collect', tag: 'tesoro', count: 2 } },
+  { id: 'q_laguna_fish2', title: 'Peces de la laguna', subtitle: 'Pesca 2 en el muelle chiquito.', icon: 'fish', island: 'numeros',
+    goal: { type: 'collect', tag: 'pez', count: 2 } },
+  { id: 'q_laguna_talk', title: 'Saluda a Cuarzo', subtitle: 'Está junto a su mesa, cerca de su casa.', icon: 'heart', island: 'numeros',
+    goal: { type: 'talk', npcs: ['cuarzo'] }, npc: 'cuarzo' },
+  { id: 'q_laguna_crystal', title: 'Un cristal para Cuarzo', subtitle: 'Hay puntas de cristal junto a la cueva.', icon: 'gift', island: 'numeros',
+    goal: { type: 'deliver', item: 'f_crystal_point', npc: 'cuarzo' }, npc: 'cuarzo' },
+  { id: 'q_laguna_dance', title: 'Baila con Cuarzo', subtitle: 'Háblale y toca Saludar. ¡Que no le dé pena!', icon: 'music', island: 'numeros',
+    goal: { type: 'emote', npc: 'cuarzo' }, npc: 'cuarzo' },
+  { id: 'q_laguna_islet', title: 'Visita el Gran Cristal', subtitle: 'Cruza un puente hasta la islita del centro.', icon: 'star', island: 'numeros',
+    goal: { type: 'visit', spot: 'la_islet' } },
+  { id: 'q_laguna_cave', title: 'Asómate a la cueva', subtitle: 'Sigue el camino hasta donde brilla la montaña.', icon: 'moon', island: 'numeros',
+    goal: { type: 'visit', spot: 'la_cave' } },
+  { id: 'q_laguna_geodes', title: '¿Qué habrá adentro?', subtitle: 'Abre geodas en la mesa de Cuarzo.', icon: 'sparkle', island: 'numeros',
+    goal: { type: 'visit', spot: 'la_bench' } },
+  { id: 'q_laguna_chimes', title: 'Haz cantar los cristales', subtitle: 'Toca una canción. Están del otro lado del agua.', icon: 'note', island: 'numeros',
+    goal: { type: 'visit', spot: 'la_chimes' } },
+  { id: 'q_laguna_bowling', title: 'Boliche con Cuarzo', subtitle: 'Juega una partida en su pista brillante.', icon: 'ball', island: 'numeros',
+    goal: { type: 'visit', spot: 'la_lane' } },
 
   // ───────── Mi casita ─────────
   { id: 'q_home_decorate', title: 'Estrena un mueble en tu casita', subtitle: 'Entra a tu casita y pon un mueble.', icon: 'sofa', island: 'shimu',

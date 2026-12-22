@@ -3,6 +3,7 @@
 
 import { audio, MUSIC_TRACKS, type MusicTrack, SFX_NAMES, type SfxName, trackInfo } from '../audio';
 import { buildGraph } from '../audio/engine';
+import { crystalInto } from '../audio/crystals';
 import { renderTrackInto } from '../audio/music';
 import { renderSfxInto } from '../audio/sfx';
 import { pickVoice } from '../audio/tts';
@@ -46,6 +47,13 @@ async function renderSfx(name: SfxName, opts?: { pitch?: number; gain?: number }
   const ctx = new OfflineAudioContext(2, RATE * 5, RATE);
   const g = buildGraph(ctx, DEFAULTS.sfx, DEFAULTS.music);
   renderSfxInto(ctx, g.sfx, name, 0.01, opts);
+  return analyse(await ctx.startRendering(), true);
+}
+
+/** Crystals that sing: [which, when (s), held (s)?], as they sound in the game. */
+async function renderCrystals(notes: [number, number, number?][], seconds = 5): Promise<Render> {
+  const ctx = new OfflineAudioContext(2, RATE * seconds, RATE), g = buildGraph(ctx, DEFAULTS.sfx, DEFAULTS.music);
+  for (const [n, at, hold] of notes) crystalInto(ctx, g.sfx, n, 0.01 + at, { hold });
   return analyse(await ctx.startRendering(), true);
 }
 
@@ -145,6 +153,8 @@ function buildPage(): void {
   );
   root.append(sfxGrid);
 
+  root.append(el('h2', { textContent: 'Cristales' }), el('div', { className: 'grid' }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => el('button', { textContent: String(n), onpointerdown: () => { audio.unlock(); audio.crystal(n); } }))));
+
   root.append(el('h2', { textContent: 'Música' }));
   const musicGrid = el('div', { className: 'grid' });
   const musicButtons: HTMLButtonElement[] = [];
@@ -202,6 +212,7 @@ function buildPage(): void {
 interface AudioLabApi {
   renderSfx(name: SfxName, opts?: { pitch?: number; gain?: number }): Promise<Render>;
   renderMusic(track: MusicTrack, seconds: number): Promise<Render>;
+  renderCrystals(notes: [number, number, number?][], seconds?: number): Promise<Render>;
   toPcm16Base64(samples: Float32Array): string;
   sfxNames: readonly SfxName[];
   tracks: readonly MusicTrack[];
@@ -210,5 +221,5 @@ interface AudioLabApi {
 
 buildPage();
 const w = window as unknown as { __audioLab: AudioLabApi; __ready: boolean };
-w.__audioLab = { renderSfx, renderMusic, toPcm16Base64, sfxNames: SFX_NAMES, tracks: MUSIC_TRACKS, trackInfo };
+w.__audioLab = { renderSfx, renderMusic, renderCrystals, toPcm16Base64, sfxNames: SFX_NAMES, tracks: MUSIC_TRACKS, trackInfo };
 w.__ready = true;

@@ -21,7 +21,7 @@ import { boxPool } from '../../src/core/boxes';
 import { allSelectors, expectOk, islandSpawns, localMs, makeGame, moveDays, PLOTS, SHIMU_TREES, type TestGame } from './helpers';
 
 let data: Catalogs = CATALOGS;
-let SPAWNS = { shimu: islandSpawns(data, 'shimu'), coral: islandSpawns(data, 'coral'), bosque: islandSpawns(data, 'bosque'), cumbre: islandSpawns(data, 'cumbre') } as const;
+let SPAWNS = { shimu: islandSpawns(data, 'shimu'), coral: islandSpawns(data, 'coral'), bosque: islandSpawns(data, 'bosque'), cumbre: islandSpawns(data, 'cumbre'), numeros: islandSpawns(data, 'numeros') } as const;
 type IslandKey = keyof typeof SPAWNS;
 let HOME_NPCS = data.npcList.filter(n => n.island === 'shimu').map(n => n.id);
 export let POOL_SIZE = boxPool({ data } as never, '2026-12-20').length;
@@ -294,7 +294,7 @@ const AVATAR = { species: 'zorrito', fur: '#F2A65A', belly: '#FFF3E2', accent: '
 
 export function simulate(a: Style, b: Style, catalogs: Catalogs = CATALOGS, days = 21, seed?: number) {
   data = catalogs;
-  SPAWNS = { shimu: islandSpawns(data, 'shimu'), coral: islandSpawns(data, 'coral'), bosque: islandSpawns(data, 'bosque'), cumbre: islandSpawns(data, 'cumbre') };
+  SPAWNS = { shimu: islandSpawns(data, 'shimu'), coral: islandSpawns(data, 'coral'), bosque: islandSpawns(data, 'bosque'), cumbre: islandSpawns(data, 'cumbre'), numeros: islandSpawns(data, 'numeros') };
   HOME_NPCS = data.npcList.filter(n => n.island === 'shimu').map(n => n.id);
   POOL_SIZE = boxPool({ data } as never, '2026-12-20').length;
   const t = makeGame({ start: localMs(2026, 12, 19, 9), data, seed });

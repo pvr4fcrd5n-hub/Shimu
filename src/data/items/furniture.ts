@@ -194,6 +194,7 @@ const MORE: ItemDef[] = [
   fu('fu_lamp_floor_tulipan', 'fu_lamp_floor', 'Lámpara Tulipán', [P.cream, P.rose], 1, { shop: [40, 3] }),
   fu('fu_lamp_table', 'fu_lamp_table', 'Lamparita de Buró', [P.honey, P.cream], 1, { shop: [30, 1] }),
   fu('fu_lamp_table_azul', 'fu_lamp_table', 'Lamparita Azul', [P.sky, P.cloud], 1, { shop: [30, 3] }),
+  fu('fu_lamp_geode', 'fu_lamp_geode', 'Lámpara Geoda', ['#C98F62', '#8A62DC'], 3, { sources: ['collection'], desc: 'Por fuera, una piedra. Por dentro, una noche llena de luz.' }),
   fu('fu_lamp_star_rosa', 'fu_lamp_star', 'Lámpara Estrella Rosa', [P.rose, P.lemon], 2, { shop: [100, 6] }),
   fu('fu_lamp_moon_miel', 'fu_lamp_moon', 'Lámpara Luna de Miel', [P.cocoa, P.honey], 3, { shop: [180, 9] }),
   // plants

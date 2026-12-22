@@ -82,10 +82,34 @@ if ( uHole.z > 0.5 && vViewPosition.z < uHole.w - 1.3 ) {
 }
 `;
 
+/**
+ * Cut crystal: its colour is deep in the shade and clear where a face looks at the sky, other faces show through
+ * it (they slide as you walk by, as in a real one), the edges catch the light and at night it shines from inside.
+ */
+const FRAG_GEM = /* glsl */ `
+  vec3 gN = inverseTransformDirection( normal, viewMatrix ), gE = inverseTransformDirection( vdir, viewMatrix );
+  vec3 base = diffuseColor.rgb, lit = outgoingLight / max( base, vec3( 0.04 ) );
+  float small = step( 15.0, vGlow ), night = ( vGlow - ( small > 0.5 ? 20.0 : 10.0 ) ) * uGlow;
+  vec3 at = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+  vec3 gR = refract( -gE, gN, 0.64 ), gQ = at * ( 1.0 - small ) * 1.5 + gR * mix( 1.15, 2.1, small );
+  float p1 = abs( fract( dot( gQ, vec3( 0.71, 0.37, 0.52 ) ) ) - 0.5 ) * 2.0, p2 = abs( fract( dot( gQ, vec3( -0.46, 0.63, 0.58 ) ) + 0.31 ) - 0.5 ) * 2.0, p3 = abs( fract( dot( gQ, vec3( 0.24, 0.9, -0.66 ) ) + 0.6 ) - 0.5 ) * 2.0;
+  float inside = 0.5 * smoothstep( 0.42, 0.5, p1 ) + 0.3 * smoothstep( 0.58, 0.64, p2 ) + 0.35 * smoothstep( 0.7, 0.76, p3 );
+  float sky = smoothstep( -0.25, 0.95, dot( gN, vec3( -0.38, 0.78, 0.5 ) ) );
+  float glint = pow( saturate( dot( reflect( -gE, gN ), vec3( -0.38, 0.78, 0.5 ) ) ), 24.0 );
+  vec3 deep = mix( base * base, base, 0.42 ) * 1.02, bright = mix( base, vec3( 1.0 ), 0.34 ) * 1.06;
+  vec3 gem = mix( deep, bright, saturate( 0.2 + sky * 0.5 + inside * 0.4 ) );
+  vec3 rain = 0.5 + 0.5 * cos( 6.2832 * ( dot( gN, vec3( 0.5, 0.8, 0.3 ) ) * 0.9 + fr * 0.8 + vec3( 0.0, 0.33, 0.67 ) ) );
+  gem = mix( gem, gem * ( 0.66 + rain * 0.78 ), 0.24 );
+  float edge = fr * fr * fr;
+  outgoingLight = gem * lit + ( mix( base, vec3( 1.0 ), 0.62 ) * edge * 0.5 + vec3( 1.0, 0.98, 0.94 ) * glint * 0.85 ) * min( vec3( 1.0 ), lit + 0.25 );
+  outgoingLight += mix( base, vec3( 1.0 ), 0.16 ) * night * ( 0.85 + 0.34 * inside + 0.35 * edge ) + base * uSelfGlow * 0.4;
+`;
+
 const FRAG_FINISH = /* glsl */ `
 {
   vec3 vdir = normalize( vViewPosition );
   float fr = 1.0 - saturate( dot( normal, vdir ) );
+  if ( vGlow > 5.0 ) { ${FRAG_GEM} } else {
   fr = fr * fr * fr;
   vec3 nW = inverseTransformDirection( normal, viewMatrix );
   #ifdef FUR
@@ -94,6 +118,7 @@ const FRAG_FINISH = /* glsl */ `
   #endif
   outgoingLight += diffuseColor.rgb * uRimColor * ( fr * uRim * uRimMul * ( 0.25 + 0.75 * saturate( nW.y * 0.5 + 0.6 ) ) );
   outgoingLight += diffuseColor.rgb * ( vGlow * uGlow + uSelfGlow );
+  }
 }
 `;
 
@@ -155,7 +180,7 @@ export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_HOLE)
       .replace('#include <opaque_fragment>', FRAG_FINISH + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'shimu-soft-3' + (o.fur ?? '');
+  m.customProgramCacheKey = () => 'shimu-soft-4' + (o.fur ?? '');
   return m;
 }
 

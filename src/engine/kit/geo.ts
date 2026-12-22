@@ -35,6 +35,8 @@ export interface Part extends Xf {
   fuzz?: number | ((p: THREE.Vector3, n: THREE.Vector3) => number);
   /** Flat-shaded facets instead of smooth normals. */
   flat?: boolean;
+  /** Cut crystal (material.ts `FRAG_GEM`): 1 = it stays where it is and light plays inside it, 2 = small, or it moves. */
+  gem?: 1 | 2;
 }
 
 const _m = new THREE.Matrix4();
@@ -106,7 +108,7 @@ export class Geo {
     const g1 = grad ? col(grad.y[1]) : null;
     const fn = !flatC && !grad ? (paint as { fn: (p: THREE.Vector3, n: THREE.Vector3, t: number) => THREE.Color }).fn : null;
     const sw = o.sway;
-    const glow = o.glow ?? 0, fz = o.fuzz;
+    const glow = (o.glow ?? 0) + (o.gem ? o.gem * 10 : 0), fz = o.fuzz;
     for (let i = 0; i < count; i++) {
       _p.fromBufferAttribute(P, i);
       _n.fromBufferAttribute(N, i);
@@ -318,7 +320,7 @@ export class Geo {
     return this.add(g, o);
   }
 
-  /** Bake into a BufferGeometry (position, normal, color, aFx[sway or −fur, glow]). */
+  /** Bake into a BufferGeometry (position, normal, color, aFx[sway or −fur, glow, and 10 or 20 more for crystal]). */
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

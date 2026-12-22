@@ -8,9 +8,10 @@ import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
   BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, RaceCue, RaceShow, RoomScene,
-  SecretLook, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
+  SecretLook, SpotCues, SpotGame, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
+import type { GemId } from './kit/cut';
 import { Geo } from './kit/geo';
 import { FX, MAT } from './kit/material';
 import { TAU, angleDelta, clamp, damp, lerp, smoothstep } from './kit/math';
@@ -20,6 +21,12 @@ import type { Ride } from './world/ride';
 import { FishingScene } from './world/fishing';
 import { WheelScene } from './world/wheel';
 import { BrewScene } from './world/brew';
+import { BowlShow } from './world/bowling';
+import { ChimeShow } from './world/chimes';
+import { noteAt, noteTop } from './models/props/laguna';
+import { GeodeShow } from './world/geodes';
+import { GemRing } from './world/gemRing';
+import type { SpotShow } from './world/spotShow';
 import type { CinemaScene } from './world/cinema';
 import type { RaceScene } from './world/race';
 import type { LibraryScene } from './world/library';
@@ -145,6 +152,10 @@ class WorldImpl implements World {
   private get playing(): boolean { return !!(this.hideGame || this.hunt); }
   /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
   private brewScene = new BrewScene(this.particles);
+  /** Laguna Cristal: its three games ('spotgame' mode) and the gems round the Great Crystal. */
+  private shows = { geodes: new GeodeShow(this.particles), chimes: new ChimeShow(this.particles), bowling: new BowlShow(this.particles) };
+  private show: SpotShow | null = null;
+  private gems: readonly GemId[] = []; private gemRing = new GemRing();
   private potion = new PotionFx(this.particles);
   /** Secretos: what the islands hide from this player. */
   private secrets = new SecretsWorld(this.particles, c => this.emit('secret', c));
@@ -228,7 +239,13 @@ class WorldImpl implements World {
   private w = 0; private h = 0;
   private stepT = 0; private twinkleT = 0; private wasMoving = false;
 
-  constructor(private opts: { preserveDrawingBuffer?: boolean }) {}
+  constructor(private opts: { preserveDrawingBuffer?: boolean }) {
+    const { chimes, bowling } = this.shows;
+    chimes.onTap = (n, slide) => this.emit('chimeTap', { n, slide });
+    bowling.onGo = () => this.emit('bowlGo', undefined);
+    bowling.onRolled = (fell, up) => this.emit('bowlRolled', { fell, up });
+    bowling.onSound = (what, hard) => this.emit('bowlSound', { what, hard });
+  }
 
   readonly debug = {
     stage: (): Stage | null => this.stage,
@@ -250,7 +267,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.potion.group, this.secrets.group, this.tale.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, ...Object.values(this.shows).map(q => q.group), this.gemRing.group, this.potion.group, this.secrets.group, this.tale.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -327,6 +344,7 @@ class WorldImpl implements World {
     this.hideGame?.end(); this.hideGame = null;
     this.hunt?.end(); this.hunt = null;
     for (const f of this.friends) { f.actor.dispose(); f.pet?.dispose(); }
+    this.show?.exit(); this.show = null;
     this.friends = [];
     this.wheelScene.forget();
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
@@ -354,10 +372,11 @@ class WorldImpl implements World {
     this.islId = id;
     stage.scene.add(isl.group);
     stage.sea.setIsland(isl.terrain.sdf, isl.terrain.half);
-    stage.setSeaColors(def.colors.shallow, def.colors.deep, def.colors.sea === 'clouds');
+    stage.setSeaColors(def.colors.shallow, def.colors.deep, def.colors.sea === 'clouds', def.colors.glow);
     isl.setState(this.state);
     for (const [pid, params] of Object.entries(this.propParams)) isl.setPropParams(pid, params);
     isl.setFinds(this.day, this.collected);
+    this.gemRing.set(this.gems, isl);
     this.fish.setIsland(isl);
     this.secrets.setIsland(isl);
     this.tale.setIsland(isl);
@@ -626,6 +645,21 @@ class WorldImpl implements World {
     }, () => { this.raceLoading = false; });
   }
 
+  spotGame<G extends SpotGame>(game: G, cue: SpotCues[G]): void {
+    if (this.modeV === 'spotgame' && this.show === this.shows[game]) (this.shows[game] as unknown as { cue(c: SpotCues[G]): void }).cue(cue);
+  }
+
+  crystalTips(): { x: number; y: number }[] | null {
+    const g = this.shows.chimes.group;
+    if (this.modeV !== 'spotgame' || this.show !== this.shows.chimes || !this.stage) return null;
+    return Array.from({ length: 8 }, (_, i) => {
+      const [x, y, z] = noteAt(i), v = new THREE.Vector3(x, y + noteTop(i), z).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position).project(this.stage!.camera);
+      return { x: (v.x * 0.5 + 0.5) * this.w, y: (0.5 - v.y * 0.5) * this.h };
+    });
+  }
+
+  setGems(gems: readonly GemId[]): void { this.gems = gems; this.gemRing.set(gems, this.isl); }
+
   brew(cue: BrewCue): void {
     if (this.modeV !== 'brew') return;
     // a find thrown from a chip on the screen starts where the finger was, a little in front of the pot
@@ -729,6 +763,12 @@ class WorldImpl implements World {
     const pot = mode === 'brew' ? this.isl?.spots.find(q => q.def.service === 'potions' && (this.talk?.kind !== 'spot' || q.def.id === this.talk.id)) : undefined;
     if (pot && this.isl) { if (prev !== 'brew') this.ptr = null; this.brewScene.enter(pot, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === 'mora')?.actor ?? null); }
     else if (this.brewScene.active) this.brewScene.exit();
+    // Laguna Cristal: a game at its spot takes the place of the thing that stands there
+    const play = mode === 'spotgame' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id) : undefined;
+    const show = play ? this.shows[play.def.service as SpotGame] ?? null : null;
+    if (this.show && this.show !== show) this.show.exit();
+    this.show = show;
+    if (show && play && this.isl) { if (prev !== 'spotgame') this.ptr = null; show.enter(play, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === 'cuarzo')?.actor ?? null); }
     // Pesca: the player takes the rod out on the spot, and puts it away when the mode ends
     const spot = mode === 'fishing' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id && q.def.service === 'fishing') : undefined;
     if (spot && this.isl) { this.player.critter.stop(); this.fish.enter(spot, this.isl, this.player); }
@@ -1026,6 +1066,9 @@ class WorldImpl implements World {
       this.fish.update(dt, t, stage.camera, this.camYaw, FX.uGlow.value);
       this.brewScene.update(dt, t);
       this.brewScene.billboard(stage.camera, t);
+      this.show?.update(dt, t);
+      this.show?.billboard?.(stage.camera, t);
+      this.gemRing.update(t);
       this.potion.update(dt, t, p, isl, this.modeV === 'explore', p.critter.root.visible);
       this.secrets.update({ dt, t, a: p, isl, night: false, potion: this.potion, hour: stage.hour }, this.modeV === 'explore' && !this.playing && this.inputOn, true);
       const moving = p.speed > 0.4;
@@ -1118,6 +1161,7 @@ class WorldImpl implements World {
       if (this.hideGame?.has(f)) continue; // hiding, or hopping behind the player
       if (this.wheelScene.has(a)) continue; // up in a cabin
       if (this.tale.holds(f, !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id, dt, t)) continue; // here to see the light of the Faro
+      if (this.show?.watch(a, dt)) { a.update(dt, t, isl); continue; } // playing at one of the lagoon's games
       const out = !f.hours || inHours(hour, f.hours) || this.wheelScene.keeps(f);
       a.visible = out;
       if (a.ride) a.rideOff = (this.talk?.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore') || !!this.hideGame || (!!a.critter.emoting && a.critter.emoting !== 'wave');
@@ -1161,6 +1205,7 @@ class WorldImpl implements World {
     const isl = this.isl!, p = this.player;
     for (const f of isl.finds) {
       if (f.taken || !f.obj || !f.item) continue;
+      if (f.def.hours && !(f.obj.visible = inHours(this.stage!.hour, f.def.hours))) continue;
       if (this.modeV === 'explore' && Math.hypot(p.x - f.x, p.z - f.z) < 0.9) {
         f.taken = true; f.pop = 1;
         this.particles.sparkle(f.x, f.y + f.lift + 0.35, f.z, 12);
@@ -1171,7 +1216,7 @@ class WorldImpl implements World {
     this.twinkleT -= dt;
     if (this.twinkleT <= 0) {
       this.twinkleT = 0.35;
-      const live = isl.finds.filter(f => !f.taken && f.obj && Math.hypot(p.x - f.x, p.z - f.z) < 20);
+      const live = isl.finds.filter(f => !f.taken && f.obj?.visible && Math.hypot(p.x - f.x, p.z - f.z) < 20);
       if (live.length) { const f = pick(live); this.particles.sparkle(f.x + (Math.random() - 0.5) * 0.3, f.y + f.lift + 0.3, f.z + (Math.random() - 0.5) * 0.3, 1); }
     }
   }
@@ -1343,6 +1388,10 @@ class WorldImpl implements World {
       const v = this.brewScene.view(portrait);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 9;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+    } else if (mode === 'spotgame' && this.show?.active) {
+      const v = this.show.view(portrait);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'wheel' && this.wheelScene.state !== 'off') {
       const v = this.wheelScene.view(this.time, portrait);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
@@ -1484,6 +1533,12 @@ class WorldImpl implements World {
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       return;
     }
+    const hands = this.modeV === 'spotgame' ? this.show?.hands : undefined;
+    if (hands) {
+      const r = this.inputOn && (e.pointerType !== 'mouse' || e.button === 0) ? this.rayAt(e.clientX, e.clientY) : null;
+      if (r && hands.down(r, e.pointerId)) try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      return;
+    }
     if (this.ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (this.modeV === 'room') {
       if (!this.inputOn || !this.room) return;
@@ -1511,6 +1566,13 @@ class WorldImpl implements World {
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       return;
     }
+    if (this.modeV === 'spotgame') {
+      const r = this.inputOn ? this.rayAt(e.clientX, e.clientY) : null;
+      if (!r || !this.show?.down?.(r)) return;
+      this.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: e.timeStamp, stick: false };
+      try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      return;
+    }
     const libMode = this.modeV === 'library';
     if (!studio && !petMode && !libMode && (!this.inputOn || this.modeV !== 'explore')) return;
     if ((petMode || libMode) && !this.inputOn) return;
@@ -1520,6 +1582,12 @@ class WorldImpl implements World {
   };
 
   private onMove = (e: PointerEvent): void => {
+    const hands = this.modeV === 'spotgame' ? this.show?.hands : undefined;
+    if (hands) {
+      const steps = e.getCoalescedEvents?.() ?? [];
+      for (const m of steps.length ? steps : [e]) { const r = this.rayAt(m.clientX, m.clientY); if (r) hands.move(r, e.pointerId); }
+      return;
+    }
     const q = this.ptr;
     const pin = this.pinch;
     if (pin && q && (e.pointerId === pin.id || e.pointerId === q.id)) {
@@ -1557,6 +1625,12 @@ class WorldImpl implements World {
       }
       return;
     }
+    if (this.modeV === 'spotgame') {
+      // every point the finger went through: a quick slide along the crystals plays each of them
+      const steps = e.getCoalescedEvents?.() ?? [];
+      for (const m of steps.length ? steps : [e]) { q.x = m.clientX; q.y = m.clientY; const r = this.rayAt(q.x, q.y); if (r) this.show?.move?.(r); }
+      return;
+    }
     if (this.modeV === 'library') { q.x = e.clientX; q.y = e.clientY; return; }
     if (this.modeV === 'race') { q.x = e.clientX; q.y = e.clientY; this.racing?.move(e.clientX, this.w); return; }
     if (this.modeV === 'pet') {
@@ -1584,6 +1658,7 @@ class WorldImpl implements World {
   };
 
   private onUp = (e: PointerEvent): void => {
+    if (this.modeV === 'spotgame' && this.show?.hands) { this.show.hands.up(e.pointerId); return; }
     const q = this.ptr;
     const pin = this.pinch;
     if (pin && q && (e.pointerId === pin.id || e.pointerId === q.id)) {
@@ -1611,6 +1686,7 @@ class WorldImpl implements World {
       return;
     }
     if (this.modeV === 'brew') return;
+    if (this.modeV === 'spotgame') { this.show?.up?.(e.type === 'pointercancel'); return; }
     if (this.modeV === 'race') { this.racing?.up(e.clientX - (this.canvas?.getBoundingClientRect().left ?? 0), this.w); return; }
     if (this.modeV === 'library') {
       if (e.type !== 'pointerup' || !this.lib) return;

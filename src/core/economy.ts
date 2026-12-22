@@ -8,7 +8,7 @@ import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result } from './ctx';
 import type { Catalogs } from '../data/schema';
 import type { BoxTier, DayKey, ItemGrant, ItemId, Profile, ProfileId, Reward, RewardReason, SaveFile } from './types';
-import { addItem, clone, getProfile, owned, summaryFor } from './common';
+import { addItem, clone, collectedPiece, getProfile, owned, summaryFor } from './common';
 import { uid } from './util/id';
 import { addFriendPoints } from './friends';
 import { sendSystemLetter } from './mail';
@@ -224,7 +224,8 @@ function announceTeamMilestones(ctx: Ctx, before: number, after: number): void {
 function announceCollections(ctx: Ctx, p: Profile, item: string): void {
   for (const c of ctx.data.collections) {
     if (!c.pieces.includes(item) || p.collectionsClaimed.includes(c.id)) continue;
-    if (c.pieces.every(id => (p.inventory[id] ?? 0) > 0)) {
+    if ((p.album.finds[item] ?? 0) > 0) continue; // found before (and sold): it was told then
+    if (c.pieces.every(id => collectedPiece(ctx, p, id))) {
       ctx.emit({ type: 'collection_complete', profile: p.id, collection: c.id });
     }
   }

@@ -6,7 +6,7 @@ import { TORSO_Z } from '../rig';
 import { def, ellipse, extrudeGeo, latheFn, pick, qYawUp, rAtY, torsoFront, torsoR } from './fit';
 
 /** Two straps over the shoulders (like the backpack's), from the back at height yb. */
-function straps(g: Geo, c: string | THREE.Color, yb = 0.4): void {
+export function straps(g: Geo, c: string | THREE.Color, yb = 0.4): void {
   for (const s of [-1, 1]) g.tube([[s * 0.075, yb, -0.15], [s * 0.1, 0.445, -0.03], [s * 0.118, 0.405, 0.078], [s * 0.15, 0.31, 0.108], [s * 0.186, 0.25, 0.02]], 0.014, { c }, 14, 6);
 }
 

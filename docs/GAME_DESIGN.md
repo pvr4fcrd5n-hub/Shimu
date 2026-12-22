@@ -31,8 +31,7 @@ play style with their own goals.
 learning engine in `core/learning`, content packs in `public/content`, the lesson player) and the
 parents' "Estudio" page (lessons per day, subjects, how each child is doing).
 
-**Later layers (do not build yet unless asked):** more islands (Laguna Cristal is marked
-`soon`); the family cloud is on (`docs/DEPLOY.md` §4): a
+**Later layers (do not build yet unless asked):** more islands; the family cloud is on (`docs/DEPLOY.md` §4): a
 family code so siblings on different devices see each other and the parent manages tasks from their
 own phone.
 When no study pack is loaded, `ctx.learning.planStudyTargets` returns nothing and the day is made of
@@ -78,6 +77,8 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | an older player's own goals | **Mis metas** | |
 | rarity 1–4 | Común, Especial, Raro, Legendario | |
 | the summit telescope | **Gran Telescopio** | Cumbre Estelar, spot `cu_telescope` |
+| the fifth island | **Laguna Cristal** | id `numeros`; its friend **Cuarzo**, the great floating crystal **Gran Cristal** |
+| a collection of finds | **Brillos de la Laguna** | prize **Lámpara Geoda** |
 | daily constellation | **Constelación del día** | "Mis constelaciones" (the row), "Repaso" (after all 12) |
 | fishing | **Pesca** | the activity and its Álbum section |
 | every piece the Boutique can sell | **Catálogo** | a tab of the Boutique, with "Hoy" and "Pintar" |
@@ -214,7 +215,8 @@ after claiming, and the day's ring and "N de M" still count every quest.
   source `box`); if none, try lower then higher rarities; if the profile owns everything, pay
   pearls instead. Pity: after `pityBoxes` boxes without a Raro or better, the next box's first
   piece is Raro or better. No real money anywhere.
-- **Colecciones**: sets of 4 outfit pieces; completing one pays its bonus once.
+- **Colecciones**: sets of 4 outfit pieces; completing one pays its bonus once. One set is made of finds
+  (`col_laguna`, theme `finds:<island>`): a find counts once it is in the Álbum, even if it was sold or given away.
   The big wardrobe (`src/data/items/wardrobe.ts`) adds nine: Dinosaurio Dormilón, Tiburón Buena Onda,
   Baile de Listones, Noche de Gala, Súper Brinco, Abejita Trabajadora, Banda de Garage, Rancho Feliz
   and Patinaje de Invierno, plus loose pieces in other colours and three things to carry (papalote,
@@ -278,7 +280,8 @@ become the teachers of Español, English, Matemáticas and Ciencias.
 
 Islands: `shimu` Isla Shimu (home), `coral` Cayo Coral (sandbars, tide pools, giant conch),
 `bosque` Bosque Susurro (giant mushrooms, storybook forest), `cumbre` Cumbre Estelar (a gentle
-mountain above the clouds), and one marked `soon`: `numeros` Laguna Cristal.
+mountain above the clouds) and `numeros` Laguna Cristal (a lagoon that shines at night; its own chapter
+is "Laguna Cristal" below). No island is marked `soon` now.
 
 **Cumbre Estelar.** Lilac rock, two snowy terraces and a summit star deck above a sea of clouds.
 - Friend: **Estela**, a lamb (`borreguito`) who counts stars instead of sheep: curious, precise,
@@ -313,11 +316,12 @@ mountain above the clouds), and one marked `soon`: `numeros` Laguna Cristal.
 ### Pesca
 
 Rules in `src/core/fishing.ts`, pools in `src/data/fishing.ts`, numbers in `CONFIG.fishing`.
-- **Three places** (spot ids are fixed; each is a spot with service `fishing` and a `cast` point
+- **Four places** (spot ids are fixed; each is a spot with service `fishing` and a `cast` point
   in the water): `sh_fish_pier` Muelle de Isla Shimu (sea fish), `co_fish_pier` Muelle de Cayo
-  Coral (reef fish), `bo_fish_pond` Estanque de Bosque Susurro (pond life). Every pool has the same
+  Coral (reef fish), `bo_fish_pond` Estanque de Bosque Susurro (pond life),
+  `la_fish` Muelle de Laguna Cristal (tropical fresh water). Every pool has the same
   shape: two common fish, two uncommon, one rare, one legendary, the Bota vieja and one small
-  treasure that was already in the game (Botella con mensaje, Moneda antigua, Llave vieja).
+  treasure that was already in the game (Botella con mensaje, Moneda antigua, Llave vieja, Punta de cristal).
 - **The day's school**: each place holds 3 catches a day, drawn from its pool by weight without
   repeats, seeded by day and place: the same for every player, like finds. At most one of the three
   is not a fish (the boot or the treasure), so every place gives at least 2 fish a day. Each one can be caught
@@ -333,7 +337,7 @@ Rules in `src/core/fishing.ts`, pools in `src/data/fishing.ts`, numbers in `CONF
 - **The picture**: while fishing the camera stands at the side of the rod hand (a wide screen) or
   behind that shoulder (an upright one), with the player on one side and the float on the other.
   When the catch is out, the camera comes round to the player's face for the card (picture, name,
-  English word said aloud, rarity, one true fact, what was paid, "Pesca: N de 18").
+  English word said aloud, rarity, one true fact, what was paid, "Pesca: N de 24").
 - **A catch is a find**: it goes to the Mochila and the Álbum (fish in the section "Pesca"; the
   Bota vieja and the treasures with the Tesoros), the first of a kind pays the first-find XP, it
   can be sold to Tito or given to a friend like any find, it counts as a find, and it counts for
@@ -343,7 +347,7 @@ Rules in `src/core/fishing.ts`, pools in `src/data/fishing.ts`, numbers in `CONF
   Cajita, to 15 a Cajota (once each; the boot and the treasures do not count). Never stars.
 - Aventuras: Pesca 2 peces (`q_fish2`, Isla Shimu), Peces del arrecife and Pesca 3 peces
   (`q_coral_fish2`, `q_coral_fish3`, Cayo Coral), Peces del estanque and Gran día de pesca
-  (`q_bosque_fish2`, `q_bosque_fish4`, Bosque Susurro). Like every Aventura they are only offered
+  (`q_bosque_fish2`, `q_bosque_fish4`, Bosque Susurro), Peces de la laguna (`q_laguna_fish2`). Like every Aventura they are only offered
   once their island is unlocked, and a fish counts wherever it was caught; none asks for more fish
   than the places open by then hold in a day.
 
@@ -725,6 +729,94 @@ her near. The text is data (`src/data/campaign/chapters.ts`, its shape in `types
 - **To write more**: `Beat`, `Step` and `Chapter` in `types.ts`. `tests/core/campaign.test.ts` plays all of it with a bot and
   `tests/data/campaign.test.ts` checks that every place, friend and thing exists and every point can be walked to.
 
+## Laguna Cristal
+
+### The island, its finds and its Aventuras
+
+A half moon of peach sand open to the south, round a lagoon that shines at night (`src/data/islands/laguna.ts`). In the
+middle an islet with the Gran Cristal, reached by two plank bridges; round it the round path, Cuarzo's geode
+house and workbench, the cave, the crystal willows, the crystals that sing, the bowling alley. Opens with 200 stars; whoever has
+them already finds it open the next time they come in, like every island (`checkIslandUnlocks`).
+- Friend: **Cuarzo**, an armadillo (`armadillo`), shy and loving: he rolls into a ball when he is startled, peeps out,
+  and wonders "¿Qué habrá adentro?" about everything. A few lines teach a true thing about stones, crystals or
+  armadillos. Loves: Punta de cristal, Mini geoda, Galleta.
+- Spots (ids are fixed): `balloon_deck`, `la_cave` Cueva Brillante, `la_islet` Gran Cristal, `la_bench` geodes, `la_chimes` crystals,
+  `la_lane` bowling, `la_fish` the little pier, `la_tree1`–`la_tree4` (two pitaya, two tuna: the fruit is seen on the tree).
+- Finds (30 places, eleven kinds): flor Nenúfar (1, floating at the edge of the lagoon, picked from the sand), Flor de cristal (2); fruta Pitaya (1), Tuna (2);
+  bicho Caracol brillante (1), Libélula de cristal (2), Mariposa de luz (3); tesoro Piedrita lisa (1), Punta de cristal (2), Mini geoda (3),
+  Gota de luna (4, legendary).
+- **By the hour**: the Mariposa de luz is only out from 17:00 to 7:00 (`FindSpawn.hours`). Nothing asked of a child depends on
+  it: no Aventura needs it (dragonflies and snails are enough by day) and it is not in the collection (`tests/data/lagunaLayout.test.ts`).
+- Fish: Pez neón, Pez cristal (1), Pez disco, Pez betta (2), Pejelagarto (3), Carpa diamante (4, legendary).
+- **Brillos de la Laguna** (`col_laguna`): eight of the finds in the Álbum win 60 pearls, 25 XP and the **Lámpara Geoda**, a lamp
+  for the casita that is given nowhere else.
+- Aventuras (`q_laguna_…`, thirteen): 3 flor / 3 bicho / 3 fruta / 2 tesoro / 2 pez, talk to Cuarzo, bring him a Punta de cristal,
+  dance with him, visit the Gran Cristal and the cave, and one for each game (geodes, crystals, bowling). Those three are
+  `visit` goals counted when the child opens the game (`LAGUNA_SPOTS`, `src/app/bridge.ts`), like the telescope:
+  walking past does not count and nothing has to be won.
+- Music: `laguna` (a slow waltz of marimba ripples and glass) and, from 20:30 to 6:00, `laguna_night`.
+
+### Geodas (Cuarzo's workbench)
+
+A stone opens with an **exact** number of blows, and each hammer counts a different one: 10, 5 and 1 (100, 10 and 1 for
+big numbers; 1,000, 100 and 10 for thousands). One too many and the stone hops, closes laughing, and starts again: nothing is lost.
+Rules `src/core/geodes.ts`, numbers `CONFIG.geodes`, words `src/data/geodes.ts` and `src/data/gems.ts`.
+
+- **A round** is three stones, the last one the biggest number (la piedra grande). A stone opened with the fewest
+  blows gives a star. No stone needs more than 14 blows at its best, no number comes twice in a round (nor from the round before),
+  and at least one is not only the big hammer again and again.
+- **Ten levels, by play style.** `peque`: up to 20 and 50 with 10 and 1; 50 and 100 with 10, 5, 1; stones already begun ("Ya tiene 26. Se abre
+  con 50") to 50 and to 100; the number in English; a sum with carrying; up to 500; up to 999 with one in English. `grande`: up to 100;
+  up to 999; already begun; tables; English; subtractions; mitad, doble y cuarto; divisions and the tables of 11 and 12; thousands;
+  percentages and a little of everything. English numbers are said on arrival, always.
+- **What the stone has** is drawn in base-ten blocks, true to scale, in the colours of the hammers. "Quitar un golpe" takes one
+  back and costs no star. After three tries on one stone the missing blocks appear as ghosts.
+- **Prizes** are those of the small games (`winGame`): 5 pearls and 5 XP for the first round of the day, boxes at 3, 6 and 10. Only a
+  finished round counts, and it is told with the blow that opens the third stone, whatever happens next; leaving before asks nothing.
+- **The twelve gems are never luck.** The big stone holds one the player does not have in the first round won of a game day and
+  whenever a level is cleared for the first time (the card says so before); the next one is fixed for each player. The other
+  stones hold gems already found (in the very first round, two of a fixed three). So three come with the first round, and the twelve
+  with the ten levels, or a day at a time. With the twelfth: a big celebration and the crown `o_gem_crown`.
+- **Where they are seen**: "Mis gemas" on the card, the last section of Hallazgos in the Álbum, and round the Great Crystal.
+- Saved in `profile.stats` only: `game:geodes`, `geodes` (rounds), `geode:star:<level>`, `gem:<id>`. Ids are forever.
+
+Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/geodes.mjs --out <dir> --stub` (`LEVELS=1`: every level of both styles).
+
+### Cristales que cantan
+
+Eight crystals in a row, do to do, are a xylophone (spot `la_chimes`, service `chimes`). Rules: `src/core/chimes.ts` and
+`CONFIG.chimes`; the songs: `src/data/songs.ts`; what Cuarzo says: `src/data/chimes.ts`; the voice of the crystals:
+`src/audio/crystals.ts`; the screen: `src/ui/screens/Chimes.tsx` and `src/ui/screens/chimes/`. They ring under a finger at any time,
+also behind the cards (keys 1 to 8 on a keyboard), and the island's music goes almost silent while the screen is open.
+- **Sigue la estrella**: fourteen songs. Three are open; every *different* song finished opens the next one. A star waits on the crystal that
+  comes next and the words go along at the bottom: the piece of the next note lit in the colour of its crystal, with its number.
+  There is no clock: the song waits for the player. A wrong crystal sounds very softly, shakes its head and costs nothing; one that is only
+  touched while sliding to another, or together with the right one, does not count at all; two hands can play. After 10 seconds without a touch the star hops in its place.
+  At the end the whole song plays by itself, in time, while the two dance (a touch goes on).
+- **Stars**: one for finishing, two with up to 3 notes missed, three with none. They never go down. Some songs can be sung in both languages.
+- **Escucha y repite**: Cuarzo plays, the player repeats; from 2 notes to 9. Each melody begins like the one before, walks in small steps and
+  ends on do, mi, sol or the high do; the small ones hear only those four until 5 notes. The first slip of a round plays it again, slower; the second one ends it kindly.
+  "Oír otra vez" as often as wanted.
+- **Tocar libre**: numbers, do re mi or C D E over the crystals; up to 40 notes can be recorded and heard. Nothing of it is saved.
+- **Prizes**: once a day `CONFIG.games.daily`, for the first song finished or the first echo of 4 notes, whichever comes first. Boxes when 4, 8 and 14
+  different songs are done. It is told to the game at the last note (each round, in the echo), so leaving afterwards loses nothing.
+- **Saved** in `profile.stats` and the per-day markers: `song:<id>` (best stars), `song:eco` (longest echo), `song:box` (last box step given),
+  `songs` (songs finished, repeated ones too), `game:chimes` (the day the prize was paid).
+
+### Boliche de Cuarzo
+
+Cuarzo is the ball (spot `la_lane`, service `bowling`). Rules: `src/core/bowling.ts` and `CONFIG.bowling`; lines and level names:
+`src/data/bowling.ts`; the lane: `src/engine/world/bowling.ts`; the screen: `src/ui/screens/Bowling.tsx` and `src/ui/screens/bowling/`.
+- **A game** is five turns. The arrow swings, or a finger moves it; lifting the finger, "¡Rueda!" or the space bar sends him. What falls really is what he hits.
+  After the turn there is one question about it with three answers, over a small drawing of the ten pins as they were left.
+  Four right answers of five win the level; the number of pins is only for joy (the best game is remembered).
+- **A wrong answer**: the right one is shown and the pins are counted one by one, by what each is worth, up the scale. "Seguir" when the player is ready.
+- **¡Chuza!** (ten at once) and **¡Media chuza!** (the rest with the second roll) are a small feast; a question that would ask nothing then counts as right.
+- **Levels for the small ones**: how many stand · two rolls together · worth 2 · the points so far · worth 10 · worth 5 · how many are missing for 50 ·
+  in English · worth 2, 5 or 10, told each turn · up to 100. **For the older one**: tables of 3, 4, 6 (two rolls), up to 300, 7, 8, 9, 12, fractions and decimals, percentages.
+- **Prizes** are those of the small games (`winGame`, id `bowling`): the first win of a day pays, boxes at levels 3, 6 and 10. A game left half-way pays and costs nothing.
+- **Saved**: `game:bowling` (level, and the day in the per-day markers), `bowls` (games won), `bowl:best` (most pins in a game).
+
 ## 8. Brothers and sisters
 
 Up to four profiles, separate economies. Text never assumes how many siblings there are or their
@@ -891,7 +983,7 @@ furniture) are only ever bought (source `shop`), never found in a gift box, so t
 to save pearls late in the vacation.
 
 **Islands** (profile lifetime stars): shimu 0 · coral 12 · bosque 40 · cumbre 130 ·
-numeros 280 (soon).
+numeros 200.
 
 **Team milestones** (sum of all profiles' lifetime stars; each profile claims its own copy):
 20 → Caja · 50 → team outfit piece 1 · 100 → Cajota · 170 → team piece 2 · 260 → team piece 3 +
@@ -1027,7 +1119,7 @@ included.
 
 Pacing targets for a typical kid (4 life quests a day of mixed effort, 3 lessons, 2 island
 quests, talks to friends, sells finds): about 12 stars, 280 pearls and 195 XP a day → Cayo Coral
-on day 2, Bosque Susurro around day 4, Cumbre Estelar around day 11, Laguna Cristal around day 24,
+on day 2, Bosque Susurro around day 4, Cumbre Estelar around day 11, Laguna Cristal around day 17,
 level 9 around day 6 and 15 around day 15, 70–85 box pieces in 21 days (the box pool must hold at
 least 90 pieces so it never runs dry in that time). Without lessons: about 9 stars, 265 pearls and
 155 XP a day, Bosque around day 5, level 15 around day 21. The team ladder lasts the vacation: a

@@ -60,6 +60,9 @@ export function actionFor(t: InteractTarget, wheelUp = false): { verb: string; i
     case 'cinema': return { verb: 'Ver la película', icon: 'popcorn', tone: 'berry' };
     case 'wheel': return { verb: wheelUp ? 'Subir' : 'Ayudar', icon: 'wheel', tone: 'berry' };
     case 'race': return { verb: 'Carreras', icon: 'cart', tone: 'honey' };
+    case 'geodes': return { verb: 'Abrir geodas', icon: 'geode', tone: 'lilac' };
+    case 'chimes': return { verb: 'Tocar', icon: 'music', tone: 'sky' };
+    case 'bowling': return { verb: 'Jugar', icon: 'bowl', tone: 'berry' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }

@@ -289,7 +289,7 @@ export type SpeciesId = 'gatito' | 'conejito' | 'osito' | 'zorrito' | 'ajolote' 
 export const SPECIES: readonly SpeciesId[] = ['gatito', 'conejito', 'osito', 'zorrito', 'ajolote', 'perrito', 'panda', 'unicornio'];
 
 /** Species only friends (NPCs) can be. They share the critter rig with the player species. */
-export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri' | 'borreguito' | 'zorrillo';
+export type NpcSpeciesId = 'tortuga' | 'castor' | 'petirrojo' | 'capibara' | 'mapache' | 'pelicano' | 'colibri' | 'borreguito' | 'zorrillo' | 'armadillo';
 /** Species only pets can be (Mi mascota). Small critters on the same rig; one hatches from each kind of egg. */
 export type PetSpeciesId = 'pollito' | 'dragoncito' | 'pinguinito' | 'ranita';
 export const PET_SPECIES: readonly PetSpeciesId[] = ['pollito', 'dragoncito', 'pinguinito', 'ranita'];
@@ -935,7 +935,7 @@ export interface NpcDef {
   loves: ItemId[];
   /** Short personality note for dialogue writers. */
   voice: string;
-  service?: 'shop' | 'boutique' | 'balloon' | 'mail' | 'quests' | 'cafe' | 'potions' | 'library' | 'cinema';
+  service?: 'shop' | 'boutique' | 'balloon' | 'mail' | 'quests' | 'cafe' | 'potions' | 'library' | 'cinema' | 'geodes';
 }
 
 export interface IslandMeta {

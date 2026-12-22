@@ -10,5 +10,5 @@ export const ISLANDS: IslandMeta[] = [
   { id: 'coral', name: 'Cayo Coral', tagline: 'Pozas de marea, arena tibia y una caracola gigante.', stars: 12, accent: P.aqua },
   { id: 'bosque', name: 'Bosque Susurro', tagline: 'Hongos gigantes y árboles que cuentan cuentos.', stars: 40, accent: P.moss },
   { id: 'cumbre', name: 'Cumbre Estelar', tagline: 'Un monte para ver las estrellas muy de cerca.', stars: 130, accent: P.violet },
-  { id: 'numeros', name: 'Laguna Cristal', tagline: 'Una laguna de piedras que brillan.', stars: 280, accent: P.honey, soon: true },
+  { id: 'numeros', name: 'Laguna Cristal', tagline: 'Un lago que brilla, geodas y cristales que cantan.', stars: 200, accent: P.honey },
 ];

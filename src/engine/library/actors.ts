@@ -165,7 +165,7 @@ function roleLook(role: RoleId, f: FamilyCast): RoleLook {
 
 const DEFAULT_FUR: Partial<Record<string, string>> = {
   gatito: '#F7C08A', conejito: '#F3E3DA', osito: '#C99168', zorrito: '#F29A5C', ajolote: '#FFB8CE', perrito: '#E3B583', panda: '#FFFFFF', unicornio: '#FDEBFA',
-  tortuga: '#9BD08A', castor: '#B4835C', petirrojo: '#A98B7B', capibara: '#C49A6C', mapache: '#A9A4B8', pelicano: '#FFFFFF', colibri: '#6FD3B8', borreguito: '#FFF8EE', zorrillo: '#5A4C6E',
+  tortuga: '#9BD08A', castor: '#B4835C', petirrojo: '#A98B7B', capibara: '#C49A6C', mapache: '#A9A4B8', pelicano: '#FFFFFF', colibri: '#6FD3B8', borreguito: '#FFF8EE', zorrillo: '#5A4C6E', armadillo: '#F1CDB0',
   pollito: '#FFE27A', dragoncito: '#8FD6C0', pinguinito: '#5E7FB8', ranita: '#9BE08A',
 };
 

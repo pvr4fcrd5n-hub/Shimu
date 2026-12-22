@@ -86,6 +86,15 @@ describe('Cumbre Estelar and players who already have the stars', () => {
     expect(prof(h).islands.unlocked).not.toContain('numeros');
   });
 
+  it('Laguna Cristal opens the same way for whoever already has its stars, together with Cumbre, once', () => {
+    const h = createHarness({ profiles: 1, now: localMs(2026, 12, 23, 10), data: CATALOGS });
+    h.run(s => { const p = s.profiles[h.pid()]; p.wallet.stars = CATALOGS.islands.find(i => i.id === 'numeros')!.stars; p.islands.unlocked = ['shimu', 'coral', 'bosque']; });
+    h.run((s, ctx) => setActiveProfile(s, ctx, h.pid()));
+    h.run((s, ctx) => setActiveProfile(s, ctx, h.pid()));
+    expect(prof(h).islands.unlocked).toEqual(['shimu', 'coral', 'bosque', 'cumbre', 'numeros']);
+    expect(h.eventsOf('island_unlocked').map(e => e.island)).toEqual(['cumbre', 'numeros']);
+  });
+
   it('stays closed for a player below the price', () => {
     const h = createHarness({ profiles: 1, now: localMs(2026, 12, 20, 10), data: CATALOGS });
     h.run((s, ctx) => setActiveProfile(s, ctx, h.pid()));

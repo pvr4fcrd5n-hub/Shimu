@@ -8,10 +8,10 @@ import {
   CATALOGS, ITEM_COLORS, boxPool, collectionOfItem, furnitureItems, gardenItems, gardenStyleItems, furnitureModel, furnitureWord, itemColors, itemDef,
   itemEnglish, itemModel, rarityName, roomStyleItems, shopPool,
 } from '../../src/data/index';
-import { isFurnitureCollection } from '../../src/data/collections';
+import { isFindCollection, isFurnitureCollection } from '../../src/data/collections';
 import { canPlace, normalizeRoom } from '../../src/core/room';
 import type { RoomState } from '../../src/core/types';
-import { CUMBRE_SPOTS, SHIMU_SPOTS } from '../../src/data/questTemplates';
+import { CUMBRE_SPOTS, LAGUNA_SPOTS, SHIMU_SPOTS } from '../../src/data/questTemplates';
 import { CONFIG } from '../../src/core/config';
 
 // ── Design numbers (docs/GAME_DESIGN.md §10, §11). Repeated here on purpose: the test is the check. ──
@@ -26,15 +26,15 @@ const HIGH_TIERS = [15, 20];
 const GIFT_LEVELS = [15, 20, 25, 30];
 const FURNITURE_PRICE: Record<1 | 2 | 3, [number, number]> = { 1: [20, 70], 2: [80, 160], 3: [180, 320] };
 const ROOM_STYLE_PRICE: [number, number] = [60, 180];
-const ISLAND_STARS: Record<string, number> = { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 280 };
-const SOON = ['numeros'];
+const ISLAND_STARS: Record<string, number> = { shimu: 0, coral: 12, bosque: 40, cumbre: 130, numeros: 200 };
+const SOON: string[] = [];
 const FIESTA = { from: '12-16', to: '01-06' };
 const SHIMU_FRIENDS = ['tula', 'robin', 'castor', 'luna', 'coco', 'tito', 'brisa', 'mimi'];
 const FRIEND_SPECIES: Record<string, string> = {
   tula: 'tortuga', robin: 'petirrojo', castor: 'castor', luna: 'ajolote',
   coco: 'capibara', tito: 'mapache', brisa: 'pelicano', mimi: 'colibri',
 };
-const NPC_SPECIES = ['tortuga', 'castor', 'petirrojo', 'capibara', 'mapache', 'pelicano', 'colibri', 'borreguito', 'zorrillo'];
+const NPC_SPECIES = ['tortuga', 'castor', 'petirrojo', 'capibara', 'mapache', 'pelicano', 'colibri', 'borreguito', 'zorrillo', 'armadillo'];
 
 const ICONS = new Set(('explore quests boxes bag outfits fly map home shop pearl star heart xp streak freeze check ' +
   'close back next plus minus edit trash lock unlock speaker mute music settings mail gift parent calendar clock ' +
@@ -55,7 +55,7 @@ const furniture = C.itemList.filter(i => i.kind === 'furniture' && !i.furniture?
 const garden = C.itemList.filter(i => i.kind === 'furniture' && i.furniture?.outdoor);
 const gardenStyles = C.itemList.filter(i => i.kind === 'fence' || i.kind === 'ground');
 const styles = C.itemList.filter(i => i.kind === 'wall' || i.kind === 'floor');
-const outfitCollections = C.collections.filter(c => !isFurnitureCollection(c));
+const outfitCollections = C.collections.filter(c => !isFurnitureCollection(c) && !isFindCollection(c));
 const furnitureCollections = C.collections.filter(c => isFurnitureCollection(c) && c.theme?.startsWith('room:'));
 const gardenCollections = C.collections.filter(c => isFurnitureCollection(c) && c.theme?.startsWith('garden:'));
 const outfitModel = new Map(OUTFIT_MODELS.map(m => [m.id, m]));
@@ -172,8 +172,8 @@ describe('outfits', () => {
     const box = boxPool();
     expect(box.length).toBeGreaterThanOrEqual(95);
     for (const r of [1, 2, 3, 4] as Rarity[]) expect(box.filter(o => o.rarity === r).length, `rarity ${r}`).toBeGreaterThan(4);
-    // The exceptions, never sold or boxed: the team ladder's last piece (earned together), Mora's page prize (earned brewing), Tula's shelf prize (earned reading), Bruma's cape (the end of the story).
-    for (const o of outfits.filter(o => o.rarity === 4 && !['o_team_crown', 'o_potion_broom', 'o_wings_story', 'o_glasses_secret', 'o_hat_duck', 'o_camp_cape'].includes(o.id))) expect(o.sources, o.id).toEqual(['box']);
+    // The exceptions, never sold or boxed: the team ladder's last piece (earned together), Mora's page prize (earned brewing), Tula's shelf prize (earned reading), Bruma's cape (the end of the story), the crown of the twelve gems.
+    for (const o of outfits.filter(o => o.rarity === 4 && !['o_team_crown', 'o_potion_broom', 'o_wings_story', 'o_glasses_secret', 'o_hat_duck', 'o_camp_cape', 'o_gem_crown'].includes(o.id))) expect(o.sources, o.id).toEqual(['box']);
     // Enough Común/Especial so a 21-day break (55–65 pieces, mostly low rarity) never runs dry of new ones.
     expect(box.filter(o => o.rarity <= 2).length).toBeGreaterThanOrEqual(65);
   });
@@ -332,6 +332,15 @@ describe('collections', () => {
     expect(C.collections.some(c => c.theme === 'island:bosque')).toBe(true);
   });
 
+  it('"Brillos de la Laguna": eight finds of Laguna Cristal in the Álbum win the Geode Lamp, given nowhere else', () => {
+    const c = C.collections.find(isFindCollection)!;
+    expect(c.id).toBe('col_laguna');
+    expect(new Set(c.pieces).size).toBe(8);
+    for (const id of c.pieces) { const it = itemDef(id)!; expect(it.kind, id).toBe('find'); expect(it.find!.islands, id).toEqual(['numeros']); expect(it.find!.tag, id).not.toBe('pez'); }
+    expect(c.bonus.items).toEqual([{ item: 'fu_lamp_geode', qty: 1 }]);
+    expect(itemDef('fu_lamp_geode')!.sources).toEqual(['collection']);
+  });
+
   it('regular outfit collections can actually be completed from boxes', () => {
     // Not from boxes on purpose: the team ladder, the season's shop, and the gifts of the high levels.
     for (const c of outfitCollections.filter(c => !['col_team', 'col_fiesta', 'col_aurora'].includes(c.id))) {
@@ -353,12 +362,12 @@ describe('finds and other things', () => {
     }
   });
 
-  it('finds appear on existing, open islands; coral, bosque and cumbre each have exclusives', () => {
+  it('finds appear on existing, open islands; every other island has exclusives', () => {
     for (const f of finds) {
       expect(f.find!.islands.length, f.id).toBeGreaterThan(0);
       for (const isl of f.find!.islands) expect(openIslands.has(isl), `${f.id} ${isl}`).toBe(true);
     }
-    for (const isl of ['shimu', 'coral', 'bosque', 'cumbre']) {
+    for (const isl of ['shimu', 'coral', 'bosque', 'cumbre', 'numeros']) {
       const only = finds.filter(f => f.find!.islands.length === 1 && f.find!.islands[0] === isl);
       expect(only.length, isl).toBeGreaterThanOrEqual(4);
     }
@@ -989,7 +998,7 @@ describe('island quest templates', () => {
           if (q.npc) expect(q.npc, q.id).toBe(g.npc);
           break;
         case 'visit': {
-          const spots: Partial<Record<string, readonly string[]>> = { shimu: SHIMU_SPOTS, cumbre: CUMBRE_SPOTS };
+          const spots: Partial<Record<string, readonly string[]>> = { shimu: SHIMU_SPOTS, cumbre: CUMBRE_SPOTS, numeros: LAGUNA_SPOTS };
           expect(spots[q.island], `${q.id}: no visit spots listed for ${q.island}`).toBeDefined();
           expect(spots[q.island], q.id).toContain(g.spot);
           break;
@@ -1025,6 +1034,17 @@ describe('island quest templates', () => {
     expect(cu.filter(f => f.find!.tag === 'concha' || f.find!.tag === 'pez')).toEqual([]);
     for (const tag of ['flor', 'fruta', 'bicho', 'tesoro']) expect(cu.filter(f => f.find!.tag === tag).length, tag).toBeGreaterThanOrEqual(2);
     expect(cu.filter(f => f.rarity === 4).map(f => f.id)).toEqual(['f_star_fragment']);
+  });
+
+  it('Laguna Cristal: thirteen Aventuras on its own spots; eleven finds of every kind with one legendary, six fish', () => {
+    const la = Q.filter(q => q.island === 'numeros');
+    expect(la).toHaveLength(13);
+    for (const q of la) { expect(q.id.startsWith('q_laguna_'), q.id).toBe(true); expect([...q.title].length, q.id).toBeLessThanOrEqual(28); }
+    expect(LAGUNA_SPOTS.filter(s => ([...SHIMU_SPOTS, ...CUMBRE_SPOTS] as string[]).includes(s))).toEqual([]);
+    const mine = finds.filter(f => f.find!.islands.length === 1 && f.find!.islands[0] === 'numeros');
+    expect(mine.filter(f => f.find!.tag === 'pez')).toHaveLength(6);
+    for (const tag of ['flor', 'fruta', 'bicho', 'tesoro']) expect(mine.filter(f => f.find!.tag === tag).length, tag).toBeGreaterThanOrEqual(2);
+    expect(mine.filter(f => f.find!.tag !== 'pez' && f.rarity === 4).map(f => f.id)).toEqual(['f_moon_drop']);
   });
 
   it('seasonal deliveries ask for items that are on sale in that same season', () => {

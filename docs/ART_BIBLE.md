@@ -80,6 +80,9 @@ Core palette (sRGB hex; `src/engine/kit/palette.ts` exports these names):
 
 Rules: each object uses 2–3 hues plus one accent. Ground is calm (mint/leaf/sand) so characters
 and items pop. Each island gets its own key accent (home: rose + mint; later islands differ).
+Laguna Cristal: peach sand, turquoise water and lilac rock; its five crystal colours are pink, amber, mint, sky and
+lilac (`GEMS`). Its finds follow the crystals (flat facets, a lighter tip, a small inner light) but keep a soft round
+part each (a leaf, a shell, a drop), so they read as living things or treats among the props, never as another crystal bunch.
 
 ## 5. Characters ("critters")
 

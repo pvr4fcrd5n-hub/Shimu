@@ -437,6 +437,12 @@ export const FRIEND_PIECES: Record<string, { piece1: ItemDef; piece2: ItemDef }>
     piece2: piece('o_friend_mora_shawl', 'Chal de Hojas', 'leaf_shawl', ['#74C98A', '#B7E89A', '#D9568A'], 3,
       { sources: ['friend'], desc: 'Huele a bosque después de la lluvia.' }),
   },
+  cuarzo: {
+    piece1: piece('o_friend_cuarzo_pendant', 'Collar de Geoda', 'geode_pendant', ['#A88BEA', '#B9825A', P.honey], 2,
+      { sources: ['friend'], desc: 'La mitad de una geoda. La otra mitad la trae Cuarzo.' }),
+    piece2: piece('o_friend_cuarzo_shell', 'Caparazón de Cristal', 'shell_crystal', ['#8E9BE4', '#FF9CC8', '#8FD8F7'], 3,
+      { sources: ['friend'], desc: 'Como el de Cuarzo, con cristales que brillan de noche.' }),
+  },
 };
 
 /** Mora's prizes: a page of her recipe book brewed (src/data/potions.ts). Never sold, never in a box. */
@@ -454,6 +460,11 @@ export const SECRET_PIECES: ItemDef[] = [
 /** Tula's prize: every story of "Cuentos para soñar" read (src/data/stories/meta.ts). Never sold, never in a box. */
 export const LIBRARY_PIECES: ItemDef[] = [
   piece('o_wings_story', 'Alas de Cuento', 'wings_story', ['#7C62C8', '#FFF4DC', '#FFD36A'], 4, { sources: ['friend'], desc: 'Regalo de Tula. Cada pluma es una página que ya leíste.' }),
+];
+
+/** Geodas: the twelve gems found (CONFIG.geodes.prize). Never sold, never in a box. */
+export const GEODE_PIECES: ItemDef[] = [
+  piece('o_gem_crown', 'Corona de las Doce Gemas', 'gem_crown', [X.gold, P.cream], 4, { sources: ['friend'], desc: 'Regalo de Cuarzo. En cada pico brilla una gema que tú encontraste.' }),
 ];
 
 /** What "El secreto del Faro" gives (src/data/campaign). Never sold, never in a box. */
@@ -475,5 +486,6 @@ export const OUTFITS: ItemDef[] = [
   ...POTION_PIECES,
   ...LIBRARY_PIECES,
   ...SECRET_PIECES,
+  ...GEODE_PIECES,
   ...STORY_PIECES,
 ];

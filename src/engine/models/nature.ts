@@ -13,25 +13,26 @@ function trunk(g: Geo, h: number, r: number, lean = 0, c: [ColorLike, ColorLike]
 }
 
 /** A leafy crown: overlapping puffs, dark below → light above, with highlight puffs on the sun side. */
-function crown(g: Geo, at: V3, r: number, rnd: () => number, lo: ColorLike, hi: ColorLike, puffs = 5, sway = 1): void {
+function crown(g: Geo, at: V3, r: number, rnd: () => number, lo: ColorLike, hi: ColorLike, puffs = 5, sway = 1, glow = 0): void {
   const light = mix(hi, '#FFFFD8', 0.35);
-  g.ball(r, { at, s: [1.08, 0.9, 1.05], c: { y: [lo, hi], pow: 0.8 }, sway: [0.35 * sway, sway] }, 18);
+  g.ball(r, { at, s: [1.08, 0.9, 1.05], c: { y: [lo, hi], pow: 0.8 }, sway: [0.35 * sway, sway], glow }, 18);
   for (let i = 0; i < puffs; i++) {
     const a = (i / puffs) * Math.PI * 2 + rnd() * 0.6;
     const e = 0.15 + rnd() * 0.55;
     const d = r * (0.62 + rnd() * 0.16);
     const pr = r * (0.42 + rnd() * 0.2);
     const p: V3 = [at[0] + Math.cos(a) * Math.cos(e) * d, at[1] + Math.sin(e) * d * 0.85 - r * 0.1, at[2] + Math.sin(a) * Math.cos(e) * d];
-    g.ball(pr, { at: p, c: { y: [mix(lo, hi, 0.35), i % 2 ? light : hi], pow: 0.8 }, sway: [0.5 * sway, sway] }, 14);
+    g.ball(pr, { at: p, c: { y: [mix(lo, hi, 0.35), i % 2 ? light : hi], pow: 0.8 }, sway: [0.5 * sway, sway], glow }, 14);
   }
   // top highlight
-  g.ball(r * 0.5, { at: [at[0] - r * 0.22, at[1] + r * 0.56, at[2] + r * 0.2], s: [1.1, 0.7, 1.1], c: light, sway }, 12);
+  g.ball(r * 0.5, { at: [at[0] - r * 0.22, at[1] + r * 0.56, at[2] + r * 0.2], s: [1.1, 0.7, 1.1], c: light, sway, glow }, 12);
 }
 
-const FRUIT: Record<string, { c: ColorLike; r: number }> = {
+const FRUIT: Record<string, { c: ColorLike; r: number; /** Its little leaves (blossom trees). */ tip?: ColorLike }> = {
   apple: { c: '#F2686A', r: 0.16 }, orange: { c: '#FFA94D', r: 0.16 }, mango: { c: '#FFC04D', r: 0.17 },
   cherry: { c: '#E8486E', r: 0.11 }, pear: { c: '#CFE57A', r: 0.16 }, coconut: { c: '#9A6B4F', r: 0.18 },
   plum: { c: '#9A62C4', r: 0.15 },
+  pitaya: { c: '#F2559A', r: 0.16, tip: '#8FD67E' }, tuna: { c: '#E8486E', r: 0.14, tip: '#FF9A7A' },
 };
 
 defineModels({
@@ -48,10 +49,19 @@ defineModels({
     // blossom tree: pink cloud tiers
     const g = new Geo();
     const h = 1.5 + rnd() * 0.3;
-    const lo = str(p, 'lo', '#F48FB6'), hi = str(p, 'hi', '#FFC8DE');
+    const lo = str(p, 'lo', '#F48FB6'), hi = str(p, 'hi', '#FFC8DE'), glow = num(p, 'glow', 0); // some keep a little light at night
     trunk(g, h, 0.15, (rnd() - 0.5) * 0.3, ['#9C6B5A', '#C0907A']);
-    crown(g, [0, h + 0.55, 0], 0.98, rnd, lo, hi, 5);
-    crown(g, [0.1, h + 1.45, 0.05], 0.66, rnd, mix(lo, hi, 0.3), mix(hi, '#FFFFFF', 0.3), 4);
+    crown(g, [0, h + 0.55, 0], 0.98, rnd, lo, hi, 5, 1, glow);
+    crown(g, [0.1, h + 1.45, 0.05], 0.66, rnd, mix(lo, hi, 0.3), mix(hi, '#FFFFFF', 0.3), 4, 1, glow);
+    // a tree that gives fruit shows it (Laguna Cristal: pitaya, tuna); the others are as they always were
+    const f = FRUIT[str(p, 'fruit', 'none')];
+    if (f) for (let i = 0; i < 8; i++) {
+      const top = i > 4, a = (i / (top ? 3 : 5)) * Math.PI * 2 + (top ? 1.3 : 0.5), e = 0.05 + rnd() * 0.35, d = top ? 0.72 : 1.04, y = h + (top ? 1.4 : 0.42);
+      const at: V3 = [Math.cos(a) * Math.cos(e) * d + (top ? 0.1 : 0), y + Math.sin(e) * d, Math.sin(a) * Math.cos(e) * d];
+      g.ball(f.r, { at, s: [1, 1.25, 1], c: { y: [mix(f.c, '#7A2C4A', 0.16), mix(f.c, '#FFFFFF', 0.12)] }, sway: 0.8 }, 9);
+      g.cone(f.r * 0.62, f.r * 0.7, { at: [at[0], at[1] + f.r * 1.35, at[2]], c: f.tip ?? '#8FD67E', sway: 0.8 }, 7);
+      g.ball(f.r * 0.3, { at: [at[0] - f.r * 0.35, at[1] + f.r * 0.5, at[2] + f.r * 0.72], c: '#FFFFFF', sway: 0.8 }, 5);
+    }
     return { soft: g, radius: 0.4 };
   },
 

@@ -4,7 +4,7 @@ import { Geo, profile, sg, type Part, type V3 } from '../kit/geo';
 import { smoothstep } from '../kit/math';
 import { col, mix, shade, type ColorLike } from '../kit/palette';
 
-const surface = (rows: V3[][], close: boolean): THREE.BufferGeometry => {
+export const surface = (rows: V3[][], close: boolean): THREE.BufferGeometry => {
   const pos: number[] = [], idx: number[] = [], w = rows[0].length;
   for (const r of rows) for (const p of r) pos.push(p[0], p[1], p[2]);
   for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < w - (close ? 0 : 1); i++) {

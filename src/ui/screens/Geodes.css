@@ -1,0 +1,380 @@
+/* Geodas — over Cuarzo's workbench (bare). Prefix .s-geodes.
+   card, stone and end: a paper card at the bottom (upright) or on the right (sideways); the bench has the rest.
+   stone: the number on a plate on top, what the stone has so far in blocks, and the hammers. */
+
+.s-geodes { position: relative; height: 100%; overflow: hidden; color: var(--ink); pointer-events: none; }
+.s-geodes button { -webkit-tap-highlight-color: transparent; }
+.s-geodes__card {
+  position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 10px;
+  width: min(100%, 560px); max-height: calc(100% - var(--safe-t) - 8px); padding: 14px 16px calc(var(--safe-b) + 16px);
+  overflow-y: auto; pointer-events: auto; background: var(--surface); border-radius: 28px 28px 0 0;
+  box-shadow: 0 -6px 30px rgb(var(--shadow-rgb) / 0.3), inset 0 2px 0 var(--c-paper-hi);
+  animation: s-geodes-up var(--dur-4) var(--ease-spring) both;
+}
+@keyframes s-geodes-up { from { transform: translateY(70px); opacity: 0; } to { transform: none; opacity: 1; } }
+.s-geodes__card > * { flex: none; }
+.s-geodes__out { position: absolute; z-index: 4; top: var(--edge-t); right: var(--edge-r); pointer-events: auto; }
+
+/* Cuarzo and his bubble */
+.s-geodes__host { display: flex; align-items: center; gap: 10px; min-height: 68px; padding: 0; text-align: left; background: none; border-radius: 20px; }
+.s-geodes__face { flex: none; width: 68px; height: 68px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #fff, #ddc9f6); box-shadow: inset 0 -4px 0 rgb(120 80 170 / 0.22); }
+.s-geodes__face img { width: 100%; height: 100%; object-fit: contain; }
+.s-geodes__say { position: relative; padding: 8px 14px 9px; border-radius: 18px; font-size: 18px; line-height: 1.24; color: var(--ink); background: #fff; box-shadow: 0 2px 6px rgb(var(--shadow-rgb) / 0.12); text-wrap: pretty; animation: k-pop-in var(--dur-3) var(--ease-out) both; transform-origin: 0 50%; }
+.s-geodes__say::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right: 8px solid #fff; border-left: 0; }
+.s-geodes__host:active .s-geodes__face { transform: scale(0.94); }
+.s-geodes__host.is-small { min-height: 52px; }
+.s-geodes__host.is-small .s-geodes__face { width: 52px; height: 52px; }
+.s-geodes__host.is-small .s-geodes__say { font-size: 17px; line-height: 1.2; padding: 6px 13px 7px; }
+
+/* ── the levels on their string ── */
+.s-geodes__string { display: grid; gap: 2px; margin: 0 -16px; padding: 8px 8px 8px; background: linear-gradient(#e9e1fb, #fbeaf3); box-shadow: inset 0 3px 8px rgb(var(--shadow-rgb) / 0.1), inset 0 -2px 0 rgb(var(--shadow-rgb) / 0.05); }
+.s-geodes__row { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; }
+.s-geodes__rope { position: absolute; left: -8px; right: -8px; top: 14px; width: calc(100% + 16px); height: 34px; }
+.s-geodes__level { position: relative; display: grid; justify-items: center; align-content: start; width: 100%; max-width: 92px; min-height: 80px; padding: 2px 2px 0; border-radius: 20px; background: none; }
+.s-geodes__level:nth-of-type(even) { margin-top: 5px; }
+.s-geodes__rock { position: relative; width: 62px; height: 58px; filter: drop-shadow(0 4px 3px rgb(var(--shadow-rgb) / 0.26)); transition: transform var(--dur-3) var(--ease-bounce); }
+.s-geodes__rock svg { display: block; width: 100%; height: 100%; }
+.s-geodes__level.is-closed .s-geodes__rock { filter: saturate(0.5) brightness(1.1) drop-shadow(0 3px 2px rgb(var(--shadow-rgb) / 0.16)); transform: scale(0.9); }
+.s-geodes__level.is-on .s-geodes__rock { transform: scale(1.12) translateY(-1px); }
+.s-geodes__level.is-on::before { content: ''; position: absolute; inset: 0 2px 0; border-radius: 22px; background: rgb(255 226 122 / 0.6); box-shadow: 0 0 0 3px var(--c-honey); }
+.s-geodes__level.is-next .geo-crack { animation: s-geodes-glow 1.3s ease-in-out infinite alternate; }
+@keyframes s-geodes-glow { from { opacity: 0.55; } to { opacity: 1; } }
+.s-geodes__level.is-no .s-geodes__rock { animation: s-geodes-no 380ms ease-in-out; }
+@keyframes s-geodes-no { 0%, 100% { transform: scale(0.9); } 20%, 60% { transform: scale(0.9) rotate(-7deg); } 40%, 80% { transform: scale(0.9) rotate(7deg); } }
+.s-geodes__level:active .s-geodes__rock { transform: scale(1.02); }
+.s-geodes__level:focus-visible, .s-geodes__tool:focus-visible, .s-geodes__mine:focus-visible, .s-geodes__undo:focus-visible, .s-geodes__en:focus-visible, .s-geodes__host:focus-visible, .s-geodes__trio button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.s-geodes__gift { position: relative; margin-top: -8px; display: grid; }
+.s-geodes__stars { position: relative; display: inline-flex; gap: 1px; }
+.s-geodes__stars i { display: grid; }
+.s-geodes__stars i:not(.is-on) { opacity: 0.4; filter: grayscale(0.9) brightness(1.2); }
+.s-geodes__about { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 28px; margin: 0; font-size: 18px; line-height: 1.2; text-align: center; }
+.s-geodes__about b { font-family: var(--font-display); font-size: 19px; color: var(--c-violet-ink); white-space: nowrap; }
+.s-geodes__pays { display: grid; justify-items: center; gap: 8px; }
+.s-geodes__new { display: flex; align-items: center; gap: 8px; margin: 0; padding: 3px 16px 3px 8px; border-radius: 22px; font-size: 17px; line-height: 1.18; color: #5b3d8c; background: linear-gradient(90deg, #ece2ff, #ffe6f1); text-wrap: balance; }
+.s-geodes__new svg { flex: none; animation: s-geodes-hop 2.4s ease-in-out infinite; }
+@keyframes s-geodes-hop { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-9deg) scale(1.08); } 88% { transform: rotate(8deg) scale(1.08); } }
+.s-geodes__prize { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin: 0; }
+.s-geodes__prize span, .s-geodes__got span { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 3px 15px 4px; border-radius: var(--r-pill); font: 700 18px/1.1 var(--font-display); color: var(--c-honey-ink); background: var(--c-honey-soft); }
+.s-geodes__prize svg { margin-left: 5px; }
+.s-geodes__xp { margin-left: 9px; font-weight: inherit; }
+.s-geodes__prize.is-paid span { color: var(--c-moss-ink); background: var(--c-leaf-soft); }
+.s-geodes__go { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+.s-geodes__mine { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 4px 16px 6px 12px; border-radius: 24px; text-align: left; background: linear-gradient(#f4edff, #e3d6fb); box-shadow: 0 4px 0 #bfa9e6, inset 0 0 0 2px #fff; color: #5b3d8c; }
+.s-geodes__mine:active { transform: translateY(3px); box-shadow: 0 1px 0 #bfa9e6, inset 0 0 0 2px #fff; }
+.s-geodes__mine span { display: grid; font-size: 17px; line-height: 1.12; white-space: nowrap; }
+.s-geodes__mine b { font-family: var(--font-display); }
+.s-geodes__go .k-btn { padding-inline: 10px; }
+.s-geodes__go .k-btn__label, .s-geodes__actions .k-btn__label { white-space: nowrap; }
+
+/* ── a stone: its number ── */
+.s-geodes__plate { position: absolute; z-index: 3; left: 0; right: 0; top: var(--edge-t); display: grid; justify-items: center; width: fit-content; max-width: calc(100% - 160px); margin: 0 auto; animation: s-geodes-drop 460ms var(--ease-spring) both; }
+@keyframes s-geodes-drop { from { opacity: 0; transform: translateY(-60px); } to { opacity: 1; transform: none; } }
+.s-geodes__target { display: grid; justify-items: center; min-width: 172px; padding: 8px 20px 22px; border-radius: 28px; text-align: center; background: linear-gradient(#fffefb, #f6ecff); box-shadow: 0 0 0 4px #fff, 0 0 0 7px #cdb4ef, 0 10px 20px rgb(var(--shadow-rgb) / 0.3); }
+.s-geodes__target small { font-size: 18px; line-height: 1.15; color: var(--ink-soft); text-wrap: balance; }
+.s-geodes__target > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 10px; }
+.s-geodes__target b, .s-geodes__target strong { font-family: var(--font-display); font-weight: 700; line-height: 1.02; color: #5a35a8; }
+.s-geodes__target b { font-size: 66px; }
+.s-geodes__target strong { font-size: 40px; color: #2f8a4e; animation: k-pop-in var(--dur-3) var(--ease-bounce) both; white-space: nowrap; }
+.s-geodes__target[data-kind='sum'] b { font-size: 46px; white-space: nowrap; }
+.s-geodes__target[data-kind='english'] b { font-size: 38px; white-space: nowrap; }
+.s-geodes__target[data-kind='words'] b { font-size: 30px; line-height: 1.08; text-wrap: balance; }
+.s-geodes__target[data-kind='words'] > div { flex-wrap: nowrap; }
+.s-geodes__target button { flex: none; }
+.s-geodes__target[data-kind='words'] strong { font-size: 32px; }
+.s-geodes__three { display: flex; align-items: flex-end; gap: 6px; margin: -19px 0 0; padding: 0; list-style: none; }
+.s-geodes__three li { position: relative; width: 34px; height: 34px; filter: drop-shadow(0 2px 2px rgb(var(--shadow-rgb) / 0.3)); transition: transform var(--dur-3) var(--ease-bounce); }
+.s-geodes__three li.is-big { width: 44px; height: 44px; }
+.s-geodes__three li:not(.is-now):not(.is-open) { opacity: 0.85; }
+.s-geodes__three li.is-now { transform: translateY(-3px) scale(1.12); }
+.s-geodes__three li.is-open { animation: k-pop-in var(--dur-3) var(--ease-bounce) both; }
+.s-geodes__three li > svg:first-child { display: block; width: 100%; height: 100%; }
+.s-geodes__three li > .k-icon { position: absolute; right: -7px; top: -7px; }
+
+/* ── what it has, and the hammers ── */
+.s-geodes__work { gap: 8px; min-height: 372px; padding-top: 12px; animation-duration: var(--dur-3); }
+.s-geodes__have { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; }
+.s-geodes__sum { flex: none; display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 20px; }
+.s-geodes__sum b { min-width: 1.2em; font: 700 48px/1 var(--font-display); color: var(--c-ink-deep); animation: k-bump 260ms var(--ease-out) both; }
+.s-geodes__sum b.is-there { color: #2f8a4e; }
+.s-geodes__oops { margin: 0; font-size: 19px; line-height: 1.2; color: var(--c-ink-deep); text-wrap: balance; animation: k-pop-in var(--dur-3) var(--ease-bounce) both; }
+.s-geodes__oops b { font-family: var(--font-display); color: #c23f7c; }
+.s-geodes__undo { flex: 0 1 auto; text-align: left; display: flex; align-items: center; gap: 7px; min-height: 52px; padding: 4px 16px 6px 12px; border-radius: 20px; font: 700 17px/1.1 var(--font-display); color: #5b4a6e; background: #f1eaf8; box-shadow: 0 3px 0 #d3c5e3; transition: opacity var(--dur-2) linear; }
+.s-geodes__undo:active { transform: translateY(2px); box-shadow: 0 1px 0 #d3c5e3; }
+.s-geodes__undo:disabled { opacity: 0.42; }
+.s-geodes__blocks { flex: 1 1 128px !important; min-height: 128px; position: relative; overflow: hidden; border-radius: 20px; background: linear-gradient(#f3edfb, #ebe1f7); box-shadow: inset 0 3px 7px rgb(var(--shadow-rgb) / 0.13); }
+.s-geodes__blocks svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
+.s-geodes__put { transition: transform 240ms var(--ease-out); }
+.s-geodes__block { animation: s-geodes-land 300ms cubic-bezier(0.4, 0, 0.7, 1) 60ms both; }
+@keyframes s-geodes-land { 0% { opacity: 0; transform: translateY(-74px); } 30% { opacity: 1; } 66% { transform: none; } 82% { transform: translateY(-5px); } 100% { opacity: 1; transform: none; } }
+.s-geodes__ghost { animation: s-geodes-glow 900ms ease-in-out infinite alternate; }
+.s-geodes__label { font: 700 19px/1 var(--font-display); }
+.is-falling .s-geodes__block { animation: s-geodes-fall 640ms cubic-bezier(0.5, 0, 0.9, 0.6) calc(300ms + var(--d)) forwards; transform-origin: 50% 50%; transform-box: fill-box; }
+.is-falling .s-geodes__label { opacity: 0; transition: opacity 200ms linear 300ms; }
+@keyframes s-geodes-fall { 0% { transform: none; } 22% { transform: translateY(-12px) rotate(calc(var(--r) * 0.3)); } 100% { transform: translateY(190px) rotate(calc(var(--r) * 3)); } }
+.s-geodes__hint { min-height: 24px; margin: 0; font-size: 17px; line-height: 1.3; text-align: center; color: var(--ink-soft); }
+.s-geodes__tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.s-geodes__tools.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.s-geodes__tool { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 86px; padding: 4px 4px 8px; border-radius: 26px; color: var(--d); background: linear-gradient(#fff, var(--l)); box-shadow: 0 6px 0 var(--c), inset 0 0 0 3px var(--c), 0 10px 14px rgb(var(--shadow-rgb) / 0.2); touch-action: manipulation; user-select: none; transition: transform 70ms linear, box-shadow 70ms linear; }
+.s-geodes__tool:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--c), inset 0 0 0 3px var(--c); }
+.s-geodes__tool b { font: 700 38px/1 var(--font-display); }
+.s-geodes__tools:not(.is-2) .s-geodes__tool b { font-size: 33px; }
+.s-geodes__swing { flex: none; width: 50px; height: 58px; transform-origin: 30% 92%; }
+.is-2 .s-geodes__swing { zoom: 1.2; margin-right: 6px; }
+.s-geodes__swing svg { display: block; width: 58px; height: 58px; margin-left: -6px; }
+.s-geodes__tool .s-geodes__swing { animation: s-geodes-swing 260ms var(--ease-out); }
+/* three figures and more: the number under its hammer */
+.is-tall .s-geodes__tool { flex-direction: column; gap: 0; padding: 2px 2px 7px; }
+.is-tall .s-geodes__swing { width: 46px; height: 44px; }
+.is-tall .s-geodes__swing svg { width: 46px; height: 46px; margin: 0; }
+.s-geodes__tools.is-tall .s-geodes__tool b { font-size: 30px; }
+@keyframes s-geodes-swing { 0% { transform: rotate(0); } 28% { transform: rotate(-24deg); } 60% { transform: rotate(26deg); } 100% { transform: none; } }
+
+/* ── open: the gem ── */
+.s-geodes__next { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; background: none; pointer-events: auto; }
+.s-geodes__gem { flex: 1 !important; display: grid; align-content: space-evenly; justify-items: center; gap: 10px; width: 100%; }
+.s-geodes__gem > .k-btn { width: 100%; }
+.s-geodes__name { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.s-geodes__jewel { position: relative; flex: none; width: 122px; height: 122px; animation: s-geodes-rise 620ms var(--ease-bounce) both; }
+.s-geodes__jewel::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--g) 62%, white) 12%, transparent 70%); }
+.s-geodes__jewel svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 5px 6px rgb(var(--shadow-rgb) / 0.3)); }
+.s-geodes__jewel i { position: absolute; right: -14px; top: -10px; width: 42px; animation: s-geodes-star 520ms var(--ease-bounce) 480ms both; }
+@keyframes s-geodes-rise { from { opacity: 0; transform: translateY(40px) scale(0.4) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes s-geodes-star { from { opacity: 0; transform: scale(2.4) rotate(-50deg); } to { opacity: 1; transform: none; } }
+.gem__shine { animation: gem-shine 2.6s ease-in-out infinite; }
+@keyframes gem-shine { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.45) rotate(40deg); opacity: 0.6; } }
+.s-geodes__name > div { display: grid; justify-items: start; gap: 4px; }
+.s-geodes__name em { padding: 1px 13px 3px; border-radius: 12px; font: 700 18px/1.25 var(--font-display); color: var(--c-honey-ink); background: #fff3b8; animation: k-pop-in 520ms var(--ease-bounce) 260ms both; }
+.s-geodes__name b { font: 700 34px/1.05 var(--font-display); color: var(--c-ink-deep); text-wrap: balance; }
+.s-geodes__en { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 18px 6px 12px; border-radius: 26px; font: 700 23px/1.1 var(--font-display); color: var(--c-teal-ink); background: var(--c-sky-soft); }
+.s-geodes__how { margin: 0; font-size: 19px; line-height: 1.24; text-align: center; text-wrap: balance; }
+.s-geodes__how b { font-family: var(--font-display); color: #2f8a4e; }
+.s-geodes__how span { display: block; font: 700 19px/1.3 var(--font-display); color: var(--c-ink-deep); }
+
+/* ── the end ── */
+.s-geodes__end { align-items: center; gap: 9px; padding-top: 0; overflow: visible; }
+.s-geodes__ribbon { position: relative; margin: -20px 0 0; font: 700 28px/1.1 var(--font-display); color: #fff; }
+.s-geodes__ribbon span { position: relative; z-index: 1; display: block; padding: 9px 26px 12px; border-radius: 8px; background: linear-gradient(#a985ea, #7d55cd); box-shadow: 0 5px 12px rgb(var(--shadow-rgb) / 0.28); white-space: nowrap; text-shadow: 0 2px 0 rgb(70 35 130 / 0.4); }
+.s-geodes__ribbon::before, .s-geodes__ribbon::after { content: ''; position: absolute; top: 9px; bottom: -8px; width: 30px; background: #6541ad; }
+.s-geodes__ribbon::before { right: calc(100% - 8px); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
+.s-geodes__ribbon::after { left: calc(100% - 8px); clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+.s-geodes__trio { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin-top: 8px; }
+.s-geodes__trio button { position: relative; width: 82px; height: 82px; background: none; animation: s-geodes-rise 560ms var(--ease-bounce) calc(var(--i) * 130ms) both; }
+.s-geodes__trio .is-big { width: 112px; height: 112px; }
+.s-geodes__trio button::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--g) 55%, white) 10%, transparent 70%); }
+.s-geodes__trio svg { position: relative; display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 5px rgb(var(--shadow-rgb) / 0.3)); }
+.s-geodes__trio i { position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); padding: 1px 11px 3px; border-radius: 12px; font: 700 17px/1.15 var(--font-display); color: var(--c-honey-ink); background: #fff3b8; box-shadow: 0 0 0 2px #fff; }
+.s-geodes__stars.is-pop { gap: 8px; margin-top: 4px; }
+.s-geodes__trio:has(i) { margin-bottom: 13px; }
+.s-geodes__stars.is-pop i.is-on { animation: s-geodes-star 520ms var(--ease-bounce) calc(240ms + var(--i) * 380ms + 380ms) both; }
+.s-geodes__stars.is-pop i:nth-child(2) { margin-top: -8px; }
+.s-geodes__got { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.s-geodes__fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1px 12px; width: 100%; margin: 0; padding: 8px 16px 10px; border-radius: 20px; background: linear-gradient(90deg, #ece2ff, #ffe6f1); }
+.s-geodes__fact b { font: 700 20px/1.15 var(--font-display); color: #5b3d8c; }
+.s-geodes__fact small { font-size: 17px; color: #6c5593; }
+.s-geodes__fact span { grid-column: 1 / -1; font-size: 18px; line-height: 1.22; text-wrap: pretty; }
+.s-geodes__opened { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 18px 6px; border-radius: 18px; font: 700 20px/1.15 var(--font-display); color: var(--c-moss-ink); background: var(--c-leaf-soft); animation: k-pop-in var(--dur-3) var(--ease-bounce) 1500ms both; }
+.s-geodes__actions { display: grid; grid-template-columns: 1.5fr 1fr; gap: 9px; width: 100%; }
+.s-geodes__actions .k-btn { padding-inline: 12px; }
+/* all twelve, in a ring that turns */
+.s-geodes__ring { position: relative; width: 244px; height: 244px; margin: 4px 0; animation: s-geodes-turn 40s linear infinite; }
+.s-geodes__ring > span:not(.s-geodes__crown) { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; transform: rotate(calc(var(--i) * 30deg)) translateY(-95px) rotate(calc(var(--i) * -30deg)); }
+.s-geodes__ring > span:not(.s-geodes__crown) svg { width: 100%; height: 100%; filter: drop-shadow(0 3px 4px rgb(var(--shadow-rgb) / 0.3)); animation: s-geodes-turn 40s linear infinite reverse, k-pop-in 500ms var(--ease-bounce) calc(var(--i) * 90ms) backwards; }
+.s-geodes__ring::before { content: ''; position: absolute; inset: 40px; border-radius: 50%; background: radial-gradient(circle, #fff6c8 20%, transparent 70%); }
+.s-geodes__crown { position: absolute; inset: 0; display: grid; place-items: center; animation: s-geodes-turn 40s linear infinite reverse; }
+@keyframes s-geodes-turn { to { transform: rotate(360deg); } }
+
+/* ── "Mis gemas" ── */
+.s-geodes-gems__fact { display: grid; place-items: center; min-height: 48px; margin: 0 0 8px; font-size: 18px; line-height: 1.24; text-align: center; text-wrap: balance; }
+.s-geodes-gems__fact span { animation: k-fade-in var(--dur-3) linear both; }
+.s-geodes-gems__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 10px 7px; }
+.s-geodes-gems__gem { position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; min-height: 138px; padding: 8px 0; border-radius: 22px; text-align: center; background: radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--g, #fff) 36%, white), #fffdf9 74%); box-shadow: inset 0 0 0 2px var(--c-paper-line), 0 3px 0 var(--surface-lip); }
+button.s-geodes-gems__gem:active { transform: translateY(2px); }
+.s-geodes-gems__gem.is-on { box-shadow: 0 0 0 3px var(--c-honey), 0 5px 9px rgb(var(--shadow-rgb) / 0.2); }
+.s-geodes-gems__gem:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.s-geodes-gems__gem.is-missing { background: #f6f1fa; box-shadow: inset 0 0 0 2px #ece3f4; }
+.s-geodes-gems__gem.is-missing b { color: var(--ink-faint); letter-spacing: 2px; }
+.s-geodes-gems__pic { width: 76px; height: 76px; }
+.s-geodes-gems__pic svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 4px rgb(var(--shadow-rgb) / 0.24)); }
+.is-missing .s-geodes-gems__pic svg { filter: none; }
+.s-geodes-gems__pic.is-hop { animation: k-bump 420ms var(--ease-bounce) both; }
+.s-geodes-gems__gem b { font: 700 17px/1.1 var(--font-display); letter-spacing: -0.2px; color: var(--c-ink-deep); }
+.s-geodes-gems__gem em { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; letter-spacing: -0.5px; font-style: normal; font-size: 17px; line-height: 1.15; color: var(--c-teal-ink); }
+.s-geodes-gems__gem > i { position: absolute; right: 6px; top: 6px; padding: 0 8px 1px; border-radius: 11px; font: 700 17px/1.25 var(--font-display); color: #5b3d8c; background: #fff; }
+
+/* ── sideways: cards on the right ── */
+@media (min-aspect-ratio: 11/10) {
+  .s-geodes { --card: min(440px, 50vw); }
+  .s-geodes__card { left: auto; right: calc(var(--safe-r) + 14px); top: 0; bottom: 0; margin: auto 0; height: fit-content; width: var(--card); max-height: calc(100% - 16px); padding: 16px; border-radius: 28px; box-shadow: var(--shadow-paper), var(--shadow-4); }
+  .s-geodes__end { padding-top: 0; }
+  .s-geodes__end .s-geodes__ribbon { margin-top: -14px; }
+  .s-geodes__out { right: auto; left: var(--edge-l); }
+  .s-geodes__plate { left: calc(var(--edge-l) + 64px); right: calc(var(--card) + var(--safe-r) + 24px); max-width: calc(100% - var(--card) - var(--safe-r) - var(--edge-l) - 96px); }
+}
+/* upright, a long word needs the room beside the way out */
+@media (max-width: 560px) and (max-aspect-ratio: 11/10) {
+  .s-geodes__plate:has([data-kind='english'], [data-kind='words']) { left: calc(var(--edge-l) + 4px); right: calc(var(--edge-r) + 70px); max-width: none; }
+  .s-geodes__target { padding-inline: 16px; }
+}
+/* tablet: one size up */
+@media (min-width: 700px) and (min-height: 640px) {
+  .s-geodes { --card: 480px; }
+  .s-geodes__card { gap: 14px; padding: 22px; }
+  .s-geodes__face { width: 84px; height: 84px; }
+  .s-geodes__say { font-size: 20px; }
+  .s-geodes__string { margin: 0 -22px; padding: 12px 14px; gap: 8px; }
+  .s-geodes__rock { width: 70px; height: 66px; }
+  .s-geodes__level { min-height: 94px; }
+  .s-geodes__about { font-size: 20px; }
+  .s-geodes__about b { font-size: 22px; }
+  .s-geodes__new { font-size: 19px; }
+  .s-geodes__prize span, .s-geodes__got span { font-size: 20px; min-height: 40px; }
+  .s-geodes__target { min-width: 250px; padding: 14px 30px 30px; }
+  .s-geodes__target small { font-size: 23px; }
+  .s-geodes__target b { font-size: 104px; }
+  .s-geodes__target strong { font-size: 60px; }
+  .s-geodes__target[data-kind='sum'] b { font-size: 72px; }
+  .s-geodes__target[data-kind='english'] b { font-size: 58px; }
+  .s-geodes__target[data-kind='words'] b { font-size: 44px; }
+  .s-geodes__target[data-kind='words'] strong { font-size: 46px; }
+  .s-geodes__three { margin-top: -26px; gap: 9px; }
+  .s-geodes__three li { width: 46px; height: 46px; }
+  .s-geodes__three li.is-big { width: 60px; height: 60px; }
+  .s-geodes__work { min-height: 540px; gap: 12px; }
+  .s-geodes__blocks { min-height: 210px; }
+  .s-geodes__sum { font-size: 24px; }
+  .s-geodes__sum b { font-size: 62px; }
+  .s-geodes__oops { font-size: 23px; }
+  .s-geodes__undo { min-height: 58px; font-size: 19px; }
+  .s-geodes__hint { font-size: 19px; }
+  .s-geodes__tool { min-height: 108px; }
+  .s-geodes__tool b, .s-geodes__tools:not(.is-2) .s-geodes__tool b { font-size: 44px; }
+  .s-geodes__tools.is-tall .s-geodes__tool b { font-size: 40px; }
+  .is-tall .s-geodes__swing { width: 58px; height: 56px; }
+  .is-tall .s-geodes__swing svg { width: 58px; height: 58px; }
+  :not(.is-tall) > * > .s-geodes__swing { width: 62px; height: 72px; }
+  :not(.is-tall) > * > .s-geodes__swing svg { width: 72px; height: 72px; }
+  .s-geodes__host.is-small .s-geodes__say { font-size: 19px; }
+  .s-geodes__host.is-small .s-geodes__face { width: 64px; height: 64px; }
+  .s-geodes__jewel { width: 164px; height: 164px; }
+  .s-geodes__name b { font-size: 42px; }
+  .s-geodes__en { font-size: 27px; }
+  .s-geodes__how, .s-geodes__how span { font-size: 22px; }
+  .s-geodes__end { padding-top: 0; }
+  .s-geodes__ribbon { font-size: 34px; }
+  .s-geodes__trio button { width: 104px; height: 104px; }
+  .s-geodes__trio .is-big { width: 142px; height: 142px; }
+  .s-geodes__ring { width: 310px; height: 310px; }
+  .s-geodes__ring > span:not(.s-geodes__crown) { width: 68px; height: 68px; margin: -34px; transform: rotate(calc(var(--i) * 30deg)) translateY(-122px) rotate(calc(var(--i) * -30deg)); }
+}
+/* a small phone upright */
+@media (max-width: 480px) and (max-height: 740px) {
+  .s-geodes__card { gap: 7px; padding-top: 10px; }
+  .s-geodes__say { font-size: 17px; }
+  .s-geodes__string { padding-block: 4px; }
+  .s-geodes__level { min-height: 74px; }
+  .s-geodes__rock { width: 54px; height: 50px; }
+  .s-geodes__work { min-height: 330px; gap: 6px; }
+  .s-geodes__blocks { flex-basis: 108px !important; min-height: 108px; }
+  .s-geodes__tool { min-height: 78px; }
+  .s-geodes__target b { font-size: 52px; }
+  .s-geodes__jewel { width: 96px; height: 96px; }
+  .s-geodes__end { padding-top: 0; }
+  .s-geodes__trio button { width: 66px; height: 66px; }
+  .s-geodes__trio .is-big { width: 88px; height: 88px; }
+  .s-geodes__ring { transform: scale(0.8); margin: -18px 0; animation: none; }
+}
+/* a phone on its side */
+@media (max-height: 480px) {
+  .s-geodes { --card: min(430px, 52vw); }
+  .s-geodes__card { gap: 7px; padding: 10px 14px 12px; }
+  .s-geodes__menu { width: min(500px, 57vw); }
+  .s-geodes__card > .s-geodes__host:not(.is-small) { min-height: 52px; }
+  .s-geodes__card > .s-geodes__host:not(.is-small) .s-geodes__face { width: 50px; height: 50px; }
+  .s-geodes__card > .s-geodes__host:not(.is-small) .s-geodes__say { font-size: 17px; line-height: 1.14; padding: 5px 12px 6px; }
+  .s-geodes__string { margin: 0 -14px; padding: 3px 8px; gap: 0; }
+  .s-geodes__level { min-height: 58px; }
+  .s-geodes__rock { width: 44px; height: 40px; }
+  .s-geodes__level:nth-of-type(even) { margin-top: 2px; }
+  .s-geodes__rope { top: 6px; }
+  .s-geodes__gift { margin-top: -7px; }
+  .s-geodes__about { min-height: 22px; font-size: 17px; }
+  .s-geodes__about b { font-size: 17px; }
+  .s-geodes__pays { grid-auto-flow: column; justify-content: center; align-items: center; }
+  .s-geodes__new { padding: 2px 12px 2px 6px; line-height: 1.08; }
+  .s-geodes__new svg { width: 30px; height: 30px; }
+  .s-geodes__prize { gap: 4px; }
+  .s-geodes__prize span { min-height: 32px; padding: 2px 11px 3px; font-size: 17px; white-space: nowrap; }
+  .s-geodes__mine { min-height: 54px; }
+  .s-geodes__target { min-width: 140px; padding: 5px 16px 17px; border-radius: 22px; }
+  .s-geodes__target small { font-size: 17px; }
+  .s-geodes__target b { font-size: 44px; }
+  .s-geodes__target strong { font-size: 30px; }
+  .s-geodes__target[data-kind='sum'] b { font-size: 34px; }
+  .s-geodes__target[data-kind='english'] b { font-size: 26px; }
+  .s-geodes__target[data-kind='words'] b { font-size: 23px; }
+  .s-geodes__target[data-kind='words'] strong { font-size: 25px; }
+  .s-geodes__three { margin-top: -15px; }
+  .s-geodes__three li { width: 28px; height: 28px; }
+  .s-geodes__three li.is-big { width: 36px; height: 36px; }
+  .s-geodes__work { min-height: 340px; gap: 5px; padding-block: 8px 14px; }
+  .s-geodes__have { min-height: 52px; }
+  .s-geodes__sum b { font-size: 40px; }
+  .s-geodes__oops { font-size: 17px; }
+  .s-geodes__blocks { flex-basis: 110px !important; min-height: 110px; }
+  .s-geodes__tool { min-height: 78px; }
+  .s-geodes__gem { gap: 6px; }
+  .s-geodes__jewel { width: 96px; height: 96px; }
+  .s-geodes__name b { font-size: 28px; }
+  .s-geodes__how, .s-geodes__how span { font-size: 17px; line-height: 1.18; }
+  .s-geodes__end { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-content: center; justify-items: center; gap: 7px 18px; width: min(660px, 80vw); padding: 0 18px 14px; overflow: visible; }
+  .s-geodes__end > :is(.s-geodes__ribbon, .s-geodes__actions) { grid-column: 1 / -1; }
+  .s-geodes__end > :is(.s-geodes__trio, .s-geodes__ring, .s-geodes__stars, .s-geodes__got) { grid-column: 1; }
+  .s-geodes__end > :is(.s-geodes__fact, .s-geodes__opened, .s-geodes__host) { grid-column: 2; }
+  .s-geodes__end > .s-geodes__trio { grid-row: 2; align-self: end; }
+  .s-geodes__end > .s-geodes__stars { grid-row: 3; }
+  .s-geodes__end > .s-geodes__got { grid-row: 4; }
+  .s-geodes__end > .s-geodes__fact { grid-row: 2; align-self: center; }
+  .s-geodes__end > .s-geodes__opened { grid-row: 3; align-self: center; }
+  .s-geodes__end > .s-geodes__host { grid-row: 4; }
+  .s-geodes__end:not(:has(> .s-geodes__fact)) > .s-geodes__host { grid-row: 2 / span 2; align-self: center; }
+  .s-geodes__end > .s-geodes__actions { grid-row: 5; }
+  .s-geodes__end.is-all { grid-template-columns: 206px minmax(0, 1fr); }
+  .s-geodes__end > .s-geodes__ring { grid-row: 2 / span 3; zoom: 0.82; margin: 0; }
+  .s-geodes__end.is-all > :is(.s-geodes__stars, .s-geodes__got, .s-geodes__host) { grid-column: 2; }
+  .s-geodes__end.is-all > .s-geodes__stars { grid-row: 2; align-self: end; }
+  .s-geodes__end.is-all > .s-geodes__got { grid-row: 3; }
+  .s-geodes__end.is-all > .s-geodes__host { grid-row: 4; align-self: start; }
+  .s-geodes__end .s-geodes__ribbon { font-size: 23px; }
+  .s-geodes__ribbon span { padding: 5px 20px 7px; }
+  .s-geodes__trio { margin-top: 0; }
+  .s-geodes__trio button { width: 66px; height: 66px; }
+  .s-geodes__trio .is-big { width: 88px; height: 88px; }
+  .s-geodes__stars.is-pop { margin-top: 0; }
+  .s-geodes__stars.is-pop svg { width: 34px; height: 34px; }
+  .s-geodes__got span { min-height: 30px; font-size: 17px; }
+  .s-geodes__fact { padding: 5px 14px 6px; }
+  .s-geodes__fact span { font-size: 17px; line-height: 1.14; }
+  .s-geodes__opened { font-size: 17px; }
+}
+
+/* less movement */
+:root[data-motion='reduced'] :is(.s-geodes *, .s-geodes__card, .gem__shine) { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+/* the smallest phones */
+@media (max-width: 380px) {
+  .s-geodes__go { gap: 8px; }
+  .s-geodes__go .k-btn { padding-inline: 6px; }
+  .s-geodes__go .k-btn__label { font-size: 20px; }
+  .s-geodes__mine { gap: 5px; padding-inline: 8px 11px; }
+}
+@media (max-height: 380px) and (min-aspect-ratio: 11/10) {
+  .s-geodes__menu { gap: 4px; padding-block: 7px 10px; width: min(500px, 100vw - 94px); max-height: calc(100% - 8px); }
+  .s-geodes__menu .s-geodes__string { padding-block: 2px; gap: 0; }
+  .s-geodes__menu .s-geodes__level { min-height: 53px; }
+  .s-geodes__end { width: min(660px, 100vw - 28px); gap: 5px 14px; padding: 0 14px 11px; margin-top: 22px; max-height: calc(100% - 30px); }
+  .s-geodes__target[data-kind='words'] > div { gap: 0 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.s-geodes *, .s-geodes__card, .gem__shine) { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

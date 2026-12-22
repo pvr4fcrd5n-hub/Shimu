@@ -3,6 +3,7 @@
  * The engine never mutates the save: it emits events; src/app/bridge.ts turns them into core actions.
  * A no-3D implementation lives in src/engine/stub.ts so UI can be built and tested without WebGL.
  */
+import type { GemId } from './kit/cut';
 import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
 import type { Feel, SceneCue, SparkId, Voice as StoryVoice } from '../data/campaign/types';
@@ -36,9 +37,12 @@ export type { SpotService };
  *           race runs by itself, telling what happens (`raceAsk`, `raceGate`…). Driven by `race(cue)`
  * story     a scene of "El secreto del Faro" on the island: the player and whoever speaks, side by side, with
  *           room for the words; at the Faro the camera follows the light. Input off. Driven by `story(cue)`
+ * spotgame  a game played at a place of the island (`opts.target` = its spot; which one, its service says: see
+ *           `SpotGame`): the player and a friend go to their places and the camera comes close. A finger reaches
+ *           the crystals and the alley (`chimeTap`, `bowlGo`). Driven by `spotGame(game, cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'spotgame' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -72,6 +76,52 @@ export type FishingCue =
   | { op: 'catch'; item: ItemId }
   | { op: 'miss' }
   | { op: 'idle' };
+
+/**
+ * What Cuarzo's workbench shows next ('geodes' mode). The screen owns the numbers and the counting.
+ *   new    a closed stone falls on the cushion, `gem` asleep in it; `tools` = the hammers on the rail
+ *          (10, 5 and 1; 100, 10 and 1 for big numbers); `k` = cracks it already has (0 … 1)
+ *   hit    the hammer of `by` leaves its hook and strikes; then the cracks reach `k`
+ *   back   a blow is taken back: the cracks shrink to `k`
+ *   over   one blow too many: the stone jumps and closes
+ *   open   it opens and its gem comes out (and stays there)
+ *   keep   the gem flies to the player
+ *   idle   nothing happens
+ */
+export type GeodeCue =
+  | { op: 'new'; gem: GemId; seed: number; k?: number; tools?: number[] }
+  | { op: 'hit'; by: number; k: number }
+  | { op: 'back'; k: number }
+  | { op: 'over' } | { op: 'open' } | { op: 'keep' } | { op: 'idle' };
+
+/**
+ * What the crystals that sing show next ('chimes' mode). The screen owns the songs, the sound and the counting;
+ * a finger on a crystal is told with `chimeTap`.
+ *   ring   crystal `n` (1 = the tallest, do … 8 = the smallest, do) sounds: light, a wobble, a note that flies
+ *   next   the star hops to crystal `n` and waits on its tip (null = it goes away)
+ *   no     crystal `n` was not the one: it shakes its head
+ *   party  the song is over: all of them one after the other, and the two dance
+ *   idle   nothing happens
+ */
+export type ChimeCue = { op: 'ring'; n: number } | { op: 'next'; n: number | null } | { op: 'no'; n: number } | { op: 'party' } | { op: 'idle' };
+
+/**
+ * What Cuarzo's alley shows next ('bowling' mode). The world rolls him and says what fell (`bowlRolled`); the
+ * screen counts. While he aims, a finger on the lane moves the arrow and lifting it says `bowlGo`.
+ *   set     all ten pins stand up (`up` = only these of the ten)
+ *   aim     the arrow swings by itself, or waits where the finger left it
+ *   roll    he curls up and rolls where the arrow points (`to` = −1 … 1 instead of the arrow)
+ *   clear   the fallen ones go away; he is back at the line
+ *   party   confetti
+ *   idle    nothing happens
+ */
+export type BowlCue = { op: 'set'; up?: boolean[] } | { op: 'aim' } | { op: 'roll'; to?: number } | { op: 'clear' } | { op: 'party' } | { op: 'idle' };
+
+/** The games of 'spotgame' mode, by the service of their spot, and what each one is told. */
+export interface SpotCues { geodes: GeodeCue; chimes: ChimeCue; bowling: BowlCue }
+export type SpotGame = keyof SpotCues;
+/** What is heard in the alley: he rolls away, a pin is hit, the edge, the cushion, the pins land on their feet. */
+export type BowlSound = 'curl' | 'pin' | 'wall' | 'stop' | 'stand';
 
 /**
  * What Mora's cauldron shows next ('brew' mode). The UI owns the rules, the counting and the timing
@@ -434,6 +484,13 @@ export interface WorldEvents {
   mapsHole: { x: number; z: number; px: number; pz: number };
   /** The chest: the earth glows, it hops out, lands, opens, the treasure is up, all is told. */
   mapsMoment: 'glow' | 'pop' | 'land' | 'open' | 'rise' | 'told';
+  /** 'spotgame' at the crystals that sing: crystal `n` (1–8) was touched; `slide` = the finger came from another. */
+  chimeTap: { n: number; slide: boolean };
+  /** 'spotgame' at the alley: the finger that was aiming was lifted; the pins that fell with a roll (0–9) and how
+   *  many are still standing; and what is heard (`hard` 0 … 1). */
+  bowlGo: undefined;
+  bowlRolled: { fell: number[]; up: number };
+  bowlSound: { what: BowlSound; hard: number };
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
   /** Secretos: something of a hidden surprise happened (see `SecretCue`). */
@@ -619,6 +676,12 @@ export interface WorldApi {
   setRace(show: RaceShow): void;
   /** 'race' mode (see `RaceCue`). Ignored in other modes. */
   race(cue: RaceCue): void;
+  /** 'spotgame' mode: show the next moment of the game that is being played. Ignored for any other. */
+  spotGame<G extends SpotGame>(game: G, cue: SpotCues[G]): void;
+  /** While the crystals that sing are played: where the tip of each one is on the screen (CSS px), to write its name over it. Null otherwise. */
+  crystalTips(): { x: number; y: number }[] | null;
+  /** The gems the player has found: they float on the ring round the Great Crystal of Laguna Cristal. */
+  setGems(gems: readonly GemId[]): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
   brew(cue: BrewCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */

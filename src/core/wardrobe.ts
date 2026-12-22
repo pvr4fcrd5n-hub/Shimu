@@ -3,7 +3,7 @@ import { CONFIG } from './config';
 import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
 import type { EquippedOutfit, ItemId, OutfitSlot, ProfileId, Reward, SaveFile } from './types';
 import { OUTFIT_SLOTS } from './types';
-import { clone, cleanText, getProfile, itemDef } from './common';
+import { clone, cleanText, collectedPiece, getProfile, itemDef } from './common';
 import { grantReward } from './economy';
 import { islandEvent, markWorn } from './quests';
 
@@ -92,7 +92,7 @@ export function collectionProgress(save: SaveFile, ctx: Ctx, profileId: ProfileI
   const p = getProfile(save, profileId);
   if (!p) return [];
   return ctx.data.collections.map(c => {
-    const pieces = c.pieces.map(item => ({ item, owned: (p.inventory[item] ?? 0) > 0 }));
+    const pieces = c.pieces.map(item => ({ item, owned: collectedPiece(ctx, p, item) }));
     const owned = pieces.filter(x => x.owned).length;
     return {
       id: c.id, name: c.name, pieces, owned, total: pieces.length,
@@ -109,7 +109,7 @@ export function claimCollection(save: SaveFile, ctx: Ctx, profileId: ProfileId, 
   const c = ctx.data.collections.find(x => x.id === collectionId);
   if (!p || !c) return fail('not_found');
   if (p.collectionsClaimed.includes(c.id)) return fail('already_done');
-  if (c.pieces.length === 0 || !c.pieces.every(id => (p.inventory[id] ?? 0) > 0)) return fail('not_allowed');
+  if (c.pieces.length === 0 || !c.pieces.every(id => collectedPiece(ctx, p, id))) return fail('not_allowed');
   p.collectionsClaimed.push(c.id);
   return grantReward(save, ctx, p.id, clone(c.bonus), 'collection', c.name, { boxSource: `collection:${c.id}` });
 }

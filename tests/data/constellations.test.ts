@@ -9,6 +9,7 @@ import { ISLANDS } from '../../src/data/islandMeta';
 import { BOSQUE } from '../../src/data/islands/bosque';
 import { CORAL } from '../../src/data/islands/coral';
 import { CUMBRE } from '../../src/data/islands/cumbre';
+import { LAGUNA } from '../../src/data/islands/laguna';
 import { SHIMU } from '../../src/data/islands/shimu';
 
 const ORDER = ['osa_mayor', 'casiopea', 'cruz_del_sur', 'orion', 'lira', 'cisne', 'leo', 'tauro', 'geminis', 'can_mayor', 'escorpion', 'pegaso'];
@@ -84,7 +85,7 @@ describe('constellations', () => {
   it('constellations never spawn on an island and are no tree treasure or shop stock', () => {
     const items = new Set(CONSTELLATIONS.map(c => c.item));
     expect(findsOn('cumbre').some(f => items.has(f.id))).toBe(false);
-    for (const isl of [SHIMU, CORAL, BOSQUE, CUMBRE]) {
+    for (const isl of [SHIMU, CORAL, BOSQUE, CUMBRE, LAGUNA]) {
       for (const f of isl.finds) for (const it of f.items) expect(items.has(it), `${isl.id} ${f.id}`).toBe(false);
     }
     for (const t of CATALOGS.treeTreasures) expect(items.has(t)).toBe(false);

@@ -62,6 +62,8 @@ export interface OutfitPart {
   /** Held item: grip at the origin, +y up. */
   hand?: Geo;
   tuckEars?: boolean;
+  /** A ring that is open on top (a tall crown): the ears stand beside it or come out of it, whole. */
+  open?: boolean;
   hideTail?: boolean;
   /** Body clothes that cover the tummy: the rig skips the belly patch. */
   hideBelly?: boolean;
@@ -481,7 +483,7 @@ export class Critter {
       const piv = side === 1 ? this.earPivL : this.earPivR, grp = side === 1 ? this.earL : this.earR;
       const eg = new Geo();
       const place = def.ear?.(side, eg, c, H) ?? null;
-      piv.visible = !!place && !this.tuck && !hat?.stub(eg, place);
+      piv.visible = !!place && !this.tuck && (!!o.head?.open || !hat?.stub(eg, place));
       if (place) {
         piv.position.set(place.at[0], place.at[1], place.at[2]);
         const r = place.rot ?? [0, 0, 0];

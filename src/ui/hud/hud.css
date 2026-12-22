@@ -522,6 +522,13 @@
   pointer-events: none !important;
   animation: k-enter-up var(--dur-4) var(--ease-out) 0.6s both;
 }
+/* On a phone held upright the wave button stands at this height on the left: leave it whole. */
+@media (max-width: 520px) and (orientation: portrait) {
+  .h-tip {
+    left: calc(50% + 26px);
+    max-width: calc(100vw - 92px);
+  }
+}
 .h-tip__hand {
   display: grid;
   place-items: center;

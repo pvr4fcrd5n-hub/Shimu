@@ -23,6 +23,8 @@ export type SpotService =
   | 'cinema'
   /** A place to fish (Pesca): the player stands on the spot and casts to `cast`. */
   | 'fishing'
+  /** Laguna Cristal: Cuarzo's workbench, the crystals that sing, and his alley. */
+  | 'geodes' | 'chimes' | 'bowling'
   /** Doctora Luna's games table (Juegos de pensar). */
   | 'games'
   /** Miss Robin's base (Escondidas): hide-and-seek with the island's friends. */
@@ -102,6 +104,8 @@ export interface IslandColors {
   high?: { rockAt: number; rock: Hex; snowAt: number; snow: Hex };
   /** 'clouds': the sea around the island is a floor of soft clouds (shallow = billow tops, deep = hollows). */
   sea?: 'water' | 'clouds';
+  /** The colour of a sea that shines by itself at night, most of all where it is shallow. */
+  glow?: Hex;
   /** Pond water colours, when they should differ from the sea's (default: shallow and deep). */
   pond?: { shallow: Hex; deep: Hex };
 }
@@ -190,6 +194,8 @@ export interface FindSpawn {
   /** Chance of being present on a given day (default 1). */
   chance?: number;
   kind?: 'ground' | 'air' | 'tree' | 'dig';
+  /** Only there at these hours (local, may wrap midnight): a night butterfly. Nothing an Aventura or a collection needs may depend on it. */
+  hours?: [number, number];
 }
 
 export interface AmbientDef {

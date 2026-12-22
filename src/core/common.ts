@@ -73,6 +73,11 @@ export function owned(p: Profile, id: ItemId): number {
   return typeof n === 'number' && Number.isFinite(n) ? n : 0;
 }
 
+/** Does this piece count for a collection? Clothes and furniture while owned; a find once it is in the Álbum (it may be sold or given away). */
+export function collectedPiece(ctx: Pick<Ctx, 'data'>, p: Profile, id: ItemId): boolean {
+  return owned(p, id) > 0 || (ctx.data.items[id]?.kind === 'find' && (p.album.finds[id] ?? 0) > 0);
+}
+
 /** Copies of `id` the player owns that stand in neither place (the house or "Mi jardín"). */
 export function freeCopies(p: Profile, id: ItemId): number {
   const w = p.world;

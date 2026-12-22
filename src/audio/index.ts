@@ -4,7 +4,8 @@
 import {
   audioSupported, initEngine, isRunning, resumeAudio, setVolumes, suspendAudio, unlock as unlockEngine,
 } from './engine';
-import { currentMusic, duck, MUSIC_TRACKS, type MusicTrack, setMusic, trackInfo } from './music';
+import { type CrystalOpts, playCrystal } from './crystals';
+import { currentMusic, duck, duckHold, duckRelease, MUSIC_TRACKS, type MusicTrack, setMusic, trackInfo } from './music';
 import { natural } from './natural';
 import { playSfx, SFX_NAMES, type SfxName, type SfxOpts } from './sfx';
 import { type Line, siteClips, startVoices } from './voices';
@@ -58,6 +59,16 @@ export const audio = {
   /** Lower the music by `amount` (0..1) for `ms` milliseconds. */
   duck(amount: number, ms: number): void {
     try { duck(amount, ms); } catch { /* ignore */ }
+  },
+
+  /** Keep the music almost silent until `hush(who, false)`: somebody plays an instrument (Cristales que cantan). */
+  hush(who: string, on: boolean): void {
+    try { if (on) duckHold(`hush:${who}`, 1); else duckRelease(`hush:${who}`); } catch { /* ignore */ }
+  },
+
+  /** A crystal that sings: 1 = do (C5) … 8 = the high do. Any number at once, with no wait at the touch. */
+  crystal(n: number, opts?: CrystalOpts): void {
+    playCrystal(n, opts);
   },
 
   say(text: string, lang: SpeechLang, opts?: SpeakOpts): void {

@@ -9,10 +9,12 @@
  *  - bosque: butterflies, fireflies, mushrooms, pinecones, crystals, an old key.
  *  - cumbre: snow flowers, bellflowers, plums and blueberries, fireflies, a snow butterfly, ice and
  *    stones (quartz, moonstone) and the legendary star fragment. No shells and no fish on the mountain.
+ *  - numeros (Laguna Cristal): water lilies, things of crystal that are alive, pitaya and tuna from the puff trees,
+ *    stones that hide something, and the moon drop.
  *
  *  - Pesca: the catches of the fishing spots (src/data/fishing.ts). They never lie on the ground and
  *    no tree drops them: the only way to get one is to fish it. Sea fish at the Isla Shimu pier, reef
- *    fish at the Cayo Coral pier, pond life in Bosque Susurro. Every one carries a true little fact.
+ *    fish at the Cayo Coral pier, pond life in Bosque Susurro, clear and bright fish in Laguna Cristal. Every one carries a true little fact.
  *
  * Item ids are saved in profiles: never rename or reuse one.
  */
@@ -61,6 +63,7 @@ const S: IslandId = 'shimu';
 const C: IslandId = 'coral';
 const B: IslandId = 'bosque';
 const U: IslandId = 'cumbre';
+const L: IslandId = 'numeros';
 
 export const FINDS: ItemDef[] = [
   // ── conchas ──
@@ -203,8 +206,46 @@ export const FINDS: ItemDef[] = [
     'Dicen que ver una koi dorada trae buena suerte.', ['#FFC83D', '#FFF0B0', '#FF8A3D']),
 
   // ── pesca: not everything on the hook is a fish ──
-  fish('f_boot', 'Bota vieja', 'old_boot', 1, 2, [S, C, B], 'boot',
+  fish('f_boot', 'Bota vieja', 'old_boot', 1, 2, [S, C, B, L], 'boot',
     'Alguien la perdió hace mucho. ¡Ahora es casita de cangrejos!'),
+
+  // ── Laguna Cristal: what lies on the shore and what falls from the puff trees ──
+  find('f_water_lily', 'Nenúfar', 'water_lily', 1, [L], 'water lily', ['#FF9CC8'],
+    'Se abre con el sol y se cierra para dormir, como tus ojos.'),
+  find('f_crystal_flower', 'Flor de cristal', 'crystal_flower', 2, [L], 'crystal flower', ['#E0438A', '#FFB0D4'],
+    'Solo crece en la laguna. Si soplas despacito, hace «tin».'),
+  find('f_crystal_dragonfly', 'Libélula de cristal', 'crystal_dragonfly', 2, [L], 'crystal dragonfly', ['#1FB3B8', '#5CC8FF'],
+    'Sus alas parecen ventanitas. Ve hacia todos lados a la vez.'),
+  find('f_light_butterfly', 'Mariposa de luz', 'light_butterfly', 3, [L], 'glowing butterfly', ['#8F7BE8', '#9FF3EC'],
+    'Sale cuando empieza a oscurecer y prende sus dos lunitas.'),
+  find('f_shiny_snail', 'Caracol brillante', 'shiny_snail', 1, [L], 'shiny snail', ['#A88BEA', '#FFE3C4'],
+    'Lleva su casa en la espalda, ¡y su casa es una geoda!'),
+  find('f_pitaya', 'Pitaya', 'pitaya', 1, [L], 'dragon fruit', ['#F2559A'],
+    'Es la fruta de un cactus. Su flor se abre una sola noche.'),
+  find('f_tuna', 'Tuna', 'tuna_fruit', 2, [L], 'prickly pear', ['#E8486E'],
+    'Es la fruta del nopal, el que sale en la bandera de México.'),
+  find('f_smooth_pebble', 'Piedrita lisa', 'smooth_pebble', 1, [L], 'pebble', ['#B98BE8', '#FFA98A'],
+    'El agua la pulió poquito a poquito, durante muchos años.'),
+  find('f_crystal_point', 'Punta de cristal', 'crystal_point', 2, [L], 'crystal point', ['#3B8FF0', '#FF8FC4'],
+    'Los cristales de cuarzo tienen siempre seis lados. ¡Cuéntalos!'),
+  find('f_mini_geode', 'Mini geoda', 'mini_geode', 3, [L], 'little geode', ['#8A62DC', '#F0D8FF'],
+    'Por fuera, una piedra cualquiera. Por dentro, un cielo entero.'),
+  find('f_moon_drop', 'Gota de luna', 'moon_drop', 4, [L], 'moon drop', ['#86B4FF'],
+    'Un pedacito de luz de luna que cayó en la laguna y no se apagó.'),
+
+  // ── pesca: the shore of Laguna Cristal ──
+  fish('f_fish_neon', 'Pez neón', 'fish_neon', 1, 1, [L], 'neon tetra',
+    'Su raya azul brilla como un letrero de luz. Siempre nada en grupo.', ['#38C6FF', '#FF5470']),
+  fish('f_fish_glass', 'Pez cristal', 'fish_glass', 1, 1, [L], 'glass fish',
+    'Es tan transparente que se le ven los huesitos. ¡Existe de verdad!', ['#CFE9FF', '#6E9BE8']),
+  fish('f_fish_discus', 'Pez disco', 'fish_discus', 2, 2, [L], 'discus fish',
+    'Es redondo como un plato. Mamá y papá cuidan juntos a sus crías.', ['#FF9A4D', '#2FC4CF']),
+  fish('f_fish_betta', 'Pez betta', 'fish_betta', 2, 2, [L], 'betta fish',
+    'El papá hace un nido de burbujas para cuidar los huevitos.', ['#7B4FE0', '#FF6FB0']),
+  fish('f_fish_gar', 'Pejelagarto', 'fish_gar', 3, 3, [L], 'gar',
+    'Vive en los ríos de Tabasco. Su familia conoció a los dinosaurios.', ['#7FA65A', '#F3E3A6']),
+  fish('f_fish_diamond', 'Carpa diamante', 'fish_diamond', 4, 3, [L], 'diamond carp',
+    'Dicen que duerme en lo hondo y que cada escama es un deseo cumplido.', ['#BFE3FF', '#FFB8DC']),
 ];
 
 /** Small treasures a shaken tree may drop (5% of shakes). */

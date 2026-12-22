@@ -88,6 +88,7 @@ export const STICKERS: Record<string, ItemDef> = {
   'friend:olita': sticker('st_friend_olita', 'Calcomanía de Olita', [P.aqua, P.sand], '¡Cinco corazones de amistad con Olita!', ['friend']),
   'friend:pino': sticker('st_friend_pino', 'Calcomanía de Pino', [P.moss, P.lemon], '¡Cinco corazones de amistad con Pino!', ['friend']),
   'friend:estela': sticker('st_friend_estela', 'Calcomanía de Estela', [P.lilac, P.lemon], '¡Cinco corazones de amistad con Estela!', ['friend']),
+  'friend:cuarzo': sticker('st_friend_cuarzo', 'Calcomanía de Cuarzo', ['#8E9BE4', '#FF9CC8'], '¡Cinco corazones de amistad con Cuarzo!', ['friend']),
   'friend:mora': sticker('st_friend_mora', 'Calcomanía de Mora', ['#8E7BEA', P.mint], '¡Cinco corazones de amistad con Mora!', ['friend']),
 };
 

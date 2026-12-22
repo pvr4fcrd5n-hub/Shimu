@@ -8,6 +8,7 @@ import './props/bosque';
 import './props/coral_extra';
 import './props/bosque_extra';
 import './props/cumbre';
+import './props/laguna';
 import './props/fishing';
 import './props/games';
 import './props/hide';

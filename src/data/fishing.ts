@@ -2,7 +2,7 @@
  * Pesca: what can be caught at each fishing spot (docs/GAME_DESIGN.md "Pesca"). `spot` is the id of a
  * 'fishing' spot in the island layout; weights are relative and add up to 100 per pool.
  *
- * Every pool has the same shape, so the three places feel fair: two common catches, two uncommon,
+ * Every pool has the same shape, so the four places feel fair: two common catches, two uncommon,
  * one rare, one legendary, the old boot, and one small treasure that was already in the game.
  * A day holds `CONFIG.fishing.perSpot` draws without repeats (src/core/fishing.ts).
  */
@@ -34,6 +34,15 @@ export const FISHING: FishingSpotDef[] = [
       { item: 'f_fish_trout', weight: 16 }, { item: 'f_fish_catfish', weight: 16 },
       { item: 'f_fish_koi', weight: 8 }, { item: 'f_fish_koi_gold', weight: 2 },
       { item: 'f_boot', weight: 4 }, { item: 'f_key', weight: 2 },
+    ],
+  },
+  {
+    spot: 'la_fish', island: 'numeros', label: 'Muelle de Laguna Cristal',
+    pool: [
+      { item: 'f_fish_neon', weight: 28 }, { item: 'f_fish_glass', weight: 24 },
+      { item: 'f_fish_discus', weight: 16 }, { item: 'f_fish_betta', weight: 16 },
+      { item: 'f_fish_gar', weight: 8 }, { item: 'f_fish_diamond', weight: 2 },
+      { item: 'f_boot', weight: 3 }, { item: 'f_crystal_point', weight: 3 },
     ],
   },
 ];

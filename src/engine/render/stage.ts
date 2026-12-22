@@ -56,6 +56,7 @@ export class Stage {
   /** Island sea colours (before the mood tint). */
   readonly seaShallow = new THREE.Color('#7FE3DC');
   readonly seaDeep = new THREE.Color('#3BA8D9');
+  readonly seaGlow = new THREE.Color(0, 0, 0);
   hour = 12;
   quality: Quality = 'high';
   private shadowRange = 24;
@@ -166,11 +167,13 @@ export class Stage {
     lerpHex(FX.uRimColor.value, a.rim, b.rim, t);
     FX.uRim.value = L(a.rimI, b.rimI);
     FX.uGlow.value = L(a.glow, b.glow);
+    this.sea.uniforms.uShine.value.copy(this.seaGlow).multiplyScalar(FX.uGlow.value * 0.85);
     this.sky.cloudMat.color.copy(tint).lerp(new THREE.Color('#FFFFFF'), 0.5);
   }
 
   /** `clouds`: the sea is a floor of soft clouds (an island above the clouds). */
-  setSeaColors(shallow: string, deep: string, clouds = false): void {
+  setSeaColors(shallow: string, deep: string, clouds = false, glow: string | null = null): void {
+    if (glow) this.seaGlow.set(glow); else this.seaGlow.setRGB(0, 0, 0);
     this.seaShallow.set(shallow); this.seaDeep.set(deep);
     this.sea.uniforms.uCloud.value = clouds ? 1 : 0;
     this.setHour(this.hour);

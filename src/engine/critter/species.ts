@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import type { AnySpeciesId } from '../../core/types';
 import { Geo, type Part, type V3 } from '../kit/geo';
 import { col, mix, shade, type ColorLike } from '../kit/palette';
-import { ear, lock, long, pointed, radiusAt, round, type EarShape, type Mark } from './sculpt';
+import { crystal } from '../kit/gem';
+import { ear, lock, long, pointed, radiusAt, round, surface, type EarShape, type Mark } from './sculpt';
 
 export interface Cols { fur: ColorLike; belly: ColorLike; accent: ColorLike; dark: ColorLike; furLo: ColorLike; /** How long this critter's fur is. */ f: number; /** This arm is in a sleeve. */ sleeve?: boolean; /** Something soft hangs over the back. */ caped?: boolean; /** A pet: 0 just hatched, 1 growing, 2 grown. */ stage: number }
 
@@ -747,6 +748,70 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
     torsoExtras(g, c) {
       // the stripe goes on down her back
       g.ball(1, { at: [0, 0.29, -0.118], s: [0.062, 0.16, 0.05], c: c.belly, fuzz: c.f }, 18);
+    },
+  }),
+
+  // ── Cuarzo, the armadillo of Laguna Cristal: he folds into a ball, and little crystals grow on him ──
+  armadillo: base({
+    nose: 'dot', noseColor: 'pink', mouth: 'smile', fur: 0.55,
+    face: { eyeX: 0.122, eyeY: -0.012, eyeS: 1.02, blushX: 0.188, blushY: -0.084, noseY: -0.056, mouthY: -0.098 },
+    muzzle: { w: 0.08, h: 0.058, y: -0.074, d: 0.118, c: 'mix' },
+    ear(side, g, c, H) {
+      hollow(g, c, long(0.058, 0.2), { inner: '#FFB3C2', from: 0.6 });
+      return { at: H.D(side * 0.56, 0.82, -0.06, -0.03), rot: [-0.08, side * 0.3, -side * 0.5] };
+    },
+    tail(g, c) {
+      const ring = col(shade(c.accent, 0.12)), pale = col(mix(c.accent, '#FFFFFF', 0.36)), out = new THREE.Color();
+      g.taper([[0, 0, 0], [0, -0.03, -0.09], [0.02, 0.0, -0.19], [0.05, 0.09, -0.25]], t => (0.052 - 0.036 * t) * (1 + 0.1 * Math.max(0, Math.sin(t * 40))), { c: { fn: (_p, _n, t) => out.copy(ring).lerp(pale, smooth(-0.3, 0.6, Math.sin(t * 40))) } }, 44, 14);
+      return { at: [0, 0.14, -0.16] };
+    },
+    headExtras(g, c, H) {
+      // a cap of small plates, from the brow to the nape
+      if (!H.hood) {
+        const U = 26, V = 40, rows: V3[][] = [], paint: THREE.Color[] = [], lo = col(shade(c.accent, 0.2)), hi = col(mix(c.accent, '#FFFFFF', 0.14)), rim = col(mix(c.accent, '#FFFFFF', 0.5));
+        const wide = (v: number): number => 0.56 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, v * 0.985 + 0.004))), 0.7) * (0.72 + 0.32 * smooth(0, 0.5, v)) + 0.004;
+        for (let j = 0; j <= V; j++) {
+          const v = (1 - Math.cos((j / V) * Math.PI)) / 2 * 0.5 + (j / V) * 0.5, a = 1.2 - v * 2.95, row: V3[] = [];
+          for (let i = 0; i <= U; i++) {
+            const u = 1 - (i / U) * 2, edge = Math.max(Math.abs(u), 1 - smooth(0, 0.05, v), 1 - smooth(0, 0.05, 1 - v));
+            // rows of plates, each row half a plate to the side of the last
+            const q = v * 9, n = Math.floor(q), x = u * (3.4 + 0 * n) + (n % 2) * 0.5, net = Math.min(Math.abs(q - n), 1 - Math.abs(q - n), Math.min(x - Math.floor(x), 1 - (x - Math.floor(x))) * 1.6), k = smooth(0.03, 0.2, net) * (1 - smooth(0.82, 0.9, edge));
+            row.push(H.D(u * wide(v), Math.cos(a), Math.sin(a), (H.hat ? 0.002 : 0.011 + 0.0045 * k) - 0.02 * Math.pow(edge, 14)));
+            paint.push(lo.clone().lerp(hi, k).lerp(rim, smooth(0.84, 0.92, edge)));
+          }
+          rows.push(row);
+        }
+        let i = 0; g.add(surface(rows, false), { c: { fn: () => paint[i++]! } });
+      }
+      // crystals that grew beside his ear
+      if (!H.hat && !H.hood) ([[0.3, 0.84, 0.36, 0.082, 0.024, '#E85C97', '#FFC2DC', -0.1], [0.45, 0.76, 0.3, 0.056, 0.02, '#F29A2E', '#FFE79A', -0.5], [0.2, 0.88, 0.5, 0.05, 0.018, '#2FB9A8', '#BDF6EC', 0.24]] as const).forEach(([x, y, z, h, r, a, b, lean], i) =>
+        crystal(g, { h, r, c: [a, b], at: H.D(x, y, z, 0.002), rot: [0.3, 0, lean], seed: 5 + i, gem: 2, glow: 0.8 }));
+    },
+    torsoExtras(g, c) {
+      // his armour: a shield at the shoulders, folds in the middle, a shield at the hips; each one stands over the next
+      const at = radiusAt(TORSO_LINE), bands = [[0.45, 0.318], [0.326, 0.27], [0.278, 0.222], [0.23, 0.174], [0.182, 0.088]] as const;
+      const lo = col(shade(c.accent, 0.2)), rim = col(mix(c.accent, '#FFFFFF', 0.52));
+      bands.forEach(([top, low], b) => {
+        const shield = b === 0 || b === bands.length - 1, U = 36, V = shield ? 12 : 6, rows: V3[][] = [], paint: THREE.Color[] = [], hi = col(mix(c.accent, '#FFFFFF', b % 2 ? 0.22 : 0.1));
+        for (let j = 0; j <= V + 2; j++) {
+          const v = Math.min(1, j / V), under = Math.max(0, j - V), y = top + (low - top) * v, row: V3[] = [], A = 1.62 - 0.52 * smooth(0.2, 0.44, y);
+          for (let i = 0; i <= U; i++) {
+            const u = 1 - (i / U) * 2, a = u * A, e = Math.abs(u), back = Math.max(0, Math.cos(a)), hump = 0.052 * back * back * Math.sin(Math.PI * Math.min(1, Math.max(0, (0.47 - y) / 0.42)));
+            const q = v * 3, n = Math.floor(q * 0.999), x = u * 5 + (n % 2) * 0.5, side = Math.min(x - Math.floor(x), 1 - (x - Math.floor(x)));
+            const k = shield ? smooth(0.03, 0.16, Math.min(q - n, 1 - q + n, side * 1.4)) : smooth(0.02, 0.14, Math.min((u * 7) - Math.floor(u * 7), 1 - (u * 7) + Math.floor(u * 7)));
+            const lift = (0.01 + hump + 0.013 * Math.pow(v, 1.4) + 0.003 * k) * (1 - 0.0 * e) - 0.03 * Math.pow(e, 16) - under * 0.012, r = at(y) + lift;
+            row.push([Math.sin(a) * r, y - under * 0.002, -Math.cos(a) * r * 0.92]);
+            paint.push(lo.clone().lerp(hi, k).lerp(rim, Math.max(smooth(0.78, 0.92, v), smooth(0.88, 0.95, e)) * (under ? 0.6 : 1)));
+          }
+          rows.push(row);
+        }
+        let i = 0; g.add(surface(rows, false), { c: { fn: () => paint[i++]! } });
+      });
+      // and two bunches on it
+      ([[0.62, 0.345, 0.1, 0.03, '#2FB9A8', '#BDF6EC', -0.62], [0.36, 0.36, 0.066, 0.024, '#E85C97', '#FFC2DC', -0.36], [0.86, 0.3, 0.06, 0.022, '#F29A2E', '#FFE79A', -0.9], [-0.56, 0.2, 0.076, 0.026, '#F29A2E', '#FFE79A', 0.55], [-0.8, 0.17, 0.05, 0.02, '#E85C97', '#FFC2DC', 0.8]] as const).forEach(([a, y, h, r, p, q, lean], i) => {
+        const R = at(y) + 0.03 + 0.05 * Math.cos(a) ** 2;
+        crystal(g, { h, r, c: [p, q], at: [Math.sin(a) * R, y, -Math.cos(a) * R * 0.92], rot: [-0.95, 0, lean], seed: 11 + i, gem: 2, glow: 0.8 });
+      });
     },
   }),
 

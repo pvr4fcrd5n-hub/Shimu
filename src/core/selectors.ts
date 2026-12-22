@@ -57,7 +57,10 @@ import { isWished } from './wishes';
 import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady, roomForBottle } from './potions';
 import { chaptersDone, payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
 import { filmPays, filmsOf, premiereFilm } from './cinema';
-import { GAME_IDS, HIDE_GAME, HIDES_WON_STAT, MAPS_GAME, MAPS_WON_STAT, gameInfo, type GameInfo } from './games';
+import { GAME_IDS, GEODES_GAME, GEODES_WON_STAT, HIDE_GAME, HIDES_WON_STAT, MAPS_GAME, MAPS_WON_STAT, gameInfo, type GameInfo } from './games';
+import { GEMS, gemCount, gemDue, gemsFound, geodeStars, type GemId } from './geodes';
+import { chimesInfo, type ChimesInfo } from './chimes';
+import { bowlingInfo, type BowlingInfo } from './bowling';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
 import { storyBook, storyNow, type StoryBook, type StoryNow } from './campaign';
 import {
@@ -664,8 +667,8 @@ export function wardrobe(save: SaveFile, env: SelectorEnv, pid: ProfileId): Ward
 
 export interface CollectionInfo extends CollectionProgress {
   claimable: boolean;
-  /** 'furniture' = a furniture set (every piece is furniture), else an outfit collection. */
-  kind: 'outfit' | 'furniture';
+  /** 'furniture' = a furniture set (every piece is furniture), 'find' = what an island hides, else an outfit collection. */
+  kind: 'outfit' | 'furniture' | 'find';
 }
 
 /** Colecciones (outfit collections and furniture sets) with progress; claimable ones first, then by progress. */
@@ -674,7 +677,7 @@ export function collections(save: SaveFile, env: SelectorEnv, pid: ProfileId): C
   return collectionProgress(save, readCtx(env), pid)
     .map(c => ({
       ...c, claimable: c.complete && !c.claimed,
-      kind: (c.pieces.length > 0 && c.pieces.every(x => itemOf(env, x.item)?.kind === 'furniture') ? 'furniture' : 'outfit') as CollectionInfo['kind'],
+      kind: ((['furniture', 'find'] as const).find(k => c.pieces.length > 0 && c.pieces.every(x => itemOf(env, x.item)?.kind === k)) ?? 'outfit') as CollectionInfo['kind'],
     }))
     .sort((a, b) => Number(b.claimable) - Number(a.claimable) || Number(a.claimed) - Number(b.claimed) || b.owned - a.owned);
 }
@@ -1696,6 +1699,34 @@ function levelGame<I extends 'hide' | 'maps'>(save: SaveFile, env: SelectorEnv, 
 export const hide = (save: SaveFile, env: SelectorEnv, pid: ProfileId): HideInfo => levelGame(save, env, pid, HIDE_GAME, HIDES_WON_STAT);
 export const maps = (save: SaveFile, env: SelectorEnv, pid: ProfileId): MapsInfo => levelGame(save, env, pid, MAPS_GAME, MAPS_WON_STAT);
 
+// ───────────── Geodas (Laguna Cristal) ─────────────
+
+export interface GeodesInfo {
+  game: GameInfo<'geodes'>;
+  /** The first round won of the day pays this (as in the thinking games). */
+  daily: Reward;
+  /** Rounds won ever. */
+  wins: number;
+  /** Best stars of each level, 1 … max. */
+  stars: number[];
+  /** The twelve gems, and how many of each the player has. */
+  gems: { id: GemId; n: number }[];
+  found: number;
+  /** The big stone holds a gem they do not have yet: in a round at the next level, and in one at a level already cleared. */
+  fresh: { next: boolean; again: boolean };
+}
+/** Cuarzo's card, the gems in the Álbum and those round the Great Crystal (null without that player). */
+export function geodes(save: SaveFile, env: SelectorEnv, pid: ProfileId): GeodesInfo | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  const game = gameInfo(p, env.day, GEODES_GAME), found = gemsFound(p).length;
+  return {
+    game, daily: { pearls: CONFIG.games.daily.pearls, xp: CONFIG.games.daily.xp }, wins: Math.max(0, Math.floor(p.stats[GEODES_WON_STAT] ?? 0)),
+    stars: Array.from({ length: game.max }, (_, i) => geodeStars(p, i + 1)), gems: GEMS.map(id => ({ id, n: gemCount(p, id) })), found,
+    fresh: { next: gemDue(p, env.day, game.level), again: gemDue(p, env.day, 1) },
+  };
+}
+
 // ───────────── Carrera de Planetitas ─────────────
 
 export interface RaceInfo {
@@ -1721,6 +1752,19 @@ export function race(save: SaveFile, env: SelectorEnv, pid: ProfileId): RaceInfo
     carts: CONFIG.race.carts.map(c => ({ id: c.id, price: c.price, owned: hasRaceCart(p, c.id) })),
     pearls: p.wallet.pearls, races: Math.max(0, Math.floor(p.stats[RACE_STAT] ?? 0)),
   };
+}
+
+// ───────────── Laguna Cristal: Cristales que cantan, Boliche de Cuarzo ─────────────
+
+/** The crystals' card: songs with their stars, the longest echo, today's prize (null without that player). */
+export function chimes(save: SaveFile, env: SelectorEnv, pid: ProfileId): ChimesInfo | null {
+  const p = getProfile(save, pid);
+  return p ? chimesInfo(p, env.day) : null;
+}
+/** The alley's card: the level, today's prize, the most pins of a game, and how it asks (null without that player). */
+export function bowling(save: SaveFile, env: SelectorEnv, pid: ProfileId): BowlingInfo | null {
+  const p = getProfile(save, pid);
+  return p ? bowlingInfo(p, env.day) : null;
 }
 
 // ───────────── Mi mascota ─────────────

@@ -76,16 +76,38 @@ function Landmark({ id, accent }: { id: string; accent: string }): JSX.Element {
           <path d="M96 22 l2 4 4 2 -4 2 -2 4 -2-4 -4-2 4-2z" fill="#ffe27a" {...S} stroke-width={1.5} />
         </g>
       );
-    case 'numeros':
-      return (
-        <g>
-          <ellipse cx="128" cy="88" rx="44" ry="10" fill="#a8ddf5" {...S} />
-          <path d="M84 92 L90 70 L100 64 L106 78 Z" fill={accent} {...S} />
-          <path d="M150 92 L156 62 L168 56 L174 74 L168 92 Z" fill="#c9b4f4" {...S} />
-          <path d="M112 86 L118 74 L126 80 L122 88 Z" fill="#6fd3d8" {...S} stroke-width={2} />
-          <path d="M100 30 l2 5 5 2 -5 2 -2 5 -2-5 -5-2 5-2z" fill="#fdfbff" {...S} stroke-width={1.5} />
+    case 'numeros': {
+      // a half moon of peach sand open towards us, the lagoon inside it, the islet and its floating crystal
+      const gem = (x: number, y: number, w: number, h: number, c: string, lit: string, lean = 0) => (
+        <g transform={`rotate(${lean} ${x} ${y})`}>
+          <path d={`M${x - w} ${y} L${x - w} ${y - h * 0.68} L${x} ${y - h} L${x + w} ${y - h * 0.68} L${x + w} ${y} Z`} fill={c} {...S} stroke-width={2} />
+          <path d={`M${x - w * 0.62} ${y - 2} L${x - w * 0.62} ${y - h * 0.62} L${x - w * 0.1} ${y - h * 0.86} L${x - w * 0.1} ${y - 2} Z`} fill={lit} opacity={0.75} />
         </g>
       );
+      return (
+        <g>
+          <path d="M26 98 C26 82 72 74 128 74 C184 74 230 82 230 98 C230 110 210 118 176 116 C164 115 160 109 170 104 C186 97 172 88 128 88 C84 88 70 97 86 104 C96 109 92 115 80 116 C46 118 26 110 26 98 Z" fill="#ffd9b8" {...S} />
+          <path d="M44 93 C58 82 92 79 128 79 C164 79 198 82 212 93 C196 85 164 83.5 128 83.5 C92 83.5 60 85 44 93 Z" fill="#a9e3b8" />
+          <ellipse cx="128" cy="103" rx="38" ry="11" fill="#8ff0e4" />
+          <path d="M98 101 q7 -3 14 0 M146 109 q7 -3 14 0 M104 110 q5 -2 10 0" fill="none" stroke="#fdfbff" stroke-width="2.5" stroke-linecap="round" />
+          {gem(62, 84, 7, 32, '#ff9ecb', '#ffe0ef', -7)}
+          {gem(76, 81, 5, 20, '#ffc9a0', '#fff0dc', 6)}
+          {gem(181, 81, 5, 22, '#8fd8ff', '#e3f6ff', -5)}
+          {gem(196, 84, 7.5, 36, '#b99bf0', '#e9ddff', 7)}
+          {gem(210, 88, 4.5, 17, '#8fe8c4', '#e2fff2', 13)}
+          {gem(47, 90, 4.5, 16, '#b99bf0', '#e9ddff', -14)}
+          <ellipse cx="128" cy="98" rx="20" ry="6" fill="#ffd9b8" {...S} stroke-width={2} />
+          <ellipse cx="128" cy="96.5" rx="13" ry="3.2" fill="#c9b4f4" />
+          <ellipse cx="128" cy="58" rx="27" ry="34" fill="#fdfbff" opacity="0.45" />
+          <path d="M128 22 L143 47 L128 89 L113 47 Z" fill="#a9c9ff" {...S} />
+          <path d="M128 22 L128 89 L113 47 Z" fill="#d6e6ff" />
+          <path d="M128 22 L135 48 L128 89 L121 48 Z" fill="#f3f0ff" opacity="0.9" />
+          <path d="M113 47 L121 48 L128 51 L135 48 L143 47" fill="none" stroke={INK} stroke-width="1.5" opacity="0.45" />
+          <path d="M128 22 L143 47 L128 89 L113 47 Z" fill="none" {...S} />
+          <path d="M96 40 l2 5 5 2 -5 2 -2 5 -2-5 -5-2 5-2z M160 30 l2 4 4 2 -4 2 -2 4 -2-4 -4-2 4-2z" fill="#fdfbff" {...S} stroke-width={1.5} />
+        </g>
+      );
+    }
     default:
       return <Palm x={128} y={92} />;
   }

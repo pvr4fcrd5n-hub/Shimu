@@ -104,6 +104,12 @@ ever kept out by a tab left open somewhere.
   `racePick`, `raceLap`, `racePlace`, `raceAt`, `raceSound`, `raceDone`). The screen deals (`src/ui/screens/race/deal.ts`,
   core `raceGates`/`raceRivals`), shows, and calls `finishRace` once. While driving `ui.walk` lets the fingers through to the world.
   Selector `race()`. Thumbnails of the carts: `renderThumb({ kind: 'cart', cart })`.
+- Geodas: mode `spotgame`, `spotGame('geodes', cue)` (every cue in `GeodeCue`, src/engine/api.ts). The screen `geodes` counts, core deals (`dealGeodes`)
+  and pays once (`winGeodes`), selector `geodes()`; the bridge sends the found gems with `setGems`. The gems of the screens are drawn in SVG (`geodes/GemPic.tsx`).
+- Laguna Cristal, `spotgame` mode, `spotGame(game, cue)`: `chimes` tells `chimeTap {n, slide}` and the screen makes the sound
+  (`audio.crystal(n, {gain, hold, delay})`, one voice per crystal; a show with `hands` takes every finger at once, each with its own slide; `audio.hush(who, on)` holds the music down); `crystalTips()` = the tips on the
+  screen, for the names over them. `bowling` tells `bowlGo`, `bowlRolled {fell, up}` and `bowlSound`; the screen counts with core `bowlAsk`. Told once each:
+  `finishSong` (at the last note), `finishEcho` (each round), `finishBowling`. Selectors `chimes()`, `bowling()`. Without 3D the screen draws eight keys and the stub rolls.
 - El secreto del Faro: `setStory(show)` says what the story has on this island (`lamp`, the colours home; `along`, who floats
   beside the player; `waits`, who stands at a place; `things` to pick up; `flees`, Bruma's points; `trail`, where the dots
   lead; `over`), and `story(cue)` plays a scene in `story` mode (`open`, `say`, `cue`, `close`). Events: `storyPick {id}`,
@@ -335,6 +341,8 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   hide           Escondidas: a whole game with taps, and one left half-way (LEVEL=10)
                      #   maps           Mapas del tesoro: a whole map with a wrong hole, and one left half-way (LEVEL=9, WRONG=5)
                      #   race           Carrera de Planetitas: with --stub a whole race (WRONG=2); in 3D its start (FULL=1: to the end)
+                     #   chimes         Cristales que cantan: a song, the echo and free play with --stub; in 3D by touching the crystals
+                     #   bowling        Boliche de Cuarzo: whole games with --stub (BIG=1, LEVEL=9, WRONG=2); in 3D two turns
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
                      #   story          El secreto del Faro: chapter 1, one step of each kind and the end (PART=chapter|kinds|end)
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md

@@ -98,6 +98,13 @@ export interface ScreenProps {
    * questions, and how it went. `planet`: show that one first.
    */
   race: { planet?: 'pradera' | 'playa' | 'dulce' | 'nieve' | 'luna' };
+  /**
+   * Laguna Cristal's three games (bare, world mode 'spotgame'): Cuarzo's geodes, the crystals that sing and his
+   * bowling alley. Each stands at its own spot (`SPOT_GAMES` in src/app/bridge.ts).
+   */
+  geodes: Record<string, never>;
+  chimes: Record<string, never>;
+  bowling: Record<string, never>;
   /** El cuaderno del Faro (full): the story's chapters, its clues and the rainbow of the colours that came home. */
   story: Record<string, never>;
   /** One scene of the story (bare, world mode 'story'): the one that waits, or with `opening` Lumi's words that begin a chapter. */

@@ -14,3 +14,5 @@ import './items/cumbre';
 import './items/fish';
 import './items/potions';
 import './items/campaign';
+import './items/laguna';
+import './items/lagunaFish';

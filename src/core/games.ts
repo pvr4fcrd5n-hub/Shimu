@@ -14,7 +14,7 @@
  *    the levels, so the puzzles can be tested: one right answer, never two.
  *
  * No save field of its own: the highest level cleared is `stats['game:<id>']`, the wins ever are
- * `stats.games` (`stats.hides` for Escondidas and `stats.maps` for Mapas del tesoro, which share
+ * `stats.games` (`stats.hides` for Escondidas, `stats.maps` for Mapas del tesoro and `stats.geodes` for Geodas, which share
  * levels and rewards but not the table), and "paid today" is the per-day marker
  * `world.collected['game:<id>']`.
  */
@@ -33,14 +33,28 @@ export const isGameId = (v: unknown): v is GameId => typeof v === 'string' && (G
 export const HIDE_GAME = 'hide';
 /** So does Mapas del tesoro (src/core/maps.ts), whose levels also give a treasure the first time. */
 export const MAPS_GAME = 'maps';
-export type LevelGameId = GameId | typeof HIDE_GAME | typeof MAPS_GAME;
-export const isLevelGameId = (v: unknown): v is LevelGameId => v === HIDE_GAME || v === MAPS_GAME || isGameId(v);
+/** And Geodas (src/core/geodes.ts), which also counts gems and stars: it is won through `winGeodes`. */
+export const GEODES_GAME = 'geodes';
+/** And the Boliche de Cuarzo (src/core/bowling.ts). */
+export const BOWL_GAME = 'bowling';
+export type LevelGameId = GameId | typeof HIDE_GAME | typeof MAPS_GAME | typeof GEODES_GAME | typeof BOWL_GAME;
+export const isLevelGameId = (v: unknown): v is LevelGameId => v === HIDE_GAME || v === MAPS_GAME || v === GEODES_GAME || v === BOWL_GAME || isGameId(v);
 
 /** Saved keys. Never change their shape: saves hold them. */
 export const gameKey = (id: LevelGameId): string => `game:${id}`;
 export const GAMES_WON_STAT = 'games';
 export const HIDES_WON_STAT = 'hides';
 export const MAPS_WON_STAT = 'maps';
+export const GEODES_WON_STAT = 'geodes';
+export const BOWLS_WON_STAT = 'bowls';
+
+/** The level games that are not "Juegos de pensar": how each counts its wins and what it is called. */
+const OTHER_GAMES: Partial<Record<LevelGameId, { won: string; name: string }>> = {
+  [HIDE_GAME]: { won: HIDES_WON_STAT, name: 'Escondidas' },
+  [MAPS_GAME]: { won: MAPS_WON_STAT, name: 'Mapas del tesoro' },
+  [GEODES_GAME]: { won: GEODES_WON_STAT, name: 'Geodas' },
+  [BOWL_GAME]: { won: BOWLS_WON_STAT, name: 'Boliche de Cuarzo' },
+};
 
 const clampLevel = (level: number): number => Math.min(CONFIG.games.maxLevel, Math.max(1, Math.floor(level) || 1));
 const byLevel = <T>(table: readonly T[], level: number): T => table[Math.min(table.length, clampLevel(level)) - 1];
@@ -104,9 +118,9 @@ export function winGame<I extends LevelGameId>(save: SaveFile, ctx: Ctx, profile
   }
   if (levelUp) p.stats[gameKey(id)] = level;
   p.world.collected[gameKey(id)] = ctx.day;
-  const won = id === HIDE_GAME ? HIDES_WON_STAT : id === MAPS_GAME ? MAPS_WON_STAT : GAMES_WON_STAT;
+  const other = OTHER_GAMES[id as LevelGameId], won = other?.won ?? GAMES_WON_STAT;
   p.stats[won] = (p.stats[won] ?? 0) + 1;
-  const paid = Object.keys(reward).length ? grantReward(save, ctx, p.id, reward, 'other', id === HIDE_GAME ? 'Escondidas' : id === MAPS_GAME ? 'Mapas del tesoro' : 'Juegos de pensar') : null;
+  const paid = Object.keys(reward).length ? grantReward(save, ctx, p.id, reward, 'other', other?.name ?? 'Juegos de pensar') : null;
   const best = Math.max(info.best, level);
   return ok({
     id, level, best, levelUp, next: Math.min(CONFIG.games.maxLevel, best + 1),

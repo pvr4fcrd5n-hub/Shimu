@@ -9,8 +9,8 @@ import { FX, softMaterial } from '../kit/material';
 import { TAU, clamp01, hash01 } from '../kit/math';
 import type { CelebrateKind, MarkerKind } from '../api';
 
-type Shape = 'rect' | 'heart' | 'star' | 'puff' | 'streak' | 'leaf';
-const CAP: Record<Shape, number> = { rect: 240, heart: 48, star: 110, puff: 70, streak: 40, leaf: 30 };
+type Shape = 'rect' | 'heart' | 'star' | 'puff' | 'streak' | 'leaf' | 'note';
+const CAP: Record<Shape, number> = { rect: 240, heart: 48, star: 110, puff: 70, streak: 40, leaf: 30, note: 30 };
 const PARTY = ['#FF9CC0', '#FFE27A', '#B6ECC4', '#A8DDF5', '#C9B4F4', '#FF9E8A', '#FFFFFF'];
 
 interface Part {
@@ -38,6 +38,7 @@ export class Particles {
       puff: whiteGeo(g => g.ball(0.1, { c: '#FFFFFF' }, 8)),
       streak: whiteGeo(g => g.ball(1, { s: [0.3, 0.012, 0.016], c: '#FFFFFF' }, 8)),
       leaf: whiteGeo(g => g.blade([[-0.075, 0, 0], [-0.03, 0.012, 0], [0.03, 0.012, 0], [0.085, -0.006, 0]], t => 0.036 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)), 0.006, { c: '#FFFFFF' }, 6)),
+      note: whiteGeo(g => { g.ball(0.055, { at: [-0.03, -0.09, 0], rot: [0, 0, 0.4], s: [1.25, 0.9, 0.5], c: '#FFFFFF' }, 12); g.cyl(0.011, 0.011, 0.21, { at: [0.028, 0.0, 0], c: '#FFFFFF' }, 6); g.blade([[0.024, 0.1, 0], [0.07, 0.066, 0], [0.095, 0.02, 0], [0.08, -0.03, 0]], t => 0.03 * (1 - 0.8 * t), 0.012, { c: '#FFFFFF' }, 6); }),
     };
     for (const k of Object.keys(geos) as Shape[]) {
       const mesh = new THREE.InstancedMesh(geos[k], mat, CAP[k]);

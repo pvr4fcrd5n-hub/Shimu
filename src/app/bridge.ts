@@ -15,13 +15,14 @@ import type { SpotDef } from '../data/islandDef';
 import { CONFIG } from '../core/config';
 import { cinema, errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, potionBook, questLog, roomState, worldState } from '../core/selectors';
 import type { GameEvent, IslandId, Profile, ProfileId, SaveFile } from '../core/types';
-import type { FishShadow, InteractTarget, MarkerKind, RoomScene, ViewInsets, WorldMode } from '../engine/api';
+import type { FishShadow, InteractTarget, MarkerKind, RoomScene, SpotGame, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
 import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
 import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
 import { potionOn } from '../core/potions';
 import { dressed } from '../core/dye';
+import { gemsFound } from '../core/geodes';
 import { wildBook } from '../core/library';
 import { townSeen, townState } from '../core/town';
 import { TOWN_PROJECTS } from '../data/town';
@@ -46,6 +47,9 @@ const MOMENTS: GameEvent['type'][] = ['level_up', 'day_complete', 'island_unlock
 /** Cloud curtain timing for entering / leaving a casita (the clouds close in ~620 ms). */
 const CURTAIN_CLOSE_MS = 650;
 const CURTAIN_HOLD_MS = 550;
+
+/** Laguna Cristal's games and the place of each one on the island. */
+const SPOT_GAMES: Record<SpotGame, string> = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane' };
 
 type RoomEntry = ScreenEntry<'room'> & { props: ScreenProps['room'] };
 
@@ -72,7 +76,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   let mounted = false;
   let loading: IslandId | null = null;
   let shown: { island: IslandId | null; profile: string | null } = { island: null, profile: null };
-  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '', potion: '', wild: '' };
+  const keys = { look: '', pet: '', visitors: '', collected: '', state: '', markers: '', mode: '', music: '', spots: '', room: '', roomIn: '', fish: '', potion: '', wild: '', gems: '' };
   let wordSeq = 1;
   /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
   let roomKey: number | null = null;
@@ -215,6 +219,11 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const sKey = JSON.stringify([ws, env.day, props]);
     if (sKey !== keys.state) { keys.state = sKey; world.setWorldState({ ...ws, day: env.day, props }); }
 
+    // the gems this player found, round the Great Crystal
+    const gems = p ? gemsFound(p) : [];
+    const gKey = JSON.stringify([world.island(), gems]);
+    if (gKey !== keys.gems) { keys.gems = gKey; world.setGems(gems); }
+
     story.sync(p, layout ?? null);
 
     // markers
@@ -312,11 +321,13 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const target = top?.id === 'talk' ? { npc: (top.props as { npc: string }).npc }
       : top?.id === 'visitor' ? { target: { kind: 'visitor', id: (top.props as { profile: string }).profile } as InteractTarget }
       : top?.id === 'fishing' ? { target: { kind: 'spot', id: (top.props as { spot: string }).spot, service: 'fishing' } as InteractTarget }
+      : top && top.id in SPOT_GAMES ? { target: { kind: 'spot', id: SPOT_GAMES[top.id as SpotGame], service: top.id as SpotGame } as InteractTarget }
       : {};
     // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg); at the
-    // cauldron they stir; in the library they call a book, turn a page and touch what is on it
+    // cauldron they stir; in the library they call a book, turn a page and touch what is on it; the crystals
+    // ring under them, and in the alley they aim
     // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
-    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library') && s.moments.length === 0;
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -345,6 +356,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       if (isl === 'coral') track = 'coral';
       else if (isl === 'bosque') track = 'bosque';
       else if (isl === 'cumbre') track = 'cumbre';
+      else if (isl === 'numeros') track = h >= 20.5 || h < 6 ? 'laguna_night' : 'laguna';
       else if (h >= 20.5 || h < 6) track = 'home_night';
       else if (worldState(save, game.env()).season === 'fiesta') track = 'festive';
       else track = h >= 17.5 ? 'home_evening' : 'home_day';
@@ -501,6 +513,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'cinema': enterCinema({ ui, world, audio }); break;
       case 'wheel': openWheel(); break;
       case 'race': enterRace(app); break;
+      case 'geodes': case 'chimes': case 'bowling': ui.open(target.service, {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       case 'hide': ui.open('hide', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
@@ -581,7 +594,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     ui.open('pet', {});
   }));
   off.push(world.on('visit', ({ spot }) => {
-    if (spotOf(spot)?.service === 'telescope') return; // counted when the kid looks through it (openSpot)
+    if (['telescope', 'geodes', 'chimes', 'bowling'].includes(spotOf(spot)?.service ?? '')) return; // counted when the kid looks through it, or plays (openSpot)
     if (active(game.store.get()) && !roomOpen()) actions.visitSpot(spot);
   }));
   off.push(world.on('collect', ({ spawn }) => {

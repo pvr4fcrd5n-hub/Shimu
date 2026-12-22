@@ -9,6 +9,7 @@ import { CATALOGS } from '../../src/data';
 import { BOSQUE } from '../../src/data/islands/bosque';
 import { CORAL } from '../../src/data/islands/coral';
 import { CUMBRE } from '../../src/data/islands/cumbre';
+import { LAGUNA } from '../../src/data/islands/laguna';
 import { SHIMU } from '../../src/data/islands/shimu';
 import type { IslandDef } from '../../src/data/islandDef';
 import { Nav, type Collider } from '../../src/engine/world/nav';
@@ -54,7 +55,7 @@ describe('Aventura templates against the catalogs', () => {
   });
 });
 
-const LAYOUTS: IslandDef[] = [SHIMU, CORAL, BOSQUE, CUMBRE];
+const LAYOUTS: IslandDef[] = [SHIMU, CORAL, BOSQUE, CUMBRE, LAGUNA];
 
 /** Fishing catches a day on `island` and on every island that opens no later than it. */
 function fishingSlotsBy(island: string): number {
@@ -113,12 +114,15 @@ describe('Aventura templates against the island layouts', () => {
     expect(checkLayout(BOSQUE)).toEqual([]);
   });
 
+  it('Laguna Cristal has every spot, friend, tree and find its Aventuras need', () => {
+    expect(checkLayout(LAGUNA)).toEqual([]);
+  });
   it.skipIf(!filled(CUMBRE))('Cumbre Estelar has every spot, friend, tree and find its Aventuras need', () => {
     expect(checkLayout(CUMBRE)).toEqual([]);
   });
 
   it('find spawns and spot ids are unique across islands (the save keys collected finds and shaken trees by id)', () => {
-    const all = [SHIMU, CORAL, BOSQUE, CUMBRE];
+    const all = [SHIMU, CORAL, BOSQUE, CUMBRE, LAGUNA];
     const ids = all.flatMap(d => [...d.finds.map(f => f.id), ...d.spots.filter(s => s.service === 'tree' || s.service === 'plot').map(s => s.id)]);
     const twice = ids.filter((id, i) => ids.indexOf(id) !== i);
     expect(twice).toEqual([]);
@@ -126,7 +130,7 @@ describe('Aventura templates against the island layouts', () => {
 
   it('every find a spawn can give exists and lives on that island; every tree gives a real item', () => {
     const wrong: string[] = [];
-    for (const d of [SHIMU, CORAL, BOSQUE, CUMBRE]) {
+    for (const d of [SHIMU, CORAL, BOSQUE, CUMBRE, LAGUNA]) {
       for (const f of d.finds) for (const item of f.items) {
         const def = data.items[item];
         if (!def?.find) wrong.push(`${d.id}/${f.id}: ${item} is not a find`);

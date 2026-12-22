@@ -7,6 +7,7 @@ import { CATALOGS } from '../../src/data';
 import { BOSQUE } from '../../src/data/islands/bosque';
 import { CORAL } from '../../src/data/islands/coral';
 import { CUMBRE } from '../../src/data/islands/cumbre';
+import { LAGUNA } from '../../src/data/islands/laguna';
 import { SHIMU } from '../../src/data/islands/shimu';
 import type { IslandDef, PropPlacement } from '../../src/data/islandDef';
 import { rng } from '../../src/engine/kit/geo';
@@ -15,7 +16,7 @@ import { heightFromField, landField } from '../../src/engine/world/terrain';
 import { Nav, type Collider } from '../../src/engine/world/nav';
 
 const def = SHIMU;
-const LAYOUTS: IslandDef[] = [SHIMU, CORAL, BOSQUE, CUMBRE];
+const LAYOUTS: IslandDef[] = [SHIMU, CORAL, BOSQUE, CUMBRE, LAGUNA];
 
 /** Colliders as the engine builds them (src/engine/world/island.ts `place`), tagged with their prop. */
 function collidersOf(props: PropPlacement[]): (Collider & { prop: PropPlacement })[] {

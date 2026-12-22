@@ -94,6 +94,14 @@ export const NPC_LIST: NpcDef[] = [
     voice: 'Borreguita curiosa que cuenta todo: estrellas, escalones, copos. Habla con asombro. "¡Una, dos, tres… mil estrellas!"',
   },
   {
+    id: 'cuarzo', name: 'Cuarzo', role: 'Buscador de geodas', island: 'numeros', service: 'geodes',
+    // fur = face and belly side, accent = his shell
+    avatar: { species: 'armadillo', fur: '#F3CFB2', belly: '#FFF3E2', accent: '#8E9BE4', eyes: 'sparkle' },
+    outfit: wear('cuarzo'),
+    loves: ['f_crystal_point', 'f_mini_geode', 't_cookie'],
+    voice: 'Armadillo tímido y cariñoso. Se hace bolita cuando le da pena, y luego se asoma. Cree que cada piedra guarda una sorpresa. "¿Qué habrá adentro?"',
+  },
+  {
     id: 'mora', name: 'Mora', role: 'Brujita de las pociones', island: 'shimu', service: 'potions',
     // fur = plum coat, belly = cream belly, stripe and tail tip, accent = berry (nose, paw pads)
     avatar: { species: 'zorrillo', fur: '#6B589C', belly: '#FFF3E4', accent: '#E8709A', eyes: 'sparkle' },
