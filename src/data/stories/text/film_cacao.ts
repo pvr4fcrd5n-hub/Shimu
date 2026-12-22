@@ -47,7 +47,7 @@ export const film_cacao: StoryBody = {
     },
     {
       text: '¿Y cómo se vuelve chocolate? Primero, las semillas reposan varios días, tapadas con [hojas|leaves]. Así cambian de color y de sabor.',
-      scene: grove([on('coco', -0.6, 0.35, { look: 'right', does: 'push' })], [it('cacao_tree', 0.5, -0.45, { size: 0.9 }), it('cacao_box', 0.12, 0.3, { size: 1.2 })]),
+      scene: grove([on('coco', -0.56, 0.35, { look: 'right', does: 'push' })], [it('cacao_tree', 0.5, -0.45, { size: 0.9 }), it('cacao_box', 0.12, 0.3, { size: 1.2 })]),
       shot: { x: 0.05, y: 0.25, zoom: 1.45 },
     },
     {

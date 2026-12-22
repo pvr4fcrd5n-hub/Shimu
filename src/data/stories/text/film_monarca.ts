@@ -46,13 +46,13 @@ export const film_monarca: StoryBody = {
     },
     {
       text: 'Mira el [mapa|map]: cruzan Canadá y Estados Unidos hasta llegar a México. ¡Algunas vuelan más de cuatro mil kilómetros!',
-      scene: sky([on('lumi', -0.74, 0.35, { size: 0.75, does: 'surprise', look: 'right' })], [it('monarch_map', 0.08, -0.2)]),
+      scene: sky([on('lumi', -0.62, 0.35, { size: 0.75, does: 'surprise', look: 'right' })], [it('monarch_map', 0.08, -0.2)]),
       shot: { x: 0.05, y: 0.45, zoom: 1.15 },
     },
     {
       text: '¿Cómo saben hacia dónde ir? Se guían por el [sol|sun], como si llevaran una brújula.',
-      scene: sky([on('lumi', -0.74, 0.35, { size: 0.75, does: 'think', look: 'right' })], [it('monarch_map', 0.08, -0.2, { with: { sun: true } })]),
-      shot: { x: 0.1, y: 0.4, zoom: 1.35 },
+      scene: sky([on('lumi', -0.62, 0.35, { size: 0.75, does: 'think', look: 'right' })], [it('monarch_map', 0.08, -0.2, { with: { sun: true } })]),
+      shot: { x: 0.02, y: 0.4, zoom: 1.22 },
     },
     {
       text: 'Por fin llegan a los [bosques|forests] de oyamel, en las montañas de Michoacán y del Estado de México.',
@@ -66,7 +66,7 @@ export const film_monarca: StoryBody = {
     {
       text: 'Las noches son heladas, así que se juntan muchísimo. ¡Hay miles en un solo [árbol|tree]!',
       scene: night([on('lumi', -0.55, 0.45, { size: 0.65, does: 'surprise', look: 'right' })], [it('oyamel_tree', 0.05, -0.1, { size: 1.1 })]),
-      shot: { x: 0, y: 0.5, zoom: 1.5 },
+      shot: { x: 0, y: 0.45, zoom: 1.36 },
     },
     {
       text: 'Cuando el sol las calienta, abren las alas… ¡y todo el bosque se pinta de [naranja|orange]!',
@@ -75,13 +75,13 @@ export const film_monarca: StoryBody = {
     },
     {
       text: 'En primavera salen otra vez hacia el [norte|north] y ponen sus huevos en el camino.',
-      scene: sky([on('lumi', -0.74, 0.35, { size: 0.75, look: 'right' })], [it('monarch_map', 0.08, -0.2, { with: { north: true } })]),
-      shot: { x: 0.05, y: 0.35, zoom: 1.35 },
+      scene: sky([on('lumi', -0.62, 0.35, { size: 0.75, look: 'right' })], [it('monarch_map', 0.08, -0.2, { with: { north: true } })]),
+      shot: { x: 0, y: 0.35, zoom: 1.22 },
     },
     {
       text: 'Las que completan el viaje de regreso ya no son ellas: son sus hijos, sus [nietos|grandchildren] y hasta sus bisnietos.',
-      scene: sky([on('lumi', -0.74, 0.35, { size: 0.75, does: 'cheer', look: 'right' })], [it('monarch_map', 0.08, -0.2, { with: { north: true, kin: true } }), it('monarch', 0.72, 0.4, { y: 0.75, size: 0.8, turn: -16 })]),
-      shot: { x: 0.05, y: 0.55, zoom: 1.2 },
+      scene: sky([on('lumi', -0.62, 0.35, { size: 0.75, does: 'cheer', look: 'right' })], [it('monarch_map', 0.08, -0.2, { with: { north: true, kin: true } }), it('monarch', 0.72, 0.4, { y: 0.75, size: 0.8, turn: -16 })]),
+      shot: { x: 0.02, y: 0.45, zoom: 1.12 },
     },
     {
       text: 'Y en otoño, una [mariposa|butterfly] nueva hará el gran viaje sin que nadie se lo enseñe. ¡Buen viaje, monarca!',

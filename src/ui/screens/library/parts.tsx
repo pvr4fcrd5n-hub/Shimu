@@ -149,7 +149,7 @@ export function PickCard({ s, names, caught, near, mark, chapter, cardRef, onRea
       </button>
       <p class="s-lib__meta">
         {!tale && <span class="s-lib__level" aria-hidden="true">{[1, 2, 3].map(i => <i key={i} class={cx(i <= s.level && 'is-on')} />)}</span>}
-        {LEVEL[s.level]}{tale && ` · ${s.parts} capítulos`}{again && <> · {s.times === 1 ? 'Lo leíste una vez' : `Lo leíste ${s.times} veces`}</>}
+        {tale ? `${s.parts} capítulos` : LEVEL[s.level]}{again && <> · {s.times === 1 ? 'Lo leíste una vez' : `Lo leíste ${s.times} veces`}</>}
       </p>
       {tale && <Moons of={s.parts} lit={s.chaptersPaid} size={26} label={`Capítulos terminados: ${s.chaptersPaid} de ${s.parts}`} />}
       {tale && !again ? <TalePay chapter={s.chapterPays} end={s.pays} /> : paid ? <p class="s-lib__pay"><small>Hoy ya leíste este. ¡Léelo otra vez por gusto!</small></p> : <Pay pay={s.pays} />}

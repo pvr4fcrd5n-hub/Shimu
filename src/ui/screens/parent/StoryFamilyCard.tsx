@@ -1,7 +1,7 @@
 /**
  * Jugadores → "Cuentos de Lunaria: ¿quién es quién?": the family in its own stories. A heroine is a
  * player or only a name; the others are names. Saved as the other options are (`setOptions`), when a
- * chip is tapped or a field is left. The names live only in the family's save.
+ * chip is tapped or a field is left. The names live only in the family's save (its devices and, if they use it, its cloud).
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { profileList, storyFamily } from '../../../core/selectors';
@@ -57,7 +57,7 @@ export function StoryFamilyCard() {
 
   return (
     <Section title="Cuentos de Lunaria: ¿quién es quién?" icon="moon" tone="lilac" class="s-parent__kin">
-      <p class="s-parent__muted">En estos cuentos de la Biblioteca Mágica sale su familia. Los nombres se quedan en sus dispositivos.</p>
+      <p class="s-parent__muted">En estos cuentos de la Biblioteca Mágica sale su familia. Los nombres solo se guardan en sus dispositivos y en su nube de familia.</p>
       {ROLES.map(r => (
         <HeroineRow key={r.key} role={r.key} label={r.label} players={list} chosen={set[r.key]} now={view[r.key]}
           onPlayer={id => { const h = set[r.key]; save(h && 'id' in h && h.id === id ? withPart(set, r.key, null) : takePart(set, r.key, id)); }}

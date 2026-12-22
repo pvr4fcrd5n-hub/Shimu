@@ -74,7 +74,7 @@ export default {
     },
     {
       text: '¡Los ocho [planetas|planets] juntos! Mercurio, Venus, Tierra, Marte, Júpiter, Saturno, Urano y Neptuno.',
-      scene: (({ you, ship }) => space([you, on('lumi', 0.4, 0.55, { y: 0.05, does: 'dance', size: 0.7 })], [it('planet_row', 0, -0.3, { y: 0.5, size: 0.86 }), ship], 'stars'))(fly(-0.42, 0.0, { does: 'cheer', look: 'front' })),
+      scene: (({ you, ship }) => space([you, on('lumi', 0.4, 0.55, { y: 0.05, does: 'dance', size: 0.7 })], [it('planet_row', 0, -0.3, { y: 0.6, size: 0.73 }), ship], 'stars'))(fly(-0.42, 0.0, { does: 'cheer', look: 'front' })),
       shot: { zoom: 1 },
     },
     {

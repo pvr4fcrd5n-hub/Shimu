@@ -5,6 +5,7 @@
  * says the word.
  */
 import { LIFE_DEFS } from './films/life';
+import { PLAY_DEFS } from './films/play';
 import { SKY_DEFS } from './films/sky';
 import { LUNARIA_DEFS } from './lunaria/props';
 import { m, p, type PropDef } from './propDef';
@@ -161,6 +162,7 @@ const DEFS = {
   ...LUNARIA_DEFS,
   ...SKY_DEFS,
   ...LIFE_DEFS,
+  ...PLAY_DEFS,
 } satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof DEFS;

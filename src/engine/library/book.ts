@@ -55,6 +55,7 @@ export function emblem(g: Geo, id: EmblemId, c: string, k: number, at: [number, 
       for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + TAU / 12; e.capsule(0.05, 0.62, { at: [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0], rot: [0, 0, a - Math.PI / 2], c }, 6); for (const s of [-1, 1]) e.capsule(0.03, 0.12, { at: [Math.cos(a) * 0.36 + Math.cos(a + s) * 0.08, Math.sin(a) * 0.36 + Math.sin(a + s) * 0.08, 0], rot: [0, 0, a + s - Math.PI / 2], c: hi }, 6); }
       e.ball(1, { s: [0.13, 0.13, D * 0.8], c: hi }, 12);
       break;
+    case 'pixel': ['.##..##.', '.##..##.', '.##..##.', '########', '#.####.#', '########', '.######.'].forEach((r, y) => { for (let x = 0; x < 8; x++) if (r[x] === '#') e.box(0.118, 0.118, D, { at: [(x - 3.5) * 0.122, (3 - y) * 0.122, 0], c }, 0); }); break;
     case 'drop': {
       const s = new THREE.Shape(); s.moveTo(0, 0.52); s.bezierCurveTo(-0.12, 0.2, -0.36, 0.04, -0.34, -0.18); s.bezierCurveTo(-0.32, -0.56, 0.32, -0.56, 0.34, -0.18); s.bezierCurveTo(0.36, 0.04, 0.12, 0.2, 0, 0.52);
       e.extrude(s, D, { c: { y: [lo, hi] } }, 0.03, 12); e.ball(1, { at: [-0.12, -0.12, D * 0.5], s: [0.05, 0.09, 0.02], rot: [0, 0, 0.3], c: '#FFFFFF' }, 8);

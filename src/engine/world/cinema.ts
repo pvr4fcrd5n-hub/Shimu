@@ -26,7 +26,7 @@ import type { Particles } from './fx';
 export const CINEMA_AT = { x: 140, y: 300, z: 0 };
 
 /** Height of the stage's floor, where the paper ends and where the curtains hang; how much bigger than on a book the paper is. */
-const GY = 1.2, FRONT = 0.8, CURTAIN_Z = 0.9, WALL_Z = 1.0, BASE = 1.2;
+const GY = 1.2, FRONT = 0.8, CURTAIN_Z = 0.9, WALL_Z = 1.0, BASE = 1.1;
 /** The audience: how far in front, how low and how big. */
 const SEAT_Z = 2.3, SEAT_Y = GY - 0.56, SEAT_S = 0.62;
 /** Half width and height of the opening, for upright and lying screens. */
@@ -257,7 +257,7 @@ export class CinemaScene {
     const v = new Geo(), sw = this.wide ? 7 : 5, step = (w * 2 + 0.1) / sw;
     v.box(w * 2 + 0.12, 0.1, 0.05, { at: [0, GY + h - 0.03, CURTAIN_Z + 0.06], c: shade(VELVET, 0.2) }, 0.01);
     for (let i = 0; i < sw; i++) for (let j = 0; j < 5; j++) {
-      const x0 = -w - 0.05 + i * step, sag = 0.05 + j * 0.042, path: V3[] = [0, 0.15, 0.32, 0.5, 0.68, 0.85, 1].map(u => [x0 + u * step, GY + h - 0.02 - Math.sin(u * Math.PI) * sag, CURTAIN_Z + 0.075 + (j % 2) * 0.012]);
+      const x0 = -w - 0.05 + i * step, sag = 0.034 + j * 0.029, path: V3[] = [0, 0.15, 0.32, 0.5, 0.68, 0.85, 1].map(u => [x0 + u * step, GY + h - 0.02 - Math.sin(u * Math.PI) * sag, CURTAIN_Z + 0.075 + (j % 2) * 0.012]);
       v.tube(path, j === 4 ? 0.014 : 0.03, { c: j === 4 ? '#FFD25E' : { y: [shade(VELVET, 0.26), lighten(VELVET, 0.06)] } }, 14, 6);
     }
     // velvet wings inside, on both sides of the paper
@@ -393,13 +393,13 @@ export class CinemaScene {
 
   /** The paper slides and grows behind the frame; how far it may is worked out from what the frame shows. */
   private aim(dt: number): void {
-    const p = this.pages[this.page - 1], s = p?.shot, P = this.popup.format, o = this.wide ? OPEN.wide : OPEN.tall;
+    const p = this.pages[this.page - 1], s = p?.shot, P = this.popup.format, S = this.popup.scenery, o = this.wide ? OPEN.wide : OPEN.tall;
     this.shotT += dt;
     const drift = clamp01(this.shotT / 16), to = s ? { x: s.x ?? 0, y: s.y ?? 0.35, zoom: clamp(s.zoom ?? 1.15, 1, 1.8) } : { x: 0, y: 0.35, zoom: 1 };
     const zoom = to.zoom + 0.07 * drift, k = 0.75;
     this.shot.x = damp(this.shot.x, to.x, k, dt); this.shot.y = damp(this.shot.y, to.y, k, dt); this.shot.zoom = damp(this.shot.zoom, zoom, k, dt);
     const K = BASE * this.shot.zoom, z = FRONT - P.hd * K, D = 6.2, far = z - P.hd * K, spread = (D + WALL_Z - far) / D;
-    const freeX = Math.max(0, 0.95 * P.hw * K - o.w * spread), top = o.h - 0.05 * (WALL_Z - far), freeY = Math.max(0, (P.back - 0.18) * K - top - 0.035);
+    const freeX = Math.max(0, 0.95 * S.hw * K - o.w * spread), top = o.h - 0.05 * (WALL_Z - far), freeY = Math.max(0, (S.back - 0.18) * K - top - 0.035);
     const x = clamp(-this.shot.x * P.hw * 0.84 * K, -freeX, freeX), y = clamp(o.h * 0.48 - this.shot.y * P.back * K, -freeY, 0);
     this.popup.group.position.set(x, GY + y - 0.035, z); this.popup.group.scale.setScalar(K);
   }

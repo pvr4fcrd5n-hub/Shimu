@@ -4,6 +4,7 @@
  * page and the right ones, the ending card, reading it again, the shelf's prize; then the book that
  * flew away: it flits off twice, gets tired, is caught and shows itself in the library.
  * PART=1 (reading), PART=2 (the runaway book) or PART=3 (the shelf's prize) runs only that part.
+ * PART=4: a story by chapters: the first one read, its question, its card, another day, going on.
  */
 export default async function ({ page, shot, s, wait, log }) {
   const until = async (fn, arg, ms = 25000) => { await page.waitForFunction(fn, arg, { timeout: ms, polling: 120 }); };
@@ -122,4 +123,18 @@ export default async function ({ page, shot, s, wait, log }) {
     const p = await me(); log('library', JSON.stringify(p.library?.prizes), 'boxes', JSON.stringify(p.boxes ?? null).slice(0, 80), 'lamp', p.inventory?.fu_book_lamp ?? 0);
   }
   log('state', await state());
+
+  if (!part || part === '4') {
+    await clear(); await s(x => x.ui.open('library', {})); await inState('shelf'); await wait(1500);
+    const at = q => s((x, k) => document.querySelector('.s-lib')?.dataset.state === k, q);
+    await press('[data-story="lu_espejo"]', () => at('pick')); await wait(1700); await shot('41-tale');
+    await press('.s-lib__go .k-btn', () => at('read')); await wait(3000); await shot('42-chapter1');
+    await press('.s-lib__next', () => at('quiz')); await press('.s-lib__option[data-right]', () => s(() => document.querySelector('.s-lib')?.dataset.state !== 'quiz' || !!document.querySelector('.s-lib__option.is-yes')));
+    await inState('chapter'); await wait(1800); await shot('43-moon');
+    await press('.s-lib__card .k-btn >> nth=1', () => at('pick')); await wait(1500); await shot('44-another-day');
+    const m = (await me()).library.marks.lu_espejo;
+    if (m?.done !== 1 || m.right !== 1 || m.of !== 1) throw new Error('the chapter was not written down: ' + JSON.stringify(m));
+    await press('.s-lib__go .k-btn', () => at('read'));
+    if (await s(() => document.querySelector('.s-lib').dataset.page) !== String(m.page)) throw new Error('it did not go on where it was');
+  }
 }

@@ -12,6 +12,7 @@
  */
 import type { AnySpeciesId, EquippedOutfit, Hex, NpcId } from '../../core/types';
 import type { LifeCutoutId, LifeSetId } from './films/life';
+import type { PlaySetId } from './films/play';
 import type { SkyCutoutId, SkySetId } from './films/sky';
 import type { PropId } from './props';
 
@@ -19,7 +20,7 @@ export type StoryId = string;
 
 /** The picture on a book's cover. */
 export type EmblemId =
-  | 'star' | 'moon' | 'sun' | 'heart' | 'cloud' | 'leaf' | 'flower' | 'shell' | 'snow' | 'drop' | 'key' | 'letter' | 'paw' | 'crown';
+  | 'star' | 'moon' | 'sun' | 'heart' | 'cloud' | 'leaf' | 'flower' | 'shell' | 'snow' | 'drop' | 'key' | 'letter' | 'paw' | 'crown' | 'pixel';
 
 export interface StoryMeta {
   id: StoryId;
@@ -56,7 +57,7 @@ export type SetId =
   // Cuentos de Lunaria (src/engine/library/lunaria/sets.ts says what each `time` means there)
   | 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'bedroom' | 'silence' | 'lookout'
   // the films of the cinema (./films/)
-  | SkySetId | LifeSetId;
+  | SkySetId | LifeSetId | PlaySetId;
 export type TimeId = 'day' | 'sunset' | 'night';
 /** What moves in the air. */
 export type SceneFx =

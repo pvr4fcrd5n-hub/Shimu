@@ -81,7 +81,7 @@ button.s-cine__pick:active { transform: scale(0.97); }
 .s-cine__ticket-head { display: flex; align-items: center; gap: 6px; padding: 0 4px 8px; border-bottom: 2.5px dashed rgb(173 118 24 / 0.38); font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.1; }
 .s-cine__ticket-head span { margin-left: auto; font-size: var(--fs-md); }
 .s-cine__ticket-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px 0; }
-.s-cine__holes { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.s-cine__holes { flex: 1; display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
 .s-cine__hole { position: relative; display: grid; place-items: center; justify-self: center; width: min(100%, 44px); aspect-ratio: 1; border-radius: 50%; background: rgb(150 98 14 / 0.2); box-shadow: inset 0 2px 4px rgb(107 66 4 / 0.32); font-family: var(--font-display); font-size: var(--fs-md); color: rgb(107 74 10 / 0.62); }
 .s-cine__hole.is-today { background: #fff8e2; box-shadow: 0 0 0 3px var(--c-berry); color: var(--c-berry-ink); animation: s-cine-call 1.6s ease-in-out infinite; }
 @keyframes s-cine-call { 50% { box-shadow: 0 0 0 6px rgb(232 106 158 / 0.45); } }

@@ -83,6 +83,8 @@ export class PopupBook {
   /** Everything that lies on the table: shifts sideways as the book opens. */
   private body = new THREE.Group();
   private f: PageFormat = TALL;
+  /** The size of the scenery. On the bare stage it is wider and taller than a page: its edges stay behind the frame of the cinema. */
+  get scenery(): PageFormat { return this.bare ? { hw: this.f.hw * 1.12, hd: this.f.hd, back: this.f.back * 1.12 } : this.f; }
   private story: Story | null = null; private who: StoryCast = { you: null, pet: null };
   private pages = new Map<number, PageBuilt>();
   private stages = new Map<string, Stage>();
@@ -244,7 +246,7 @@ export class PopupBook {
   private stageFor(sc: SceneSpec): Stage {
     const key = `${sc.set}:${sc.time ?? 'day'}`, have = this.stages.get(key);
     if (have) return have;
-    const { f } = this, s = this.story!, set = buildSet(sc.set, sc.time ?? 'day', f, 1 + (hash01(s.id.length * 3.1 + s.title.length) * 40) % 40);
+    const f = this.scenery, s = this.story!, set = buildSet(sc.set, sc.time ?? 'day', f, 1 + (hash01(s.id.length * 3.1 + s.title.length) * 40) % 40);
     const group = new THREE.Group();
     const pieces = set.panels.map((p, i): Piece => {
       const pivot = new THREE.Group(), m = new THREE.Mesh(p.geo, p.mat ?? PAPER);
@@ -253,7 +255,7 @@ export class PopupBook {
       pivot.add(m); pivot.visible = false; group.add(pivot);
       return { pivot, kind: 'panel', spring: new Spring(0, 95, 11), to: 0, delay: i * 0.07, x: 0, y: 0.004, z: p.z * f.hd, yaw: 0, yawNow: 0, size: 1, hy: 0, r: 0, poke: 0, rock: p.rock };
     });
-    const st: Stage = { key, set, left: groundHalf(set, f, -1), right: groundHalf(set, f, 1), pieces, group };
+    const st: Stage = { key, set, left: groundHalf(set, f, -1, this.bare), right: groundHalf(set, f, 1, this.bare), pieces, group };
     this.stages.set(key, st);
     return st;
   }

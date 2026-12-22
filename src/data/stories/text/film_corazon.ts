@@ -14,8 +14,8 @@ export const film_corazon: StoryBody = {
   pages: [
     {
       text: 'Pon una mano en tu pecho y quédate en silencio. Pum-pum, pum-pum. ¡Es tu [corazón|heart]!',
-      scene: field([on('luna', 0, 0.3, { does: 'nod', size: 1.15 })], [it('heart_pump', 0, -0.5, { y: 1.05, size: 0.75 })], 'hearts'),
-      shot: { x: 0, y: 0.4, zoom: 1.2 },
+      scene: field([on('luna', 0, 0.3, { does: 'nod', size: 1.15 })], [it('heart_pump', 0, -0.5, { y: 0.98, size: 0.7 })], 'hearts'),
+      shot: { x: 0, y: 0.42, zoom: 1.02 },
     },
     {
       text: 'Cierra la mano. Tu corazón es más o menos del tamaño de tu [puño|fist].',
@@ -28,7 +28,7 @@ export const film_corazon: StoryBody = {
     },
     {
       text: 'La sangre viaja por tubitos a todo tu [cuerpo|body]: a la cabeza, a las manos, a los pies. Y siempre regresa.',
-      scene: inside([on('lumi', -0.68, 0.35, { size: 0.65, look: 'right', does: 'talk' })], [it('body_map', 0.05, -0.1)]),
+      scene: inside([on('lumi', -0.68, 0.35, { size: 0.65, look: 'right', does: 'talk' })], [it('body_map', 0.05, -0.1, { size: 0.88 })]),
     },
     {
       text: 'Mira de cerca: aquí va un glóbulo [rojo|red]. Su trabajo es repartir oxígeno.',

@@ -31,6 +31,7 @@ const EMBLEMS: Record<EmblemId, preact.JSX.Element> = {
   letter: <><rect x="10" y="22" width="80" height="58" rx="8" /><path class="lo" d="m14 26 36 30 36-30 3 4-39 33-39-33Z" /></>,
   paw: <><ellipse cx="50" cy="66" rx="24" ry="20" /><ellipse cx="20" cy="44" rx="9" ry="12" /><ellipse cx="39" cy="26" rx="10" ry="13" /><ellipse cx="61" cy="26" rx="10" ry="13" /><ellipse cx="80" cy="44" rx="9" ry="12" /></>,
   crown: <><path d="M12 80 6 30l24 20 20-34 20 34 24-20-6 50Z" /><circle class="lo" cx="50" cy="66" r="6" /><circle class="lo" cx="28" cy="68" r="4.5" /><circle class="lo" cx="72" cy="68" r="4.5" /></>,
+  pixel: <path d="M20 15h20v10h-20ZM60 15h20v10h-20ZM20 25h20v10h-20ZM60 25h20v10h-20ZM20 35h20v10h-20ZM60 35h20v10h-20ZM10 45h80v10h-80ZM10 55h10v10h-10ZM30 55h40v10h-40ZM80 55h10v10h-10ZM10 65h80v10h-80ZM20 75h60v10h-60Z" />,
 };
 export const Emblem = ({ id }: { id: EmblemId }) => <svg class="s-cine__emblem" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">{EMBLEMS[id]}</svg>;
 
@@ -62,7 +63,7 @@ export function Ticket({ info, list, onPrize }: { info: CinemaInfo; list: Hole[]
     <div class="s-cine__ticket">
       <p class="s-cine__ticket-head"><Icon name="star" size={24} /><b>Mi boleto</b><span>{info.seen} de {info.total}</span></p>
       <div class="s-cine__ticket-row">
-        <ol class="s-cine__holes" aria-label={`Has visto ${info.seen} de ${info.total} películas`}>
+        <ol class="s-cine__holes" style={{ '--cols': Math.max(3, Math.ceil(list.length / 2)) } as Record<string, number>} aria-label={`Has visto ${info.seen} de ${info.total} películas`}>
           {list.map((h, i) => (
             <li key={h.id} class={cx('s-cine__hole', `is-${h.state}`)} title={h.title} style={{ '--c': covers.get(h.id)?.color, '--t': covers.get(h.id)?.trim } as Record<string, string>}>
               {h.state === 'seen' || h.state === 'new' ? <Emblem id={covers.get(h.id)!.emblem} /> : <span>{i + 1}</span>}

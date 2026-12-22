@@ -266,7 +266,7 @@
 .s-lib__text.is-long1 p { font-size: max(19px, calc(var(--fs-story) * 0.92)); line-height: 1.38; }
 .s-lib__text.is-long2 p { font-size: max(19px, calc(var(--fs-story) * 0.84)); line-height: 1.36; }
 .s-lib__page.is-tale { max-height: 66%; }
-.s-lib__page.is-tale .s-lib__text, .s-lib__quiz.is-tale .s-lib__text { align-content: safe center; overflow-y: auto; overscroll-behavior: contain; margin-inline: -6px; padding: 2px 6px; }
+.s-lib__page.is-tale .s-lib__text, .s-lib__quiz.is-tale .s-lib__text { align-content: safe center; overflow-y: auto; overscroll-behavior: contain; margin: -8px -6px; padding: 10px 6px; }
 .s-lib__ribbon {
   position: relative;
   flex: none;

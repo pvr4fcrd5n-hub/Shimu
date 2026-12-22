@@ -46,4 +46,5 @@ export const STORIES: StoryMeta[] = [
   { id: 'film_corazon', title: 'Tu corazón nunca descansa', english: 'Your Heart Never Rests', shelf: 'cine', level: 2, cover: { color: '#C9486A', trim: '#FFE3EA', emblem: 'heart' } },
   { id: 'film_volcan', title: 'El volcán que respira', english: 'The Breathing Volcano', shelf: 'cine', level: 2, cover: { color: '#9A4A3C', trim: '#FFC86E', emblem: 'crown' } },
   { id: 'film_botella', title: 'La segunda vida de una botella', english: 'The Second Life of a Bottle', shelf: 'cine', level: 2, cover: { color: '#3F8E6E', trim: '#DDF6DA', emblem: 'shell' } },
+  { id: 'film_videojuego', title: '¿Cómo se hace un videojuego?', english: 'How Is a Video Game Made?', shelf: 'cine', level: 2, cover: { color: '#5B4FC4', trim: '#9DF2E0', emblem: 'pixel' } },
 ];
