@@ -177,6 +177,8 @@ const base = (o: Partial<SpeciesDef>): SpeciesDef => ({
 });
 
 const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Closes a thick tail with a round end: 1 along it, down to 0 over its last part `k`. */
+const tipped = (t: number, k: number): number => (t <= 1 - k ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 1 + k) / k) ** 2)));
 
 const HAIR = ['#FFB3D1', '#FFE27A', '#B6ECC4', '#A8DDF5', '#C9B4F4'];
 /** Lamb details that are the same on every lamb: pink inner ears, dark-plum hooves. */
@@ -271,7 +273,7 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
     tail(g, c) {
       // a brush as big as its body, with a white tip
       const fur = col(c.fur), tip = col(c.belly), out = new THREE.Color(), path: V3[] = [[0, 0, 0], [0, 0.0, -0.1], [0.03, 0.09, -0.24], [0.07, 0.26, -0.31], [0.07, 0.43, -0.27], [0.03, 0.53, -0.19]];
-      g.taper(path, t => 0.03 + 0.092 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.03 + t * 0.97)), 0.75), {
+      g.taper(path, t => (0.03 + 0.092 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.03 + t * 0.97)), 0.75)) * tipped(t, 0.13), {
         c: { fn: (p, n) => out.copy(fur).lerp(tip, smooth(0.4, 0.45, p.y + 0.022 * Math.sin(Math.atan2(n.x, n.z) * 5))) }, fuzz: c.f * 1.6 }, 40, 22, false);
       return { at: [0, 0.16, -0.15] };
     },
@@ -537,7 +539,7 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
     },
     tail(g, c) {
       const fur = col(c.fur), ring = col(c.accent), out = new THREE.Color();
-      g.taper([[0, 0, 0], [0, 0.01, -0.1], [0.02, 0.1, -0.21], [0.05, 0.26, -0.24], [0.04, 0.42, -0.19]], t => 0.038 + 0.05 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94)), 0.8),
+      g.taper([[0, 0, 0], [0, 0.01, -0.1], [0.02, 0.1, -0.21], [0.05, 0.26, -0.24], [0.04, 0.42, -0.19]], t => (0.038 + 0.05 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94)), 0.8)) * tipped(t, 0.12),
         { c: { fn: (_p, _n, t) => out.copy(fur).lerp(ring, t > 0.9 ? smooth(0.9, 0.93, t) : smooth(-0.12, 0.2, Math.sin(t * 27 - 2.2)) * smooth(0.08, 0.14, t)) }, fuzz: c.f * 1.5 }, 52, 18, false);
       return { at: [0, 0.17, -0.15] };
     },
