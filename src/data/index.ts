@@ -8,9 +8,11 @@ import type {
 } from '../core/types';
 import type { Catalogs, IslandQuestTemplate, NpcDialogue } from './schema';
 import { OUTFITS, STARTER, TEAM, FIESTA, REYES_CROWN, FRIEND_PIECES, LEVEL_GIFTS } from './items/outfits';
+import { WARDROBE } from './items/wardrobe';
 import { FINDS, FIND_COLORS, TREE_TREASURES } from './items/finds';
 import { MISC, MISC_COLORS, CANDY, STICKERS, TIENDITA } from './items/misc';
-import { FURNITURE, ROOM_STYLES, STARTER_FURNITURE, STARTER_ROOM } from './items/furniture';
+import { FURNITURE as FURNITURE_BASE, ROOM_STYLES as ROOM_STYLES_BASE, STARTER_FURNITURE, STARTER_ROOM } from './items/furniture';
+import { ROOM_FURNITURE, ROOM_LOOKS } from './items/rooms';
 import { GARDEN_PIECES, GARDEN_STYLES, STARTER_GARDEN, STARTER_GARDEN_SPOTS } from './items/garden';
 import { ALL_FURNITURE_MODELS, MISC_MODELS, type FurnitureModel } from './modelKit';
 import { COLLECTIONS } from './collections';
@@ -24,8 +26,12 @@ import { CONSTELLATIONS, CONSTELLATION_ITEMS } from './constellations';
 import { FISHING } from './fishing';
 import { POTIONS, POTION_CATALOG } from './potions';
 import { SHELVES, STORIES } from './stories';
+import { DYES } from './dyes';
+// (the one rule module the catalogs read: what a drawing id, a painted piece, looks like)
+import { dyedColors, splitId } from '../core/dye';
 
-const ITEM_LIST: ItemDef[] = [...OUTFITS, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
+const FURNITURE: ItemDef[] = [...FURNITURE_BASE, ...ROOM_FURNITURE], ROOM_STYLES: ItemDef[] = [...ROOM_STYLES_BASE, ...ROOM_LOOKS];
+const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
 
 const ITEMS: Record<ItemId, ItemDef> = {};
 for (const item of ITEM_LIST) {
@@ -65,6 +71,7 @@ export const CATALOGS: Catalogs = {
   potions: POTION_CATALOG,
   library: { stories: STORIES, shelves: SHELVES },
   fishing: FISHING,
+  dyes: DYES,
 };
 
 /**
@@ -76,14 +83,15 @@ export const ITEM_COLORS: Record<ItemId, Hex[]> = { ...FIND_COLORS, ...MISC_COLO
 
 // ───────────────────────── lookups ─────────────────────────
 
-export const itemDef = (id: ItemId): ItemDef | undefined => ITEMS[id];
+/** An item, also by the drawing id of a painted piece (core/dye.ts). */
+export const itemDef = (id: ItemId): ItemDef | undefined => ITEMS[id] ?? ITEMS[splitId(id).item];
 
 /**
  * The 3D model id that shows an item (outfit, find, furniture shape, seed bag, treat, sticker).
  * Wallpapers and floors have no model: they are drawn from `style` (see `itemColors`).
  */
 export function itemModel(id: ItemId): string | undefined {
-  const it = ITEMS[id];
+  const it = itemDef(id);
   if (!it) return undefined;
   return it.outfit?.model ?? it.find?.model ?? it.furniture?.model ?? it.model;
 }
@@ -91,9 +99,12 @@ export function itemModel(id: ItemId): string | undefined {
 /**
  * Colours to pass to the item's model factory (empty = the model's fixed colours). Furniture gives
  * `furniture.colors` (one per colour slot of its shape); wallpapers and floors give `style.colors`.
+ * A drawing id (a painted piece of clothing) gives its paint.
  */
 export function itemColors(id: ItemId): Hex[] {
-  const it = ITEMS[id];
+  const { item, packed } = splitId(id);
+  const it = ITEMS[item];
+  if (packed && it?.outfit?.colors) return dyedColors(it.outfit.colors, packed, DYES);
   return it?.outfit?.colors ?? it?.furniture?.colors ?? it?.style?.colors ?? it?.potion?.colors ?? ITEM_COLORS[id] ?? [];
 }
 

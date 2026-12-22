@@ -265,7 +265,8 @@ Two scenarios check sizes for you (`node tools/play.mjs --port <port> --scenario
 - **Shop** `shop` (`full`): Tiendita de Tito: Comprar (`tiendita`), Vender (`sellable`, one or
   "Vender todo" with `sellMany` after a confirm that shows the total).
 - **Boutique** `boutique` (`full`): today's pieces (`boutique`), rarity, price, owned mark, buy
-  (`buy`) then offer "Ponérmelo".
+  (`buy`) then offer "Ponérmelo". Tabs Hoy, Catálogo (hearts, `wish`) and Pintar.
+- **Dye** `dye` (`bare`, world creator): Taller de color, the piece worn live (`setPreview`), `dye`.
 - **Mail** `mail` (`full`): letters newest first (`mailbox`), read (`readLetter`), take the gift
   (`claimLetter`), delete; the Cariñito for the twin.
 - **Garden** `garden` (`sheet`): this plot (`garden(save, env, pid, [plot])`): empty → pick a

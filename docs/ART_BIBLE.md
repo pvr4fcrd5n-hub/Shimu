@@ -109,6 +109,8 @@ markings. They must read as **our own toy line**.
   ours their own ear shapes, cheek tufts, tail forms and colour blocking.
 - Outfit anchors on the rig: `headTop`, `face`, `neck`, `body`, `back`, `handL`, `handR`,
   `feet`. Outfit pieces are small geometry sets attached to anchors.
+- Clothes on these bodies: soles cover the whole paw, a boot's cuff folds below the belly, wide skirts
+  are lined and push the arms out a little, a frog's eyes stay on top of any hood, a mane lies flat under a hat.
 
 ## 6. Materials and light
 

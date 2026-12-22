@@ -1,0 +1,213 @@
+/* Boutique: Catálogo, deseos and the craft table (prefix bq). The day's shelf is in Boutique.css. */
+.s-btq__panel { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+/* the three tabs fit a phone held upright */
+@media (max-width: 480px) {
+  .s-btq .k-tabs { gap: 6px; padding-inline: 0; }
+  .s-btq .k-tab { flex: 1 1 auto; justify-content: center; padding: 0 9px; gap: 4px; }
+}
+.s-btq__look img { scale: 1.28; }
+
+/* ── hearts ── */
+.bq-heart { display: grid; place-items: center; width: 52px; height: 52px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bq-heart__in { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--c-paper-hi); box-shadow: 0 2px 0 var(--c-paper-lip), 0 3px 8px rgb(var(--shadow-rgb) / 0.16); }
+.bq-heart svg { width: 24px; height: 24px; }
+.bq-heart path { fill: #fff; stroke: var(--c-berry); stroke-width: 2.2; stroke-linejoin: round; }
+.bq-heart.is-on path { fill: var(--c-berry); }
+.bq-heart.is-on .bq-heart__in { animation: k-bump 460ms var(--ease-spring) both; background: var(--c-berry-soft); }
+.bq-heart:active .bq-heart__in { transform: scale(0.9); }
+.bq-heart:focus-visible { outline: none; }
+.bq-heart:focus-visible .bq-heart__in { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* the big one of a sheet */
+.bq-want__heart { display: inline-flex; margin-right: 6px; }
+.bq-want__heart svg { width: 30px; height: 30px; }
+.bq-want__heart path { fill: var(--c-berry); }
+.bq-wished {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--r-lg);
+  background: var(--c-berry-soft);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.bq-wished__heart { flex: none; width: 34px; height: 34px; }
+.bq-wished__heart svg { display: block; width: 100%; height: 100%; animation: k-twinkle 2.4s var(--ease-in-out) infinite; }
+.bq-wished__heart path { fill: var(--c-berry); }
+.bq-wished.is-fresh .bq-wished__heart { animation: k-bump 520ms var(--ease-spring) both; }
+.bq-wished__text { flex: 1 1 auto; min-width: 0; text-align: left; }
+.bq-wished__text b { display: block; font-family: var(--font-display); font-weight: var(--fw-semi); color: var(--c-berry-ink); }
+.bq-wished__off { flex: none; min-width: 64px; min-height: var(--tap); padding: 0 12px; border-radius: var(--r-pill); font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); color: var(--ink-soft); background: rgb(255 255 255 / 0.65); cursor: pointer; }
+.bq-wished__off:active { transform: scale(0.96); }
+.bq-wished__off:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.bq-away { margin: 0; font-size: var(--fs-md); line-height: var(--lh-snug); text-align: center; text-wrap: balance; }
+.bq-away .k-icon { vertical-align: -6px; margin-right: 6px; }
+
+/* on the day's shelf */
+.s-btq__asked, .s-shop__new.bq-asked {
+  position: absolute;
+  z-index: 1;
+  top: -10px;
+  left: 50%;
+  right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 14px 4px 10px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  color: #fff;
+  background: var(--c-berry);
+  box-shadow: 0 3px 0 rgb(var(--shadow-rgb) / 0.2);
+  transform: translateX(-50%) rotate(-2deg);
+}
+.s-shop__new.bq-asked { top: 6px; width: auto; } /* (its card cuts what sticks out) */
+.s-btq__card.is-asked { background: linear-gradient(180deg, var(--c-berry-soft), var(--surface-raised) 62%); box-shadow: inset 0 0 0 3px var(--c-berry), var(--shadow-paper); }
+.s-btq__wish { position: absolute; z-index: 1; top: 10px; right: 10px; width: 26px; height: 26px; }
+.s-btq__wish svg { display: block; width: 100%; height: 100%; }
+.s-btq__wish path { fill: var(--c-berry); stroke: #fff; stroke-width: 1.6; }
+
+/* ── Mis deseos ── */
+.bq-cat { display: flex; flex-direction: column; gap: var(--sp-4); }
+.bq-wishes {
+  padding: var(--sp-3);
+  border-radius: var(--r-xl);
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.35) 0 6px, transparent 6px 14px),
+    var(--c-berry-soft);
+}
+.bq-wishes__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 8px; padding: 0 4px; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.bq-wishes__head b { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); color: var(--c-berry-ink); }
+.bq-wishes__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 560px; margin: 0 auto; }
+.bq-wish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 146px;
+  padding: 10px 4px 8px;
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: 0 3px 0 rgb(var(--shadow-rgb) / 0.12);
+  color: var(--ink);
+  font-family: var(--font-display);
+  text-align: center;
+  cursor: pointer;
+  animation: k-pop-in var(--dur-4) var(--ease-spring) both;
+}
+button.bq-wish:active { transform: scale(0.97); }
+button.bq-wish:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.bq-wish.is-here { box-shadow: inset 0 0 0 3px var(--c-berry), 0 3px 0 rgb(var(--shadow-rgb) / 0.12); }
+.bq-wish__heart { position: absolute; right: -6px; bottom: -4px; width: 28px; height: 28px; }
+.bq-wish__heart path { fill: var(--c-berry); stroke: #fff; stroke-width: 1.8; }
+.bq-wish__name { font-weight: var(--fw-semi); font-size: var(--fs-sm); line-height: 1.15; text-wrap: balance; }
+.bq-wish__when { display: inline-flex; align-items: center; gap: 3px; margin-top: auto; padding: 2px 9px 3px; border-radius: var(--r-pill); font-weight: var(--fw-semi); font-size: var(--fs-xs); line-height: 1.15; color: var(--c-berry-ink); background: var(--c-berry-soft); }
+.bq-wish.is-here .bq-wish__when { color: #fff; background: var(--c-berry); }
+.bq-wish.is-empty { justify-content: center; background: rgb(255 255 255 / 0.4); box-shadow: none; outline: 3px dashed rgb(232 106 158 / 0.4); outline-offset: -3px; cursor: default; }
+.bq-wish__hole { width: 54px; height: 54px; }
+.bq-wish__hole svg { display: block; width: 100%; height: 100%; }
+.bq-wish__hole path { fill: rgb(255 255 255 / 0.7); stroke: rgb(232 106 158 / 0.5); stroke-width: 1.6; stroke-dasharray: 3 2.4; }
+
+/* no wish yet: three small places, so that the clothes are in sight */
+.bq-wishes.is-none .bq-wish { min-height: 72px; padding: 6px; }
+.bq-wishes.is-none .bq-wish__hole { width: 42px; height: 42px; }
+
+/* ── only one part of the body ── */
+.bq-filter { display: flex; gap: 8px; margin: 0 -4px; padding: 4px 4px 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.bq-filter::-webkit-scrollbar { display: none; }
+.bq-filter__b { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--surface-raised); box-shadow: inset 0 0 0 2px var(--c-paper-line), 0 3px 0 var(--surface-lip); cursor: pointer; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); color: var(--ink-soft); -webkit-tap-highlight-color: transparent; }
+.bq-filter__b.is-all { width: auto; padding: 0 18px; border-radius: var(--r-pill); }
+.bq-filter__b.is-on { color: var(--c-berry-ink); background: var(--c-berry-soft); box-shadow: inset 0 0 0 3px var(--c-berry), 0 3px 0 var(--c-berry); }
+.bq-filter__b:active { transform: translateY(2px); }
+.bq-filter__b:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ── sets ── */
+/* (only the sets near the screen are laid out: a long list stays light on a phone) */
+.bq-set { content-visibility: auto; contain-intrinsic-size: auto calc(var(--rows) * 190px + 50px); margin: -8px -12px -8px; padding: 8px 12px 18px; }
+.bq-set__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 0 4px; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); color: var(--c-berry-ink); }
+.bq-set__h small { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 12px 3px; border-radius: var(--r-pill); font-size: var(--fs-sm); color: var(--ink-soft); background: var(--surface-sunken); }
+.bq-set__h small.is-all { color: var(--good-ink); background: var(--good-soft); }
+.bq-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+@media (min-width: 640px) { .bq-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px 12px; } }
+
+.bq-card { position: relative; display: flex; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--shadow-paper); }
+.bq-card.is-today { box-shadow: inset 0 0 0 3px var(--c-honey), var(--shadow-paper); }
+.bq-card.is-owned { background: linear-gradient(180deg, var(--good-soft), var(--surface-raised) 70%); }
+.bq-card__pick { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 176px; padding: 14px 5px 10px; border-radius: inherit; color: var(--ink); text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bq-card__pick:active { transform: scale(0.97); }
+.bq-card__pick:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.bq-card__heart { position: absolute; top: -8px; right: -8px; }
+.bq-lazy { display: block; flex: none; }
+.bq-card__name { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: 16px; line-height: 1.12; text-wrap: balance; overflow-wrap: break-word; }
+.bq-card__tag { display: inline-flex; align-items: center; min-height: 30px; margin-top: auto; padding: 1px 12px; border-radius: var(--r-pill); font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); background: var(--c-honey-soft); }
+.bq-card__tag.is-owned { color: var(--good-ink); background: var(--good-soft); }
+.bq-card__lvl { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-sm); line-height: 1; color: var(--ink-soft); }
+.bq-card__lvl.is-today { position: absolute; top: -7px; left: 8px; padding: 4px 11px 5px; border-radius: var(--r-pill); color: var(--c-honey-ink); background: var(--c-honey); transform: rotate(-4deg); }
+.bq-stamp { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; background: var(--c-leaf); box-shadow: 0 0 0 3px var(--c-paper-hi); transform: rotate(-8deg); }
+
+/* ── the craft table ── */
+.s-btq.is-table .k-panel__body {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 108px, rgb(154 107 79 / 0.13) 108px 110px),
+    linear-gradient(180deg, #FBE6BE, #F3D3A0);
+}
+.bq-table { display: flex; flex-direction: column; gap: var(--sp-3); }
+.bq-table__top { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 14px; border-radius: var(--r-lg); background: var(--c-paper-hi); box-shadow: 0 4px 0 rgb(154 107 79 / 0.3); }
+.bq-table__top p { margin: 0; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.bq-table__top b { display: block; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); color: var(--c-berry-ink); }
+.bq-table__pots { flex: none; display: flex; align-items: center; gap: 6px; }
+@media (max-width: 639px) { .bq-table__top { flex-direction: column; gap: 8px; text-align: center; } }
+.bq-pot { --pot: 46px; position: relative; display: grid; place-items: center; width: var(--pot); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(160deg, #FFFDF6, #F0DDBE); box-shadow: 0 4px 5px rgb(122 78 52 / 0.32); }
+.bq-pot__paint { position: relative; width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(90% 90% at 38% 28%, color-mix(in srgb, var(--paint) 82%, #fff), var(--paint) 58%); box-shadow: inset 0 3px 3px rgb(90 56 60 / 0.28), inset 0 -2px 0 rgb(255 255 255 / 0.3); }
+.bq-pot__paint::after { content: ''; position: absolute; left: 20%; top: 17%; width: 34%; height: 18%; border-radius: 50%; background: rgb(255 255 255 / 0.62); rotate: -28deg; }
+
+.bq-grid--paint { gap: 16px 10px; }
+/* each piece on its own sheet of paper, a little crooked, held with tape */
+.bq-sheet { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 154px; padding: 18px 6px 12px; border-radius: 10px; background: var(--c-paper-hi); box-shadow: 0 4px 0 rgb(154 107 79 / 0.26), 0 8px 14px rgb(122 78 52 / 0.14); rotate: var(--tilt); color: var(--ink); text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: rotate var(--dur-2) var(--ease-spring), transform var(--dur-2) var(--ease-spring); }
+.bq-sheet::before { content: ''; position: absolute; top: -8px; left: 50%; width: 46px; height: 18px; margin-left: -23px; border-radius: 3px; background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.4) 0 4px, transparent 4px 9px), var(--c-sky); opacity: 0.9; rotate: -3deg; }
+.bq-sheet:nth-child(3n)::before { background-color: var(--c-lemon, #FFE27A); }
+.bq-sheet:nth-child(3n + 2)::before { background-color: var(--c-berry-soft); }
+.bq-sheet:active { rotate: 0deg; transform: scale(0.97); }
+.bq-sheet:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.bq-sheet__mark { position: absolute; right: -14px; bottom: -10px; width: 44px; height: 44px; }
+.bq-splat { display: block; overflow: visible; }
+.bq-sheet__mark .bq-splat { width: 100%; height: 100%; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff); }
+.bq-sheet__on { margin-top: auto; padding: 1px 11px 2px; border-radius: var(--r-pill); font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-sm); color: var(--c-berry-ink); background: var(--c-berry-soft); }
+
+/* ── a phone on its side ── */
+@media (max-height: 519px) and (min-width: 560px) {
+  /* the words on the left, the three places beside them */
+  .bq-wishes { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 12px; }
+  .bq-wishes__head { display: block; margin: 0; }
+  .bq-wishes__head b { display: block; }
+  .bq-wishes__row { width: 100%; max-width: none; }
+  .bq-wishes.is-none { grid-template-columns: 1fr; }
+  .bq-wishes.is-none .bq-wishes__head b { display: inline; margin-right: 10px; }
+  .bq-wishes.is-none .bq-wishes__row { display: none; }
+  .bq-wish { display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; justify-items: start; column-gap: 12px; row-gap: 3px; min-height: 76px; padding: 6px 8px; text-align: left; }
+  .bq-wish .s-ppl__pic { grid-row: 1 / 3; --d: 54px !important; }
+  .bq-wish__name { align-self: end; }
+  .bq-wish__when { margin: 0; }
+  .bq-wish.is-empty { display: flex; justify-content: center; }
+  .bq-wish__hole { width: 42px; height: 42px; }
+  .bq-cat, .bq-table { gap: var(--sp-3); }
+  /* the picture on the left, everything to know on the right */
+  .s-btq__sheet .s-btq__detail { row-gap: 8px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .s-btq__sheet .s-btq__detail > * { grid-column: 2; }
+  .s-btq__sheet .s-btq__detail > .s-btq__stage { grid-column: 1; grid-row: 1 / 6; gap: var(--sp-2); }
+  .s-btq__sheet .s-btq__stage .s-btq__look { width: 128px; height: 164px; }
+  .s-btq__sheet .s-btq__stage > .s-ppl__pic { --d: 92px !important; margin-left: -26px; }
+  .s-btq__sheet .s-btq__facts { justify-content: flex-start; }
+  .s-shop__detail:has(.bq-want, .bq-wished) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 16px; }
+  .s-shop__detail:has(.bq-want, .bq-wished) > * { grid-column: 2; margin: 0; }
+  .s-shop__detail:has(.bq-want, .bq-wished) > .s-ppl__pic { grid-column: 1; grid-row: 1 / 6; --d: 150px !important; }
+  .s-shop__sheet .bq-wished__heart, .s-shop__detail .bq-wished__heart, .s-btq__detail .bq-wished__heart { display: none; }
+  .bq-away { text-align: left; }
+}

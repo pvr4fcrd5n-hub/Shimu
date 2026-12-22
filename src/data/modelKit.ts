@@ -97,6 +97,43 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'sandals', slot: 'feet', es: 'huaraches', colors: ['correas'] },
   { id: 'socks', slot: 'feet', es: 'calcetas de rayas', colors: ['calceta', 'rayas'] },
   { id: 'slippers', slot: 'feet', es: 'pantuflas esponjosas', colors: ['pantufla', 'pompón'] },
+  // ── the big wardrobe (src/engine/critter/outfits/{costumes,gala,hero,stage,winter}.ts) ──
+  { id: 'hood_dino', slot: 'head', es: 'capucha de dinosaurio con ojos y picos', colors: ['capucha', 'picos', 'dientes'] },
+  { id: 'hood_shark', slot: 'head', es: 'capucha de tiburón', colors: ['tiburón', 'panza y dientes', 'aleta'] },
+  { id: 'hair_ribbons', slot: 'head', es: 'corona de flores de papel con trenzas de listones', colors: ['flores', 'listón', 'listón 2'] },
+  { id: 'hat_moon', slot: 'head', es: 'diadema con luna y gotas', colors: ['diadema', 'gotas'] },
+  { id: 'hat_beret', slot: 'head', es: 'boina con estrella', colors: ['boina', 'estrella'] },
+  { id: 'hat_cowboy', slot: 'head', es: 'sombrero vaquero', colors: ['sombrero', 'banda', 'estrella'] },
+  { id: 'earmuffs', slot: 'head', es: 'orejeras de peluche', colors: ['diadema', 'peluche'] },
+  { id: 'mask_hero', slot: 'face', es: 'antifaz', colors: ['antifaz', 'orilla'] },
+  { id: 'rebozo', slot: 'neck', es: 'rebozo tejido con flecos', colors: ['rebozo', 'rayas', 'rayas 2'] },
+  { id: 'onesie', slot: 'body', es: 'pijama de una pieza con panza', colors: ['pijama', 'panza', 'botones'] },
+  { id: 'dress_folk', slot: 'body', es: 'vestido muy amplio con listones', colors: ['vestido', 'listón', 'listón 2', 'listón 3'] },
+  { id: 'gown', slot: 'body', es: 'vestido de gala de pétalos con estrellas', colors: ['pétalos de abajo', 'pétalos de arriba', 'estrellas'] },
+  { id: 'suit_hero', slot: 'body', es: 'traje con cinturón y estrella que brinca', colors: ['traje', 'detalles', 'estrella'] },
+  { id: 'dress_bubble', slot: 'body', es: 'vestido globo de rayas', colors: ['franjas', 'franjas 2', 'cuello'] },
+  { id: 'jacket', slot: 'body', es: 'chamarra abierta con estrellas', colors: ['chamarra', 'playera', 'estrellas'] },
+  { id: 'vest_fringe', slot: 'body', es: 'chaleco con flecos y camisa de cuadros', colors: ['chaleco', 'camisa', 'costuras'] },
+  { id: 'coat_fluffy', slot: 'body', es: 'abrigo con orillas de peluche', colors: ['abrigo', 'peluche', 'botones'] },
+  { id: 'tail_dino', slot: 'back', es: 'cola rellena con picos', colors: ['cola', 'picos', 'panza'] },
+  { id: 'cape_hero', slot: 'back', es: 'capa corta que siempre vuela', colors: ['capa', 'forro y estrella'] },
+  { id: 'wings_bee', slot: 'back', es: 'alitas transparentes que zumban', colors: ['alas', 'orilla'] },
+  { id: 'surfboard', slot: 'hand', es: 'tabla de surf con una ola', colors: ['tabla', 'ola', 'sol'] },
+  { id: 'fan', slot: 'hand', es: 'abanico abierto', colors: ['abanico', 'varillas', 'encaje'] },
+  { id: 'honey_pot', slot: 'hand', es: 'tarrito de miel con palito', colors: ['tarro', 'miel', 'corazón'] },
+  { id: 'guitar_star', slot: 'hand', es: 'guitarra eléctrica de estrella', colors: ['guitarra', 'placa', 'mástil'] },
+  { id: 'cocoa_mug', slot: 'hand', es: 'taza de chocolate con bombones', colors: ['taza', 'copos'] },
+  { id: 'kite', slot: 'hand', es: 'papalote con cola de moños', colors: ['papalote', 'papalote 2', 'cola'] },
+  { id: 'flower_bunch', slot: 'hand', es: 'ramo de flores', colors: ['flores', 'flores 2', 'papel'] },
+  { id: 'camera_toy', slot: 'hand', es: 'cámara de juguete', colors: ['cámara', 'tapa', 'botón'] },
+  { id: 'slippers_claw', slot: 'feet', es: 'pantuflas con garritas', colors: ['pantufla', 'garras'] },
+  { id: 'flippers', slot: 'feet', es: 'aletas para nadar', colors: ['aletas', 'correa'] },
+  { id: 'shoes_dance', slot: 'feet', es: 'zapatos de tacón bajo con moño', colors: ['zapato', 'moño'] },
+  { id: 'shoes_glass', slot: 'feet', es: 'zapatillas de cristal', colors: ['cristal', 'piedra'] },
+  { id: 'boots_hero', slot: 'feet', es: 'botas con doblez y alitas', colors: ['botas', 'doblez'] },
+  { id: 'sneakers_high', slot: 'feet', es: 'botines con plataforma', colors: ['botín', 'plataforma', 'agujetas'] },
+  { id: 'boots_cowboy', slot: 'feet', es: 'botas vaqueras de punta', colors: ['botas', 'costuras', 'suela'] },
+  { id: 'ice_skates', slot: 'feet', es: 'patines de hielo', colors: ['bota', 'cuchilla', 'agujetas'] },
 ];
 
 export interface ThingModel {
@@ -341,6 +378,20 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),
   F('fu_nochebuena', 'surface', 1, 1, 0.4, 'flor de nochebuena en maceta', 'poinsettia', ['maceta', 'flor', 'hojas']),
   F('fu_pinata', 'floor', 1, 1, 1.2, 'piñata de estrella colgada de un soporte', 'piñata', ['piñata', 'picos', 'flecos']),
+  // ── Cuarto de Castillo (src/engine/models/furniture/castle.ts) ──
+  F('fu_bed_castle', 'floor', 2, 3, 1.5, 'cama de castillo: dos torres, dosel de media carpa con corona y piecera de almenas', 'castle bed', ['piedra', 'tela', 'cobija y techos'], { seat: true }),
+  F('fu_throne', 'floor', 2, 2, 1.15, 'trono dorado lleno de cojines, con una corona arriba', 'throne', ['terciopelo', 'cojines', 'joyas'], { seat: true }),
+  F('fu_mirror_magic', 'floor', 2, 1, 1.3, 'espejo de pie ovalado: en su vidrio suben estrellitas', 'magic mirror', ['marco', 'cielo', 'joyas']),
+  F('fu_candelabra', 'floor', 1, 1, 1.1, 'candelabro alto de cinco velas con estrellas en lugar de flamas', 'candle holder', ['metal', 'velas', 'estrellas'], { glow: true }),
+  F('fu_shield', 'wallhang', 2, 1, 0.75, 'escudo de la isla con faro, palmera y mar, banderines y listón', 'shield', ['campo', 'orilla', 'listón']),
+  F('fu_dragon_plush', 'floor', 2, 2, 0.5, 'dragón de peluche dormido, enroscado en su cojín', 'dragon', ['dragón', 'panza', 'alas y cojín']),
+  // ── Cuarto de Dinosaurios (src/engine/models/furniture/dino.ts) ──
+  F('fu_bed_egg', 'floor', 3, 3, 0.95, 'cama dentro de un cascarón roto, sobre un nido de ramitas', 'egg bed', ['cascarón', 'manchas', 'cobija'], { seat: true }),
+  F('fu_lamp_volcano', 'surface', 1, 1, 0.46, 'lámpara de volcán con lava que brilla y chispas que suben', 'volcano lamp', ['volcán', 'lava', 'nube'], { glow: true }),
+  F('fu_chair_print', 'floor', 2, 2, 0.95, 'silla con respaldo de huella de dinosaurio y patas con garritas', 'dino chair', ['huella', 'cojín', 'garras'], { seat: true }),
+  F('fu_fossil', 'wallhang', 2, 1, 0.75, 'fósil de un dinosaurio contento en su piedra', 'fossil', ['piedra', 'huesos']),
+  F('fu_plant_giant', 'floor', 2, 2, 1.55, 'planta gigante con helechos enroscados en una maceta de cascarón', 'giant plant', ['maceta', 'hojas', 'flor']),
+  F('fu_table_roots', 'floor', 2, 2, 0.5, 'mesa de tronco antiguo con raíces, musgo y un huevito en su hueco', 'tree stump table', ['corteza', 'madera', 'huevo'], { top: 0.5 }),
 ];
 
 /**
@@ -402,8 +453,8 @@ export const FENCE_PATTERNS: readonly string[] = ['picket', 'hedge', 'stone', 'b
 export const GROUND_PATTERNS: readonly string[] = ['lawn', 'meadow', 'clover', 'sand', 'pebbles', 'deck', 'flagstone', 'leaves', 'stardust'];
 
 /** Wallpaper and floor patterns the room shader can draw (ItemDef.style.pattern). */
-export const WALL_PATTERNS: readonly string[] = ['plain', 'stripes', 'dots', 'stars', 'clouds', 'waves', 'leaves', 'hearts', 'checks', 'rainbow'];
-export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'checks', 'carpet', 'petate', 'hex', 'clouds', 'sand'];
+export const WALL_PATTERNS: readonly string[] = ['plain', 'stripes', 'dots', 'stars', 'clouds', 'waves', 'leaves', 'hearts', 'checks', 'rainbow', 'blocks', 'jungle'];
+export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'checks', 'carpet', 'petate', 'hex', 'clouds', 'sand', 'royal', 'tracks'];
 
 export const ALL_ITEM_MODEL_IDS: readonly string[] = [
   ...OUTFIT_MODELS.map(m => m.id),

@@ -28,7 +28,7 @@ interface Opts {
   fiesta?: boolean;
 }
 
-function fu(id: string, shape: string, name: string, colors: Hex[], rarity: Rarity, opts: Opts = {}): ItemDef {
+export function fu(id: string, shape: string, name: string, colors: Hex[], rarity: Rarity, opts: Opts = {}): ItemDef {
   const m = SHAPES.get(shape);
   if (!m) throw new Error(`furniture ${id}: unknown shape ${shape}`);
   if (colors.length !== m.colors.length) throw new Error(`furniture ${id}: ${m.colors.length} colours expected`);
@@ -294,7 +294,7 @@ export const STARTER_ROOM: { item: ItemId; x: number; z: number; rot: 0 | 1 | 2 
 
 // ───────────────────────── Papel tapiz and Piso (Castor) ─────────────────────────
 
-function style(id: string, kind: 'wall' | 'floor', name: string, pattern: string, colors: Hex[], rarity: 1 | 2, price: number, minLevel: number): ItemDef {
+export function style(id: string, kind: 'wall' | 'floor', name: string, pattern: string, colors: Hex[], rarity: 1 | 2, price: number, minLevel: number): ItemDef {
   const known = kind === 'wall' ? WALL_PATTERNS : FLOOR_PATTERNS;
   if (!known.includes(pattern)) throw new Error(`${id}: unknown ${kind} pattern ${pattern}`);
   return { id, kind, name, rarity, price, minLevel, sources: ['shop'], style: { pattern, colors } };

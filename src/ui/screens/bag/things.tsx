@@ -4,6 +4,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import type { BoxTier, ItemId, OutfitSlot, Rarity } from '../../../core/types';
+import { splitId } from '../../../core/dye';
 import { useApp, useThumb } from '../../app/context';
 import { ItemTile, RARITY_NAMES, cx, type IconName, type Tone } from '../../kit';
 import './things.css';
@@ -52,10 +53,10 @@ export interface ThingTileProps {
   class?: string;
 }
 
-/** ItemTile with the item's 3D thumbnail, rarity and name taken from the catalog. */
+/** ItemTile with the item's 3D thumbnail, rarity and name taken from the catalog. `item` may be a drawing id (a painted piece, core/dye.ts). */
 export function ThingTile({ item, size = 'md', thumbSize, label, showLabel, count, isNew, locked, selected, owned, silhouette, art, onClick, class: cls }: ThingTileProps) {
   const app = useApp();
-  const def = app.game.data.items[item];
+  const def = app.game.data.items[splitId(item).item];
   const px = thumbSize ?? (size === 'lg' ? 128 : size === 'sm' ? 72 : 96);
   const thumb = useThumb(art ? null : { kind: 'item', item, size: px });
   const rarity = (def?.rarity ?? 1) as Rarity;

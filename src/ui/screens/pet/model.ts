@@ -12,7 +12,7 @@ export function petLookOf(info: PetInfo | null | undefined): PetLook | null {
   if (!info || info.state === 'none' || !info.species) return null;
   return {
     stage: info.state === 'egg' ? 'egg' : 'pet', species: info.species, variant: info.variant, grow: info.grow,
-    outfit: info.outfit, asks: info.state === 'pet' ? info.asks : null,
+    outfit: info.drawn, asks: info.state === 'pet' ? info.asks : null,
   };
 }
 

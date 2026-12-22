@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { boxList } from '../../core/selectors';
+import { drawnOutfit } from '../../core/dye';
 import type { BoxInstance, BoxLoot, Rarity } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
@@ -42,7 +43,7 @@ function BoxScreen({ props, close }: ScreenComponentProps<'box'>) {
   const [wallet, setWallet] = useState(pearls); // what the chip shows (lags until the pearls land)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   // the player's own animal, shown once the box is open so "Ponérmelo" can be seen working
-  const meThumb = useThumb(profile && phase === 'done' ? { kind: 'avatar', avatar: profile.avatar, outfit: profile.outfit, pose: 'full', size: 224 } : null);
+  const meThumb = useThumb(profile && phase === 'done' ? { kind: 'avatar', avatar: profile.avatar, outfit: drawnOutfit(profile, profile.outfit), pose: 'full', size: 224 } : null);
   const lastMe = useRef<string | undefined>(undefined);
   if (meThumb) lastMe.current = meThumb;
   const pearlRow = useRef<HTMLDivElement>(null);

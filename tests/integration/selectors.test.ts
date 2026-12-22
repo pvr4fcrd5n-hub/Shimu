@@ -180,7 +180,7 @@ describe('world, friends and progress selectors', () => {
   it('boutique and Tiendita rows say what the kid can buy', () => {
     const t = setup();
     const rows = sel.boutique(...S(t), t.pid);
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(10);
     expect(rows.every(r => r.affordable === r.price <= 30 && r.canBuy === r.affordable)).toBe(true);
     const cheap = sel.tiendita(...S(t), t.pid).find(r => r.item === 'seed_daisy')!;
     expect(cheap).toMatchObject({ price: 10, owned: 0, canBuy: true, kind: 'seed' });

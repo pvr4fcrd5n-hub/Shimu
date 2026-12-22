@@ -442,9 +442,9 @@ describe('furniture (Muebles)', () => {
   const shape = new Map(FURNITURE_MODELS.map(m => [m.id, m]));
   const fiestaShapes = ['fu_fiesta_tree', 'fu_gifts', 'fu_nochebuena', 'fu_pinata', 'fu_wreath', 'fu_lantern_paper', 'fu_snow_globe'];
 
-  it('about 145 pieces with fu_ ids, each copying its shape from the model kit', () => {
+  it('about 165 pieces with fu_ ids, each copying its shape from the model kit', () => {
     expect(furniture.length).toBeGreaterThanOrEqual(100);
-    expect(furniture.length).toBeLessThanOrEqual(150);
+    expect(furniture.length).toBeLessThanOrEqual(175);
     expect(furnitureItems().map(i => i.id)).toEqual(furniture.map(i => i.id));
     for (const f of furniture) {
       expect(f.id, f.id).toMatch(/^fu_[a-z0-9_]+$/);
@@ -753,9 +753,10 @@ describe('garden (Mi jardín): pieces, fences and grounds', () => {
 });
 
 describe('furniture sets (Colecciones)', () => {
-  it('six sets of 5–6 existing furniture pieces and the captain\'s ten treasures, tagged, no piece in two sets', () => {
+  it('eight sets of 5–6 existing furniture pieces and the captain\'s ten treasures, tagged, no piece in two sets', () => {
     expect(furnitureCollections.map(c => c.name)).toEqual([
       'Cuarto de Nubes', 'Cuarto Marino', 'Cuarto del Bosque', 'Cuarto Estelar', 'Cuarto de Juegos', 'Tesoros del Capitán', 'Cuarto de Posada',
+      'Cuarto de Castillo', 'Cuarto de Dinosaurios',
     ]);
     const all = furnitureCollections.flatMap(c => c.pieces);
     expect(new Set(all).size).toBe(all.length);
@@ -792,6 +793,8 @@ describe('furniture sets (Colecciones)', () => {
     expect(models('Cuarto Estelar')).toEqual(['fu_lamp_star', 'fu_poster_star', 'fu_rug_star', 'fu_star_jar', 'fu_telescope', 'fu_wall_stars']);
     expect(models('Cuarto de Juegos')).toEqual(['fu_blocks', 'fu_rocking_horse', 'fu_teddy', 'fu_tent', 'fu_toy_chest', 'fu_train']);
     expect(models('Cuarto de Posada')).toEqual(['fu_fiesta_tree', 'fu_gifts', 'fu_lantern_paper', 'fu_nochebuena', 'fu_pinata', 'fu_wreath']);
+    expect(models('Cuarto de Castillo')).toEqual(['fu_bed_castle', 'fu_candelabra', 'fu_dragon_plush', 'fu_mirror_magic', 'fu_shield', 'fu_throne']);
+    expect(models('Cuarto de Dinosaurios')).toEqual(['fu_bed_egg', 'fu_chair_print', 'fu_fossil', 'fu_lamp_volcano', 'fu_plant_giant', 'fu_table_roots']);
   });
 });
 

@@ -376,8 +376,8 @@ export interface WorldApi {
 
   /** The player's look. Applies live in every mode. */
   setPlayer(avatar: AvatarSpec, outfit: EquippedOutfit): void;
-  /** Avatar shown in 'creator' mode. */
-  setPreview(avatar: AvatarSpec, outfit?: EquippedOutfit): void;
+  /** Avatar shown in 'creator' mode. `near`: look closer, at the height `y` (metres), with `tall` metres in the free area (left out = the whole avatar). */
+  setPreview(avatar: AvatarSpec, outfit?: EquippedOutfit, near?: { y: number; tall: number }): void;
   /** Other profiles strolling on the island (the twin), each with their pet if it has hatched. */
   setVisitors(list: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; pet?: PetLook }[]): void;
   /** The player's own pet: once hatched it walks behind the player in 'explore'. null = none. */

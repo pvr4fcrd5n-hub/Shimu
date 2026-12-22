@@ -19,6 +19,7 @@ import type { App } from '../ui/app/context';
 import { onScreensDefined, screenDef } from '../ui/app/screens';
 import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
 import { potionOn } from '../core/potions';
+import { dressed } from '../core/dye';
 import { wildBook } from '../core/library';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
@@ -129,8 +130,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const layout = islandLayout(wantIsland);
 
     // looks
-    const lookKey = p ? JSON.stringify([p.avatar, p.outfit]) : '';
-    if (p && lookKey !== keys.look) { keys.look = lookKey; world.setPlayer(p.avatar, p.outfit); }
+    const worn = p ? dressed(save, p.id) : {};
+    const lookKey = p ? JSON.stringify([p.avatar, worn]) : '';
+    if (p && lookKey !== keys.look) { keys.look = lookKey; world.setPlayer(p.avatar, worn); }
     // Mi mascota: a hatched pet trots behind its player, and behind each sibling who has one
     const myPet = p ? petLookOf(petOf(save, env, p.id)) : null;
     const petKey = JSON.stringify(myPet);
@@ -311,7 +313,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const save = game.store.get();
     let track: MusicTrack | null;
     if (!active(save) || top === 'title' || top === 'creator') track = 'title';
-    else if (top === 'shop' || top === 'boutique' || top === 'premios') track = 'shop';
+    else if (top === 'shop' || top === 'boutique' || top === 'dye' || top === 'premios') track = 'shop';
     else if (top === 'map') track = 'balloon_ride';
     else if (top === 'library' || top === 'cinema') track = 'home_night'; // always early night in there
     else {
@@ -369,8 +371,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     const pet = petLookOf(petOf(save, env, owner.id));
     const scene: RoomScene = {
       room,
-      owner: { name: owner.name, avatar: owner.avatar, outfit: owner.outfit },
-      ...(visiting && me ? { guest: { name: me.name, avatar: me.avatar, outfit: me.outfit } } : {}),
+      owner: { name: owner.name, avatar: owner.avatar, outfit: dressed(save, owner.id) },
+      ...(visiting && me ? { guest: { name: me.name, avatar: me.avatar, outfit: dressed(save, me.id) } } : {}),
       ...(pet ? { pet } : {}),
       edit,
     };

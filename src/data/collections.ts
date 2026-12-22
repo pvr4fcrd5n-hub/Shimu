@@ -14,7 +14,9 @@
  */
 import type { CollectionDef, ItemDef, Reward } from '../core/types';
 import { FIESTA, LEVEL_GIFTS, POOL_SETS, TEAM } from './items/outfits';
+import { WARDROBE_SETS } from './items/wardrobe';
 import { FURNITURE_SETS } from './items/furniture';
+import { ROOM_SETS } from './items/rooms';
 import { GARDEN_SETS } from './items/garden';
 
 interface Meta { id: string; name: string; theme: string; extra?: Partial<Reward> }
@@ -56,9 +58,22 @@ const META: Meta[] = [
   // ── garden sets (theme `garden:<look>`; furniture too, for the garden) ──
   { id: 'col_garden_cuento', name: 'Jardín de Cuento', theme: 'garden:cuento' },
   { id: 'col_garden_juegos', name: 'Patio de Juegos', theme: 'garden:juegos' },
+  // ── the big wardrobe (items/wardrobe.ts) ──
+  { id: 'col_dino', name: 'Dinosaurio Dormilón', theme: 'dino' },
+  { id: 'col_shark', name: 'Tiburón Buena Onda', theme: 'shark' },
+  { id: 'col_folklor', name: 'Baile de Listones', theme: 'folklor' },
+  { id: 'col_gala', name: 'Noche de Gala', theme: 'gala' },
+  { id: 'col_super', name: 'Súper Brinco', theme: 'super' },
+  { id: 'col_bee', name: 'Abejita Trabajadora', theme: 'bee' },
+  { id: 'col_rock', name: 'Banda de Garage', theme: 'rock' },
+  { id: 'col_ranch', name: 'Rancho Feliz', theme: 'ranch' },
+  { id: 'col_skate', name: 'Patinaje de Invierno', theme: 'skate' },
+  // ── two more rooms (items/rooms.ts) ──
+  { id: 'col_room_castillo', name: 'Cuarto de Castillo', theme: 'room:castillo' },
+  { id: 'col_room_dino', name: 'Cuarto de Dinosaurios', theme: 'room:dino' },
 ];
 
-const PIECES: Record<string, ItemDef[]> = { ...POOL_SETS, col_team: TEAM, col_fiesta: FIESTA, col_aurora: LEVEL_GIFTS, ...FURNITURE_SETS, ...GARDEN_SETS };
+const PIECES: Record<string, ItemDef[]> = { ...POOL_SETS, ...WARDROBE_SETS, col_team: TEAM, col_fiesta: FIESTA, col_aurora: LEVEL_GIFTS, ...FURNITURE_SETS, ...ROOM_SETS, ...GARDEN_SETS };
 
 export const COLLECTION_BONUS = { base: 20, perRarity: 10, xp: 25 } as const;
 

@@ -5,6 +5,7 @@
  * With `props.profile` it changes that player's look (`relookProfile`) and skips the name.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { drawnOutfit } from '../../core/dye';
 import type { AvatarSpec, SpeciesId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useSave } from '../app/context';
@@ -76,7 +77,7 @@ function CreatorScreen({ props, close }: ScreenComponentProps<'creator'>) {
   const [busy, setBusy] = useState(false);
 
   // the 3D studio shows every change at once
-  useEffect(() => { app.world.setPreview(look, editing?.outfit); }, [look]);
+  useEffect(() => { app.world.setPreview(look, editing ? drawnOutfit(editing, editing.outfit) : undefined); }, [look]);
 
   const steps: Step[] = editing ? ['species', 'colors'] : ['species', 'colors', 'name'];
   const at = steps.indexOf(step);

@@ -13,6 +13,7 @@
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
 import type { HomePlace, ItemDef, ItemId, NpcId, PlacedFurniture, Profile, ProfileId, RoomState, SaveFile } from './types';
+import { askedToday, isIndoor, isOutdoor, withAsked } from './wishes';
 import {
   bumpStat, clone, freeCopies, gardenSizeFor, getProfile, itemDef, itemInSeason, owned, shelfFor, sizeStage, spendPearls,
 } from './common';
@@ -394,7 +395,8 @@ export function furnitureShopStock(save: SaveFile, ctx: Ctx, profileId: ProfileI
   const rot = furnitureRotation(ctx);
   const seasonal = rot.seasonal.filter(lvl).slice(0, CONFIG.room.shopSeasonMax);
   const regular = shelfFor(rot.regular, p, CONFIG.room.shopSize, CONFIG.room.shopNewFirst);
-  return [...seasonal, ...regular].map(d => ({ item: d.id, price: d.price!, owned: owned(p, d.id) }));
+  const asked = askedToday(p, ctx, isIndoor);
+  return withAsked([...seasonal, ...regular], asked).map(d => ({ item: d.id, price: d.price!, owned: owned(p, d.id), ...(d === asked ? { asked: true } : {}) }));
 }
 
 /** The day's order of garden pieces (before the level filter), the same for every player; seasonal ones first, as with the furniture. */
@@ -416,7 +418,8 @@ export function gardenShopStock(save: SaveFile, ctx: Ctx, profileId: ProfileId):
   const rot = gardenRotation(ctx);
   const seasonal = rot.seasonal.filter(lvl).slice(0, CONFIG.room.shopSeasonMax);
   const regular = shelfFor(rot.regular, p, CONFIG.garden.shopSize, CONFIG.garden.shopNewFirst);
-  return [...seasonal, ...regular].map(d => ({ item: d.id, price: d.price!, owned: owned(p, d.id) }));
+  const asked = askedToday(p, ctx, isOutdoor);
+  return withAsked([...seasonal, ...regular], asked).map(d => ({ item: d.id, price: d.price!, owned: owned(p, d.id), ...(d === asked ? { asked: true } : {}) }));
 }
 
 /** The day's wallpaper/floor order (before the level filter), the same for every player. */

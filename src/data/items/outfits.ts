@@ -29,7 +29,7 @@ interface PieceOpts {
 
 const SLOT_OF = new Map(OUTFIT_MODELS.map(m => [m.id, m.slot]));
 
-function piece(id: string, name: string, model: string, colors: Hex[], rarity: Rarity, opts: PieceOpts = {}): ItemDef {
+export function piece(id: string, name: string, model: string, colors: Hex[], rarity: Rarity, opts: PieceOpts = {}): ItemDef {
   const slot = SLOT_OF.get(model);
   if (!slot) throw new Error(`outfit ${id}: unknown model ${model}`);
   const sources: ItemSource[] = opts.sources ?? (opts.shop ? ['box', 'shop'] : ['box']);
@@ -47,7 +47,7 @@ function piece(id: string, name: string, model: string, colors: Hex[], rarity: R
   return def;
 }
 
-function set(collection: string, pieces: ItemDef[]): ItemDef[] {
+export function set(collection: string, pieces: ItemDef[]): ItemDef[] {
   for (const p of pieces) p.outfit!.collection = collection;
   return pieces;
 }

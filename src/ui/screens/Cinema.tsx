@@ -14,6 +14,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { FilmResult } from '../../core/cinema';
 import { cinema, pet as petOf, readAloud, storyFamily, type FilmInfo } from '../../core/selectors';
+import { dressed } from '../../core/dye';
 import { petLook } from '../../data/pets';
 import { loadStory, type Story } from '../../data/stories';
 import { familyCast, familyNames } from '../../data/stories/family';
@@ -51,7 +52,7 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
     const p = pid ? s.profiles[pid] : undefined;
     if (!p) return null;
     const q = petOf(s, env, p.id);
-    return { name: p.name, avatar: p.avatar, outfit: p.outfit, pet: q && q.state === 'pet' && q.species ? { look: petLook(q.species, q.variant, q.grow), outfit: q.outfit } : null };
+    return { name: p.name, avatar: p.avatar, outfit: dressed(s, p.id), pet: q && q.state === 'pet' && q.species ? { look: petLook(q.species, q.variant, q.grow), outfit: q.drawn } : null };
   }, [pid]);
   const kin = useSave(s => storyFamily(s), []);
   const aloud = useSave(s => (pid ? readAloud(s, pid) : false), [pid]);

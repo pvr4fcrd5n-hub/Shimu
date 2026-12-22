@@ -11,11 +11,13 @@ import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, shelfFor
 import { grantReward } from './economy';
 import { furnitureShopStock, gardenShopStock, gardenStyleShopStock, styleShopStock } from './home';
 import { ensureDay } from './quests';
+import { askedToday, isClothes, wishGranted, withAsked } from './wishes';
 import { uid } from './util/id';
 import { createRng, seedFrom } from './util/rng';
 import { dayKey, weekStart } from './util/time';
 
-export interface StockEntry { item: ItemId; price: number; owned: number }
+/** `asked`: the piece the player wished for (core/wishes.ts), first on the shelf. */
+export interface StockEntry { item: ItemId; price: number; owned: number; asked?: boolean }
 
 /** The day's full Boutique order (before the level filter): same for every profile. */
 export function boutiqueRotation(ctx: Ctx): ItemDef[] {
@@ -27,14 +29,15 @@ export function boutiqueRotation(ctx: Ctx): ItemDef[] {
 }
 
 /**
- * Today's 8 Boutique pieces for a profile: the shared rotation, keeping the pieces its level allows,
- * with unowned pieces of its newest shop tier first (common.shelfFor).
+ * Today's Boutique pieces for a profile: the shared rotation, keeping the pieces its level allows,
+ * with unowned pieces of its newest shop tier first (common.shelfFor). A wished piece comes before them.
  */
 export function boutiqueStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): StockEntry[] {
   const p = getProfile(save, profileId);
   if (!p) return [];
-  return shelfFor(boutiqueRotation(ctx), p, CONFIG.prices.boutiqueSize, CONFIG.prices.boutiqueNewFirst)
-    .map(d => ({ item: d.id, price: d.price!, owned: p.inventory[d.id] ?? 0 }));
+  const asked = askedToday(p, ctx, isClothes);
+  return withAsked(shelfFor(boutiqueRotation(ctx), p, CONFIG.prices.boutiqueSize, CONFIG.prices.boutiqueNewFirst), asked)
+    .map(d => ({ item: d.id, price: d.price!, owned: p.inventory[d.id] ?? 0, ...(d === asked ? { asked: true } : {}) }));
 }
 
 export function tienditaStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): StockEntry[] {
@@ -69,6 +72,7 @@ export function buyItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: It
   const cost = entry.price * n;
   if (!spendPearls(p, cost)) return fail('not_enough_pearls');
   addItem(ctx, p, item, n);
+  wishGranted(p, ctx, item, 'asked' in entry && entry.asked === true);
   p.stats.pearlsSpent = (p.stats.pearlsSpent ?? 0) + cost;
   return ok({ spent: cost });
 }

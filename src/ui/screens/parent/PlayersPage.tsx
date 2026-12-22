@@ -9,6 +9,7 @@ import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Sheet, TextField, formatNumber, uiSound } from '../../kit';
 import { ChildAvatar, Choices, Note, notify } from './common';
 import { StoryFamilyCard } from './StoryFamilyCard';
+import { WishLine } from './WishLine';
 import { isLinkedSave, reachesLater } from '../../cloud/elsewhere';
 
 /** Estilo de juego (GAME_DESIGN §8): what changes for the player, one line each. */
@@ -66,6 +67,7 @@ export function PlayersPage() {
                 <span><Icon name="pearl" size={22} />{formatNumber(wallets[p.id]?.pearls ?? 0)}</span>
                 <span><Icon name="star" size={22} />{formatNumber(wallets[p.id]?.stars ?? 0)}</span>
               </div>
+              <WishLine pid={p.id} />
               {!p.here && <p class="s-parent__away"><Icon name="cloud" size={20} />Juega en otro dispositivo. Los cambios le llegan allá la próxima vez que se conecte.</p>}
             </div>
             <Choices

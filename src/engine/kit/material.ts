@@ -172,6 +172,8 @@ export const MAT = {
   plush: softMaterial({ wrap: 0.65, rim: 1.4 }),
   /** Double-sided thin things (leaves, flags, wings). */
   thin: softMaterial({ wrap: 0.5, side: THREE.DoubleSide }),
+  /** See-through wings to wear. */
+  gauze: softMaterial({ wrap: 0.6, rim: 1.5, side: THREE.DoubleSide, transparent: true, opacity: 0.66, depthWrite: false }),
   /** Always-lit (eyes shine, lamps in studio). */
   lit: softMaterial({ wrap: 0.5, selfGlow: 0.9 }),
 };

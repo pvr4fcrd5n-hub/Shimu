@@ -16,3 +16,5 @@ import './furniture/garden_play';
 import './furniture/potions';
 import './furniture/library';
 import './furniture/captain';
+import './furniture/castle';
+import './furniture/dino';

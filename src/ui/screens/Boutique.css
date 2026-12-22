@@ -20,8 +20,13 @@
 .s-btq__ribbon b { font-family: var(--font-display); font-weight: var(--fw-semi); margin-right: 6px; color: var(--c-berry-ink); }
 
 .s-btq__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-3); padding-top: var(--sp-2); }
-@media (min-width: 640px) { .s-btq__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 900px) { .s-btq__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-5) var(--sp-4); } }
+/* ten pieces: five in a row fill two rows with none left alone */
+@media (min-width: 640px) { .s-btq__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .s-btq__grid { gap: var(--sp-5) var(--sp-4); } }
+@media (min-width: 640px) and (max-width: 899px) {
+  .s-btq__card { padding-inline: 6px; }
+  .s-btq__card .s-btq__tag:is(.is-owned, .is-short) { padding-inline: 6px; font-size: var(--fs-md); gap: 2px; }
+}
 
 .s-btq__card {
   position: relative;

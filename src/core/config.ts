@@ -185,7 +185,7 @@ export const CONFIG = {
     findSell: [3, 6, 12, 25] as number[],
     /** Tito's daily basket: most pearls a player earns by selling in one game day (whole units only). */
     sellPearlsPerDay: 120,
-    boutiqueSize: 8,
+    boutiqueSize: 10,
     /**
      * "Lo nuevo primero": the first places of a shop's shelf go to pieces of the player's newest shop
      * tier that the player does not own yet (so a tier that just opened shows the same day).
@@ -685,6 +685,12 @@ export const CONFIG = {
     saveDebounceMs: 1500,
     codePrefix: 'SHIMU1',
   },
+
+  // ── Boutique: Taller de color, Catálogo and wishes (core/dye.ts, core/wishes.ts, core/catalogue.ts) ──
+  /** `perPart`: pearls for each part that gets a new colour (trying and going back to the original are free). `base` and `maxParts` are how the paint is packed in a saved number: never change them. */
+  dye: { perPart: 15, base: 100, maxParts: 6 },
+  /** `max`: hearts at a time. The rest is only for the words "como 4 tareas" / "como 2 días": about what a task and a day of playing give, and from how many tasks on it is said in days. */
+  wishes: { max: 3, pearlsPerTask: 16, pearlsPerDay: 250, tasksMax: 12 },
 } as const;
 
 export type Config = typeof CONFIG;

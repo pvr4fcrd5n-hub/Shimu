@@ -6,11 +6,11 @@ import { createHarness, localMs, prof } from './fixtures';
 import { CONFIG } from '../../src/core/config';
 
 describe('Boutique', () => {
-  it('8 pieces, deterministic per day, the same for both twins at the same level, changes by day', () => {
+  it('10 pieces, deterministic per day, the same for both twins at the same level, changes by day', () => {
     const h = createHarness({ profiles: 2 });
     const a = h.run((s, ctx) => boutiqueStock(s, ctx, h.pid(0))).map(e => e.item);
     const b = h.run((s, ctx) => boutiqueStock(s, ctx, h.pid(1))).map(e => e.item);
-    expect(a).toHaveLength(8);
+    expect(a).toHaveLength(10);
     expect(b).toEqual(a);
     expect(h.run((s, ctx) => boutiqueStock(s, ctx, h.pid(0))).map(e => e.item)).toEqual(a);
     h.advanceDays(1);

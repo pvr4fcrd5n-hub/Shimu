@@ -23,6 +23,9 @@ import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
 import { Button, Chip, ConfirmDialog, EmptyState, Icon, Panel, ProgressBar, RARITY_NAMES, Sheet, Stepper, Tabs, cx, formatNumber, rewardBurst, toast } from '../kit';
 import { Host, ItemPic, Price, ThumbTile, centerOf, plural, pluralName, useNope, useOnce } from './shop/parts';
+import { HeartShape, WishBox } from './boutique/wish';
+import { awayText } from './boutique/words';
+import { wishable as isWishable } from '../../core/wishes';
 import './Shop.css';
 
 type TabId = 'buy' | 'furniture' | 'sell';
@@ -308,9 +311,10 @@ function Piece({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number; ind
       style={{ animationDelay: `${Math.min(index, 10) * 40}ms` }}
       onClick={onPick}
       data-item={e.item}
-      aria-label={`${e.name}, ${RARITY_NAMES[r]}, ${e.price} perlas${short ? `, te faltan ${short}` : ''}${e.newTier ? ', nuevo' : ''}`}
+      aria-label={`${e.name}, ${RARITY_NAMES[r]}, ${e.price} perlas${short ? `, te faltan ${short}` : ''}${e.asked ? ', lo pediste' : e.newTier ? ', nuevo' : ''}`}
     >
-      {e.newTier && <span class="s-shop__new">Nuevo</span>}
+      {e.asked ? <span class="s-shop__new bq-asked"><Icon name="heart" size={18} />¡Lo pediste!</span> : e.newTier && <span class="s-shop__new">Nuevo</span>}
+      {e.wish && !e.asked && <span class="s-btq__wish" aria-hidden="true"><HeartShape /></span>}
       <ItemPic item={e.item} size={104} tone={PIECE_TONE[r]} />
       <span class="s-shop__name">{e.name}</span>
       {e.owned > 0 && <span class="s-shop__owned"><Icon name="bag" size={18} />Tienes {formatNumber(e.owned)}</span>}
@@ -403,7 +407,8 @@ function PieceSheet({ entry, pearls, onBuy, onClose }: { entry: ShopEntry | null
           {e.owned > 0 && <span class="s-shop__pill"><Icon name="bag" size={22} />Tienes {formatNumber(e.owned)}</span>}
         </p>
         <p class="s-shop__about">{def?.desc ? `${def.desc} ` : ''}{spec ? goesIn(spec) : 'Para tu casita.'}</p>
-        {short > 0 && <p class="s-shop__save"><Price value={e.price} size={24} /> Junta perlas con tus tareas y vuelve por él.</p>}
+        {short > 0 && <p class="s-shop__save"><Price value={e.price} size={24} />{awayText(short)}</p>}
+        {isWishable(def) && <WishBox item={e.item} />}
       </div>
     </Sheet>
   );

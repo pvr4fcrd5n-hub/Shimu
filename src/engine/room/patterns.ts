@@ -128,6 +128,68 @@ vec3 roomPattern( vec2 q ) {
     c = mix( c, uC1, fill( abs( r - 0.27 ) - 0.04 ) * up * 0.7 );
     c = mix( c, uC2, fill( abs( r - 0.19 ) - 0.04 ) * up * 0.7 );
     c = mix( c, mix( uC1, vec3( 1.0, 0.95, 0.8 ), 0.5 ), fill( abs( r - 0.11 ) - 0.04 ) * up * 0.6 );
+  } else if ( uPat == 10 ) { // castle wall: big round-edged stones, a row of pennants up high
+    vec2 sz = vec2( 1.3, 0.66 );
+    float row = floor( q.y / sz.y );
+    vec2 g = vec2( q.x / sz.x + 0.5 * mod( row, 2.0 ) + 0.13 * hash12( vec2( row, 5.0 ) ), q.y / sz.y );
+    id = floor( g );
+    vec2 p = ( fract( g ) - 0.5 ) * sz;
+    float h = hash12( id ), d = sdBox( p, sz * 0.5 - 0.035, 0.13 );
+    vec3 k = mix( uC0, h > 0.8 ? uC2 : uC1, h > 0.8 ? 0.4 : h * 0.4 );
+    k *= 1.0 + 0.035 * smoothstep( -0.1, 0.24, p.y ) - 0.05 * smoothstep( 0.02, -0.3, p.y );
+    c = mix( mix( uC0, uC1, 0.85 ) * 0.94, k, fill( d ) );
+    // a chip or two in some stones
+    c = mix( c, c * 0.955, fill( sdBox( p - vec2( 0.26 - h * 0.5, 0.1 ), vec2( 0.09, 0.022 ), 0.02 ) ) * step( 0.45, hash12( id + 3.0 ) ) );
+    float px = q.x / 0.62, sag = 3.98 - 0.13 * ( 1.0 - pow( abs( fract( q.x / 3.72 ) * 2.0 - 1.0 ), 2.0 ) );
+    vec2 f = vec2( ( fract( px ) - 0.5 ) * 0.62, q.y - sag );
+    float fl = max( abs( f.x ) - 0.25 - f.y * 0.52, max( f.y, - f.y - 0.48 ) );
+    c = mix( c, mix( uC2, vec3( 1.0, 0.97, 0.9 ), mod( floor( px ), 2.0 ) * 0.6 ), fill( fl + 0.01 ) * 0.9 );
+    c = mix( c, uC1 * 0.86, fill( abs( f.y ) - 0.022 ) );
+  } else if ( uPat == 11 ) { // a far valley: hills, a volcano, long-necked friends, big ferns in front
+    c = mix( uC0, vec3( 1.0, 0.99, 0.94 ), 0.42 * smoothstep( 1.0, 3.4, q.y ) );
+    vec3 far = mix( uC0, uC1, 0.42 ), mid = mix( uC0, uC1, 0.78 );
+    float x7 = ( fract( q.x / 7.4 + 0.514 ) - 0.5 ) * 7.4;
+    float vol = abs( x7 ) - 0.3 - ( 2.75 - q.y ) * 0.56 - 0.1 * pow( max( 2.75 - q.y, 0.0 ), 2.0 );
+    c = mix( c, far, fill( max( vol, q.y - 2.72 + 0.05 * cos( x7 * 9.0 ) ) ) * 0.9 );
+    // its little clouds
+    c = mix( c, vec3( 1.0, 0.99, 0.95 ), fill( min( length( vec2( x7 - 0.1, q.y - 3.05 ) ) - 0.17, min( length( vec2( x7 - 0.34, q.y - 3.26 ) ) - 0.23, length( vec2( x7 - 0.02, q.y - 3.4 ) ) - 0.15 ) ) ) * 0.85 );
+    c = mix( c, far * 0.985, fill( q.y - 1.5 - 0.24 * sin( q.x * 0.9 + 1.0 ) - 0.1 * sin( q.x * 2.1 ) ) );
+    // a long-necked friend that walks by, and its little one
+    for ( int i = 0; i < 2; i ++ ) {
+      float k = i == 0 ? 1.0 : 0.52;
+      vec2 p = vec2( ( fract( q.x / 7.4 + ( i == 0 ? 0.973 : 0.176 ) ) - 0.5 ) * 7.4, q.y - 1.42 ) / k;
+      float d = length( p * vec2( 0.72, 1.0 ) - vec2( 0.0, 0.42 ) ) - 0.27;
+      vec2 n0 = p - vec2( 0.3, 0.5 );
+      float t = clamp( dot( n0, vec2( 0.36, 0.86 ) ) / 0.8692, 0.0, 1.0 );
+      d = min( d, length( n0 - vec2( 0.36, 0.86 ) * t - vec2( 0.07 * sin( t * 3.14 ), 0.0 ) ) - mix( 0.15, 0.085, t ) );
+      d = min( d, length( ( p - vec2( 0.75, 1.38 ) ) * vec2( 0.72, 1.0 ) ) - 0.115 );
+      vec2 t0 = p + vec2( 0.28, -0.42 );
+      float u = clamp( -t0.x / 0.8, 0.0, 1.0 );
+      d = min( d, length( t0 + vec2( 0.8, 0.26 + 0.1 * sin( u * 3.14 ) ) * u ) - mix( 0.15, 0.03, u ) );
+      d = min( d, sdBox( p - vec2( -0.2, 0.08 ), vec2( 0.075, 0.2 ), 0.05 ) );
+      d = min( d, sdBox( p - vec2( 0.2, 0.08 ), vec2( 0.075, 0.2 ), 0.05 ) );
+      c = mix( c, mix( mid, uC2, 0.3 ), fill( d * k ) * 0.92 );
+      c = mix( c, uC0, fill( length( p - vec2( 0.79, 1.41 ) ) * k - 0.022 * k ) );
+    }
+    c = mix( c, mid, fill( q.y - 1.02 - 0.16 * sin( q.x * 1.3 ) - 0.07 * sin( q.x * 3.7 + 1.0 ) ) );
+    // ferns that grow from the floor, two rows; leaves that hang from above
+    for ( int i = 0; i < 3; i ++ ) {
+      float w = i == 0 ? 1.45 : i == 1 ? 1.05 : 1.7;
+      float gx = q.x / w + float( i ) * 0.37, cid = floor( gx ), h = hash12( vec2( cid, float( i ) * 7.0 ) );
+      float L = i == 0 ? 0.8 + 0.3 * h : i == 1 ? 0.44 + 0.2 * h : 0.4 + 0.3 * h;
+      vec2 p = vec2( ( fract( gx ) - 0.5 ) * w, i == 2 ? 4.75 - q.y : q.y + 0.06 );
+      float d = 1e3, rib = 1e3;
+      for ( int j = 0; j < 5; j ++ ) {
+        float a = ( float( j ) - 2.0 ) * 0.5, l = L * ( 1.0 - 0.13 * abs( float( j ) - 2.0 ) ) * 0.5;
+        vec2 r = rot2( a ) * p - vec2( 0.0, l );
+        float bend = r.x + sign( a ) * 0.16 * pow( max( r.y + l, 0.0 ), 2.0 );
+        d = min( d, sdVesica( vec2( bend, r.y ), l * 1.75, l * 1.44 ) );
+        rib = min( rib, max( abs( bend ) - 0.011, abs( r.y ) - l * 0.72 ) );
+      }
+      vec3 k = i == 0 ? mix( uC1, uC2, 0.35 ) : i == 1 ? uC2 : mix( uC1, uC2, 0.6 );
+      c = mix( c, k, fill( d ) * 0.94 );
+      c = mix( c, mix( k, vec3( 1.0, 1.0, 0.86 ), 0.35 ), fill( rib ) * 0.7 );
+    }
   }
   // soft light: a touch lighter up high, a soft shade into the corner and down at the floor
   c *= 1.0 + 0.035 * clamp( q.y / 4.6, 0.0, 1.0 );
@@ -200,6 +262,60 @@ vec3 roomPattern( vec2 q ) {
     vec2 p = stag( q, 0.23, id );
     float h = hash12( id );
     c = mix( c, h > 0.5 ? uC1 : uC2, fill( length( p + ( h - 0.5 ) * 0.08 ) - 0.016 ) * step( 0.55, hash12( id + 5.0 ) ) * 0.6 );
+  } else if ( uPat == 8 ) { // royal carpet: a gold lattice with crowns and stars, upright for the camera
+    vec2 s = vec2( q.x - q.y, -( q.x + q.y ) * 0.8 ) * 0.70710678;
+    c = mix( uC0, uC2, ( hash12( floor( q * 9.0 ) ) * 0.5 + hash12( floor( q * 4.0 ) + 11.0 ) * 0.5 ) * 0.3 );
+    vec2 g = vec2( s.x + s.y, s.x - s.y ) / 1.5;
+    id = floor( g );
+    vec2 f = fract( g ) - 0.5;
+    float e = 0.5 - max( abs( f.x ), abs( f.y ) );
+    c = mix( c, uC2, fill( abs( e - 0.09 ) - 0.012 ) * 0.7 );
+    c = mix( c, uC1, fill( e - 0.017 ) * 0.9 );
+    vec2 co = 0.5 - abs( f );
+    c = mix( c, uC1, fill( length( co ) - 0.07 ) );
+    c = mix( c, uC0, fill( length( co ) - 0.032 ) );
+    // back to an upright frame around the middle of the diamond
+    vec2 p = vec2( f.x + f.y, f.x - f.y ) * 0.75;
+    if ( mod( id.x + id.y, 2.0 ) < 0.5 ) {
+      float d = sdBox( p - vec2( 0.0, -0.115 ), vec2( 0.17, 0.034 ), 0.02 );
+      for ( int i = 0; i < 3; i ++ ) {
+        float x = ( float( i ) - 1.0 ) * 0.125, top = i == 1 ? 0.15 : 0.1;
+        d = min( d, max( abs( p.x - x * ( 1.0 + 0.5 * ( p.y + 0.1 ) ) ) * 1.55 + p.y - top + 0.02, - p.y - 0.09 ) * 0.62 );
+        d = min( d, length( p - vec2( x * 1.12, top + 0.005 ) ) - 0.03 );
+      }
+      c = mix( c, uC1, fill( d ) * 0.95 );
+      c = mix( c, uC2, fill( length( p - vec2( 0.0, -0.115 ) ) - 0.02 ) );
+    } else c = mix( c, uC1, fill( sdStar5( p, 0.1, 0.48 ) - 0.02 ) * 0.8 );
+  } else if ( uPat == 9 ) { // warm earth with the tracks of somebody big and somebody small
+    vec2 s = vec2( q.x - q.y, -( q.x + q.y ) * 0.86 ) * 0.70710678;
+    float n = hash12( floor( q * 7.0 ) );
+    c = mix( uC0, uC1, 0.1 * n + 0.16 * smoothstep( 0.2, 1.0, sin( q.x * 1.3 + sin( q.y * 0.9 ) * 1.6 ) ) );
+    vec2 p = stag( s, 0.34, id );
+    float h = hash12( id );
+    c = mix( c, h > 0.5 ? uC1 : mix( uC0, vec3( 1.0 ), 0.5 ), fill( length( p + ( h - 0.5 ) * 0.12 ) - 0.02 - 0.012 * h ) * step( 0.62, hash12( id + 5.0 ) ) * 0.7 );
+    for ( int i = 0; i < 2; i ++ ) {
+      float k = i == 0 ? 1.0 : 0.5, w = 3.1;
+      vec2 r = rot2( 0.42 ) * s + vec2( i == 0 ? 1.74 : 0.15, 0.0 );
+      float lane = floor( r.x / w + 0.5 ), lx = r.x - lane * w + 0.12 * sin( r.y * 0.9 + lane );
+      float dir = mod( lane + float( i ), 2.0 ) < 0.5 ? 1.0 : -1.0, st = 0.82 * k;
+      float y = r.y * dir + hash12( vec2( lane, 2.0 ) ) * 3.0, sp = floor( y / st ), sd = mod( sp, 2.0 ) * 2.0 - 1.0;
+      vec2 f = vec2( lx * dir - sd * 0.24 * k, ( fract( y / st ) - 0.5 ) * st ) / k;
+      f = rot2( sd * 0.14 ) * f;
+      float d = length( ( f + vec2( 0.0, 0.11 ) ) * vec2( 1.0, 0.92 ) ) - 0.125;
+      for ( int j = 0; j < 3; j ++ ) {
+        vec2 t = rot2( ( float( j ) - 1.0 ) * 0.62 ) * ( f + vec2( 0.0, 0.12 ) ) - vec2( 0.0, j == 1 ? 0.25 : 0.215 );
+        d = min( d, length( t * vec2( 1.0, 0.56 ) ) - 0.062 );
+      }
+      c = mix( c, mix( uC0, vec3( 1.0, 0.98, 0.9 ), 0.4 ), fill( ( d - 0.02 ) * k ) * 0.55 );
+      c = mix( c, uC1 * 0.95, fill( d * k ) * 0.9 );
+    }
+    // tufts of grass here and there
+    p = stag( s + 0.7, 1.55, id );
+    vec2 h2 = vec2( hash12( id ), hash12( id + 57.3 ) );
+    p -= ( h2 - 0.5 ) * 0.8;
+    float d = 1e3;
+    for ( int i = 0; i < 3; i ++ ) d = min( d, sdVesica( rot2( ( float( i ) - 1.0 ) * 0.62 ) * p - vec2( 0.0, 0.095 ), 0.125, 0.092 ) );
+    c = mix( c, uC2, fill( d ) * step( 0.45, h2.y ) * 0.9 );
   }
   // contact shade along the two walls
   c *= 1.0 - 0.12 * exp( -q.x * 1.6 ) - 0.12 * exp( -q.y * 1.6 );

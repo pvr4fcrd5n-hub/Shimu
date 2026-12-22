@@ -80,6 +80,9 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the summit telescope | **Gran Telescopio** | Cumbre Estelar, spot `cu_telescope` |
 | daily constellation | **Constelación del día** | "Mis constelaciones" (the row), "Repaso" (after all 12) |
 | fishing | **Pesca** | the activity and its Álbum section |
+| every piece the Boutique can sell | **Catálogo** | a tab of the Boutique, with "Hoy" and "Pintar" |
+| a wish / its button | **Mis deseos** / **¡Lo quiero!** | a heart; on the shelf it wears "¡Lo pediste!" |
+| painting clothes | **Pintar** (the screen: Taller de color) | "Volver al original" |
 | a fishing spot | **Lugar de pesca** | one per island: Muelle de Isla Shimu, Muelle de Cayo Coral, Estanque de Bosque Susurro |
 | the float | **flotador** | |
 | the pull button | **¡Jala!** | press it when the flotador goes under |
@@ -201,6 +204,10 @@ after claiming, and the day's ring and "N de M" still count every quest.
   pearls instead. Pity: after `pityBoxes` boxes without a Raro or better, the next box's first
   piece is Raro or better. No real money anywhere.
 - **Colecciones**: sets of 4 outfit pieces; completing one pays its bonus once.
+  The big wardrobe (`src/data/items/wardrobe.ts`) adds nine: Dinosaurio Dormilón, Tiburón Buena Onda,
+  Baile de Listones, Noche de Gala, Súper Brinco, Abejita Trabajadora, Banda de Garage, Rancho Feliz
+  and Patinaje de Invierno, plus loose pieces in other colours and three things to carry (papalote,
+  ramo de flores, cámara).
 - **Amistad**: per NPC. Points from the first talk of the day, a gift (one per day per NPC,
   loved gifts pay double), and quests involving the NPC. Each heart level pays a reward; levels
   3 and 5 pay that friend's own outfit pieces.
@@ -228,6 +235,22 @@ garden plots, orchard, beach with pier, balloon deck.
   the first places of the day go to pieces of the player's newest shop tier that it does not own
   yet (2 clothes, 2 pieces of furniture, 1 wallpaper or floor), each with a **Nuevo** ribbon, so
   a new tier is seen the day it opens; the rest of the shelf is the day's rotation.
+- **Catálogo y deseos**: the Boutique's second tab shows every piece it can sell (by set, then the
+  loose ones) with its price, its level and a stamp when owned. A heart, "¡Lo quiero!", on up to
+  three things, clothes and Tito's furniture together. What is wished today comes to its shelf
+  tomorrow ("Mañana llega a la Boutique"), first and with the ribbon "¡Lo pediste!", and stays there
+  every day until it is bought or the heart is taken off. One wish per shelf and day, the oldest
+  first; bought, the next one comes the next day. A wish that the day's rotation brings by itself can be
+  bought too, and never takes the place of the asked one. A piece above the player's level can be wished:
+  it comes when the level does. The rest of the shelf is the usual rotation, the same for everyone;
+  buying is only from the day's shelf. A piece's sheet says how far it is in things a child does
+  ("Te faltan 80 perlas: como 5 tareas"), and Zona de papás shows each child's wishes.
+- **Taller de color** (third tab "Pintar", "Pintar" in Ropa and on an owned piece's sheet): the
+  player wears one of its own pieces and paints each part by name from 24 pots. Trying is free, each
+  part that gets a new colour costs 15 pearls, going back to the original is free. The speaker says
+  the colour in English. The paint belongs to the player's own piece: siblings, visits, the pet that
+  wears it, the library and the cinema all show it. Colours have fixed numbers (`src/data/dyes.ts`):
+  add new ones, never change or reuse a number.
 - **Buzón**: letters from parents (optionally with a gift), friends, the twin and the system.
 - **Globo**: fly to unlocked islands; locked ones show their star price; islands marked `soon`
   show as "Próximamente".
@@ -627,6 +650,11 @@ day and lamps glow at night. The owner's animal lives there: it wanders, sits an
   pieces are sold only in season; the ten **Tesoros del Capitán** only come out of the chests of Mapas del tesoro.
 - Two showpieces move: the **Acuario de Arrecife** (fish swim, bubbles rise, its own cool glow at
   night) and the **Carrusel de Feria** (the ponies turn and bob, its bulbs light at night).
+- Two themed rooms (`src/data/items/rooms.ts`), a set of 6 each: **Cuarto de Castillo** (bed with
+  towers, throne, magic mirror with a sky inside, star candelabra, island shield, sleeping dragon)
+  and **Cuarto de Dinosaurios** (egg bed, volcano lamp, footprint chair, fossil, giant plant with
+  somebody in the pot, old trunk table). Castor sells what goes with them: Muro de Castillo, Alfombra
+  Real, Selva Prehistórica and Piso de Huellas, most of them in a second mood too.
 
 ## 8c. Mi jardín (the outside)
 
@@ -744,7 +772,8 @@ Everything owned → pearls instead: 10 / 20 / 40 / 80 by rarity. `pityBoxes` = 
 **Prices** (pearls): outfit Común 30–60, Especial 80–140, Raro 180–260; Legendario is never
 sold. Seeds 10–20. Treats 12–30. Finds sell for 3 / 6 / 12 / 25 by rarity; **Tito's basket**
 buys at most 120 pearls of finds a day (whole pieces; it empties with the new day), so real tasks
-stay the main source of pearls. Outfits cannot be sold. Boutique shows 8 pieces a day.
+stay the main source of pearls. Outfits cannot be sold. Boutique shows 10 pieces a day (and the wished one).
+Painting: 15 pearls per part (`CONFIG.dye`). Wishes: 3 (`CONFIG.wishes`).
 Furniture Común 20–70, Especial 80–160, Raro 180–320 (Legendario only from boxes or sets);
 wallpapers and floors 60–180; furniture cannot be sold. Tito shows 6 furniture pieces a day
 (while a season is on, every in-season seasonal piece the level allows is also on sale, up to 8: `shopSeasonMax`), Castor 4 wallpapers/floors a day.

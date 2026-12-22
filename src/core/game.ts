@@ -51,6 +51,8 @@ import * as library from './library';
 import * as cinema from './cinema';
 import * as games from './games';
 import * as pet from './pet';
+import { dyeItem } from './dye';
+import { setWish } from './wishes';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
 import { createRng, seedFrom } from './util/rng';
@@ -270,6 +272,10 @@ export interface GameActions {
   sellMany(list: { item: ItemId; qty: number }[]): Result<shop.SellManyResult>;
   /** Buy a real-life Premio with pearls (weekly limit). */
   buyCoupon(couponId: string): Result<CouponInstance>;
+  /** Taller de color: paint an owned piece, a colour number per part (0 = its own colour); each newly coloured part costs pearls, all zeros is free. */
+  dye(item: ItemId, parts: number[]): Result<{ spent: number; parts: number[] }>;
+  /** "Lo quiero": put a heart on something the shops sell (three at most, `limit_reached`), or take it off. It comes to its shelf the next day. */
+  wish(item: ItemId, on: boolean): Result<{ wishes: ItemId[] }>;
 
   // ── Ropa, cajas, colecciones ──
   /** Wear an owned outfit piece (also clears its "nuevo" mark; feeds "wear" Aventuras). */
@@ -693,6 +699,8 @@ export function createGame(opts: GameOptions): Game {
     sell: (item, qty = 1) => mine('sell', (s, ctx, pid) => shop.sellItem(s, ctx, pid, item, qty), true),
     sellMany: list => mine('sellMany', (s, ctx, pid) => shop.sellMany(s, ctx, pid, list), true),
     buyCoupon: couponId => mine('buyCoupon', (s, ctx, pid) => shop.buyCoupon(s, ctx, pid, couponId), true),
+    dye: (item, parts) => mine('dye', (s, ctx, pid) => dyeItem(s, ctx, pid, item, parts), true),
+    wish: (item, on) => mine('wish', (s, ctx, pid) => setWish(s, ctx, pid, item, on === true), true),
 
     // wardrobe, boxes, collections
     equip: item => mine('equip', (s, ctx, pid) => wardrobe.equip(s, ctx, pid, item)),

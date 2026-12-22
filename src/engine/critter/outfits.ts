@@ -26,6 +26,11 @@ import './outfits/back';
 import './outfits/hand';
 import './outfits/feet';
 import './outfits/story';
+import './outfits/costumes';
+import './outfits/gala';
+import './outfits/hero';
+import './outfits/stage';
+import './outfits/winter';
 
 export * from './outfits/fit';
 

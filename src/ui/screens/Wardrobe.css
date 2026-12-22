@@ -84,6 +84,13 @@
   right: calc(var(--safe-r) + 14px);
 }
 
+.s-wr__paint {
+  position: absolute;
+  top: calc(var(--safe-t) + 14px);
+  left: calc(var(--safe-l) + 14px);
+  animation: k-pop-in var(--dur-3) var(--ease-spring) both;
+}
+
 .s-wr__dock {
   position: absolute;
   left: 0;

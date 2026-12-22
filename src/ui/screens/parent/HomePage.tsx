@@ -14,6 +14,7 @@ import { agoText } from '../../cloud/model';
 import { useNow } from '../../cloud/useCloud';
 import { bring } from './NaturalRow';
 import { mb } from './VoicesRow';
+import { WishLine } from './WishLine';
 
 const LONG_DAY = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
@@ -198,6 +199,8 @@ function KidCard({ k, today, onStars, onLetter }: { k: ChildOverview; today: str
           </ul>
         </div>
       </div>
+
+      <WishLine pid={k.id} />
 
       <div class="s-parent__week" aria-label={`Últimos 7 días: ${k.stars7} estrellas`}>
         <div class="s-parent__week-head">

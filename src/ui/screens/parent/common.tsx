@@ -5,6 +5,7 @@
 import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
+import { drawnOutfit } from '../../../core/dye';
 import type { DayKey, ProfileId, TaskCategory, TaskDef, TaskSchedule } from '../../../core/types';
 import { addDays, diffDays } from '../../../core/util/time';
 import type { TaskTemplate } from '../../../data/schema';
@@ -249,7 +250,7 @@ export function TextArea({ label, value, onInput, placeholder, maxLength, rows =
 /** A child's round portrait (bust thumbnail rendered by the engine; their initial while it renders). */
 export function ChildAvatar({ pid, size = 64, level, class: cls }: { pid: ProfileId; size?: number; level?: number; class?: string }) {
   const p = useSave(save => save.profiles[pid] ?? null, [pid]);
-  const thumb = useThumb(p ? { kind: 'avatar', avatar: p.avatar, outfit: p.outfit, pose: 'bust', size: 192 } : null);
+  const thumb = useThumb(p ? { kind: 'avatar', avatar: p.avatar, outfit: drawnOutfit(p, p.outfit), pose: 'bust', size: 192 } : null);
   if (!p) return null;
   return (
     <AvatarFrame src={thumb} label={p.name} size={size} level={level} tone="lilac" class={cls}>

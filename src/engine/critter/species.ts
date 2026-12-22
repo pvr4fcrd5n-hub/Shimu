@@ -34,6 +34,8 @@ export interface HeadCtx {
   fur: number;
   /** It wears a hat: no tuft on top. */
   hat: boolean;
+  /** Its whole head is in a hood: no tufts at the cheeks, no mane outside. */
+  hood?: boolean;
 }
 
 export interface PartPlace { at: V3; rot?: V3 }
@@ -100,6 +102,7 @@ function hollow(g: Geo, c: Cols, e: EarShape, o: { inner?: ColorLike; tip?: Colo
 
 /** Tufts at the cheeks: flat points that grow out of the jaw and hang. */
 function cheeks(g: Geo, c: Cols, H: HeadCtx, o: { c?: ColorLike; len?: number; dy?: number; n?: number } = {}): void {
+  if (H.hood) return;
   const len = o.len ?? 0.07, n = o.n ?? 3;
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
     const v = (o.dy ?? -0.2) - i * 0.2, a = H.D(s * 0.95, v, 0.16, -0.05), k = 1 - i * 0.14, t = new Geo();
@@ -386,11 +389,14 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
       const horn = new THREE.BufferGeometry(); horn.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); horn.setIndex(idx); horn.computeVertexNormals();
       g.add(horn, { at: top, rot: [0.36, 0, 0], c: { y: ['#FFC857', '#FFF6CC'] }, glow: 0.45 });
       // the mane: long soft locks that part behind the horn, fall over the ears and curl out at the cheeks
+      if (H.hood) return;
       const hair = [c.accent, ...HAIR], n = 9;
       for (let i = 0; i < n; i++) {
-        const v = i / (n - 1), a = 0.3 - v * 2.25, y = Math.cos(a), z = Math.sin(a), s = i % 2 ? 1 : -1, up = H.hat ? 0.016 : 0.034, back = Math.min(0, z) * 0.35;
-        lock(g, [H.D(-0.1 * s, y, z, -0.012), H.D(0.22 * s, y, z - 0.03, up), H.D(0.56 * s, y * 0.78, z - 0.1, 0.036), H.D(0.86 * s, y * 0.4 - 0.04, z * 0.75 - 0.14, 0.04), H.D(0.95 * s, y * 0.1 - 0.24, back - 0.16, 0.024), H.D(0.9 * s, -0.5 - v * 0.12, back - 0.06, 0.062)],
-          0.056 - v * 0.008, { c: { y: [mix(hair[i % hair.length], '#FFFFFF', 0.16), hair[i % hair.length]] } as unknown as ColorLike, fuzz: c.f * 0.55 }, 22);
+        const v = i / (n - 1), a = 0.3 - v * 2.25, y = Math.cos(a), z = Math.sin(a), s = i % 2 ? 1 : -1, back = Math.min(0, z) * 0.35;
+        // what a hat covers lies flat on the head, so no lock comes through its crown or its brim
+        const under = H.hat ? Math.min(1, Math.max(0, (y - 0.05) / 0.3)) : 0, up = 0.034 - under * 0.054;
+        lock(g, [H.D(-0.1 * s, y, z, -0.012), H.D(0.22 * s, y, z - 0.03, up), H.D(0.56 * s, y * 0.78, z - 0.1, 0.036 - under * 0.072), H.D(0.86 * s, y * 0.4 - 0.04, z * 0.75 - 0.14, 0.04 - under * 0.028), H.D(0.95 * s, y * 0.1 - 0.24, back - 0.16, 0.024), H.D(0.9 * s, -0.5 - v * 0.12, back - 0.06, 0.062)],
+          0.056 - under * 0.006 - v * 0.008, { c: { y: [mix(hair[i % hair.length], '#FFFFFF', 0.16), hair[i % hair.length]] } as unknown as ColorLike, fuzz: c.f * 0.55 }, 22);
       }
       if (!H.hat) { // the forelock, to one side of the horn
         lock(g, [H.D(0.02, 0.96, 0.34, 0.0), H.D(0.22, 0.86, 0.54, 0.03), H.D(0.42, 0.62, 0.7, 0.026), H.D(0.52, 0.36, 0.8, 0.02)], 0.05, { c: hair[2], fuzz: c.f * 0.5 }, 14);

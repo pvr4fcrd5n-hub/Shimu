@@ -183,6 +183,7 @@ class WorldImpl implements World {
   // studio
   private studio = new THREE.Group(); private studioCritter: Critter | null = null; private studioYaw = 0; private studioKey = '';
   private playerLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
+  private previewNear = { y: 0.56, tall: 1.95 };
   private previewLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
   // input
   private ptr: { id: number; x0: number; y0: number; x: number; y: number; t0: number; stick: boolean; grab?: 'critter' | 'drag' | 'piece' | 'none'; pan?: { x: number; y: number; px: number; py: number }; dead?: boolean } | null = null;
@@ -405,8 +406,9 @@ class WorldImpl implements World {
     this.syncStudio();
   }
 
-  setPreview(avatar: AvatarSpec, outfit: EquippedOutfit = {}): void {
+  setPreview(avatar: AvatarSpec, outfit: EquippedOutfit = {}, near?: { y: number; tall: number }): void {
     this.previewLook = { avatar, outfit };
+    this.previewNear = near ?? { y: 0.56, tall: 1.95 };
     this.syncStudio();
   }
 
@@ -1177,8 +1179,9 @@ class WorldImpl implements World {
       tx = rc.tx; ty = rc.ty; tz = rc.tz; dist = rc.dist; pitch = rc.pitch; yaw = rc.yaw; range = rc.range;
       this.roomHalf.set(rc.halfW, rc.halfH);
     } else if (STUDIO_MODES.includes(mode)) {
-      tx = STUDIO.x; ty = STUDIO.y + 0.56; tz = STUDIO.z;
-      dist = Math.max((1.95 * (this.h / freeH)) / (2 * tanH), (1.9 * (this.w / freeW)) / (2 * tanH * aspect));
+      const near = mode === 'creator' ? this.previewNear : { y: 0.56, tall: 1.95 };
+      tx = STUDIO.x; ty = STUDIO.y + near.y; tz = STUDIO.z;
+      dist = Math.max((near.tall * (this.h / freeH)) / (2 * tanH), (near.tall * 0.975 * (this.w / freeW)) / (2 * tanH * aspect));
       pitch = 0.12; range = 5;
     } else if (mode === 'pet') {
       const v = this.petScene.view(portrait, this.h < 700);

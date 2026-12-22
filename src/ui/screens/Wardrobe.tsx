@@ -3,11 +3,13 @@
  * live. Drag the free area to turn around. The panel docks at the bottom (phone) or on the right
  * (tablet): a strip of body parts (each shows what is worn there), the pieces owned for that part
  * (tap = ponérselo, tap again = quitárselo), and "Mis looks" (save, wear, delete up to 6 looks).
+ * "Pintar" (over the studio) opens the Taller de color with the piece worn on that part.
  * "Nuevo" marks clear when the kid leaves a part (or closes Ropa) after seeing them.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../core/config';
 import { wardrobe as wardrobeOf, boxList } from '../../core/selectors';
+import { drawId, drawnOutfit, dyeParts } from '../../core/dye';
 import { OUTFIT_SLOTS, type EquippedOutfit, type OutfitSlot, type Rarity, type SavedOutfit } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
@@ -72,7 +74,7 @@ function SlotButton({ slot, worn, fresh, on, onPick }: { slot: OutfitSlot; worn:
 /** One saved look: the avatar wearing it. */
 function LookCard({ look, index, current, onWear, onDelete }: { look: SavedOutfit; index: number; current: boolean; onWear: () => void; onDelete: () => void }) {
   const profile = useProfile();
-  const thumb = useThumb(profile ? { kind: 'avatar', avatar: profile.avatar, outfit: look.outfit, pose: 'full', size: 128 } : null);
+  const thumb = useThumb(profile ? { kind: 'avatar', avatar: profile.avatar, outfit: drawnOutfit(profile, look.outfit), pose: 'full', size: 128 } : null);
   return (
     <div class={cx('s-wr__look', current && 'is-on')} style={{ animationDelay: `${index * 50}ms` }}>
       <button type="button" class="s-wr__look-pick" onClick={onWear} aria-pressed={current} aria-label={`Ponerme el look ${index + 1}`}>
@@ -206,7 +208,7 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
   const strip = (
     <div class="s-wr__strip" role="tablist" aria-label="Partes del cuerpo">
       {slots.map(s => (
-        <SlotButton key={s.slot} slot={s.slot} worn={s.equipped} fresh={s.pieces.some(p => p.fresh)} on={view === s.slot} onPick={() => pick(s.slot)} />
+        <SlotButton key={s.slot} slot={s.slot} worn={s.equipped && profile ? drawId(profile, s.equipped) : s.equipped} fresh={s.pieces.some(p => p.fresh)} on={view === s.slot} onPick={() => pick(s.slot)} />
       ))}
       <button type="button" role="tab" aria-selected={view === 'looks'} class={cx('s-wr__slot s-wr__slot--looks', view === 'looks' && 'is-on')} onClick={() => pick('looks')} data-slot="looks">
         <span class="s-wr__slot-disc" aria-hidden="true"><Icon name="heart" size={34} /></span>
@@ -225,6 +227,9 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
         </div>
       )}
       <Button icon="dice" tone="honey" size="sm" hud class="s-wr__dice" onClick={surprise}>¡Sorpréndeme!</Button>
+      {current?.equipped && dyeParts(app.game.data.items[current.equipped]) > 0 && (
+        <Button icon="paint" tone="sky" size="sm" hud class="s-wr__paint" onClick={() => app.ui.open('dye', { item: current.equipped! })} data-paint={current.equipped}>Pintar</Button>
+      )}
 
       <div class="s-wr__dock">
         <Panel title="Ropa" icon="outfits" iconTone="berry" onClose={close} enter={false} class="s-wr__panel" tabs={strip}
@@ -238,7 +243,7 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
                 </button>
                 {current.pieces.map((p, i) => (
                   <div class="s-wr__cell" key={p.item} style={{ animationDelay: `${Math.min(i + 1, 12) * 35}ms` }}>
-                    <ThingTile item={p.item} label={p.name} selected={p.worn} isNew={p.fresh} onClick={() => wear(p.item, p.worn)} />
+                    <ThingTile item={profile ? drawId(profile, p.item) : p.item} label={p.name} selected={p.worn} isNew={p.fresh} onClick={() => wear(p.item, p.worn)} />
                   </div>
                 ))}
               </div>

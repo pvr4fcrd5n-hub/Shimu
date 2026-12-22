@@ -49,6 +49,8 @@ import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } 
 import type { ConstellationDef, StoryMeta } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
 import { owned } from './common';
+import { dressed, drawnOutfit } from './dye';
+import { isWished } from './wishes';
 import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady } from './potions';
 import { chaptersDone, payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
 import { filmPays, filmsOf, premiereFilm } from './cinema';
@@ -140,7 +142,7 @@ export interface ProfileCard {
 function cardOf(save: SaveFile, p: Profile): ProfileCard {
   const copy = isCopy(save, p.id);
   return {
-    id: p.id, name: p.name, avatar: p.avatar, outfit: p.outfit, level: p.level, active: save.activeProfile === p.id, stage: stageOf(p),
+    id: p.id, name: p.name, avatar: p.avatar, outfit: dressed(save, p.id), level: p.level, active: save.activeProfile === p.id, stage: stageOf(p),
     here: !copy, seenAt: copy ? save.cloud?.seen[p.id]?.at ?? null : null,
   };
 }
@@ -749,6 +751,8 @@ export interface ShopEntry extends StockEntry {
   canBuy: boolean;
   /** A piece of the player's newest shop tier (above the first) that it does not own yet: the "Nuevo" ribbon. */
   newTier: boolean;
+  /** It has the player's heart ("Lo quiero"). (`asked` = it is on the shelf because of it.) */
+  wish: boolean;
 }
 
 function shopRows(p: Profile, env: SelectorEnv, stock: StockEntry[]): ShopEntry[] {
@@ -760,11 +764,12 @@ function shopRows(p: Profile, env: SelectorEnv, stock: StockEntry[]): ShopEntry[
       ...e, name: def.name, kind: def.kind, rarity: def.rarity, affordable,
       canBuy: affordable && !(ownedOnce(def) && e.owned > 0),
       newTier: tier > 1 && (def.minLevel ?? 1) === tier && e.owned <= 0,
+      wish: isWished(p, env, e.item),
     };
   });
 }
 
-/** Today's Boutique (8 pieces, same rotation for every player, filtered by level and season). */
+/** Today's Boutique (10 pieces, same rotation for every player, filtered by level and season). */
 export function boutique(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
   const p = getProfile(save, pid);
   return p ? shopRows(p, env, boutiqueStock(save, readCtx(env), pid)) : [];
@@ -1470,6 +1475,7 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   removeOwnTask: { not_allowed: 'Esa meta no se puede quitar aquí.' },
   visitSibling: { not_allowed: 'Esa es tu casita.' },
   buy: { already_done: '¡Ya lo tienes! Escoge otra cosa.' },
+  wish: { limit_reached: 'Ya tienes tres deseos. Quita un corazón para pedir otra cosa.', already_done: '¡Ya es tuyo!' },
   sell: { limit_reached: 'A la canasta de Tito ya no le cabe eso hoy. ¡Mañana te lo compra!' },
   sellMany: { limit_reached: 'A la canasta de Tito ya no le cabe nada hoy. ¡Mañana te compra más!' },
   placeFurniture: {
@@ -1683,6 +1689,8 @@ export interface PetInfo {
   grow: number;
   /** What it wears now: only items the player still owns, only pet slots. */
   outfit: EquippedOutfit;
+  /** The same as the world draws it: with the paint its player put on each piece (core/dye.ts). */
+  drawn: EquippedOutfit;
   tricks: PetTrick[];
   can: { feed: boolean; bathe: boolean; play: boolean };
   /** Care that still gives Cariño today. */
@@ -1702,7 +1710,7 @@ export function pet(save: SaveFile, env: SelectorEnv, pid: ProfileId): PetInfo {
   const st = p?.pet;
   const none: PetInfo = {
     state: 'none', species: null, variant: 0, name: '', egg: null, needs: { ...NO_NEEDS }, mood: 'happy', asks: null,
-    bond: bondProgress(0), grow: 0, outfit: {}, tricks: [], can: { feed: false, bathe: false, play: false },
+    bond: bondProgress(0), grow: 0, outfit: {}, drawn: {}, tricks: [], can: { feed: false, bathe: false, play: false },
     today: { feedLeft: 0, bathLeft: 0, playLeft: 0, patLeft: 0 }, gift: 'locked', foods: [], favourite: null,
   };
   if (!p || !st || !isPetSpecies(st.species)) return none;
@@ -1724,6 +1732,7 @@ export function pet(save: SaveFile, env: SelectorEnv, pid: ProfileId): PetInfo {
     bond,
     grow: (bond.level - 1) / (CONFIG.pet.levels.length - 1),
     outfit: petOutfit(p, env.data),
+    drawn: drawnOutfit(p, petOutfit(p, env.data)),
     tricks: petTricks(bond.level),
     // the same exact values the actions check
     can: { feed: exact.food < CONFIG.pet.fullAt, bathe: exact.clean < CONFIG.pet.cleanAt, play: exact.fun < CONFIG.pet.playedAt },
@@ -1787,7 +1796,7 @@ export function storyFamily(save: SaveFile): StoryFamilyView {
   const view = (h: Heroine | undefined, stage: ProfileStage): HeroineView => {
     if (h && 'name' in h) return { id: null, name: h.name, avatar: null, outfit: {} };
     const p = chosen(h) ?? take(stage);
-    return p ? { id: p.id, name: p.name, avatar: p.avatar, outfit: p.outfit } : { id: null, name: '', avatar: null, outfit: {} };
+    return p ? { id: p.id, name: p.name, avatar: p.avatar, outfit: dressed(save, p.id) } : { id: null, name: '', avatar: null, outfit: {} };
   };
   return {
     a: view(set.a, 'peque'), b: view(set.b, 'peque'), c: view(set.c, 'grande'),

@@ -16,6 +16,7 @@ import type {
 } from './types';
 import { PROFILE_STAGES } from './types';
 import { bumpDaily, bumpStat, clone, cleanText, dailyCount, getProfile } from './common';
+import { dressed } from './dye';
 import { grantReward } from './economy';
 import { carinitoPairKey, deliverLetter } from './mail';
 import { dayCompleteStatus, refreshLifeQuests, sortTasks } from './quests';
@@ -331,7 +332,7 @@ export function buildVisitCard(save: SaveFile, ctx: Ctx, ownerId: ProfileId): Vi
     name: p.name,
     stage: stageOf(p),
     avatar: clone(p.avatar),
-    outfit: clone(p.outfit),
+    outfit: clone(dressed(save, p.id)),
     level: p.level,
     stars: p.wallet.stars,
     streak: p.streak.current,

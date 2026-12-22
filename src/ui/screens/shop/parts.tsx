@@ -6,6 +6,7 @@
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { ItemId, NpcId, Rarity, Reward } from '../../../core/types';
+import { splitId } from '../../../core/dye';
 import { useApp, useThumb } from '../../app/context';
 import { AvatarFrame, Icon, ItemTile, cx, formatNumber, uiSound, type FxPoint, type IconName, type ItemTileProps, type Tone } from '../../kit';
 import './parts.css';
@@ -61,12 +62,12 @@ export function ThumbTile({ item, thumbSize, ...rest }: Omit<ItemTileProps, 'thu
   );
 }
 
-/** A big item picture on a soft round disc (cards, reveals). Empty disc while the thumb renders. */
+/** A big item picture on a soft round disc (cards, reveals). Empty disc while the thumb renders. `item` may be a drawing id (core/dye.ts). */
 export function ItemPic({ item, size = 120, tone = 'paper', class: cls, children }: { item: ItemId; size?: number; tone?: Tone; class?: string; children?: ComponentChildren }) {
   const app = useApp();
   const thumb = useThumb({ kind: 'item', item, size: Math.round(size * 1.5) });
   // clothes are drawn on a doll framed tight: fill the disc and clip round so a cropped doll reads as a zoom
-  const worn = app.game.data.items[item]?.kind === 'outfit';
+  const worn = app.game.data.items[splitId(item).item]?.kind === 'outfit';
   return (
     <span class={cx('s-ppl__pic', `tone-${tone}`, worn && 'is-worn', cls)} style={{ '--d': `${size}px` } as Record<string, string>} aria-hidden="true">
       {thumb ? <img src={thumb} alt="" draggable={false} /> : <span class="s-ppl__wait" />}

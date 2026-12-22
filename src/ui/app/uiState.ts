@@ -32,7 +32,9 @@ export interface ScreenProps {
   /** Taller de Castor: Estilos (wallpapers, floors, fences, grounds) and Ampliar mi casita. No `tab` = Ampliar when it can be done now. */
   workshop: { tab?: 'styles' | 'expand' };
   /** Boutique: buy outfit pieces with pearls. */
-  boutique: Record<string, never>;
+  boutique: { tab?: 'today' | 'catalogue' | 'paint' };
+  /** Taller de color (bare, world creator): paint one owned piece of clothing. */
+  dye: { item: ItemId };
   /** Premios: real-life coupons the parents offer (bought with pearls). */
   premios: Record<string, never>;
   /** Buzón: letters and the Cariñito for the twin. */

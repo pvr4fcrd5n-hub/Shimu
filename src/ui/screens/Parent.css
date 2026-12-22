@@ -2007,3 +2007,8 @@
   .s-parent-forgot__q { padding: var(--sp-2); font-size: 1.75rem; }
   .s-parent-forgot__blank { min-width: 48px; height: 40px; }
 }
+
+/* what each child is saving for ("Le hace ilusión: …") */
+.s-parent__wish { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.s-parent__wish .k-icon { flex: none; margin-top: 1px; }
+.s-parent__wish b { font-weight: var(--fw-semi); }

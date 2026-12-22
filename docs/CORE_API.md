@@ -105,6 +105,8 @@ Actions without a profile id act on the active profile and roll its day first. E
 | `sell(item, qty=1): Result<{pearls}>` | Sells finds to Tito. | `reward` (sell) |
 | `sellMany([{item, qty}]): Result<{pearls, sold}>` | "Vender todo" in one tap. | `reward` (sell) |
 | `buyCoupon(couponId): Result<CouponInstance>` | Buys a Premio. | none |
+| `dye(item, parts): Result<{spent, parts}>` | Paints an owned piece: a colour number of `data.dyes` per part (0 = its own colour). Saved as `stats['dye:<item>']` (core/dye.ts); whatever draws clothes uses `dressed(save, pid)` / `drawnOutfit` / `drawId`, whose drawing ids (`o_cap_mint~1204`) only src/data understands and no rule accepts. | none |
+| `wish(item, on): Result<{wishes}>` | A heart on or off, three at most (`limit_reached`). Saved as `stats['wish:<item>']` (core/wishes.ts); `core/catalogue.ts` has `catalogue`, `wishes`, `pearlsAway`. | none |
 
 **Ropa, boxes, collections**
 | Action | What it does | Events |

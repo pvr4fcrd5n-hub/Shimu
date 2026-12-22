@@ -35,18 +35,20 @@ type Burst = (kind: 'hearts' | 'sparkle', x: number, y: number, z: number, floor
 /** `halfW`/`halfH`: half the room's size as seen, in world units on the plane the camera looks at. */
 export interface RoomCam { tx: number; ty: number; tz: number; dist: number; pitch: number; yaw: number; range: number; halfW: number; halfH: number }
 
-const BEDS = new Set(['fu_bed', 'fu_bed_cloud', 'fu_bed_canopy', 'fu_bed_shell', 'fu_hammock']);
+const BEDS = new Set(['fu_bed', 'fu_bed_cloud', 'fu_bed_canopy', 'fu_bed_shell', 'fu_hammock', 'fu_bed_castle', 'fu_bed_egg']);
 /** Seat height of each sittable shape (world units); others: half their height, at most 0.42. */
 const SEAT_Y: Record<string, number> = {
   fu_chair: 0.36, fu_pouf: 0.33, fu_armchair: 0.37, fu_sofa: 0.37, fu_beanbag: 0.3, fu_rocker: 0.38, fu_mushroom_stool: 0.39,
   fu_cushion: 0.13, fu_tent: 0.03, fu_rocking_horse: 0.43, fu_hammock: 0.5, fu_bed: 0.42, fu_bed_cloud: 0.44, fu_bed_canopy: 0.44, fu_bed_shell: 0.4,
   ga_swing: 0.4, ga_trampoline: 0.34, ga_bench: 0.38,
+  fu_bed_castle: 0.44, fu_bed_egg: 0.44, fu_throne: 0.45, fu_chair_print: 0.39,
 };
 
 const C_SHADOW = new THREE.Color('#5E4C9C'), C_GLOW = new THREE.Color('#FFB866'), C_GLOW2 = new THREE.Color('#FFD89A');
 /** Night glow of a shape that is not a lamp: its own tint and a smaller pool (the default is warm lamp light). */
 const GLOW_LOOK: Record<string, { pool: THREE.Color; halo: THREE.Color; size: number }> = {
   fu_aquarium: { pool: new THREE.Color('#3FC4D6'), halo: new THREE.Color('#8FE6EE'), size: 0.62 },
+  fu_lamp_volcano: { pool: new THREE.Color('#FF9A5E'), halo: new THREE.Color('#FFC48A'), size: 0.9 },
 };
 const C_OK = new THREE.Color('#6FE0A8'), C_BAD = new THREE.Color('#FF8C7A'), C_SEL = new THREE.Color('#7FE8B8');
 const C_DAYSUN = new THREE.Color('#FFE6B0'), C_MOON = new THREE.Color('#9DB0FF');

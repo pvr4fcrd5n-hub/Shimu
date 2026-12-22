@@ -6,7 +6,7 @@
 import type { ShelfMeta, StoryMeta } from './stories/types';
 export type { ShelfMeta, StoryMeta };
 import type {
-  CollectionDef, CouponDef, IslandGoal, IslandId, IslandMeta, ItemDef, ItemId, NpcDef, NpcId,
+  CollectionDef, CouponDef, Hex, IslandGoal, IslandId, IslandMeta, ItemDef, ItemId, NpcDef, NpcId,
   TaskCategory, TaskSchedule,
 } from '../core/types';
 
@@ -133,6 +133,18 @@ export interface Catalogs {
    * compiling; without it there is nothing to read.
    */
   library?: { stories: StoryMeta[]; shelves: ShelfMeta[] };
+  /** The paints of the Taller de color, in the tray's order. Optional only so older fixture catalogs keep compiling. */
+  dyes?: DyeDef[];
+}
+
+/** One paint pot (src/data/dyes.ts). */
+export interface DyeDef {
+  /** Its number in the saves (1..99): never change it or use it again; new colours take new numbers. */
+  n: number;
+  name: string;
+  /** What the speaker says ("light blue"). */
+  en: string;
+  hex: Hex;
 }
 
 export interface PotionCatalog {

@@ -15,11 +15,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PetCareResult, PetLevelUp } from '../../core/pet';
 import { errorText, pet as petOf, wardrobe as wardrobeOf, type PetInfo } from '../../core/selectors';
+import { drawId } from '../../core/dye';
 import { PET_NEEDS, PET_SLOTS, PET_SPECIES, type ItemId, type OutfitSlot, type PetNeed, type PetSpeciesId, type PetTrick, type Reward } from '../../core/types';
 import { PETS, PET_NEED_NAME, PET_TRICK_NAME } from '../../data/pets';
 import type { PetCue } from '../../engine/api';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
-import { useApp, useProfileId, useSave, useThumb } from '../app/context';
+import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { useNow } from '../cloud/useCloud';
 import { useMedia } from '../hud/util';
 import { Button, ConfirmDialog, Icon, IconButton, Sheet, TextField, confetti, cx, prefersReducedMotion, uiSound, type IconName } from '../kit';
@@ -189,6 +190,7 @@ function EggView({ info, onHatch, onLeave, cue }: { info: PetInfo; onHatch: () =
 function Care({ info, hatching, onLeave, cue }: { info: PetInfo; hatching: boolean; onLeave: () => void; cue: (c: PetCue) => void }) {
   const app = useApp();
   const pid = useProfileId();
+  const me = useProfile();
   const reduced = prefersReducedMotion();
   const def = PETS[info.species!];
   const name = petName(info);
@@ -471,7 +473,7 @@ function Care({ info, hatching, onLeave, cue }: { info: PetInfo; hatching: boole
             {nPieces > 0 ? (
               <div class="s-pet__tiles">
                 {pieces.map(w => w.pieces.map(p => (
-                  <PieceTile key={p.item} item={p.item} name={p.name} slot={SLOT_NAME[w.slot] ?? ''} on={info.outfit[w.slot] === p.item} onClick={() => wear(w.slot, p.item)} />
+                  <PieceTile key={p.item} item={p.item} draw={me ? drawId(me, p.item) : p.item} name={p.name} slot={SLOT_NAME[w.slot] ?? ''} on={info.outfit[w.slot] === p.item} onClick={() => wear(w.slot, p.item)} />
                 )))}
               </div>
             ) : (
@@ -542,8 +544,8 @@ function FoodTile({ item, count, love, onClick }: { item: ItemId; count: number;
   );
 }
 
-function PieceTile({ item, name, slot, on, onClick }: { item: ItemId; name: string; slot: string; on: boolean; onClick: () => void }) {
-  const thumb = useThumb({ kind: 'item', item, size: 128 });
+function PieceTile({ item, draw, name, slot, on, onClick }: { item: ItemId; draw: ItemId; name: string; slot: string; on: boolean; onClick: () => void }) {
+  const thumb = useThumb({ kind: 'item', item: draw, size: 128 });
   return (
     <button type="button" class={cx('s-pet__tile', on && 'is-on')} aria-pressed={on} onClick={onClick} aria-label={`${name} (${slot})`} data-piece={item}>
       <span class="s-pet__tile-pic">

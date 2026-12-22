@@ -66,10 +66,22 @@ export interface OutfitPart {
   hideBelly?: boolean;
   /** Body clothes wider than the body: how far out they reach, [radius, height] from the hem up. */
   outline?: [number, number][];
-  /** Something that hangs over whatever is worn (a cape): built again to clear that outline. */
+  /** Something that hangs over whatever is worn (a cape, a shawl): built again to clear that outline. */
   over?: (outline: [number, number][]) => Geo;
   /** How a held item is carried. */
   hold?: 'front' | 'up' | 'low';
+  /** A tail to wear: takes the place of its own and wags like it (tail space: base at the origin, growing toward -z). */
+  tail?: { g: Geo; at: V3; rot?: V3 };
+  /** Little wings that buzz: one side, in its own space (root at the origin). They are see-through. */
+  wing?: (side: 1 | -1) => { g: Geo; at: V3; rot?: V3 };
+  /** A wide skirt (root space) that hangs from height `y`: it opens when its owner spins and swings when it turns. */
+  skirt?: { g: Geo; y: number };
+  /** The arms rest this far out (rad), on top of something wide. */
+  arms?: number;
+  /** Shoes that stand on something (skates): the paw inside sits this much higher. */
+  raise?: number;
+  /** A hood: it follows the whole head, wherever this species wears its hats. */
+  hood?: boolean;
 }
 export type OutfitParts = Partial<Record<OutfitSlot, OutfitPart>>;
 
@@ -90,6 +102,14 @@ type NumKey = typeof NUM_KEYS[number];
 const Z = new THREE.Vector3(0, 0, 1);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const _q = new THREE.Quaternion();
+
+/** Radius of an outline ([radius, height] from the hem up) at a height; 0 below its hem. */
+const reach = (line: [number, number][], y: number): number => {
+  if (y < line[0][1]) return 0;
+  for (let i = 1; i < line.length; i++) if (y <= line[i][1]) { const [r0, y0] = line[i - 1], [r1, y1] = line[i]; return lerp(r0, r1, (y - y0) / Math.max(1e-6, y1 - y0)); }
+  return line[line.length - 1][0];
+};
+const s2 = (phase: number): number => Math.sin(phase * 2);
 
 // ───────────────────────── head surface ─────────────────────────
 
@@ -254,6 +274,7 @@ export class Critter {
   private earL = new THREE.Group(); private earR = new THREE.Group();
   private hand = new THREE.Group();
   private wingL = new THREE.Group(); private wingR = new THREE.Group();
+  private skirt = new THREE.Group(); private skirtSpring = new Spring(0, 70, 9); private swingSpring = new Spring(0, 60, 6); private prevSpin = 0;
   private wingRest: [THREE.Euler, THREE.Euler] = [new THREE.Euler(), new THREE.Euler()]; private beat = 0; private beatT = 0;
   private face = new Face();
   /** The skins its fur stands in up close (`kit/fur.ts`). */
@@ -301,7 +322,7 @@ export class Critter {
 
     this.root.add(this.all);
     this.all.add(this.legL, this.legR, this.torso);
-    this.torso.add(this.armL, this.armR, this.tailPivot, this.head, this.wingL, this.wingR);
+    this.torso.add(this.armL, this.armR, this.tailPivot, this.head, this.wingL, this.wingR, this.skirt);
     this.tailPivot.add(this.tail);
     this.armR.add(this.hand);
     this.head.add(this.earPivL, this.earPivR, this.face.mesh);
@@ -411,7 +432,12 @@ export class Critter {
     const over = o.body?.outline && o.back?.over?.(o.body.outline);
     if (over || o.back?.torso) tg.merge(over || o.back!.torso!);
     if (o.neck?.neck) tg.merge(o.neck.neck, { at: [0, DIM.neckY, 0], s: [1 / Math.sqrt(BW), 1 / BH, 1 / Math.sqrt(BW)] });
-    if (o.neck?.torso) tg.merge(o.neck.torso);
+    const shawl = (o.body?.outline && o.neck?.over?.(o.body.outline)) || o.neck?.torso;
+    if (shawl) tg.merge(shawl);
+    if (o.body?.skirt) {
+      const { g, y } = o.body.skirt, m = this.put(this.skirt, g, true);
+      this.skirt.position.y = (y - DIM.hipY) * BH; m.position.y = -y * BH; m.scale.set(BW, BH, BW);
+    }
     { const m = this.put(this.torso, tg, true); m.scale.set(BW, BH, BW); m.position.y = -DIM.hipY * BH; }
 
     // head
@@ -419,7 +445,7 @@ export class Critter {
     const skin = skullPaint(def, look, c, H, F), marks: Mark[] = [];
     // marks are gathered first: the skull has their colours too and no fur under them, so nothing shows through
     H.mark = (_g, m) => { if (!H.hat || m.y < 0.1) marks.push(m); };
-    H.fur = F; H.hat = !!o.head?.head;
+    H.fur = F; H.hat = !!o.head?.head; H.hood = !!o.head?.hood;
     def.headExtras?.(hg, c, H, look.marking);
     const painted = (p: THREE.Vector3, n: number): THREE.Color => { const k = skin.color(p); if (p.z > H.cz) for (let i = 0; i < n; i++) k.lerp(col(marks[i].c), weightOf(marks[i], p.x, p.y - H.cy)); return k; };
     hg.add(H.skull(), { c: { fn: p => painted(p, marks.length) }, fuzz: p => { let f = skin.fuzz(p); if (p.z > H.cz) for (const m of marks) f *= smoothstep(0.55, 0.95, within(m, p.x, p.y - H.cy)); return f; } });
@@ -434,7 +460,7 @@ export class Critter {
       const k = def.nose === 'wide' ? 1.5 : def.nose === 'dot' ? 0.95 : 1;
       hg.merge(noseGeo(k, nc), { at: H.F(0, f.noseY, 0.004 * k), q: H.FQ(0, f.noseY) });
     }
-    if (o.head?.head) hg.merge(o.head.head, this.hatXf());
+    if (o.head?.head) hg.merge(o.head.head, o.head.hood ? this.hoodXf() : this.hatXf());
     if (o.face?.face) hg.merge(o.face.face, this.faceXf());
     if (o.face?.head) hg.merge(o.face.head, this.hatXf());
     this.put(this.head, hg, true);
@@ -464,18 +490,21 @@ export class Critter {
     }
     // legs
     for (const side of [1, -1] as const) {
-      const lg = new Geo();
+      const leg = new Geo(), up = o.feet?.raise ?? 0, lg = up ? new Geo() : leg;
       const pants = o.body?.leg?.(side) ?? null, shoe = o.feet?.leg?.(side) ?? null;
       if (def.leg) def.leg(side, lg, c); else pawLeg(lg, { fur: limb, paw: pawCol ?? limb, pad: padOf(pawCol ?? limb), fuzz: F, covered: !!pants || !!shoe, side }, !!shoe);
       if (pants) lg.merge(pants);
-      if (shoe) lg.merge(shoe);
-      this.put(side === 1 ? this.legL : this.legR, lg, true);
+      if (up) leg.merge(lg, { at: [0, up, 0] });
+      if (shoe) leg.merge(shoe);
+      this.put(side === 1 ? this.legL : this.legR, leg, true);
     }
     // tail
     {
       const g = new Geo();
-      const place = def.tail?.(g, c, look.marking) ?? null;
-      this.tailPivot.visible = !!place && !o.back?.hideTail && !o.body?.hideTail;
+      const worn = o.back?.tail;
+      const place = worn ? { ...worn, at: [worn.at[0], worn.at[1], worn.at[2] - (o.body?.outline ? Math.max(0, reach(o.body.outline, worn.at[1]) - 0.21) : 0)] as V3 } : def.tail?.(g, c, look.marking) ?? null;
+      if (worn) g.merge(worn.g);
+      this.tailPivot.visible = !!worn || (!!place && !o.back?.hideTail && !o.body?.hideTail);
       if (place) {
         this.tailPivot.position.set(place.at[0], (place.at[1] - DIM.hipY) * BH, place.at[2] * BW);
         const r = place.rot ?? [0, 0, 0];
@@ -485,13 +514,15 @@ export class Critter {
     }
     // wings on the back
     for (const side of [1, -1] as const) {
-      const g = new Geo(), piv = side === 1 ? this.wingL : this.wingR, place = def.wing?.(side, g, c) ?? null;
-      piv.visible = !!place && !o.back?.torso;
+      const g = new Geo(), piv = side === 1 ? this.wingL : this.wingR, worn = o.back?.wing?.(side), place = worn ?? def.wing?.(side, g, c) ?? null;
+      piv.visible = !!worn || (!!place && !o.back?.torso);
       if (!place) continue;
+      if (worn) g.merge(worn.g);
       piv.position.set(place.at[0] * BW, (place.at[1] - DIM.hipY) * BH, place.at[2] * BW);
       const r = place.rot ?? [0, 0, 0];
       this.wingRest[side === 1 ? 0 : 1].set(r[0], r[1], r[2]); piv.rotation.set(r[0], r[1], r[2]);
-      this.put(piv, g, true);
+      const m = this.put(piv, g, !worn);
+      if (worn) m.material = MAT.gauze;
     }
     // hand item
     this.holdMode = null; this.handMesh = null;
@@ -511,6 +542,12 @@ export class Critter {
   hatXf(): Xf {
     const h = this.def.head, k = this.def.hat.s;
     return { at: [0, h.y + this.def.hat.dy, h.z + (this.def.hat.dz ?? 0)], rot: [-(this.def.hat.tilt ?? 0), 0, 0], s: [(h.a / DIM.skull.a) * k, (h.b / DIM.skull.b) * k, (h.c / DIM.skull.c) * k] };
+  }
+
+  /** Like `hatXf`, for what covers the whole head: no species wears it smaller or further back. */
+  hoodXf(): Xf {
+    const h = this.def.head, S = DIM.skull;
+    return { at: [0, h.y, h.z], s: [h.a / S.a, h.b / S.b, h.c / S.c] };
   }
 
   faceXf(): Xf {
@@ -592,11 +629,14 @@ export class Critter {
     P.headZ += -s * 0.04 * m; P.headX += (c2 * 0.022 - 0.03) * m;
     P.wag += s * 0.3 * m;
 
+    // something wide under the arms: they rest on it
+    if (this.outfit.body?.arms) { const a = this.outfit.body.arms; P.armLr = Math.max(P.armLr, a); P.armRr = Math.max(P.armRr, a); P.armLs *= 0.6; P.armRs *= 0.6; }
+
     // held item: carry arm stays up
     if (this.holdMode && !this.toolObj) {
       const hold = this.holdMode;
       P.armRs = lerp(P.armRs * 0.25, hold === 'up' ? 2.5 : hold === 'low' ? 0.5 : 1.25, 1) + P.armRs * 0.2;
-      P.armRr = hold === 'up' ? 0.25 : 0.2;
+      P.armRr = Math.max(hold === 'up' ? 0.25 : 0.2, (this.outfit.body?.arms ?? 0) * 0.7);
     }
 
     // hovering critters
@@ -847,7 +887,20 @@ export class Critter {
     const ta = this.tailSpring.step(clamp(-turn * 0.12, -0.6, 0.6), dt);
     this.tailPivot.rotation.set(this.tailRest.x + clamp(vy * 0.1, -0.3, 0.3) - P.sit * 0.5, this.tailRest.y + ta + P.wag + wagFast, this.tailRest.z);
 
-    if (def.wing) {
+    if (this.outfit.body?.skirt) {
+      const whirl = dt > 0 ? (P.spin - this.prevSpin) / dt : 0, w = clamp((Math.abs(whirl) > 40 ? 0 : whirl) + turn, -14, 14);
+      const open = clamp(this.skirtSpring.step(clamp01(Math.abs(w) / 8 + Math.max(0, vy) * 0.12 + (this.emote === 'dance' ? 0.3 : 0)), dt), -0.15, 1.15), swing = this.swingSpring.step(clamp(-w * 0.05, -0.5, 0.5), dt);
+      // sitting down, it spreads on the ground around
+      const wide = (1 + 0.24 * open) * (1 + 0.1 * P.sit);
+      this.skirt.scale.set(wide, (1 - 0.34 * open) * (1 - 0.36 * P.sit), wide);
+      this.skirt.rotation.set(-P.lean * 0.5 + s2(this.phase) * 0.05 * m, swing + P.twist * -0.5, -P.roll * 0.8);
+    }
+    this.prevSpin = P.spin;
+
+    if (this.outfit.back?.wing) {
+      const buzz = Math.sin(this.frame * 2.3) * (0.16 + 0.22 * m) * (this.dbg ? 0 : 1);
+      for (const side of [1, -1] as const) { const w = side === 1 ? this.wingL : this.wingR, r0 = this.wingRest[side === 1 ? 0 : 1]; w.rotation.set(r0.x, r0.y + side * buzz, r0.z); }
+    } else if (def.wing) {
       // folded at rest with a shiver now and then; they beat when it is off the ground, runs or is glad
       const want = clamp01(Math.max(P.lift * 9, this.runW * 0.6, this.happy > 0.5 ? 0.75 : 0, Math.sin(t * 0.9) > 0.94 ? 0.45 : 0));
       this.beat = damp(this.beat, want, want > this.beat ? 14 : 5, dt); this.beatT += dt * (9 + 13 * this.beat);

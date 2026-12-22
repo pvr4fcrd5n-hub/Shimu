@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { carinito, mailbox, otherProfiles, type ProfileCard } from '../../core/selectors';
+import { drawnOutfit } from '../../core/dye';
 import type { Letter, ProfileId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
@@ -127,7 +128,7 @@ function MailScreen({ props, close }: ScreenComponentProps<'mail'>) {
 
 function Sender({ l, size }: { l: Letter; size: number }) {
   const twin = useSave(s => (l.from.kind === 'twin' && l.from.id ? s.profiles[l.from.id as ProfileId] ?? null : null), [l.from.id]);
-  const thumb = useThumb(twin ? { kind: 'avatar', avatar: twin.avatar, outfit: twin.outfit, pose: 'bust', size: size * 2 } : null);
+  const thumb = useThumb(twin ? { kind: 'avatar', avatar: twin.avatar, outfit: drawnOutfit(twin, twin.outfit), pose: 'bust', size: size * 2 } : null);
   if (l.from.kind === 'npc' && l.from.id) return <NpcPortrait npc={l.from.id} size={size} />;
   if (l.from.kind === 'twin') return <AvatarFrame src={thumb} label={l.from.name} size={size} tone="lilac">{!thumb && <Icon name="hug" size={size * 0.5} />}</AvatarFrame>;
   // a letter signed by Lumi (the island's own news, also when it comes through the family feed) shows Lumi
