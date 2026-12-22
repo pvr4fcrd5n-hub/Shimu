@@ -1,14 +1,13 @@
 /** The places of the Cuentos de Lunaria. Each is a painted page and a few cards that stand up behind. */
 import * as THREE from 'three';
-import type { SetId, TimeId } from '../../../data/stories/types';
+import type { SetId } from '../../../data/stories/types';
 import { Geo, rng, type V3 } from '../../kit/geo';
 import { clamp01, hash01, lerp, smoothstep } from '../../kit/math';
 import { lighten, mix, shade, type ColorLike } from '../../kit/palette';
-import { WHITE, backCard, bumps, curve, lerpC, noise2, panel, ridge, type PageFormat, type Panel, type PaperSet } from '../paperKit';
+import { WHITE, backCard, bumps, curve, lerpC, noise2, panel, ridge, type Panel, type SetMaker } from '../paperKit';
 import { HALO, VEIL, band, curl, cut, greatMoon, halo, longCloud, skyStars, strip } from './kit';
 
 export type LunariaSetId = Extract<SetId, 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'silence' | 'lookout'>;
-type Maker = (f: PageFormat, time: TimeId, seed: number) => PaperSet;
 
 const patch = (x: number, z: number, k = 3): number => noise2(x * k + 5, z * k + 9);
 /** A soft light on its own card, a little in front of what shines. */
@@ -22,7 +21,7 @@ const boards = (a: ColorLike, b: ColorLike, dark: ColorLike) => (x: number, z: n
   return lerpC(lerpC(a, b, hash01(i * 7.7 + Math.floor(v) * 2.1)).lerp(lerpC(a, b, noise2(x * 24, z * 3)), 0.35), dark, Math.max(seam, joint) * 0.55);
 };
 
-const attic: Maker = (f, time) => {
+const attic: SetMaker = (f, time) => {
   const { hw, back } = f, night = time === 'night', w = hw * 0.965, dusk = time === 'sunset';
   const wood = night ? '#8A6FA6' : '#D9A878', woodHi = night ? '#A48AC0' : '#EBC296', beam = night ? '#5E4684' : '#A87450', beamHi = night ? '#7A60A2' : '#C08E66';
   const win: V3 = [0, back * 0.7, 0.012], R = 0.2;
@@ -75,7 +74,7 @@ const attic: Maker = (f, time) => {
   };
 };
 
-const dining: Maker = (f, time) => {
+const dining: SetMaker = (f, time) => {
   const { hw, back } = f, night = time !== 'day', w = hw * 0.965;
   const wall: [string, string, string] = night ? ['#FFDFAE', '#FAD09A', '#EFBC86'] : ['#FFF0CF', '#FFE8BC', '#FBDCA8'];
   const T = (c: ColorLike): THREE.Color => mix(c, '#7A4A6E', night ? 0.1 : 0);
@@ -164,7 +163,7 @@ const LUNA: Record<'day' | 'sunset' | 'night', LunaLook> = {
 };
 
 /** The violet land. `mood`: grey while the moon is wrapped up or the names are gone. */
-const lunaria: Maker = (f, time, seed) => {
+const lunaria: SetMaker = (f, time, seed) => {
   const { hw, back } = f, L = LUNA[time], mx = hw * 0.42, my = back * 0.7, mr = Math.min(0.31, hw * 0.3), lit = 1 - L.dim * 1.6;
   return {
     light: L.light,
@@ -201,7 +200,7 @@ const lunaria: Maker = (f, time, seed) => {
 };
 
 /** Lunaria ill of grey: day = without names, night = with the moon wrapped up like a mummy. */
-const lunariaGray: Maker = (f, time, seed) => {
+const lunariaGray: SetMaker = (f, time, seed) => {
   const { hw, back } = f, night = time === 'night', mx = hw * 0.4, my = back * 0.68, mr = Math.min(0.31, hw * 0.3);
   const sky: [string, string, string] = night ? ['#8E8AAE', '#5E5A88', '#33305C'] : ['#D6D2E2', '#A29EBC', '#6E6A92'];
   const far: [string, string] = night ? ['#565278', '#74709A'] : ['#8C88A8', '#ACA8C2'], mid: [string, string] = night ? ['#4A5670', '#667490'] : ['#7E8CA0', '#A2AEBC'], near: [string, string] = night ? ['#403C66', '#5C5886'] : ['#726E94', '#9490B0'];
@@ -243,7 +242,7 @@ const lunariaGray: Maker = (f, time, seed) => {
 };
 
 /** Lunaria in winter: grey snow, bare trees with empty frames, the river a ribbon of ice held in the air. */
-const lunariaSnow: Maker = (f, _time, seed) => {
+const lunariaSnow: SetMaker = (f, _time, seed) => {
   const { hw, back } = f, mx = hw * 0.36, my = back * 0.74, mr = Math.min(0.29, hw * 0.28);
   const bare = (g: Geo, x: number, y: number, h: number, c: ColorLike, z: number, d: 1 | -1, frame = false): void => {
     const B = (pts: [number, number][], w: number): void => strip(g, pts, t => w * (1 - t * 0.75), c, z, { edge: 0.008, n: 14 });
@@ -281,7 +280,7 @@ const lunariaSnow: Maker = (f, _time, seed) => {
 };
 
 /** The forest that says your fears in a low voice: trees with a sleepy face in the bark, and curls that go round. */
-const whispers: Maker = (f, time, seed) => {
+const whispers: SetMaker = (f, time, seed) => {
   const { hw, back } = f, dark = time === 'night', K = dark ? 0.28 : 0, D = (c: string): THREE.Color => mix(c, '#1E1A4A', K);
   const oldTree = (g: Geo, x: number, w: number, lean: number, c: [ColorLike, ColorLike], z: number, face: number): void => {
     const h = back * 1.02, d = Math.sign(lean) || 1;
@@ -317,7 +316,7 @@ const whispers: Maker = (f, time, seed) => {
 };
 
 /** The bridge of mist over the ravine, with the lighted tower far away. */
-const mist: Maker = (f, time, seed) => {
+const mist: SetMaker = (f, time, seed) => {
   const { hw, back } = f, night = time === 'night';
   const N = (c: string): THREE.Color => mix(c, '#2A2468', night ? 0.24 : 0);
   return {
@@ -354,7 +353,7 @@ const mist: Maker = (f, time, seed) => {
 };
 
 /** The Collector's tower: shelves up to the ceiling. Day = jars full of stars, night = empty and quiet. */
-const tower: Maker = (f, time, seed) => {
+const tower: SetMaker = (f, time, seed) => {
   const { hw, back } = f, full = time !== 'night', w = hw * 0.965;
   const jar = (g: Geo, x: number, y: number, s: number, i: number, lit: boolean, z: number): void => {
     g.box(0.07 * s, 0.085 * s, 0.01, { at: [x, y + 0.043 * s, z], c: lit ? '#9FB4E8' : '#A9A2D6', glow: lit ? 0.12 : 0 }, 0.004);
@@ -405,7 +404,7 @@ const tower: Maker = (f, time, seed) => {
 };
 
 /** The Weaver's cave: night = without a ray of light, day = with the moon's light down to the bottom. */
-const loom: Maker = (f, time, seed) => {
+const loom: SetMaker = (f, time, seed) => {
   const { hw, back } = f, lit = time !== 'night';
   const c0 = lit ? '#8E86C2' : '#56527C', c1 = lit ? '#6A62A4' : '#3E3A62', thread = lit ? '#EAF0FF' : '#8A86A6';
   return {
@@ -443,7 +442,7 @@ const loom: Maker = (f, time, seed) => {
 };
 
 /** The Valley of Silence, where sounds die: round hills like waves that stopped. */
-const silence: Maker = (f, time) => {
+const silence: SetMaker = (f, time) => {
   const { hw, back } = f, bright = time === 'day';
   // day = when the names are back
   const sky: [string, string, string] = bright ? ['#F2E4FF', '#B9B2EC', '#6E68C0'] : ['#C2C0D0', '#8A88A4', '#54526E'];
@@ -472,7 +471,7 @@ const silence: Maker = (f, time) => {
 };
 
 /** The highest hill of all Lunaria, against the whole moon. */
-const lookout: Maker = (f, time, seed) => {
+const lookout: SetMaker = (f, time, seed) => {
   const { hw, back } = f, r = Math.min(back * 0.42, hw * 0.52), my = back * 0.56, warm = time === 'sunset'; // sunset = when the dawn fox shines again
   return {
     light: warm ? { color: '#FFE6D0', k: 1 } : { color: '#D6D2FF', k: 0.86 },
@@ -499,6 +498,6 @@ const lookout: Maker = (f, time, seed) => {
   };
 };
 
-export const LUNARIA_SETS: Record<LunariaSetId, Maker> = {
+export const LUNARIA_SETS: Record<LunariaSetId, SetMaker> = {
   attic, dining, lunaria, lunaria_gray: lunariaGray, lunaria_snow: lunariaSnow, whispers, mist, tower, loom, silence, lookout,
 };

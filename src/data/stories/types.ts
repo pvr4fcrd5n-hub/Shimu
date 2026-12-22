@@ -11,6 +11,8 @@
  * src/engine/library/ draws them.
  */
 import type { AnySpeciesId, EquippedOutfit, Hex, NpcId } from '../../core/types';
+import type { LifeCutoutId, LifeSetId } from './films/life';
+import type { SkyCutoutId, SkySetId } from './films/sky';
 import type { PropId } from './props';
 
 export type StoryId = string;
@@ -51,8 +53,10 @@ export interface ShelfMeta {
 /** The paper background that stands up behind the page. */
 export type SetId =
   | 'meadow' | 'forest' | 'beach' | 'sea' | 'underwater' | 'mountain' | 'clouds' | 'room' | 'town' | 'cave'
-  // Cuentos de Lunaria (src/engine/library/lunaria.ts); they have their own light and take no `time`
-  | 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'silence' | 'lookout';
+  // Cuentos de Lunaria (src/engine/library/lunaria/sets.ts says what each `time` means there)
+  | 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'silence' | 'lookout'
+  // the films of the cinema (./films/)
+  | SkySetId | LifeSetId;
 export type TimeId = 'day' | 'sunset' | 'night';
 /** What moves in the air. */
 export type SceneFx =
@@ -69,7 +73,8 @@ export type MoodId = 'happy' | 'sad' | 'sleepy' | 'surprise' | 'angry';
 export type CutoutId =
   | 'star' | 'cloud' | 'moon' | 'sun' | 'drop' | 'seed' | 'seed_root' | 'seedling' | 'bud' | 'sunflower' | 'leaf' | 'snowflake' | 'lighthouse' | 'boat' | 'whale' | 'octopus' | 'book' | 'island' | 'kite' | 'lamp'
   // Cuentos de Lunaria
-  | 'spark' | 'spark_out' | 'weaver' | 'swallower' | 'echo' | 'pillow';
+  | 'spark' | 'spark_out' | 'weaver' | 'swallower' | 'echo' | 'pillow'
+  | SkyCutoutId | LifeCutoutId;
 
 /**
  * How a story's own character looks. Island friends, 'lumi', 'you' and 'pet' need no entry, and neither
@@ -131,6 +136,11 @@ export interface StoryPage {
    */
   text: string;
   scene: SceneSpec;
+  /**
+   * Films only: where the camera drifts to while the page is told. `x` −1 … 1 across, `y` 0 (the ground)
+   * … 1 (the top), `zoom` 1 = the whole stage … 1.8 = close. Without it, the whole stage.
+   */
+  shot?: { x?: number; y?: number; zoom?: number };
 }
 
 export interface StoryQuestion {

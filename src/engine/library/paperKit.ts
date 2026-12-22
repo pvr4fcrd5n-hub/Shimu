@@ -39,6 +39,9 @@ export interface PaperSet {
   fine?: true;
 }
 
+/** Makes a place in the size of the book, at an hour; `seed` changes its hills a little. */
+export type SetMaker = (f: PageFormat, time: TimeId, seed: number) => PaperSet;
+
 // ───────────────────────────── cutting ─────────────────────────────
 
 /** Points of a curve y = f(x) from −hw to hw. */

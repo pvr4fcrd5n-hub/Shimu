@@ -11,9 +11,13 @@ import type { Stage } from '../engine/render/stage';
 import { Particles } from '../engine/world/fx';
 import { PopupBook } from '../engine/library/popup';
 import { Cutout, cutoutIds, paperPropIds, buildPaperProp, TALL, WIDE } from '../engine/library/paper';
+import { makeActor } from '../engine/library/actors';
 import { FlyingBook, Q_SHOW, bookSeed, coverModel } from '../engine/library/book';
 import { STORIES, loadStory, type SetId, type Story, type TimeId } from '../data/stories';
+import type { FamilyCast } from '../data/stories/family';
+import { LUNARIA_CAST } from '../data/stories/lunaria/cast';
 import type { ActId, CutoutId, EmblemId, MoodId } from '../data/stories/types';
+import type { AvatarSpec } from '../core/types';
 
 const CUT_COLORS: Record<string, string> = {
   star: '#FFD25E', lumi: '#FFD96B', cloud: '#FFFFFF', moon: '#FFE9A6', sun: '#FFD45E', drop: '#7FC8F0', seed: '#DDA465', seed_root: '#DDA465', seedling: '#DDA465', bud: '#8FDB82', sunflower: '#FFCB3D', leaf: '#8FD67E', snowflake: '#BFE0FA', lighthouse: '#F58F86',
@@ -81,6 +85,28 @@ export async function showStory(stage: Stage, view: string, params: URLSearchPar
     const rows = Math.ceil(specs.length / cols), tan = Math.tan((32 * Math.PI) / 360);
     lamp.position.set(-0.4, 1.7, 3.4); lamp.intensity = 9; lamp.distance = 16;
     aim(0, 0.5 - ((rows - 1) * gap) / 2, 0, Math.max((cols * gap) / (2 * tan * (innerWidth / innerHeight)), (rows * gap + 0.1) / (2 * tan)), 0.16);
+    return;
+  }
+  // ?view=cast&who=fai,a,b,c,bro,papa,mama,abuela&fam=0|1|2&act=wave&mood=happy    the people of Lunaria in a row (fam = three sample families)
+  if (view === 'cast') {
+    const FAMS: AvatarSpec[][] = [
+      [{ species: 'conejito', fur: '#F6D3DF', belly: '#FFF6F0', accent: '#FF9CC0', eyes: 'sparkle' }, { species: 'gatito', fur: '#F7C08A', belly: '#FFF6E8', accent: '#F28CA8', eyes: 'oval' }, { species: 'unicornio', fur: '#FDEBFA', belly: '#FFFFFF', accent: '#A98BE0', eyes: 'sparkle' }],
+      [{ species: 'panda', fur: '#FFFFFF', belly: '#FFFFFF', accent: '#5A4C6E', eyes: 'dot' }, { species: 'ajolote', fur: '#FFB8CE', belly: '#FFF0F4', accent: '#F0708F', eyes: 'oval' }, { species: 'zorrito', fur: '#F29A5C', belly: '#FFF3E0', accent: '#8A4A3C', eyes: 'oval' }],
+      [{ species: 'osito', fur: '#8E5E4A', belly: '#F2D9B8', accent: '#F28CA8', eyes: 'dot' }, { species: 'perrito', fur: '#C9B4F4', belly: '#FFFFFF', accent: '#7E5CB4', eyes: 'sparkle' }, { species: 'conejito', fur: '#9BC8F0', belly: '#FFFFFF', accent: '#5B86D8', eyes: 'sleepy' }],
+    ];
+    const [a, b, c] = FAMS[Number(params.get('fam') ?? 0)], who = (params.get('who') ?? 'fai').split(','), gap = Number(params.get('gap') ?? 1.25);
+    const family: FamilyCast = { a: { name: 'Mía', avatar: a, outfit: {} }, b: { name: 'Vale', avatar: b, outfit: {} }, c: { name: 'Caro', avatar: c, outfit: {} }, bro: '', pa: '', ma: '', fox: '', boy: '' };
+    const tale = { ...STORIES[0], cast: LUNARIA_CAST, pages: [], quiz: [] } as Story;
+    who.forEach((id, i) => {
+      const s = makeActor(id, tale, { you: null, pet: null, family }, 0.1 + i * 0.13);
+      if (!s) throw new Error(`nobody is called ${id}`);
+      s.root.position.set((i - (who.length - 1) / 2) * gap, 0, 0); s.root.scale.multiplyScalar(s.size); s.root.rotation.y = Number(params.get('turn') ?? 0);
+      s.play((params.get('act') ?? 'idle') as ActId, (params.get('mood') ?? 'happy') as MoodId);
+      const g = new THREE.Group(); g.add(s.root); stage.scene.add(g); extras.push((dt, t) => s.update(dt, t));
+    });
+    lamp.position.set(-0.4, 2, 4); lamp.intensity = 12; lamp.distance = 20;
+    const tan = Math.tan((32 * Math.PI) / 360);
+    aim(0, 0.75, 0, Math.max((who.length * gap) / (2 * tan * (innerWidth / innerHeight)), 2.1 / (2 * tan)), 0.12);
     return;
   }
   if (view === 'covers') {

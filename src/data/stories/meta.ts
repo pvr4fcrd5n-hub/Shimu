@@ -8,6 +8,7 @@ export const SHELVES: ShelfMeta[] = [
   { id: 'isla', name: 'Cuentos de la isla', prize: 'fu_book_lamp' },
   { id: 'noche', name: 'Cuentos para soñar', prize: 'o_wings_story' },
   { id: 'lunaria', name: 'Cuentos de Lunaria', prize: 'fu_moon_mirror' },
+  { id: 'cine', name: 'Cine Luciérnaga', prize: 'fu_projector', film: true },
 ];
 
 export const STORIES: StoryMeta[] = [
@@ -34,4 +35,15 @@ export const STORIES: StoryMeta[] = [
   { id: 'lu_zorra', title: 'La Zorra que Esperaba', english: 'The Fox Who Waited', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b}, {c}, {bro}, {papa}, {mama}, {fox}… y la abuela', cover: { color: '#C27A54', trim: '#FFF0D2', emblem: 'paw' } },
   { id: 'lu_espejos_rotos', title: 'El Chico que Rompía Espejos', english: 'The Boy Who Broke Mirrors', shelf: 'lunaria', level: 4, parts: 7, starring: 'Con {c}, {a}, {b} y {fox}', cover: { color: '#2F5E86', trim: '#D3F0FA', emblem: 'snow' } },
   { id: 'lu_estrella', title: 'La Estrella que se Caía', english: 'The Star That Kept Falling', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b}, {c}, {fox}, la abuela, {papa}, {mama}… y Chispa', cover: { color: '#3A3F7E', trim: '#FFDE82', emblem: 'star' } },
+  // ── Cine Luciérnaga: short films, one premiere a day in this order ──
+  { id: 'film_dia_noche', title: '¿Por qué hay día y noche?', english: 'Why Is There Day and Night?', shelf: 'cine', level: 2, cover: { color: '#3F62B8', trim: '#FFE27A', emblem: 'sun' } },
+  { id: 'film_abejas', title: 'Las abejas y las flores', english: 'Bees and Flowers', shelf: 'cine', level: 2, cover: { color: '#E0A03C', trim: '#FFF6DC', emblem: 'flower' } },
+  { id: 'film_gota', title: 'El viaje de una gota', english: 'The Journey of a Drop', shelf: 'cine', level: 2, cover: { color: '#3F93C4', trim: '#D6F4FF', emblem: 'drop' } },
+  { id: 'film_monarca', title: 'El gran viaje de la mariposa monarca', english: 'The Great Journey of the Monarch', shelf: 'cine', level: 2, cover: { color: '#D9743A', trim: '#FFF0D2', emblem: 'leaf' } },
+  { id: 'film_luna', title: 'Las caras de la Luna', english: 'The Faces of the Moon', shelf: 'cine', level: 2, cover: { color: '#3F3F88', trim: '#FFF1C6', emblem: 'moon' } },
+  { id: 'film_cacao', title: 'Del cacao al chocolate', english: 'From Cacao to Chocolate', shelf: 'cine', level: 2, cover: { color: '#7E4A34', trim: '#FFE3B8', emblem: 'cloud' } },
+  { id: 'film_planetas', title: 'Ocho planetas y un Sol', english: 'Eight Planets and One Sun', shelf: 'cine', level: 2, cover: { color: '#4A3A8E', trim: '#FFD25E', emblem: 'star' } },
+  { id: 'film_corazon', title: 'Tu corazón nunca descansa', english: 'Your Heart Never Rests', shelf: 'cine', level: 2, cover: { color: '#C9486A', trim: '#FFE3EA', emblem: 'heart' } },
+  { id: 'film_volcan', title: 'El volcán que respira', english: 'The Breathing Volcano', shelf: 'cine', level: 2, cover: { color: '#9A4A3C', trim: '#FFC86E', emblem: 'crown' } },
+  { id: 'film_botella', title: 'La segunda vida de una botella', english: 'The Second Life of a Bottle', shelf: 'cine', level: 2, cover: { color: '#3F8E6E', trim: '#DDF6DA', emblem: 'shell' } },
 ];

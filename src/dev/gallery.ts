@@ -50,7 +50,7 @@ async function main(): Promise<void> {
     // the inside of a casita (see galleryRoom.ts for its parameters)
     const mod = await import('./galleryRoom');
     await mod.show(stage, params, extras);
-  } else if (['story', 'set', 'cutouts', 'covers', 'library'].includes(view)) {
+  } else if (['story', 'set', 'cutouts', 'props', 'cast', 'covers', 'library'].includes(view)) {
     // the library's books (see galleryStory.ts for its parameters)
     const mod = await import('./galleryStory');
     await mod.showStory(stage, view, params, extras);

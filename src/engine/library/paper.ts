@@ -17,6 +17,8 @@ import { Geo, rng, roundRect, starShape, type V3 } from '../kit/geo';
 import { MAT } from '../kit/material';
 import { TAU, damp, hash01, lerp, smoothstep } from '../kit/math';
 import { col, lighten, mix, shade, type ColorLike } from '../kit/palette';
+import { LIFE_CUTOUTS, LIFE_PROPS, LIFE_SETS } from './films/life';
+import { SKY_CUTOUTS, SKY_PROPS, SKY_SETS } from './films/sky';
 import { LUNARIA_CUTOUTS, LUNARIA_PROPS, LUNARIA_SETS } from './lunaria';
 import {
   EDGE, INK, LIGHT, SKY, TOY, WHITE, at, backCard, bumps, circle, crescent, curve, lerpC, noise2, onPath, panel, paperHouses, paperTree, ridge, scallop, skyDeco, sticker,
@@ -34,7 +36,7 @@ export function buildSet(id: SetId, time: TimeId, f: PageFormat, seedAny = 1): P
   const sky = (): Panel => backCard(f, SKY[time], { deco: skyDeco(f, time, seed * 7 + 3) });
 
   switch (id) {
-    default: return LUNARIA_SETS[id](f, time, seed);
+    default: return { ...LUNARIA_SETS, ...SKY_SETS, ...LIFE_SETS }[id](f, time, seed);
     case 'meadow': return {
       light,
       ground: (x, z) => lerpC(lerpC(T('#8FD67E'), T('#B9EB9C'), patch(x, z)), T('#F6E3B4'), onPath(x, z) * 0.95),
@@ -218,6 +220,8 @@ export function groundHalf(set: PaperSet, f: PageFormat, side: -1 | 1): THREE.Bu
 /** Paper props stand on y = 0 (or hang when the scene gives them a `y`), about one character tall at most. */
 const PAPER_PROPS: Record<string, PropPainter | PaperThing> = {
   ...LUNARIA_PROPS,
+  ...SKY_PROPS,
+  ...LIFE_PROPS,
   moon: (g, c = '#FFE9A6') => {
     sticker(g, crescent(0.34), crescent(0.34, 0.035), [0, 0.36, 0], { y: [shade(c, 0.04), lighten(c, 0.2)] }, 0.05, 0.62); // it shines by itself: most of its pages are at night
     for (const [x, y, r] of [[-0.24, 0.42, 0.04], [-0.2, 0.24, 0.03], [-0.13, 0.55, 0.026]] as const) g.ball(1, { at: [x, y, 0.028], s: [r, r, 0.008], c: shade(c, 0.1), glow: 0.5 }, 10);
@@ -393,6 +397,8 @@ const starBody = (g: Geo, c: string): void => {
 
 const CUTOUTS: Record<AnyCutout, CutoutDef> = {
   ...LUNARIA_CUTOUTS,
+  ...SKY_CUTOUTS,
+  ...LIFE_CUTOUTS,
   star: { face: [0, 0.47, 0.125], fs: 1, h: 1, float: 0.05, build: starBody },
   lumi: {
     face: [0, 0.47, 0.125], fs: 1, h: 1.02, float: 0.05, build: (g, c) => {

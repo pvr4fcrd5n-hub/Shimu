@@ -4,20 +4,12 @@
  * book (`paper`, src/engine/library/paper.ts), with its word in Spanish and in English: a tap on it
  * says the word.
  */
-export interface PropDef {
-  model?: string;
-  paper?: string;
-  s: number;
-  es: string;
-  en: string;
-  params?: Record<string, string | number | boolean>;
-  /** Which model parameter `PropAt.color` sets (default 'c0'). */
-  tint?: string;
-}
+import { LIFE_DEFS } from './films/life';
+import { SKY_DEFS } from './films/sky';
+import { LUNARIA_DEFS } from './lunaria/props';
+import { m, p, type PropDef } from './propDef';
 
-const m = (model: string, s: number, es: string, en: string, params?: PropDef['params'], tint?: string): PropDef =>
-  ({ model, s, es, en, ...(params ? { params } : {}), ...(tint ? { tint } : {}) });
-const p = (paper: string, es: string, en: string, s = 1): PropDef => ({ paper, s, es, en });
+export type { PropDef } from './propDef';
 
 const DEFS = {
   // ── plants and ground ──
@@ -164,6 +156,10 @@ const DEFS = {
   cloud: p('cloud', 'nube', 'cloud'),
   rainbow: p('rainbow', 'arcoíris', 'rainbow'),
   big_star: p('big_star', 'estrella', 'star'),
+  // ── things that belong to one world: ./lunaria/props.ts, ./films/ ──
+  ...LUNARIA_DEFS,
+  ...SKY_DEFS,
+  ...LIFE_DEFS,
 } satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof DEFS;

@@ -100,7 +100,8 @@ export class PopupBook {
   /** Called with the moments worth a sound: a leaf turning, a scene standing up, the book opening or closing. */
   onSound: (what: 'open' | 'turn' | 'pop' | 'close') => void = () => {};
 
-  constructor(private particles: Particles) {
+  /** `bare`: only the painted ground and what stands on it, without the book round it (the stage of the cinema). */
+  constructor(private particles: Particles, private bare = false) {
     this.group.add(this.body);
     this.group.visible = false;
   }
@@ -170,6 +171,13 @@ export class PopupBook {
   /** The book itself: two thick halves with their covers, the spine, a leaf to turn and the ribbon. */
   private buildBody(): void {
     this.dropBody();
+    if (this.bare) {
+      const half = (): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BufferGeometry(), PAPER); m.receiveShadow = true; m.position.y = 0.002; return m; };
+      this.gl = half(); this.gr = half(); this.sa = half(); this.sb = half();
+      this.leftHalf.add(this.gl); this.rightHalf.add(this.gr);
+      this.body.add(this.leftHalf, this.rightHalf, this.fx.mesh);
+      return;
+    }
     const s = this.story!, { hw, hd } = this.f, T = 0.075, C = 0.035, look = s.cover, rim = 0.055;
     const build = (side: -1 | 1): Geo => {
       const g = new Geo();
@@ -318,7 +326,7 @@ export class PopupBook {
 
   /** Where the two halves are: k 0 = closed … 1 = open flat. */
   private lay(k: number): void {
-    const e = easeInOut(clamp01(k));
+    const e = this.bare ? 1 : easeInOut(clamp01(k));
     this.leftHalf.rotation.z = -Math.PI * (1 - e);
     // closed, the front half lies on top of the other one
     this.leftHalf.position.y = 0.012 * (1 - e);
@@ -472,8 +480,13 @@ export class PopupBook {
     const c = this.clock;
     if (this.phase === 'opening') {
       this.lay(c / 0.75);
-      if (c >= 0.62 && !this.shown) { this.raise(this.pages.get(this.cur)!, 0); this.onSound('pop'); }
+      if (c >= (this.bare ? 0.02 : 0.62) && !this.shown) { this.raise(this.pages.get(this.cur)!, 0); this.onSound('pop'); }
       if (c >= 0.8) { this.lay(1); this.phase = 'open'; if (this.want !== this.cur) this.turnTo(this.want); }
+    } else if (this.phase === 'turning' && this.bare) {
+      // no leaf to turn: the old scene folds, the ground is painted again and the next one stands up
+      const b = this.pages.get(this.cur)!;
+      if (c >= FOLD && this.shown !== b) { this.dropShown(); this.paint(this.gl, b.stage.left); this.paint(this.gr, b.stage.right); this.raise(b, 0); this.onSound('pop'); }
+      if (c >= FOLD + 0.3) { this.phase = 'open'; if (this.want !== this.cur) this.turnTo(this.want); }
     } else if (this.phase === 'turning') {
       const u = clamp01((c - TURN_AT) / TURN), e = easeInOut(u), b = this.pages.get(this.cur)!;
       if (u > 0 && u < 1) {
