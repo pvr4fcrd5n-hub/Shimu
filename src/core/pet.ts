@@ -2,7 +2,8 @@
  * Mi mascota (docs/GAME_DESIGN.md "Mi mascota"): one pet per player, hatched from an egg.
  *
  *  - The player chooses one of four eggs (the species is a surprise; a colour variant is drawn with
- *    the game's rng). It hatches after `CONFIG.pet.hatchQuests` more quests of any kind: the count
+ *    the game's rng). It hatches after `CONFIG.pet.hatchQuests` more quests of any kind (or a whole
+ *    day finished, see `eggProgress`): the count
  *    is `stats.questsDone` (core/quests.ts) minus the count when the egg was chosen (`eggFrom`).
  *  - Needs (Pancita, Limpieza, Alegría) are stored with the time they were written (`needs`, `at`)
  *    and go down in a straight line with real time, never below 0. Nothing bad ever happens to a
@@ -24,7 +25,7 @@ import type {
 import { PET_NEEDS, PET_SLOTS, PET_SPECIES } from './types';
 import { cleanText, getProfile, owned, removeItem } from './common';
 import { addRewards, grantReward } from './economy';
-import { QUESTS_DONE_STAT } from './quests';
+import { dayStatusOf, QUESTS_DONE_STAT } from './quests';
 import { createRng, seedFrom } from './util/rng';
 
 const P = CONFIG.pet;
@@ -152,11 +153,26 @@ export function questsDone(p: Profile): number {
 
 export interface EggProgress { done: number; need: number; ready: boolean }
 
+/**
+ * How close the egg is to opening. It never waits for something the player cannot do:
+ *  - a quest that waits for a grown-up's OK counts from the moment the player says "¡Ya lo hice!";
+ *  - a whole day finished since the egg was chosen opens it, however few quests that day had.
+ */
 export function eggProgress(p: Profile): EggProgress | null {
   const pet = p.pet;
   if (!pet || pet.stage !== 'egg') return null;
-  const done = Math.min(P.hatchQuests, Math.max(0, questsDone(p) - pet.eggFrom));
+  const waiting = p.day.quests.filter(q => q.status === 'pending').length;
+  const done = wholeDaySince(p, pet.today.day) ? P.hatchQuests : Math.min(P.hatchQuests, Math.max(0, questsDone(p) - pet.eggFrom) + waiting);
   return { done, need: P.hatchQuests, ready: done >= P.hatchQuests };
+}
+
+/** Was there a day, from `day` on, with nothing left to do? (Today, or one the history remembers.) */
+function wholeDaySince(p: Profile, day: DayKey): boolean {
+  if (p.day.day >= day && dayStatusOf(p, p.day.day).complete) return true;
+  return Object.entries(p.history).some(([d, s]) => {
+    const total = s.lifeTotal + s.studyTotal;
+    return d >= day && (s.complete || (total > 0 && s.lifeDone + s.studyDone >= total));
+  });
 }
 
 // ───────────────────────────── today, food, outfit, gift ─────────────────────────────

@@ -376,7 +376,10 @@ game. A pet that was left alone is only sleepy and asks for what it needs.
   surprise with a hint in the egg's pattern. A colour variant is drawn with the game's random
   source when it is chosen. The choice is for keeps.
 - **Hatching.** The egg opens after the player completes 3 more quests of any kind (Tareas,
-  Estudio, Aventuras), counted from the moment the egg was chosen: real effort hatches it. When it
+  Estudio, Aventuras), counted from the moment the egg was chosen: real effort hatches it. It never
+  waits for something the player cannot do: a Tarea counts as soon as the player says "¡Ya lo hice!"
+  (even while it waits for a grown-up's OK), and a whole day finished opens it, however few quests
+  that day had. When it
   is ready the player opens it (needs start at 70), then names it (same cleaning and length rule
   as a player's name; it can be renamed at any time).
 - **Needs.** Pancita, Limpieza and Alegría run from 0 to 100. They are stored with the time they

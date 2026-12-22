@@ -11,7 +11,9 @@ export default async function ({ page, shot, s, wait, log }) {
   const click = (sel, ms = 8000) => page.locator(sel).first().click({ force: true, timeout: ms });
   const press = async (sel, done) => { for (let i = 0; i < 24 && !(await done()); i++) { await click(sel, 2500).catch(() => {}); await wait(200); } if (!(await done())) throw new Error('nothing happened after pressing ' + sel); };
   const clear = async () => { for (let i = 0; i < 14 && await s(() => window.__shimu.ui.get().moments.length); i++) { await s(() => window.__shimu.ui.nextMoment()); await wait(200); } };
-  const button = async (label, tries = 5) => { try { await once(label); } catch (e) { if (!tries) throw e; await button(label, tries - 1); } };
+  // (on a busy computer a touch can count and still be reported late: `done` says whether it did)
+  const button = async (label, done, tries = 5) => { try { await once(label); } catch (e) { if (done && await done()) return; if (!tries) throw e; await button(label, done, tries - 1); } };
+  const paused = () => s(() => !!document.querySelector('.s-cine[data-paused]'));
   const once = async label => { if (!await s(l => !!document.querySelector(`.s-cine__controls [aria-label="${l}"]`), label)) { await click('.s-cine__touch'); await wait(150); } await page.locator(`.s-cine__controls [aria-label="${label}"]`).click({ force: true, timeout: 900 }); };
 
   await s(async () => {
@@ -42,9 +44,9 @@ export default async function ({ page, shot, s, wait, log }) {
   await until(() => document.querySelector('.s-cine')?.dataset.page === '2', undefined, 20000); // by itself
   await wait(2600); await shot('scene2');
   await click('.s-cine__corn'); await wait(420); await shot('popcorn');
-  await button('Pausa'); await wait(300); await shot('paused');
-  if (!await s(() => !!document.querySelector('.s-cine[data-paused]'))) throw new Error('it did not pause');
-  await button('Seguir');
+  await button('Pausa', paused); await wait(300); await shot('paused');
+  if (!await paused()) throw new Error('it did not pause');
+  await button('Seguir', async () => !(await paused()));
   }
   const last = await s(() => document.querySelectorAll('.s-cine__dots i').length);
   if (process.env.PART === 'film') return;

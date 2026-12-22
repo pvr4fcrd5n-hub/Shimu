@@ -11,7 +11,7 @@ import {
   payPetLevels, petDailyGift, petGiftReward, playPet,
 } from '../../src/core/pet';
 import { addTask } from '../../src/core/family';
-import { approveQuest, completeLifeQuest, finishStudy, islandEvent, QUESTS_DONE_STAT } from '../../src/core/quests';
+import { approveQuest, claimDayComplete, completeLifeQuest, ensureDay, finishStudy, islandEvent, QUESTS_DONE_STAT } from '../../src/core/quests';
 import { badges, pet as petView, type SelectorEnv } from '../../src/core/selectors';
 import { migrate } from '../../src/core/save/migrations';
 import { loadSave, writeSave } from '../../src/core/save/persist';
@@ -448,10 +448,10 @@ describe('the egg', () => {
     // a life quest done
     ok(h.run((s, ctx) => completeLifeQuest(s, ctx, h.pid(), life().find(q => q.title === 'Barrer')!.id)));
     expect(egg()!.done).toBe(1);
-    // a life quest waiting for a parent counts only once approved
+    // a life quest waiting for a parent counts at once, and only once
     const wait = life().find(q => q.title === 'Tender')!;
     ok(h.run((s, ctx) => completeLifeQuest(s, ctx, h.pid(), wait.id)));
-    expect(egg()!.done).toBe(1);
+    expect(egg()!.done).toBe(2);
     ok(h.run((s, ctx) => approveQuest(s, ctx, h.pid(), wait.id, true)));
     expect(egg()!.done).toBe(2);
     expect(petView(h.save, env(h), h.pid()).grow).toBeCloseTo(2 / 3, 9);
@@ -478,6 +478,42 @@ describe('the egg', () => {
     expect(petOf(h)).toMatchObject({ stage: 'pet', born: h.ctx().day, at: h.now, needs: { food: 70, clean: 70, fun: 70 } });
     expect(h.run((s, ctx) => hatchPet(s, ctx, h.pid()))).toEqual({ ok: false, error: 'already_done' });
     expect(h.run((s, ctx) => hatchPet(s, ctx, 'p_nadie'))).toEqual({ ok: false, error: 'not_found' });
+  });
+
+  it('never waits for something the player cannot do: a whole day done opens it, that day or later', () => {
+    const h = createHarness({ profiles: 1, now: T0 });
+    const task = (title: string, needsApproval: boolean) =>
+      ok(h.run((s, ctx) => addTask(s, ctx, { title, icon: 'star', category: 'hogar', effort: 1, schedule: { kind: 'daily' }, needsApproval })));
+    task('Barrer', false); task('Tender', false); task('Leer', true);
+    const egg = () => petView(h.save, env(h), h.pid()).egg;
+    const finish = (title: string) => ok(h.run((s, ctx) => completeLifeQuest(s, ctx, h.pid(), prof(h).day.quests.find(q => q.title === title)!.id)));
+    // the first one is done before the egg is chosen, so only two are left: 2 of 3 and nothing else to do
+    finish('Barrer');
+    ok(h.run((s, ctx) => choosePet(s, ctx, h.pid(), 'ranita')));
+    expect(egg()).toEqual({ done: 0, need: 3, ready: false });
+    finish('Tender');
+    expect(egg()).toEqual({ done: 1, need: 3, ready: false });
+    finish('Leer'); // (still waits for a grown-up's OK)
+    expect(egg()).toEqual({ done: 3, need: 3, ready: true });
+    // the next day, prize claimed or not, it is still ready
+    ok(h.run((s, ctx) => claimDayComplete(s, ctx, h.pid())));
+    h.now += 24 * HOUR;
+    h.run((s, ctx) => ensureDay(s, ctx, h.pid()));
+    expect(prof(h).day.quests.filter(q => q.status === 'open').length).toBeGreaterThan(0);
+    expect(egg()).toEqual({ done: 3, need: 3, ready: true });
+    ok(h.run((s, ctx) => hatchPet(s, ctx, h.pid())));
+    expect(petOf(h).stage).toBe('pet');
+  });
+
+  it('a whole day finished before the egg was chosen does not open it', () => {
+    const h = createHarness({ profiles: 1, now: T0 });
+    ok(h.run((s, ctx) => addTask(s, ctx, { title: 'Barrer', icon: 'star', category: 'hogar', effort: 1, schedule: { kind: 'daily' }, needsApproval: false })));
+    ok(h.run((s, ctx) => completeLifeQuest(s, ctx, h.pid(), prof(h).day.quests.find(q => q.title === 'Barrer')!.id)));
+    ok(h.run((s, ctx) => claimDayComplete(s, ctx, h.pid())));
+    h.now += 24 * HOUR;
+    h.run((s, ctx) => ensureDay(s, ctx, h.pid()));
+    ok(h.run((s, ctx) => choosePet(s, ctx, h.pid(), 'pollito')));
+    expect(petView(h.save, env(h), h.pid()).egg).toEqual({ done: 0, need: 3, ready: false });
   });
 });
 

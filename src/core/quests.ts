@@ -957,8 +957,12 @@ const isOwnGoal = (q: Quest): boolean => q.kind === 'life' && q.self === true;
  * own goal is settled the same way. Own goals left open never cost the day's prize.
  */
 export function dayCompleteStatus(save: SaveFile, ctx: Ctx, profileId: ProfileId): DayCompleteStatus {
-  const p = getProfile(save, profileId);
-  const own = p && p.day.day === ctx.day ? p.day.quests.filter(q => q.day === ctx.day && isRealQuest(q)) : [];
+  return dayStatusOf(getProfile(save, profileId), ctx.day);
+}
+
+/** The same for a player whose list of quests is the one of `day` (nothing done when it is another day's). */
+export function dayStatusOf(p: Profile | undefined, day: DayKey): DayCompleteStatus {
+  const own = p && p.day.day === day ? p.day.quests.filter(q => q.day === day && isRealQuest(q)) : [];
   const count = (s: QuestStatus) => own.filter(q => q.status === s).length;
   const done = count('done'), pending = count('pending'), passed = count('passed');
   const open = own.length - done - pending - passed;
@@ -967,7 +971,7 @@ export function dayCompleteStatus(save: SaveFile, ctx: Ctx, profileId: ProfileId
   const complete = neededList.length > 0
     ? neededOpen === 0 && done + pending > 0
     : own.length > 0 && open === 0 && done + pending > 0;
-  const claimed = !!p && p.day.day === ctx.day && p.day.completeClaimed;
+  const claimed = !!p && p.day.day === day && p.day.completeClaimed;
   return {
     total: own.length, done, pending, passed, open, needed: neededList.length, neededOpen,
     complete, claimed, ready: complete && !claimed,
