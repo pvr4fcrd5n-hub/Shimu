@@ -9,7 +9,7 @@ export default async function ({ page, shot, s, wait, log }) {
   const until = async (fn, arg, ms = 30000) => { await page.waitForFunction(fn, arg, { timeout: ms, polling: 100 }); };
   const inState = p => until(x => document.querySelector('.s-cine')?.dataset.state === x, p);
   const click = (sel, ms = 8000) => page.locator(sel).first().click({ force: true, timeout: ms });
-  const press = async (sel, done) => { for (let i = 0; i < 24 && !(await done()); i++) { await click(sel, 400).catch(() => {}); await wait(200); } if (!(await done())) throw new Error('nothing happened after pressing ' + sel); };
+  const press = async (sel, done) => { for (let i = 0; i < 24 && !(await done()); i++) { await click(sel, 2500).catch(() => {}); await wait(200); } if (!(await done())) throw new Error('nothing happened after pressing ' + sel); };
   const clear = async () => { for (let i = 0; i < 14 && await s(() => window.__shimu.ui.get().moments.length); i++) { await s(() => window.__shimu.ui.nextMoment()); await wait(200); } };
   const button = async (label, tries = 5) => { try { await once(label); } catch (e) { if (!tries) throw e; await button(label, tries - 1); } };
   const once = async label => { if (!await s(l => !!document.querySelector(`.s-cine__controls [aria-label="${l}"]`), label)) { await click('.s-cine__touch'); await wait(150); } await page.locator(`.s-cine__controls [aria-label="${label}"]`).click({ force: true, timeout: 900 }); };
@@ -22,11 +22,14 @@ export default async function ({ page, shot, s, wait, log }) {
     x.store.update(g => { g.profiles[g.activeProfile].pet = { species: 'pollito', variant: 0, name: 'Nube', stage: 'pet', eggFrom: 0, needs: { food: 90, clean: 90, fun: 90 }, at: Date.now(), bond: 5, outfit: {}, today: { day: '2020-01-01', feed: 0, bath: 0, play: 0, pat: 0, gift: false } }; });
   });
   await wait(600); await clear();
-  await s(() => window.__shimu.dev.teleport(10.6, 17.6));
-  await until(() => window.__shimu.ui.get().near?.target?.service === 'cinema');
-  await wait(1200); await shot('place');
-  if (process.env.PART === 'place') return;
-  await s(() => window.__shimu.world.useNearest());
+  if (page.url().includes('stub=1')) await s(() => window.__shimu.ui.open('cinema')); // (nothing to walk on)
+  else {
+    await s(() => window.__shimu.dev.teleport(10.6, 17.6));
+    await until(() => window.__shimu.ui.get().near?.target?.service === 'cinema');
+    await wait(1200); await shot('place');
+    if (process.env.PART === 'place') return;
+    await s(() => window.__shimu.world.useNearest());
+  }
   await until(() => window.__shimu.ui.get().curtain === null && document.querySelector('.s-cine'), undefined, 40000);
   await wait(1200); await shot('lobby');
   if (process.env.PART === 'lobby') return;

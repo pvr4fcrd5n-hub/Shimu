@@ -49,7 +49,7 @@ export function actionFor(t: InteractTarget): { verb: string; icon: IconName; to
     case 'games': return { verb: 'Jugar', icon: 'puzzle', tone: 'lilac' };
     case 'potions': return { verb: 'Preparar', icon: 'potion', tone: 'lilac' };
     case 'library': return { verb: 'Leer', icon: 'book', tone: 'lilac' };
-    case 'cinema': return { verb: 'Ver la película', icon: 'tv', tone: 'berry' };
+    case 'cinema': return { verb: 'Ver la película', icon: 'popcorn', tone: 'berry' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }

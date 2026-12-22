@@ -140,6 +140,7 @@ function CinemaScreen({ props, close }: ScreenComponentProps<'cinema'>) {
   };
   /** The scene that is on, told again from the start. */
   const tell = (st: Story, n: number): void => {
+    if (document.hidden) { pause(); return; } // (they left during the countdown or between two scenes)
     const text = plainText(st.pages[n - 1]!.text, live.current.names), marked = textSegs(st.pages[n - 1]!.text, live.current.names).find(s => s.en);
     const spoken = live.current.voice && app.audio.ttsAvailable, t0 = performance.now(), t = turn.current;
     let over = false;

@@ -413,18 +413,18 @@ function toyProjector(p: Params): Model {
   h.merge(a, { at: [0, Y, -0.04], s: K }); s.merge(b, { at: [0, Y, -0.04], s: K });
   s.star(0.05, 0.02, { at: [0, Y + 0.37 * K + 0.03, 0.27 * K - 0.02], c: GOLD, glow: 0.7 });
   return {
-    hard: h, soft: s, thumb: { y: 0.42, yaw: 0.6, zoom: 0.5 },
+    hard: h, soft: s, thumb: { y: 0.42, yaw: 0.6, zoom: 0.28 },
     dyn: () => {
       const g = new THREE.Group(), rg = reel(0.21, GOLD).build();
       const mk = (y: number, z: number, k: number): THREE.Mesh => { const m = new THREE.Mesh(rg, MAT.soft); m.position.set(0, Y + y * K, z * K - 0.04); m.scale.setScalar(K * k); m.castShadow = true; g.add(m); return m; };
       const front = mk(0.66, 0.19, 1), back = mk(0.62, -0.22, 0.86);
       // the light: stars that turn on the floor, and a firefly that flies among them
       const sky = new Geo(), fly = new Geo(), flat: Part['rot'] = [-Math.PI / 2, 0, 0];
-      for (let i = 0; i < 17; i++) { const q = i * 2.4, r = 0.24 + 0.1 * Math.sqrt(i); sky.add(new THREE.ShapeGeometry(starOf(0.028 + 0.03 * hash01(i * 3.7))), { at: [Math.sin(q) * r, 0, Math.cos(q) * r], rot: [-Math.PI / 2, 0, q], c: i % 3 ? light : i % 2 ? '#FFC2D4' : '#BFE3FF' }); }
-      fly.add(new THREE.CircleGeometry(0.075, 16), { rot: flat, s: [0.8, 1.15, 1], c: light });
-      fly.add(new THREE.CircleGeometry(0.045, 12), { at: [0, 0, -0.1], rot: flat, c: mix(light, '#C9B4F4', 0.7) });
-      for (const sd of [-1, 1]) fly.add(new THREE.CircleGeometry(0.06, 12), { at: [sd * 0.085, 0, -0.05], rot: [-Math.PI / 2, 0, sd * 0.7], s: [1.35, 0.62, 1], c: '#A9C8E8' });
-      const mat = flatMaterial({ transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      for (let i = 0; i < 22; i++) { const q = i * 2.4, r = 0.34 + 0.145 * Math.sqrt(i); sky.add(new THREE.ShapeGeometry(starOf(0.045 + 0.042 * hash01(i * 3.7))), { at: [Math.sin(q) * r, 0, Math.cos(q) * r], rot: [-Math.PI / 2, 0, q], c: i % 3 ? mix(light, '#FFC23A', 0.6) : i % 2 ? '#FF8FB4' : '#7FC4FF' }); }
+      fly.add(new THREE.CircleGeometry(0.11, 16), { rot: flat, s: [0.8, 1.15, 1], c: mix(light, '#FFD23A', 0.6) });
+      fly.add(new THREE.CircleGeometry(0.066, 12), { at: [0, 0, -0.15], rot: flat, c: mix(light, '#C9B4F4', 0.7) });
+      for (const sd of [-1, 1]) fly.add(new THREE.CircleGeometry(0.09, 12), { at: [sd * 0.125, 0, -0.075], rot: [-Math.PI / 2, 0, sd * 0.7], s: [1.35, 0.62, 1], c: '#A9C8E8' });
+      const mat = flatMaterial({ transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, fog: false });
       const stars = new THREE.Mesh(sky.build(), mat), bug = new THREE.Mesh(fly.build(), mat);
       stars.position.y = 0.022; bug.position.y = 0.026; stars.renderOrder = bug.renderOrder = 2;
       // a short beam
@@ -436,13 +436,13 @@ function toyProjector(p: Params): Model {
       const update = (_dt: number, t: number): void => {
         const n = FX.uGlow.value;
         front.rotation.x = t * 1.4; back.rotation.x = t * 1.8;
-        mat.opacity = 0.42 + 0.5 * n; bm.opacity = (0.16 + 0.34 * n) * (1 + 0.05 * Math.sin(t * 17));
+        mat.opacity = 0.66 + 0.3 * n; bm.opacity = (0.16 + 0.34 * n) * (1 + 0.05 * Math.sin(t * 17));
         stars.rotation.y = t * 0.16;
-        const a0 = t * 0.45, r = 0.46 + 0.07 * Math.sin(t * 0.8);
+        const a0 = t * 0.45, r = 0.66 + 0.1 * Math.sin(t * 0.8);
         bug.position.x = Math.sin(a0) * r; bug.position.z = Math.cos(a0) * r; bug.rotation.y = a0 - Math.PI / 2 + Math.sin(t * 0.8) * 0.2;
         bug.scale.setScalar(1 + 0.06 * Math.sin(t * 9));
       };
-      update(0, 1.1);
+      update(0, 1.1); bm.opacity = 0; // (no beam in its little picture)
       return { obj: g, update };
     },
   };
