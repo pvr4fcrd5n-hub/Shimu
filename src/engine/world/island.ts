@@ -259,6 +259,7 @@ export class Island {
       ...def.finds.map(f => ({ x: f.x, z: f.z, r: 0.9 })),
       ...(def.festive ?? []).map(f => ({ x: f.x, z: f.z, r: 1.3 })),
       { x: def.spawn.x, z: def.spawn.z, r: 2.4 },
+      ...(def.keepClear ?? []),
     ];
     for (const sd of def.scatter) this.scatter(sd, reserved, p => place(p));
 

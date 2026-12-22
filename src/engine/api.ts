@@ -38,6 +38,8 @@ export type InteractTarget =
   | { kind: 'visitor'; id: ProfileId }
   /** The runaway book of the Biblioteca Mágica (`setRunaway`), once it is tired of flying. */
   | { kind: 'book'; id: string }
+  /** Escondidas (`setHide`): a friend still hidden, within reach. */
+  | { kind: 'hider'; id: NpcId }
   | { kind: 'spot'; id: string; service: SpotService };
 
 /**
@@ -155,6 +157,46 @@ export type CinemaCue =
   | { op: 'popcorn' }
   | { op: 'cheer' };
 
+/**
+ * A game of Escondidas on the island: who hides where, and who waits at the base. While it lasts these
+ * friends are not at their usual place, and nothing else on the island can be used.
+ */
+export interface HideShow {
+  hiders: {
+    id: NpcId; x: number; z: number; face: number;
+    /** Feet this much over the ground, or at this height. */
+    up?: number; y?: number;
+    sit?: boolean;
+    /** What they hide in moves up and down a little (the balloon's basket). */
+    bob?: boolean;
+    /** Leans out this far along x when it giggles. */
+    peek?: number;
+    /** From how far they can be found. */
+    reach: number;
+    /** What flies when they wiggle, and the prop that shakes. */
+    fx: 'leaves' | 'sand' | 'splash' | 'dust';
+    prop?: string;
+  }[];
+  host: { id: NpcId; x: number; z: number; face: number };
+  /** Seconds between two wiggles of a hidden friend (at random in between). */
+  wiggleS: [number, number];
+  /** Less movement ("Menos movimiento"). */
+  calm?: boolean;
+}
+
+/**
+ * What Escondidas shows next. The UI owns the rules (src/ui/screens/Hide.tsx); the world only draws.
+ *   seek    the player opened their eyes: hidden friends wiggle, giggle (`hideRustle`) and can be found
+ *   found   this one jumps out and joins the line behind the player
+ *   spark   the hiding place of this one sparkles for `ms`, and stars run off toward it
+ *   party   everybody meets round the player at `at`
+ */
+export type HideCue =
+  | { op: 'seek' }
+  | { op: 'found'; id: NpcId }
+  | { op: 'spark'; id: NpcId; ms: number }
+  | { op: 'party'; at: Vec2 };
+
 /** Moments of the cinema worth a sound. */
 export type CinemaSound = 'curtain' | 'turn' | 'pop';
 
@@ -247,6 +289,8 @@ export interface WorldEvents {
   cinemaReady: void;
   /** The runaway book saw the player and flew off to another place (`left` more hops before it is tired). */
   bookHop: { left: number };
+  /** Escondidas: a hidden friend wiggled and giggled; `near` 0 (far away) … 1 (right here). */
+  hideRustle: { id: NpcId; near: number };
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
 }
@@ -360,6 +404,14 @@ export interface WorldApi {
    * kind 'book'). Calling again with the same id changes nothing.
    */
   setRunaway(book: { id: string; cover: StoryMeta['cover']; label: string; at: Vec2[] } | null): void;
+  /**
+   * Escondidas: the friends hide on this island (null = the game is over and everybody is back where they
+   * were, which leaving the island also does). While there is a game, `near` and `interact` only know the
+   * hidden friends (kind 'hider'); markers, finds, visits and the runaway book wait.
+   */
+  setHide(game: HideShow | null): void;
+  /** The next moment of the game (see `HideCue`). Ignored without one. */
+  hide(cue: HideCue): void;
   /** Who reads and which books fly in 'library' mode. Safe to call again whenever it changes. */
   setLibrary(show: LibraryShow): void;
   /** 'library' mode: the next moment (see `LibraryCue`). Ignored in other modes. */

@@ -25,6 +25,8 @@ export type SpotService =
   | 'fishing'
   /** Doctora Luna's games table (Juegos de pensar). */
   | 'games'
+  /** Miss Robin's base (Escondidas): hide-and-seek with the island's friends. */
+  | 'hide'
   /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
   | 'none';
 
@@ -60,6 +62,8 @@ export interface IslandDef {
   spots: SpotDef[];
   npcs: NpcPlacement[];
   finds: FindSpawn[];
+  /** Ground the scatter leaves free (the hiding places of Escondidas). */
+  keepClear?: { x: number; z: number; r: number }[];
   spawn: { x: number; z: number; face?: number };
   ambient: AmbientDef;
 }

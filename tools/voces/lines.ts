@@ -6,8 +6,10 @@
 import { clipId } from '../../src/audio/clipId';
 import { createLearning, generatorFacts, makeFactQuestion, genContextOf, speakOf, spokenChoices } from '../../src/core/learning';
 import { createRng } from '../../src/core/util/rng';
+import { PLACE_WORDS } from '../../src/core/hide';
 import type { ContentPack, Question } from '../../src/core/types';
 import { CATALOGS, itemEnglish } from '../../src/data';
+import { HIDE_HOST, HIDE_LINES, HIDE_PLACES } from '../../src/data/hide';
 import { ISLAND_DEFS } from '../../src/data/islands';
 import { BODIES } from '../../src/data/stories/all';
 import type { FamilyNames } from '../../src/data/stories/family';
@@ -98,6 +100,10 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
     say('comun', [spoken.talkIntro(def.name), spoken.TALK_HELLO, ...spoken.WAVE_BACK, ...Object.values(spoken.GIFT_DEFAULT), spoken.GIFT_ALREADY, spoken.GIFT_EMPTY]);
     say('invita', INVITE_LINES);
   }
+
+  // Escondidas: Miss Robin counts and gives the hints in English; each friend has a word on being found
+  for (const w of [...spoken.HIDE_COUNT, spoken.HIDE_CALL, ...PLACE_WORDS, ...HIDE_PLACES.map(p => p.en)]) add('amigos', `${HIDE_HOST}:escondidas`, 'en', w, HIDE_HOST);
+  for (const [who, t] of Object.entries(HIDE_LINES)) for (const x of t) add('amigos', `${who}:escondidas`, 'es', x, who);
 
   // ── lessons ──
   const engine = createLearning(packs);

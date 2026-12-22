@@ -85,6 +85,11 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the pull button | **¡Jala!** | press it when the flotador goes under |
 | the thinking mini-games | **Juegos de pensar** | three games with Doctora Luna |
 | the place to play them | **Mesa de juegos** | Isla Shimu, spot `sh_games` |
+| hide-and-seek | **Escondidas** | Isla Shimu, spot `sh_hide`, with Miss Robin |
+| where she waits | **la base** | the little arch with painted hands |
+| start counting | **¡A contar!** | the player covers their eyes and counts to ten |
+| finding somebody | **¡Te encontré!** | the action button next to a hidden friend |
+| leaving a game | **Terminar** | any time, nothing is lost |
 | a player's pet | **Mi mascota** | one per player; hatches from an egg |
 | the egg it comes from | **Huevo** (sol, menta, cielo, hoja) | the species inside is a surprise |
 | the pet's needs | **Pancita**, **Limpieza**, **Alegría** | food, clean, fun |
@@ -324,6 +329,40 @@ screen and counts as visiting the spot. Three games, each with 10 levels:
   ever `stats.games`, and "paid today" the per-day marker `world.collected['game:<id>']`.
 - Aventuras: Juega en la mesa de juegos (`q_visit_games`) and Un rato de juegos de pensar
   (`q_visit_games_think`, from level 3), both visits to `sh_games` with Doctora Luna.
+
+### Escondidas
+
+Hide-and-seek all over Isla Shimu, to learn the English place words **in, on, under, behind, next to,
+between, in front of**. Miss Robin invites at la base, a small arch with painted hands by her Nido (spot
+`sh_hide`, service `hide`). Dealing and numbers: `src/core/hide.ts` and `CONFIG.hide`; places, hints
+and the friends' lines: `src/data/hide.ts`; the island's part: `src/engine/world/hide.ts`; the screen:
+`src/ui/screens/Hide.tsx`.
+- **Her card**: the 10 levels as in the thinking games, and "¡A contar!".
+- **Counting**: two paws over a soft dark curtain; one … ten come up big, each said in English; a tap
+  brings the next one sooner. Then "Ready or not, here I come!" / "¡Listos o no, allá voy!".
+- **Seeking**: 3 friends at level 1, 7 at level 10. They are the island's residents (never Miss Robin):
+  meanwhile they are not at their usual place. Low levels hide near la base with a lot showing; high
+  ones go farther and show less, but some part of a friend can always be seen. Every few seconds
+  each one wiggles, leaves fly and it giggles, louder when the player is near; whoever is
+  behind something leans out for a look.
+- **Finding**: "¡Te encontré!" next to them, or a tap on the friend. It jumps out, says one of its own lines,
+  its portrait lights up and it hops along in a line behind the player.
+- **Hints**: a row of portraits, silhouettes until found. One tap says the hint in English
+  with the Spanish under it ("Look behind the pink tree." / "Mira detrás del árbol rosa."), the speaker
+  repeats it; a second tap makes the place sparkle and sends a trail of stars towards it. Free, no limit.
+- **No clock, no losing, no scolding.** "Terminar" ends it at any time, without a prize. While it lasts
+  shops, doors, talking and digging do not react and the task tracker is put away.
+- **The end**: everybody back at la base for a little party; a card with the friends found, the place
+  words of this game (tap to hear them), the prize, "Otra vez" and "Listo".
+- **Rewards** as in the thinking games: the first win of a game day pays, levels 3, 6 and 10 add a
+  box the first time, a win opens the next level. Never stars, no friendship points.
+- **Saved**: nothing of a game in progress; closing the app or leaving the island ends it. The highest
+  level is `stats['game:hide']`, the wins ever `stats.hides`, "paid today" the per-day marker
+  `world.collected['game:hide']`. No save field of its own.
+- **Hiding places** (21, hand-placed): what the hint says is what one sees. The camera looks from the south,
+  so "behind" is north of the thing and a little to one side. A new place needs a true hint of at most
+  8 words, 5 units to the others, and a look at it with `tools/scenarios/hide-places.mjs`.
+- Aventuras: `q_visit_hide` and `q_visit_hide_count` (from level 3), visits to `sh_hide` with Miss Robin.
 
 ### Mi mascota
 
@@ -694,6 +733,12 @@ levels 1–3, 5 on 4–6, 6 on 7–10; sequence length 3 / 4 / 5 / 5 / 6 / 7 / 7
 light at level 1 down to 540 at level 10; a round grows from length − 2 (`grow`) and forgives 2
 mistakes (`lives`). ¿Qué sigue?: 6 puzzles a round, 5 right to win (`pass`), 3 choices on levels
 1–3 and 4 from level 4; numbers stay at most three digits.
+
+**Escondidas** (`CONFIG.hide`; levels and prizes are those of `CONFIG.games`: +5 pearls, +5 XP the first
+win of the day, boxes at 3 / 6 / 10): friends by level 3 / 3 / 4 / 4 / 5 / 5 / 6 / 6 / 7 / 7 (`friends`);
+how far they hide by level, 1 near la base to 3 across the island (`near`: only 1 on levels 1–2, 1 and 2
+on 3–6, 2 and 3 on 7–10); found from 2 units (`reach`); a giggle every 4–7 s each (`wiggleS`); the
+sparkle lasts 3 s (`sparkMs`); 1.25 s per number (`countMs`), 2.6 s for "Ready or not" (`callMs`).
 
 **Mi mascota** (`CONFIG.pet`): 3 quests to hatch (`hatchQuests`); needs start at 70 (`bornNeeds`)
 and empty in 40 / 72 / 48 hours (`hours.food` / `clean` / `fun`); moods at 60 and 30 (`happyAt`,

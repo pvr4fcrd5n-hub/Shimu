@@ -272,12 +272,13 @@ describe('Aventuras: the least recently offered quest comes first', () => {
     const p = player('p_sol', 10, ['shimu', 'coral']);
     const bosque = CATALOGS.questTemplates.filter(t => t.island === 'bosque' && !t.season && (t.minLevel ?? 1) <= 10).map(t => t.id);
     expect(bosque.length).toBeGreaterThan(0);
-    const days = simulate(p, '2027-02-01', 30, (d, x) => { if (d === 20) x.islands.unlocked.push('bosque'); });
-    const after = days.slice(20);
+    // long enough that the quests of the other islands were offered once
+    const days = simulate(p, '2027-02-01', 40, (d, x) => { if (d === 30) x.islands.unlocked.push('bosque'); });
+    const after = days.slice(30);
     // never offered before, so they come first (two goals one action finishes may wait a day)
     expect(after[0]!.picks.some(q => bosque.includes(q.template))).toBe(true);
     // they share those days with whatever the other islands had not offered yet
-    const before = new Set(days.slice(0, 20).flatMap(d => d.picks.map(q => q.template)));
+    const before = new Set(days.slice(0, 30).flatMap(d => d.picks.map(q => q.template)));
     const unseen = new Set([...bosque, ...after.flatMap(d => d.picks.map(q => q.template)).filter(id => !before.has(id))]);
     const within = Math.ceil(unseen.size / CONFIG.islandQuest.perDayBoosted) + 2;
     for (const id of bosque) {

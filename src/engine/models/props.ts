@@ -1,4 +1,4 @@
-/** World props (register by side effect): street furniture, garden, beach, fiesta, sea, forest, fishing places, the games table, Mora's clearing. */
+/** World props (register by side effect): street furniture, garden, beach, fiesta, sea, forest, fishing places, the games table, the hide-and-seek base, Mora's clearing. */
 import './props/street';
 import './props/garden';
 import './props/fiesta';
@@ -10,4 +10,5 @@ import './props/bosque_extra';
 import './props/cumbre';
 import './props/fishing';
 import './props/games';
+import './props/hide';
 import './props/mora';

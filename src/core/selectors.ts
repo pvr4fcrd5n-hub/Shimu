@@ -52,7 +52,7 @@ import { owned } from './common';
 import { madeOf, pageOpen, partOf, partsStatus, potionOn, recipeReady } from './potions';
 import { chaptersDone, payFor, shelfOf, storyOpen, timesRead, wildBook } from './library';
 import { filmPays, filmsOf, premiereFilm } from './cinema';
-import { GAME_IDS, gameInfo, type GameInfo } from './games';
+import { GAME_IDS, HIDE_GAME, HIDES_WON_STAT, gameInfo, type GameInfo } from './games';
 import {
   asksFor, bondProgress, eggProgress, favouriteOf, giftState, isPetSpecies, moodOf, needsAt, petFoods, petOutfit, petTricks,
   questsDone, todayLeft, type BondProgress, type PetFoodEntry, type PetGiftState, type PetMood, type PetTodayLeft,
@@ -1640,6 +1640,24 @@ export function games(save: SaveFile, env: SelectorEnv, pid: ProfileId): GamesIn
   const daily: Reward = { pearls: CONFIG.games.daily.pearls, xp: CONFIG.games.daily.xp };
   if (!p) return { games: GAME_IDS.map(id => ({ id, best: 0, level: 1, max: CONFIG.games.maxLevel, paidToday: false })), daily, wins: 0 };
   return { games: GAME_IDS.map(id => gameInfo(p, env.day, id)), daily, wins: Math.max(0, Math.floor(p.stats.games ?? 0)) };
+}
+
+// ───────────── Escondidas ─────────────
+
+export interface HideInfo {
+  game: GameInfo<'hide'>;
+  /** The first win of the day pays this (as in the thinking games). */
+  daily: Reward;
+  /** Games of hide-and-seek won ever. */
+  wins: number;
+}
+
+/** The hide-and-seek card: this player's level and whether today's reward is paid. */
+export function hide(save: SaveFile, env: SelectorEnv, pid: ProfileId): HideInfo {
+  const p = getProfile(save, pid);
+  const daily: Reward = { pearls: CONFIG.games.daily.pearls, xp: CONFIG.games.daily.xp };
+  if (!p) return { game: { id: HIDE_GAME, best: 0, level: 1, max: CONFIG.games.maxLevel, paidToday: false }, daily, wins: 0 };
+  return { game: gameInfo(p, env.day, HIDE_GAME), daily, wins: Math.max(0, Math.floor(p.stats[HIDES_WON_STAT] ?? 0)) };
 }
 
 // ───────────── Mi mascota ─────────────

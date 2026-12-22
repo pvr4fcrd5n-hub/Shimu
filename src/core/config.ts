@@ -435,6 +435,23 @@ export const CONFIG = {
     },
   },
 
+  // ── Escondidas: hide-and-seek with Miss Robin on Isla Shimu. Levels, daily prize and boxes are those of `games`. ──
+  hide: {
+    /** Friends who hide, by level. */
+    friends: [3, 3, 4, 4, 5, 5, 6, 6, 7, 7],
+    /** How far (and how well hidden) they may be, by level: 1 close to the base, 3 across the island. */
+    near: [[1], [1], [1, 2], [1, 2], [1, 2], [2, 1], [2, 3], [2, 3], [3, 2], [3, 2]] as (1 | 2 | 3)[][],
+    /** From how far a hidden friend can be found (world units). */
+    reach: 2,
+    /** A hidden friend wiggles and giggles after this many seconds, at random in between. */
+    wiggleS: [4, 7] as [number, number],
+    /** How long a hiding place sparkles when its hint is asked for a second time. */
+    sparkMs: 3000,
+    /** Counting to ten: how long each number stays (a tap brings the next one sooner), and the call after it. */
+    countMs: 1250,
+    callMs: 2600,
+  },
+
   // ── Mi mascota: one pet per player, hatched from an egg by doing quests (docs/GAME_DESIGN.md "Mi mascota"). ──
   pet: {
     /** Quests of any kind completed after choosing the egg that hatch it. */

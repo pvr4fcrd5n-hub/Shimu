@@ -13,7 +13,7 @@ import { FIESTA_SEASON } from './items/outfits';
 /** Spot ids that exist on Isla Shimu and may be used by 'visit' goals. */
 export const SHIMU_SPOTS = [
   'lighthouse', 'fountain', 'pier', 'quest_board', 'orchard', 'garden', 'balloon_deck', 'cafe',
-  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita', 'sh_games',
+  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita', 'sh_games', 'sh_hide',
 ] as const;
 
 /**
@@ -93,6 +93,10 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'visit', spot: 'sh_games' }, npc: 'luna' },
   { id: 'q_visit_games_think', title: 'Un rato de juegos de pensar', subtitle: 'Parejas, luces y patrones. ¡A pensar con la Doctora Luna!', icon: 'puzzle', island: 'shimu',
     goal: { type: 'visit', spot: 'sh_games' }, npc: 'luna', minLevel: 3 },
+  { id: 'q_visit_hide', title: 'Juega a las escondidas', subtitle: 'Miss Robin te espera en la base, junto al Nido.', icon: 'search', island: 'shimu',
+    goal: { type: 'visit', spot: 'sh_hide' }, npc: 'robin' },
+  { id: 'q_visit_hide_count', title: '¿Dónde se escondieron?', subtitle: 'Cuenta hasta diez en inglés con Miss Robin.', icon: 'eye', island: 'shimu',
+    goal: { type: 'visit', spot: 'sh_hide' }, npc: 'robin', minLevel: 3 },
 
   // ───────── Isla Shimu: talk ─────────
   { id: 'q_talk_plaza', title: 'Saluda a 3 amigos', subtitle: 'Nana Coco, Tito y Mimi.', icon: 'heart', island: 'shimu',

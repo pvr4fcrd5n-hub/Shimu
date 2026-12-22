@@ -68,7 +68,8 @@ describe('the lines to record', () => {
     const eres = (await loadStory('carta'))!.pages[7].text;
     expect(unnamedText(eres)).toMatch(/¡Eres tú!$/);
     expect(has('es', unnamedText(eres)!)).toBeTruthy();
-    expect(unnamedText('{nombre} miró arriba.')).toBeUndefined();
+    expect(unnamedText('Una noche, {nombre} miró arriba. {nombre} saludó. —Ya sé —dijo {nombre}—. ¡Es la linterna de {nombre}!')).toBe('Una noche, miró arriba. Saludó. —Ya sé —dijo—. ¡Es la linterna!');
+    expect(unnamedText('{nombre} y Tula miraron arriba.')).toBeUndefined();
     expect(unnamedText('Hola, {nombre}. {a} te espera.')).toBeUndefined();
     expect(named.length).toBeGreaterThan(50);
     for (const l of lines) { expect(l.text).not.toMatch(/[{}]/); if (l.group !== 'lecciones') expect(l.text).not.toMatch(new RegExp(`(^|[^\\p{L}])(${[BOOK_NAMES.a, BOOK_NAMES.b, BOOK_NAMES.bro].join('|')})([^\\p{L}]|$)`, 'u')); }

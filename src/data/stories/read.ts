@@ -48,13 +48,22 @@ export function joinSigns(segs: TextSeg[]): (TextSeg & { pre?: string; post?: st
 export const plainText = (text: string, names: FamilyNames): string => textSegs(text, names).map(s => s.text).join('');
 
 /**
- * The page as it can be recorded, when it only calls the reader by name ("¡Eres tú, {nombre}!" → "¡Eres tú!"):
- * names are never recorded (docs/VOICES.md). undefined = it has no name, or it cannot be said without it.
+ * The page as it can be recorded, when the player's name can be left out and the rest is still said the same:
+ *   they are called by it      "¡Eres tú, {nombre}!" → "¡Eres tú!"
+ *   something is theirs        "la linterna de {nombre} apuntó" → "la linterna apuntó"
+ *   they do something          "{nombre} tocó tres veces" → "Tocó tres veces" (Spanish needs no subject)
+ * Names are never recorded (docs/VOICES.md). undefined = it has no name, or it cannot be said without it.
  */
 export function unnamedText(text: string): string | undefined {
   if (!text.includes('{nombre}')) return undefined;
+  const up = (_: string, a: string, sign: string, c: string): string => a + sign + c.toLocaleUpperCase('es-MX');
   const t = text.replace(/,\s*\{nombre\}(?=[!?.…,])/g, '')
-    .replace(/(^|[.!?…»]\s+|—)\{nombre\},\s*([¡¿]?)(\p{L})/gu, (_, a: string, sign: string, c: string) => a + sign + c.toLocaleUpperCase('es-MX'));
+    .replace(/ de \{nombre\}(?=[\s!?.…,;:—])/g, '')
+    .replace(/(^|[.!?…»]\s+|—)\{nombre\},\s*([¡¿]?)(\p{L})/gu, up)
+    // ("{nombre} y Tula fueron" cannot: whoever follows an "y" would be left alone)
+    .replace(/(^|[.!?…»]\s+)()\{nombre\} (?!(?:y|e|o|u|ni)\s)(\p{Ll})/gu, up)
+    .replace(/(, )\{nombre\} (?=(?!(?:y|e|o|u|ni)\s)\p{Ll})/gu, '$1')
+    .replace(/( —\p{Ll}+) \{nombre\}(?=—)/gu, '$1');
   return /\{\w+\}/.test(t) ? undefined : plainText(t, {});
 }
 

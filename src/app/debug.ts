@@ -7,6 +7,8 @@ import { CONFIG } from '../core/config';
 import type { CloudClientStatus, CloudJoinResult, CloudResult, CloudSyncReport } from '../core/cloud';
 import type { CloudClientImpl } from './cloud';
 import type { App, ContentStatus } from '../ui/app/context';
+import type { World } from '../engine/world';
+import { HIDE_BASE, HIDE_HOST, HIDE_PLACES } from '../data/hide';
 import type { MomentEvent, ScreenId, ScreenProps, UiState } from '../ui/app/uiState';
 
 const LOOKS: AvatarSpec[] = [
@@ -72,6 +74,21 @@ export interface DebugApi {
     finishQuest(id: string): void;
     /** Unlock every island that exists (gives stars) and fly to one. */
     fly(island: string): void;
+    /** Escondidas, for a scripted player (on Isla Shimu). */
+    hide: {
+      /** Open the game and start counting at `level` (default: the next one); levels below it become won. */
+      start(level?: number): void;
+      /** Every hiding place of the catalog. */
+      places(): { id: string; x: number; z: number; near: number; word: string; en: string; es: string }[];
+      /** Who is still hidden in the game going on, and where. */
+      hidden(): { id: string; x: number; z: number; reach: number }[];
+      /** Walk to a hidden friend, near enough to find them. False = the way was cut. */
+      walkTo(id: string): Promise<boolean>;
+      /** Find the hidden friend in reach, as the round button does. */
+      find(): void;
+      /** Put one friend at one hiding place, without a game (to look at it). null = everybody back. */
+      show(place: string | null, friend?: string): void;
+    };
   };
   /** The family cloud client (null when the app runs without one). Never prints the family code. */
   cloud: {
@@ -204,6 +221,27 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
       teleport(x, z) { world.teleport({ x, z }); },
       finishQuest(id) { actions.completeQuest(id); },
       fly(island) { actions.devGrant({ stars: 200 }); actions.travel(island as IslandId); },
+      hide: {
+        start(level) {
+          const save = game.store.get(), pid = save.activeProfile, p = pid ? save.profiles[pid] : undefined;
+          if (!p) return;
+          const best = Math.floor(p.stats['game:hide'] ?? 0), want = Math.min(CONFIG.games.maxLevel, Math.max(1, level ?? best + 1));
+          if (want > best + 1) for (let l = best + 1; l < want; l++) actions.winGame('hide', l);
+          ui.home();
+          ui.open('hide', { level: want });
+        },
+        places: () => HIDE_PLACES.map(q => ({ id: q.id, x: q.at.x, z: q.at.z, near: q.near, word: q.word, en: q.en, es: q.es })),
+        hidden: () => (world as Partial<World>).debug?.hidden() ?? [],
+        walkTo: id => world.walkTo({ kind: 'hider', id }),
+        find: () => world.useNearest(),
+        show(place, friend = 'castor') {
+          const q = HIDE_PLACES.find(h => h.id === place);
+          world.setHide(q ? {
+            hiders: [{ id: friend, x: q.at.x, z: q.at.z, face: q.face, up: q.up, y: q.y, sit: q.sit, bob: q.bob, peek: q.peek, reach: CONFIG.hide.reach, fx: q.fx, prop: q.prop }],
+            host: { id: HIDE_HOST, ...HIDE_BASE.host }, wiggleS: CONFIG.hide.wiggleS,
+          } : null);
+        },
+      },
     },
     cloud: {
       client: cloud,

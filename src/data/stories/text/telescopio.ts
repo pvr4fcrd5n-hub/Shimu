@@ -39,7 +39,7 @@ export const telescopio: StoryBody = {
       scene: { set: 'mountain', time: 'night', cast: [{ who: 'titila', x: 0.25, z: 0.25, y: 0.1, size: 1.3, mood: 'sad', does: 'sad' }, { who: 'estela', x: -0.45, z: 0.1, look: 'right', does: 'talk', size: 1.1 }], props: [{ is: 'snow_pine', x: 0.82, z: -0.55 }, { is: 'rock', x: -0.82, z: 0.5 }] },
     },
     {
-      text: '—Entonces haremos un camino de luz —dijo Doctora Luna. Ella puso un [espejo|mirror]. Estela puso un farol. {nombre} puso una linterna y la apuntó hacia arriba.',
+      text: '—Entonces haremos un camino de luz —dijo Doctora Luna. Ella puso un [espejo|mirror]. Estela puso un farol. Y la linterna de {nombre} apuntó hacia arriba.',
       scene: { set: 'mountain', time: 'night', fx: 'sparkles', cast: [{ who: 'luna', x: -0.62, z: 0, look: 'right', does: 'give' }, { who: 'you', x: 0.55, z: 0.1, does: 'give' }, { who: 'titila', x: 0, z: -0.2, y: 1, does: 'hop' }], props: [{ is: 'mirror', x: -0.3, z: 0.55, size: 0.62, turn: 15 }, { is: 'lamp_post', x: 0.86, z: -0.5 }, { is: 'lantern', x: 0.3, z: 0.65, size: 1.2 }] },
     },
     {

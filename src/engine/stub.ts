@@ -64,6 +64,8 @@ export function createStubWorld(): StubWorld {
     setPetScene(look) { note('setPetScene ' + (look ? look.stage + ' ' + look.species : 'null')); },
     pet(cue) { note('pet ' + cue.op); },
     setRunaway(book) { note('setRunaway ' + (book?.id ?? 'null')); },
+    setHide(game) { note('setHide ' + (game ? game.hiders.map(h => h.id).join(' ') : 'null')); },
+    hide(cue) { note('hide ' + cue.op); },
     setLibrary(show) { note('setLibrary ' + show.books.length); },
     library(cue) { note('library ' + cue.op); },
     setCinema() { note('setCinema'); },

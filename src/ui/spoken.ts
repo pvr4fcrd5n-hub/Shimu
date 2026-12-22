@@ -43,6 +43,13 @@ export const byTeacher = (l: Speak, teacher: NpcId | undefined): Speak & { who?:
 export const filmToday = (title: string): string => `Hoy hay película: ${title}`;
 export const VOICE_TRY = '¡Hola! Así leo las palabras.';
 
+// ───────────── Escondidas ─────────────
+
+/** Miss Robin counts along while the player's eyes are covered… */
+export const HIDE_COUNT = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** …and calls. The hints, the place words and what each friend says are in src/data/hide.ts. */
+export const HIDE_CALL = 'Ready or not, here I come!';
+
 // ───────────── Mora's cauldron ─────────────
 
 export type BrewPart = Pick<PotionPartDef, 'one' | 'many' | 'english'> & { need: number };

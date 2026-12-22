@@ -14,7 +14,8 @@
  *    the levels, so the puzzles can be tested: one right answer, never two.
  *
  * No save field of its own: the highest level cleared is `stats['game:<id>']`, the wins ever are
- * `stats.games`, and "paid today" is the per-day marker `world.collected['game:<id>']`.
+ * `stats.games` (`stats.hides` for Escondidas, which shares levels and rewards but not the table),
+ * and "paid today" is the per-day marker `world.collected['game:<id>']`.
  */
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type Result, type Rng } from './ctx';
@@ -27,17 +28,23 @@ export const GAME_IDS = ['parejas', 'luces', 'patron'] as const;
 export type GameId = (typeof GAME_IDS)[number];
 export const isGameId = (v: unknown): v is GameId => typeof v === 'string' && (GAME_IDS as readonly string[]).includes(v);
 
+/** Escondidas (src/core/hide.ts) keeps its levels and its daily prize exactly like the thinking games. */
+export const HIDE_GAME = 'hide';
+export type LevelGameId = GameId | typeof HIDE_GAME;
+export const isLevelGameId = (v: unknown): v is LevelGameId => v === HIDE_GAME || isGameId(v);
+
 /** Saved keys. Never change their shape: saves hold them. */
-export const gameKey = (id: GameId): string => `game:${id}`;
+export const gameKey = (id: LevelGameId): string => `game:${id}`;
 export const GAMES_WON_STAT = 'games';
+export const HIDES_WON_STAT = 'hides';
 
 const clampLevel = (level: number): number => Math.min(CONFIG.games.maxLevel, Math.max(1, Math.floor(level) || 1));
 const byLevel = <T>(table: readonly T[], level: number): T => table[Math.min(table.length, clampLevel(level)) - 1];
 
 // ───────────────────────────── levels and rewards ─────────────────────────────
 
-export interface GameInfo {
-  id: GameId;
+export interface GameInfo<I extends LevelGameId = GameId> {
+  id: I;
   /** Highest level cleared (0: none yet). */
   best: number;
   /** The level a new round plays: the next one to clear, or the last one once all are cleared. */
@@ -47,15 +54,15 @@ export interface GameInfo {
   paidToday: boolean;
 }
 
-export function gameInfo(p: Profile, day: DayKey, id: GameId): GameInfo {
+export function gameInfo<I extends LevelGameId>(p: Profile, day: DayKey, id: I): GameInfo<I> {
   const max = CONFIG.games.maxLevel;
   const raw = p.stats[gameKey(id)];
   const best = Math.min(max, Math.max(0, Math.floor(typeof raw === 'number' && Number.isFinite(raw) ? raw : 0)));
   return { id, best, level: Math.min(max, best + 1), max, paidToday: p.world.collected[gameKey(id)] === day };
 }
 
-export interface GameResult {
-  id: GameId;
+export interface GameResult<I extends LevelGameId = GameId> {
+  id: I;
   level: number;
   /** Highest level cleared after this win. */
   best: number;
@@ -72,10 +79,10 @@ export interface GameResult {
  * reached (only levels 1 … best + 1 can be played). Replaying a cleared level is fine: it pays
  * today's reward if it is still due, never a second box.
  */
-export function winGame(save: SaveFile, ctx: Ctx, profileId: ProfileId, id: GameId, level: number): Result<GameResult> {
+export function winGame<I extends LevelGameId>(save: SaveFile, ctx: Ctx, profileId: ProfileId, id: I, level: number): Result<GameResult<I>> {
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
-  if (!isGameId(id)) return fail('invalid');
+  if (!isLevelGameId(id)) return fail('invalid');
   const info = gameInfo(p, ctx.day, id);
   if (!Number.isInteger(level) || level < 1 || level > info.level) return fail('invalid');
   // every check before the first write: a failed action must leave the save as it was
@@ -91,8 +98,9 @@ export function winGame(save: SaveFile, ctx: Ctx, profileId: ProfileId, id: Game
   }
   if (levelUp) p.stats[gameKey(id)] = level;
   p.world.collected[gameKey(id)] = ctx.day;
-  p.stats[GAMES_WON_STAT] = (p.stats[GAMES_WON_STAT] ?? 0) + 1;
-  const paid = Object.keys(reward).length ? grantReward(save, ctx, p.id, reward, 'other', 'Juegos de pensar') : null;
+  const won = id === HIDE_GAME ? HIDES_WON_STAT : GAMES_WON_STAT;
+  p.stats[won] = (p.stats[won] ?? 0) + 1;
+  const paid = Object.keys(reward).length ? grantReward(save, ctx, p.id, reward, 'other', id === HIDE_GAME ? 'Escondidas' : 'Juegos de pensar') : null;
   const best = Math.max(info.best, level);
   return ok({
     id, level, best, levelUp, next: Math.min(CONFIG.games.maxLevel, best + 1),

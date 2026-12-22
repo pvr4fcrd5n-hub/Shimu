@@ -15,6 +15,7 @@
  * south of a walkway (it would hide the player).
  */
 import type { IslandDef, PropPlacement } from '../islandDef';
+import { HIDE_PLACES } from '../hide';
 
 const L = (es: string, en: string): { es: string; en: string } => ({ es, en });
 
@@ -186,13 +187,15 @@ export const SHIMU: IslandDef = {
 
     // ── shops and balloon deck ──
     { model: 'mannequin', x: 10.2, z: 6.9, rot: -0.3, label: L('vestido', 'dress') },
-    { model: 'crate_stack', x: 15.9, z: 4.2, rot: 0.4, label: L('cajas', 'boxes') },
+    { id: 'hide_crates', model: 'crate_stack', x: 15.9, z: 4.2, rot: 0.4, label: L('cajas', 'boxes') },
     { model: 'windsock', x: 23.9, z: 6.6 },
     { model: 'rope_post', x: 20.3, z: 7.6 },
     { model: 'rope_post', x: 22.8, z: 7.5 },
     { model: 'crate_stack', x: 24.0, z: 3.5, rot: -0.5, s: 0.85 },
 
     // ── the Nest and the pond ──
+    // Escondidas: Miss Robin's base, on the grass between the Nest and the balloon
+    { id: 'hide_base', model: 'hide_base', x: 20.0, z: 0.4, label: L('la base', 'home base') },
     { model: 'bench', x: 21.2, z: -8.9, rot: -Math.PI / 2, params: { c0: '#A8DDF5' }, label: L('banca', 'bench') },
     { model: 'lily_pads', x: 16.2, z: -9.8, y: 0.85, solid: 0 },
     { model: 'lily_pads', x: 18.1, z: -11.5, y: 0.85, rot: 2, solid: 0 },
@@ -208,10 +211,10 @@ export const SHIMU: IslandDef = {
     tree('tree_pine', -4.0, -24.3, 1.1), tree('tree_pine', 4.7, -21.1, 1.05), tree('tree_pine', -12.3, -25.0, 1.05), tree('tree_round', 5.6, -18.6),
     tree('tree_puff', -14.4, -21.7), tree('tree_round', -6.0, -12.3, 0.9), tree('tree_round', -3.6, -11.2, 0.95),
     tree('tree_pine', 3.4, -16.0), tree('tree_round', 11.4, -18.0), tree('tree_pine', 17.5, -17.1, 0.95), tree('tree_round', 3.9, -12.2),
-    tree('tree_puff', -7.6, -5.3), tree('tree_round', 7.6, -5.3, 0.95), tree('tree_round', -11.6, -6.2),
+    { id: 'hide_tree_4', ...tree('tree_puff', -7.6, -5.3) }, tree('tree_round', 7.6, -5.3, 0.95), tree('tree_round', -11.6, -6.2),
     tree('tree_puff', 20.9, -10.7), tree('tree_round', 22.3, -6.6, 0.9),
-    tree('tree_round', -19.4, 11.2, 0.95), tree('tree_puff', -19.4, 8.6, 0.95), tree('tree_puff', 10.9, 3.1), tree('tree_round', 18.6, 10.9, 0.95),
-    tree('tree_round', 3.5, 12.0, 0.9), tree('tree_round', -2.7, 10.6, 0.85),
+    tree('tree_round', -19.4, 11.2, 0.95), tree('tree_puff', -19.4, 8.6, 0.95), tree('tree_puff', 10.9, 3.1), { id: 'hide_tree_1', ...tree('tree_round', 18.6, 10.9, 0.95) },
+    tree('tree_round', 3.5, 12.0, 0.9), { id: 'hide_tree_3', ...tree('tree_round', -2.7, 10.6, 0.85) },
     { model: 'log', x: 5.2, z: -14.4, rot: 0.6, label: L('tronco', 'log') },
     { model: 'stump', x: 7.4, z: -17.9 },
     { model: 'mushrooms', x: 6.4, z: -16.6, label: L('hongos', 'mushrooms') },
@@ -233,11 +236,11 @@ export const SHIMU: IslandDef = {
     { model: 'parasol', x: 7.4, z: 18.4, rot: -0.5, params: { c0: '#FF9CC0', c1: '#FFE27A' }, label: L('sombrilla', 'umbrella') },
     { model: 'sandcastle', x: 3.6, z: 17.0, label: L('castillo de arena', 'sandcastle') },
     { model: 'beach_ball', x: -2.8, z: 18.8, label: L('pelota', 'ball') },
-    { model: 'rowboat', x: 3.9, z: 25.6, y: 0, rot: 1.05, solid: 0, label: L('bote', 'boat') },
+    { model: 'rowboat', x: 2.15, z: 25.6, y: 0, rot: 1.05, solid: 0, label: L('bote', 'boat') },
     { model: 'fishing_sign', x: 1.75, z: 22.2, label: L('pesca', 'fishing') },
     // Juegos de pensar: Doctora Luna's games table, on the grass where the workshop lane meets the stone lane
     { id: 'games_table', model: 'games_table', x: 10.4, z: -9.4, rot: 0.1, s: 1.1, label: L('juegos', 'games') },
-    { model: 'rock_big', x: -16.4, z: 16.6 }, { model: 'rock_big', x: 15.8, z: 17.2, rot: 2 },
+    { model: 'rock_big', x: -13.6, z: 18.0 }, { model: 'rock_big', x: 15.8, z: 17.2, rot: 2 },
     // ── Cine Luciérnaga: on the wide sand east of the boardwalk, its screen toward the sea ──
     { model: 'cinema_screen', x: CINE.x, z: CINE.z, label: L('cine', 'movies') },
     { model: 'cinema_lights', x: CINE.x, z: CINE.z, params: { dz: 3.9, px: 2.4 } },
@@ -298,6 +301,8 @@ export const SHIMU: IslandDef = {
     { id: 'sh_fish_pier', service: 'fishing', x: 0.5, z: 27.9, r: 1.3, label: 'Lugar de pesca', cast: { x: 4.3, z: 28.3 }, top: 1.5 },
     // Juegos de pensar: sit at the table to play (Parejas, Luces de Lumi, ¿Qué sigue?)
     { id: 'sh_games', service: 'games', x: 10.4, z: -9.4, r: 1.8, label: 'Mesa de juegos', prop: 'games_table', top: 2.2 },
+    // Escondidas: hide-and-seek with Miss Robin
+    { id: 'sh_hide', service: 'hide', x: 20.0, z: 0.9, r: 1.6, label: 'Escondidas', prop: 'hide_base', top: 1.9 },
     // Pociones: Mora's cauldron
     { id: 'sh_cauldron', service: 'potions', x: -4.9, z: -18.75, r: 1.6, label: 'Caldero de Mora', prop: 'mora_cauldron', top: 2.2 },
     // fiesta season
@@ -316,6 +321,9 @@ export const SHIMU: IslandDef = {
     { npc: 'brisa', x: 20.3, z: 3.6, face: 0.3 },
     { npc: 'mora', x: -6.24, z: -20.7, face: 0.45 },
   ],
+
+  // whoever hides must be seen: nothing grows on a hiding place or just in front of it
+  keepClear: HIDE_PLACES.map(p => ({ x: p.at.x, z: p.at.z + 0.6, r: 1.3 })),
 
   finds: [
     // shells along the beach

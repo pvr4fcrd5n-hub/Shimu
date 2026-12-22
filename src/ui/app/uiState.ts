@@ -76,6 +76,11 @@ export interface ScreenProps {
   /** Juegos de pensar (Doctora Luna's games table): the hub, or straight into `game`. */
   games: { game?: 'parejas' | 'luces' | 'patron' };
   /**
+   * Escondidas (bare, over the island): Miss Robin's card, counting, looking for the friends, the party.
+   * `level` (debug): play that level at once, if it is open.
+   */
+  hide: { level?: number };
+  /**
    * A study lesson (full screen). `quest` = one of today's study quests; `practice` = extra practice without a quest.
    * `practice.skills` are skill refs ("packId/unitId/skillId"); `questions` how many questions.
    */
@@ -119,6 +124,8 @@ export interface UiState {
    * over a `bare` screen): the 3D picture is framed in what is left. The screen that sets it clears it.
    */
   cover?: Partial<ViewInsets> | null;
+  /** The top screen is a game played by walking about the island (Escondidas): fingers reach the world. That screen clears it. */
+  walk?: boolean;
 }
 
 export interface RoomUi {

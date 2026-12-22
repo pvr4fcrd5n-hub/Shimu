@@ -20,6 +20,7 @@ export const SFX_NAMES = [
   'bubble', 'magic', 'drink',
   'page', 'bookOpen', 'bookClose', 'popUp', 'giggle',
   'curtain', 'projector', 'leader', 'popcorn',
+  'teehee', 'rustle', 'found',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -382,13 +383,35 @@ const RECIPES: Record<SfxName, Recipe> = {
     });
     return Math.max(end, noiseSweep(c.ctx, c.out, { freq: 700 * c.p, to: 2600 * c.p, time: c.t + 0.36, dur: 0.4, gain: 0.14, q: 0.9, attack: 0.12 }));
   },
+  /** Escondidas: somebody in hiding tries not to laugh (a little "ji, ji, ji" behind a paw). */
+  teehee: (c) => {
+    let end = c.t;
+    [[820, 0], [900, 0.11], [840, 0.21], [1010, 0.34], [930, 0.43]].forEach(([f, dt], i) => {
+      end = Math.max(end, glide(c.ctx, c.out, { freq: f! * c.p, to: f! * 1.16 * c.p, time: c.t + dt!, dur: 0.07, gain: 0.17 - i * 0.018, attack: 0.014, type: 'triangle', pan: i % 2 ? 0.2 : -0.2 }));
+    });
+    return end;
+  },
+  /** Escondidas: leaves move where somebody hides. */
+  rustle: (c) => {
+    let end = c.t;
+    [0, 0.07, 0.12, 0.21].forEach((dt, i) => {
+      end = Math.max(end, noiseSweep(c.ctx, c.out, { freq: (2300 - i * 260) * c.p, to: 1100 * c.p, time: c.t + dt, dur: 0.1, gain: 0.34 * (1 - i * 0.16), q: 1.2, attack: 0.02, pan: i % 2 ? 0.3 : -0.3 }));
+    });
+    return end;
+  },
+  /** Escondidas: found! A hop and a bright little fanfare. */
+  found: (c) => Math.max(
+    glide(c.ctx, c.out, { freq: 380 * c.p, to: 860 * c.p, time: c.t, dur: 0.15, gain: 0.2, type: 'triangle' }),
+    run(c, marimba, [[79, 0.1], [84, 0.17], [88, 0.24]], 0.2, 0.34, 0.4),
+    run(c, glock, [[91, 0.31], [96, 0.38]], 0.45, 0.2, 0.6),
+  ),
 };
 
 /** Per-sfx level trims (set by measurement: see the audio lab). */
 const LEVEL: Partial<Record<SfxName, number>> = {
   toggle: 0.75, open: 0.72, close: 0.72, cardFlip: 1.6, step: 1.5, typewriter: 3.6, jump: 1.25, land: 1.3,
   whoosh: 1.9, splash: 2, water: 1.6, xp: 0.72, buy: 0.8, sell: 0.85, correct: 0.8, success: 0.8,
-  wrong: 0.85, questDone: 0.8, dayComplete: 0.8, levelUp: 0.82, rare: 0.85, unlock: 0.88, boxShake: 1.3, treeShake: 2.4,
+  wrong: 0.85, questDone: 0.8, dayComplete: 0.8, levelUp: 0.82, rare: 0.85, unlock: 0.88, boxShake: 1.3, treeShake: 2.4, rustle: 1.9,
 };
 
 /** Jingles that push the music down while they play: [duck amount, extra ms]. */

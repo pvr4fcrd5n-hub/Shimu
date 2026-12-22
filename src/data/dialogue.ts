@@ -112,6 +112,9 @@ const robin: NpcDialogue = {
     ['«Good night» quiere decir buenas noches.', 'Lo digo cuando salen las estrellas. Good night, stars!'],
     ['Hop, hop! Así salto en las ramas.', '«Jump» quiere decir saltar. Jump, jump!'],
     ['Mis amigos son my friends. ¡Y tú eres my friend también!'],
+    ['Let\'s play hide and seek! ¡Juguemos a las escondidas!', 'La base está junto al Nido, la de las manitas pintadas.'],
+    ['Ayer Tito se escondió behind a tree, detrás de un árbol.', '¡Se le veían las orejas! ¿Jugamos a las escondidas?'],
+    ['Para jugar a las escondidas contamos hasta ten, ¡diez!', 'One, two, three… ¡y todos a correr! Te espero en la base.'],
   ],
   levels: {
     1: ['You are my friend! ¡Ya tenemos amistad!', 'Me gusta mucho platicar contigo.'],

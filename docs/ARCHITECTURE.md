@@ -80,6 +80,14 @@ ever kept out by a tab left open somewhere.
   the screen `games` (`src/ui/screens/Games.tsx`, its parts in `src/ui/screens/games/`) and counts
   the visit. Rules and rounds are pure in `src/core/games.ts`; the screen reads the selector
   `games()` and reports only a win, through the action `winGame(id, level)`.
+- Escondidas: `setHide(show)` hides island friends at places (`null` ends the game: everybody goes back
+  to where they were, also on leaving the island); while it is on, `info.near` and taps only give
+  `{kind: 'hider', id}` targets. `hide(cue)`: `seek` (the wiggles start), `found` (jumps out and joins the
+  line), `spark` (the place shines, stars lead there), `party`. Event `hideRustle {id, near}` (near 0–1, for the
+  giggle's volume). `HideGame` is `src/engine/world/hide.ts`; the base is the prop `hide_base` with the spot
+  `sh_hide` (service `hide`). The screen `hide` stays open while the player walks about: it sets
+  `ui.walk`, and the bridge then leaves the joystick on under it. `IslandDef.keepClear` keeps scattered plants
+  away from the hiding places. Core only deals (`dealHide`) and pays (`winGame('hide', level)`, selector `hide()`).
 - Mi mascota: `setPet(look)` puts the player's hatched pet behind the avatar in `explore` (an egg
   stays at home), and a visitor's entry may carry a `pet` look too. `setPetScene(look)` sets what
   stands on the cushion in `pet` mode (an egg or a pet, `PetLook`), and `pet(cue)` plays a moment
@@ -256,6 +264,11 @@ window.__shimu = {
     advanceDays(n: number): void,
     teleport(x: number, z: number): void,
     finishQuest(id: string): void,
+    hide: {                            // Escondidas
+      start(level?), places(), hidden(),   // open her card · every hiding place · who hides where now
+      walkTo(friend): Promise<boolean>, find(),   // walk up to a hidden friend · press the button
+      show(place | null, friend?),     // one friend at one place, without a game (to look at it)
+    },
   },
   cloud: {                             // the family-cloud client (src/app/cloud.ts)
     status(), syncNow(), available(), create(), join(code), unlink(opts?), bringHere(id), useParked(id),
@@ -279,6 +292,8 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      # play a script in a real browser against the dev server; the two general ones:
                      #   screens-sweep  every screen, what is cut off, one picture each
                      #   shops-flow     Tito's and Castor's shops by tapping, then level 15 (ok/FAIL per step)
+                     #   hide           Escondidas: a whole game with taps, and one left half-way (LEVEL=10)
+                     #   hide-places    every hiding place from 6 units away, how much of the friend shows
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md
 npm run site:check   # bundle the Worker and its settings as a deploy would; uploads nothing
 ```
