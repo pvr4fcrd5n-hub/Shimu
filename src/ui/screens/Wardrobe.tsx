@@ -122,6 +122,9 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
   };
   useEffect(() => () => flushSeen(), []);
 
+  // Paseos: the studio shows the character on its ride while that part is open
+  useEffect(() => { app.world.showRide(view === 'ride' || view === 'looks'); return () => app.world.showRide(false); }, [view]);
+
   // the name tag over the studio fades after a moment
   useEffect(() => {
     if (!tag) return;
@@ -169,7 +172,7 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
     for (let attempt = 0; attempt < 8; attempt++) {
       picks = [];
       for (const s of slots) {
-        if (!s.pieces.length) continue;
+        if (!s.pieces.length || s.slot === 'ride') continue; // (the ride is not clothes: it stays as it is)
         const roll = Math.floor(Math.random() * (s.pieces.length + (s.slot === 'body' || s.slot === 'head' ? 0 : 1)));
         picks.push({ slot: s.slot, item: s.pieces[roll]?.item ?? null });
       }
@@ -251,8 +254,8 @@ function WardrobeScreen({ props, close }: ScreenComponentProps<'wardrobe'>) {
               <div class="s-wr__empty" role="tabpanel" aria-label={SLOT_INFO[current.slot].label}>
                 <span class="s-wr__empty-icon" aria-hidden="true"><Icon name={SLOT_INFO[current.slot].icon} size={40} /></span>
                 <p class="s-wr__empty-title">Aún no tienes nada {SLOT_INFO[current.slot].empty}</p>
-                <p class="s-wr__empty-text">{boxes ? '¡Tienes cajas por abrir! A lo mejor sale algo.' : 'Gana cajas en tu día o compra ropa en la Boutique.'}</p>
-                {boxes
+                <p class="s-wr__empty-text">{current.slot === 'ride' ? 'Los paseos están en la Boutique, en “Para pasear”.' : boxes ? '¡Tienes cajas por abrir! A lo mejor sale algo.' : 'Gana cajas en tu día o compra ropa en la Boutique.'}</p>
+                {boxes && current.slot !== 'ride'
                   ? <Button icon="gift" onClick={() => app.ui.open('box', {})}>Abrir caja</Button>
                   : <Button variant="secondary" icon="shop" onClick={() => app.ui.open('boutique', {})}>Ir a la Boutique</Button>}
               </div>

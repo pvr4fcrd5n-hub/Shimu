@@ -94,10 +94,10 @@ interface Pose {
   headX: number; headY: number; headZ: number;
   armLs: number; armLr: number; armRs: number; armRr: number;
   legLs: number; legRs: number; legLr: number; legRr: number;
-  ears: number; wag: number;
+  ears: number; wag: number; /** Lifts the tail (rad): on a ride it clears the seat. */ tail: number;
   eyes: EyeMode; mouth: MouthMode;
 }
-const NUM_KEYS = ['lift', 'squash', 'lean', 'roll', 'twist', 'spin', 'sit', 'headX', 'headY', 'headZ', 'armLs', 'armLr', 'armRs', 'armRr', 'legLs', 'legRs', 'legLr', 'legRr', 'ears', 'wag'] as const;
+const NUM_KEYS = ['lift', 'squash', 'lean', 'roll', 'twist', 'spin', 'sit', 'headX', 'headY', 'headZ', 'armLs', 'armLr', 'armRs', 'armRr', 'legLs', 'legRs', 'legLr', 'legRr', 'ears', 'wag', 'tail'] as const;
 type NumKey = typeof NUM_KEYS[number];
 
 const Z = new THREE.Vector3(0, 0, 1);
@@ -288,7 +288,7 @@ export class Critter {
   /** Mesh resolution the body is built with. */
   readonly detail: number;
 
-  private pose: Pose = { lift: 0, squash: 0, lean: 0, roll: 0, twist: 0, spin: 0, sit: 0, headX: 0, headY: 0, headZ: 0, armLs: 0, armLr: 0, armRs: 0, armRr: 0, legLs: 0, legRs: 0, legLr: 0, legRr: 0, ears: 0, wag: 0, eyes: 'open', mouth: 'rest' };
+  private pose: Pose = { lift: 0, squash: 0, lean: 0, roll: 0, twist: 0, spin: 0, sit: 0, headX: 0, headY: 0, headZ: 0, armLs: 0, armLr: 0, armRs: 0, armRr: 0, legLs: 0, legRs: 0, legLr: 0, legRr: 0, ears: 0, wag: 0, tail: 0, eyes: 'open', mouth: 'rest' };
   private phase = 0; private moveW = 0; private runW = 0;
   private emote: EmoteId | null = null; private emoteT = 0; private emoteW = 0; private emoteHold = false; private emoteEnd: (() => void) | null = null;
   private fading: EmoteId | null = null;
@@ -307,6 +307,12 @@ export class Critter {
    * added to the body's lean, and `w` blends it all in (0 = as if nothing were held).
    */
   readonly toolPose = { armS: 1.1, armR: 0.15, armLs: 0, armLr: 0.3, tip: 0.5, lean: 0, w: 0 };
+  /**
+   * How it sits or stands on a ride (`world/ride.ts` writes it each frame): the pose values the ride
+   * asks for, blended in by `w` (0 = standing on its own feet, exactly as without a ride). `hands`:
+   * both paws are on a handlebar, so what it carries is out of sight; else the carrying arm stays as it is.
+   */
+  readonly ridePose: { w: number; hands: boolean; keys: Partial<Record<NumKey, number>> } = { w: 0, hands: false, keys: {} };
   private earRest: [THREE.Euler, THREE.Euler] = [new THREE.Euler(), new THREE.Euler()];
   private tailRest = new THREE.Euler();
   private tuck = false;
@@ -642,6 +648,14 @@ export class Critter {
       P.armRr = Math.max(hold === 'up' ? 0.25 : 0.2, (this.outfit.body?.arms ?? 0) * 0.7);
     }
 
+    // on a ride
+    const R = this.ridePose, away = R.hands && R.w > 0.5;
+    if (R.w > 0) {
+      const carry = !!this.holdMode && !this.toolObj && !R.hands;
+      for (const k in R.keys) if (!carry || (k !== 'armRs' && k !== 'armRr')) P[k as NumKey] = lerp(P[k as NumKey], R.keys[k as NumKey]!, R.w);
+    }
+    if (this.handMesh) this.handMesh.visible = !this.toolObj && !away;
+
     // hovering critters
     if (def.hover) {
       P.lift = Math.sin(t * 3.1) * 0.05;
@@ -888,7 +902,7 @@ export class Critter {
     }
     const wagFast = this.happy > 0.5 && def.wag ? Math.sin(t * 17) * 0.55 : 0;
     const ta = this.tailSpring.step(clamp(-turn * 0.12, -0.6, 0.6), dt);
-    this.tailPivot.rotation.set(this.tailRest.x + clamp(vy * 0.1, -0.3, 0.3) - P.sit * 0.5, this.tailRest.y + ta + P.wag + wagFast, this.tailRest.z);
+    this.tailPivot.rotation.set(this.tailRest.x + clamp(vy * 0.1, -0.3, 0.3) - P.sit * 0.5 + P.tail, this.tailRest.y + ta + P.wag + wagFast, this.tailRest.z);
 
     if (this.outfit.body?.skirt) {
       const whirl = dt > 0 ? (P.spin - this.prevSpin) / dt : 0, w = clamp((Math.abs(whirl) > 40 ? 0 : whirl) + turn, -14, 14);

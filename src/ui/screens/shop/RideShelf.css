@@ -1,0 +1,71 @@
+/* Boutique, "Para pasear": a shelf of its own under the clothes of the day. */
+.s-ride { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-3); }
+.s-ride__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  background: linear-gradient(100deg, var(--c-sky-soft), var(--c-leaf-soft));
+}
+.s-ride__head b { font-family: var(--font-display); font-weight: var(--fw-semi); margin-right: 6px; }
+.s-ride__sign { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--surface-raised); box-shadow: 0 3px 0 rgb(var(--shadow-rgb) / 0.14); }
+.s-ride__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-3); }
+@media (min-width: 640px) { .s-ride__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .s-ride__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.s-ride__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 212px;
+  padding: var(--sp-4) var(--sp-2) var(--sp-3);
+  border-radius: var(--r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-paper);
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+  animation: k-enter-up var(--dur-4) var(--ease-out) both;
+  transition: transform var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.s-ride__card:active { transform: translateY(var(--press)) scale(0.98); }
+.s-ride__card:focus-visible { outline: none; box-shadow: var(--ring-focus), var(--shadow-paper); }
+.s-ride__card.s-ppl-nope { animation: k-shake 420ms var(--ease-out); }
+.s-ride__card.is-locked .s-ppl__pic { filter: saturate(0.6); opacity: 0.8; }
+.s-ride__name { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); line-height: var(--lh-snug); text-wrap: balance; }
+.s-ride__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 40px;
+  margin-top: auto;
+  padding: 4px 14px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  white-space: nowrap;
+  background: var(--c-honey-soft);
+  box-shadow: 0 3px 0 var(--c-honey-lip);
+}
+.s-ride__tag.is-owned { font-size: var(--fs-md); font-weight: var(--fw-semi); color: var(--good-ink); background: var(--good-soft); box-shadow: 0 3px 0 var(--c-leaf); }
+.s-ride__level {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  font-size: var(--fs-sm);
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+}

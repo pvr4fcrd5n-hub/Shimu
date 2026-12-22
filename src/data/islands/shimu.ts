@@ -25,6 +25,8 @@ const GROUND = 0.99;
 /** Lamp posts around the plaza, clockwise from the east. Festive lines hang between them. */
 const LAMPS: [number, number][] = [[5.64, -4.05], [2.54, -7.44], [-2.54, -7.44], [-5.64, -4.05], [-3.0, 3.2], [3.0, 3.2]];
 const PLAZA: [number, number] = [0, -2];
+/** La Rueda de la Fortuna: the middle of its wooden stage, over the water of the west shore (nothing stands north of it). */
+const WHEEL_AT = { x: -28.6, z: -10.0 };
 /** The Cine Luciérnaga: the middle of its screen, facing south. */
 const CINE = { x: 11.4, z: 15.0 };
 
@@ -128,6 +130,7 @@ export const SHIMU: IslandDef = {
     { kind: 'stone', w: 1.4, pts: [[-10.6, 9.2], [-10.4, 12.0], [-10.5, 15.0]] },
     { kind: 'stone', w: 1.3, pts: [[-14.6, 15.4], [-10.5, 15.2], [-6.0, 15.7]] },
     { kind: 'plank', w: 1.7, pts: [[0, 13.5], [0.2, 17], [0, 20], [0, 22.6]] },                    // boardwalk → pier
+    { kind: 'stone', w: 1.4, pts: [[-19.4, -1.6], [-22.4, -1.3], [-24.4, -3.0], [-25.6, -5.4], [-26.2, -7.0]] }, // café → the Rueda
     // outer loop
     { kind: 'stone', w: 1.5, pts: [[-17.6, -2.4], [-17.6, 2], [-15, 6], [-12, 8.8]] },
     { kind: 'stone', w: 1.5, pts: [[16.8, -2.1], [17.5, 1], [16.5, 4.5], [16, 7.5]] },
@@ -141,7 +144,10 @@ export const SHIMU: IslandDef = {
     { x: 0, z: -2, r: 5.4, kind: 'plaza' },
     { x: 21.5, z: 5, r: 2.9, kind: 'wood' },
   ],
-  decks: [{ x: 0, z: 26.1, w: 2, d: 7, y: 0.55 }],
+  decks: [
+    { x: 0, z: 26.1, w: 2, d: 7, y: 0.55 },
+    { x: WHEEL_AT.x, z: WHEEL_AT.z, w: 8.6, d: 6, y: 0.62 }, // the stage of the Rueda de la Fortuna
+  ],
 
   props: [
     // ── landmarks ──
@@ -251,6 +257,8 @@ export const SHIMU: IslandDef = {
     { model: 'cinema_popcorn', x: CINE.x - 2.75, z: CINE.z + 1.9, rot: 0.5, label: L('palomitas', 'popcorn') },
     { model: 'cinema_bench', x: CINE.x + 2.65, z: CINE.z + 2.3, rot: 2.6, label: L('tronco', 'log') },
     { model: 'cinema_posters', x: CINE.x + 2.75, z: CINE.z + 0.35, rot: -0.35, label: L('cartel', 'poster') },
+    // ── la Rueda de la Fortuna (docs/GAME_DESIGN.md §7c): the app sets its stage ──
+    { id: 'town_wheel', model: 'town_wheel', x: WHEEL_AT.x, z: WHEEL_AT.z, y: 0, solid: 0.01, label: L('rueda de la fortuna', 'Ferris wheel') },
   ],
 
   festive: [
@@ -309,6 +317,8 @@ export const SHIMU: IslandDef = {
     { id: 'sh_maps', service: 'maps', x: 18.35, z: 4.85, r: 1.4, label: 'Mesa de mapas', prop: 'maps_table', top: 1.9 },
     // Pociones: Mora's cauldron
     { id: 'sh_cauldron', service: 'potions', x: -4.9, z: -18.75, r: 1.6, label: 'Caldero de Mora', prop: 'mora_cauldron', top: 2.2 },
+    // la Rueda de la Fortuna
+    { id: 'sh_wheel', service: 'wheel', x: WHEEL_AT.x + 0.3, z: WHEEL_AT.z + 1.5, r: 2.4, label: 'La Rueda', prop: 'town_wheel', top: 2.7 },
     // fiesta season
     { id: 'pinata', service: 'pinata', x: 4.3, z: 6.1, r: 1.5, label: 'Piñata', prop: 'pinata', season: 'fiesta' },
     { id: 'rosca', service: 'rosca', x: -4.4, z: 6.5, r: 1.5, label: 'Rosca de Reyes', season: 'fiesta', top: 1.5 },

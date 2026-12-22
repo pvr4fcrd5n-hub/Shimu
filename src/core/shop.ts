@@ -11,6 +11,7 @@ import { addItem, clone, getProfile, itemDef, itemInSeason, removeItem, shelfFor
 import { grantReward } from './economy';
 import { furnitureShopStock, gardenShopStock, gardenStyleShopStock, styleShopStock } from './home';
 import { ensureDay } from './quests';
+import { isRidePiece, rideShelf } from './rides';
 import { askedToday, isClothes, wishGranted, withAsked } from './wishes';
 import { uid } from './util/id';
 import { createRng, seedFrom } from './util/rng';
@@ -22,7 +23,7 @@ export interface StockEntry { item: ItemId; price: number; owned: number; asked?
 /** The day's full Boutique order (before the level filter): same for every profile. */
 export function boutiqueRotation(ctx: Ctx): ItemDef[] {
   const pool = ctx.data.itemList
-    .filter(d => d.kind === 'outfit' && d.sources.includes('shop') && typeof d.price === 'number' && d.price > 0 &&
+    .filter(d => d.kind === 'outfit' && !isRidePiece(d) && d.sources.includes('shop') && typeof d.price === 'number' && d.price > 0 &&
       d.rarity <= 3 && itemInSeason(d, ctx.day))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return createRng(seedFrom('boutique', ctx.day)).shuffle(pool);
@@ -52,7 +53,7 @@ export function tienditaStock(save: SaveFile, ctx: Ctx, profileId: ProfileId): S
 export const ownedOnce = (def: ItemDef): boolean => def.kind === 'outfit' || def.kind === 'wall' || def.kind === 'floor' || def.kind === 'fence' || def.kind === 'ground';
 
 /**
- * Buy from today's Boutique, the Tiendita, Tito's Muebles, Tito's garden pieces or Castor's wallpapers, floors, fences and grounds.
+ * Buy from today's Boutique, its "Para pasear" (rides), the Tiendita, Tito's Muebles, Tito's garden pieces or Castor's wallpapers, floors, fences and grounds.
  * Outfit pieces, wallpapers, floors, fences and grounds can be owned only once; furniture any number of times.
  */
 export function buyItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: ItemId, qty = 1): Result<{ spent: number }> {
@@ -61,6 +62,7 @@ export function buyItem(save: SaveFile, ctx: Ctx, profileId: ProfileId, item: It
   const n = Math.floor(qty);
   if (!(n >= 1)) return fail('invalid');
   const entry = boutiqueStock(save, ctx, profileId).find(e => e.item === item)
+    ?? rideShelf(save, ctx, profileId).find(e => e.item === item && e.open)
     ?? tienditaStock(save, ctx, profileId).find(e => e.item === item)
     ?? furnitureShopStock(save, ctx, profileId).find(e => e.item === item)
     ?? gardenShopStock(save, ctx, profileId).find(e => e.item === item)

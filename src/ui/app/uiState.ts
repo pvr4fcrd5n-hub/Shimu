@@ -82,6 +82,10 @@ export interface ScreenProps {
    * `level` (debug): play that level at once, if it is open.
    */
   hide: { level?: number };
+  /** La Rueda de la Fortuna: putting pearls in while it is built (sheet); a stage being built (bare, world mode 'wheel'); riding it (the same mode). */
+  wheel: Record<string, never>;
+  wheelShow: { stage: number };
+  wheelRide: Record<string, never>;
   /**
    * Mapas del tesoro (bare, over the island): Capitán Brisa's maps on their string, the map, the hunt,
    * the chest. `level` (debug): open that map at once, if it can be played.

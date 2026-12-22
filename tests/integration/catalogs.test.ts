@@ -87,6 +87,7 @@ describe('real catalogs at volume', () => {
         if (e.canBuy) expectOk(game.actions.buy(e.item), `buy ${e.item}`);
         else expect(game.actions.buy(e.item)).toEqual({ ok: false, error: 'already_done' });
       }
+      for (const e of sel.rides(game.store.get(), game.env(), pid)) if (e.canBuy) { expectOk(game.actions.devGrant({ pearls: e.price })); expectOk(game.actions.buy(e.item), `buy ${e.item}`); } // "Para pasear", its own shelf
       for (const e of sel.tiendita(game.store.get(), game.env(), pid)) {
         expectOk(game.actions.buy(e.item, 2), `buy ${e.item}`);
         tienditaSeen.add(e.item);

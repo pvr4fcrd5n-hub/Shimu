@@ -19,6 +19,7 @@ export const ICON_NAMES = [
   'trophy', 'medal', 'crown', 'key', 'bell', 'note', 'dice', 'puzzle', 'water', 'tree', 'pet',
   'shower', 'clothes', 'trashbin', 'dish', 'backpack', 'ball', 'bike', 'paint', 'piano', 'pray',
   'hug', 'sleep', 'apple', 'glass', 'tv', 'phone', 'telescope', 'potion', 'popcorn', 'shovel',
+  'ride', 'wheel',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

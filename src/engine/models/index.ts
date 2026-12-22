@@ -5,4 +5,6 @@ import './items';
 import './props';
 import './furniture';
 import './cinema';
+import './rides';
+import './wheel';
 export * from './types';

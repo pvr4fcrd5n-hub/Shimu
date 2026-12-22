@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { activePotion, hud, pet as petOf } from '../../core/selectors';
+import { townState } from '../../core/town';
 import type { InteractTarget } from '../../engine/api';
 import { ActionButton, AvatarFrame, Badge, Chip, ConfirmDialog, Dock, HudLayer, Icon, IconButton, LevelChip, NavButton, cx, uiSound, type IconName, type Tone } from '../kit';
 import { useApp, useProfileId, useSave, useThumb, useUi } from '../app/context';
@@ -24,7 +25,7 @@ import './hud.css';
 const WALK_TIP = 'walk';
 
 /** Verb, icon and tone of the action button for what the player stands next to. */
-export function actionFor(t: InteractTarget): { verb: string; icon: IconName; tone: Tone } {
+export function actionFor(t: InteractTarget, wheelUp = false): { verb: string; icon: IconName; tone: Tone } {
   if (t.kind === 'npc') return { verb: 'Hablar', icon: 'hand', tone: 'berry' };
   if (t.kind === 'visitor') return { verb: 'Saludar', icon: 'heart', tone: 'berry' };
   if (t.kind === 'hider') return { verb: '¡Te encontré!', icon: 'eye', tone: 'honey' };
@@ -53,6 +54,7 @@ export function actionFor(t: InteractTarget): { verb: string; icon: IconName; to
     case 'potions': return { verb: 'Preparar', icon: 'potion', tone: 'lilac' };
     case 'library': return { verb: 'Leer', icon: 'book', tone: 'lilac' };
     case 'cinema': return { verb: 'Ver la película', icon: 'popcorn', tone: 'berry' };
+    case 'wheel': return { verb: wheelUp ? 'Subir' : 'Ayudar', icon: 'wheel', tone: 'berry' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }
@@ -131,6 +133,7 @@ export function Hud() {
   const moving = useUi(s => s.moving);
   const wide = useMedia(WIDE);
   const welcome = useWelcomeOpen();
+  const wheelUp = useSave(save => townState(save, 'wheel').done);
 
   // the first time the kid walks, the "how to walk" hint goes away for good
   useEffect(() => { if (moving && !tipSeen) app.actions.markTipSeen(WALK_TIP); }, [moving, tipSeen]);
@@ -138,7 +141,7 @@ export function Hud() {
   if (!info) return null;
   const b = info.badges;
   const mail = b.mail > 0 ? <IconButton icon="mail" label="Buzón" count={b.mail} hud tone="sky" onClick={() => ui.open('mail', {})} class="h-mail" /> : null;
-  const act = near ? actionFor(near.target) : null;
+  const act = near ? actionFor(near.target, wheelUp) : null;
   const dockCount = (id: ScreenId): { count?: number; dot?: boolean } => {
     switch (id) {
       case 'quests': return { count: b.quests || undefined, dot: !b.quests && (b.dailyGift || b.dayComplete || b.adventures > 0) };

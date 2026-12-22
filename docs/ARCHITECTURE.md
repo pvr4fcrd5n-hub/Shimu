@@ -63,7 +63,7 @@ ever kept out by a tab left open somewhere.
   `fishing` (the player with a rod at a 'fishing' spot, camera on the player and the water, input
   off), `brew` (the player and Mora at a 'potions' spot, camera on the cauldron, input on so a finger
   can stir), `pet` (the pet's corner: its cushion, bowl and ball in a small garden), `library` (the hall of the
-  Biblioteca Mágica, its code loaded the first time), `cinema` (the stage of the Cine Luciérnaga, the same way), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
+  Biblioteca Mágica, its code loaded the first time), `cinema` (the stage of the Cine Luciérnaga, the same way), `wheel` (la Rueda de la Fortuna: up in a cabin, or a stage of it being built), `paused`. `setViewInsets` tells the engine which screen area the UI covers so the subject is
   framed in the free area.
 - The engine emits `near` / `interact` / `collect` / `shake` / `arrive` / `label` / `stick` /
   `moving`. It never mutates the save: `src/app/bridge.ts` turns events into `actions.*` calls
@@ -124,6 +124,16 @@ ever kept out by a tab left open somewhere.
   as for the upright one, so both show the same heights); an iris covers a change of place. The place on the island is made of the `cinema_*` models
   (`src/engine/models/cinema.ts`). The screen is `src/ui/screens/Cinema.tsx`: every timer belongs to a turn and a
   new turn forgets the old one; how long a scene stays is `src/ui/screens/cinema/pace.ts` (tested, no DOM).
+- Paseos: an `Actor` whose outfit has a `ride` owns a `Ride` (`src/engine/world/ride.ts`): a group beside the critter
+  root, with the rider's pose blended in through `critter.ridePose`. `actor.rideOff` puts it on foot (the world sets it
+  for everything but walking about). The world emits `ride {ride, sound}`; `showRide(on)` puts the previewed
+  character on its ride in the studio.
+- La Rueda de la Fortuna: the wheel is the prop `town_wheel` (`src/engine/models/wheel.ts`) with a `stage`
+  parameter the bridge sets to what the active player has seen built; it turns by the world's clock
+  (`wheelAngle(t)`), so `WheelScene` (`src/engine/world/wheel.ts`) can seat riders in the cabins. Mode `wheel` +
+  `wheel(cue)`: `ride`, or `show` a stage being built (`wheelSound`: `hammer`, `built`, `top`; the screen calls
+  `seeTown` at `built`, inside the dust, and the new parameter rebuilds the prop). Its lights are one instanced draw, their
+  gleam on the water another. Rules `src/core/town.ts`, screens `src/ui/screens/Wheel.tsx`.
 - Biblioteca Mágica: `setLibrary(show)` says which stories fly and what the hall shows (`LibraryShow`:
   the shelf, one book picked, a story open at a page), and the world answers with `libraryReady` (the hall is built)
   and `libraryTap` (a flying book, a thing of the page with its two names, or a swipe). `LibraryScene`

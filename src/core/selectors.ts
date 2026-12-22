@@ -26,6 +26,8 @@ import {
   boutiqueStock, couponList, ownedOnce, pendingCoupons, sellBasket, sellPreview, sellPrice, tienditaStock,
   type CouponView, type SellBasket, type SellManyResult, type StockEntry,
 } from './shop';
+import { rideShelf } from './rides';
+import { townGivers, townOffers, townSeen, townState, type TownGiver, type TownId, type TownState } from './town';
 import {
   checkSpot, expansionInfo, freeCopies, furnitureShopStock, gardenShopStock, gardenStyleShopStock, houseName, houseStage, npcServices as npcServiceList, PLACE_ERROR_TEXT, roomView,
   styleShopStock, type ExpansionInfo, type FurnitureSpot, type NpcService,
@@ -773,6 +775,16 @@ function shopRows(p: Profile, env: SelectorEnv, stock: StockEntry[]): ShopEntry[
 export function boutique(save: SaveFile, env: SelectorEnv, pid: ProfileId): ShopEntry[] {
   const p = getProfile(save, pid);
   return p ? shopRows(p, env, boutiqueStock(save, readCtx(env), pid)) : [];
+}
+
+export interface RideRow extends ShopEntry { /** Level it opens at. */ level: number; open: boolean }
+
+/** Boutique, "Para pasear": every ride, always, with the level each one opens at. */
+export function rides(save: SaveFile, env: SelectorEnv, pid: ProfileId): RideRow[] {
+  const p = getProfile(save, pid);
+  if (!p) return [];
+  const shelf = rideShelf(save, readCtx(env), pid);
+  return shopRows(p, env, shelf).map((r, i) => ({ ...r, level: shelf[i]!.level, open: shelf[i]!.open, canBuy: r.canBuy && shelf[i]!.open, newTier: false }));
 }
 
 /** Tiendita de Tito: seeds and treats in season. */
@@ -1886,4 +1898,25 @@ export function cinema(save: SaveFile, env: SelectorEnv, pid: ProfileId): Cinema
   out.prizeName = itemOf(env, sh.prize)?.name ?? sh.prize;
   out.prizeWon = won(sh.id);
   return out;
+}
+
+// ───────────── el pueblo (core/town.ts) ─────────────
+
+export interface TownView extends TownState {
+  /** Who has put in how much, in the family's order. */
+  givers: TownGiver[];
+  /** Amounts to offer now. */
+  offers: number[];
+  /** Pearls the player has. */
+  pearls: number;
+  /** Stages this player has watched being built. */
+  seen: number;
+}
+
+/** A project of the town as this player sees it. */
+export function town(save: SaveFile, pid: ProfileId, id: TownId): TownView | null {
+  const p = getProfile(save, pid);
+  if (!p) return null;
+  const st = townState(save, id);
+  return { ...st, givers: townGivers(save, id), offers: townOffers(st), pearls: p.wallet.pearls, seen: townSeen(p, id) };
 }

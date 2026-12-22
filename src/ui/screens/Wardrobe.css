@@ -124,7 +124,7 @@
 /* body-part strip: every part is visible at once (4 x 2), nothing to scroll sideways */
 .s-wr__strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   justify-items: center;
   gap: 4px 2px;
   padding: 4px 0 8px;

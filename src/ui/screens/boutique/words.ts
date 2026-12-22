@@ -1,7 +1,7 @@
 /** The words of the Boutique's saving, wishing and painting (Catálogo, sheets, Pintar, Tito's Muebles, Zona de papás). */
 import { pearlsAway, type WishRow } from '../../../core/catalogue';
 import type { WishWhen } from '../../../core/wishes';
-import { OUTFIT_MODELS } from '../../../data/modelKit';
+import { OUTFIT_MODELS, RIDE_MODELS } from '../../../data/modelKit';
 import type { ItemDef } from '../../../core/types';
 import { formatNumber } from '../../kit';
 import { plural } from '../shop/parts';
@@ -36,7 +36,7 @@ export const wishLine = (list: readonly WishRow[]): string => list.map(w => `${w
 
 /** The name of each part of a piece: its shape's own names; a second one of the same is "Más flores", "Otra bola". */
 export function partNames(def: ItemDef): string[] {
-  const names = OUTFIT_MODELS.find(m => m.id === def.outfit?.model)?.colors ?? [];
+  const names = [...OUTFIT_MODELS, ...RIDE_MODELS].find(m => m.id === def.outfit?.model)?.colors ?? [];
   return (def.outfit?.colors ?? []).map((_, i) => {
     const n = names[i];
     if (!n) return `Parte ${i + 1}`;

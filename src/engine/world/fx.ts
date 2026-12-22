@@ -9,8 +9,8 @@ import { FX, softMaterial } from '../kit/material';
 import { TAU, clamp01, hash01 } from '../kit/math';
 import type { CelebrateKind, MarkerKind } from '../api';
 
-type Shape = 'rect' | 'heart' | 'star' | 'puff' | 'streak';
-const CAP: Record<Shape, number> = { rect: 240, heart: 48, star: 110, puff: 70, streak: 40 };
+type Shape = 'rect' | 'heart' | 'star' | 'puff' | 'streak' | 'leaf';
+const CAP: Record<Shape, number> = { rect: 240, heart: 48, star: 110, puff: 70, streak: 40, leaf: 30 };
 const PARTY = ['#FF9CC0', '#FFE27A', '#B6ECC4', '#A8DDF5', '#C9B4F4', '#FF9E8A', '#FFFFFF'];
 
 interface Part {
@@ -37,6 +37,7 @@ export class Particles {
       star: whiteGeo(g => g.star(0.11, 0.045, { c: '#FFFFFF' })),
       puff: whiteGeo(g => g.ball(0.1, { c: '#FFFFFF' }, 8)),
       streak: whiteGeo(g => g.ball(1, { s: [0.3, 0.012, 0.016], c: '#FFFFFF' }, 8)),
+      leaf: whiteGeo(g => g.blade([[-0.075, 0, 0], [-0.03, 0.012, 0], [0.03, 0.012, 0], [0.085, -0.006, 0]], t => 0.036 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)), 0.006, { c: '#FFFFFF' }, 6)),
     };
     for (const k of Object.keys(geos) as Shape[]) {
       const mesh = new THREE.InstancedMesh(geos[k], mat, CAP[k]);
@@ -86,6 +87,9 @@ export class Particles {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
+
+  /** One single piece of any shape (what a ride leaves behind). */
+  one(shape: Shape, color: string, p: Partial<Omit<Part, 'c'>> & { x: number; y: number; z: number }): void { this.add(shape, color, p); }
 
   /** Small dust puff at the feet. */
   puff(x: number, y: number, z: number, color = '#FFF6E4'): void {

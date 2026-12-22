@@ -9,6 +9,7 @@ import type {
 import type { Catalogs, IslandQuestTemplate, NpcDialogue } from './schema';
 import { OUTFITS, STARTER, TEAM, FIESTA, REYES_CROWN, FRIEND_PIECES, LEVEL_GIFTS } from './items/outfits';
 import { WARDROBE } from './items/wardrobe';
+import { RIDES } from './items/rides';
 import { FINDS, FIND_COLORS, TREE_TREASURES } from './items/finds';
 import { MISC, MISC_COLORS, CANDY, STICKERS, TIENDITA } from './items/misc';
 import { FURNITURE as FURNITURE_BASE, ROOM_STYLES as ROOM_STYLES_BASE, STARTER_FURNITURE, STARTER_ROOM } from './items/furniture';
@@ -31,7 +32,7 @@ import { DYES } from './dyes';
 import { dyedColors, splitId } from '../core/dye';
 
 const FURNITURE: ItemDef[] = [...FURNITURE_BASE, ...ROOM_FURNITURE], ROOM_STYLES: ItemDef[] = [...ROOM_STYLES_BASE, ...ROOM_LOOKS];
-const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
+const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...RIDES, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
 
 const ITEMS: Record<ItemId, ItemDef> = {};
 for (const item of ITEM_LIST) {
@@ -165,7 +166,7 @@ export const rarityName = (r: Rarity): string => RARITY_NAMES[r];
 export const rarityColor = (r: Rarity): Hex => RARITY_COLORS[r];
 
 const SLOT_NAMES: Record<OutfitSlot, string> = {
-  head: 'Cabeza', face: 'Cara', neck: 'Cuello', body: 'Cuerpo', back: 'Espalda', hand: 'Mano', feet: 'Pies',
+  head: 'Cabeza', face: 'Cara', neck: 'Cuello', body: 'Cuerpo', back: 'Espalda', hand: 'Mano', feet: 'Pies', ride: 'Paseo',
 };
 export const slotName = (s: OutfitSlot): string => SLOT_NAMES[s];
 
@@ -179,9 +180,9 @@ export const findTagName = (tag: string): string => TAG_NAMES[tag] ?? tag;
 /** Outfit pieces the boxes can give (source 'box'). Seasonal filtering is the caller's job. */
 export const boxPool = (): ItemDef[] => ITEM_LIST.filter(i => i.kind === 'outfit' && i.sources.includes('box'));
 
-/** Outfit pieces the boutique can show (source 'shop', priced). */
+/** Outfit pieces the boutique's daily rotation can show (source 'shop', priced; the rides have a shelf of their own). */
 export const shopPool = (): ItemDef[] =>
-  ITEM_LIST.filter(i => i.kind === 'outfit' && i.sources.includes('shop') && i.price !== undefined);
+  ITEM_LIST.filter(i => i.kind === 'outfit' && i.sources.includes('shop') && i.price !== undefined && i.outfit?.slot !== 'ride');
 
 export const outfitsBySlot = (slot: OutfitSlot): ItemDef[] =>
   ITEM_LIST.filter(i => i.kind === 'outfit' && i.outfit?.slot === slot);

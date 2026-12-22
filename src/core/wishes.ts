@@ -15,6 +15,7 @@ import { fail, ok, type Ctx, type Result } from './ctx';
 import type { DayKey, ItemDef, ItemId, Profile, ProfileId, SaveFile } from './types';
 import { getProfile, itemDef, itemInSeason, owned } from './common';
 import { diffDays } from './util/time';
+import { isRidePiece } from './rides';
 
 const PREFIX = 'wish:';
 export const wishKey = (item: ItemId): string => PREFIX + item;
@@ -25,7 +26,7 @@ const dayNumber = (day: DayKey): number => Math.max(1, diffDays('2020-01-01', da
 
 /** Things a heart can be put on: clothes and furniture that the shops sell. */
 export const wishable = (def: ItemDef | undefined): def is ItemDef =>
-  !!def && (def.kind === 'outfit' || def.kind === 'furniture') && def.sources.includes('shop') && typeof def.price === 'number' && def.price > 0 && def.rarity <= 3;
+  !!def && !isRidePiece(def) && (def.kind === 'outfit' || def.kind === 'furniture') && def.sources.includes('shop') && typeof def.price === 'number' && def.price > 0 && def.rarity <= 3;
 
 const levelOk = (p: Profile, def: ItemDef): boolean => (def.minLevel ?? 1) <= p.level;
 

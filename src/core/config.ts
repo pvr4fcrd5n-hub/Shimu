@@ -673,6 +673,24 @@ export const CONFIG = {
     claimTries: 3,
   },
 
+  // ── Paseos (docs/GAME_DESIGN.md §7b): things to ride about the islands ──
+  ride: {
+    /** Walking speed on any of them (all alike; what changes is how they look and move). */
+    speed: 1.25,
+    /** Prices by rarity 1–3 (always in the Boutique's "Para pasear"; never in the daily eight nor in a gift box). */
+    prices: { 1: [200, 300], 2: [380, 520], 3: [700, 950] } as Record<number, [number, number]>,
+    /** Levels they open at: from … to. */
+    levels: [2, 15] as [number, number],
+  },
+
+  // ── El pueblo (docs/GAME_DESIGN.md §7c): what the family builds together ──
+  town: {
+    /** What each stage of a project costs, in order. The Rueda: cimientos, armazón, cabinas, luces (2,400 in all). */
+    projects: { wheel: [300, 600, 700, 800] as readonly number[] },
+    /** Pearls a player can put in at a time (and always exactly what is missing). */
+    steps: [10, 50, 100] as readonly number[],
+  },
+
   // ── Persistence (ARCHITECTURE "Persistence") ──
   persist: {
     mainKey: 'shimu.save.v1',

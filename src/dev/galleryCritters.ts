@@ -7,6 +7,7 @@
  *   &eyes=dot|oval|sparkle|sleepy   &marking=stripes
  *   &outfit=hat_cap,scarf      outfit model ids applied to everyone (colours: hat_beanie:B9A4F0:FFF6E4:FFE27A)
  *   &wear=hat_chef~apron,hat_crown~cape   clothes for each one, in the order of `sp`
+ *   &rides=ride_skate,ride_bee,…  each one on a ride; with &speed=5&turning=0.8 as if it went (it stays in its place)
  *   &cam=x,y,z,tx,ty,tz        or &dist=6&pitch=24
  */
 import { PETS } from '../data/pets';
@@ -124,6 +125,34 @@ export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: 
       outfits = mod.outfitParts(Object.fromEntries((own[i]?.length ? own[i]! : outfitIds).map(id => { const [m, ...cs] = id.split(':'); return [m, cs.length ? cs.map(h => '#' + h) : undefined]; })), c.def);
       c.setOutfit(outfits);
     }
+  }
+
+  // each one on a ride
+  const rideIds = (params.get('rides') ?? '').split(',').filter(Boolean);
+  if (rideIds.length) {
+    const { Ride, isRide } = await import('../engine/world/ride');
+    const { Particles } = await import('../engine/world/fx');
+    const fx = new Particles();
+    stage.scene.add(fx.group);
+    const speed = Number(params.get('speed') ?? 0), turning = Number(params.get('turning') ?? 0);
+    critters.forEach((c, i) => {
+      const id = rideIds[i % rideIds.length];
+      if (!isRide(id)) return;
+      const r = new Ride(id, undefined, c.def.scale), { x, z } = c.root.position, yaw = c.root.rotation.y;
+      r.show(); stage.scene.add(r.group);
+      let y2 = yaw;
+      const step = (dt: number, t: number): void => {
+        y2 += turning * dt * (params.has('spin') ? 1 : 0);
+        c.speed = 0;
+        r.update(dt, t, x, 0, z, y2, speed, true, dt > 0 && params.has('trail') ? fx : null);
+        c.ridePose.w = 1; c.ridePose.hands = !!r.spec.hands; c.ridePose.keys = r.keys;
+        r.seat(c.root, x, 0, z, y2, 1);
+        c.float = (c.root.position.y) / c.def.scale;
+      };
+      for (let k = 0; k < 30; k++) step(1 / 30, k / 30);
+      extras.push((dt, t) => step(dt, t));
+    });
+    extras.push(dt => fx.update(dt));
   }
 
   // awake before the first picture: a still page would catch them with their eyes half open

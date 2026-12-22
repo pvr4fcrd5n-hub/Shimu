@@ -8,7 +8,7 @@ import { setWish } from '../../src/core/wishes';
 import * as sel from '../../src/core/selectors';
 import { CATALOGS, itemColors, itemDef, itemModel } from '../../src/data';
 import { DYES } from '../../src/data/dyes';
-import { OUTFIT_MODELS } from '../../src/data/modelKit';
+import { OUTFIT_MODELS, RIDE_MODELS } from '../../src/data/modelKit';
 import { createHarness, type Harness } from './fixtures';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -83,7 +83,7 @@ describe('the paint pots', () => {
   });
 
   it('no piece has more parts than a number can hold, no id has the mark, and every part has a name', () => {
-    const byId = new Map(OUTFIT_MODELS.map(m => [m.id, m]));
+    const byId = new Map([...OUTFIT_MODELS, ...RIDE_MODELS].map(m => [m.id, m]));
     for (const i of pieces) {
       expect(i.outfit!.colors?.length ?? 0, i.id).toBeLessThanOrEqual(CONFIG.dye.maxParts);
       expect(i.id).not.toContain('~');

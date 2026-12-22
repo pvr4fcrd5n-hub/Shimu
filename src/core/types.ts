@@ -311,7 +311,7 @@ export interface AvatarSpec {
 /** A critter look for any species (players are limited to `AvatarSpec`). */
 export interface CritterLook extends Omit<AvatarSpec, 'species'> { species: AnySpeciesId; /** A pet: 0 just hatched, 1 growing, 2 grown (absent = 1). */ stage?: number }
 
-export type OutfitSlot = 'head' | 'face' | 'neck' | 'body' | 'back' | 'hand' | 'feet';
+export type OutfitSlot = 'head' | 'face' | 'neck' | 'body' | 'back' | 'hand' | 'feet' | 'ride';
 
 /** What a pet needs (Mi mascota): Pancita, Limpieza, Alegría. */
 export type PetNeed = 'food' | 'clean' | 'fun';
@@ -403,7 +403,7 @@ export interface PetState {
   today: { day: DayKey; feed: number; bath: number; play: number; pat: number; gift: boolean };
 }
 
-export const OUTFIT_SLOTS: readonly OutfitSlot[] = ['head', 'face', 'neck', 'body', 'back', 'hand', 'feet'];
+export const OUTFIT_SLOTS: readonly OutfitSlot[] = ['head', 'face', 'neck', 'body', 'back', 'hand', 'feet', 'ride'];
 
 export type EquippedOutfit = Partial<Record<OutfitSlot, ItemId>>;
 

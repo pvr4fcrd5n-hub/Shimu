@@ -29,9 +29,11 @@ export type { SpotService };
  *           taps reach the books and the open page (`libraryTap`). Driven by `library(cue)`
  * cinema    the Cine Luciérnaga: a little picture palace where the paper stage plays a film for the player
  *           and the pet (`setCinema`). Driven by `cinema(cue)`; nothing in it is tapped
+ * wheel     la Rueda de la Fortuna over the island: up in a cabin, or a stage of it being built. Driven by
+ *           `wheel(cue)`; nothing in it is tapped
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -136,6 +138,10 @@ export type LibraryCue =
 
 /** Who sits in the cinema (and plays "you" and "pet" in the films). */
 export type CinemaShow = Omit<LibraryShow, 'books'>;
+
+/** 'wheel' mode: up in a cabin until the mode ends, or the show of `stage` (1–4) being built. */
+export type WheelCue = { op: 'ride' } | { op: 'show'; stage: number };
+export type WheelSound = 'hammer' | 'built' | 'top';
 
 /**
  * What the Cine Luciérnaga shows next ('cinema' mode). The UI owns the rules and the pace
@@ -280,6 +286,8 @@ export interface WorldEvents {
   interact: { target: InteractTarget };
   /** Picked up a collectible find. */
   collect: { spawn: string; item: ItemId };
+  /** The player's ride makes its sound (every so often while it moves; 'ring' now and then): the model it is. */
+  ride: { ride: string; sound: 'go' | 'ring' };
   /** Shook a tree spot. */
   shake: { spot: string };
   /** The player walked into a spot's reach (once per entry; feeds "visit" Aventuras). */
@@ -314,6 +322,8 @@ export interface WorldEvents {
   /** The library's hall is on the screen (sent each time it opens; the first time it has to be built). */
   libraryReady: void;
   cinemaSound: CinemaSound;
+  /** 'wheel' mode: a hammer blow, the new stage stands ('built'), the cabin is at the very top ('top'). */
+  wheelSound: WheelSound;
   /** The cinema is on the screen (sent each time it opens; the first time it has to be built). */
   cinemaReady: void;
   /** The runaway book saw the player and flew off to another place (`left` more hops before it is tired). */
@@ -463,12 +473,16 @@ export interface WorldApi {
   library(cue: LibraryCue): void;
   /** Who sits in the cinema. Safe to call again whenever it changes. */
   setCinema(show: CinemaShow): void;
+  /** 'wheel' mode (la Rueda de la Fortuna): get into the cabin passing by, or watch a stage being built (see `WheelCue`). */
+  wheel(cue: WheelCue): void;
   /** 'cinema' mode: the next moment (see `CinemaCue`). Ignored in other modes. */
   cinema(cue: CinemaCue): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */
   brew(cue: BrewCue): void;
   /** Rotate the studio avatar (wardrobe/creator) by a horizontal drag delta in px. */
   turn(dx: number): void;
+  /** Studio (Ropa): show the character on the ride it wears (Paseos), or on its own feet. Starts off. */
+  showRide(on: boolean): void;
 
   /** Walk the player to a target or point (pathfinding). Resolves true on arrival, false if interrupted. */
   walkTo(target: InteractTarget | Vec2, opts?: { interact?: boolean }): Promise<boolean>;

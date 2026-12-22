@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { catalogue, type CatalogueRow } from '../../core/catalogue';
 import { drawId, drawnOutfit, dyeParts } from '../../core/dye';
-import { boutique, type ShopEntry } from '../../core/selectors';
+import { boutique, rides, type RideRow, type ShopEntry } from '../../core/selectors';
 import type { OutfitSlot, Rarity } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
@@ -21,6 +21,7 @@ import { Catalogue } from './boutique/Catalogue';
 import { PaintTable } from './boutique/PaintTable';
 import { HeartShape, WishBox } from './boutique/wish';
 import { awayText } from './boutique/words';
+import { RideShelf } from './shop/RideShelf';
 import './Boutique.css';
 
 const SLOT: Record<OutfitSlot, { label: string; icon: IconName }> = {
@@ -31,6 +32,7 @@ const SLOT: Record<OutfitSlot, { label: string; icon: IconName }> = {
   back: { label: 'Espalda', icon: 'backpack' },
   hand: { label: 'Mano', icon: 'hand' },
   feet: { label: 'Pies', icon: 'paw' },
+  ride: { label: 'Paseo', icon: 'ride' },
 };
 const RARITY_TONE: Record<Rarity, 'sky' | 'leaf' | 'lilac' | 'honey'> = { 1: 'sky', 2: 'leaf', 3: 'lilac', 4: 'honey' };
 
@@ -41,12 +43,14 @@ function BoutiqueScreen({ props, close }: ScreenComponentProps<'boutique'>) {
   const profile = useProfile();
   const stock = useSave((s, env) => (pid ? boutique(s, env, pid) : []), [pid]);
   const groups = useSave((s, env) => (pid ? catalogue(s, env, pid) : []), [pid]);
+  const rideRows = useSave((s, env) => (pid ? rides(s, env, pid) : []), [pid]);
   const [tab, setTab] = useState<TabId>(props.tab ?? 'today');
   const [picked, setPicked] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
   if (!profile) return null;
   const pearls = profile.wallet.pearls;
-  const row = picked ? groups.flatMap(g => g.rows).find(r => r.item === picked) ?? null : null;
+  const ride = picked ? rideRows.find(r => r.item === picked) : undefined;
+  const row = ride ? rideAsRow(ride) : picked ? groups.flatMap(g => g.rows).find(r => r.item === picked) ?? null : null;
   const allMine = stock.length > 0 && stock.every(e => e.owned > 0);
   const go = (t: TabId): void => { setTab(t); const sc = body.current?.closest('.k-panel__body'); if (sc) sc.scrollTop = 0; };
 
@@ -89,6 +93,7 @@ function BoutiqueScreen({ props, close }: ScreenComponentProps<'boutique'>) {
             ) : (
               <EmptyState icon="shirt" title="La Boutique está acomodando ropa" text="Vuelve mañana: siempre llegan cosas nuevas." />
             )}
+            <RideShelf rows={rideRows} onPick={setPicked} />
           </>
         )}
         {tab === 'catalogue' && <Catalogue groups={groups} onPick={setPicked} />}
@@ -128,6 +133,9 @@ function Piece({ e, pearls, index, onPick }: { e: ShopEntry; pearls: number; ind
   );
 }
 
+/** A ride of the shelf "Para pasear", as the piece's sheet reads it: always there to buy, never a wish. */
+const rideAsRow = (r: RideRow): CatalogueRow => ({ item: r.item, name: r.name, slot: 'ride', rarity: r.rarity as Rarity, price: r.price, level: r.level, locked: !r.open, owned: r.owned > 0, wish: false, today: true });
+
 /** A piece, from any tab: buy it when it is on today's shelf, wish it, paint it when it is theirs. */
 function PieceSheet({ entry, onClose }: { entry: CatalogueRow | null; onClose: () => void }) {
   const app = useApp();
@@ -149,7 +157,7 @@ function PieceSheet({ entry, onClose }: { entry: CatalogueRow | null; onClose: (
   const short = Math.max(0, e.price - profile.wallet.pearls);
   const forSale = e.today && !e.locked;
   const paint = dyeParts(def) > 0;
-  const wearing = !!slot && profile.outfit[slot] === e.item;
+  const wearing = !!slot && profile.outfit[slot] === e.item, onWheels = slot === 'ride';
 
   const buy = once((): void => {
     const res = app.ok(app.actions.buy(e.item, 1));
@@ -167,15 +175,15 @@ function PieceSheet({ entry, onClose }: { entry: CatalogueRow | null; onClose: (
   const footer = owned ? (
     <div class="s-btq__foot">
       {wearing || worn
-        ? <Button variant="secondary" size="lg" block icon="check" onClick={onClose}>¡Te queda increíble!</Button>
-        : <Button variant="good" size="lg" icon="shirt" onClick={wear} block>Ponérmelo</Button>}
+        ? <Button variant="secondary" size="lg" block icon="check" onClick={onClose}>{onWheels ? '¡Vámonos de paseo!' : '¡Te queda increíble!'}</Button>
+        : <Button variant="good" size="lg" icon={onWheels ? 'ride' : 'shirt'} onClick={wear} block>{onWheels ? 'Usarlo' : 'Ponérmelo'}</Button>}
       {paint
         ? <Button tone="sky" size="lg" icon="paint" onClick={() => { onClose(); app.ui.open('dye', { item: e.item }); }} block>Pintar</Button>
         : <Button variant="secondary" size="lg" onClick={onClose} block>Seguir viendo</Button>}
     </div>
   ) : forSale && short === 0 ? (
     <Button variant="good" size="lg" block icon="pearl" onClick={buy} data-autofocus="">Comprar por {formatNumber(e.price)}</Button>
-  ) : <WishBox item={e.item} />;
+  ) : onWheels ? <Button size="lg" block disabled icon="pearl">Te faltan {formatNumber(short)}</Button> : <WishBox item={e.item} />;
 
   return (
     <Sheet open={!!entry} onClose={onClose} title={e.name} icon={slot ? SLOT[slot].icon : 'shirt'} iconTone="berry" size="md" class="s-btq__sheet" footer={footer}>
@@ -188,18 +196,18 @@ function PieceSheet({ entry, onClose }: { entry: CatalogueRow | null; onClose: (
           <ItemPic item={drawId(profile, e.item)} size={120} tone={RARITY_TONE[r]} class={cx(bought && 's-btq__got')} />
         </div>
         {bought ? (
-          <p class="s-btq__yay"><Icon name="sparkle" size={30} />¡Es tuya! Ya está en tu Ropa.</p>
+          <p class="s-btq__yay"><Icon name="sparkle" size={30} />{slot === 'ride' ? '¡Ya puedes pasear! Está en tu Ropa.' : '¡Es tuya! Ya está en tu Ropa.'}</p>
         ) : (
           <p class="s-btq__facts">
             <span class={cx('s-btq__pill', `tone-${RARITY_TONE[r]}`)}><Icon name="star" size={22} />{RARITY_NAMES[r]}</span>
             {slot && <span class="s-btq__pill"><Icon name={SLOT[slot].icon} size={22} />{SLOT[slot].label}</span>}
             {!owned && e.locked && <span class="s-btq__pill"><Icon name="lock" size={22} />Nivel {e.level}</span>}
-            {owned ? <span class="s-btq__pill is-owned"><Icon name="check" size={22} mono />Ya es tuya</span> : <span class="s-btq__pill"><Price value={e.price} size={22} /></span>}
+            {owned ? <span class="s-btq__pill is-owned"><Icon name="check" size={22} mono />{onWheels ? 'En tu Ropa' : 'Ya es tuya'}</span> : <span class="s-btq__pill"><Price value={e.price} size={22} /></span>}
           </p>
         )}
         {!owned && short > 0 && <p class="bq-away"><Icon name="pearl" size={26} />{awayText(short)}</p>}
         {!owned && !e.today && !e.wish && short === 0 && !e.locked && <p class="bq-away is-enough"><Icon name="sparkle" size={26} />¡Ya te alcanza! Pídela y llega a la Boutique.</p>}
-        {!owned && forSale && short === 0 && <WishBox item={e.item} />}
+        {!owned && forSale && short === 0 && !onWheels && <WishBox item={e.item} />}
       </div>
     </Sheet>
   );

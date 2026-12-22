@@ -17,6 +17,7 @@ export const SLOT_INFO: Record<OutfitSlot, { label: string; icon: IconName; empt
   back: { label: 'Espalda', icon: 'backpack', empty: 'para la espalda' },
   hand: { label: 'Mano', icon: 'hand', empty: 'para la mano' },
   feet: { label: 'Pies', icon: 'paw', empty: 'para los pies' },
+  ride: { label: 'Paseo', icon: 'ride', empty: 'para pasear' },
 };
 
 export const TIER_INFO: Record<BoxTier, { name: string; icon: IconName; tone: Tone; pieces: number }> = {

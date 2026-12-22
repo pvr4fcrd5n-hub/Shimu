@@ -29,6 +29,8 @@ export type SpotService =
   | 'hide'
   /** Capitán Brisa's chart table (Mapas del tesoro): read a map, dig up its treasure. */
   | 'maps'
+  /** The town's big project (la Rueda de la Fortuna): put in pearls, and ride it once built. */
+  | 'wheel'
   /** A place to visit: walking into it counts for "visit" Aventuras, but there is nothing to press. */
   | 'none';
 

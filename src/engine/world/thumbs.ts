@@ -15,7 +15,7 @@ import { FX, MAT } from '../kit/material';
 import { Geo, rng } from '../kit/geo';
 import { coverModel } from '../library/book';
 import { buildModel, modelObject } from '../models';
-import { wearParts } from './actor';
+import { rideOf, seatOn, wearParts } from './actor';
 import { petScale } from './pet';
 import { pieceInfo, roomItem, styleOf } from '../room/catalog';
 import { fenceRun } from '../room/garden';
@@ -41,6 +41,8 @@ const SLOT_VIEW: Record<OutfitSlot, { x: number; y: number | 'head'; dy?: number
   hand: { x: -0.2, y: 0.27, r: 0.25, yaw: -0.35, pitch: 0.1 },
   // (shoes are drawn alone, as a pair: see `shoePair`; this is only the fallback)
   feet: { x: 0, y: 0.09, r: 0.2, yaw: 0.55, pitch: 0.36 },
+  // (a ride is drawn by itself, as the thing it is)
+  ride: { x: 0, y: 0.3, r: 0.5, yaw: 0.6, pitch: 0.3 },
 };
 
 /**
@@ -246,7 +248,7 @@ export class Thumbs {
       look.copy(c).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
       eye.copy(look).addScaledVector(fwd, (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.3);
       dispose = () => pair.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
-    } else if (req.kind === 'item' && piece) {
+    } else if (req.kind === 'item' && piece && piece.slot !== 'ride') {
       // an outfit piece, worn by the doll
       const doll: CritterLook = { species: this.species, ...DOLL };
       const critter = new Critter(doll, { blob: false, shadows: false, seed: 2 });
@@ -409,14 +411,22 @@ export class Thumbs {
       else { avatar = req.avatar; outfit = req.outfit; }
       const critter = new Critter(avatar, { blob: false, shadows: false, seed: 2 });
       wearParts(critter, outfit);
+      // a whole-body picture shows the character on its ride
+      const ride = req.kind === 'avatar' && req.pose === 'full' ? rideOf(outfit, critter.def.scale, 1) : null;
+      if (ride) { ride.show(); for (let i = 0; i < 8; i++) ride.update(1 / 30, 3 + i / 30, 0, 0, 0, 0.55, 0, true, null); seatOn(critter, ride, 0, 0, 0, 0.55, 1); }
       for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2);
       obj = critter.root;
+      if (ride) { obj = new THREE.Group(); obj.add(critter.root, ride.group); }
       const sc = critter.def.scale;
       const bust = req.kind === 'npc' || req.pose !== 'full';
       const hover = critter.def.hover ?? 0;
       if (bust) { look.set(0, (0.7 + hover) * sc, 0); const d = 2.5 * sc; eye.set(0.5 * d * 0.5, look.y + 0.1 * d, d); }
       else { look.set(0, (0.52 + hover) * sc, 0); const d = 4.3 * sc; eye.set(0.42 * d * 0.5, look.y + 0.16 * d, d); }
-      dispose = () => critter.dispose();
+      if (ride) {
+        const b = new THREE.Box3().setFromObject(obj), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+        look.copy(c); const d = (Math.max(s.y * 0.5, s.x * 0.5) / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.12 + s.z * 0.4; eye.set(c.x, c.y + 0.2 * d, c.z + d);
+      }
+      dispose = () => { critter.dispose(); ride?.dispose(); };
     }
     this.scene.add(obj);
     this.cam.position.copy(eye); this.cam.lookAt(look); this.cam.updateMatrixWorld();

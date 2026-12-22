@@ -7,6 +7,7 @@ import {
   pad, shaker, softBass, softKick, softPluck, woodblock,
 } from './instruments';
 import { duck } from './music';
+import { RIDE_RECIPES, RIDE_SFX_NAMES } from './rides';
 
 export const SFX_NAMES = [
   'tap', 'toggle', 'open', 'close', 'tabSwitch', 'error', 'success',
@@ -21,6 +22,7 @@ export const SFX_NAMES = [
   'page', 'bookOpen', 'bookClose', 'popUp', 'giggle',
   'curtain', 'projector', 'leader', 'popcorn',
   'teehee', 'rustle', 'found', 'dig',
+  ...RIDE_SFX_NAMES,
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -412,6 +414,9 @@ const RECIPES: Record<SfxName, Recipe> = {
     noiseSweep(c.ctx, c.out, { freq: 1700 * c.p, to: 480 * c.p, time: c.t + 0.13, dur: 0.15, gain: 0.36, q: 0.7, attack: 0.006 }),
     noiseSweep(c.ctx, c.out, { freq: 3000 * c.p, to: 1900 * c.p, time: c.t + 0.27, dur: 0.26, gain: 0.08, q: 0.9, attack: 0.06 }),
   ),
+
+  // ── paseos and building site (./rides) ──
+  ...RIDE_RECIPES,
 };
 
 /** Per-sfx level trims (set by measurement: see the audio lab). */

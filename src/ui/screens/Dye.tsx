@@ -91,7 +91,7 @@ function DyeScreen({ props, close }: ScreenComponentProps<'dye'>) {
   const id = paintedId(props.item, packDye(parts));
   const look = usable ? JSON.stringify([profile!.avatar, profile!.outfit, id]) : '';
   useEffect(() => {
-    if (usable) app.world.setPreview(profile!.avatar, { ...drawnOutfit(profile!, profile!.outfit), [slot!]: id }, joy ? NEAR_JUMP : NEAR[slot!] ?? NEAR_ALL);
+    if (usable) app.world.setPreview(profile!.avatar, { ...drawnOutfit(profile!, profile!.outfit), ride: undefined, [slot!]: id }, joy ? NEAR_JUMP : NEAR[slot!] ?? NEAR_ALL);
   }, [look, !!joy]);
   useEffect(() => { if (!usable) close(); }, [usable]);
   useEffect(() => {

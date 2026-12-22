@@ -118,6 +118,8 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the memory game | **Parejas** | find the pairs |
 | the sequence game | **Luces de Lumi** | repeat the lanterns |
 | the pattern game | **¿Qué sigue?** | complete the pattern |
+| things to ride | **Paseos** | the shelf is "Para pasear" |
+| the family's Ferris wheel | **La Rueda de la Fortuna** | on its sign, **La Rueda** |
 
 Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
 can be avoided (the twins may be any gender): "¡Bien hecho!", not "¡Qué buen niño!".
@@ -581,6 +583,44 @@ its totals, prizes, runaway books or story Aventuras).
 - **Aventuras**: Noche de cine (one film, new or not), Función doble (two, level 5). Never offered when
   fewer films than that can be watched that day (the ones seen and today's), so never while there are none.
 - **Saved**: films seen go in `LibraryState.read`; `premiere` is the last new one and its day.
+
+## 7b. Paseos (things to ride)
+
+Ten rides, a piece of clothing like any other (outfit slot `ride`, "Paseo", the last tab of Ropa): Patineta
+Caramelo, Triciclo con Canasta, Monopatín Veloz, Dona Inflable, Hoja Voladora, Caracol Turbo, Abejorro Peludo,
+Nube de Paseo, Alfombra Voladora, Luna Creciente. Catalog `src/data/items/rides.ts` (`o_ride_…`), numbers
+`CONFIG.ride`, models `src/engine/models/rides.ts`, movement `src/engine/world/ride.ts`.
+
+- **Where they are sold**: the Boutique's own shelf "Para pasear", always all ten with their price (a locked one
+  says its level). Never in the day's rotation, never in a gift box or any other surprise: what is seen is what
+  is paid for. Prices by rarity 200–300 / 380–520 / 700–950, levels 2 to 15.
+- **Riding is walking**: with a ride on, the character is on it on every island whenever it walks about or stands.
+  All are equally fast, 1.25 times a run (a speed potion does not add to it). The pet and Lumi keep up.
+  Without a ride nothing is missed: no place, quest or game asks for one.
+- **It gets off by itself** (a small hop, the ride folds away in a puff) for everything else: talking, trees,
+  fishing, games, emotes, entering anywhere, screens with a scene of their own, and the potions that float or
+  shrink; it gets on again when it walks on. Not in Mi jardín or indoors.
+- The siblings' characters ride theirs too. Pets do not ride.
+
+## 7c. El pueblo: la Rueda de la Fortuna
+
+Something big the family builds together, on a wooden stage over the shallow water west of the café. Data
+`src/data/town.ts` (a list of projects, only this one), rules `src/core/town.ts`, numbers `CONFIG.town`.
+
+- **Four stages**: Los cimientos 300, El armazón 600, Las cabinas 700, Las luces 800 (2,400 pearls). Until then it is
+  Castor's building site. No chore, lesson, quest or other prize depends on it, nothing expires and nobody asks.
+- **Putting pearls in**: 10, 50, 100, or exactly what the stage lacks, never more; always asked first ("¿Poner 50
+  perlas?") with what would be left. Pearls put in stay in.
+- **Whose they are**: each player's own total is in that player's `stats['town:wheel']`; what is built is the sum over
+  the family's players, so it travels with each player's progress (family cloud, backups) and never counts twice.
+  A sum over 2,400 (two devices paying the last pearls at once) is fine. The screen shows who put in how
+  much in the family's order, never as a ranking.
+- **Seeing it grow**: each player sees the wheel as they last saw it (`stats['town:wheel:seen']`); the new stage is
+  built before their eyes (hammers, dust, Castor cheering) when they finish it or the next time they come near.
+  A stage somebody has seen never comes down again, even if a player is removed or a copy is still on its way.
+- **The ride**: finished, it turns always (40 s a turn, by the clock) with its own waltz near it; its lights dance at
+  night. "Subir" gets into the cabin passing by, with the pet beside and the siblings waving from other cabins;
+  the only button is "Bajar". It is free and goes on for as long as one stays.
 
 ## 8. Brothers and sisters
 

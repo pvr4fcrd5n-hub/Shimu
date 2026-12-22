@@ -72,6 +72,7 @@ export function createStubWorld(): StubWorld {
     library(cue) { note('library ' + cue.op); },
     setCinema() { note('setCinema'); },
     cinema(cue) { note('cinema ' + cue.op); },
+    wheel(cue) { note('wheel ' + cue.op); if (cue.op === 'show') window.setTimeout(() => fire('wheelSound', 'built'), 300); },
     brew(cue) { note('brew ' + cue.op); },
     setPotion(p) { note('setPotion ' + (p ? p.effect : 'null')); },
     setSpots(o) { note('setSpots ' + Object.keys(o).length); },
@@ -110,6 +111,7 @@ export function createStubWorld(): StubWorld {
     fishing() { /* no-op */ },
     setFishing() { /* no-op */ },
     turn() { /* no-op */ },
+    showRide(on) { note('showRide ' + on); },
     async walkTo(target: InteractTarget | Vec2, opts) {
       note('walkTo');
       await new Promise(r => setTimeout(r, 150));

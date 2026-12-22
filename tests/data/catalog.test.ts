@@ -45,7 +45,8 @@ const ICONS = new Set(('explore quests boxes bag outfits fly map home shop pearl
   'backpack ball bike paint piano pray hug sleep apple glass tv phone telescope').split(' '));
 
 const C = CATALOGS;
-const outfits = C.itemList.filter(i => i.kind === 'outfit');
+// (the Paseos, slot 'ride', have rules of their own: tests/data/rides.test.ts)
+const outfits = C.itemList.filter(i => i.kind === 'outfit' && i.outfit?.slot !== 'ride');
 // Island finds. The Gran Telescopio's constellations (tag 'constelacion') are finds of the Álbum only:
 // they never spawn and are not sold; tests/data/constellations.test.ts checks them.
 const finds = C.itemList.filter(i => i.kind === 'find' && i.find?.tag !== 'constelacion');
@@ -116,7 +117,7 @@ describe('items', () => {
 describe('outfits', () => {
   it('has at least 150 pieces over all seven slots', () => {
     expect(outfits.length).toBeGreaterThanOrEqual(150);
-    for (const slot of OUTFIT_SLOTS) expect(outfits.some(o => o.outfit!.slot === slot), slot).toBe(true);
+    for (const slot of OUTFIT_SLOTS) if (slot !== 'ride') expect(outfits.some(o => o.outfit!.slot === slot), slot).toBe(true);
   });
 
   it('every piece uses a kit model in its slot, with no more colours than the model has slots', () => {

@@ -1,0 +1,109 @@
+/* La Rueda de la Fortuna. .s-whl = putting pearls in (sheet); .s-wshow = a stage being built; .s-wride = the ride. */
+.s-whl.k-panel { height: 100%; max-width: none; }
+.s-whl .k-panel__body { display: flex; flex-direction: column; gap: var(--sp-3); }
+
+.s-whl__hero {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2);
+  border-radius: var(--r-xl);
+  background: radial-gradient(120% 140% at 15% 30%, var(--c-honey-soft), transparent 70%), linear-gradient(180deg, var(--c-sky-soft), var(--c-berry-soft));
+  box-shadow: inset 0 0 0 2px var(--c-paper-line);
+}
+.s-whl__art { flex: none; width: 112px; height: 116px; }
+.s-whl__art.is-glad { animation: s-whl-glad 620ms var(--ease-spring) both; }
+@keyframes s-whl-glad { 0% { transform: scale(0.9); } 45% { transform: scale(1.12) rotate(3deg); } 100% { transform: none; } }
+.s-whl__sum { flex: 1 1 auto; min-width: 0; }
+.s-whl__lead { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); line-height: var(--lh-tight); color: var(--ink-soft); }
+.s-whl__num { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; line-height: 1.1; }
+.s-whl__num b { font-size: 40px; color: var(--warn-ink); }
+.s-whl__num span { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); white-space: nowrap; }
+.s-whl__bar { display: flex; gap: 5px; margin-top: 8px; }
+.s-whl__part { position: relative; display: grid; place-items: center; flex: 1 1 0; height: 20px; border-radius: var(--r-pill); overflow: hidden; background: var(--surface-raised); box-shadow: var(--shadow-inset); color: #fff; }
+.s-whl__part > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--c-berry), var(--c-peach)); transition: width var(--dur-5) var(--ease-spring); }
+.s-whl__part.is-full > i { background: var(--c-leaf); }
+.s-whl__part .k-icon { position: relative; }
+
+.s-whl__now { display: flex; align-items: center; gap: var(--sp-3); }
+.s-whl__stage { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-xl); line-height: var(--lh-tight); }
+.s-whl__about { font-size: var(--fs-md); line-height: var(--lh-snug); color: var(--ink-soft); }
+.s-whl__left { display: flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: var(--fw-bold); }
+
+.s-whl__fam { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.s-whl__who { flex: 1 1 0; min-width: 100px; max-width: 200px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 5px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: inset 0 0 0 2px var(--c-paper-line); }
+.s-whl__who > :first-child { flex: none; }
+.s-whl__gave { min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-tight); }
+.s-whl__gave > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-weight: var(--fw-semi); font-size: 17px; }
+
+.s-whl__give { width: 100%; }
+.s-whl__ask { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: 8px; font-size: var(--fs-md); line-height: var(--lh-tight); }
+.s-whl__ask b { font-family: var(--font-display); font-weight: var(--fw-semi); }
+.s-whl__ask span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.s-whl__amounts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.s-whl__amount {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 60px; padding: 4px 2px; border-radius: var(--r-lg);
+  background: var(--c-berry-soft); box-shadow: 0 4px 0 var(--c-berry); color: var(--ink);
+  font-family: var(--font-display); font-weight: var(--fw-semi); cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.s-whl__amount:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--c-berry); }
+.s-whl__amount:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.s-whl__amount.is-last { background: var(--c-honey-soft); box-shadow: 0 4px 0 var(--c-honey); }
+.s-whl__amount.is-short { opacity: 0.55; }
+.s-whl__n { display: inline-flex; align-items: center; gap: 4px; font-size: 22px; line-height: 1.1; }
+.s-whl__amount small { font-size: 14px; line-height: 1.1; }
+
+.s-wart__turn { transform-origin: 60px 54px; animation: s-wart-turn 40s linear infinite; }
+@keyframes s-wart-turn { to { transform: rotate(-360deg); } }
+.s-wart__light { animation: k-twinkle 1.6s var(--ease-in-out) infinite; transform-box: fill-box; transform-origin: center; }
+
+/* a phone held upright: everybody's part in view without scrolling */
+@media (max-width: 480px) {
+  .s-whl .k-panel__body { gap: 10px; }
+  .s-whl__art { width: 84px; height: 87px; }
+  .s-whl__num b { font-size: 32px; }
+  .s-whl__hero { padding-block: 4px; }
+  .s-whl__about { display: none; }
+}
+/* a phone on its side */
+@media (max-height: 480px) {
+  .s-whl__art { width: 78px; height: 81px; }
+  .s-whl__num b { font-size: 30px; }
+  .s-whl .k-panel__body { gap: var(--sp-2); }
+  .s-whl__about { display: none; }
+  .s-whl__amount { min-height: 52px; }
+  .s-whl__ask { margin-bottom: 5px; }
+}
+
+/* ── a stage being built ── */
+.s-wshow, .s-wride { position: relative; height: 100%; }
+.s-wshow__wait {
+  position: absolute; left: 50%; bottom: calc(var(--safe-b) + 26px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; padding: 12px 24px 12px 16px; border-radius: var(--r-pill);
+  background: var(--surface); box-shadow: var(--shadow-paper), var(--shadow-3);
+  font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-xl); white-space: nowrap;
+  animation: app-fade-in var(--dur-4) var(--ease-out) both;
+}
+.s-wshow__card {
+  position: absolute; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 14px); margin: 0 auto; max-width: 560px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 14px;
+  padding: 16px; border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-paper), var(--shadow-4);
+  pointer-events: auto; animation: k-enter-up var(--dur-5) var(--ease-spring) both;
+}
+.s-wshow__title { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-xl); line-height: var(--lh-tight); text-wrap: balance; }
+.s-wshow__line { font-size: var(--fs-lg); line-height: var(--lh-snug); }
+.s-wshow__fam { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.s-wshow__fam > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: var(--r-pill); background: var(--c-honey-soft); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.s-wshow__go { grid-column: 1 / -1; display: flex; gap: 10px; }
+.s-wshow__go > * { flex: 1 1 0; }
+@media (max-height: 480px) {
+  .s-wshow__card { padding: 10px 14px; gap: 6px 12px; max-width: 660px; grid-template-columns: auto minmax(0, 1fr) auto; bottom: calc(var(--safe-b) + 8px); }
+  .s-wshow__go { grid-column: 3; grid-row: 1; }
+  .s-wshow__go > * { flex: 0 0 auto; }
+  .s-wshow__title { font-size: var(--fs-lg); }
+  .s-wshow__line { font-size: var(--fs-md); }
+}
+
+/* ── the ride ── */
+.s-wride .s-wride__down { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 22px); translate: -50% 0; min-width: 150px; pointer-events: auto; }

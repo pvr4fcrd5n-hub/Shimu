@@ -7,15 +7,17 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WorldApi, WorldEvents, WorldMode, RoomScene,
+  BrewCue, CelebrateKind, CinemaCue, CinemaShow, EmoteName, FishShadow, FishingCue, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode, RoomScene,
 } from './api';
 import { Critter } from './critter/rig';
 import { Geo } from './kit/geo';
 import { FX, MAT } from './kit/material';
-import { TAU, angleDelta, clamp, damp, smoothstep } from './kit/math';
+import { TAU, angleDelta, clamp, damp, lerp, smoothstep } from './kit/math';
 import { Stage, type Quality } from './render/stage';
-import { Actor, wearParts } from './world/actor';
+import { Actor, rideOf, seatOn, wearParts } from './world/actor';
+import type { Ride } from './world/ride';
 import { FishingScene } from './world/fishing';
+import { WheelScene } from './world/wheel';
 import { BrewScene } from './world/brew';
 import type { CinemaScene } from './world/cinema';
 import type { LibraryScene } from './world/library';
@@ -100,6 +102,9 @@ class WorldImpl implements World {
   private visitorDefs: { id: ProfileId; name: string; avatar: AvatarSpec; outfit: EquippedOutfit; pet?: PetLook }[] = [];
   private particles = new Particles();
   private fish = new FishingScene(this.particles);
+  /** La Rueda de la Fortuna: riding it, and the show of each stage. */
+  private wheelNext: WheelCue | null = null;
+  private wheelScene = new WheelScene(this.particles, what => this.emit('wheelSound', what));
   /** Mi mascota: the pet's corner ('pet' mode), and the player's own pet walking behind them. */
   private petScene = new PetScene(this.particles);
   private petLook: PetLook | null = null;
@@ -181,7 +186,7 @@ class WorldImpl implements World {
   /** A warm pool of light that walks with the player after dark, so faces stay readable at night. */
   private lantern = new THREE.PointLight('#FFD6A8', 0, 9, 1.4);
   // studio
-  private studio = new THREE.Group(); private studioCritter: Critter | null = null; private studioYaw = 0; private studioKey = '';
+  private studio = new THREE.Group(); private studioCritter: Critter | null = null; private studioRide: Ride | null = null; private rideShown = false; private studioYaw = 0; private studioKey = '';
   private playerLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
   private previewNear = { y: 0.56, tall: 1.95 };
   private previewLook: { avatar: CritterLook; outfit: EquippedOutfit } = { avatar: DEFAULT_LOOK, outfit: {} };
@@ -264,8 +269,8 @@ class WorldImpl implements World {
     this.cine?.dispose(); this.cine = null;
     this.particles.dispose();
     this.thumbs?.dispose();
-    this.player.critter.dispose();
-    this.studioCritter?.dispose();
+    this.player.dispose();
+    this.studioCritter?.dispose(); this.studioRide?.dispose();
     this.room?.dispose();
     this.room = null;
     this.stage?.dispose();
@@ -300,8 +305,9 @@ class WorldImpl implements World {
   private clearIsland(): void {
     this.hideGame?.end(); this.hideGame = null;
     this.hunt?.end(); this.hunt = null;
-    for (const f of this.friends) { f.actor.critter.dispose(); f.pet?.dispose(); }
+    for (const f of this.friends) { f.actor.dispose(); f.pet?.dispose(); }
     this.friends = [];
+    this.wheelScene.forget();
     if (this.ambient) { this.ambient.group.parent?.remove(this.ambient.group); this.ambient.dispose(); this.ambient = null; }
     if (this.snow) { this.snow.group.parent?.remove(this.snow.group); this.snow.dispose(); this.snow = null; }
     this.fish.setIsland(null);
@@ -370,7 +376,7 @@ class WorldImpl implements World {
     if (!isl || !stage) return;
     const keep = new Set(this.visitorDefs.map(v => v.id));
     this.friends = this.friends.filter(f => {
-      if (f.kind === 'visitor' && !keep.has(f.id)) { f.actor.critter.dispose(); f.pet?.dispose(); return false; }
+      if (f.kind === 'visitor' && !keep.has(f.id)) { f.actor.dispose(); f.pet?.dispose(); return false; }
       return true;
     });
     // a visitor's pet comes along once it has hatched
@@ -520,6 +526,13 @@ class WorldImpl implements World {
 
   setCinema(show: CinemaShow): void { this.cineShow = show; this.cine?.show(show); }
 
+  wheel(cue: WheelCue): void {
+    // (the screen may ask a moment before the mode is on)
+    if (this.modeV !== 'wheel' || !this.isl) { this.wheelNext = cue; return; }
+    this.wheelNext = null;
+    this.wheelScene.cue(cue, this.isl, this.player, this.friends, this.follower, this.time);
+  }
+
   cinema(cue: CinemaCue): void {
     if (this.modeV !== 'cinema') return;
     if (this.cine) this.cine.cue(cue); else this.cineCues.push(cue);
@@ -638,6 +651,9 @@ class WorldImpl implements World {
       this.camSnap = true; this.clockT = 99; this.ptr = null; this.cineCues.length = 0;
       if (mode === 'cinema') this.enterCinema(); else this.cine?.leave();
     }
+    if (mode === 'wheel' && this.wheelNext) this.wheel(this.wheelNext);
+    if (mode !== 'wheel') this.wheelNext = null;
+    if (mode !== 'wheel' && prev === 'wheel') { const up = this.wheelScene.state === 'ride'; this.wheelScene.exit(this.isl, this.player); if (up) this.camSnap = true; }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
     // Pociones: Mora's cauldron comes to life, and goes back to its own when the mode ends
     const pot = mode === 'brew' ? this.isl?.spots.find(q => q.def.service === 'potions' && (this.talk?.kind !== 'spot' || q.def.id === this.talk.id)) : undefined;
@@ -661,10 +677,12 @@ class WorldImpl implements World {
 
   turn(dx: number): void { this.studioYaw += dx * 0.011; }
 
+  showRide(on: boolean): void { if (on !== this.rideShown) { this.rideShown = on; this.syncStudio(); } }
+
   private syncStudio(): void {
     if (!this.stage) return;
     const look = this.modeV === 'creator' ? this.previewLook : this.playerLook;
-    const key = JSON.stringify(look);
+    const key = JSON.stringify([look, this.rideShown]);
     if (key === this.studioKey && this.studioCritter) return;
     this.studioKey = key;
     if (!this.studioCritter) {
@@ -675,6 +693,11 @@ class WorldImpl implements World {
       this.studioCritter.boing(0.12);
     } else this.studioCritter.boing(0.08);
     wearParts(this.studioCritter, look.outfit);
+    // Paseos: the preview shows the character on what it is trying
+    this.studioRide?.dispose();
+    this.studioRide = this.rideShown ? rideOf(look.outfit, this.studioCritter.def.scale, 1) : null;
+    if (this.studioRide) { this.studioRide.show(); this.studio.add(this.studioRide.group); }
+    else { this.studioCritter.ridePose.w = 0; this.studioCritter.float = 0; this.studioCritter.root.position.set(0, 0, 0); this.studioCritter.root.rotation.set(0, this.studioYaw, 0); }
   }
 
   private buildStudio(): void {
@@ -861,7 +884,7 @@ class WorldImpl implements World {
     if (this.lib) this.lib.group.visible = libMode;
     if (this.cine) this.cine.group.visible = cineMode;
     if (this.room) this.room.group.visible = inRoom;
-    p.critter.root.visible = !away && this.modeV !== 'cinematic';
+    p.visible = !away && this.modeV !== 'cinematic';
     this.markers.group.visible = !away && this.modeV === 'explore' && !this.playing;
     this.rings.group.visible = !away;
     if (this.ambient) this.ambient.group.visible = !away;
@@ -869,7 +892,7 @@ class WorldImpl implements World {
     if (this.hunt) this.hunt.group.visible = !away;
     if (this.snow) this.snow.group.visible = !away;
     if (away) {
-      for (const f of this.friends) { f.actor.critter.root.visible = false; f.pet?.hide(); }
+      for (const f of this.friends) { f.actor.visible = false; f.pet?.hide(); }
       this.follower?.hide();
     }
     if (inRoom) {
@@ -884,22 +907,29 @@ class WorldImpl implements World {
       if (this.cineFrames !== null && --this.cineFrames <= 0) { this.cineFrames = null; this.emit('cinemaReady', undefined); }
     } else if (studio) {
       const c = this.studioCritter;
-      if (c) { c.root.rotation.y = this.studioYaw; c.update(dt, t); }
+      if (c && this.studioRide) { this.studioRide.update(dt, t, 0, 0, 0, this.studioYaw, 0, true, null); seatOn(c, this.studioRide, 0, 0, 0, this.studioYaw, 1); c.update(dt, t); }
+      else if (c) { c.root.rotation.y = this.studioYaw; c.update(dt, t); }
       const deco = this.studio.userData.deco as THREE.Object3D | undefined;
       if (deco) deco.position.y = Math.sin(t * 0.8) * 0.06;
     } else if (isl) {
       this.applyInput();
-      p.update(dt, t, isl);
+      // on foot for everything that is not walking about (Paseos): it hops off by itself, and on again when it walks on
+      p.rideOff = this.modeV !== 'explore' || this.playing || !!p.critter.emoting || this.potion.effect === 'cloud' || this.potion.effect === 'tiny';
+      p.quick = this.potion.speed; p.fx = this.particles;
+      const up = this.wheelScene.state === 'ride';
+      if (!up) p.update(dt, t, isl);
+      if (p.ride?.sound) { this.emit('ride', { ride: p.ride.id, sound: p.ride.sound }); p.ride.sound = null; }
       this.makeRoom(dt);
-      this.playerHead.set(p.x, p.y + 0.66 * p.critter.def.scale, p.z);
+      this.playerHead.set(p.x, p.critter.root.position.y + 0.66 * p.critter.def.scale, p.z);
       this.updateFriends(dt);
       if (this.hideGame) { this.hideGame.petAhead = !!this.follower; this.hideGame.update(dt, t); }
-      this.follower?.update(dt, t, isl, p, stage.camera, this.modeV !== 'cinematic');
-      for (const f of this.friends) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
+      if (!up) this.follower?.update(dt, t, isl, p, stage.camera, this.modeV !== 'cinematic');
+      for (const f of this.friends) if (!this.wheelScene.has(f.actor)) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
       this.hunt?.update(dt, t);
       if (!this.playing) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is a game
       this.updateNear();
       isl.update(dt, t, FX.uGlow.value);
+      this.wheelScene.update(dt, t, isl, p);
       this.ambient?.update(t);
       this.snow?.update(t, p.x, p.y, p.z, SNOW_FLAKES[stage.quality], stage.camera.position);
       this.markers.update(t);
@@ -910,7 +940,7 @@ class WorldImpl implements World {
       this.potion.update(dt, t, p, isl, this.modeV === 'explore', p.critter.root.visible);
       const moving = p.speed > 0.4;
       if (moving !== this.wasMoving) { this.wasMoving = moving; this.emit('moving', { moving }); }
-      if (p.speed > 3.6) {
+      if (p.speed > 3.6 && !p.mounted) {
         this.stepT -= dt;
         if (this.stepT <= 0) { this.stepT = 0.24; this.particles.puff(p.x, p.y, p.z, isl.terrain.kindAt(p.x, p.z) === 'grass' ? '#D9F5C4' : '#FFF1D0'); }
       }
@@ -951,7 +981,8 @@ class WorldImpl implements World {
       const talk = (this.modeV === 'dialogue' || this.modeV === 'lesson') && this.talk ? this.info(this.talk) : null;
       const near = talk && Math.hypot(talk.x - p.x, talk.z - p.z) < 5 ? talk : null;
       const lx = near ? (p.x + near.x) / 2 : p.x, lz = near ? (p.z + near.z) / 2 : p.z;
-      lamp.position.set(lx + Math.sin(this.camYaw) * 1.2, p.y + 2.1, lz + Math.cos(this.camYaw) * 1.2);
+      if (this.wheelScene.state === 'ride') { const q = this.wheelScene.at; lamp.position.set(q.x + Math.sin(this.camYaw) * 1.5, q.y + 0.3, q.z + Math.cos(this.camYaw) * 1.5); }
+      else lamp.position.set(lx + Math.sin(this.camYaw) * 1.2, p.y + 2.1, lz + Math.cos(this.camYaw) * 1.2);
     }
   }
 
@@ -994,8 +1025,10 @@ class WorldImpl implements World {
     for (const f of this.friends) {
       const a = f.actor;
       if (this.hideGame?.has(f)) continue; // hiding, or hopping behind the player
-      const out = !f.hours || inHours(hour, f.hours);
-      a.critter.root.visible = out;
+      if (this.wheelScene.has(a)) continue; // up in a cabin
+      const out = !f.hours || inHours(hour, f.hours) || this.wheelScene.keeps(f);
+      a.visible = out;
+      if (a.ride) a.rideOff = (this.talk?.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore') || !!this.hideGame || (!!a.critter.emoting && a.critter.emoting !== 'wave');
       if (!out) continue;
       const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz);
       const talking = !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore';
@@ -1179,9 +1212,9 @@ class WorldImpl implements World {
       tx = rc.tx; ty = rc.ty; tz = rc.tz; dist = rc.dist; pitch = rc.pitch; yaw = rc.yaw; range = rc.range;
       this.roomHalf.set(rc.halfW, rc.halfH);
     } else if (STUDIO_MODES.includes(mode)) {
-      const near = mode === 'creator' ? this.previewNear : { y: 0.56, tall: 1.95 };
-      tx = STUDIO.x; ty = STUDIO.y + near.y; tz = STUDIO.z;
-      dist = Math.max((near.tall * (this.h / freeH)) / (2 * tanH), (near.tall * 0.975 * (this.w / freeW)) / (2 * tanH * aspect));
+      const near = mode === 'creator' ? this.previewNear : { y: 0.56, tall: 1.95 }, up = this.studioRide ? 0.42 : 0; // (a character on its ride is taller)
+      tx = STUDIO.x; ty = STUDIO.y + near.y + up * 0.45; tz = STUDIO.z;
+      dist = Math.max(((near.tall + up) * (this.h / freeH)) / (2 * tanH), (near.tall * 0.975 * (this.w / freeW)) / (2 * tanH * aspect));
       pitch = 0.12; range = 5;
     } else if (mode === 'pet') {
       const v = this.petScene.view(portrait, this.h < 700);
@@ -1205,6 +1238,10 @@ class WorldImpl implements World {
     } else if (mode === 'brew' && this.brewScene.active) {
       const v = this.brewScene.view(portrait);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 9;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+    } else if (mode === 'wheel' && this.wheelScene.state !== 'off') {
+      const v = this.wheelScene.view(this.time, portrait);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'fishing' && this.fish.active) {
       // Pesca: the player on one side and the float on the other, seen from the side the rod is on
@@ -1265,6 +1302,9 @@ class WorldImpl implements World {
       dist = clamp(W / (2 * tanH * aspect), 12, 26) * (1 + (this.potion.size - 1) * 0.24); // a giant gets more room, a tiny one is seen closer
       tx = p.x + p.vx * 0.22; tz = p.z + p.vz * 0.22; ty = p.y + 0.6;
       pitch = 0.68; offY = 0.07; range = clamp(dist * 0.8, 14, 20);
+      // next to la Rueda de la Fortuna: further back and looking up, so all of it is in the picture
+      const big = this.isl ? this.wheelScene.near(dt, this.isl, p, Number(this.propParams.town_wheel?.stage ?? 0), this.camSnap) : 0;
+      if (big > 0.002) { pitch = lerp(pitch, 0.3, big); ty += 1.3 * big; dist *= 1 + (portrait ? 0.75 : 0.8) * big; offY = lerp(offY, portrait ? 0.05 : 0.01, big); } // (and the player stays above the cards of the HUD)
     }
     const k = this.camSnap ? 1 : 1 - Math.exp(-(mode === 'explore' ? 7 : 4.5) * dt);
     const ks = this.camSnap ? 1 : 1 - Math.exp(-3.6 * dt);

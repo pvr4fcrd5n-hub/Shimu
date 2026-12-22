@@ -47,6 +47,7 @@ import * as cloud from './cloud';
 import * as telescope from './telescope';
 import * as fishing from './fishing';
 import * as potions from './potions';
+import * as town from './town';
 import * as library from './library';
 import * as cinema from './cinema';
 import * as games from './games';
@@ -229,6 +230,10 @@ export interface GameActions {
   drinkPotion(item: ItemId): Result<potions.DrinkResult>;
   /** End the potion's effect now (written at once). */
   stopPotion(): Result<null>;
+  /** El pueblo: put pearls into a project (never more than is missing); saved at once. */
+  giveToTown(id: town.TownId, amount: number): Result<town.TownPaid>;
+  /** El pueblo: the active player has watched what stands now being built. */
+  seeTown(id: town.TownId): Result<{ stage: number }>;
   /** Biblioteca Mágica: a story was read to the end, `right` of `of` questions at the first try (written at once). */
   finishStory(id: string, right: number, of: number): Result<library.StoryResult>;
   /** A story with chapters: the page they are on, the chapters they finished (each pays once) and their answers so far. */
@@ -675,6 +680,8 @@ export function createGame(opts: GameOptions): Game {
     brewPotion: (item, used) => mine('brewPotion', (s, ctx, pid) => potions.brewPotion(s, ctx, pid, item, used), true),
     drinkPotion: item => mine('drinkPotion', (s, ctx, pid) => potions.drinkPotion(s, ctx, pid, item), true),
     stopPotion: () => mine('stopPotion', (s, ctx, pid) => potions.stopPotion(s, ctx, pid), true),
+    giveToTown: (id, amount) => mine('giveToTown', (s, ctx, pid) => town.giveToTown(s, ctx, pid, id, amount), true),
+    seeTown: id => mine('seeTown', (s, ctx, pid) => town.seeTown(s, ctx, pid, id)),
     finishStory: (id, right, of) => mine('finishStory', (s, ctx, pid) => library.finishStory(s, ctx, pid, id, right, of), true),
     markStory: (id, at) => mine('markStory', (s, ctx, pid) => library.markStory(s, ctx, pid, id, at), true),
     catchBook: id => mine('catchBook', (s, ctx, pid) => library.catchBook(s, ctx, pid, id), true),

@@ -145,6 +145,20 @@ export interface ThingModel {
 }
 
 /** Collectible finds. `tag` is the album section. */
+/** Paseos: the things to ride (slot `ride`). Drawn by src/engine/models/rides.ts, not by the critter's clothes. */
+export const RIDE_MODELS: readonly OutfitModel[] = [
+  { id: 'ride_skate', slot: 'ride', es: 'patineta de caramelo', colors: ['tabla', 'crema', 'ejes'] },
+  { id: 'ride_scooter', slot: 'ride', es: 'monopatín con listones', colors: ['tabla', 'poste', 'ruedas', 'listones'] },
+  { id: 'ride_trike', slot: 'ride', es: 'triciclo con canasta', colors: ['cuadro', 'crema', 'canasta', 'asiento'] },
+  { id: 'ride_donut', slot: 'ride', es: 'dona inflable', colors: ['masa', 'glaseado', 'chispas'] },
+  { id: 'ride_leaf', slot: 'ride', es: 'hoja que vuela', colors: ['hoja', 'nervios', 'rocío'] },
+  { id: 'ride_snail', slot: 'ride', es: 'caracol con silla de montar', colors: ['cuerpo', 'concha', 'silla'] },
+  { id: 'ride_carpet', slot: 'ride', es: 'alfombra que vuela', colors: ['tela', 'orilla', 'centro'] },
+  { id: 'ride_bee', slot: 'ride', es: 'abejorro peludo', colors: ['pelo', 'rayas', 'alas'] },
+  { id: 'ride_cloud', slot: 'ride', es: 'nube dormida', colors: ['arriba', 'abajo', 'mejillas'] },
+  { id: 'ride_moon', slot: 'ride', es: 'luna creciente', colors: ['luna', 'brillo', 'cojín'] },
+];
+
 export const FIND_MODELS: readonly (ThingModel & { tag: FindTag })[] = [
   { id: 'shell_spiral', tag: 'concha', es: 'caracol de mar', en: 'sea snail shell', colors: ['concha', 'franja'] },
   { id: 'shell_fan', tag: 'concha', es: 'concha de abanico', en: 'scallop shell', colors: ['concha', 'franja'] },
@@ -458,6 +472,7 @@ export const FLOOR_PATTERNS: readonly string[] = ['planks', 'tiles', 'checks', '
 
 export const ALL_ITEM_MODEL_IDS: readonly string[] = [
   ...OUTFIT_MODELS.map(m => m.id),
+  ...RIDE_MODELS.map(m => m.id),
   ...FIND_MODELS.map(m => m.id),
   ...MISC_MODELS.map(m => m.id),
   ...ALL_FURNITURE_MODELS.map(m => m.id),

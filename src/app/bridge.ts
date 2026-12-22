@@ -7,6 +7,7 @@
  *   casitas         the four lots (roofs, labels, empty lots hidden), entering a room behind the
  *                   cloud curtain, the 3D room kept in step with the save, decorating and visits
  */
+import { RIDE_SFX } from '../audio/rides';
 import { itemColors, itemDef, npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type { SpotDef } from '../data/islandDef';
@@ -21,6 +22,8 @@ import type { MomentEvent, ScreenEntry, ScreenProps } from '../ui/app/uiState';
 import { potionOn } from '../core/potions';
 import { dressed } from '../core/dye';
 import { wildBook } from '../core/library';
+import { townSeen, townState } from '../core/town';
+import { TOWN_PROJECTS } from '../data/town';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
 import { enterCinema } from '../ui/screens/cinema/enter';
@@ -69,6 +72,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   /** The room screen being shown (its stack key), where to stand when leaving it, a curtain in progress. */
   let roomKey: number | null = null;
   let roomShown = false;
+  /** Next to the finished Rueda de la Fortuna (its music plays). */
+  let wheelNear = false;
   let roomDoor: { x: number; z: number } | null = null;
   let entering = false;
   const timers = new Set<number>();
@@ -179,6 +184,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
         props[spot.prop] = { stage: !v.plant ? 0 : v.ripe ? 3 : v.plant.stage === 0 ? 1 : 2, ...(color ? { c0: color } : {}) };
       }
     }
+    // la Rueda de la Fortuna stands as this player last saw it: what was added since is built before their eyes (townWatch)
+    if (wantIsland === 'shimu') props[TOWN_PROJECTS.wheel.prop] = { stage: p ? townSeen(p, 'wheel') : townState(save, 'wheel').stage };
     // casita lots: lot i belongs to the i-th player; an empty lot hides its house and its little garden
     const spots: Record<string, { off?: boolean; label?: string }> = {};
     // (before the first player exists the island keeps its default first casita)
@@ -315,6 +322,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (!active(save) || top === 'title' || top === 'creator') track = 'title';
     else if (top === 'shop' || top === 'boutique' || top === 'dye' || top === 'premios') track = 'shop';
     else if (top === 'map') track = 'balloon_ride';
+    else if (top === 'wheelRide' || (wheelNear && (!top || top === 'wheelShow'))) track = 'wheel';
     else if (top === 'library' || top === 'cinema') track = 'home_night'; // always early night in there
     else {
       const isl = world.island() ?? 'shimu';
@@ -476,6 +484,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'potions': ui.open('potions', {}); break;
       case 'library': enterLibrary({ ui, world, audio }); break;
       case 'cinema': enterCinema({ ui, world, audio }); break;
+      case 'wheel': openWheel(); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       case 'hide': ui.open('hide', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
@@ -485,6 +494,31 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       default: break;
     }
   }
+
+  // ───────────── la Rueda de la Fortuna ─────────────
+
+  /** What was built since this player last looked: its show. Built: up we go. Else: putting pearls in. */
+  function openWheel(): void {
+    const save = game.store.get(), p = active(save);
+    if (!p) return;
+    const st = townState(save, 'wheel');
+    if (st.stage > townSeen(p, 'wheel')) ui.open('wheelShow', { stage: st.stage });
+    else ui.open(st.done ? 'wheelRide' : 'wheel', {});
+  }
+  /** Walking near it: its music, and the show of a stage somebody else in the family finished. */
+  function townWatch(): void {
+    if (disposed || !mounted || loading) return;
+    const s = ui.get(), save = game.store.get(), p = active(save);
+    const spot = p && world.island() === 'shimu' ? spotOf(TOWN_PROJECTS.wheel.spot) : undefined;
+    const at = world.playerPos();
+    const d = spot && at ? Math.hypot(at.x - spot.x, at.z - spot.z) : Infinity;
+    const st = p && spot ? townState(save, 'wheel') : null;
+    const near = !!st?.done && townSeen(p!, 'wheel') >= st.stages && d < (wheelNear ? 15 : 12);
+    if (near !== wheelNear) { wheelNear = near; music(); }
+    if (p && st && d < 8 && st.stage > townSeen(p, 'wheel') && s.worldReady && s.curtain === null && !s.stack.length && !s.moments.length) ui.open('wheelShow', { stage: st.stage });
+  }
+  const townTimer = window.setInterval(townWatch, 700);
+  off.push(() => window.clearInterval(townTimer));
 
   off.push(world.on('ready', () => { ui.set({ worldReady: true, curtain: null }); }));
   off.push(world.on('near', n => { ui.set({ near: n.target ? { target: n.target, label: n.label } : null }); }));
@@ -515,6 +549,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   }));
   const LIBRARY_SFX = { swoop: 'whoosh', land: 'land', open: 'bookOpen', turn: 'page', pop: 'popUp', close: 'bookClose', magic: 'magic' } as const;
   off.push(world.on('librarySound', what => { audio.sfx(LIBRARY_SFX[what], what === 'magic' ? { gain: 0.6 } : undefined); }));
+
+  // Paseos: each ride's own soft sound while it moves
+  off.push(world.on('ride', ({ ride, sound }) => { const n = sound === 'ring' ? 'rideBell' : RIDE_SFX[ride]; if (n && !ui.get().stack.length) audio.sfx(n); }));
 
   const CINEMA_SFX = { curtain: 'curtain', turn: 'page', pop: 'popUp' } as const;
   off.push(world.on('cinemaSound', what => { audio.sfx(CINEMA_SFX[what], what === 'curtain' ? undefined : { gain: 0.5 }); }));

@@ -18,7 +18,7 @@ import { getContext, getGraph, glideParam, isRunning, onEngineChange } from './e
 import { INSTRUMENTS, type InstrumentName, midiToFreq } from './instruments';
 
 export const MUSIC_TRACKS = [
-  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre',
+  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel',
 ] as const;
 
 export type MusicTrack = (typeof MUSIC_TRACKS)[number];
@@ -212,6 +212,27 @@ const TRACKS: Record<MusicTrack, TrackDef> = {
     pad: { gain: 0.04 },
     bass: { style: 'waltz', gain: 0.24 },
     perc: { pattern: ['...s.s'], gain: 0.08, from: 8 },
+  },
+
+  // La Rueda de la Fortuna: a music-box waltz that goes round and round, a flute answering it.
+  wheel: {
+    key: 'G major', tonic: 7, bpm: 112, meter: 3, form: 'AABA',
+    sections: {
+      A: {
+        chords: 'G | Em | C | D | G | Em | D7 | G',
+        melody: 'd5:2 b4:1 d5:1 g5:2 | f#5:1 e5:1 b4:4 | e5:2 c5:1 e5:1 a5:2 | g5:1 f#5:1 d5:4~ | b5:2 g5:1 b5:1 d6:2 | c6:1 b5:1 g5:4 | a5:2 f#5:2 d5:2? | g5:6~',
+      },
+      B: {
+        chords: 'C | D | Bm | Em | C | Am | D7 | G',
+        melody: 'e5:1 g5:1 c6:4~ | b5:1 a5:1 f#5:4 | d5:1 f#5:1 b5:4~ | a5:1 g5:1 e5:4 | e5:2 g5:2 c6:2 | c6:2 b5:2? a5:2 | f#5:3 a5:1 c6:2 | b5:4~ r:2',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.28, alt: 'flute' },
+    double: { inst: 'glock', gain: 0.05, octave: 0, when: 'odd' },
+    comp: { style: 'waltz', inst: 'softPluck', gain: 0.095, low: 55 },
+    pad: { gain: 0.03 },
+    bass: { style: 'waltz', gain: 0.27 },
+    perc: { pattern: ['..s.s.'], gain: 0.07, from: 8 },
   },
 
   // Cayo Coral: beachy ukulele off-beats, marimba, light shaker.
