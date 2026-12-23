@@ -100,7 +100,9 @@ describe('fuzz: offerPacks after the library changes', () => {
       const beforeOpen = studyOf(r.game.store.get(), r.pid).filter(q => q.status === 'open');
       const beforeIds = new Set(beforeOpen.map(q => q.id));
       // every fifth seed: the packs cut out are still listed by the index, only not loaded this time
-      const cutPacks = cut(seed * 31);
+      // (and three times every pack of the player's age is gone: a day left without any lesson)
+      const partial = () => seed % 40 === 7 ? shippedPacks().filter(p => p.audience !== stage) : cut(seed * 31);
+      const cutPacks = partial();
       const missing = seed % 5 === 0 ? shippedPacks().map(p => p.id).filter(id => !cutPacks.some(p => p.id === id)) : [];
       r.learning.setPacks(cutPacks, { missing });
       expectOk(r.game.actions.offerPacks(), 'offerPacks');
@@ -135,7 +137,7 @@ describe('fuzz: offerPacks after the library changes', () => {
       expectOk(r.game.actions.offerPacks(), 'offerPacks');
       expect(JSON.stringify(r.game.store.get().profiles), `seed ${seed}`).toBe(snap);
       // and the same partial library offered again after a re-set (a new library object) too
-      r.learning.setPacks(cut(seed * 31), { missing });
+      r.learning.setPacks(partial(), { missing });
       expectOk(r.game.actions.offerPacks(), 'offerPacks');
       expect(JSON.stringify(r.game.store.get().profiles), `seed ${seed} again`).toBe(snap);
       // the full library comes back: nothing changes (no flapping) for a player who still has a
@@ -147,7 +149,7 @@ describe('fuzz: offerPacks after the library changes', () => {
       if (!emptyDay) expect(JSON.stringify(r.game.store.get().profiles), `seed ${seed} back`).toBe(snap);
     }
     expect(replaced).toBeGreaterThan(20);
-    expect(emptied).toBeGreaterThan(0);
+    expect(emptied).toBeGreaterThanOrEqual(3);
     expect(waited).toBeGreaterThan(3);
   }, 60_000); // (it loads and checks every pack hundreds of times)
 
