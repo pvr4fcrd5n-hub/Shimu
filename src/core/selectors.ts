@@ -48,7 +48,7 @@ import { addDays, dayKey, isDayKey, isQuietHour } from './util/time';
 import { CLOUD_TEXT, isCopy } from './cloud/state';
 import { cloudStatus, type CloudStatus } from './cloud/select';
 import { discoveredList, telescopeReward, telescopeToday, type TelescopeToday } from './telescope';
-import type { ConstellationDef, StoryMeta } from '../data/schema';
+import type { ConstellationDef, GiftGiver, StoryMeta } from '../data/schema';
 import { fishingSpot, fishingToday, fishSpecies } from './fishing';
 import { secretBookOf, whisperOf, type SecretBook } from './secrets';
 import { owned } from './common';
@@ -61,7 +61,9 @@ import { GAME_IDS, GEODES_GAME, GEODES_WON_STAT, HIDE_GAME, HIDES_WON_STAT, MAPS
 import { GEMS, gemCount, gemDue, gemsFound, geodeStars, type GemId } from './geodes';
 import { chimesInfo, type ChimesInfo } from './chimes';
 import { bowlingInfo, type BowlingInfo } from './bowling';
-import { giftShelf, giftsLeft, giftsWaiting, thanked, thanksText, wrapFor, type GiftRow, type WaitingGift } from './gifts';
+import { here } from './arrive';
+import { giverOf } from './surprise';
+import { giftShelf, giftsLeft, giftsWaiting, siblingsWaiting, thanked, thanksText, wrapFor, type GiftRow, type WaitingGift } from './gifts';
 import { aguasInfo, type AguasInfo } from './aguas';
 import { grapesInfo, type GrapesInfo } from './grapes';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
@@ -358,7 +360,7 @@ export function nextStep(save: SaveFile, env: SelectorEnv, pid: ProfileId): Next
   if (milestone) return { kind: 'claim', what: 'lighthouse', id: milestone.id };
   const col = collectionProgress(save, ctx, pid).find(c => c.complete && !c.claimed);
   if (col) return { kind: 'claim', what: 'collection', id: col.id };
-  const letter = p.mailbox.find(l => !l.claimed);
+  const letter = p.mailbox.find(l => !l.claimed && here(l));
   if (letter) return { kind: 'claim', what: 'letter', id: letter.id };
   return { kind: 'done' };
 }
@@ -1111,7 +1113,7 @@ export function activePotion(save: SaveFile, env: SelectorEnv, pid: ProfileId): 
 export function mailbox(save: SaveFile, pid: ProfileId): { letters: Letter[]; unread: number } {
   const p = getProfile(save, pid);
   if (!p) return { letters: [], unread: 0 };
-  return { letters: p.mailbox.slice().sort((a, b) => b.sentAt - a.sentAt), unread: unreadCount(save, pid) };
+  return { letters: p.mailbox.filter(here).sort((a, b) => b.sentAt - a.sentAt), unread: unreadCount(save, pid) };
 }
 
 export interface CarinitoInfo {
@@ -1515,6 +1517,7 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   buy: { already_done: '¡Ya lo tienes! Escoge otra cosa.' },
   wish: { limit_reached: 'Ya tienes tres deseos. Quita un corazón para pedir otra cosa.', already_done: '¡Ya es tuyo!' },
   sell: { limit_reached: 'A la canasta de Tito ya no le cabe eso hoy. ¡Mañana te lo compra!' },
+  sendSurprise: { limit_reached: 'Ya tiene muchos regalos sin abrir. Deja que abra algunos.', already_done: 'Eso ya lo tiene, o ya va en camino. Escoge otra cosa.', invalid: 'Revisa de parte de quién es y qué día aparece.' },
   sellMany: { limit_reached: 'A la canasta de Tito ya no le cabe nada hoy. ¡Mañana te compra más!' },
   placeFurniture: {
     not_allowed: 'No cabe ahí. Prueba en otro lugar.',
@@ -2065,7 +2068,7 @@ export interface GiftTarget {
   wishes: GiftRow[];
   /** The giver's shelves of today, without repeating the wishes. */
   today: GiftRow[];
-  /** Presents waiting unopened at their door; `full` = no more fit today. */
+  /** Presents of siblings waiting unopened at their door; `full` = no more fit today. */
   waiting: number;
   full: boolean;
 }
@@ -2082,7 +2085,7 @@ export interface GiftsInfo {
 export function gifts(save: SaveFile, env: SelectorEnv, pid: ProfileId): GiftsInfo {
   const p = getProfile(save, pid);
   const siblings = !p ? [] : otherProfiles(save, pid).map(card => {
-    const waiting = giftsWaiting(save, card.id).length;
+    const waiting = siblingsWaiting(giftsWaiting(save, card.id));
     return { card, ...giftShelf(save, env, pid, card.id), waiting, full: waiting >= CONFIG.gifts.waiting };
   });
   return { pearls: p?.wallet.pearls ?? 0, left: giftsLeft(save, env, pid), perDay: CONFIG.gifts.perDay, siblings };
@@ -2102,7 +2105,9 @@ export interface PresentInfo extends WaitingGift {
   /** Before opening: the player already has this piece, so its price in pearls comes out. (After: what `openGift` answered.) */
   duplicate: boolean;
   thanked: boolean;
-  /** "Dar las gracias" can be offered: opened, not thanked yet, and the giver is in the family. */
+  /** Who a parent's present comes from (seal, "de Santa", what is said once thanked); null = a sibling's. */
+  by: GiftGiver | null;
+  /** "Dar las gracias" can be offered: opened, not thanked yet, and the giver is in the family (or it is a parent's). */
   canThank: boolean;
   /** The thank-you phrases, ready to read, in `thankGift` order. */
   thanks: string[];
@@ -2113,12 +2118,13 @@ export function present(save: SaveFile, env: SelectorEnv, pid: ProfileId, letter
   const p = getProfile(save, pid);
   const l = p?.mailbox.find(x => x.id === letterId);
   const item = l?.gift?.items?.[0]?.item;
-  if (!p || !l?.wrap || !item) return null;
+  if (!p || !l?.wrap || !item || !here(l)) return null;
   const def = itemOf(env, item), done = thanked(save, pid, letterId);
   return {
     letterId, from: { name: l.from.name, ...(l.from.id ? { id: l.from.id } : {}) }, wrap: wrapFor(env.data, l.wrap), item, phrase: l.body, sentAt: l.sentAt,
     name: def?.name ?? item, clothes: def?.kind === 'outfit', opened: l.claimed, duplicate: !l.claimed && def?.kind === 'outfit' && owned(p, item) > 0,
-    thanked: done, canThank: l.claimed && !done && !!l.from.id && !!getProfile(save, l.from.id),
+    ...(l.from.kind === 'parent' ? { giver: l.from.id ?? 'otro' } : {}), by: giverOf(env.data, l.from),
+    thanked: done, canThank: l.claimed && !done && (l.from.kind === 'parent' || (!!l.from.id && !!getProfile(save, l.from.id))),
     thanks: (env.data.gifts?.thanks ?? []).map((_, i) => thanksText(env.data, i, item)),
   };
 }

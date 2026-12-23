@@ -46,6 +46,8 @@ export function makeThing(item: ItemId, species: AnySpeciesId): Thing | null {
     const kind = roomItem(item)?.kind, wall = kind === 'wall', fence = kind === 'fence', s = fence ? fenceSample(style) : swatch(wall ? 'wall' : kind === 'ground' ? 'ground' : 'floor', style);
     obj = s.obj; dispose = s.dispose; sways = true; tilt = wall || fence ? 0.1 : 0.8;
   } else obj = modelObject(withDetail(NEAR, () => buildModel(itemModel(item) ?? '?', params(itemColors(item)), rng(3))));
+  // (a ride comes out half from the side: end on, the moon is a drop and the leaf a line)
+  if (slot === 'ride') obj.rotation.y = -0.85;
   obj.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = true; });
   obj.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());

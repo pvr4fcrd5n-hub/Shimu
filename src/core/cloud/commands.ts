@@ -41,12 +41,16 @@ export function isNewerCommand(raw: unknown): boolean {
   if (typeof v === 'string') {
     try { v = JSON.parse(v); } catch { return false; }
   }
-  return isObj(v) && typeof v.v === 'number' && v.v > SAVE_VERSION;
+  return isObj(v) && typeof v.v === 'number' && Math.floor(v.v) > SAVE_VERSION;
 }
 
-/** The text sent for a body (`POST …/commands`): the body with this build's version. */
+/**
+ * The text sent for a body (`POST …/commands`): the body with this build's version. A present that comes on a
+ * later day says half a version more: a build from before `Letter.day` would show it at once, and the secret would
+ * be out; to that build it is from a newer game, so it waits on the server until that device updates.
+ */
 export function commandText(body: CommandBody): string {
-  return JSON.stringify({ ...body, v: SAVE_VERSION });
+  return JSON.stringify({ ...body, v: SAVE_VERSION + (body.t === 'letter' && body.letter.day ? 0.5 : 0) });
 }
 
 /** A command body made valid (a string is parsed as JSON), or null when it is not one we know. */

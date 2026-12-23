@@ -1,0 +1,67 @@
+/* Zona de papás, "Regalo sorpresa" (prefix s-surp). */
+.s-surp { scroll-margin-top: var(--sp-3); }
+.s-surp__form { gap: var(--sp-6); }
+.s-surp__form > .s-parent__muted { margin-top: calc(var(--sp-3) * -1); }
+.s-surp__done { animation: k-pop-in var(--dur-3) var(--ease-spring) both; }
+.s-surp__part { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; scroll-margin-top: var(--sp-3); }
+
+/* what is inside */
+.s-surp__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.s-surp__thing { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; min-height: 134px; padding: 9px 4px 8px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: inset 0 0 0 2px var(--surface-line), 0 3px 0 var(--surface-lip); color: var(--ink); text-align: center; transition: transform var(--dur-press) var(--ease-out); }
+.s-surp__thing:active { transform: translateY(2px) scale(0.98); }
+.s-surp__thing:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.s-surp__thing > span:nth-child(2) { display: grid; place-items: center; flex: 1 1 auto; max-width: 100%; font-family: var(--font-display); font-weight: var(--fw-medium); font-stretch: 78%; font-size: var(--fs-md); line-height: 1.08; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+.s-surp__thing.is-on { background: linear-gradient(var(--c-coral-soft), var(--surface-raised) 75%); box-shadow: inset 0 0 0 3px var(--c-coral), 0 4px 0 var(--c-coral-lip); }
+.s-surp__thing.is-on .s-ppl__pic { animation: k-bump 460ms var(--ease-spring) both; }
+.s-surp__check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--c-coral-lip); color: var(--c-cloud); animation: k-pop-in var(--dur-3) var(--ease-spring) both; }
+.s-surp__more { align-self: center; justify-self: center; }
+.s-surp__miss { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-bold); color: var(--danger-ink); }
+
+/* when */
+.s-surp__when { display: flex; align-items: flex-start; gap: var(--sp-2); padding: 10px 14px; border-radius: var(--r-lg); background: var(--c-honey-soft); font-size: var(--fs-md); line-height: var(--lh-snug); }
+.s-surp__when > svg { flex: none; }
+.s-surp__when.is-away { background: var(--c-sky-soft); }
+.s-surp__when.is-miss { box-shadow: inset 0 0 0 3px var(--c-coral); }
+.s-surp__date { max-width: 340px; }
+.s-surp__date .k-field__box { position: relative; }
+.s-surp__date .k-field__input { min-width: 0; -webkit-appearance: none; appearance: none; text-align: left; }
+.s-surp__date input::-webkit-date-and-time-value { text-align: left; }
+/* our own calendar is drawn already: the browser's is there to be touched, over the whole field */
+.s-surp__date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+/* the paper, and how it will look */
+.s-surp__stage { display: flex; align-items: center; justify-content: center; gap: var(--sp-4); padding: var(--sp-3); border-radius: var(--r-xl); background: radial-gradient(90% 100% at 40% 30%, #fffefb, var(--c-peach-soft)); box-shadow: inset 0 0 0 2px var(--c-paper-line); }
+.s-surp__present { flex: none; animation: k-bump 420ms var(--ease-spring) both; }
+.s-surp__tag { display: grid; min-width: 0; padding: 10px 14px 12px; border-radius: 14px; background: var(--c-cream); box-shadow: 0 3px 0 var(--c-paper-lip), 0 6px 12px rgb(var(--shadow-rgb) / 0.12); transform: rotate(-2deg); line-height: 1.2; }
+.s-surp__tag small { font-size: var(--fs-sm); color: var(--ink-soft); }
+.s-surp__tag b { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-lg); overflow-wrap: break-word; }
+.s-surp__tag.is-small b { font-size: var(--fs-md); }
+.s-surp__tag b + small { margin-top: 5px; }
+.s-surp__papers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-2) 4px; }
+.s-surp__paper { display: grid; place-items: center; min-height: 66px; border-radius: 18px; transition: transform var(--dur-2) var(--ease-spring); }
+.s-surp__paper:active, .s-surp__ribbon:active { transform: scale(0.92); }
+.s-surp__paper.is-on { background: #fffefb; box-shadow: inset 0 0 0 3px var(--c-coral), 0 3px 0 var(--c-coral-lip); }
+.s-surp__paper:focus-visible, .s-surp__ribbon:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.s-surp__ribbons { display: flex; flex-wrap: wrap; justify-content: space-between; max-width: 420px; }
+.s-surp__ribbon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; }
+.s-surp__ribbon i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgb(var(--shadow-rgb) / 0.22), inset 0 3px 3px rgb(255 255 255 / 0.4); color: var(--c-cloud); }
+.s-surp__ribbon.is-on i { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--c-coral); }
+.s-surp__once { margin-top: var(--sp-2); color: var(--ink-soft); }
+
+/* the ones they left */
+.s-surp__sent ul { display: grid; gap: var(--sp-2); }
+.s-surp__sent li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px var(--sp-3); padding: 10px 12px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: inset 0 0 0 2px var(--surface-line); }
+.s-surp__sentText { display: grid; line-height: 1.2; }
+.s-surp__sentText b { font-family: var(--font-display); font-weight: var(--fw-semi); font-size: var(--fs-md); }
+.s-surp__sentText span { font-size: var(--fs-sm); color: var(--ink-soft); }
+.s-surp__sent .s-parent__tag, .s-surp__sent q { grid-column: 2; justify-self: start; }
+.s-surp__sent q { font-size: var(--fs-md); line-height: var(--lh-snug); color: var(--c-berry-ink); quotes: '“' '”'; }
+
+@media (min-width: 700px) {
+  .s-surp__grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+  .s-surp__wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--sp-3) var(--sp-5); }
+  .s-surp__wrap > .k-field__label { grid-column: 1 / -1; }
+  .s-surp__stage { grid-row: 2 / span 2; }
+  .s-surp__sent li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .s-surp__sent .s-parent__tag { grid-column: 3; grid-row: 1; }
+}

@@ -16,8 +16,8 @@ import type { GiftMoment } from '../../engine/api';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
 import { Button, Chip, Icon, IconButton, confetti, formatNumber, prefersReducedMotion, rewardBurst, uiSound } from '../kit';
-import { Face, Line, Postcard, Sheetlet, Veil, giftInsets, lookOf, useCalm, useFree, useStepBack, useTable } from './gift/shared';
-import { Thanks, thanksLine } from './gift/thanks';
+import { Face, Line, Postcard, Seal, Sheetlet, Veil, giftInsets, lookOf, useCalm, useFree, useStepBack, useTable } from './gift/shared';
+import { Thanks, thanksLine, thanksTitle } from './gift/thanks';
 import { centerOf } from './shop/parts';
 
 /** What each touch does, what the button calls it, and what the world says when it is over (with how long to wait for it). */
@@ -113,7 +113,7 @@ function PresentScreen({ props, close }: ScreenComponentProps<'present'>) {
   const def = app.game.data.items[info.item], slot = def?.outfit?.slot, garden = !!def?.furniture?.outdoor;
   const worn = !!slot && me.outfit[slot] === info.item;
   const rest = waiting.filter(w => w.letterId !== letter);
-  const from = info.from.name;
+  const ride = slot === 'ride';
 
   const next = calm((): void => {
     audio.stopSay();
@@ -131,9 +131,9 @@ function PresentScreen({ props, close }: ScreenComponentProps<'present'>) {
   const visit = calm((): void => { app.ui.home(); app.ui.open('room', { place: garden ? 'garden' : 'house' }); });
 
   const home = garden ? 'jardín' : 'casita';
-  const text = thanked ? thanksLine(from)
+  const text = thanked ? thanksLine(info)
     : pearls ? `Ya tenías uno igual. ¡Aquí están sus ${formatNumber(pearls)} perlas!`
-    : slot ? (worn ? '¡Te queda increíble!' : 'Ya está en tu Ropa.')
+    : slot ? (worn ? (ride ? '¡Ya puedes pasear por las islas!' : '¡Te queda increíble!') : 'Ya está en tu Ropa.')
     : placed === 'full' ? `No hay lugar en tu ${home}. Te espera en tu Mochila.` : placed ? `¡Ya está en tu ${home}!` : 'Ya está en tu Mochila.';
 
   return (
@@ -145,7 +145,7 @@ function PresentScreen({ props, close }: ScreenComponentProps<'present'>) {
       {up && <Line k={letter} name={info.name} en={itemEnglish(info.item)} />}
 
       {!up && (
-        <Sheetlet innerRef={panel} class="is-free is-closed" title={<span class="gf-from"><Face card={giver} size={52} /><span>Un regalo de {from}</span></span>} onClose={coming ? null : close}
+        <Sheetlet innerRef={panel} class="is-free is-closed" title={<span class="gf-from">{info.by ? <Seal by={info.by} size={52} /> : <Face card={giver} size={52} />}<span>Un regalo de {info.by?.of ?? info.from.name}</span></span>} onClose={coming ? null : close}
           footer={<Button size="lg" block icon="gift" sound={false} onClick={() => (at.current.step || at.current.busy ? touch : calm(touch))()} class="gf-open" data-step={step}>{STEPS[step]!.label}</Button>}>
           <div class="gf-note"><Postcard card={info.wrap.card} text={info.phrase} /><IconButton icon="speaker" tone="sky" size="md" label="Escuchar la tarjeta" onClick={() => app.say(info.phrase, 'es')} /></div>
         </Sheetlet>
@@ -154,7 +154,7 @@ function PresentScreen({ props, close }: ScreenComponentProps<'present'>) {
         <Sheetlet innerRef={panel} class="is-free is-up" title={pearls ? '¡Perlas para ti!' : '¡Es para ti!'} onClose={calm(close)}
           footer={
             <>
-              {!pearls && slot && !worn && <Button variant="good" size="lg" block icon="shirt" onClick={wear}>¡Ponérmelo!</Button>}
+              {!pearls && slot && !worn && <Button variant="good" size="lg" block icon={ride ? 'ride' : 'shirt'} onClick={wear}>{ride ? '¡Subirme!' : '¡Ponérmelo!'}</Button>}
               {!pearls && !slot && !placed && <Button variant="good" size="lg" block icon={garden ? 'flower' : 'home'} onClick={place}>Ponerlo en mi {home}</Button>}
               {!pearls && !slot && (placed === 'house' || placed === 'garden') && <Button variant="good" size="lg" block icon={garden ? 'flower' : 'home'} onClick={visit}>Ver mi {home}</Button>}
               {info.canThank && <Button size="lg" block icon="heart" onClick={calm(() => { audio.gift('card'); setView('thanks'); })}>Dar las gracias</Button>}
@@ -166,7 +166,7 @@ function PresentScreen({ props, close }: ScreenComponentProps<'present'>) {
         </Sheetlet>
       )}
       {up && view === 'thanks' && (
-        <Sheetlet innerRef={panel} class="is-free" title={`Gracias, ${from}`} onClose={() => { uiSound('close'); setView('thing'); }}>
+        <Sheetlet innerRef={panel} class="is-free" title={thanksTitle(info)} onClose={() => { uiSound('close'); setView('thing'); }}>
           <Thanks letter={letter} onSent={() => { setThanked(true); setView('thing'); table.cue({ op: 'cheer' }); }} />
         </Sheetlet>
       )}

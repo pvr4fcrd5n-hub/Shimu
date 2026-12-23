@@ -696,6 +696,19 @@ Something big the family builds together, on a wooden stage over the shallow wat
 - **The ride**: finished, it turns always (40 s a turn, by the clock) with its own waltz near it; its lights dance at
   night. "Subir" gets into the cabin passing by, with the pet beside and the siblings waving from other cabins;
   the only button is "Bajar". It is free and goes on for as long as one stays.
+### Dos noches del año
+
+On the 24th of December and on the 5th of January, once it is dark (from about half past six until the game's day
+ends at four), somebody crosses the sky: Santa's sleigh (an old white bear, two reindeer, a sack) or the three Kings on
+their camels, over little stars, behind the big one. They come by themselves a few seconds after the player starts
+walking about, on any island, go round the player and leave; again every minute or two.
+
+- Nobody announces them and they give nothing: no pearls, no card, no secret in the Álbum. A finger on them and they
+  say hello, with bells. The player looks up at them.
+- They only pass while the player walks about freely, over the roofs and the trees, and wait if there is no room.
+- `src/engine/world/visitors.ts` (loaded only on those nights), sounds in `src/audio/sfxVisitors.ts`, event `visitor`.
+  Look at them in `gallery.html?view=sky&who=sleigh|kings`, play them with `tools/scenarios/visitas.mjs`.
+
 ### El secreto del Faro
 
 One story in nine chapters through every island and nearly every activity. The Faro woke up without its seven
@@ -949,6 +962,18 @@ ribbons and bows: `src/data/gifts.ts` (`data.gifts`); selectors `gifts`, `doorGi
 Saved: a present is a letter with `wrap` (`{paper, ribbon, bow, card}`, optional; older versions show a normal letter with a gift); the day's count is the daily counter
 `gift`; `stats['gift:sent']`, `stats['gift:opened']`; `stats['gift:thx:<letterId>']` = thanked, gone with the letter. Paper, ribbon and bow ids are forever; one a device does not know shows as the first.
 
+#### Regalo sorpresa
+
+A parent leaves a wrapped present at a child's door, free, from "Papás", Santa, los Reyes Magos, the grandparents or a name they write, today or on a later day.
+Rules: `src/core/surprise.ts`, `src/core/arrive.ts`, `CONFIG.gifts.surprise`; givers and their two papers (never offered to the children): `src/data/gifts.ts`.
+
+- **What.** Anything the shops sell for pearls, rides too; the child's wishes first. Never something they have or that is on its way. "Todos" = one for each, or none.
+- **The secret.** Until its day (`Letter.day`) nothing in the game tells it: no letter, count, box, notice, nor a word to a sibling who chooses the same. It arrives when the
+  family's day starts, also with no internet if the device heard of it before; heard late, it arrives at once. An older version leaves it waiting in the cloud.
+- **Arriving.** "¡Santa dejó un regalo en tu puerta!" on the island. It opens like any other; a ride offers "¡Subirme!". The thanks are for the parent to read; no letter is sent.
+- **The form** (Zona de papás → Cartas y estrellas): only the thing has to be chosen; the giver brings paper, ribbon, card and usual day unless the parent changed them.
+  Under it, "Regalos que dejaste": when it comes, at the door, or opened with its thanks. It cannot be taken back, and the form says so.
+
 ## 8b. Mi casita (the inside)
 
 A cozy cut-away room seen from a corner: a square of 8×8 cells (0.5 units each) that grows to
@@ -1029,6 +1054,7 @@ says only what differs.
 - Approvals: list of pending quests across profiles, approve / "aún no", approve all.
 - Premios: real-life coupons kids buy with pearls; the parent marks them delivered.
 - Letters to a child (optional gift), bonus stars with a note (capped per day).
+- Regalo sorpresa (§8): first on the letters page from December 1 to January 6; a card on Inicio from December 10 to January 5.
 - Estudio: per player, lessons per day (0 = no study quests), questions per lesson, a switch per
   subject (at least one stays on while there are lessons), and "Cómo va": per subject what was
   practised, how it is going in words, what comes next, and a few questions to look at together.
@@ -1060,6 +1086,7 @@ says only what differs.
 - Cariñito: receiver 5 pearls + 2 XP by letter; sender 2 XP. Once per day per sender and
   receiver pair (with three siblings each can send two and receive two a day).
 - Regalos: the shop's price; 3 a day for each giver, 5 waiting at a door; 10 XP with the first of the day.
+- Regalo sorpresa: free; at most 60 days ahead, 6 unopened for each child (they do not count for the siblings' 5), card of 120 letters, name of 24.
 - Visiting a sibling's casita: 2 XP for the first visit of the day to each sibling.
 - Mis metas (grande players): at most 6 active, at most 3 added per day; rewards by effort like
   any life quest.

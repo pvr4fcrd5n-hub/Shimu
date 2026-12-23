@@ -250,7 +250,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     if (gKey !== keys.gems) { keys.gems = gKey; world.setGems(gems); }
 
     // Regalos: the presents that wait at each casita's door (a sibling's copy too, which changes silently)
-    const doors = lots.length ? doorGifts(save, env).flatMap((l, i) => (l.length && lots[i] ? [{ spot: lots[i].id, mine: !!homes[i]?.mine, gifts: l.map(g => ({ id: g.letterId, paper: g.wrap.paper, ribbon: g.wrap.ribbon, bow: g.wrap.bow })) }] : [])) : [];
+    const doors = lots.length ? doorGifts(save, env).flatMap((l, i) => (l.length && lots[i] ? [{ spot: lots[i].id, mine: !!homes[i]?.mine, gifts: l.map(g => ({ id: g.letterId, paper: g.wrap.paper, ribbon: g.wrap.ribbon, bow: g.wrap.bow, ...(g.giver === 'santa' || g.giver === 'reyes' ? { mark: g.giver as 'santa' | 'reyes' } : {}) })) }] : [])) : [];
     const pKey = JSON.stringify([world.island(), doors]);
     if (pKey !== keys.gifts) { keys.gifts = pKey; world.setDoorGifts(doors); }
 
@@ -634,6 +634,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
   off.push(world.on('cinemaSound', what => { audio.sfx(CINEMA_SFX[what], what === 'curtain' ? undefined : { gain: 0.5 }); }));
 
   off.push(world.on('raceSound', raceSounds(audio)));
+  // the 24th of December and the 5th of January, at night (not over a card or a letter: the island goes on behind them)
+  off.push(world.on('visitor', ({ what }) => { if (!ui.get().stack.length) audio.visitor(what); }));
 
   off.push(world.on('petTap', () => {
     if (ui.get().stack.length || !active(game.store.get())) return;

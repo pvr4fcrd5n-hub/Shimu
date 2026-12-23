@@ -6,7 +6,7 @@
  * and phrases go at the end (a device that does not know one yet shows the first; the card's words travel written out).
  */
 import type { ItemId } from '../core/types';
-import type { GiftBow, GiftCatalog, GiftPaper, GiftRibbon } from './schema';
+import type { GiftBow, GiftCatalog, GiftGiver, GiftPaper, GiftRibbon } from './schema';
 import { P, X } from './palette';
 
 export const GIFT_PAPERS: GiftPaper[] = [
@@ -18,6 +18,18 @@ export const GIFT_PAPERS: GiftPaper[] = [
   { id: 'mar', name: 'Olitas de Mar', en: 'blue waves', pattern: 'olas', colors: [P.aqua, P.cream, P.teal] },
   { id: 'picnic', name: 'Cuadros de Picnic', en: 'orange squares', pattern: 'cuadros', colors: [P.vanilla, X.tangerine] },
   { id: 'fiesta', name: 'Papel Picado', en: 'party paper', pattern: 'papel_picado', colors: [X.rosaMexicano, P.lemon, P.aqua] },
+  // the two that only a parent has: whoever finds them at the door knows that it was not a sibling
+  { id: 'copos', name: 'Copos de Navidad', en: 'red snowflakes', pattern: 'copos', colors: ['#E4505F', P.cloud, X.gold], parents: true },
+  { id: 'coronas', name: 'Noche de Reyes', en: 'golden crowns', pattern: 'coronas', colors: ['#4B4FA6', X.gold, P.cloud], parents: true },
+];
+
+/** Regalo sorpresa: who a parent's present can come from. */
+export const GIFT_GIVERS: GiftGiver[] = [
+  { id: 'papas', name: 'Papás', of: 'tus papás', icon: 'heart', left: 'dejaron', paper: 'corazones', ribbon: 'oro', bow: 'mono', note: 'Te queremos muchísimo.', card: 3, thanked: '¡Mimi les lleva tus gracias a tus papás!' },
+  { id: 'santa', name: 'Santa', of: 'Santa', icon: 'santa', left: 'dejó', paper: 'copos', ribbon: 'oro', bow: 'mono', note: '¡Jo, jo, jo! Lo hicimos en el taller, pensando en ti.', card: 2, thanked: '¡Mimi lleva tus gracias hasta el Polo Norte!', day: '12-25' },
+  { id: 'reyes', name: 'Los Reyes Magos', of: 'los Reyes Magos', icon: 'crown', left: 'dejaron', paper: 'coronas', ribbon: 'oro', bow: 'rosa', note: 'Venimos de muy lejos para traerte esto. Melchor, Gaspar y Baltasar.', card: 2, thanked: '¡Mimi sigue la estrella para darles las gracias!', day: '01-06' },
+  { id: 'abuelos', name: 'Tus abuelos', of: 'tus abuelos', icon: 'hug', left: 'dejaron', paper: 'jardin', ribbon: 'cereza', bow: 'mono', note: 'Un abrazo muy, muy grande.', card: 7, thanked: '¡Mimi les lleva tus gracias a tus abuelos!' },
+  { id: 'otro', name: '', of: '', icon: 'gift', left: 'dejó', paper: 'fiesta', ribbon: 'oro', bow: 'mono', note: '¡Sorpresa! Es para ti.', card: 1, thanked: '¡Mimi ya lleva tus gracias!' },
 ];
 
 export const GIFT_RIBBONS: GiftRibbon[] = [
@@ -37,6 +49,7 @@ export const GIFT_BOWS: GiftBow[] = [
 
 export const GIFTS: GiftCatalog = {
   papers: GIFT_PAPERS,
+  givers: GIFT_GIVERS,
   ribbons: GIFT_RIBBONS,
   bows: GIFT_BOWS,
   cards: [
@@ -85,6 +98,9 @@ const CLOTHES_EN: Record<string, string> = {
   hat_midnight: 'top hat', hat_mushroom: 'mushroom hat', hat_party: 'party hat', hat_sombrero: 'sombrero', hat_sprout: 'sprout', hat_straw: 'straw hat', hat_tiara: 'tiara', hat_winter: 'winter hat',
   hat_wizard: 'wizard hat', hood_dino: 'hood', hood_shark: 'shark hood',
   bowtie: 'bow tie', medal: 'medal', necklace: 'necklace', paliacate: 'bandana', rebozo: 'shawl', scarf: 'scarf', tie: 'tie',
+  // the rides (only a parent gives them)
+  ride_skate: 'skateboard', ride_trike: 'tricycle', ride_scooter: 'scooter', ride_donut: 'inflatable donut', ride_leaf: 'flying leaf', ride_snail: 'turbo snail',
+  ride_bee: 'bumblebee', ride_cloud: 'cloud', ride_carpet: 'flying carpet', ride_moon: 'moon',
 };
 /** Pieces that are not what their model is called. */
 const PIECE_EN: Record<ItemId, string> = { o_nightcap: 'nightcap', o_pajama_stripes: 'pajamas' };

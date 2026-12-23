@@ -12,6 +12,7 @@ import { duck } from './music';
 import { RIDE_RECIPES, RIDE_SFX_NAMES } from './rides';
 import { GEODE_DUCKS, GEODE_LEVEL, GEODE_RECIPES, GEODE_SFX } from './sfxGeodes';
 import { GIFT_DUCKS, GIFT_LEVEL, GIFT_RECIPES, GIFT_SFX } from './sfxGifts';
+import { VISITOR_LEVEL, VISITOR_RECIPES, VISITOR_SFX } from './sfxVisitors';
 import { LIGHT_DUCKS, LIGHT_LEVEL, LIGHT_RECIPES, LIGHT_SFX } from './sfxLight';
 import { SECRET_DUCKS, SECRET_LEVEL, SECRET_RECIPES, SECRET_SFX } from './sfxSecrets';
 
@@ -36,6 +37,7 @@ export const SFX_NAMES = [
   ...LIGHT_SFX,
   ...AGUA_SFX,
   ...GIFT_SFX,
+  ...VISITOR_SFX,
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -448,6 +450,8 @@ const RECIPES: Record<SfxName, Recipe> = {
 
   // ── Regalos (sfxGifts.ts) ──
   ...GIFT_RECIPES,
+  // ── who crosses the sky (sfxVisitors.ts) ──
+  ...VISITOR_RECIPES,
 
   // ── Carrera de Planetitas ── (the bolt, the bump and the pad play again and again: short and soft)
   raceCount: (c) => Math.max(n(c, marimba, 72, 0, 0.22, 0.5), n(c, woodblock, 0, 0, 0.05, 0.14)),
@@ -505,7 +509,7 @@ const LEVEL: Partial<Record<SfxName, number>> = {
   toggle: 0.75, open: 0.72, close: 0.72, cardFlip: 1.6, step: 1.5, typewriter: 3.6, jump: 1.25, land: 1.3,
   whoosh: 1.9, splash: 2, water: 1.6, xp: 0.72, buy: 0.8, sell: 0.85, correct: 0.8, success: 0.8,
   wrong: 0.85, questDone: 0.8, dayComplete: 0.8, levelUp: 0.82, rare: 0.85, unlock: 0.88, boxShake: 1.3, treeShake: 2.4, rustle: 1.9,
-  ...SECRET_LEVEL, ...GEODE_LEVEL, ...BOWL_LEVEL, ...LIGHT_LEVEL, ...AGUA_LEVEL, ...GIFT_LEVEL,
+  ...SECRET_LEVEL, ...GEODE_LEVEL, ...BOWL_LEVEL, ...LIGHT_LEVEL, ...AGUA_LEVEL, ...GIFT_LEVEL, ...VISITOR_LEVEL,
   raceCount: 0.75, raceBolt: 0.5, racePad: 1.4, raceWrong: 1.2,
 };
 

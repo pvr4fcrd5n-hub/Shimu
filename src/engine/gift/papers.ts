@@ -171,6 +171,80 @@ const PAINT: Record<string, (c: Ctx, col: string[]) => void> = {
       });
     }
   },
+  /** Fat snowflakes on Christmas red, with little gold stars among them. */
+  copos(c, [a, b, d]) {
+    c.fillStyle = a!; c.fillRect(0, 0, S, S);
+    const rnd = rng(12), big = scatter(47, 8, 64), mid = scatter(53, 9, 33, big), dust = scatter(61, 34, 12, [...big, ...mid]);
+    const flake = (r: number, kind: number): void => {
+      c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = r * 0.19;
+      for (let i = 0; i < 6; i++) {
+        c.save(); c.rotate((i * TAU) / 6);
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -r * 0.86);
+        if (kind === 0) { for (const q of [-1, 1]) { c.moveTo(0, -r * 0.4); c.lineTo(q * r * 0.29, -r * 0.68); } }
+        else { for (const q of [-1, 1]) { c.moveTo(0, -r * 0.62); c.lineTo(q * r * 0.23, -r * 0.84); } }
+        c.stroke();
+        if (kind === 1) dot(c, r * 0.115, 0, -r * 1.02);
+        c.restore();
+      }
+      if (kind === 1) { c.beginPath(); for (let i = 0; i < 6; i++) { const q = (i * TAU) / 6 + TAU / 12; c[i ? 'lineTo' : 'moveTo'](Math.cos(q) * r * 0.36, Math.sin(q) * r * 0.36); } c.closePath(); c.stroke(); }
+      else dot(c, r * 0.19);
+    };
+    big.forEach(([x, y], i) => {
+      const r = 45 + rnd() * 9, t = rnd() * TAU;
+      at(c, x, y, 72, () => {
+        c.translate(2, 5); c.save(); c.rotate(t); c.strokeStyle = c.fillStyle = blend(a!, '#8E1F45', 0.36); flake(r, i % 2); c.restore();
+        c.translate(-2, -5); c.rotate(t); c.strokeStyle = c.fillStyle = b!; flake(r, i % 2);
+      });
+    });
+    mid.forEach(([x, y], i) => {
+      const t = rnd() * TAU;
+      at(c, x, y, 34, () => { c.rotate(t); if (i % 3 === 0) { c.strokeStyle = c.fillStyle = blend(a!, '#FFFFFF', 0.62); flake(21, 0); } else { c.fillStyle = d!; star(c, 13 + (i % 2) * 3); } });
+    });
+    dust.forEach(([x, y], i) => at(c, x, y, 8, () => { c.fillStyle = blend(a!, '#FFFFFF', i % 3 ? 0.5 : 0.8); dot(c, 3 + (i % 3)); }));
+  },
+  /** The night the Kings travel: their three crowns, and the star that they follow. */
+  coronas(c, [a, b, d]) {
+    c.fillStyle = a!; c.fillRect(0, 0, S, S);
+    const gems = ['#FF7FA8', '#7FE0D0', '#FFFFFF'], pale = blend(b!, '#FFFFFF', 0.55), deep = blend(b!, '#C9762B', 0.42);
+    const outline = (r: number, kind: number): void => {
+      c.beginPath();
+      if (kind === 0) { // three tall points
+        c.moveTo(-r, r * 0.62); c.lineTo(-r * 1.04, -r * 0.42); c.lineTo(-r * 0.46, r * 0.02); c.lineTo(0, -r * 0.78); c.lineTo(r * 0.46, r * 0.02); c.lineTo(r * 1.04, -r * 0.42); c.lineTo(r, r * 0.62);
+      } else if (kind === 1) { // five round petals
+        c.moveTo(-r, r * 0.62); c.lineTo(-r, 0);
+        for (let k = 0; k < 4; k++) c.quadraticCurveTo(-r + (k + 0.5) * r * 0.5, -r * (k === 1 || k === 2 ? 1.15 : 0.85), -r + (k + 1) * r * 0.5, -r * (k === 3 ? 0 : 0.06));
+        c.lineTo(r, r * 0.62);
+      } else { // a dome closed by its hoops
+        c.moveTo(-r * 0.94, r * 0.62); c.lineTo(-r * 0.94, r * 0.05); c.bezierCurveTo(-r * 0.9, -r * 0.72, -r * 0.34, -r * 0.86, 0, -r * 0.6); c.bezierCurveTo(r * 0.34, -r * 0.86, r * 0.9, -r * 0.72, r * 0.94, r * 0.05); c.lineTo(r * 0.94, r * 0.62);
+      }
+      c.closePath();
+    };
+    const crown = (r: number, kind: number): void => {
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      outline(r, kind); c.fillStyle = c.strokeStyle = b!; c.lineWidth = r * 0.2; c.stroke(); c.fill();
+      if (kind === 2) { c.strokeStyle = deep; c.lineWidth = r * 0.1; for (const q of [-0.42, 0.42]) { c.beginPath(); c.moveTo(q * r * 1.05, r * 0.2); c.quadraticCurveTo(q * r * 1.1, -r * 0.4, 0, -r * 0.6); c.stroke(); } }
+      const tips: [number, number][] = kind === 0 ? [[-1.06, -0.6], [0, -0.98], [1.06, -0.6]] : kind === 1 ? [[-0.75, -0.66], [-0.25, -0.86], [0.25, -0.86], [0.75, -0.66]] : [[0, -0.84]];
+      tips.forEach(([x, y], k) => { c.fillStyle = kind === 2 ? pale : k % 2 ? gems[0]! : pale; dot(c, r * (kind === 2 ? 0.2 : 0.15), x * r, y * r); });
+      // the band and its stones
+      c.fillStyle = deep; c.beginPath(); c.rect(-r * 1.02, r * 0.3, r * 2.04, r * 0.38); c.fill();
+      [-0.62, 0, 0.62].forEach((x, k) => { c.fillStyle = gems[(k + kind) % 3]!; dot(c, r * 0.135, x * r, r * 0.49); });
+      c.fillStyle = blend(b!, '#FFFFFF', 0.45); c.beginPath(); c.ellipse(-r * 0.6, -r * 0.02, r * 0.07, r * 0.2, 0.25, 0, TAU); c.fill();
+    };
+    // the star they follow, twice, with its long tail
+    const guide: [number, number, number][] = [[388, 118, 78], [132, 374, 78]], crowns = scatter(83, 6, 60, guide), small = scatter(89, 12, 24, [...guide, ...crowns]), dust = scatter(97, 40, 11, [...guide, ...crowns, ...small]);
+    for (const [x, y] of guide) at(c, x, y, 130, () => {
+      c.rotate(-0.62);
+      for (const [w, l, k] of [[17, 104, 0.3], [10, 84, 0.55], [5, 60, 0.85]] as const) { c.fillStyle = blend(a!, d!, k * 0.8); c.beginPath(); c.moveTo(0, -w); c.quadraticCurveTo(-l * 0.55, -w * 0.7, -l, 0); c.quadraticCurveTo(-l * 0.55, w * 0.7, 0, w); c.fill(); }
+      c.rotate(0.62); c.fillStyle = b!; star(c, 30); c.fillStyle = pale; star(c, 13);
+    });
+    crowns.forEach(([x, y], i) => at(c, x, y, 74, () => {
+      const lean = [0.16, -0.14, 0.08, -0.2, 0.12, -0.06][i % 6]!, r = 40 + (i % 3) * 3;
+      c.rotate(lean); c.translate(0, 5); c.globalAlpha = 0.42; c.fillStyle = c.strokeStyle = blend(a!, '#1E1B55', 0.7); outline(r, i % 3); c.lineWidth = r * 0.24; c.lineJoin = 'round'; c.stroke(); c.fill(); c.globalAlpha = 1; c.translate(0, -5);
+      crown(r, i % 3);
+    }));
+    small.forEach(([x, y], i) => at(c, x, y, 20, () => { c.rotate(i * 0.7); c.fillStyle = i % 3 ? blend(b!, '#FFFFFF', 0.35) : blend(a!, '#FFFFFF', 0.7); star(c, 8 + (i % 3) * 1.6); }));
+    dust.forEach(([x, y], i) => at(c, x, y, 6, () => { c.fillStyle = blend(a!, d!, i % 2 ? 0.55 : 0.85); dot(c, 2.4 + (i % 2)); }));
+  },
 };
 
 /** Paints one tile of a paper on a canvas of `size` × `size`. */

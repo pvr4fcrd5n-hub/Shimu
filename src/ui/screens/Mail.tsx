@@ -20,7 +20,8 @@ import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave, useThumb } from '../app/context';
 import { AvatarFrame, Badge, Button, Chip, ConfirmDialog, EmptyState, Icon, IconButton, Panel, confetti, cx, rewardBurst, toast } from '../kit';
 import { Host, NpcPortrait, RewardPills, centerOf, useOnce } from './shop/parts';
-import { GiftPic, lookOf } from './gift/shared';
+import { giverOf } from '../../core/surprise';
+import { GiftPic, Seal, lookOf } from './gift/shared';
 import { ThankButton } from './gift/thanks';
 import { Lumi } from '../hud/Lumi';
 import './Mail.css';
@@ -146,6 +147,8 @@ function Sender({ l, size }: { l: Letter; size: number }) {
   if (l.from.kind === 'twin') return <AvatarFrame src={thumb} label={l.from.name} size={size} tone="lilac">{!thumb && <Icon name="hug" size={size * 0.5} />}</AvatarFrame>;
   // a letter signed by Lumi (the island's own news, also when it comes through the family feed) shows Lumi
   if (l.from.name === 'Lumi') return <AvatarFrame label="Lumi" size={size} tone="honey"><Lumi size={Math.round(size * 0.8)} bob={false} /></AvatarFrame>;
+  const by = l.wrap ? giverOf(data, l.from) : null;
+  if (by) return <Seal by={by} size={size} />;
   if (l.from.kind === 'parent') return <AvatarFrame label={l.from.name} size={size} tone="peach"><Icon name="parent" size={size * 0.55} /></AvatarFrame>;
   return <AvatarFrame label={l.from.name} size={size} tone="honey"><Icon name="star" size={size * 0.6} /></AvatarFrame>;
 }

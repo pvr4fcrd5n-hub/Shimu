@@ -62,6 +62,7 @@ import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
 import { openGift, type GiftInput } from './gifts';
+import type { SurpriseInput } from './surprise';
 import * as campaign from './campaign';
 import { loadSave, newDeviceId, writeSave, exportCode as encodeSave, importCode as decodeSave, type LoadStatus, type StorageLike } from './save/persist';
 import { newSave } from './save/defaults';
@@ -358,8 +359,8 @@ export interface GameActions {
   sendGift(toId: ProfileId, input: GiftInput): Result<{ letter: Letter; spent: number }>;
   /** Unwrap a present: the thing is mine. `pearls` > 0: I already had that piece and got its price instead. */
   openGift(letterId: string): Result<{ item: ItemId; pearls: number }>;
-  /** A thank-you letter for an opened present (once each): one of the fixed phrases (`data.gifts.thanks`). */
-  thankGift(letterId: string, phrase: number): Result<Letter>;
+  /** A thank-you letter for an opened present (once each): one of the fixed phrases (`data.gifts.thanks`). For a parent's present there is no letter (null): they see it in the Zona de papás. */
+  thankGift(letterId: string, phrase: number): Result<Letter | null>;
 
   // ── siblings ──
   /** Walk into a sibling's casita. The first visit of the day to them pays a little XP and leaves them a note. Feeds "visit_home" Aventuras. */
@@ -437,6 +438,8 @@ export interface GameActions {
   deliverCoupon(pid: ProfileId, instanceId: string): Result;
   /** Write a letter to one child or all (optional gift: up to 100 pearls and/or a Cajita). */
   sendLetter(to: ProfileId | 'all', input: family.ParentLetterInput): Result<Letter[]>;
+  /** Regalo sorpresa (core/surprise.ts): a wrapped present at their door, free, from whom the parent says, today or on a later day (a secret until then). */
+  sendSurprise(to: ProfileId | 'all', input: SurpriseInput): Result<Letter[]>;
   /** Give bonus stars with a note (1–5 per grant, 10 per child per day). Returns stars given. */
   grantBonusStars(pid: ProfileId, stars: number, note?: string): Result<number>;
   /** Import `remote/tasks.json` (the app fetches it). Idempotent by id. */
@@ -871,6 +874,7 @@ export function createGame(opts: GameOptions): Game {
     deleteCoupon: id => act('deleteCoupon', (s, ctx) => family.deleteCoupon(s, ctx, id), true),
     deliverCoupon: (pid, instanceId) => act('deliverCoupon', (s, ctx) => cloud.routeDeliverCoupon(s, ctx, pid, instanceId), true),
     sendLetter: (to, input) => act('sendLetter', (s, ctx) => cloud.routeSendLetter(s, ctx, to, input), true),
+    sendSurprise: (to, input) => act('sendSurprise', (s, ctx) => cloud.routeSendSurprise(s, ctx, to, input), true),
     grantBonusStars: (pid, stars, note) => act('grantBonusStars', (s, ctx) => cloud.routeGrantBonusStars(s, ctx, pid, stars, note), true),
     applyRemoteFeed: feed => act('applyRemoteFeed', (s, ctx) => family.applyRemoteFeed(s, ctx, feed), true),
     exportCode: () => encodeSave(store.get()),

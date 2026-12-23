@@ -20,6 +20,8 @@ export interface PageIntent {
   key: number; newTask?: boolean; ideas?: boolean; newPremio?: boolean; letterTo?: string;
   /** Cartas: straight to "Estrellas extra" (of one child, or the whole list). */
   stars?: string | true;
+  /** Cartas: straight to "Regalo sorpresa". */
+  surprise?: boolean;
 }
 
 export type Go = (page: ParentPage, intent?: Omit<PageIntent, 'key'>) => void;

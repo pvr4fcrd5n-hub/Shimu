@@ -11,7 +11,9 @@ import type { ProfileCard } from '../../../core/selectors';
 import type { GiftCue, GiftLook, GiftMoment, ViewInsets } from '../../../engine/api';
 import { onBack } from '../../app/back';
 import { useApp, useThumb } from '../../app/context';
-import { AvatarFrame, Icon, IconButton, cx, type IconName, type Tone } from '../../kit';
+import { AvatarFrame, Icon, IconButton, cx, isIconName, type IconName, type Tone } from '../../kit';
+import type { GiftGiver } from '../../../data/schema';
+import { GIVER_TONE } from '../../hud/surpriseNotice';
 import './gift.css';
 
 /** The panel stands at the right (a phone on its side, a wide tablet) instead of at the bottom. Same query in gift.css. */
@@ -193,6 +195,11 @@ export function useInSight(...when: unknown[]): void {
 export function Face({ card, size, tone = 'berry' }: { card: Pick<ProfileCard, 'name' | 'avatar' | 'outfit'> | null; size: number; tone?: Tone }) {
   const thumb = useThumb(card ? { kind: 'avatar', avatar: card.avatar, outfit: card.outfit, pose: 'bust', size: Math.round(size * 2) } : null);
   return <AvatarFrame src={thumb} label={card?.name} size={size} tone={tone}>{!thumb && <Icon name="hug" size={size * 0.5} />}</AvatarFrame>;
+}
+
+/** Whoever a parent's present comes from (Santa, the Reyes…): a round seal with their drawing, where a sibling shows a face. */
+export function Seal({ by, size }: { by: Pick<GiftGiver, 'id' | 'icon' | 'name'>; size: number }) {
+  return <AvatarFrame label={by.name} size={size} tone={GIVER_TONE[by.id] ?? 'berry'} class="gf-seal"><Icon name={isIconName(by.icon) ? by.icon : 'gift'} size={size * 0.62} /></AvatarFrame>;
 }
 
 /** The gift tag on a string, over the table: who it is for, or who sent it. */

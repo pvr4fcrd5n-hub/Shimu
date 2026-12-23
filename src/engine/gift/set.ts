@@ -118,9 +118,10 @@ function basket(): { group: THREE.Group; rolls: Map<string, THREE.Object3D> } {
   for (const s of [-1, 1]) g.hoop(0.075, 0.016, { at: [s * 0.335, 0.31, 0], rot: [0, Math.PI / 2, 0], c: '#C4915F' }, 14, 6, Math.PI);
   g.heart(0.13, 0.02, { at: [0, 0.18, 0.305], rot: [-0.1, 0, 0], c: '#FF9CC0' });
   group.add(mesh(g, MAT.soft));
-  const len = 0.86, r = 0.046, { paper, ends } = rollGeo(len, r);
-  GIFT_PAPERS.forEach((p, i) => {
-    const a = (i / GIFT_PAPERS.length) * TAU + 0.35, inner = i % 2 ? 0.1 : 0.19, roll = new THREE.Group(), body = new THREE.Mesh(paper, paperMat(p.id)), cap = new THREE.Mesh(ends, MAT.soft);
+  // (the parents' own papers are not here: whoever wraps a present for a sibling must not see them)
+  const len = 0.86, r = 0.046, { paper, ends } = rollGeo(len, r), papers = GIFT_PAPERS.filter(p => !p.parents);
+  papers.forEach((p, i) => {
+    const a = (i / papers.length) * TAU + 0.35, inner = i % 2 ? 0.1 : 0.19, roll = new THREE.Group(), body = new THREE.Mesh(paper, paperMat(p.id)), cap = new THREE.Mesh(ends, MAT.soft);
     body.castShadow = true;
     // stood on its end: its length, that lies along x, goes up
     const up = new THREE.Group();

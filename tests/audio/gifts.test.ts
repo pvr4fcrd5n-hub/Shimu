@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { audio } from '../../src/audio';
 import { isSfxName } from '../../src/audio/sfx';
 import { GIFT_NOISES, GIFT_RECIPES, GIFT_SFX, type GiftNoise, type GiftSfx } from '../../src/audio/sfxGifts';
-import type { GiftSound } from '../../src/engine/api';
+import { VISITOR_NOISES, VISITOR_RECIPES, VISITOR_SFX, type VisitorNoise } from '../../src/audio/sfxVisitors';
+import type { GiftSound, WorldEvents } from '../../src/engine/api';
 
 const OWN = ['card', 'pick', 'coin'] as const;
 // (the type checker says it too: neither list may have a word the other does not)
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const same: Same<GiftNoise, GiftSound | (typeof OWN)[number]> = true;
+const sameSky: Same<VisitorNoise, WorldEvents['visitor']['what']> = true;
 
 /** A stand-in for the sound card: it only writes down what is started, until when, and how high it goes. */
 interface Source { from: number; to: number; tone: boolean }
@@ -74,5 +76,20 @@ describe('the sounds of the presents', () => {
     const { ctx, sources } = deck(); GIFT_RECIPES.giftPaper({ ctx, out: ctx.createGain(), t: 0, p: 1 });
     expect(new Set(sources.filter(x => x.tone).map(x => Math.floor((x.from + 0.001) / 0.18))).size).toBe(4);
     expect(Math.max(...sources.filter(x => x.tone).map(x => x.to))).toBeLessThan(0.8);
+  });
+});
+
+describe('the bells of whoever crosses the sky', () => {
+  it('has a sound for each thing the world says, and is silent where there is none', () => {
+    expect(sameSky).toBe(true);
+    for (const w of Object.keys(VISITOR_NOISES) as VisitorNoise[]) { expect(isSfxName(VISITOR_NOISES[w]), w).toBe(true); expect(() => audio.visitor(w)).not.toThrow(); }
+  });
+  it('comes, goes away and stays round', () => {
+    for (const s of VISITOR_SFX) {
+      const { ctx, sources, highest } = deck(), end = VISITOR_RECIPES[s]({ ctx, out: ctx.createGain(), t: 1, p: 1 }), last = Math.max(...sources.filter(x => x.tone).map(x => x.to));
+      expect(last, s).toBeLessThanOrEqual(1 + (s === 'skyHello' ? 1.9 : 10.5));
+      expect(end, s).toBeGreaterThan(last - 0.6); expect(end, s).toBeLessThan(last + 0.6);
+      expect(highest.hz, s).toBeLessThanOrEqual(7000);
+    }
   });
 });

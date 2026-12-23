@@ -21,6 +21,7 @@ import { claimLetterGift, deliverLetter, sendSystemLetter, thanksKey } from './m
 import { boutiqueStock } from './shop';
 import { isClothes, wishable, wishesOf } from './wishes';
 import { carriesPresent, ctxFor, isLocal } from './cloud/state';
+import { here } from './arrive';
 
 type View = Pick<Ctx, 'data' | 'day'> & { now?: Ms };
 
@@ -60,6 +61,8 @@ export interface WaitingGift {
   /** What the card says. */
   phrase: string;
   sentAt: Ms;
+  /** A parent's (core/surprise.ts): who it says it is from. */
+  giver?: string;
 }
 
 // ───────────── wrapping ─────────────
@@ -76,24 +79,28 @@ export function wrapFor(data: Pick<Catalogs, 'gifts'>, w: Partial<GiftWrap> | un
 
 // ───────────── what waits at a door ─────────────
 
-const presentOf = (p: Profile | undefined, letterId: string): Letter | undefined => p?.mailbox.find(l => l.id === letterId && l.wrap && l.gift?.items?.length);
+const presentOf = (p: Profile | undefined, letterId: string): Letter | undefined => p?.mailbox.find(l => l.id === letterId && here(l) && l.wrap && l.gift?.items?.length);
 
 /** Wrapped presents not opened yet, the oldest first. Give `data` to have a wrapping that can be drawn. */
 export function giftsWaiting(save: SaveFile, pid: ProfileId, data?: Pick<Catalogs, 'gifts'>): WaitingGift[] {
   const out: WaitingGift[] = [];
   for (const l of getProfile(save, pid)?.mailbox ?? []) {
     const item = l.gift?.items?.[0]?.item;
-    if (!l.wrap || l.claimed || !item) continue;
+    if (!here(l) || !l.wrap || l.claimed || !item) continue;
     out.push({
       letterId: l.id, from: { name: l.from.name, ...(l.from.id ? { id: l.from.id } : {}) },
       wrap: data ? wrapFor(data, l.wrap) : { ...l.wrap }, item, phrase: l.body, sentAt: l.sentAt,
+      ...(l.from.kind === 'parent' ? { giver: l.from.id ?? 'otro' } : {}),
     });
   }
   return out.sort((a, b) => a.sentAt - b.sentAt);
 }
 
-/** Things of letters not opened yet. Also without a wrapping: a device on an older version sends a present back as a plain letter. */
-const comingTo = (p: Profile): Set<ItemId> => new Set(p.mailbox.flatMap(l => (l.claimed ? [] : (l.gift?.items ?? []).map(g => g.item))));
+/** How many of them count for "the door is full": a parent's never take a sibling's place. */
+export const siblingsWaiting = (list: WaitingGift[]): number => list.filter(g => !g.giver).length;
+
+/** Things of letters not opened yet. (One that has not arrived is a secret, also from a sibling who chooses the same.) Also without a wrapping: a device on an older version sends a present back as a plain letter. */
+const comingTo = (p: Profile): Set<ItemId> => new Set(p.mailbox.flatMap(l => (l.claimed || !here(l) ? [] : (l.gift?.items ?? []).map(g => g.item))));
 
 // ───────────── choosing ─────────────
 
@@ -156,7 +163,7 @@ export function canGift(save: SaveFile, view: View, fromId: ProfileId, toId: Pro
   const why = hurdle(from, to, view.day, def, comingTo(to).has(item));
   if (why && why !== 'pearls') return fail(WHY_ERROR[why]);
   if (!wishesOf(to, view).some(d => d.id === item) && !shelvesToday(save, view, fromId).some(d => d.id === item)) return fail('not_found');
-  if (giftsLeft(save, view, fromId) <= 0 || waiting.length >= CONFIG.gifts.waiting) return fail('limit_reached');
+  if (giftsLeft(save, view, fromId) <= 0 || siblingsWaiting(waiting) >= CONFIG.gifts.waiting) return fail('limit_reached');
   return why ? fail(WHY_ERROR[why]) : ok(undefined);
 }
 
@@ -169,7 +176,9 @@ export function sendGift(save: SaveFile, ctx: Ctx, fromId: ProfileId, toId: Prof
   if (!can.ok) return can;
   const from = getProfile(save, fromId)!;
   const price = itemDef(ctx, input.item)!.price!;
-  const wrap = wrapFor(ctx.data, input);
+  // (the papers of a parent's present are not on the children's table)
+  const theirs = ctx.data.gifts?.papers.some(p => p.id === input.paper && p.parents);
+  const wrap = wrapFor(ctx.data, theirs ? { ...input, paper: '' } : input);
   // a copy's letter is shown here silently; cloud/route.ts queues it for the receiver's device
   const sent = deliverLetter(save, ctxFor(save, ctx, toId), toId, {
     from: { kind: 'twin', id: from.id, name: from.name },
@@ -205,14 +214,19 @@ export function thanksText(data: Pick<Catalogs, 'gifts' | 'items'>, phrase: numb
   return (list[pick(list.length, phrase)] ?? '').replace('{cosa}', data.items[item]?.name ?? 'tu regalo');
 }
 
-/** Thank the giver with a letter: an opened present, once. `not_found`: the giver is no longer in the family. */
-export function thankGift(save: SaveFile, ctx: Ctx, pid: ProfileId, letterId: string, phrase: number): Result<Letter> {
+/**
+ * Thank the giver with a letter: an opened present, once. `not_found`: the giver is no longer in the family.
+ * A parent's present: no letter (null), the phrase is kept for them (surprise.surprisesSent).
+ */
+export function thankGift(save: SaveFile, ctx: Ctx, pid: ProfileId, letterId: string, phrase: number): Result<Letter | null> {
   const me = getProfile(save, pid);
   const l = presentOf(me, letterId);
   const giver = l?.from.id;
-  if (!me || !l || !giver || !getProfile(save, giver)) return fail('not_found');
+  const parent = l?.from.kind === 'parent';
+  if (!me || !l || (!parent && (!giver || !getProfile(save, giver)))) return fail('not_found');
   if (!l.claimed) return fail('not_allowed');
   if (thanked(save, pid, letterId)) return fail('already_done');
+  if (parent || !giver) { me.stats[thanksKey(letterId)] = pick(ctx.data.gifts?.thanks.length ?? 0, phrase) + 1; return ok(null); }
   const sent = deliverLetter(save, ctxFor(save, ctx, giver), giver, {
     from: { kind: 'twin', id: me.id, name: me.name },
     title: '¡Gracias por tu regalo!',

@@ -453,6 +453,8 @@ export interface Letter {
   claimed: boolean;
   /** A present from another player, still in its paper until it is claimed (core/gifts.ts). Without it: any other letter. An older build drops it and shows a letter with a gift. */
   wrap?: GiftWrap;
+  /** It has not arrived yet: it comes when the player's day is this one (core/surprise.ts), and until then nobody hears of it. */
+  day?: DayKey;
 }
 
 /** How a present is wrapped: ids of src/data/gifts.ts (one this build does not know shows as the first), and which phrase its card carries. */

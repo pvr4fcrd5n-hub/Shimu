@@ -33,6 +33,7 @@ import { tiltOf, type SpotShow } from './world/spotShow';
 import type { CinemaScene } from './world/cinema';
 import type { GiftScene } from './gift/scene';
 import { DoorPresents } from './gift/doors';
+import type { Visitor, Visitors } from './world/visitors';
 import type { RaceScene } from './world/race';
 import type { LibraryScene } from './world/library';
 import { Runaway } from './world/runaway';
@@ -142,6 +143,9 @@ class WorldImpl implements World {
   private cine: CinemaScene | null = null;
   /** Regalos: the wrapping table (built the first time it is needed), and the presents at the doors. */
   private wrapping: GiftScene | null = null;
+  /** The night of the 24th of December and that of the 5th of January: whoever crosses the sky (loaded only then). */
+  private sky: Visitors | null = null;
+  private skyAsked = false;
   private giftTable: GiftTable | null = null;
   private giftCues: GiftCue[] = [];
   private giftLoading = false;
@@ -344,7 +348,7 @@ class WorldImpl implements World {
     this.petScene.dispose();
     this.lib?.dispose(); this.lib = null;
     this.cine?.dispose(); this.cine = null;
-    this.wrapping?.dispose(); this.wrapping = null; this.doors.dispose();
+    this.wrapping?.dispose(); this.wrapping = null; this.doors.dispose(); this.sky?.dispose(); this.sky = null;
     this.racing?.dispose(); this.racing = null;
     this.particles.dispose();
     this.thumbs?.dispose();
@@ -832,6 +836,27 @@ class WorldImpl implements World {
     if (state.day !== undefined && state.day !== this.day) { this.day = state.day; this.isl?.setFinds(this.day, this.collected); }
   }
 
+  /** Who crosses the sky tonight: the eve of Christmas and that of the Kings, once it is dark. */
+  private visitor(): Visitor | null {
+    const h = this.stage?.hour ?? 12, eve = this.day.slice(5);
+    return h > 5 && h < 18.4 ? null : eve === '12-24' ? 'sleigh' : eve === '01-05' ? 'kings' : null;
+  }
+  private updateSky(dt: number, t: number, isl: Island): void {
+    const who = this.visitor(), p = this.player;
+    if (who && !this.sky && !this.skyAsked) {
+      this.skyAsked = true;
+      void import('./world/visitors').then(m => {
+        if (!this.stage || this.sky) return;
+        this.sky = new m.Visitors(this.particles, what => this.emit('visitor', { what }));
+        this.stage.scene.add(this.sky.group);
+      }, () => { this.skyAsked = false; });
+    }
+    this.sky?.update(dt, t, who, p, this.modeV === 'explore' && !this.playing && this.inputOn && !this.secrets.shot, this.stage!.camera, {
+      // (no roof, no tree and nothing else that is tall near their way)
+      clear: (x, y, z) => !isl.props.some(q => q.y + q.height > y - 0.35 && Math.hypot(q.x - x, q.z - z) < q.radius + 0.75),
+    });
+  }
+
   // ───────────────────────── modes ─────────────────────────
 
   setMode(mode: WorldMode, opts: { target?: InteractTarget; npc?: NpcId } = {}): void {
@@ -1140,6 +1165,7 @@ class WorldImpl implements World {
     if (this.ambient) this.ambient.group.visible = !away;
     if (this.runaway) this.runaway.book.root.visible = !away && !this.playing;
     this.doors.group.visible = !away;
+    if (this.sky && away) this.sky.group.visible = false;
     if (this.hunt) this.hunt.group.visible = !away;
     this.tale.group.visible = !away && !this.playing; if (away || this.playing) this.tale.unseen.off();
     if (this.snow) this.snow.group.visible = !away;
@@ -1187,9 +1213,11 @@ class WorldImpl implements World {
       this.hunt?.update(dt, t);
       if (!this.playing) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is a game
       this.doors.update(dt, t, p.x, p.z);
+      this.updateSky(dt, t, isl);
       if (!this.playing) this.tale.update(dt, t, p, this.modeV === 'explore', stage.camera.position);
       this.updateNear();
       if (this.tale.gaze) p.critter.lookAt(this.tale.gaze);
+      else if (this.sky?.gaze && this.modeV === 'explore') p.critter.lookAt(this.sky.gaze);
       isl.update(dt, t, FX.uGlow.value);
       this.wheelScene.update(dt, t, isl, p);
       this.ambient?.update(t);
@@ -1968,6 +1996,7 @@ class WorldImpl implements World {
       test(a.x, a.y + (0.55 + (a.critter.def.hover ?? 0)) * sc, a.z, 0.62, { kind: f.kind, id: f.id } as InteractTarget);
     }
     if (this.runaway && !game) { const b = this.runaway; test(b.x, b.y, b.z, 0.8, { kind: 'book', id: b.def.id }); }
+    if (!game && this.modeV === 'explore' && this.sky?.touch(ray)) return;
     if (!game && this.modeV === 'explore') { const own = this.doors.hit(ray); if (own) best = own; }
     for (const s of game ? [] : isl.spots) {
       if (!this.spotOn(s) || s.def.service === 'none') continue;

@@ -16,6 +16,7 @@ import { emptyDay } from './save/defaults';
 import { grapesLetters } from './grapes';
 import { ensureStarterGarden, ensureStarterRoom } from './home';
 import { ctxFor } from './cloud/state';
+import { arriveLetters } from './arrive';
 import { scheduledTasks, settleMissedDays, touchStreak } from './streak';
 import { createRng, seedFrom } from './util/rng';
 import { addDays, dayKey, diffDays, inSeason, isDayKey } from './util/time';
@@ -600,6 +601,8 @@ export function ensureDay(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Res
   // the same for the welcome garden (and a garden as big as the house)
   ensureStarterGarden(save, ctx, profileId);
   trackClockBehind(save, p, ctx.now);
+  // a parent's present whose day has come (core/surprise.ts)
+  arriveLetters(ctx, p);
   if (p.day.day === today) return ok({ rolled: false });
   let clockError = false;
   if (isDayKey(p.day.day) && p.day.day > today) {

@@ -11,6 +11,7 @@ import { natural } from './natural';
 import { playSfx, SFX_NAMES, type SfxName, type SfxOpts } from './sfx';
 import { GIFT_NOISES, type GiftNoise } from './sfxGifts';
 import { playUvas, type UvasOpts, type UvasSfx } from './sfxUvas';
+import { VISITOR_NOISES, type VisitorNoise } from './sfxVisitors';
 import { type Line, siteClips, startVoices } from './voices';
 import {
   initTts, prepareSpeech, primeSpeech, setTtsSettings, speak, type SpeakOpts, type SpeechLang, stopSpeaking, ttsAvailable,
@@ -85,6 +86,8 @@ export const audio = {
   gift(what: GiftNoise): void {
     playSfx(GIFT_NOISES[what]);
   },
+  /** The two nights when somebody crosses the sky (sfxVisitors.ts): what the world says in `visitor`. */
+  visitor(what: VisitorNoise): void { playSfx(VISITOR_NOISES[what]); },
 
   /** The twelve grapes (sfxUvas.ts): what the world says in `uvasSound`, and the screen's own (`pop`, `giggle`, `pick`, `unpick`, `write`). `at` −1 (left) … 1, `hard` 0 … 1. */
   uvas(what: UvasSfx, opts?: UvasOpts): void {

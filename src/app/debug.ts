@@ -1,4 +1,5 @@
 /** `window.__shimu`: the debug API used by automated playtests and by hand in the console. */
+import type { SurpriseInput } from '../core/surprise';
 import * as selectors from '../core/selectors';
 import type { ManualClock } from '../core/game';
 import type { AvatarSpec, HomePlace, IslandId, ItemDef, PackId, ProfileStage, Reward, StudyMode } from '../core/types';
@@ -79,6 +80,8 @@ export interface DebugApi {
      * differently; `item` = that thing (it becomes a wish when it is not in the shops today). Returns their letters.
      */
     presents(n?: number, opts?: { item?: string; from?: string; card?: number }): string[];
+    /** Regalo sorpresa: a parent leaves `item` at a door (`to`: the active player when left out, or 'all'), today or on `day` ('2026-12-25'). Returns its letters. */
+    surprise(input: SurpriseInput & { to?: string }): string[];
     /** Escondidas, for a scripted player (on Isla Shimu). */
     hide: {
       /** Open the game and start counting at `level` (default: the next one); levels below it become won. */
@@ -259,6 +262,11 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
         }
         actions.selectProfile(me);
         return out;
+      },
+      surprise({ to, ...input }) {
+        const who = to ?? game.store.get().activeProfile, r = who ? actions.sendSurprise(who, input) : null;
+        if (r && !r.ok) console.warn('[shimu] surprise:', r.error);
+        return r?.ok ? r.value.map(l => l.id) : [];
       },
       maps: {
         start: level => startLevel('maps', level),

@@ -1,7 +1,8 @@
 /**
  * Cartas y estrellas: write a letter to one child or everyone, with an optional gift of up to 100
  * pearls and/or a Cajita (`sendLetter`); give bonus stars with a short note (`grantBonusStars`,
- * 1–5 at a time, 10 per child per day: what is left today is shown).
+ * 1–5 at a time, 10 per child per day: what is left today is shown). "Regalo sorpresa" (SurpriseForm.tsx) goes first from
+ * December 1 to January 6, after the letter the rest of the year.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
@@ -10,6 +11,8 @@ import type { ProfileId } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Stepper, TextField, Toggle, confetti, cx, uiSound } from '../../kit';
 import { ChildAvatar, Choices, Section, TextArea, type PageIntent, notify } from './common';
+import { SurpriseForm } from './SurpriseForm';
+import { inSeason } from '../../../core/util/time';
 import { DELIVER_LATER, playsElsewhere, reachesLater } from '../../cloud/elsewhere';
 
 const TEMPLATES = [
@@ -24,7 +27,9 @@ export function LettersPage({ intent }: { intent: PageIntent }) {
   const kids = useSave((save, env) => parentOverview(save, env));
   // from Inicio → "Dar estrellas": the page opens at the stars (of that child), not at the letter
   const root = useRef<HTMLDivElement>(null);
+  const first = useSave((_, env) => inSeason(env.day, CONFIG.gifts.surprise.season));
   useEffect(() => {
+    if (intent.surprise) root.current?.querySelector('.s-surp')?.scrollIntoView({ block: 'start' });
     if (!intent.stars) return;
     const at = root.current?.querySelector<HTMLElement>(intent.stars === true ? '.s-parent__stars' : `[data-bonus="${intent.stars}"]`);
     at?.scrollIntoView({ block: intent.stars === true ? 'start' : 'center' });
@@ -32,7 +37,9 @@ export function LettersPage({ intent }: { intent: PageIntent }) {
   if (!kids.length) return <EmptyState icon="mail" title="Aún no hay jugadores" text="Cuando haya jugadores podrás escribirles cartas aquí." />;
   return (
     <div class="s-parent__stack s-parent__letters" ref={root}>
+      {first && <SurpriseForm />}
       <LetterForm intent={intent} />
+      {!first && <SurpriseForm />}
       <Section title="Estrellas extra" icon="star" tone="honey" class="s-parent__stars">
         <p class="s-parent__muted">Para un esfuerzo especial. Hasta {CONFIG.parentBonus.maxStars} a la vez y {CONFIG.parentBonus.maxPerDay} por día. Iluminan el Faro y abren islas.</p>
         <ul class="s-parent__bonus-list">

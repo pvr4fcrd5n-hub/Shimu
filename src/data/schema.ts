@@ -163,7 +163,7 @@ export interface Catalogs {
   gifts?: GiftCatalog;
 }
 
-export type PaperPattern = 'rayas' | 'lunares' | 'estrellas' | 'corazones' | 'flores' | 'olas' | 'cuadros' | 'papel_picado';
+export type PaperPattern = 'rayas' | 'lunares' | 'estrellas' | 'corazones' | 'flores' | 'olas' | 'cuadros' | 'papel_picado' | 'copos' | 'coronas';
 /** A wrapping paper. Its id travels between devices and stays in saves: never rename or reuse one (ribbons and bows the same). */
 export interface GiftPaper {
   id: string;
@@ -173,12 +173,35 @@ export interface GiftPaper {
   pattern: PaperPattern;
   /** The ground first, then the drawing (one or two colours). */
   colors: [Hex, Hex] | [Hex, Hex, Hex];
+  /** Only for the presents a parent sends: the children's wrapping table never shows it. */
+  parents?: boolean;
 }
 export interface GiftRibbon { id: string; name: string; en: string; color: Hex }
 export interface GiftBow { id: 'mono' | 'rosa' | 'rizos'; name: string; en: string }
 
+/** Whoever a parent's present comes from ("Regalo sorpresa"). Its id travels in the letter (`from.id`) and stays in the saves. */
+export interface GiftGiver {
+  id: 'papas' | 'santa' | 'reyes' | 'abuelos' | 'otro';
+  /** The parent's button, and who signs the letter. '' = the parent writes it. */
+  name: string;
+  /** "Un regalo de …" */
+  of: string;
+  icon: string;
+  /** "… un regalo en tu puerta": what the notice says they did. */
+  left: 'dejó' | 'dejaron';
+  /** How it is wrapped until the parent chooses something else. */
+  paper: string; ribbon: string; bow: GiftBow['id'];
+  /** What the card says when the parent writes nothing, and the little drawing of the card (`GIFT_EMBLEMS`). */
+  note: string; card: number;
+  /** Once the child says thank you. */
+  thanked: string;
+  /** The day they usually come ('12-25'). */
+  day?: string;
+}
+
 export interface GiftCatalog {
   papers: GiftPaper[];
+  givers: GiftGiver[];
   ribbons: GiftRibbon[];
   bows: GiftBow[];
   /** What the card can say (a wrap keeps the index: add new ones at the end). */

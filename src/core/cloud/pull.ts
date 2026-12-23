@@ -17,7 +17,7 @@ import { SAVE_VERSION, type CloudState, type Ms, type Profile, type ProfileId, t
 import { getProfile } from '../common';
 import { ensureDay, refreshAllLifeQuests } from '../quests';
 import { forgetInFamily, removePlayer } from '../family';
-import { giftsWaiting, returnDoorPresents, returnUnsentPresents } from '../gifts';
+import { returnDoorPresents, returnUnsentPresents } from '../gifts';
 import { isObj } from '../save/validate';
 import { uid } from '../util/id';
 import { applyCommand, isNewerCommand, overlayOutbox, queueCommand } from './commands';
@@ -525,9 +525,10 @@ export function cloudPull(save: SaveFile, ctx: Ctx, raw: unknown): Result<CloudP
  * that progress is used later, it is not there twice).
  */
 function forwardPresents(save: SaveFile, ctx: Ctx, p: Profile, givers: ReadonlySet<ProfileId>, uploadedAt: Ms): void {
-  for (const g of giftsWaiting(save, p.id)) {
-    const letter = p.mailbox.find(l => l.id === g.letterId);
-    if (letter && g.from.id && givers.has(g.from.id) && g.sentAt > uploadedAt) queueCommand(save, ctx, p.id, { t: 'letter', letter });
+  // (a parent's too, also one that has not arrived)
+  for (const letter of p.mailbox) {
+    if (!letter.wrap || letter.claimed || !letter.gift?.items?.length || letter.sentAt <= uploadedAt) continue;
+    if (letter.from.kind === 'parent' || (letter.from.id && givers.has(letter.from.id))) queueCommand(save, ctx, p.id, { t: 'letter', letter });
   }
 }
 

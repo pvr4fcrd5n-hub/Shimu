@@ -5,6 +5,7 @@
  *   toast          the core's own kind messages
  *   quest_pending  "Esperando a papás"
  *   letter         "Te llegó una carta"
+ *   …a parent's present: "¡Santa dejó un regalo en tu puerta!" (surpriseNotice.ts)
  *   item_new       new clothes or stickers obtained on the island
  *   save_error     a calm note that progress is kept while the game stays open
  * Bigger news are moments (Moments.tsx); sounds and 3D celebrations are the bridge's.
@@ -22,6 +23,7 @@ import { formatNumber, isIconName, rewardBurst, toast, type FxPoint, type IconNa
 import { useApp } from '../app/context';
 import { screenDef } from '../app/screens';
 import { recentTap, trackTaps } from './util';
+import { surpriseNotice } from './surpriseNotice';
 
 const TOAST_ICON: Record<string, IconName> = { comodin: 'freeze', faro: 'lighthouse' };
 const TOAST_TONE: Record<string, Tone> = { info: 'sky', good: 'leaf', warn: 'honey' };
@@ -79,7 +81,9 @@ export function GameToasts() {
     };
     // a letter that came in the middle of a lesson: said once the lesson is closed
     let heldLetter: string | null = null;
+    const surprise = surpriseNotice(app, () => hudShown() && !ui.get().moments.length);
     const offUi = ui.subscribe(() => {
+      surprise();
       if (!heldLetter || ui.isOpen('lesson')) return;
       const from = heldLetter;
       heldLetter = null;
@@ -101,6 +105,7 @@ export function GameToasts() {
           toast({ text: `¡Anotado! “${e.quest.title}” espera a papás.`, icon: 'parent', tone: 'lilac', id: 'pending', duration: 3200 });
           break;
         case 'letter':
+          if (e.letter.wrap && e.letter.from.kind === 'parent') { surprise(); break; }
           if (ui.isOpen('mail') || grownUps()) break;
           if (ui.isOpen('lesson')) { heldLetter = e.letter.from.name; break; }
           letterToast(e.letter.from.name);

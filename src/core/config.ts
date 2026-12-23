@@ -985,6 +985,23 @@ export const CONFIG = {
     atDoor: 3,
     /** The same present to the same sibling again within this time is a double touch, not a second one. */
     againMs: 3000,
+    /** Regalo sorpresa: what a parent leaves at a door (core/surprise.ts). */
+    surprise: {
+      /** How far ahead its day can be. */
+      daysAhead: 60,
+      /** Presents of a parent that one child can have unopened, on their way or at the door. */
+      onTheWay: 6,
+      /** Letters of the card, and of a name the parent writes. */
+      noteMax: 120,
+      nameMax: 24,
+      /** A special day (Christmas Eve, the day Santa or the Reyes come) has its own button when it is this near, in days. */
+      near: 40,
+      eve: '12-24',
+      /** The form is the first thing of its page, and opens with Santa or the Reyes chosen. */
+      season: { from: '12-01', to: '01-06' },
+      /** The card on the parents' Inicio. */
+      card: { from: '12-10', to: '01-05' },
+    },
   },
 } as const;
 

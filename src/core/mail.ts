@@ -13,6 +13,7 @@ import { wishGranted } from './wishes';
 import { uid } from './util/id';
 import { normalizeLetter } from './save/migrations';
 import { ctxFor } from './cloud/state';
+import { here } from './arrive';
 
 export interface LetterInput {
   from: Letter['from'];
@@ -23,6 +24,8 @@ export interface LetterInput {
   id?: string;
   /** A present from another player (core/gifts.ts): only with a thing in `gift`. */
   wrap?: GiftWrap;
+  /** It arrives on this day, not before (core/surprise.ts): until then it is kept without a word. */
+  day?: Letter['day'];
 }
 
 /** Put a letter in a profile's mailbox and announce it. */
@@ -43,10 +46,11 @@ export function deliverLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, in
     read: false,
     claimed: !hasGift,
     ...(input.wrap && gift?.items?.length ? { wrap: { ...input.wrap } } : {}),
+    ...(input.day && input.day > ctx.day ? { day: input.day } : {}),
   };
   p.mailbox.push(letter);
   pruneMailbox(p);
-  ctx.emit({ type: 'letter', profile: p.id, letter: clone(letter) });
+  if (here(letter)) ctx.emit({ type: 'letter', profile: p.id, letter: clone(letter) });
   return ok(clone(letter));
 }
 
@@ -55,6 +59,7 @@ export function deliverLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, in
  * visit note), delivered exactly as it was built: same id, sender, words and gift. Only its shape
  * is checked; the sender's limits were checked on the sender's device and are never checked again.
  * Unread, and unclaimed when it has a gift. `already_done` when this letter is already here.
+ * One with a `day` still ahead is kept without a word; on that day or later it arrives now.
  */
 export function receiveLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, raw: unknown): Result<Letter> {
   const p = getProfile(save, profileId);
@@ -70,9 +75,10 @@ export function receiveLetter(save: SaveFile, ctx: Ctx, profileId: ProfileId, ra
     read: false,
     claimed: !valid.gift,
   };
+  if (letter.day && letter.day <= ctx.day) { delete letter.day; letter.sentAt = ctx.now; }
   p.mailbox.push(letter);
   pruneMailbox(p);
-  ctx.emit({ type: 'letter', profile: p.id, letter: clone(letter) });
+  if (here(letter)) ctx.emit({ type: 'letter', profile: p.id, letter: clone(letter) });
   return ok(clone(letter));
 }
 
@@ -84,26 +90,26 @@ function pruneMailbox(p: Profile): void {
   const box = p.mailbox;
   let excess = box.length - CONFIG.limits.mailboxMax;
   for (let i = 0; i < box.length && excess > 0;) {
-    if (box[i].read && box[i].claimed) { delete p.stats[thanksKey(box[i].id)]; box.splice(i, 1); excess--; } else i++;
+    if (here(box[i]) && box[i].read && box[i].claimed) { delete p.stats[thanksKey(box[i].id)]; box.splice(i, 1); excess--; } else i++;
   }
 }
 
 export function readLetter(save: SaveFile, _ctx: Ctx, profileId: ProfileId, letterId: string): Result {
   const p = getProfile(save, profileId);
   const l = p?.mailbox.find(x => x.id === letterId);
-  if (!p || !l) return fail('not_found');
+  if (!p || !l || !here(l)) return fail('not_found');
   l.read = true;
   return okVoid;
 }
 
 export function unreadCount(save: SaveFile, profileId: ProfileId): number {
-  return getProfile(save, profileId)?.mailbox.filter(l => !l.read || !l.claimed).length ?? 0;
+  return getProfile(save, profileId)?.mailbox.filter(l => here(l) && (!l.read || !l.claimed)).length ?? 0;
 }
 
 export function claimLetterGift(save: SaveFile, ctx: Ctx, profileId: ProfileId, letterId: string): Result<Reward> {
   const p = getProfile(save, profileId);
   const l = p?.mailbox.find(x => x.id === letterId);
-  if (!p || !l) return fail('not_found');
+  if (!p || !l || !here(l)) return fail('not_found');
   if (!l.gift) return fail('empty');
   if (l.claimed) return fail('already_done');
   l.claimed = true;
@@ -133,7 +139,7 @@ export function deleteLetter(save: SaveFile, _ctx: Ctx, profileId: ProfileId, le
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
   const i = p.mailbox.findIndex(x => x.id === letterId);
-  if (i < 0) return fail('not_found');
+  if (i < 0 || !here(p.mailbox[i])) return fail('not_found');
   if (!p.mailbox[i].claimed) return fail('not_allowed');
   p.mailbox.splice(i, 1);
   delete p.stats[thanksKey(letterId)];

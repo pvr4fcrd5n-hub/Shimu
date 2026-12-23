@@ -35,7 +35,7 @@ function GiftScreen({ props, close }: ScreenComponentProps<'gift'>) {
   const { audio, world } = app;
   const pid = useProfileId(), me = useProfile();
   const info = useSave((s, env) => (pid ? gifts(s, env, pid) : null), [pid]);
-  const { papers, ribbons, bows, cards } = app.game.data.gifts!;
+  const { ribbons, bows, cards } = app.game.data.gifts!, papers = app.game.data.gifts!.papers.filter(p => !p.parents);
   const open = info?.siblings.filter(t => !t.full) ?? [];
   const alone = info?.siblings.length === 1;
 

@@ -655,6 +655,8 @@ export function normalizeLetter(v: unknown): Letter | null {
     claimed: hasGift ? bool(v.claimed, false) : true,
     // a wrapping without a thing inside is no present
     ...(gift?.items?.length && isObj(v.wrap) ? { wrap: normalizeWrap(v.wrap) } : {}),
+    // (not arrived yet: core/arrive.ts)
+    ...(isDayKey(v.day) ? { day: v.day } : {}),
   };
 }
 

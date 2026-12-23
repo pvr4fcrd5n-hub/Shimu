@@ -5,7 +5,8 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { parentOverview, profileList, type ChildOverview } from '../../../core/selectors';
-import { weekdayOf } from '../../../core/util/time';
+import { CONFIG } from '../../../core/config';
+import { inSeason, weekdayOf } from '../../../core/util/time';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Ring, confetti, cx, formatNumber, uiSound, type IconName, type Tone } from '../../kit';
 import { ChildAvatar, Note, Section, WEEKDAYS, shortDate, type Go, notify } from './common';
@@ -77,6 +78,13 @@ export function HomePage({ go, cloud }: { go: Go; cloud: boolean }) {
       <p class="s-parent__today">
         <Icon name="calendar" size={24} />Hoy es {LONG_DAY[weekdayOf(today)]} {shortDate(today)}
       </p>
+
+      {inSeason(today, CONFIG.gifts.surprise.card) && (
+        <Note icon="gift" tone="coral" class="s-parent__alert"
+          actions={<Button variant="primary" size="sm" icon="gift" onClick={() => go('letters', { surprise: true })}>Dejar un regalo</Button>}>
+          <b>Regalos de Navidad y Reyes.</b> Déjales un regalo envuelto en su puerta, de parte de quien ustedes quieran.
+        </Note>
+      )}
 
       {(pending > 0 || toDeliver > 0 || taskCount === 0 || alone || voice > 0) && (
         <div class="s-parent__alerts">

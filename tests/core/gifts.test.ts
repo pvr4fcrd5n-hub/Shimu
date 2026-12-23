@@ -47,8 +47,9 @@ const later = (h: Harness): void => { h.now += 60_000; };
 describe('the catalogue of the wrapping table', () => {
   it('eight papers, six ribbons, three bows, eight cards and four thanks, short and all different', () => {
     const g = CATALOGS.gifts!;
-    expect([g.papers, g.ribbons, g.bows, g.cards, g.thanks].map(x => x.length)).toEqual([8, 6, 3, 8, 4]);
-    expect(new Set(g.papers.map(p => p.pattern)).size).toBe(8);
+    const papers = g.papers.filter(p => !p.parents);
+    expect([papers, g.ribbons, g.bows, g.cards, g.thanks].map(x => x.length)).toEqual([8, 6, 3, 8, 4]);
+    expect(new Set(g.papers.map(p => p.pattern)).size).toBe(g.papers.length);
     for (const list of [g.papers, g.ribbons, g.bows]) {
       expect(new Set(list.map(x => x.id)).size).toBe(list.length);
       for (const x of list) expect(x.id).toMatch(/^[a-z0-9_]{1,24}$/); // what a saved wrapping keeps (normalizeLetter)
@@ -226,7 +227,7 @@ describe('opening', () => {
     expect(thank(1)).toEqual({ ok: false, error: 'not_allowed' });
     h.run((s, ctx) => openGift(s, ctx, b, id));
     expect(sel.present(h.save, h.ctx(), b, id)).toMatchObject({ opened: true, canThank: true, thanked: false });
-    expect(expectOk(thank(1)).body).toContain(def(SWEATER).name);
+    expect(expectOk(thank(1))!.body).toContain(def(SWEATER).name);
     expect(prof(h).mailbox.at(-1)).toMatchObject({ from: { kind: 'twin', id: b }, title: '¡Gracias por tu regalo!', claimed: true });
     expect(thank(0)).toEqual({ ok: false, error: 'already_done' });
     expect(thanked(h.save, b, id)).toBe(true);

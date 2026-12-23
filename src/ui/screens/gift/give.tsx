@@ -95,7 +95,7 @@ export function Wrapping({ wrap, onWrap }: { wrap: GiftWrap; onWrap: (next: Gift
       </div>
       <div class={cx('gf-cells', `is-${tab}`)} role="tabpanel" aria-label={TABS.find(t => t[0] === tab)![1]} key={tab}>
         {tab === 'card' ? g.cards.map((text, i) => <Postcard key={i} card={i} text={text} on={wrap.card === i} onClick={() => choose({ card: i })} />)
-          : (tab === 'paper' ? g.papers : tab === 'ribbon' ? g.ribbons : g.bows).map((it, i) => cell(tab, it, i))}
+          : (tab === 'paper' ? g.papers.filter(p => !p.parents) : tab === 'ribbon' ? g.ribbons : g.bows).map((it, i) => cell(tab, it, i))}
       </div>
     </div>
   );

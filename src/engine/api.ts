@@ -569,6 +569,8 @@ export interface WorldEvents {
   giftTouch: void;
   giftMoment: GiftMoment;
   giftSound: GiftSound;
+  /** Somebody crosses the sky (24 December, 5 January), or says hello to a finger: for the audio. */
+  visitor: { what: 'sleigh' | 'kings' | 'hello' };
   /** The wrapping table is on the screen (sent each time it opens; the first time it has to be built). */
   giftReady: void;
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
@@ -631,7 +633,8 @@ export type GiftMoment = 'wrapped' | 'gone' | 'bow' | 'paper' | 'thing';
 export type GiftSound = 'pop' | 'in' | 'lid' | 'paper' | 'ribbon' | 'bow' | 'puff' | 'wings' | 'lift' | 'untie' | 'rip' | 'tremble' | 'lidoff' | 'tada' | 'pearls' | 'hop';
 
 /** The presents at one casita's door: the spot of that casita, whether it is the player's own, and up to three (the oldest first). */
-export interface DoorGifts { spot: string; mine: boolean; gifts: (GiftLook & { id: string })[] }
+export interface DoorGifts { spot: string; mine: boolean; gifts: (GiftLook & { id: string; /** Who left it: they leave their tracks at the door too. */ mark?: DoorMark })[] }
+export type DoorMark = 'santa' | 'reyes';
 
 /** A character shown inside a room. */
 export interface RoomActor { name: string; avatar: AvatarSpec; outfit: EquippedOutfit }
