@@ -145,6 +145,14 @@
       "title": "¡Se abre el puesto de aguas!",
       "body": "Ay, mi cielo, ¡qué calorcito hace en Cayo Coral! Por eso puse ahí mi puesto de aguas frescas… y me hace falta quien me ayude. Los amigos llegan con sed y cada quien pide su vaso: cuánto de jamaica, cuántos hielos, con popote o con sombrillita. A veces piden en inglés. Al final hacemos la cuenta y damos el cambio. Con lo que juntes, el puesto se pone más bonito. ¿Y si inventas un agua? En mi cuaderno caben ocho recetas secretas. Te dejo una cajita. ¡Te guardo un banquito, corazón!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-20",
+      "to": "all",
+      "from": "Mimi",
+      "title": "¡Regalos envueltos!",
+      "body": "¡Zuuum! Traigo papel de colores, listones y moños. Ahora puedes envolver un regalo para alguien de tu familia: toca su casita y busca el listón que dice «regalo», o escoge algo en la tienda. Yo lo dejo en su puerta, y se abre con tres toques: ¡uno, dos y tres! Ah, y te cuento dos secretos. La noche del 24, mira bien el cielo. Y el 31 hay una mesa en la playa: doce campanadas, doce uvas y tres deseos. Te dejo una cajita. ¡Zuuum!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }
