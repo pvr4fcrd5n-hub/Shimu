@@ -541,7 +541,7 @@ function soap(p: Params): Model {
 }
 
 function door(p: Params): Model {
-  const c = main(p, '#F4867A'), h = new Geo(), W = 0.78, H = 1.56, fr = '#FFF1DA';
+  const c = main(p, '#F4867A'), h = new Geo(), leaf = new Geo(), W = 0.78, H = 1.56, fr = '#FFF1DA';
   // a thick frame with a round top
   const arch = (w: number, hh: number, r: number): THREE.Shape => { const s = new THREE.Shape(), x = w / 2; s.moveTo(-x, 0); s.lineTo(x, 0); s.lineTo(x, hh - r); s.absellipse(0, hh - r, x, r, 0, PI, false, 0); s.lineTo(-x, 0); return s; };
   const turn = (w: number, hh: number, r: number): P2[] => [[w / 2, 0], ...Array.from({ length: 25 }, (_, i): P2 => [Math.cos((i / 24) * PI) * w / 2, hh - r + Math.sin((i / 24) * PI) * r]), [-w / 2, 0]];
@@ -549,14 +549,20 @@ function door(p: Params): Model {
   slab(h, F, 0.17, { at: [0, 0.03, 0], c: G(fr, 0.16, 0.2) }, 0.03, 14, 3);
   rbox(h, W + 0.26, 0.05, 0.3, { at: [0, 0.025, 0.04], c: G('#D9A06B', 0.16, 0.12) }, 0.02, 3);
   // the door itself, with two panels and a round window
-  slab(h, arch(W - 0.02, H - 0.03, 0.3), 0.09, { at: [0, 0.055, 0], c: G(c, 0.18, 0.12) }, 0.02, 14, 3);
-  const panel = (y: number, w: number, hh: number, x: number): void => { slab(h, rr(w, hh, 0.045), 0.022, { at: [x, y, 0.046], c: G(lo(c, 0.12), 0.1, 0.04) }, 0.007, 6, 2); slab(h, rr(w - 0.055, hh - 0.055, 0.032), 0.026, { at: [x, y, 0.05], c: G(hi(c, 0.16), 0.1, 0.12) }, 0.01, 6, 2); };
+  slab(leaf, arch(W - 0.02, H - 0.03, 0.3), 0.09, { at: [0, 0.055, 0], c: G(c, 0.18, 0.12) }, 0.02, 14, 3);
+  const panel = (y: number, w: number, hh: number, x: number): void => { slab(leaf, rr(w, hh, 0.045), 0.022, { at: [x, y, 0.046], c: G(lo(c, 0.12), 0.1, 0.04) }, 0.007, 6, 2); slab(leaf, rr(w - 0.055, hh - 0.055, 0.032), 0.026, { at: [x, y, 0.05], c: G(hi(c, 0.16), 0.1, 0.12) }, 0.01, 6, 2); };
   for (const k of [-1, 1]) { panel(0.36, 0.29, 0.42, k * 0.165); panel(0.82, 0.29, 0.34, k * 0.165); }
-  h.cyl(0.148, 0.148, 0.02, { at: [0, 1.26, 0.046], rot: [PI / 2, 0, 0], c: Gf('#B9E6F7', q => 0.5 - q.z / 0.3, 0.02, 0.5), glow: 0.4 }, 36);
-  h.hoop(0.148, 0.026, { at: [0, 1.26, 0.052], c: G(fr, 0.12, 0.25) }, 40, 10);
-  for (const rot of [0, PI / 2]) rbox(h, 0.026, 0.28, 0.024, { at: [0, 1.26, 0.056], rot: [0, 0, rot], c: fr }, 0.008, 2);
+  leaf.cyl(0.148, 0.148, 0.02, { at: [0, 1.26, 0.046], rot: [PI / 2, 0, 0], c: Gf('#B9E6F7', q => 0.5 - q.z / 0.3, 0.02, 0.5), glow: 0.4 }, 36);
+  leaf.hoop(0.148, 0.026, { at: [0, 1.26, 0.052], c: G(fr, 0.12, 0.25) }, 40, 10);
+  for (const rot of [0, PI / 2]) rbox(leaf, 0.026, 0.28, 0.024, { at: [0, 1.26, 0.056], rot: [0, 0, rot], c: fr }, 0.008, 2);
   // the knob
-  h.turned([[0, 0], [0.046, 0], [0.048, 0.01], [0.02, 0.018], [0.018, 0.035], [0.046, 0.055], [0.05, 0.075], [0.036, 0.095], [0, 0.1]], { at: [0.315, 0.615, 0.044], rot: [PI / 2, 0, 0], c: Gf(GOLD, q => 0.5 - q.z / 0.1, 0.22, 0.35) }, 24, 4);
+  leaf.turned([[0, 0], [0.046, 0], [0.048, 0.01], [0.02, 0.018], [0.018, 0.035], [0.046, 0.055], [0.05, 0.075], [0.036, 0.095], [0, 0.1]], { at: [0.315, 0.615, 0.044], rot: [PI / 2, 0, 0], c: Gf(GOLD, q => 0.5 - q.z / 0.1, 0.22, 0.35) }, 24, 4);
+  if (p.open) {
+    // on its hinges, and the light of the room behind it
+    const x = -W / 2 + 0.02, t = 1.12;
+    h.merge(leaf, { at: [x - x * Math.cos(t), 0, x * Math.sin(-t)], rot: [0, -t, 0] });
+    slab(h, arch(W - 0.01, H - 0.02, 0.3), 0.02, { at: [0, 0.05, -0.06], c: { y: ['#FFD98A', '#FFF6D8'] }, glow: 0.55 }, 0.004, 14, 1);
+  } else h.merge(leaf);
   return { hard: drop(h)[0] };
 }
 

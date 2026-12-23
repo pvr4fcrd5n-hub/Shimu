@@ -18,14 +18,14 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { correctAnswer, isFirstTry, speakOf, spokenChoices, type AnswerOutcome, type SessionRun } from '../../core/learning';
+import { correctAnswer, isFirstTry, speakOf, spokenChoices, wordSpeak, type AnswerOutcome, type SessionRun } from '../../core/learning';
 import { studyToday } from '../../core/selectors';
-import type { ChoiceLike, NpcId, PackId, SessionPlan, Speak, StudyMode, Visual as VisualSpec } from '../../core/types';
+import type { ChoiceLike, NpcId, PackId, SessionPlan, Speak, StudyMode, TeachCard, Visual as VisualSpec } from '../../core/types';
 import { createRng, seedFrom } from '../../core/util/rng';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { onBack } from '../app/back';
 import { useApp, useProfile, useProfileId } from '../app/context';
-import { Button, ConfirmDialog, EmptyState, Icon, IconButton, Sheet, Spinner, confetti, cx } from '../kit';
+import { Button, ConfirmDialog, EmptyState, Icon, IconButton, Sheet, Spinner, confetti, cx, uiSound } from '../kit';
 import { useSnug } from './lesson/fit';
 import { FeedbackPanel, LexiconCtx, Pips, Prompt, Said, Teacher, TeachCardView, type PipMark } from './lesson/parts';
 import { ReadingPage, type GapNow } from './lesson/Reading';
@@ -33,6 +33,7 @@ import { teacherOf } from '../spoken';
 import { answerText, choiceText, speakAll, stopSpeaking, subjectIcon, subjectTone } from './lesson/shared';
 import { Summary, type SummaryData } from './lesson/Summary';
 import { TEXT } from './lesson/text';
+import { TeachWords } from './lesson/Words';
 import { Visual, useRoomy } from './lesson/visuals';
 import { ColumnEntryPicture } from './lesson/visuals/ColumnEntry';
 import { LessonPicturesCtx, scenesOf, sceneRequest, type LessonPictures } from './lesson/visuals/Scene';
@@ -198,6 +199,14 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const langs = c ? { promptLang: c.plan.promptLang, targetLang: c.plan.targetLang, lexicon } : { promptLang: 'es' as const, targetLang: 'en' as const };
   /** Reads aloud: the friend on the screen says what is in Spanish. */
   const speak = (list: Speak[]): void => speakAll(app, list);
+  /** The word of a teach card that is being said: its tile lights up. */
+  const [lit, setLit] = useState<number | null>(null);
+  const sayCard = (card: TeachCard): void => speakAll(app, speakOf({ teach: card }, langs), s => setLit(s?.word ?? null));
+  const sayWord = (card: TeachCard, i: number): void => {
+    uiSound('tap');
+    speakAll(app, wordSpeak(card.words![i], langs).map(s => ({ ...s, word: i })), s => setLit(s?.word ?? null));
+    if (!app.game.store.get().settings.voice) { setLit(i); setTimeout(() => setLit(x => (x === i ? null : x)), 700); }
+  };
   const passage = step?.kind === 'question' ? step.passage : undefined;
   /** A text with gaps to fill: it stays on the page, and each question writes one of them. */
   const sheet = step?.kind === 'question' && step.sheet?.length ? step.sheet : undefined;
@@ -224,7 +233,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     const voice = app.game.store.get().settings.voice;
     if (!voice) return;
     const t = setTimeout(() => {
-      if (s.kind === 'teach') { if (big) speak(speakOf({ teach: s.card }, langs)); return; }
+      if (s.kind === 'teach') { if (big) sayCard(s.card); return; }
       if (s.kind !== 'question' || s.answered) return;
       if (s.passage && !readSeen.includes(s.passage.id)) return; // the reading page comes first
       const q = s.item.question;
@@ -239,7 +248,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     const plan = ctx.current?.plan;
     if (phase.kind !== 'run' || !plan) return;
     const list: (VisualSpec | undefined)[] = [
-      ...plan.teach.map(t => t.visual),
+      ...plan.teach.flatMap(t => [t.visual, ...(t.words ?? []).map(w => w.visual)]),
       ...plan.items.flatMap(it => [plan.passages?.find(p => p.id === it.question.passage)?.visual, it.question.visual]),
     ];
     for (const id of scenesOf(list)) {
@@ -486,12 +495,13 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
-          <div class="s-lesson__single" key={`t${seq}`}>
+          <div class={cx('s-lesson__single', step.card.words && 'has-words')} key={`t${seq}`}>
             <Teacher npc={c.npc} name={c.npcName} big={big}>
               {resumedNote && <span class="s-lesson__again is-resume"><Icon name="book" size={16} /> {TEXT.resumed}</span>}
               <p class="s-lesson__prompt is-ask">{step.part > 0 ? '¡Una cosa más!' : step.midway ? '¡Vas muy bien! Ahora, otro tema.' : `¡Hola, ${name}! Mira esto.`}</p>
             </Teacher>
-            <TeachCardView card={step.card} index={step.part} total={step.parts} onSpeak={() => speak(speakOf({ teach: step.card }, langs))} />
+            <TeachCardView card={step.card} index={step.part} total={step.parts} onSpeak={() => sayCard(step.card)}
+              words={step.card.words && <TeachWords card={step.card} lit={lit} onSay={i => sayWord(step.card, i)} />} />
           </div>
         </div>
         <footer class="s-lesson__foot s-lesson__foot--center">

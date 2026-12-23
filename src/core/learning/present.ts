@@ -5,11 +5,11 @@
  *
  * A Presentation is plain JSON (it is kept in run snapshots).
  */
-import type { Choice, ChoiceLike, Lang, Passage, Question, Speak, TeachCard } from '../types';
+import type { Choice, ChoiceLike, Lang, Passage, Question, Speak, TeachCard, TeachWord } from '../types';
 import type { Rng } from '../ctx';
 import { BLANK } from './validate';
 import { chatLine, sheetText, type SheetGap } from './sheet';
-import { plainTwin, speechText, unstar } from './words';
+import { isLetter, letterName, plainTwin, speechText, unstar } from './words';
 import { bilingual, type TargetWords } from './bilingual';
 
 export type Presentation =
@@ -192,6 +192,15 @@ const mixed = (text: string, lang: Lang, langs: Langs): Speak[] => (langs.lexico
   ? bilingual(text, lang, langs.targetLang, langs.lexicon) : say(unstar(text), lang));
 const bare = (s: Speak): string => `${s.lang}:${s.text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`;
 
+/** What is read aloud, and which word of a teach card it is (`TeachCard.words`): that tile lights up meanwhile. */
+export interface Spoken extends Speak { word?: number }
+
+/** One word of a teach card, as its tile says it. */
+export function wordSpeak(w: TeachWord, langs: Langs): Speak[] {
+  const text = unstar(w.text);
+  return say(w.say ?? (isLetter(text) ? letterName(text, langs.targetLang) : text), langs.targetLang);
+}
+
 /** The choices of a question that say something when they are touched (the ones with a `say` of their own). */
 export function spokenChoices(q: Question): ChoiceLike[] {
   const all: ChoiceLike[] = q.type === 'mcq' ? q.options : q.type === 'match' ? q.pairs.flatMap(p => [p.left, p.right])
@@ -206,12 +215,13 @@ export function spokenChoices(q: Question): ChoiceLike[] {
  *  option  → `choice.say`, else its text in targetLang (pictures alone: nothing);
  *  passage → its title and text in `passage.lang ?? targetLang` (a chat: one piece per line, without the
  *            names; a gap of a sheet: its word once it shows one, else a short pause);
- *  teach   → title and text in `card.lang ?? promptLang`, `say`, then the example in targetLang;
+ *  teach   → title and text in `card.lang ?? promptLang`, its words one by one (each piece knows its `word`), `say`,
+ *            then the example in targetLang;
  *  note    → the text in promptLang.
  * With `langs.lexicon`, a text in promptLang is cut where it changes language ("Pen es pluma": bilingual.ts).
  * Texts are cleaned for speech (a teach card's stars are not read; × → "por"/"times", blanks, emoji removed).
  */
-export function speakOf(target: SpeakTarget, langs: Langs): Speak[] {
+export function speakOf(target: SpeakTarget, langs: Langs): Spoken[] {
   if ('prompt' in target) {
     const q = target.prompt;
     const out = mixed(q.prompt, q.lang ?? langs.promptLang, langs);
@@ -239,6 +249,7 @@ export function speakOf(target: SpeakTarget, langs: Langs): Speak[] {
   return [
     ...(t.title ? mixed(t.title, lang, langs) : []),
     ...mixed(t.text, lang, langs),
+    ...(t.words ?? []).flatMap((w, word) => wordSpeak(w, langs).map(s => ({ ...s, word }))),
     ...(t.say ? say(t.say.text, t.say.lang) : []),
     ...(t.example ? say(unstar(t.example), langs.targetLang) : []),
   ];

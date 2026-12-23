@@ -5,7 +5,7 @@
  * (`targetWords`), and the words that exist in both languages follow the words beside them. Pure.
  */
 import type { ChoiceLike, ContentPack, Lang, Speak } from '../types';
-import { letterName, speechText, unstar } from './words';
+import { isLetter, letterName, speechText, unstar } from './words';
 
 /** The words some packs use in the language they teach. */
 export interface TargetWords {
@@ -87,6 +87,7 @@ export function targetWords(packs: readonly ContentPack[], target: Lang): Target
   for (const pack of from) {
     walk(pack.units);
     // a question asked in that language: its answers are in it, too (not the pairs: one side may be the translation)
+    for (const u of pack.units) for (const k of u.skills) for (const t of k.teach ?? []) for (const w of t.words ?? []) if (!isLetter(w.text)) read(w.text);
     for (const u of pack.units) for (const k of u.skills) for (const q of k.items ?? []) {
       if (q.lang !== target) continue;
       if (q.type === 'mcq') q.options.forEach(choice);

@@ -33,9 +33,9 @@ export type { Library, ItemEntry } from './library';
 export { checkAnswer, correctAnswer, matchTyped } from './check';
 export type { CheckResult } from './check';
 export {
-  presentQuestion, normalizeChoice, speakOf, spokenChoices, mcqAnswer, matchAnswer, sortAnswer, orderAnswer, spellAnswer, fillAnswer, memoryMatch,
+  presentQuestion, normalizeChoice, speakOf, wordSpeak, spokenChoices, mcqAnswer, matchAnswer, sortAnswer, orderAnswer, spellAnswer, fillAnswer, memoryMatch,
 } from './present';
-export type { Presentation, PresentOptions, SpeakTarget, Langs } from './present';
+export type { Presentation, PresentOptions, SpeakTarget, Spoken, Langs } from './present';
 export { bilingual, targetWords, textSpans } from './bilingual';
 export type { Span, TargetWords } from './bilingual';
 export { sheetOf, sheetText, gapsOf, chatLine } from './sheet';
@@ -55,7 +55,7 @@ export { generatorFacts, makeFactQuestion, factLabel, clockMinutes } from './gen
 export type { Fact, GenContext, Generator } from './generators';
 export {
   numberWord, parseNumberWords, parseNumberAnswer, clockPhrase, digitalTime, normalizeText, stripAccents, speechText, unstar, esHour,
-  typedMatches, plainTwin, fractionWords, formatNumber,
+  typedMatches, plainTwin, fractionWords, formatNumber, isLetter,
 } from './words';
 
 /** The real engine: `LearningApi` plus helpers bound to the current library. */

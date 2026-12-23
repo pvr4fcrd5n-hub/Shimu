@@ -323,6 +323,29 @@ function pen(p: Params): Model {
   return { hard: grip([0, 0, 0.16], h)[0] };
 }
 
+/** One crayon in its paper: a label, two dark bands and the waxy point. */
+function crayon(p: Params): Model {
+  const c = main(p, '#F2706B'), h = new Geo(), R = 0.056, y0 = 0.045, y1 = 0.36;
+  h.turned([[0, 0], [0.042, 0], [0.049, 0.008], [0.05, 0.06]], { c: G(c, 0.2, 0.05) }, 30, 4);
+  h.turned([[0.05, y0], [R, y0 + 0.004], [R, y1 - 0.004], [0.05, y1]], { c: { y: [hi(c, 0.16), hi(c, 0.34)] } }, 30, 4);
+  for (const y of [y0 + 0.026, y1 - 0.026]) h.turned([[R - 0.002, y - 0.009], [R + 0.0024, y - 0.006], [R + 0.0024, y + 0.006], [R - 0.002, y + 0.009]], { c: lo(c, 0.42) }, 30, 2);
+  // the label on two sides, with a star
+  for (const a of [0, PI]) { egg(h, [Math.sin(a) * (R - 0.004), (y0 + y1) / 2, Math.cos(a) * (R - 0.004)], [0.034, 0.082, 0.0095], '#FFF8EA', 22); h.star(0.021, 0.006, { at: [Math.sin(a) * (R + 0.0035), (y0 + y1) / 2, Math.cos(a) * (R + 0.0035)], rot: [0, a, 0], c }); }
+  h.turned([[0.05, y1 - 0.004], [0.05, y1 + 0.022], [0.045, y1 + 0.034], [0.031, y1 + 0.075], [0.021, y1 + 0.104], [0.016, y1 + 0.113], [0, y1 + 0.116]], { c: { y: [lo(c, 0.12), hi(c, 0.1)] } }, 30, 4);
+  return { hard: grip([0, 0, 0.14], h)[0] };
+}
+
+/** A magnifying glass: a wooden handle, a golden hoop and the clear glass with its shine. */
+function magnifier(p: Params): Model {
+  const c = main(p, '#C98B5A'), h = new Geo(), s = new Geo(), Y = 0.36, R = 0.135;
+  h.turned([[0, 0], [0.022, 0], [0.031, 0.01], [0.033, 0.05], [0.026, 0.11], [0.0255, 0.15], [0.022, 0.158]], { c: G(c, 0.26, 0.1) }, 26, 4);
+  h.turned([[0.0235, 0.152], [0.0285, 0.157], [0.0285, 0.176], [0.02, 0.182], [0.0165, 0.215], [0.02, 0.232]], { c: G(GOLD, 0.16, 0.3) }, 24, 3);
+  h.ring(R, 0.0185, { at: [0, Y, 0], rot: [PI / 2, 0, 0], c: Gf(GOLD, q => 0.5 + q.y / 0.32, 0.14, 0.32) }, 44, 12);
+  s.cyl(R, R, 0.012, { at: [0, Y, 0], rot: [PI / 2, 0, 0], c: { y: ['#BDE9FA', '#EAFAFF'] } }, 40);
+  gloss(s, [-0.045, Y + 0.05, 0.0085], [0.016, 0.052, 0.003], [0, 0, -0.75]); gloss(s, [-0.012, Y + 0.078, 0.0085], [0.008, 0.02, 0.003], [0, 0, -0.85]);
+  return { hard: h, soft: s, thumb: { yaw: 0.3 } };
+}
+
 function pot(p: Params): Model {
   const c = main(p, '#F0655F'), h = new Geo(), s = new Geo(), R = 0.25, H = 0.27;
   h.turned([[0, 0], [R - 0.05, 0], [R - 0.012, 0.012], [R, 0.05], [R, 0.16], [R, H - 0.01]], { c: G(c, 0.26, 0.1) }, 44, 4);
@@ -554,5 +577,6 @@ defineModels({
   wo_pants: pants, wo_skirt: skirt, wo_gloves: gloves, wo_watch: watch,
   wo_bathtub: bathtub, wo_toilet: toilet, wo_towel: towel, wo_tooth: tooth,
   wo_bone: bone, wo_cube: cube, wo_pen: sized(0.85, pen), wo_pot: pot, wo_map: sized(0.8, map), wo_web: web,
+  wo_crayon: sized(0.9, crayon), wo_magnifier: magnifier,
   wo_ship: sized(1.2, ship), wo_helicopter: helicopter, wo_rocket: rocket,
 });

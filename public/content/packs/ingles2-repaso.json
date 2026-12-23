@@ -56,9 +56,9 @@
           "title": "Los sonidos D y T",
           "goal": "Distinguir y escribir los sonidos /d/ y /t/ al inicio de una palabra.",
           "teach": [
-            {"title":"El sonido D","text":"La lengua toca arriba, detrás de los dientes, y tu garganta vibra. Pon la mano en tu cuello y siéntelo.","lang":"es","example":"*d*rum, *d*oll, *d*oor, *d*ay","visual":{"kind":"thing","is":"drum"}},
-            {"title":"El sonido T","text":"La lengua va al mismo lugar, pero ahora sale un soplito de aire. Pon la mano frente a tu boca y siéntelo.","lang":"es","example":"*t*able, *t*icket, *t*ap, *t*ree","visual":{"kind":"thing","is":"ticket"}},
-            {"title":"¡Casi iguales!","text":"Algunas palabras solo cambian en ese sonido, y significan otra cosa. Den es la guarida de un animal y ten es el número 10.","lang":"es","example":"*d*en, *t*en, *d*own, *t*own","visual":{"kind":"text","value":"D · T"}}
+            {"title":"El sonido D","text":"La lengua toca arriba, detrás de los dientes. Pon la mano en tu cuello: ¡vibra!","lang":"es","words":[{"text":"*d*rum","means":"tambor","visual":{"kind":"thing","is":"drum"}},{"text":"*d*oll","means":"muñeca","visual":{"kind":"thing","is":"doll"}},{"text":"*d*oor","means":"puerta","visual":{"kind":"thing","is":"door"}},{"text":"*d*onut","means":"dona","visual":{"kind":"thing","is":"donut"}}]},
+            {"title":"El sonido T","text":"La lengua va al mismo lugar, pero sale un soplito de aire. Siéntelo con tu mano.","lang":"es","words":[{"text":"*t*able","means":"mesa","visual":{"kind":"thing","is":"table"}},{"text":"*t*icket","means":"boleto","visual":{"kind":"thing","is":"ticket"}},{"text":"*t*ree","means":"árbol","visual":{"kind":"thing","is":"tree"}},{"text":"*t*owel","means":"toalla","visual":{"kind":"thing","is":"towel"}}]},
+            {"title":"¡Casi iguales!","text":"Cambia un solo sonido y sale otra palabra. Toca una y luego la otra.","lang":"es","words":[{"text":"*d*en","means":"guarida de animal","visual":{"kind":"thing","is":"den"}},{"text":"*t*en","means":"diez","visual":{"kind":"text","value":"10"}},{"text":"*d*own","means":"abajo","visual":{"kind":"thing","is":"down"}},{"text":"*t*own","means":"pueblo","visual":{"kind":"thing","is":"town"}}],"perRow":2}
           ],
           "items": [
             {"id":"d-t-01","type":"mcq","prompt":"Listen. What sound comes first?","lang":"en","level":1,"say":{"text":"drum","lang":"en"},"autoSay":true,"hint":"Repite la palabra en voz alta. ¿Sale un soplito de aire?","options":["D","T","B"],"answer":0,"explain":"Drum (tambor) empieza con D: tu garganta vibra al decirla."},
@@ -82,9 +82,9 @@
           "title": "El orden del abecedario",
           "goal": "Ordenar palabras por el abecedario mirando la primera y la segunda letra.",
           "teach": [
-            {"title":"Siempre en el mismo orden","text":"Las letras siempre van en el mismo orden. Por eso es fácil hallar un nombre en una lista. En inglés no hay ñ.","lang":"es","example":"A, B, C, D, E, F, G","visual":{"kind":"text","value":"A B C"}},
-            {"title":"Mira la primera letra","text":"Para ordenar palabras, compara cómo empiezan. Va primero la que tiene la letra que sale antes.","lang":"es","example":"*a*pple, *b*all, *c*ookie","visual":{"kind":"thing","is":"apple"}},
-            {"title":"¿Empiezan igual?","text":"Si dos palabras empiezan con la misma letra, compara la segunda. La a va antes que la o.","lang":"es","example":"c*a*t, c*o*w","visual":{"kind":"thing","is":"cow"}}
+            {"title":"Siempre en el mismo orden","text":"Las letras siempre van en el mismo orden. En inglés no hay ñ. Tócalas y sigue tú.","lang":"es","words":[{"text":"A"},{"text":"B"},{"text":"C"},{"text":"D"},{"text":"E"},{"text":"F"},{"text":"G"},{"text":"H"},{"text":"I"},{"text":"J"},{"text":"K"},{"text":"L"},{"text":"M"},{"text":"N"},{"text":"O"},{"text":"P"},{"text":"Q"},{"text":"R"},{"text":"S"},{"text":"T"},{"text":"U"},{"text":"V"},{"text":"W"},{"text":"X"},{"text":"Y"},{"text":"Z"}]},
+            {"title":"Mira la primera letra","text":"Para ordenar palabras, mira cómo empiezan. Va primero la letra que sale antes.","lang":"es","words":[{"text":"*a*pple","means":"manzana","visual":{"kind":"thing","is":"apple"}},{"text":"*b*all","means":"pelota","visual":{"kind":"thing","is":"ball"}},{"text":"*c*ookie","means":"galleta","visual":{"kind":"thing","is":"cookie"}}]},
+            {"title":"¿Empiezan igual?","text":"Si empiezan con la misma letra, compara la segunda. La a va antes que la o.","lang":"es","words":[{"text":"c*a*t","means":"gato","visual":{"kind":"thing","is":"cat"}},{"text":"c*o*w","means":"vaca","visual":{"kind":"thing","is":"cow"}}]}
           ],
           "items": [
             {"id":"abc-01","type":"mcq","prompt":"What letter comes next?\nD, E, F, ___","lang":"en","level":1,"hint":"Canta el abecedario en voz bajita.","options":["H","G","J"],"answer":1,"explain":"Después de F sigue G: D, E, F, G."},
@@ -108,9 +108,9 @@
           "title": "Mayúsculas y los días",
           "goal": "Usar mayúscula al empezar, en los nombres, en «I» y en los días de la semana.",
           "teach": [
-            {"title":"Mayúsculas que ya conoces","text":"La primera palabra de una oración empieza con mayúscula. Los nombres de las personas también.","lang":"es","example":"*T*he song is for *M*ía.","visual":{"kind":"thing","is":"music_box"}},
-            {"title":"I siempre es grande","text":"En inglés, yo se escribe I. Siempre va con mayúscula, aunque esté en medio de la oración.","lang":"es","example":"Leo and *I* are friends.","visual":{"kind":"text","value":"I"}},
-            {"title":"Los días, con mayúscula","text":"En español escribimos lunes con minúscula. En inglés, los siete días llevan mayúscula.","lang":"es","example":"*S*unday, *M*onday, *T*uesday, *W*ednesday, *T*hursday, *F*riday, *S*aturday","visual":{"kind":"text","value":"Monday"}}
+            {"title":"Mayúsculas que ya conoces","text":"La primera palabra de una oración lleva mayúscula. Los nombres de las personas también.","lang":"es","words":[{"text":"*L*ook at the cat.","means":"Mira al gato.","visual":{"kind":"thing","is":"cat"}},{"text":"*T*his is *M*ía.","means":"Ella es Mía.","visual":{"kind":"thing","is":"sister"}}]},
+            {"title":"I siempre es grande","text":"En inglés, yo se escribe I. Va con mayúscula aunque esté en medio de la oración.","lang":"es","words":[{"text":"*I* am here.","means":"Yo estoy aquí.","visual":{"kind":"thing","is":"i_am"}},{"text":"Leo and *I* are friends.","means":"Leo y yo somos amigos.","visual":{"kind":"thing","is":"we"}}]},
+            {"title":"Los días, con mayúscula","text":"En español escribimos lunes con minúscula. En inglés, los siete días llevan mayúscula.","lang":"es","words":[{"text":"*S*unday","means":"domingo"},{"text":"*M*onday","means":"lunes"},{"text":"*T*uesday","means":"martes"},{"text":"*W*ednesday","means":"miércoles"},{"text":"*T*hursday","means":"jueves"},{"text":"*F*riday","means":"viernes"},{"text":"*S*aturday","means":"sábado"}]}
           ],
           "items": [
             {"id":"days-01","type":"mcq","prompt":"Choose the right word.\nWe have art class on ___.","lang":"en","level":1,"options":["monday","Monday","MonDay"],"answer":1,"explain":"En inglés los días empiezan con mayúscula: Monday."},
@@ -134,9 +134,9 @@
           "title": "Palabras que nombran",
           "goal": "Reconocer sustantivos en inglés: personas, lugares, animales y cosas.",
           "teach": [
-            {"title":"¿Qué es un noun?","text":"Un noun es una palabra que nombra. Puede nombrar una persona, un lugar, un animal o una cosa.","lang":"es","example":"teacher, beach, dog, kite","visual":{"kind":"thing","is":"kite"}},
-            {"title":"Personas y lugares","text":"Unos nouns nombran a personas y otros nombran lugares. ¡No los confundas!","lang":"es","example":"The *farmer* works on the *farm*.","visual":{"kind":"thing","is":"farm"}},
-            {"title":"¿Cómo los encuentro?","text":"Pregúntate quién, dónde o qué cosa. Las palabras de acción, como eat o sing, no nombran: dicen qué se hace.","lang":"es","example":"The *baby* eats a *banana*.","visual":{"kind":"thing","is":"banana"}}
+            {"title":"¿Qué es un noun?","text":"Un noun es una palabra que nombra: una persona, un lugar, un animal o una cosa.","lang":"es","words":[{"text":"baby","means":"bebé (persona)","visual":{"kind":"thing","is":"baby"}},{"text":"beach","means":"playa (lugar)","visual":{"kind":"thing","is":"beach"}},{"text":"dog","means":"perro (animal)","visual":{"kind":"thing","is":"dog"}},{"text":"kite","means":"papalote (cosa)","visual":{"kind":"thing","is":"kite"}}]},
+            {"title":"Personas y lugares","text":"Unos nouns nombran a personas y otros nombran lugares. ¡No los confundas!","lang":"es","words":[{"text":"farmer","means":"granjero","visual":{"kind":"thing","is":"farmer"}},{"text":"farm","means":"granja","visual":{"kind":"thing","is":"farm"}},{"text":"teacher","means":"maestra, maestro","visual":{"kind":"thing","is":"teacher"}},{"text":"school","means":"escuela","visual":{"kind":"thing","is":"school"}},{"text":"chef","means":"persona que cocina","visual":{"kind":"thing","is":"chef"}},{"text":"restaurant","means":"restaurante","visual":{"kind":"thing","is":"restaurant"}}],"perRow":2},
+            {"title":"¿Cómo los encuentro?","text":"Pregúntate quién, dónde o qué cosa. Eat y sing no nombran: dicen qué se hace.","lang":"es","words":[{"text":"The *baby* eats a *banana*.","means":"El bebé come un plátano.","visual":{"kind":"thing","is":"banana"}},{"text":"*Lupe* sings at *school*.","means":"Lupe canta en la escuela.","visual":{"kind":"thing","is":"sing"}}]}
           ],
           "items": [
             {"id":"nouns-01","type":"sort","prompt":"Put them in the right basket.","lang":"en","level":1,"groups":[{"label":"Animals","items":[{"text":"duck","visual":{"kind":"thing","is":"duck"},"say":{"text":"duck","lang":"en"}},{"text":"horse","visual":{"kind":"thing","is":"horse"},"say":{"text":"horse","lang":"en"}},{"text":"frog","visual":{"kind":"thing","is":"frog"},"say":{"text":"frog","lang":"en"}}]},{"label":"Things","items":[{"text":"kite","visual":{"kind":"thing","is":"kite"},"say":{"text":"kite","lang":"en"}},{"text":"lamp","visual":{"kind":"thing","is":"lamp"},"say":{"text":"lamp","lang":"en"}},{"text":"cup","visual":{"kind":"thing","is":"cup"},"say":{"text":"cup","lang":"en"}}]}],"explain":"Duck, horse y frog son animales. Kite, lamp y cup son cosas."},
@@ -160,9 +160,9 @@
           "title": "A, an, the",
           "goal": "Elegir entre «a», «an» y «the».",
           "teach": [
-            {"title":"A","text":"A quiere decir un o una. Úsala cuando la palabra que sigue empieza con sonido de consonante.","lang":"es","example":"*a* book, *a* tree, *a* robot","visual":{"kind":"thing","is":"robot"}},
-            {"title":"An","text":"An también quiere decir un o una. Úsala cuando la palabra que sigue empieza con sonido de vocal.","lang":"es","example":"*an* apple, *an* egg, *an* umbrella","visual":{"kind":"thing","is":"umbrella"}},
-            {"title":"The","text":"The quiere decir el o la. Úsala cuando ya sabemos de cuál hablamos: hay solo uno, o ya lo mencionamos.","lang":"es","example":"*The* sun is hot. I have a dog. *The* dog is brown.","visual":{"kind":"thing","is":"sun"}}
+            {"title":"A","text":"A es un o una. Úsala cuando la palabra que sigue empieza con sonido de consonante.","lang":"es","words":[{"text":"*a* book","means":"un libro","visual":{"kind":"thing","is":"book"}},{"text":"*a* tree","means":"un árbol","visual":{"kind":"thing","is":"tree"}},{"text":"*a* robot","means":"un robot","visual":{"kind":"thing","is":"robot"}},{"text":"*a* cow","means":"una vaca","visual":{"kind":"thing","is":"cow"}}]},
+            {"title":"An","text":"An también es un o una. Úsala cuando la palabra que sigue empieza con sonido de vocal.","lang":"es","words":[{"text":"*an* apple","means":"una manzana","visual":{"kind":"thing","is":"apple"}},{"text":"*an* owl","means":"un búho","visual":{"kind":"thing","is":"owl"}},{"text":"*an* orange","means":"una naranja","visual":{"kind":"thing","is":"orange"}},{"text":"*an* umbrella","means":"un paraguas","visual":{"kind":"thing","is":"umbrella"}}]},
+            {"title":"The","text":"The es el o la. Úsala si hay solo uno, o si ya sabemos de cuál hablamos.","lang":"es","words":[{"text":"*The* sun is hot.","means":"El sol está caliente.","visual":{"kind":"thing","is":"sun"}},{"text":"I have *a* dog.","means":"Tengo un perro.","visual":{"kind":"thing","is":"dog"}},{"text":"*The* dog is happy.","means":"El perro está feliz.","visual":{"kind":"thing","is":"dog"}}]}
           ],
           "items": [
             {"id":"a-an-the-01","type":"mcq","prompt":"Look and choose.","lang":"en","level":1,"visual":{"kind":"thing","is":"apple"},"options":["an apple","a apple","an apples"],"answer":0,"explain":"Apple empieza con vocal, por eso decimos an apple. Y es solo una."},
@@ -184,7 +184,7 @@
           "title": "Lectura del show de talentos",
           "goal": "Leer dos textos cortos y contestar quién, por qué, en qué se parecen y en qué son diferentes.",
           "teach": [
-            {"title":"Both y but","text":"Both quiere decir los dos: sirve para lo que es igual. But quiere decir pero: sirve para lo que es diferente.","lang":"es","example":"*Both* dogs are big, *but* one is very old.","visual":{"kind":"thing","is":"milk"}},
+            {"title":"Both y but","text":"Both quiere decir los dos: lo que es igual. But quiere decir pero: lo que es diferente.","lang":"es","words":[{"text":"They are *both* happy.","means":"Los dos están felices.","visual":{"kind":"thing","is":"they"}},{"text":"A cat can run, *but* it can't fly.","means":"Un gato puede correr, pero no puede volar.","visual":{"kind":"thing","is":"cat"}}]},
             {"title":"Regresa al texto","text":"Primero lee todo con calma. Después, con cada pregunta, regresa y busca la parte que te da la respuesta.","lang":"es","example":"Who? Where? Why?","visual":{"kind":"thing","is":"book"}}
           ],
           "items": [
@@ -214,9 +214,9 @@
           "title": "Los sonidos N y NK",
           "goal": "Distinguir /n/ y /nk/, y leer la k callada de «knife».",
           "teach": [
-            {"title":"El sonido N","text":"La N suena como en español: la lengua toca arriba, detrás de los dientes.","lang":"es","example":"*n*est, *n*uts, su*n*","visual":{"kind":"thing","is":"nest"}},
-            {"title":"La k callada","text":"Cuando una palabra empieza con kn, la k se queda calladita. Solo se oye la n.","lang":"es","example":"*kn*ife, *kn*ee, *kn*ot","visual":{"kind":"thing","is":"knife"}},
-            {"title":"El sonido NK","text":"NK va al final de la palabra. Suena como la nc de banco: termina con una k cortita.","lang":"es","example":"ba*nk*, pi*nk*, sku*nk*, dri*nk*","visual":{"kind":"thing","is":"skunk"}}
+            {"title":"El sonido N","text":"La N suena como en español: la lengua toca arriba, detrás de los dientes.","lang":"es","words":[{"text":"*n*est","means":"nido","visual":{"kind":"thing","is":"nest"}},{"text":"*n*uts","means":"nueces","visual":{"kind":"thing","is":"nuts"}},{"text":"su*n*","means":"sol","visual":{"kind":"thing","is":"sun"}}]},
+            {"title":"La k callada","text":"Cuando una palabra empieza con kn, la k se queda calladita. Solo se oye la n.","lang":"es","words":[{"text":"*kn*ife","means":"cuchillo","visual":{"kind":"thing","is":"knife"}},{"text":"*kn*ot","means":"nudo","visual":{"kind":"thing","is":"knot"}},{"text":"*kn*ee","means":"rodilla","visual":{"kind":"thing","is":"knee"}}]},
+            {"title":"El sonido NK","text":"NK va al final de la palabra. Suena como la nc de banco: termina con una k cortita.","lang":"es","words":[{"text":"pi*nk*","means":"rosa","visual":{"kind":"thing","is":"pink"}},{"text":"sku*nk*","means":"zorrillo","visual":{"kind":"thing","is":"skunk"}},{"text":"dri*nk*","means":"bebida","visual":{"kind":"thing","is":"drink"}},{"text":"ba*nk*","means":"banco","visual":{"kind":"thing","is":"bank"}}]}
           ],
           "items": [
             {"id":"n-nk-01","type":"mcq","prompt":"Which letter is silent?\nknife","lang":"en","level":1,"visual":{"kind":"thing","is":"knife"},"say":{"text":"knife","lang":"en"},"options":["N","F","K"],"answer":2,"explain":"En knife (cuchillo) la k no suena. Empezamos con la n."},
@@ -239,9 +239,9 @@
           "title": "I, you, he, she, it, we, they",
           "goal": "Cambiar un nombre por su pronombre.",
           "teach": [
-            {"title":"He y she","text":"En lugar de repetir un nombre, usa un pronombre. He es él y she es ella.","lang":"es","example":"*He* is Leo. *She* is Ana.","visual":{"kind":"picture","id":"she-he"}},
-            {"title":"It","text":"It sirve para una sola cosa o un solo animal. En español casi no lo decimos, pero en inglés hace falta.","lang":"es","example":"Look at the snail. *It* is very slow.","visual":{"kind":"thing","is":"snail"}},
-            {"title":"We y they","text":"We es nosotros: tú estás en el grupo. They es ellos o ellas: hablas de otros. ¡También sirve para cosas y animales!","lang":"es","example":"Mía and I sing. *We* sing. The bees fly. *They* fly.","visual":{"kind":"thing","is":"bee"}}
+            {"title":"He y she","text":"En lugar de repetir un nombre, usa un pronombre. He es él y she es ella.","lang":"es","words":[{"text":"*He* is Leo.","means":"Él es Leo."},{"text":"*She* is Ana.","means":"Ella es Ana."}],"visual":{"kind":"picture","id":"she-he"}},
+            {"title":"It","text":"It es para una sola cosa o un solo animal. En español casi no se dice, pero en inglés sí.","lang":"es","words":[{"text":"*It* is a snail.","means":"Es un caracol.","visual":{"kind":"thing","is":"snail"}},{"text":"*It* is sunny.","means":"Está soleado.","visual":{"kind":"thing","is":"sun"}}]},
+            {"title":"We y they","text":"We es nosotros: tú estás en el grupo. They es para otros: personas, animales o cosas.","lang":"es","words":[{"text":"Leo and I are here. *We* are here.","means":"Leo y yo estamos aquí.","visual":{"kind":"thing","is":"we"}},{"text":"Beto and Lupe are here. *They* are here.","means":"Beto y Lupe están aquí.","visual":{"kind":"thing","is":"they"}},{"text":"*They* are books.","means":"Son libros.","visual":{"kind":"thing","is":"books"}}]}
           ],
           "items": [
             {"id":"pronouns-01","type":"mcq","prompt":"Choose the right word.\nAna is my friend. ___ is funny.","lang":"en","level":1,"options":["He","She","They"],"answer":1,"explain":"Ana es una niña: she (ella)."},
@@ -263,9 +263,9 @@
           "title": "Am, is, are y was, were",
           "goal": "Usar «am, is, are» para ahora y «was, were» para antes.",
           "teach": [
-            {"title":"Ahora: am, is, are","text":"I va con am. He, she e it van con is. You, we y they van con are.","lang":"es","example":"I *am* here. She *is* here. We *are* here.","visual":{"kind":"thing","is":"sun"}},
-            {"title":"Antes: was, were","text":"Para hablar de ayer, am e is cambian a was, y are cambia a were.","lang":"es","example":"Yesterday I *was* at home. They *were* at the park.","visual":{"kind":"thing","is":"moon"}},
-            {"title":"Busca la pista del tiempo","text":"Today y now hablan de ahora. Yesterday y last night hablan de antes.","lang":"es","example":"*Now* it is sunny. *Yesterday* it was cloudy.","visual":{"kind":"thing","is":"cloud"}}
+            {"title":"Am, is y are son de ahora","text":"I va con am. He, she e it van con is. You, we y they van con are.","lang":"es","words":[{"text":"I *am* here.","means":"Yo estoy aquí.","visual":{"kind":"thing","is":"i_am"}},{"text":"She *is* here.","means":"Ella está aquí.","visual":{"kind":"thing","is":"she"}},{"text":"We *are* here.","means":"Nosotros estamos aquí.","visual":{"kind":"thing","is":"we"}}]},
+            {"title":"Was y were son de antes","text":"Para hablar de antes, am e is cambian a was, y are cambia a were.","lang":"es","words":[{"text":"I *am*","means":"yo estoy"},{"text":"I *was*","means":"yo estaba"},{"text":"she *is*","means":"ella está"},{"text":"she *was*","means":"ella estaba"},{"text":"they *are*","means":"ellos están"},{"text":"they *were*","means":"ellos estaban"}],"perRow":2},
+            {"title":"Busca la pista del tiempo","text":"Today y now hablan de ahora. Yesterday y last night hablan de antes.","lang":"es","words":[{"text":"today","means":"hoy"},{"text":"yesterday","means":"ayer"},{"text":"now","means":"ahora"},{"text":"last night","means":"anoche"}],"perRow":2,"example":"*Now* it is sunny. *Yesterday* it was cloudy."}
           ],
           "items": [
             {"id":"be-01","type":"mcq","prompt":"Choose the right word.\nI ___ in the forest now.","lang":"en","level":1,"options":["is","am","are"],"answer":1,"explain":"Now es ahora, y con I usamos am: I am in the forest now."},
@@ -288,9 +288,9 @@
           "title": "There is y there are",
           "goal": "Decir y preguntar qué hay: «there is» para uno, «there are» para varios.",
           "teach": [
-            {"title":"There is","text":"There is quiere decir hay, cuando hablas de una sola cosa.","lang":"es","example":"There *is* a nest in the tree.","visual":{"kind":"thing","is":"nest"}},
-            {"title":"There are","text":"There are también quiere decir hay, pero cuando hablas de dos o más.","lang":"es","example":"There *are* seven days in a week.","visual":{"kind":"text","value":"7"}},
-            {"title":"Preguntar y contestar","text":"Para preguntar, is o are pasa al principio. Para decir que no hay, usa isn't o aren't.","lang":"es","example":"*Is there* a wolf? No, there *isn't*. *Are there* bees? Yes, there *are*.","visual":{"kind":"thing","is":"wolf"}}
+            {"title":"There is","text":"There is quiere decir hay, cuando hablas de una sola cosa.","lang":"es","words":[{"text":"There *is* a nest.","means":"Hay un nido.","visual":{"kind":"thing","is":"nest"}},{"text":"There *is* a cat in the box.","means":"Hay un gato en la caja.","visual":{"kind":"thing","is":"in_box"}}]},
+            {"title":"There are","text":"There are también quiere decir hay, pero cuando hablas de dos o más.","lang":"es","words":[{"text":"There *are* two teeth.","means":"Hay dos dientes.","visual":{"kind":"thing","is":"teeth"}},{"text":"There *are* seven days in a week.","means":"Hay siete días en una semana.","visual":{"kind":"text","value":"7"}}]},
+            {"title":"Preguntar y contestar","text":"Para preguntar, is o are va al principio. Para decir que no hay, usa isn't o aren't.","lang":"es","words":[{"text":"*Is there* a wolf?","means":"¿Hay un lobo?","visual":{"kind":"thing","is":"wolf"}},{"text":"No, there *isn't*.","means":"No, no hay."},{"text":"*Are there* any books?","means":"¿Hay libros?","visual":{"kind":"thing","is":"books"}},{"text":"Yes, there *are*.","means":"Sí hay."}]}
           ],
           "items": [
             {"id":"there-is-01","type":"mcq","prompt":"Look at the picture. Choose the right word.\nThere ___ an owl.","lang":"en","level":1,"visual":{"kind":"picture","id":"quiet-forest"},"options":["is","are","am"],"answer":0,"explain":"Hay un solo búho: there is an owl."},
@@ -313,9 +313,9 @@
           "title": "¿Dónde está?",
           "goal": "Decir dónde está algo: in, on, under, next to, behind, in front of, between.",
           "teach": [
-            {"title":"In, on, under","text":"In es dentro, on es encima y under es debajo.","lang":"es","example":"The milk is *in* the cup. The cup is *on* the table. My feet are *under* the table!","visual":{"kind":"thing","is":"cup"}},
-            {"title":"Behind, in front of","text":"Behind es detrás. In front of es enfrente, delante.","lang":"es","example":"The rabbit is *behind* the log. The snail is *in front of* the log.","visual":{"kind":"picture","id":"log-forest"}},
-            {"title":"Next to, between","text":"Next to es junto a algo, a su lado. Between es en medio de dos.","lang":"es","example":"You are *next to* a friend. *B* is *between* *A* and *C*.","visual":{"kind":"text","value":"A B C"}}
+            {"title":"In, on, under","text":"Toca cada dibujo y fíjate dónde está el gato.","lang":"es","words":[{"text":"in","means":"dentro","visual":{"kind":"thing","is":"in_box"}},{"text":"on","means":"encima","visual":{"kind":"thing","is":"on_table"}},{"text":"under","means":"debajo","visual":{"kind":"thing","is":"under_table"}}]},
+            {"title":"Behind, in front of","text":"Mira la caja y busca al gato. In front of son tres palabras que van juntas.","lang":"es","words":[{"text":"behind","means":"detrás","visual":{"kind":"thing","is":"behind_box"}},{"text":"in front of","means":"enfrente","visual":{"kind":"thing","is":"in_front_of_box"}}]},
+            {"title":"Next to, between","text":"Next to es a un lado de algo. Between es en medio de dos.","lang":"es","words":[{"text":"next to","means":"junto a","visual":{"kind":"thing","is":"next_to_box"}},{"text":"between","means":"en medio de","visual":{"kind":"thing","is":"between_boxes"}}]}
           ],
           "items": [
             {"id":"where-01","type":"mcq","prompt":"Look at the picture.\nWhere is the cat?","lang":"en","level":1,"visual":{"kind":"picture","id":"toy-bedroom"},"options":["On the table","Under the table","In the box"],"answer":1,"explain":"El gato está debajo de la mesa: under the table."},
@@ -337,8 +337,8 @@
           "title": "Lectura del bosque",
           "goal": "Leer sobre animales del bosque: qué sonidos hacen, qué tienen y qué pueden hacer.",
           "teach": [
-            {"title":"Los sonidos de los animales","text":"En inglés cada animal tiene su palabra para el sonido que hace. ¡Imítalos!","lang":"es","example":"An owl *hoots*. A wolf *howls*. A snake *hisses*. A bear *growls*.","visual":{"kind":"thing","is":"owl"}},
-            {"title":"Describir un animal","text":"Para describir un animal di qué tiene (has), qué puede hacer (can) y qué come (eats).","lang":"es","example":"A squirrel *has* a big tail. It *can* climb. It *eats* nuts.","visual":{"kind":"thing","is":"squirrel"}}
+            {"title":"Los sonidos de los animales","text":"En inglés cada animal tiene su palabra para el sonido que hace. ¡Imítalos!","lang":"es","words":[{"text":"An owl *hoots*.","means":"El búho hace «uuu».","visual":{"kind":"thing","is":"owl"}},{"text":"A wolf *howls*.","means":"El lobo aúlla.","visual":{"kind":"thing","is":"wolf"}},{"text":"A snake *hisses*.","means":"La serpiente hace «sss».","visual":{"kind":"thing","is":"snake"}},{"text":"A bear *growls*.","means":"El oso gruñe.","visual":{"kind":"thing","is":"bear"}},{"text":"A frog *croaks*.","means":"La rana croa.","visual":{"kind":"thing","is":"frog"}}]},
+            {"title":"Describir un animal","text":"Di qué tiene (has), qué puede hacer (can) y qué come (eats).","lang":"es","words":[{"text":"A squirrel *has* a big tail.","means":"La ardilla tiene una cola grande.","visual":{"kind":"thing","is":"squirrel"}},{"text":"It *can* climb.","means":"Puede trepar."},{"text":"It *eats* nuts.","means":"Come nueces.","visual":{"kind":"thing","is":"nuts"}}]}
           ],
           "items": [
             {"id":"forest-01","type":"mcq","prompt":"When do Lupe and Grandma walk?","lang":"en","level":1,"passage":"loud-noise","options":["At night","In the morning","After lunch"],"answer":0,"explain":"El texto dice: in the forest at night. Por eso llevan un farolito."},
@@ -367,9 +367,9 @@
           "title": "Los sonidos S y F",
           "goal": "Distinguir y escribir los sonidos S y F, también con C y con PH.",
           "teach": [
-            {"title":"La S","text":"Junta los dientes y deja salir el aire, como una serpiente.","example":"*s*nake, *s*pider, *s*un","visual":{"kind":"thing","is":"snake"},"lang":"es"},
-            {"title":"La S con disfraz","text":"El sonido S también se escribe con SS al final y con C antes de E o de I.","example":"dre*ss*, ki*ss*, pen*c*il, prin*c*e","visual":{"kind":"thing","is":"pencil"},"lang":"es"},
-            {"title":"La F","text":"Pon los dientes de arriba sobre el labio de abajo y sopla. A veces la F se escribe con PH.","example":"*f*ish, *f*an, *ph*one, dol*ph*in","visual":{"kind":"thing","is":"dolphin"},"lang":"es"}
+            {"title":"La S","text":"Junta los dientes y deja salir el aire, como una serpiente.","lang":"es","words":[{"text":"*s*nake","means":"serpiente","visual":{"kind":"thing","is":"snake"}},{"text":"*s*pider","means":"araña","visual":{"kind":"thing","is":"spider"}},{"text":"*s*un","means":"sol","visual":{"kind":"thing","is":"sun"}},{"text":"*s*ocks","means":"calcetines","visual":{"kind":"thing","is":"socks"}}]},
+            {"title":"La S con disfraz","text":"El sonido S también se escribe con SS al final y con C antes de E o de I.","lang":"es","words":[{"text":"dre*ss*","means":"vestido","visual":{"kind":"thing","is":"dress"}},{"text":"ki*ss*","means":"beso","visual":{"kind":"thing","is":"kiss"}},{"text":"pen*c*il","means":"lápiz","visual":{"kind":"thing","is":"pencil"}},{"text":"prin*c*e","means":"príncipe","visual":{"kind":"thing","is":"prince"}}]},
+            {"title":"La F","text":"Pon los dientes de arriba sobre el labio de abajo y sopla. A veces se escribe con PH.","lang":"es","words":[{"text":"*f*ish","means":"pez","visual":{"kind":"thing","is":"fish"}},{"text":"*f*an","means":"abanico","visual":{"kind":"thing","is":"fan"}},{"text":"*ph*one","means":"teléfono","visual":{"kind":"thing","is":"phone"}},{"text":"dol*ph*in","means":"delfín","visual":{"kind":"thing","is":"dolphin"}}]}
           ],
           "items": [
             {"id":"s-f-01","type":"mcq","prompt":"Listen. What sound comes first?","lang":"en","level":1,"say":{"text":"fish","lang":"en"},"autoSay":true,"options":["S","F","P"],"answer":1,"explain":"Fish empieza con F: los dientes tocan el labio de abajo."},
@@ -393,9 +393,9 @@
           "title": "Punto, pregunta y sorpresa",
           "goal": "Terminar cada oración con punto, signo de pregunta o de admiración.",
           "teach": [
-            {"title":"El punto","text":"Una oración que cuenta algo termina con punto.","example":"I have a bike*.*","visual":{"kind":"thing","is":"bike"},"lang":"es"},
-            {"title":"La pregunta","text":"En inglés la pregunta lleva un solo signo, al final. Muchas empiezan con What, Who, Where, Can o Is.","example":"Where is my hat*?*","visual":{"kind":"thing","is":"hat"},"lang":"es"},
-            {"title":"La sorpresa","text":"Cuando algo te sorprende o te emociona, usa el signo de admiración. También va solo al final.","example":"Wow, a rainbow*!*","visual":{"kind":"thing","is":"rainbow"},"lang":"es"}
+            {"title":"El punto","text":"Una oración que cuenta algo termina con punto.","lang":"es","words":[{"text":"I have a bike*.*","means":"Tengo una bici.","visual":{"kind":"thing","is":"bike"}},{"text":"This is my little dog*.*","means":"Este es mi perrito.","visual":{"kind":"thing","is":"dog"}}]},
+            {"title":"La pregunta","text":"En inglés la pregunta lleva un solo signo, al final. Mira cómo empiezan muchas.","lang":"es","words":[{"text":"*What* is this*?*","means":"¿Qué es esto?"},{"text":"*Who* is he*?*","means":"¿Quién es él?","visual":{"kind":"thing","is":"he"}},{"text":"*Where* is my book*?*","means":"¿Dónde está mi libro?","visual":{"kind":"thing","is":"book"}},{"text":"*Can* you jump*?*","means":"¿Puedes saltar?","visual":{"kind":"thing","is":"jump"}},{"text":"*Is* it a duck*?*","means":"¿Es un pato?","visual":{"kind":"thing","is":"duck"}}]},
+            {"title":"La sorpresa","text":"Si algo te sorprende o te emociona, usa el signo de admiración. También va solo al final.","lang":"es","words":[{"text":"Wow, a big rainbow*!*","means":"¡Guau, un arcoíris grande!","visual":{"kind":"thing","is":"rainbow"}},{"text":"I love pizza*!*","means":"¡Me encanta la pizza!","visual":{"kind":"thing","is":"pizza"}}]}
           ],
           "items": [
             {"id":"marks-01","type":"mcq","prompt":"What goes at the end?\nWhere is my pencil","lang":"en","level":1,"visual":{"kind":"thing","is":"pencil"},"hint":"La oración empieza con Where. ¿Cuenta algo o pregunta algo?","options":[{"text":".","say":{"text":"period","lang":"en"}},{"text":"?","say":{"text":"question mark","lang":"en"}},{"text":"!","say":{"text":"exclamation point","lang":"en"}}],"answer":1,"explain":"Where pregunta dónde está algo. Lleva signo de pregunta."},
@@ -418,9 +418,9 @@
           "title": "Decir que no",
           "goal": "Hacer oraciones negativas con isn't, aren't, don't, doesn't y can't.",
           "teach": [
-            {"title":"Isn't y aren't","text":"Para decir que no con is y are, se agrega not. Juntos quedan cortos: isn't y aren't.","example":"The cat *isn't* big. The cats *aren't* big.","visual":{"kind":"thing","is":"cat"},"lang":"es"},
-            {"title":"Don't y doesn't","text":"Con otros verbos se usa don't. Con he, she o it se usa doesn't, y el verbo pierde la S.","example":"I *don't* like milk. She *doesn't* like milk.","visual":{"kind":"thing","is":"milk"},"lang":"es"},
-            {"title":"Can't","text":"Can't quiere decir que alguien no puede. Es igual para todos.","example":"A cow *can't* fly.","visual":{"kind":"thing","is":"cow"},"lang":"es"}
+            {"title":"Isn't y aren't","text":"Para decir que no, is y not se juntan: isn't. También are y not: aren't.","lang":"es","words":[{"text":"The cat *isn't* big.","means":"El gato no es grande.","visual":{"kind":"thing","is":"cat"}},{"text":"The books *aren't* big.","means":"Los libros no son grandes.","visual":{"kind":"thing","is":"books"}}]},
+            {"title":"Don't y doesn't","text":"Con otros verbos usa don't. Con he, she o it usa doesn't, y el verbo pierde la S.","lang":"es","words":[{"text":"I *don't* like milk.","means":"A mí no me gusta la leche.","visual":{"kind":"thing","is":"i_am"}},{"text":"She like*s* milk.","means":"A ella le gusta la leche.","visual":{"kind":"thing","is":"she"}},{"text":"She *doesn't* like milk.","means":"A ella no le gusta la leche.","visual":{"kind":"thing","is":"she"}}]},
+            {"title":"Can't","text":"Can't quiere decir que alguien no puede. Es igual para todos.","lang":"es","words":[{"text":"A cow *can't* fly.","means":"La vaca no puede volar.","visual":{"kind":"thing","is":"cow"}},{"text":"I *can't* fly.","means":"Yo no puedo volar.","visual":{"kind":"thing","is":"i_am"}},{"text":"They *can't* fly.","means":"Ellos no pueden volar.","visual":{"kind":"thing","is":"they"}}]}
           ],
           "items": [
             {"id":"not-01","type":"match","prompt":"Find the pairs.","lang":"en","level":1,"pairs":[{"left":{"text":"is not","say":{"text":"is not","lang":"en"}},"right":{"text":"isn't","say":{"text":"isn't","lang":"en"}}},{"left":{"text":"are not","say":{"text":"are not","lang":"en"}},"right":{"text":"aren't","say":{"text":"aren't","lang":"en"}}},{"left":{"text":"does not","say":{"text":"does not","lang":"en"}},"right":{"text":"doesn't","say":{"text":"doesn't","lang":"en"}}},{"left":{"text":"cannot","say":{"text":"cannot","lang":"en"}},"right":{"text":"can't","say":{"text":"can't","lang":"en"}}}],"explain":"En la forma corta, el apóstrofo ocupa el lugar de las letras que se quitan."},
@@ -443,9 +443,9 @@
           "title": "¿Qué hora es?",
           "goal": "Leer el reloj en inglés y decir en qué parte del día pasa algo.",
           "teach": [
-            {"title":"En punto y media hora","text":"Si la manecilla grande está en el 12, di o'clock. Si está en el 6, di half past: ya pasó media hora.","example":"It's *half past* three.","visual":{"kind":"clock","h":3,"m":30},"lang":"es"},
-            {"title":"Los cuartos","text":"Quarter past: ya pasaron 15 minutos. Quarter to: faltan 15 minutos para la hora que viene.","example":"It's *quarter to* four.","visual":{"kind":"clock","h":3,"m":45},"lang":"es"},
-            {"title":"Las partes del día","text":"Se dice in the morning e in the afternoon. Con la noche cambia: at night.","example":"I sleep *at night*.","visual":{"kind":"thing","is":"moon"},"lang":"es"}
+            {"title":"En punto y media hora","text":"Con la manecilla grande en el 12, di o'clock. En el 6, di half past: ya pasó media hora.","lang":"es","words":[{"text":"It's three *o'clock*.","means":"Son las tres.","visual":{"kind":"clock","h":3,"m":0}},{"text":"It's *half past* three.","means":"Son las tres y media.","visual":{"kind":"clock","h":3,"m":30}}]},
+            {"title":"Los cuartos","text":"Quarter past: ya pasaron 15 minutos. Quarter to: faltan 15 para la hora que viene.","lang":"es","words":[{"text":"It's *quarter past* three.","means":"Son las tres y cuarto.","visual":{"kind":"clock","h":3,"m":15}},{"text":"It's *quarter to* four.","means":"Faltan quince para las cuatro.","visual":{"kind":"clock","h":3,"m":45}}]},
+            {"title":"Las partes del día","text":"Se dice in the morning e in the afternoon. Con la noche cambia y es at night.","lang":"es","words":[{"text":"I run *in the* morning.","means":"Yo corro en la mañana.","visual":{"kind":"thing","is":"morning"}},{"text":"I read *in the* afternoon.","means":"Yo leo en la tarde.","visual":{"kind":"thing","is":"afternoon"}},{"text":"I sleep *at* night.","means":"Yo duermo en la noche.","visual":{"kind":"thing","is":"night"}}]}
           ],
           "items": [
             {"id":"time-01","type":"tf","prompt":"Look at the clock. Is it right?\nIt's seven o'clock.","lang":"en","level":1,"words":"yes","visual":{"kind":"clock","h":7,"m":0},"answer":true,"explain":"Sí: la manecilla grande está en el 12 y la chica en el 7."},
@@ -498,9 +498,9 @@
           "title": "Los sonidos B y V",
           "goal": "Distinguir y escribir los sonidos B y V en inglés.",
           "teach": [
-            {"title":"La B","text":"Junta los dos labios y ábrelos de golpe, como una burbuja que truena.","example":"*b*all, *b*aby, ra*bb*it","visual":{"kind":"thing","is":"ball"},"lang":"es"},
-            {"title":"La V","text":"Pon los dientes de arriba sobre el labio de abajo y haz que vibre. Los labios no se juntan.","example":"*v*an, *v*ideo, ca*v*e","visual":{"kind":"thing","is":"van"},"lang":"es"},
-            {"title":"No son iguales","text":"En español B y V suenan igual. En inglés, si cambias el sonido, cambia la palabra.","example":"This *b*erry is *v*ery good.","visual":{"kind":"thing","is":"strawberry"},"lang":"es"}
+            {"title":"La B","text":"Junta los dos labios y ábrelos de golpe, como una burbuja que truena.","lang":"es","words":[{"text":"*b*all","means":"pelota","visual":{"kind":"thing","is":"ball"}},{"text":"*b*aby","means":"bebé","visual":{"kind":"thing","is":"baby"}},{"text":"*b*us","means":"camión","visual":{"kind":"thing","is":"bus"}},{"text":"ra*bb*it","means":"conejo","visual":{"kind":"thing","is":"rabbit"}}]},
+            {"title":"La V","text":"Pon los dientes de arriba sobre el labio de abajo y haz que vibre. No juntes los labios.","lang":"es","words":[{"text":"*v*an","means":"camioneta","visual":{"kind":"thing","is":"van"}},{"text":"*v*ase","means":"florero","visual":{"kind":"thing","is":"vase"}},{"text":"*v*ideo","means":"video","visual":{"kind":"thing","is":"video"}},{"text":"ca*v*e","means":"cueva","visual":{"kind":"thing","is":"cave"}}]},
+            {"title":"No son iguales","text":"En español B y V suenan igual. En inglés, si cambias el sonido, cambia la palabra.","lang":"es","words":[{"text":"*b*oat","means":"barco","visual":{"kind":"thing","is":"boat"}},{"text":"*v*ote","means":"votar","visual":{"kind":"thing","is":"vote"}},{"text":"*b*est","means":"el mejor, la mejor","visual":{"kind":"thing","is":"trophy"}},{"text":"*v*est","means":"chaleco","visual":{"kind":"thing","is":"vest"}},{"text":"*b*erry","means":"fruta pequeña","visual":{"kind":"thing","is":"strawberry"}},{"text":"*v*ery","means":"muy"}],"perRow":2}
           ],
           "items": [
             {"id":"b-v-01","type":"mcq","prompt":"Listen. What sound comes first?","lang":"en","level":1,"say":{"text":"ball","lang":"en"},"autoSay":true,"options":["B","V","P"],"answer":0,"explain":"Ball empieza con B: los dos labios se juntan."},
@@ -523,9 +523,9 @@
           "title": "Always, usually, sometimes, never",
           "goal": "Decir con qué frecuencia pasa algo y poner la palabra en su lugar.",
           "teach": [
-            {"title":"Siempre y nunca","text":"Always es siempre: todos los días. Never es nunca: ningún día.","example":"I *always* brush my teeth. I *never* eat soap.","visual":{"kind":"week","on":[0,1,2,3,4,5,6],"is":"toothbrush"},"lang":"es"},
-            {"title":"Casi siempre y a veces","text":"Usually es casi siempre: 5 o 6 días. Sometimes es a veces: 2 o 3 días.","example":"I *usually* read. I *sometimes* paint.","visual":{"kind":"week","on":[1,2,3,4,5],"is":"book"},"lang":"es"},
-            {"title":"¿Dónde se ponen?","text":"Estas palabras van antes del verbo. Pero con am, is y are van después.","example":"I *always* play. She is *always* happy.","visual":{"kind":"thing","is":"soccer_ball"},"lang":"es"}
+            {"title":"Siempre y nunca","text":"Always es siempre: todos los días. Never es nunca: ningún día.","lang":"es","words":[{"text":"I *always* brush my teeth.","means":"Siempre me cepillo los dientes.","visual":{"kind":"thing","is":"toothbrush"}},{"text":"I *never* eat soap.","means":"Nunca como jabón.","visual":{"kind":"thing","is":"soap"}}],"visual":{"kind":"week","on":[0,1,2,3,4,5,6],"is":"toothbrush"}},
+            {"title":"Casi siempre y a veces","text":"Usually es casi siempre: 5 o 6 días. Sometimes es a veces: 2 o 3 días.","lang":"es","words":[{"text":"I *usually* read.","means":"Casi siempre leo.","visual":{"kind":"thing","is":"read"}},{"text":"I *sometimes* paint.","means":"A veces pinto.","visual":{"kind":"thing","is":"paint"}}],"visual":{"kind":"week","on":[1,2,3,4,5],"is":"book"}},
+            {"title":"¿Dónde se ponen?","text":"Always, usually, sometimes y never van antes del verbo. Con am, is y are van después.","lang":"es","words":[{"text":"I *always* play.","means":"Siempre juego.","visual":{"kind":"thing","is":"play"}},{"text":"I am *always* happy.","means":"Siempre estoy feliz.","visual":{"kind":"thing","is":"happy"}}]}
           ],
           "items": [
             {"id":"often-01","type":"mcq","prompt":"Look at the week. Choose the right word.\nBeto ___ brushes his teeth.","lang":"en","level":1,"visual":{"kind":"week","on":[0,1,2,3,4,5,6],"is":"toothbrush"},"hint":"Cuenta los días marcados.","options":["always","sometimes","never"],"answer":0,"explain":"Lo hace los siete días: always."},
@@ -548,8 +548,8 @@
           "title": "Primero, segundo, tercero",
           "goal": "Usar los números de orden en inglés, de first a tenth.",
           "teach": [
-            {"title":"Los tres especiales","text":"First es primero, second es segundo y third es tercero. ¡Apréndelos de memoria!","example":"*first, second, third*","visual":{"kind":"thing","is":"trophy"},"lang":"es"},
-            {"title":"Los demás acaban en TH","text":"Del cuarto al décimo, todos terminan en TH.","example":"four*th*, fif*th*, six*th*, seven*th*, eigh*th*, nin*th*, ten*th*","visual":{"kind":"text","value":"4th"},"lang":"es"},
+            {"title":"Los tres especiales","text":"Sirven para decir en qué lugar vas. ¡Apréndelos de memoria!","lang":"es","words":[{"text":"first","means":"primero","visual":{"kind":"text","value":"1st"}},{"text":"second","means":"segundo","visual":{"kind":"text","value":"2nd"}},{"text":"third","means":"tercero","visual":{"kind":"text","value":"3rd"}}]},
+            {"title":"Los demás acaban en TH","text":"Del cuarto al décimo, todos terminan en TH.","lang":"es","words":[{"text":"four*th*","means":"cuarto","visual":{"kind":"text","value":"4th"}},{"text":"fif*th*","means":"quinto","visual":{"kind":"text","value":"5th"}},{"text":"six*th*","means":"sexto","visual":{"kind":"text","value":"6th"}},{"text":"seven*th*","means":"séptimo","visual":{"kind":"text","value":"7th"}},{"text":"eigh*th*","means":"octavo","visual":{"kind":"text","value":"8th"}},{"text":"nin*th*","means":"noveno","visual":{"kind":"text","value":"9th"}},{"text":"ten*th*","means":"décimo","visual":{"kind":"text","value":"10th"}}]},
             {"title":"La semana en inglés","text":"En los calendarios en inglés la semana empieza en domingo. Sunday es el primer día.","example":"*Sunday* is the first day of the week.","visual":{"kind":"week","on":[0],"is":"sun"},"lang":"es"}
           ],
           "items": [
@@ -574,8 +574,8 @@
           "title": "Lectura del fin de semana",
           "goal": "Leer dos textos y explicar por qué pasan las cosas con because y so.",
           "teach": [
-            {"title":"Because dice por qué","text":"Después de because viene la razón: por qué pasa algo.","example":"I am wet *because* it is raining.","visual":{"kind":"thing","is":"rain"},"lang":"es"},
-            {"title":"So dice qué pasa después","text":"So es «por eso». Después de so viene lo que pasa por esa razón.","example":"It is raining, *so* I take my umbrella.","visual":{"kind":"thing","is":"umbrella"},"lang":"es"}
+            {"title":"Because dice por qué","text":"Después de because viene la razón: por qué pasa algo.","lang":"es","words":[{"text":"I eat *because* I am hungry.","means":"Yo como porque tengo hambre.","visual":{"kind":"thing","is":"hungry"}},{"text":"I drink *because* I am thirsty.","means":"Yo bebo porque tengo sed.","visual":{"kind":"thing","is":"thirsty"}}]},
+            {"title":"So dice qué pasa después","text":"So es «por eso». Después de so viene lo que pasa por esa razón.","lang":"es","words":[{"text":"I am hungry, *so* I eat.","means":"Tengo hambre, por eso como.","visual":{"kind":"thing","is":"hungry"}},{"text":"It is raining, *so* I take my umbrella.","means":"Está lloviendo, por eso llevo paraguas.","visual":{"kind":"thing","is":"umbrella"}}]}
           ],
           "items": [
             {"id":"weekend-01","type":"mcq","prompt":"What is the plan for Saturday?","lang":"en","level":1,"passage":"weekend-tent","options":["A picnic at the park","A movie at home","A walk in the forest"],"answer":0,"explain":"Al principio dice que Ana y Leo tienen un plan: un picnic en el parque."},
@@ -599,7 +599,7 @@
           "teach": [
             {"title":"Primero la imagen","text":"Mira toda la imagen con calma. Luego lee cada oración y busca en la imagen lo que dice.","example":"There is a dog. *Yes* or *no*?","visual":{"kind":"thing","is":"drawing"},"lang":"es"},
             {"title":"Los huecos","text":"Lee la oración completa antes de elegir. Después léela otra vez con tu palabra y escucha si suena bien.","example":"Ana and Leo *are* my friends.","visual":{"kind":"thing","is":"pencil"},"lang":"es"},
-            {"title":"El apóstrofo","text":"Esa rayita ocupa el lugar de la letra que se quita, y ahí mismo se escribe.","example":"I am happy. I*'*m happy.","visual":{"kind":"text","value":"I am → I'm"},"lang":"es"}
+            {"title":"El apóstrofo","text":"Esa rayita ocupa el lugar de la letra que se quita, y ahí mismo se escribe.","lang":"es","words":[{"text":"I *a*m","means":"yo soy"},{"text":"I*'*m","means":"yo soy"},{"text":"he *i*s","means":"él es"},{"text":"he*'*s","means":"él es"},{"text":"they *a*re","means":"ellos son"},{"text":"they*'*re","means":"ellos son"}],"perRow":2}
           ],
           "items": [
             {"id":"sheet-1-01","type":"tf","prompt":"Look at the picture. Is it right?\nThere is a cat on the bench.","lang":"en","level":1,"words":"yes","visual":{"kind":"picture","id":"sheet-1-park"},"answer":true,"explain":"Sí: el gato está en la banca. On es encima de algo."},

@@ -685,7 +685,8 @@ export type PicturePlace =
 export type PictureAct =
   | 'stand' | 'wave' | 'cheer' | 'point' | 'walk' | 'run' | 'jump' | 'sit' | 'sleep' | 'think' | 'sad' | 'angry' | 'laugh' | 'surprise'
   | 'read' | 'write' | 'paint' | 'sing' | 'dance' | 'guitar' | 'drum' | 'eat' | 'drink' | 'kick' | 'catch' | 'swim' | 'fish' | 'water' | 'kite'
-  | 'photo' | 'phone' | 'carry' | 'climb' | 'cook' | 'raise' | 'clap' | 'listen' | 'shh' | 'brush' | 'wash';
+  | 'photo' | 'phone' | 'carry' | 'climb' | 'cook' | 'raise' | 'clap' | 'listen' | 'shh' | 'brush' | 'wash'
+  | 'yawn' | 'scared' | 'hungry' | 'look' | 'draw' | 'play' | 'me';
 
 /**
  * Units: a character is about 1 tall. A picture shows x −4 (left) … 4 (right) and z −2 (back) … 2 (front);
@@ -799,7 +800,20 @@ export type Question =
 export type QuestionType = Question['type'];
 
 /** A teaching card shown before first practice ("Descubre"). */
-export interface TeachCard { title?: string; text: string; lang?: Lang; say?: Speak; visual?: Visual; example?: string }
+export interface TeachCard {
+  title?: string; text: string; lang?: Lang; say?: Speak; visual?: Visual; example?: string;
+  /** The words it teaches, each with its picture and its meaning: a tile that says it when it is touched. */
+  words?: TeachWord[];
+  /** How many of them side by side on a phone (2, 3 or 4), when they come in pairs or in columns; left out, the card decides. */
+  perRow?: number;
+}
+export interface TeachWord {
+  /** In the language of the lesson; `means`: the same in the language of the explanations. */
+  text: string; means?: string;
+  visual?: Visual;
+  /** How it is read, when its letters are not enough ("T-shirt"). */
+  say?: string;
+}
 
 /** Procedural exercise families. Each enumerates a finite set of facts with stable ids. */
 export type GeneratorSpec =

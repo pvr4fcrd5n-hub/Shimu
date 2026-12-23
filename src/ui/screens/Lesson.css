@@ -969,6 +969,72 @@
 .s-lteach__pic.is-week { display: block; align-self: stretch; padding: 14px 12px; }
 .s-lteach__pic.is-thing { padding: 6px 22px; }
 .s-lteach__pic.is-thing .s-lthing { max-width: max(104px, 17dvh); max-height: max(104px, 17dvh); }
+/* its words: a tile each, that says it when it is touched */
+.s-lw { align-self: stretch; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px var(--g, 10px); --pic: 92px; }
+.s-lw__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: calc((100% - (var(--n) - 1) * var(--g, 10px)) / var(--n) - 0.1px);
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 5px 9px;
+  border-radius: 20px;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--c-cloud), var(--c-cream));
+  border: 2.5px solid var(--tone-soft);
+  box-shadow: inset 0 2px 0 var(--c-paper-hi), 0 4px 0 var(--tone-soft), 0 8px 16px rgb(var(--shadow-rgb) / 0.1);
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), border-color var(--dur-2), background var(--dur-2);
+  -webkit-tap-highlight-color: transparent;
+}
+.s-lw--2 { --pic: 112px; }
+.s-lw--1 { --pic: 150px; }
+.s-lw--1 .s-lw__word { font-size: 26px; }
+.s-lw--4 { --g: 7px; row-gap: 10px; --pic: 64px; }
+.s-lteach.has-words { padding-inline: 14px; }
+.s-lteach.has-words .s-lteach__text { font-size: calc(var(--l-prompt) - 2px); }
+.s-lw__tile.is-plain { justify-content: center; }
+.s-lw__tile:active { transform: translateY(3px); box-shadow: inset 0 2px 0 var(--c-paper-hi), 0 1px 0 var(--tone-soft); }
+.s-lw__tile.is-heard { background: linear-gradient(180deg, var(--c-cloud), var(--c-lilac-soft)); }
+.s-lw__tile.is-lit { border-color: var(--c-violet); box-shadow: inset 0 2px 0 var(--c-paper-hi), 0 0 0 5px rgb(155 132 220 / 0.28), 0 4px 0 var(--c-violet), 0 10px 22px rgb(155 132 220 / 0.35); z-index: 1; }
+.s-lw__tile.is-lit .s-lw__pic { animation: s-lw-hop 620ms var(--ease-out) infinite; }
+@keyframes s-lw-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-5px) scale(1.06) rotate(-2deg); } 70% { transform: translateY(0) scale(0.98); } }
+.s-lw__pic { display: grid; place-items: center; width: 100%; min-height: calc(var(--pic) * 0.9); }
+.s-lw__pic .s-lv { width: 100%; }
+.s-lw__pic .s-lthing { max-width: min(var(--pic), 100%); max-height: var(--pic); }
+.s-lw__pic .s-lv > svg { max-width: calc(var(--pic) * 0.94); max-height: calc(var(--pic) * 0.94); height: auto; }
+.s-lw__pic .s-lv-emoji { font-size: calc(var(--pic) * 0.7) !important; line-height: 1.1; }
+.s-lw__pic .s-lv-text { font-size: calc(var(--pic) * 0.56); line-height: 1.05; }
+.s-lw__pic.is-picture .s-lscene { width: 100%; border-width: 0; border-radius: 14px; box-shadow: none; }
+.s-lw__names { display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; }
+.s-lw__word { max-width: 100%; font-family: var(--font-display); font-weight: var(--fw-bold); font-size: 20px; line-height: 1.12; color: var(--c-violet-ink); }
+.s-lw__means { max-width: 100%; font-family: var(--font-text); font-weight: 700; font-size: 17px; line-height: 1.16; color: var(--ink-2); }
+.s-lw--4 .s-lw__word { font-size: 18px; }
+.s-lw--4 .s-lw__means { font-size: 16px; }
+.s-lw__mark { position: absolute; top: -7px; right: -5px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--c-violet-ink); background: var(--c-lilac-soft); border: 2.5px solid var(--c-cloud); }
+.s-lw--4 .s-lw__mark { width: 24px; height: 24px; top: -8px; }
+.is-heard .s-lw__mark { color: var(--c-honey-ink); background: var(--c-lemon); animation: k-pop-in var(--dur-4) var(--ease-spring) both; }
+/* the picture beside the word: sentences, and pairs when there are many */
+:is(.s-lw--rows, .s-lw.is-beside) .s-lw__tile { flex-direction: row; justify-content: flex-start; gap: 8px; }
+:is(.s-lw--rows, .s-lw.is-beside) .s-lw__names { align-items: flex-start; text-align: left; }
+.s-lw--rows { gap: 10px; --pic: 62px; }
+.s-lw--rows.is-few { --pic: 84px; }
+.s-lw--rows .s-lw__tile { gap: 12px; padding: 7px 40px 8px 10px; }
+.s-lw--rows .s-lw__tile.is-plain { padding-left: 18px; }
+.s-lw--rows .s-lw__pic { width: calc(var(--pic) * 1.2); min-height: 0; flex: none; }
+.s-lw--rows .s-lw__mark { top: 50%; right: 8px; margin-top: -13px; }
+.s-lw.is-beside { --pic: 72px; }
+.s-lw.is-beside .s-lw__pic { width: var(--pic); min-height: 0; flex: none; }
+.s-lw.is-beside .s-lw__tile { padding: 6px 6px 7px 5px; }
+/* single letters: a board of keys */
+.s-lw--keys { --g: 7px; row-gap: 9px; }
+.s-lw--keys .s-lw__tile { min-height: 54px; padding: 5px 2px 6px; border-radius: 16px; justify-content: center; gap: 0; }
+.s-lw--keys .s-lw__word { font-size: 28px; line-height: 1; }
+.s-lw--keys .s-lw__means { margin-top: 3px; }
+.s-lw--keys .s-lw__mark { display: none; }
 /* an English word inside an explanation in Spanish */
 .s-lother { font-style: normal; font-weight: var(--fw-bold); color: var(--c-violet-ink); }
 /* the letters to notice in a word */
@@ -1014,6 +1080,24 @@
 /* (a drawn clock, fraction or number line, too; not the sum in columns whose boxes are typed in) */
 :is([data-snug='1'], [data-snug='2']) :is(.s-lteach__pic, .s-lesson__stim:not(.is-entry)) .s-lv > svg { max-height: calc(var(--l-thing) * 1.25); }
 :is([data-snug='1'], [data-snug='2']) .s-lteach__pic .s-lv-text { font-size: min(var(--fs), var(--line), calc(var(--l-thing) * 0.62)); }
+[data-snug='1'] .s-lw { row-gap: 10px; --pic: 70px; }
+[data-snug='2'] .s-lw { row-gap: 9px; --pic: 54px; }
+[data-snug='1'] .s-lw--2 { --pic: 88px; }
+[data-snug='2'] .s-lw--2 { --pic: 68px; }
+[data-snug='1'] .s-lw--1 { --pic: 118px; }
+[data-snug='2'] .s-lw--1 { --pic: 88px; }
+[data-snug='1'] .s-lw--4 { --pic: 54px; }
+[data-snug='2'] .s-lw--4 { --pic: 46px; }
+[data-snug='1'] .s-lw--rows { --pic: 54px; }
+[data-snug='2'] .s-lw--rows { row-gap: 8px; --pic: 46px; }
+[data-snug='1'] .s-lw--rows.is-few { --pic: 68px; }
+[data-snug='2'] .s-lw--rows.is-few { --pic: 54px; }
+[data-snug='1'] .s-lw.is-beside { --pic: 62px; }
+[data-snug='2'] .s-lw.is-beside { --pic: 52px; }
+:is([data-snug='1'], [data-snug='2']) .s-lw__tile { padding-block: 5px 6px; gap: 2px; }
+:is([data-snug='1'], [data-snug='2']) :is(.s-lw--rows, .s-lw.is-beside) .s-lw__tile { gap: 8px; }
+[data-snug='2'] .s-lw__tile { min-height: 56px; }
+[data-snug='2'] .s-lw--keys .s-lw__tile { min-height: 52px; }
 [data-snug='1'] .s-lteach { gap: 8px; padding: 12px 18px 16px; }
 [data-snug='2'] .s-lteach { --l-air: 0.5; gap: 5px; padding: 8px 16px 12px; }
 [data-snug='2'] .s-lteach__pic:not(.is-picture, .is-week, .is-thing) { padding-block: 6px; }
@@ -1422,6 +1506,29 @@
 .s-lesson.is-roomy .s-lread__text p, .s-lesson.is-roomy .s-lchat__bubble p { font-size: 23px; }
 .s-lesson.is-roomy .s-lread--compact .s-lread__text p, .s-lesson.is-roomy .s-lread--compact .s-lchat__bubble p { font-size: 20px; }
 
+/* the tiles of a card's words */
+.s-lesson.is-roomy .s-lteach.has-words { padding: 24px 28px 30px; }
+.s-lesson.is-roomy .s-lw { --g: 16px; row-gap: 18px; --pic: 132px; }
+.s-lesson.is-roomy .s-lw--2 { --pic: 156px; }
+.s-lesson.is-roomy .s-lw--1 { --pic: 230px; }
+.s-lesson.is-roomy .s-lw--4 { --g: 12px; row-gap: 14px; --pic: 92px; }
+.s-lesson.is-roomy .s-lw--rows { row-gap: 14px; --pic: 86px; }
+.s-lesson.is-roomy .s-lw--rows.is-few { --pic: 116px; }
+.s-lesson.is-roomy .s-lw.is-beside { --pic: 104px; }
+.s-lesson.is-roomy .s-lw--keys { --g: 10px; row-gap: 13px; }
+.s-lesson.is-roomy .s-lw__tile { min-height: 84px; padding: 12px 10px 14px; border-width: 3px; border-radius: 26px; }
+.s-lesson.is-roomy .s-lw--rows .s-lw__tile { gap: 18px; padding: 10px 58px 12px 16px; }
+.s-lesson.is-roomy .s-lw.is-beside .s-lw__tile { gap: 14px; padding: 8px 12px 10px 10px; }
+.s-lesson.is-roomy .s-lw--keys .s-lw__tile { min-height: 72px; padding: 6px 4px 8px; border-radius: 20px; }
+.s-lesson.is-roomy .s-lw__word { font-size: 27px; }
+.s-lesson.is-roomy .s-lw__means { font-size: 21px; }
+.s-lesson.is-roomy .s-lw--4 .s-lw__word { font-size: 24px; }
+.s-lesson.is-roomy .s-lw--4 .s-lw__means { font-size: 19px; }
+.s-lesson.is-roomy .s-lw--1 .s-lw__word { font-size: 36px; }
+.s-lesson.is-roomy .s-lw--keys .s-lw__word { font-size: 38px; }
+.s-lesson.is-roomy .s-lw__mark { width: 34px; height: 34px; }
+.s-lesson.is-roomy .s-lw--rows .s-lw__mark { right: 13px; margin-top: -17px; }
+
 /* the big button and the feedback panel */
 .s-lesson.is-roomy .s-lesson__primary, .s-lesson.is-roomy .s-lfeed__btn { --h: 76px; font-size: 1.5625rem; }
 .s-lesson.is-roomy .s-lesson__tip { min-height: 64px; padding: 0 26px; font-size: var(--fs-lg); }
@@ -1496,6 +1603,35 @@
   .s-lesson.is-wide .s-lesson__stage { gap: 18px; }
   .s-lesson.is-wide .s-lfeed { grid-template-areas: 'icon body btn'; }
   .s-lesson.is-wide .s-lfeed .s-lfeed__btn { width: auto; min-width: 170px; }
+}
+/* a card with words on a page that lies down: the text on the left, its words on the right */
+@media (min-width: 560px) and (orientation: landscape) {
+  .s-lesson__single.has-words { max-width: 1080px; }
+  .s-lteach.has-words { display: grid; grid-template-columns: minmax(0, 0.68fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto auto 1fr; gap: 0 20px; justify-items: center; }
+  .s-lteach.has-words > * { grid-column: 1; }
+  .s-lteach.has-words > .s-lteach__head { grid-row: 2; justify-self: stretch; margin-bottom: 8px; }
+  .s-lteach.has-words > .s-lteach__pic { grid-row: 3; justify-self: stretch; margin-bottom: 8px; }
+  .s-lteach.has-words > .s-lteach__title { grid-row: 4; margin: 0 0 6px; }
+  .s-lteach.has-words > .s-lteach__text { grid-row: 5; }
+  .s-lteach.has-words > .s-lteach__example { grid-row: 6; justify-self: stretch; margin-top: 22px; }
+  .s-lteach.has-words > .s-lw { grid-column: 2; grid-row: 1 / -1; align-self: center; justify-self: stretch; }
+}
+@media (max-height: 520px) and (min-width: 560px) and (orientation: landscape) {
+  .s-lesson__single.has-words .s-lteacher { display: none; }
+  .s-lteach.has-words { padding: 10px 14px 14px; }
+  .s-lteach.has-words .s-lteach__title { font-size: 23px; }
+  .s-lteach.has-words .s-lteach__text { font-size: 18px; line-height: 1.32; }
+  .s-lteach.has-words .s-lw__tile { width: calc((100% - (var(--w) - 1) * var(--g, 10px)) / var(--w) - 0.1px); padding-block: 6px 7px; }
+  .s-lteach.has-words .s-lw { row-gap: 10px; --pic: 66px; }
+  .s-lteach.has-words .s-lw--2 { --pic: 74px; }
+  .s-lteach.has-words .s-lw--1 { --pic: 130px; }
+  .s-lteach.has-words .s-lw--rows { row-gap: 8px; --pic: 50px; }
+  .s-lteach.has-words .s-lw--rows.is-few { --pic: 66px; }
+  .s-lteach.has-words .s-lw.is-beside .s-lw__tile { flex-direction: column; justify-content: flex-end; gap: 2px; }
+  .s-lteach.has-words .s-lw.is-beside .s-lw__names { align-items: center; text-align: center; }
+  .s-lteach.has-words .s-lw.is-beside .s-lw__pic { width: 100%; }
+  .s-lteach.has-words .s-lw.is-beside .s-lw__tile.is-plain { justify-content: center; }
+  .s-lteach.has-words .s-lw--keys .s-lw__tile { min-height: 52px; }
 }
 /* A phone held sideways: the answer starts at the top of its column and stays in view while a long
    question scrolls beside it (centred, it could start under the fold). */

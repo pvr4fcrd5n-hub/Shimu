@@ -10,3 +10,4 @@ import './nature';
 import './base_food';
 import './base_things';
 import './weather';
+import './base_signs';

@@ -191,6 +191,8 @@ export interface LearningConfig {
     minGroups: number;
     maxGroups: number;
     maxExtraLetters: number;
+    /** Warn when a teach card has more words than this. */
+    cardWordsMax: number;
     /** Warnings for packs whose audience includes 'peque' (new readers). */
     peque: { promptMax: number; optionMax: number; passageWords: number };
     grande: { passageWords: number };
@@ -290,6 +292,7 @@ export const LEARNING_CONFIG: LearningConfig = {
     minGroups: 2,
     maxGroups: 4,
     maxExtraLetters: 8,
+    cardWordsMax: 12,
     peque: { promptMax: 140, optionMax: 60, passageWords: 120 },
     grande: { passageWords: 350 },
     minItemsPerSkill: 4,

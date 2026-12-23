@@ -10,6 +10,8 @@ import { buildModel, hasModel, modelObject, type Model, type Params } from '../m
 import '../models/lesson';
 import { pieceInfo } from '../room/catalog';
 import { bodyThing } from './body';
+import { doingThing } from './doing';
+import { groupThing } from './group';
 
 export interface Thing { obj: THREE.Object3D; model: Model; def: LessonThing; dispose(): void }
 
@@ -34,6 +36,8 @@ export function thingObject(name: string, o: { color?: Hex; how?: string; seed?:
   const def = LESSON_THINGS[name];
   if (!def) return null;
   if (def.body) return bodyThing(def.body, def, o.shadows ?? true);
+  if (def.doing) return doingThing(def.doing, def);
+  if (def.group) return groupThing(def.group, def);
   const piece = def.item ? pieceInfo(def.item) : null, id = def.model ?? piece?.shape ?? (def.item ? itemModel(def.item) : undefined);
   // (an outfit piece by its own shape: a world model may have the same name, as the hot-air balloon and the party one)
   const worn = def.item && !def.model && itemDef(def.item)?.kind === 'outfit' ? loose(def.item, o.color) : null;

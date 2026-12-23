@@ -12,7 +12,7 @@ import {
   ACCENT_TAG, AUDIENCES, GENERATOR_KINDS, ID_PATTERN, LANGS, LEARNING_CONFIG, QUESTION_TYPES, RESERVED_IDS, SUBJECT_IDS,
 } from './config';
 import { chatLine, gapsOf } from './sheet';
-import { normalizeText } from './words';
+import { isLetter, normalizeText } from './words';
 import { isDayKey } from '../util/time';
 
 export type PackValidation = { ok: true; pack: ContentPack; warnings: string[] } | { ok: false; errors: string[]; warnings: string[] };
@@ -164,6 +164,29 @@ function checkVisual(r: Report, path: string, v: unknown) {
       else r.usedPictures.add(v.id);
       break;
   }
+}
+
+/** The words of a teach card: a tile each. */
+function checkWords(r: Report, path: string, v: unknown) {
+  if (v === undefined) return;
+  if (!Array.isArray(v) || !v.length) { r.err(path, 'words must be a list of { "text", "means", "visual" }'); return; }
+  const letters = v.every(w => isObj(w) && isLetter(w.text));
+  if (v.length > V.cardWordsMax && !letters) r.warn(path, `${v.length} words are too many for one card (at most ${V.cardWordsMax}): make two cards`);
+  const seen = new Set<string>();
+  v.forEach((w, i) => {
+    const at = `${path}[${i}]`;
+    if (!isObj(w)) { r.err(at, 'a word must be an object { "text" }'); return; }
+    r.unknownKeys(w, at, ['text', 'means', 'visual', 'say']);
+    if (!nonEmpty(w.text)) { r.err(at, 'text is empty'); return; }
+    for (const f of ['means', 'say'] as const) if (w[f] !== undefined && !nonEmpty(w[f])) r.err(at, `${f} is empty`);
+    checkVisual(r, at, w.visual);
+    checkStars(r, `${at}.text`, w.text);
+    if (hasStar(w.means) || hasStar(w.say)) r.warn(at, 'only the word itself may have stars (*)');
+    if (w.means === undefined && w.visual === undefined && !letters) r.warn(at, `${q(w.text)} has no meaning and no picture`);
+    const twice = `${w.text}|${w.means ?? ''}`; // (short: «bajito» and «corto»)
+    if (seen.has(twice)) r.err(at, `${q(w.text)} is there twice`);
+    seen.add(twice);
+  });
 }
 
 /** One 3D scene of `pictures` (docs/CONTENT_FORMAT.md "3D pictures"). */
@@ -747,7 +770,8 @@ function checkPack(raw: unknown, names?: PackNames): PackValidation {
           else s.teach.forEach((t, ti) => {
             const tp = `${sp0}.teach[${ti}]`;
             if (!isObj(t)) { r.err(tp, 'teach card must be an object { "text" }'); return; }
-            r.unknownKeys(t, tp, ['title', 'text', 'lang', 'say', 'visual', 'example']);
+            r.unknownKeys(t, tp, ['title', 'text', 'lang', 'say', 'visual', 'example', 'words', 'perRow']);
+            if (t.perRow !== undefined && (t.words === undefined || ![2, 3, 4].includes(t.perRow as number))) r.err(tp, 'perRow is 2, 3 or 4, on a card with words');
             if (!nonEmpty(t.text)) r.err(tp, 'text is empty');
             if (t.title !== undefined && !nonEmpty(t.title)) r.err(tp, 'title is empty');
             if (t.example !== undefined && !nonEmpty(t.example)) r.err(tp, 'example is empty');
@@ -756,6 +780,8 @@ function checkPack(raw: unknown, names?: PackNames): PackValidation {
             checkVisual(r, tp, t.visual);
             for (const f of ['title', 'text', 'example']) checkStars(r, `${tp}.${f}`, t[f]);
             if (hasStar(t.say)) r.warn(tp, 'say has a star (*): what is heard has none');
+            checkWords(r, `${tp}.words`, t.words);
+            if (t.words !== undefined && t.say !== undefined) r.warn(tp, 'say is not needed: a card with words says them one by one');
           });
         }
         const items = s.items;

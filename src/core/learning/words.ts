@@ -57,6 +57,7 @@ export const ENGLISH_LETTERS: Readonly<Record<string, string>> = {
   a: 'A', b: 'bee', c: 'see', d: 'dee', e: 'E', f: 'eff', g: 'gee', h: 'aitch', i: 'eye', j: 'jay', k: 'kay', l: 'ell', m: 'em',
   n: 'en', o: 'oh', p: 'pea', q: 'cue', r: 'are', s: 'ess', t: 'tea', u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'wye', z: 'zee',
 };
+export const isLetter = (t: unknown): boolean => typeof t === 'string' && /^[A-Za-z]$/.test(t);
 export const letterName = (letter: string, lang: Lang): string => (lang === 'en' ? ENGLISH_LETTERS[letter.toLowerCase()] : undefined) ?? letter;
 
 // ───────────── number words ─────────────

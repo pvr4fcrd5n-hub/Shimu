@@ -14,18 +14,24 @@ import { Visual, visualText, type VisualSize } from './visuals';
 // ───────────── reading aloud ─────────────
 
 let speakSeq = 0;
+/** Whoever follows what is being read (a tile that lights up) is told when it stops. */
+let quiet: ((piece: null) => void) | null = null;
 
 /**
  * Read a list of texts one after another, each in its own language (speakOf gives them). Respects
  * the voice setting like `app.say`. A new call replaces whatever was being read. One voice reads every
- * lesson (the one the parents chose), whoever teaches it.
+ * lesson (the one the parents chose), whoever teaches it. `onPiece`: each text as it starts, and null at the end.
  */
-export function speakAll(app: App, list: Speak[]): void {
+export function speakAll<S extends Speak>(app: App, list: S[], onPiece?: (piece: S | null) => void): void {
   const id = ++speakSeq;
+  quiet?.(null);
+  quiet = onPiece ?? null;
   if (!app.game.store.get().settings.voice || !list.length) { app.audio.stopSay(); return; }
   const step = (i: number): void => {
-    if (id !== speakSeq || i >= list.length) return;
+    if (id !== speakSeq) return;
+    if (i >= list.length) { onPiece?.(null); return; }
     const s = list[i];
+    onPiece?.(s);
     app.audio.say(s.text, s.lang, { onEnd: () => setTimeout(() => step(i + 1), 120) });
   };
   step(0);
@@ -33,6 +39,8 @@ export function speakAll(app: App, list: Speak[]): void {
 
 export function stopSpeaking(app: App): void {
   speakSeq++;
+  quiet?.(null);
+  quiet = null;
   app.audio.stopSay();
 }
 

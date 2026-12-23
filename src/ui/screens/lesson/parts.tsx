@@ -104,9 +104,10 @@ export function Prompt({ text, lang, own, soft }: { text: string; lang?: string;
 
 // ───────────── teach card ─────────────
 
-export function TeachCardView({ card, index, total, onSpeak }: { card: TeachCard; index: number; total: number; onSpeak: () => void }) {
+/** `words`: the tiles of its words (`TeachWords`). */
+export function TeachCardView({ card, index, total, onSpeak, words }: { card: TeachCard; index: number; total: number; onSpeak: () => void; words?: ComponentChildren }) {
   return (
-    <article class="s-lteach" key={index}>
+    <article class={cx('s-lteach', !!words && 'has-words')} key={index}>
       <header class="s-lteach__head">
         <span class="s-lteach__badge"><Icon name="book" size={22} /> {total > 1 ? `Aprende · ${index + 1} de ${total}` : 'Aprende'}</span>
         <SpeakerButton onSpeak={onSpeak} label="Escuchar la tarjeta" size="lg" />
@@ -114,6 +115,7 @@ export function TeachCardView({ card, index, total, onSpeak }: { card: TeachCard
       {card.visual && <div class={cx('s-lteach__pic', `is-${card.visual.kind}`)}><Visual v={card.visual} size="lg" /></div>}
       {card.title && <h2 class="s-lteach__title" lang={card.lang}><Said text={card.title} own={!card.lang} /></h2>}
       <p class="s-lteach__text" lang={card.lang}><Said text={card.text} own={!card.lang} /></p>
+      {words}
       {card.example && (
         <div class="s-lteach__example">
           <span class="s-lteach__example-tag"><Icon name="sparkle" size={18} /> Ejemplo</span>
