@@ -94,12 +94,13 @@ function GiftScreen({ props, close }: ScreenComponentProps<'gift'>) {
 
   // ── the wrapping ──
   const rewrap = (next: GiftWrap, tab: WrapTab): void => {
+    if (early(shownAt.current, 450)) return; // (the second touch on "Envolver" chooses no paper)
     audio.gift(tab === 'card' ? 'card' : 'pick');
     dress(next);
     setPart(p => ({ n: p.n + 1, tab }));
     if (tab === 'card') app.say(cards[next.card]!, 'es'); else app.say((tab === 'paper' ? giftPaper(next.paper) : tab === 'ribbon' ? giftRibbon(next.ribbon) : giftBow(next.bow)).en, 'en');
   };
-  const dice = (): void => { audio.gift('pick'); dress(surprise()); setPart(p => ({ n: p.n + 1, tab: 'paper' })); };
+  const dice = (): void => { if (early(shownAt.current, 450)) return; audio.gift('pick'); dress(surprise()); setPart(p => ({ n: p.n + 1, tab: 'paper' })); };
   const unwrap = (): void => { table.cue({ op: 'unwrap' }); audio.stopSay(); setPhase('what'); };
 
   // ── off it goes ──

@@ -72,7 +72,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     const was2 = await button('Envolver').boundingBox(), spot = [was2.x + was2.width / 2, was2.y + was2.height / 2];
     await page.touchscreen.tap(...spot); await page.touchscreen.tap(...spot); await wait(1200);
     ok('a finger still tapping "Envolver" does not send it', (await view()).phase === 'wrap' && (await letters(1)).length === 0);
-    ok('the wrapping waited', (await view()).wrap === kept);
+    ok('the wrapping waited', (await view()).wrap === kept, `${kept} -> ${(await view()).wrap}`);
     // Escape goes one step back, and closing half-way costs nothing
     await page.keyboard.press('Escape'); await wait(650); ok('Escape: back to choosing', (await view()).phase === 'what');
     await touch(button('Envolver'), 1000); await touch(button('Cerrar'), 900); ok('closed half-way, nothing spent', (await purse(0)) === was && !(await view()).phase);
@@ -137,7 +137,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
 
   if (part('home')) {
     // furniture: in the casita, in the garden, and with no room for it
-    await me(0); await clear();
+    await me(0); await clear(); if (!only) { await s(x => x.dev.advanceDays(1)); await clear(); } // (a day allows three presents: the parts before used them)
     const things = await s(x => { const f = Object.values(x.app.game.data.items).filter(d => d.furniture && d.price && !d.level && d.price < 200); return [f.find(d => !d.furniture.outdoor).id, f.find(d => d.furniture.outdoor)?.id, f.filter(d => !d.furniture.outdoor)[1].id]; });
     const sent = await s((x, list) => list.map(i => x.dev.presents(1, { item: i })[0]), things); await clear();
     ok('three pieces wait', sent.every(Boolean), things.join(' '));
@@ -153,7 +153,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   }
 
   if (part('doors')) {
-    await me(0); await clear();
+    await me(0); await clear(); if (!only) { await s(x => x.dev.advanceDays(1)); await clear(); }
     const sent = await s(x => x.dev.presents(2)); await clear();
     if (!sent.length) { log('  (Sol already sent three today: the day is turned)'); }
     await open('mail', {}); await wait(600); await shot('mail');
