@@ -495,7 +495,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
-          <div class={cx('s-lesson__single', step.card.words && 'has-words')} key={`t${seq}`}>
+          <div class={cx('s-lesson__single', step.card.words ? 'has-words' : step.card.visual && 'has-pic')} key={`t${seq}`}>
             <Teacher npc={c.npc} name={c.npcName} big={big}>
               {resumedNote && <span class="s-lesson__again is-resume"><Icon name="book" size={16} /> {TEXT.resumed}</span>}
               <p class="s-lesson__prompt is-ask">{step.part > 0 ? '¡Una cosa más!' : step.midway ? '¡Vas muy bien! Ahora, otro tema.' : `¡Hola, ${name}! Mira esto.`}</p>

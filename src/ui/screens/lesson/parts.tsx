@@ -107,7 +107,7 @@ export function Prompt({ text, lang, own, soft }: { text: string; lang?: string;
 /** `words`: the tiles of its words (`TeachWords`). */
 export function TeachCardView({ card, index, total, onSpeak, words }: { card: TeachCard; index: number; total: number; onSpeak: () => void; words?: ComponentChildren }) {
   return (
-    <article class={cx('s-lteach', !!words && 'has-words')} key={index}>
+    <article class={cx('s-lteach', !!words && 'has-words', card.visual && (words ? 'has-both' : 'has-pic'))} key={index}>
       <header class="s-lteach__head">
         <span class="s-lteach__badge"><Icon name="book" size={22} /> {total > 1 ? `Aprende · ${index + 1} de ${total}` : 'Aprende'}</span>
         <SpeakerButton onSpeak={onSpeak} label="Escuchar la tarjeta" size="lg" />

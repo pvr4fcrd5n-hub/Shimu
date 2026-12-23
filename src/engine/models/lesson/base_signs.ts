@@ -227,6 +227,19 @@ function stopSign(): Model {
   return { hard: h, thumb: { yaw: 0.16 } };
 }
 
+/** A blue road sign with a white arrow: `way` 0 straight on, -1 to the left, 1 to the right. */
+function waySign(p: Params): Model {
+  const h = new Geo(), R = 0.28, y = 0.62, way = Number(p.way ?? 0), ring = (r: number): P2[] => Array.from({ length: 40 }, (_, i): P2 => [Math.cos((i / 40) * TAU) * r, Math.sin((i / 40) * TAU) * r]);
+  h.capsule(0.024, 0.62, { at: [0, 0.32, -0.03], c: { y: ['#A79CC0', '#D8D0EA'] } }, 12); h.turned([[0, 0], [0.1, 0], [0.09, 0.03], [0.03, 0.045]], { c: '#A79CC0' }, 22, 3);
+  slab(h, ring(R), 0.04, { at: [0, y, 0], c: '#FFFFFF' }, 0.012, 6, 2); slab(h, ring(R - 0.026), 0.03, { at: [0, y, 0.016], c: G('#3F8FE8', 0.1, 0.1) }, 0.008, 6, 2);
+  // a turn comes up from below and bends, as the street does
+  const path: V3[] = way ? [[-way * 0.085, -0.15, 0], [-way * 0.085, -0.02, 0], [-way * 0.06, 0.052, 0], [0, 0.075, 0], [way * 0.05, 0.075, 0]] : [[0, -0.165, 0], [0, 0, 0], [0, 0.075, 0]];
+  cord(h, path.map(([a, b]): V3 => [a, y + b, 0.036]), 0.031, { c: '#FFFFFF', glow: 0.3 }, 26, 10, false, 0.4);
+  const head: P2[] = way ? [[way * 0.045, 0.175], [way * 0.175, 0.075], [way * 0.045, -0.025]] : [[-0.1, 0.055], [0, 0.185], [0.1, 0.055]];
+  slab(h, poly(way > 0 ? head : way < 0 ? [...head].reverse() : [...head].reverse(), 0.018), 0.022, { at: [0, y, 0.036], c: '#FFFFFF', glow: 0.3 }, 0.008, 5, 2);
+  return { hard: h, thumb: { yaw: 0.16 } };
+}
+
 /** A book that opens (`shut` 0) or closes (1): two arrows say which way its covers go. */
 function openBook(p: Params): Model {
   const c = main(p, '#4FB9C9'), shut = !!p.shut, h = new Geo(), A = shut ? 0.95 : 0.3, W = 0.36, H = 0.5;
@@ -303,4 +316,4 @@ function marigold(p: Params): Model {
   return { hard: h, soft: s, thumb: { yaw: 0.16 } };
 }
 
-defineModels({ wo_knee: knee, wo_cherry: cherry, wo_vote: voteBox, wo_place: place, wo_stop: stopSign, wo_marigold: marigold, wo_paint: paint, wo_sheet: sheet, wo_ruler: ruler, wo_day: day, wo_open_book: openBook, wo_caterpillar: caterpillar });
+defineModels({ wo_knee: knee, wo_cherry: cherry, wo_vote: voteBox, wo_place: place, wo_stop: stopSign, wo_way: waySign, wo_marigold: marigold, wo_paint: paint, wo_sheet: sheet, wo_ruler: ruler, wo_day: day, wo_open_book: openBook, wo_caterpillar: caterpillar });

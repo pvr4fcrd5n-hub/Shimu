@@ -43,7 +43,8 @@ Castor, la Doctora Luna…).
           "id": "nombres",
           "title": "Los nombres",
           "goal": "Reconoce 8 animales de la granja en inglés",
-          "teach": [ { "title": "Animales", "text": "Escucha y repite: cow, pig, hen.", "visual": { "kind": "emoji", "value": "🐄" } } ],
+          "teach": [ { "title": "Animales", "text": "Escucha y repite.", "words": [
+            { "text": "cow", "means": "vaca", "visual": { "kind": "thing", "is": "cow" } } ] } ],
           "items": [ ],
           "generators": [ ]
         }
@@ -393,13 +394,34 @@ read aloud, not the names. `"style": "note"` shows it on paper: a letter, a list
 colour and are not read aloud. Always in pairs, and only in teach cards (not in `say`): anywhere else a star is
 shown as it is.
 
-Fields: `text` (required), `title`, `lang`, `example`, `say`, `visual`. Shown once, before the first
+Fields: `text` (required), `title`, `lang`, `words`, `perRow`, `example`, `say`, `visual`. Shown once, before the first
 questions of a skill. 1-3 cards per skill, one idea per card. `title` and `text` are read in `lang`
 (default `promptLang`), then `say` in its own language, then `example` in `targetLang`: in an
 English pack the example is the English model ("3:20 twenty past three"), in a Spanish pack it is
 Spanish. Use `"lang": "en"` on a card whose text is English (a word list), and `say` only for the
 English a Spanish card teaches. The English words inside a Spanish text (card, prompt, `hint`, `explain`) are read in
 English and stand out in violet by themselves: write "Pen es pluma" or "pen = pluma" and mark nothing.
+
+**Words** (`words`): what a language card teaches, one tile for each: its picture, the word, what it means, and its
+sound when it is touched. Use them on every card that names words; the text then says only the idea, in one or two
+short sentences.
+
+```json
+{ "title": "En mi salón", "text": "Toca cada cosa y dila.", "lang": "es",
+  "words": [ { "text": "pencil", "means": "lápiz", "visual": { "kind": "thing", "is": "pencil" } },
+             { "text": "*b*ook", "means": "libro", "visual": { "kind": "thing", "is": "book" } } ] }
+```
+
+- `text` is in the target language and may have stars; `means` is in the language of the explanations. `say` only when
+  the letters are not enough (`{ "text": "a", "say": "uh" }`). A card with words needs no `say` of its own: they are read
+  one by one after the text, and then the `example`.
+- The card picks its shape: **tiles** (words), **rows** (when one of them ends in `.`, `!` or `?`, or is longer than 16
+  letters) or a board of **keys** (single letters, up to 26: they need nothing else, and say their names).
+- At most 6 tiles (9 when they are numbers or tiny words) and 5 rows. `perRow` (2, 3 or 4) puts them side by side on a
+  phone; use 2 for pairs that are compared (`den` / `ten`, `one duck` / `two ducks`): a pair is never split.
+- One word may be there twice with two meanings (`short`: "bajito", "corto").
+- The names of the pictures are in `src/data/lessonThings.ts`: somebody doing it (`run`, `sad`), two of them for the
+  plurals (`two_ducks`), where it is (`in_box`), parts of the day, places on a postcard (`beach`, `park`).
 
 Math cards follow the engine's reading of a multiplication: **a × b = a groups of b** («3 × 5 son
 tres manos de 5»; the dots picture of 3 × 5 has 3 rows of 5). Say "y es lo mismo al revés" when a
@@ -600,7 +622,7 @@ The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of th
    pack's `version`.
 2. Split the unit into **skills**, one idea each: "La hora en punto y la media hora" (a `clock`
    generator, `step: 30`) and "Los días de la semana" (written items).
-3. For each skill write 1-3 **teach cards** with the words, a `say` for the English and a picture.
+3. For each skill write 1-3 **teach cards** with their `words` (picture, meaning).
 4. Write **6-15 items** per written skill, mixing types (listen and choose, match, memory, fill with
    a bank, spell); every English word has `say`; `explain` after a miss in Spanish.
 5. Never copy the worksheet's sentences or pictures: write new ones about the same words.

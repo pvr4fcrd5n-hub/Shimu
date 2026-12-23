@@ -430,6 +430,7 @@
 /* pairs with a picture on a phone: the word beside it, so four rows fit */
 .s-lesson:not(.is-roomy) .s-lmatch .s-lchoice--both.has-thing { gap: 4px; }
 .s-lesson:not(.is-roomy) .s-lmatch .s-lchoice.has-thing .s-lthing { max-width: 58px; max-height: 58px; }
+.s-lmatch .s-lchoice.has-clock .s-lv-clock { width: 70px; height: 70px; margin-block: -5px; } /* its hands have to be read */
 .s-lesson:not(.is-roomy) .s-lmatch .s-lchoice--both.has-long { margin-inline: -4px; }
 .s-lesson:not(.is-roomy) .s-lmatch .s-lchoice--both.has-long .s-lthing { max-width: 42px; max-height: 42px; }
 
@@ -991,6 +992,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 .s-lw--2 { --pic: 112px; }
+.s-lw--2.is-many { row-gap: 10px; --pic: 64px; }
+.s-lw--2.is-many .s-lw__tile { padding-block: 6px 7px; gap: 2px; }
 .s-lw--1 { --pic: 150px; }
 .s-lw--1 .s-lw__word { font-size: 26px; }
 .s-lw--4 { --g: 7px; row-gap: 10px; --pic: 64px; }
@@ -1084,6 +1087,8 @@
 [data-snug='2'] .s-lw { row-gap: 9px; --pic: 54px; }
 [data-snug='1'] .s-lw--2 { --pic: 88px; }
 [data-snug='2'] .s-lw--2 { --pic: 68px; }
+[data-snug='1'] .s-lw--2.is-many { --pic: 56px; }
+[data-snug='2'] .s-lw--2.is-many { --pic: 48px; }
 [data-snug='1'] .s-lw--1 { --pic: 118px; }
 [data-snug='2'] .s-lw--1 { --pic: 88px; }
 [data-snug='1'] .s-lw--4 { --pic: 54px; }
@@ -1124,6 +1129,7 @@
 .s-lesson:not(.is-roomy) [data-snug='1'] .s-lmatch__card { min-height: 58px; padding-block: 5px; }
 .s-lesson:not(.is-roomy) [data-snug='2'] .s-lmatch__card { min-height: 52px; padding-block: 2px; line-height: 1.12; }
 .s-lesson:not(.is-roomy) [data-snug='2'] .s-lmatch .s-lchoice.has-thing .s-lthing { max-width: 46px; max-height: 46px; }
+.s-lesson:not(.is-roomy) [data-snug='2'] .s-lmatch .s-lchoice.has-clock .s-lv-clock { width: 58px; height: 58px; margin-block: -1px; }
 .s-lesson:not(.is-roomy) [data-snug='1'] .s-lmcq { gap: 9px; }
 .s-lesson:not(.is-roomy) [data-snug='2'] .s-lmcq { gap: 7px; }
 .s-lesson:not(.is-roomy) [data-snug='1'] .s-lmcq--c1 .s-lopt { min-height: 58px; padding-block: 8px; }
@@ -1455,6 +1461,7 @@
 /* match */
 .s-lesson.is-roomy .s-lmatch { gap: 14px 20px; }
 .s-lesson.is-roomy .s-lmatch__card { min-height: clamp(64px, calc((100dvh - 310px) / 5), 84px); padding: 12px 16px; font-size: var(--l-opt); }
+.s-lesson.is-roomy .s-lmatch .s-lchoice.has-clock .s-lv-clock { width: 88px; height: 88px; margin-block: -6px; }
 .s-lesson.is-roomy .s-lmatch--big .s-lmatch__card { min-height: clamp(72px, calc((100dvh - 310px) / 5), 94px); }
 /* (when a tablet's page does not fit) */
 .s-lesson.is-roomy .s-lsort--two .s-ltile__face { padding: 6px 12px; font-size: calc(var(--l-tile) * 0.86); }
@@ -1510,6 +1517,7 @@
 .s-lesson.is-roomy .s-lteach.has-words { padding: 24px 28px 30px; }
 .s-lesson.is-roomy .s-lw { --g: 16px; row-gap: 18px; --pic: 132px; }
 .s-lesson.is-roomy .s-lw--2 { --pic: 156px; }
+.s-lesson.is-roomy .s-lw--2.is-many { row-gap: 14px; --pic: 104px; }
 .s-lesson.is-roomy .s-lw--1 { --pic: 230px; }
 .s-lesson.is-roomy .s-lw--4 { --g: 12px; row-gap: 14px; --pic: 92px; }
 .s-lesson.is-roomy .s-lw--rows { row-gap: 14px; --pic: 86px; }
@@ -1526,6 +1534,25 @@
 .s-lesson.is-roomy .s-lw--4 .s-lw__means { font-size: 19px; }
 .s-lesson.is-roomy .s-lw--1 .s-lw__word { font-size: 36px; }
 .s-lesson.is-roomy .s-lw--keys .s-lw__word { font-size: 38px; }
+/* (they give way a little at a time, as everything there: see fit.ts) */
+.s-lesson.is-roomy [data-snug='1'] .s-lw { row-gap: 14px; --pic: 108px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw { row-gap: 11px; --pic: 84px; }
+.s-lesson.is-roomy [data-snug='1'] .s-lw--2 { --pic: 122px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw--2 { --pic: 94px; }
+.s-lesson.is-roomy [data-snug='1'] .s-lw--2.is-many { --pic: 84px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw--2.is-many { --pic: 64px; }
+.s-lesson.is-roomy [data-snug='1'] .s-lw--1 { --pic: 190px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw--1 { --pic: 150px; }
+.s-lesson.is-roomy [data-snug='1'] .s-lw--4 { --pic: 78px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw--4 { --pic: 62px; }
+.s-lesson.is-roomy [data-snug='1'] .s-lw--rows { row-gap: 11px; --pic: 70px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw--rows { row-gap: 9px; --pic: 56px; }
+.s-lesson.is-roomy [data-snug='1'] .s-lw--rows.is-few { --pic: 96px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw--rows.is-few { --pic: 74px; }
+.s-lesson.is-roomy [data-snug='1'] .s-lw.is-beside { --pic: 88px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw.is-beside { --pic: 70px; }
+.s-lesson.is-roomy :is([data-snug='1'], [data-snug='2']) .s-lw:not(.s-lw--keys) .s-lw__tile { min-height: 72px; padding-block: 8px 10px; }
+.s-lesson.is-roomy [data-snug='2'] .s-lw--keys .s-lw__tile { min-height: 58px; }
 .s-lesson.is-roomy .s-lw__mark { width: 34px; height: 34px; }
 .s-lesson.is-roomy .s-lw--rows .s-lw__mark { right: 13px; margin-top: -17px; }
 
@@ -1617,21 +1644,51 @@
   .s-lteach.has-words > .s-lw { grid-column: 2; grid-row: 1 / -1; align-self: center; justify-self: stretch; }
 }
 @media (max-height: 520px) and (min-width: 560px) and (orientation: landscape) {
-  .s-lesson__single.has-words .s-lteacher { display: none; }
+  .s-lesson__single:is(.has-words, .has-pic) .s-lteacher { display: none; }
+  /* a card with a picture and words: the text beside them */
+  .s-lteach.has-both { grid-template-rows: repeat(7, auto); align-content: center; }
+  .s-lteach.has-both > .s-lteach__pic { grid-column: 2; grid-row: 1 / 4; align-self: end; justify-self: center; width: 100%; margin: 0 0 8px; --l-scene: 104px; --l-air: 1; }
+  .s-lteach.has-both > .s-lw { grid-row: 4 / -1; align-self: start; }
+  /* a card with a picture and no words: what it says, and the picture beside it */
+  .s-lesson__single.has-pic { max-width: 1000px; }
+  .s-lteach.has-pic { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); grid-template-rows: 1fr auto auto auto auto 1fr; gap: 0 22px; justify-items: center; align-items: center; padding: 10px 16px 14px; }
+  .s-lteach.has-pic > * { grid-column: 1; }
+  .s-lteach.has-pic > .s-lteach__head { grid-row: 2; justify-self: stretch; margin-bottom: 8px; }
+  .s-lteach.has-pic > .s-lteach__title { grid-row: 3; margin: 0 0 6px; font-size: 23px; }
+  .s-lteach.has-pic > .s-lteach__text { grid-row: 4; font-size: 18px; line-height: 1.32; }
+  .s-lteach.has-pic > .s-lteach__example { grid-row: 5; justify-self: stretch; margin-top: 22px; }
+  .s-lteach.has-pic > .s-lteach__pic { grid-column: 2; grid-row: 1 / -1; justify-self: stretch; margin: 0; }
+  .s-lteach.has-pic > .s-lteach__pic.is-picture .s-lscene { width: 100%; }
+  .s-lteach.has-pic > .s-lteach__pic.is-thing .s-lthing { max-width: 150px; max-height: 150px; }
   .s-lteach.has-words { padding: 10px 14px 14px; }
   .s-lteach.has-words .s-lteach__title { font-size: 23px; }
   .s-lteach.has-words .s-lteach__text { font-size: 18px; line-height: 1.32; }
   .s-lteach.has-words .s-lw__tile { width: calc((100% - (var(--w) - 1) * var(--g, 10px)) / var(--w) - 0.1px); padding-block: 6px 7px; }
   .s-lteach.has-words .s-lw { row-gap: 10px; --pic: 66px; }
-  .s-lteach.has-words .s-lw--2 { --pic: 74px; }
+  .s-lteach.has-words .s-lw--2 { --pic: 66px; }
   .s-lteach.has-words .s-lw--1 { --pic: 130px; }
   .s-lteach.has-words .s-lw--rows { row-gap: 8px; --pic: 50px; }
   .s-lteach.has-words .s-lw--rows.is-few { --pic: 66px; }
-  .s-lteach.has-words .s-lw.is-beside .s-lw__tile { flex-direction: column; justify-content: flex-end; gap: 2px; }
-  .s-lteach.has-words .s-lw.is-beside .s-lw__names { align-items: center; text-align: center; }
-  .s-lteach.has-words .s-lw.is-beside .s-lw__pic { width: 100%; }
-  .s-lteach.has-words .s-lw.is-beside .s-lw__tile.is-plain { justify-content: center; }
+  /* pairs, when there are many: a pair in each row, the picture beside the word */
+  .s-lteach.has-words .s-lw--2:is(.is-many, .is-beside) { row-gap: 8px; --pic: 52px; }
+  .s-lteach.has-words .s-lw--2.is-many .s-lw__tile { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 4px 8px 5px; }
+  .s-lteach.has-words .s-lw--2.is-many .s-lw__names { align-items: flex-start; text-align: left; }
+  .s-lteach.has-words .s-lw--2.is-many .s-lw__pic { width: calc(var(--pic) * 1.15); min-height: 0; flex: none; }
   .s-lteach.has-words .s-lw--keys .s-lw__tile { min-height: 52px; }
+  [data-snug='1'] .s-lteach.has-words .s-lw, [data-snug='1'] .s-lteach.has-words .s-lw--2 { --pic: 54px; }
+  [data-snug='1'] .s-lteach.has-words .s-lw--2:is(.is-many, .is-beside) { --pic: 46px; }
+  [data-snug='2'] .s-lteach.has-words .s-lw, [data-snug='2'] .s-lteach.has-words .s-lw--2 { row-gap: 8px; --pic: 42px; }
+  [data-snug='2'] .s-lteach.has-words .s-lw--2:is(.is-many, .is-beside) { row-gap: 6px; --pic: 40px; }
+  [data-snug='2'] .s-lteach.has-words .s-lw--keys { row-gap: 5px; }
+  [data-snug='1'] .s-lteach.has-words .s-lw--rows { row-gap: 7px; --pic: 42px; }
+  [data-snug='2'] .s-lteach.has-words .s-lw--rows { row-gap: 6px; --pic: 34px; }
+  [data-snug='1'] .s-lteach.has-words .s-lw--rows.is-few { --pic: 54px; }
+  [data-snug='2'] .s-lteach.has-words .s-lw--rows.is-few { --pic: 44px; }
+  .s-lteach.has-words .s-lw--2.is-many .s-lw__word { font-size: 18px; }
+  .s-lteach.has-words .s-lw--2.is-many .s-lw__means { font-size: 16px; }
+  :is([data-snug='1'], [data-snug='2']) .s-lteach.has-words { padding: 8px 12px 10px; }
+  :is([data-snug='1'], [data-snug='2']) .s-lteach.has-words .s-lw__tile { min-height: 52px; padding-block: 4px 5px; }
+  [data-snug='2'] .s-lteach.has-words :is(.s-lw--rows, .s-lw--keys) .s-lw__tile { min-height: 46px; padding-block: 2px 3px; }
 }
 /* A phone held sideways: the answer starts at the top of its column and stays in view while a long
    question scrolls beside it (centred, it could start under the fold). */

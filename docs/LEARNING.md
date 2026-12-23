@@ -694,6 +694,7 @@ unstar(text: string): string               // a teach card's text without the st
 `targetLang`), then `question.say`; option: its `say`, else its text in `targetLang`; passage: title
 and text in `passage.lang ?? targetLang` (a gap: its word once `sheet` has one, else a short pause; a chat: one
 piece per line, without the names); teach card (without its stars): title and text in `card.lang ?? promptLang`,
+each of its `words` in `targetLang` (a `Spoken` with `word: i`, so that its tile lights up; a single letter by its name),
 `say`, then `example` in `targetLang`. Texts are cleaned for speech (`speechText`): × ÷ + − (and a
 hyphen between numbers) = < > as words ("por", "más", "menos", "es igual a"… / "times", "plus",
 "minus", "equals"…), fractions as words ("3/4" → "tres cuartos" / "three quarters"; past 12ths

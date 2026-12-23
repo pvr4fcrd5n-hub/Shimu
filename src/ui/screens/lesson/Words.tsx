@@ -22,7 +22,7 @@ function layout({ words = [], perRow }: TeachCard): { shape: Shape; phone: numbe
   if (n === 1) return { shape: 'tiles', phone: 1, wide: 1 };
   if (words.some(long)) return { shape: 'rows', phone: 1, wide: 1 };
   // (two by two they are pairs: a pair is never broken)
-  if (perRow) return { shape: 'tiles', phone: perRow, wide: perRow === 2 && n > 2 ? 4 : perRow };
+  if (perRow) return { shape: 'tiles', phone: perRow, wide: perRow === 2 && n > 2 && n < 5 ? 4 : perRow };
   return { shape: 'tiles', phone: n <= 3 ? n : n === 4 ? 2 : 3, wide: n <= 4 ? n : n <= 6 ? 3 : n <= 8 ? 4 : 5 };
 }
 
@@ -46,10 +46,10 @@ export function TeachWords({ card, lit, onSay }: { card: TeachCard; /** The one 
   const words = card.words ?? [], { shape, phone, wide } = layout(card);
   // short words two by two, and many of them: the picture beside the word, so that they fit
   const beside = shape === 'tiles' && phone === 2 && words.length > 4 && words.every(w => unstar(w.text).length < 9);
-  const few = shape === 'rows' && words.length < 4;
-  const size: VisualSize = words.length === 1 ? 'lg' : (shape === 'rows' && !few) || phone > 3 ? 'sm' : phone === 2 && !beside ? 'lg' : 'md';
+  const few = shape === 'rows' && words.length < 4, many = phone === 2 && !beside && words.length > 4;
+  const size: VisualSize = words.length === 1 ? 'lg' : (shape === 'rows' && !few) || phone > 3 ? 'sm' : phone === 2 && !beside && !many ? 'lg' : 'md';
   return (
-    <div class={cx('s-lw', `s-lw--${shape}`, shape === 'tiles' && `s-lw--${phone}`, beside && 'is-beside', few && 'is-few')} style={`--n: ${phone}; --w: ${wide}`}>
+    <div class={cx('s-lw', `s-lw--${shape}`, shape === 'tiles' && `s-lw--${phone}`, beside && 'is-beside', few && 'is-few', many && 'is-many')} style={`--n: ${phone}; --w: ${wide}`}>
       {words.map((w, i) => <Tile key={i} w={w} lit={lit === i} heard={heard.has(i)} size={size} onSay={() => onSay(i)} />)}
     </div>
   );

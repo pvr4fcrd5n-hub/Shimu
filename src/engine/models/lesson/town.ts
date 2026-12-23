@@ -1,5 +1,7 @@
 /** Vehicles, buildings, the street and the weather, for the 3D pictures of the study packs. Ids: wo_*. */
+import { starShape } from '../../kit/geo';
 import { defineModels, type Model, type Params } from '../types';
+import { pillow } from './cosas_parts';
 import { BUILDINGS, bale, hayPuff } from './town_buildings';
 import { VEHICLES } from './vehicles';
 import { CREAM, GOLD, type Geo, INK, PAL, RED, STONE, TAU, TYRE, Toy, WHITE, WOOD, WOOD_L, archPts, bead, colorP, daisy, face, lighten, limb, mix, puff, puffs, rect, shade, sheet, shrub, side, tone, type ColorLike, type Paint, type Pt, type V3 } from './town_parts';
@@ -154,6 +156,15 @@ function sun(p: Params): Model {
   return { soft: g };
 }
 
+/** A plump star with a face, for counting and for the night. */
+function star(p: Params): Model {
+  const c = colorP(p, 'c0', '#FFD23F'), g = new Toy(), Y = 0.4;
+  pillow(g, starShape(0.37, 5, 0.6, 0.3), 0.3, { at: [0, Y, 0], c: { fn: (q, n) => mix(mix(c, '#FF9F33', 0.5), lighten(c, 0.2), Math.min(1, Math.max(0, n.y * 0.42 + n.z * 0.28 + 0.34 + (q.y - Y) * 0.5))) }, glow: 0.6 }, [0, 0], 8, 9, 0.62);
+  face(g, [0, Y - 0.012, 0.146], 0.74, { cheek: '#FF9166' });
+  bead(g, { at: [-0.05, Y + 0.17, 0.1], rot: [-0.3, 0, 0.5], s: [0.034, 0.017, 0.01], c: '#FFFBE4' }, 10, 6);
+  return { soft: g, thumb: { yaw: 0.12 } };
+}
+
 function moon(p: Params): Model {
   const c = colorP(p, 'c0', '#FFE06E'), g = new Toy(), Y = 0.4, R = 0.225, N = 13;
   // a fat crescent: a bow of balls that swells in the middle, flattened a little to the front
@@ -256,5 +267,5 @@ function corn(): Model {
 defineModels({
   ...VEHICLES, ...BUILDINGS,
   wo_fence: fence, wo_mailbox: mailbox, wo_traffic_light: trafficLight, wo_bus_stop: busStop, wo_bridge: bridge, wo_cave: cave,
-  wo_sun: sun, wo_moon: moon, wo_cloud: cloud, wo_rain: rain, wo_rainbow: rainbow, wo_snowman: snowman, wo_haystack: haystack, wo_corn: corn,
+  wo_sun: sun, wo_star: star, wo_moon: moon, wo_cloud: cloud, wo_rain: rain, wo_rainbow: rainbow, wo_snowman: snowman, wo_haystack: haystack, wo_corn: corn,
 });
