@@ -956,7 +956,7 @@ ribbons and bows: `src/data/gifts.ts` (`data.gifts`); selectors `gifts`, `doorGi
   opened at the third; leaving before leaves it wrapped. Then "¡Ponérmelo!", or "Ponerlo en mi casita" / "en mi jardín" (no room: it waits in the Mochila and that is said), its pearls if they
   had it, "Dar las gracias" (never needed) and "Abrir otro (2)".
 - **The ways in.** The visit card, the sibling's room and the Buzón ("Regalo" beside the Cariñito); under a thing of the Boutique or of Muebles, "Regalárselo a Sol" ("Regalar" with several) when
-  it can be given now; the presents at one's own door open the oldest. In the Buzón a wrapped present shows as it is wrapped, never what is inside. Nothing of this shows for somebody who plays alone.
+  it can be given now; the presents at one's own door open the oldest, a parent's before the siblings'. In the Buzón a wrapped present shows as it is wrapped, never what is inside. Nothing of this shows for somebody who plays alone.
 - **No pressure.** Nobody is told they got none, nothing counts who gives more, no streak, no last day.
 
 Saved: a present is a letter with `wrap` (`{paper, ribbon, bow, card}`, optional; older versions show a normal letter with a gift); the day's count is the daily counter

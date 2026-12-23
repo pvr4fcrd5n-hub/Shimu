@@ -175,6 +175,15 @@ describe('what a parent can leave', () => {
     expect(canGift(h.save, h.ctx(), h.pid(), b, GARDEN).ok).toBe(true);
   });
 
+  it('stands in front of the siblings\' presents, however many wait', () => {
+    const h = family(), a = h.pid(0), b = h.pid(1);
+    for (const item of [SWEATER, LAMP, GARDEN]) { h.run((s, ctx) => { setWish(s, ctx, b, item, true); }); h.now += 1000; expectOk(h.run((s, ctx) => sendGift(s, ctx, a, b, { item, paper: 'mar', ribbon: 'oro', bow: 'mono', card: 0 }))); }
+    expectOk(leave(h, { item: RIDE })); h.now += 2 * 86_400_000; turn(h);
+    const door = sel.doorGifts(h.save, h.ctx())[1]!;
+    expect(door.map(g => g.giver ?? 'sibling')).toEqual(['santa', 'sibling', 'sibling']);
+    expect(door.map(g => g.item)).toEqual([RIDE, SWEATER, LAMP]);
+  });
+
   it('for everybody: a letter each, wrapped as the giver does or as the parent chose; today arrives now', () => {
     const h = family(3);
     const all = expectOk(leave(h, { giver: 'reyes', day: undefined, paper: 'mar', ribbon: '?', note: '  ' }, 'all'));

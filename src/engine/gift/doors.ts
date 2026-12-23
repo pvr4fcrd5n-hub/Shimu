@@ -71,7 +71,7 @@ export class DoorPresents {
     this.clear();
     const isl = this.isl;
     if (!isl) return;
-    for (const w of this.wanted) { const mark = w.gifts.find(g => g.mark)?.mark; if (mark) this.came.set(w.spot, mark); }
+    for (const w of this.wanted) { const mark = w.gifts.reduce<DoorMark | undefined>((last, g) => g.mark ?? last, undefined); if (mark) this.came.set(w.spot, mark); }
     for (const [spot, mark] of this.came) {
       const house = isl.props.find(p => p.def.id === spot), own: PropParams = { ...house?.def.params, ...this.params[spot] };
       if (!house || own.hidden) continue;

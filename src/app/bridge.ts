@@ -607,10 +607,10 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     else if (target.kind === 'gift') openPresent();
     else if (target.kind === 'spot') openSpot(target); // ('hider' only exists while the hide screen is open: it listens itself)
   }));
-  /** The presents at the player's own door: the one that waits longest. */
+  /** The presents at the player's own door: the first in line. */
   function openPresent(): void {
-    const save = game.store.get(), p = active(save), oldest = p ? giftsWaiting(save, p.id)[0] : undefined;
-    if (oldest) ui.open('present', { letter: oldest.letterId });
+    const save = game.store.get(), p = active(save), first = p ? giftsWaiting(save, p.id)[0] : undefined;
+    if (first) ui.open('present', { letter: first.letterId });
   }
   /** The runaway book was caught: it goes to the shelf, and in the library it shows its cover. */
   function caughtBook(id: string): void {

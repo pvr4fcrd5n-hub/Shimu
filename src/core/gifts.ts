@@ -81,7 +81,7 @@ export function wrapFor(data: Pick<Catalogs, 'gifts'>, w: Partial<GiftWrap> | un
 
 const presentOf = (p: Profile | undefined, letterId: string): Letter | undefined => p?.mailbox.find(l => l.id === letterId && here(l) && l.wrap && l.gift?.items?.length);
 
-/** Wrapped presents not opened yet, the oldest first. Give `data` to have a wrapping that can be drawn. */
+/** Wrapped presents not opened yet: a parent's, then the siblings', each the oldest first. Give `data` to have a wrapping that can be drawn. */
 export function giftsWaiting(save: SaveFile, pid: ProfileId, data?: Pick<Catalogs, 'gifts'>): WaitingGift[] {
   const out: WaitingGift[] = [];
   for (const l of getProfile(save, pid)?.mailbox ?? []) {
@@ -93,7 +93,8 @@ export function giftsWaiting(save: SaveFile, pid: ProfileId, data?: Pick<Catalog
       ...(l.from.kind === 'parent' ? { giver: l.from.id ?? 'otro' } : {}),
     });
   }
-  return out.sort((a, b) => a.sentAt - b.sentAt);
+  // a parent's come first: only a few stand at the door, and nobody looks for Santa's behind the others
+  return out.sort((a, b) => Number(!a.giver) - Number(!b.giver) || a.sentAt - b.sentAt);
 }
 
 /** How many of them count for "the door is full": a parent's never take a sibling's place. */
