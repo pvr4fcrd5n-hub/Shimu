@@ -8,6 +8,7 @@
 import type { Choice, ChoiceLike, Lang, Passage, Question, Speak, TeachCard } from '../types';
 import type { Rng } from '../ctx';
 import { BLANK } from './validate';
+import { chatLine, sheetText, type SheetGap } from './sheet';
 import { plainTwin, speechText } from './words';
 
 export type Presentation =
@@ -170,8 +171,15 @@ export interface Langs { promptLang: Lang; targetLang: Lang }
 export type SpeakTarget =
   | { prompt: Question }
   | { option: ChoiceLike }
-  | { passage: Passage }
+  /** `sheet`: what the gaps of the text show now (`RunStep.sheet`); without it every gap is a pause. */
+  | { passage: Passage; sheet?: readonly SheetGap[] }
   | { teach: TeachCard };
+
+/**
+ * A teach card's text without the stars that mark the letters to notice (`*d*rum` → `drum`). A lone star, or
+ * one with a space inside it (`2 * 3 * 4`), stays.
+ */
+export const unstar = (text: string): string => text.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, '$1');
 
 const say = (text: string, lang: Lang): Speak[] => {
   const t = speechText(text, lang);
@@ -190,9 +198,10 @@ export function spokenChoices(q: Question): ChoiceLike[] {
  *  prompt  → the prompt in `question.lang ?? promptLang` (fill: then the sentence in targetLang),
  *            then `question.say` (the stimulus) if any;
  *  option  → `choice.say`, else its text in targetLang (pictures alone: nothing);
- *  passage → its title and text in `passage.lang ?? targetLang`;
+ *  passage → its title and text in `passage.lang ?? targetLang` (a chat: one piece per line, without the
+ *            names; a gap of a sheet: its word once it shows one, else a short pause);
  *  teach   → title and text in `card.lang ?? promptLang`, `say`, then the example in targetLang.
- * Texts are cleaned for speech (× → "por"/"times", blanks, emoji removed).
+ * Texts are cleaned for speech (a teach card's stars are not read; × → "por"/"times", blanks, emoji removed).
  */
 export function speakOf(target: SpeakTarget, langs: Langs): Speak[] {
   if ('prompt' in target) {
@@ -210,14 +219,16 @@ export function speakOf(target: SpeakTarget, langs: Langs): Speak[] {
   if ('passage' in target) {
     const p = target.passage;
     const lang = p.lang ?? langs.targetLang;
-    return [...(p.title ? say(p.title, lang) : []), ...say(p.text, lang)];
+    const text = sheetText(p, target.sheet, ' … ');
+    const parts = p.style === 'chat' ? text.split('\n').map(l => chatLine(l)?.text ?? l) : [text];
+    return [...(p.title ? say(p.title, lang) : []), ...parts.flatMap(t => say(t, lang))];
   }
   const t = target.teach;
   const lang = t.lang ?? langs.promptLang;
   return [
-    ...(t.title ? say(t.title, lang) : []),
-    ...say(t.text, lang),
+    ...(t.title ? say(unstar(t.title), lang) : []),
+    ...say(unstar(t.text), lang),
     ...(t.say ? say(t.say.text, t.say.lang) : []),
-    ...(t.example ? say(t.example, langs.targetLang) : []),
+    ...(t.example ? say(unstar(t.example), langs.targetLang) : []),
   ];
 }

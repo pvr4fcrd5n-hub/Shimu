@@ -1,6 +1,6 @@
 // Zona de papás → Estudio, with real taps: open the zone through its PIN gate, open Estudio, set
-// lessons per day to 0 (Mi día says there are no lessons) and back to 2 (Mi día shows 2), switch a
-// subject off (the last one stays on) and on again, the report before and after a finished lesson,
+// lessons per day to 0 (Mi día says there are no lessons) and back to 2 (Mi día shows 2), switch the
+// English packs off (the last subject stays on) and on again, the report before and after a finished lesson,
 // the family cap note and another player's plan.
 //   node tools/play.mjs --port 5180 --stub --scenario tools/scenarios/parent-study.mjs --out <dir> --preset phone|tablet
 import { makeKit } from './mayor-lib.mjs';
@@ -11,6 +11,8 @@ export default async function (api) {
   const k = makeKit(api);
   const h = lessonHelpers(api);
   const { check, press } = k;
+  // the three English packs of the little ones, the one the others wait for first
+  const ENGLISH = [['ingles2-repaso', 'Inglés de 2.º, repaso'], ['ingles2-nuevo', 'Inglés de 2.º, libro nuevo'], ['ingles-inicio', 'Inglés para empezar']];
   const body = () => page.locator('.s-parent__page').innerText();
   const plan = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return { perDay: p.study.sessionsPerDay, q: p.study.questionsPerSession, packs: p.study.packs, cap: st.family.options.maxStudyQuestsPerDay }; });
   const studyQuests = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return p.day.quests.filter(q => q.kind === 'study' && q.day === p.day.day).length; });
@@ -35,8 +37,9 @@ export default async function (api) {
   check('the page shows the player picker with the three names', /¿De quién es el plan\?/.test(t) && /Luna/.test(t) && /Sol/.test(t) && /Mar/.test(t));
   check('Luna is picked (the active player)', await page.getByRole('radio', { name: 'Luna' }).getAttribute('aria-checked') === 'true');
   check('Lecciones por día shows 3 lecciones', /Lecciones por día\s*3 lecciones/.test(t), t.slice(0, 200).replace(/\s+/g, ' '));
-  check('no ids on the page', !/mate-tablas|ingles-inicio|lectura-grande/.test(t));
+  check('no ids on the page', !/mate-tablas|ingles2?-(inicio|repaso|nuevo)|lectura-grande/.test(t));
   check('the subjects say subject and level in words', /Matemáticas · 2\.º y 3\.º de primaria/.test(t) && /Inglés/.test(t));
+  check('the English packs that wait say for which one', ENGLISH.slice(1).every(([, title], i) => t.includes(title) && t.includes(`Empieza al terminar «${ENGLISH[i][1]}»`)), t.replace(/\s+/g, ' ').slice(0, 900));
   check('empty report before any lesson', /aún no termina ninguna lección/.test(t));
   await scrollTo('.s-parent-study__report');
   await shot('02-reporte-vacio');
@@ -66,22 +69,24 @@ export default async function (api) {
   await shot('05-dos-lecciones');
   check('2 study quests today', (await studyQuests()) === 2, String(await studyQuests()));
 
-  // ── subjects: the second-grade review off (real taps on the long list), then Inglés off, the
-  //    last one stays on, Inglés on again ──
+  // ── subjects: the second-grade review off (real taps on the long list), then the three English packs off
+  //    (the waiting ones first, so the one with today's lesson goes last), the last one stays on, English on again ──
   for (const name of ['Sumas y restas de transformación', 'Series y problemas', 'Verbos de ayer', 'Adjetivos y oraciones', 'Lecturas cortas']) {
     await sw(name).evaluate(el => el.scrollIntoView({ block: 'center' }));
     await press(sw(name));
     await wait(300);
   }
   p = await plan();
-  check('the five review packs are off, the two first ones on', ['mate2-sumas-restas', 'mate2-series-problemas', 'esp2-verbos', 'esp2-palabras', 'esp2-lecturas'].every(id => Array.isArray(p.packs[id]) && !p.packs[id].length) && p.packs['mate-tablas'] === 'all' && p.packs['ingles-inicio'] === 'all', JSON.stringify(p.packs));
+  check('the five review packs are off, the tables and the English ones on', ['mate2-sumas-restas', 'mate2-series-problemas', 'esp2-verbos', 'esp2-palabras', 'esp2-lecturas'].every(id => Array.isArray(p.packs[id]) && !p.packs[id].length) && p.packs['mate-tablas'] === 'all' && ENGLISH.every(([id]) => p.packs[id] === 'all'), JSON.stringify(p.packs));
   await wait(2300); // the toasts of the switches go
-  await sw('Inglés para empezar').evaluate(el => el.scrollIntoView({ block: 'center' }));
-  await press(sw('Inglés para empezar'));
-  await wait(400);
-  p = await plan();
-  check('Inglés para empezar switched off (kept as [] in the plan)', Array.isArray(p.packs['ingles-inicio']) && p.packs['ingles-inicio'].length === 0, JSON.stringify(p.packs));
-  check('the switch reads off', await sw('Inglés para empezar').getAttribute('aria-checked') === 'false');
+  for (const [id, title] of [...ENGLISH].reverse()) {
+    await sw(title).evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await press(sw(title));
+    await wait(400);
+    p = await plan();
+    check(`${title} switched off (kept as [] in the plan)`, Array.isArray(p.packs[id]) && p.packs[id].length === 0, JSON.stringify(p.packs));
+    check(`the switch of ${title} reads off`, await sw(title).getAttribute('aria-checked') === 'false');
+  }
   t = await body();
   check('the last subject on says so', /Es la única materia encendida/.test(t));
   await scrollTo('.s-parent-study__subjects');
@@ -97,10 +102,15 @@ export default async function (api) {
   const todayTxt = await page.locator('.s-parent-study__today').innerText();
   check('the page tells how many Mi día has today (and why fewer)', todayTxt.includes(lessons.length === 1 ? 'Hoy: 1 lección' : `Hoy: ${lessons.length} lecciones`) && (lessons.length >= 2 || (/poco a poco/.test(todayTxt) && /otra materia encendida/.test(todayTxt))), todayTxt);
   await wait(2300);
-  await press(sw('Inglés para empezar'));
-  await wait(400);
+  for (const [, title] of ENGLISH) {
+    await sw(title).evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await press(sw(title));
+    await wait(400);
+  }
   p = await plan();
-  check('Inglés back in the plan', p.packs['ingles-inicio'] === 'all', JSON.stringify(p.packs));
+  check('English back in the plan', ENGLISH.every(([id]) => p.packs[id] === 'all'), JSON.stringify(p.packs));
+  t = await body();
+  check('the two English packs wait their turn again', ENGLISH.slice(0, 2).every(([, title]) => t.includes(`Empieza al terminar «${title}»`)));
 
   // ── a finished lesson, then the report ──
   await openStudyTab();

@@ -202,6 +202,14 @@ New players start with the five starter pieces (`CATALOGS.starterFurniture`) own
 | `importCode(code): Result` | Replaces the whole save, then ticks and saves. | tick events |
 | `resetGame(): Result` | Erases everything. | none |
 
+**Modo foto** (`core/photo.ts`; the pictures are not here: docs/ARCHITECTURE.md "Photos")
+| Action | What it does | Events |
+| --- | --- | --- |
+| `takePhoto({island, npcs, siblings, pet, lumi, hour}): Result<{first, closer}>` | A photo was kept in the Álbum. `closer`: friends who came closer now (once a day each). Counts for photo Aventuras; the 20th gives a sticker. | `reward`, `friend_…` when it applies |
+| `buyPhotoFrame(id): Result<{id, cost}>` | Once, for good. `already_done`, `locked` (not for pearls), `not_enough_pearls`. | none |
+
+Selector: `photoFrames(save, env, pid) → {id, name, en, have, price?, short?, how?}[]` (one of the season only while it lasts).
+
 **Device and debug**
 | Action | What it does | Events |
 | --- | --- | --- |

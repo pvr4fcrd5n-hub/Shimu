@@ -73,6 +73,11 @@ async function main(): Promise<void> {
     await (await import('./galleryThumbs')).thumbsPage(params);
     (window as unknown as { __ready: boolean }).__ready = true;
     return;
+  } else if (view === 'marcos' || view === 'colores' || view === 'estampas') {
+    // what decorates a photo (see galleryPhoto.ts for its parameters)
+    await (await import('./galleryPhoto')).photoPage(view, params);
+    (window as unknown as { __ready: boolean }).__ready = true;
+    return;
   } else if (view === 'gifts' || view === 'papers' || view === 'gift' || view === 'door' || view === 'treat' || view === 'sky') {
     // the wrapped presents and their table (see galleryGifts.ts for its parameters)
     await (await import('./galleryGifts')).showGifts(stage, view, params, extras);
@@ -88,6 +93,9 @@ async function main(): Promise<void> {
     // the library's books (see galleryStory.ts for its parameters)
     const mod = await import('./galleryStory');
     await mod.showStory(stage, view, params, extras);
+  } else if (view === 'leccion') {
+    const mod = await import('./galleryLesson');
+    await mod.show(stage, params);
   } else {
     const mod = await import('./galleryModels');
     await mod.show(stage, view, params, extras);

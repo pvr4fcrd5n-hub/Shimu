@@ -1850,6 +1850,29 @@
   color: var(--ink-soft);
   font-size: var(--fs-sm);
 }
+.s-parent-study__wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: 2px var(--sp-1) var(--sp-2) var(--sp-4);
+}
+.s-parent-study__wait-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 180px;
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+.s-parent-study__wait-line.is-now {
+  font-weight: var(--fw-semi);
+}
+.s-parent-study__wait-line > svg,
+.s-parent-study__wait-line > .k-icon {
+  flex: none;
+}
 .s-parent-study__week {
   display: flex;
   align-items: center;

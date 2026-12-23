@@ -16,22 +16,26 @@
  * Answers are never checked here: the widgets turn what the child did into the question's original
  * order with the engine's helpers, and the run checks them (docs/LEARNING.md §12).
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { correctAnswer, isFirstTry, speakOf, spokenChoices, type AnswerOutcome, type SessionRun } from '../../core/learning';
 import { studyToday } from '../../core/selectors';
-import type { ChoiceLike, NpcId, PackId, SessionPlan, Speak, StudyMode } from '../../core/types';
+import type { ChoiceLike, NpcId, PackId, SessionPlan, Speak, StudyMode, Visual as VisualSpec } from '../../core/types';
 import { createRng, seedFrom } from '../../core/util/rng';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { onBack } from '../app/back';
 import { useApp, useProfile, useProfileId } from '../app/context';
 import { Button, ConfirmDialog, EmptyState, Icon, IconButton, Sheet, Spinner, confetti, cx } from '../kit';
-import { FeedbackPanel, Pips, ReadingPage, Teacher, TeachCardView, type PipMark } from './lesson/parts';
+import { useSnug } from './lesson/fit';
+import { FeedbackPanel, Pips, Prompt, Teacher, TeachCardView, type PipMark } from './lesson/parts';
+import { ReadingPage, type GapNow } from './lesson/Reading';
 import { teacherOf } from '../spoken';
-import { answerText, speakAll, stopSpeaking, subjectIcon, subjectTone } from './lesson/shared';
+import { answerText, choiceText, speakAll, stopSpeaking, subjectIcon, subjectTone } from './lesson/shared';
 import { Summary, type SummaryData } from './lesson/Summary';
 import { TEXT } from './lesson/text';
 import { Visual, useRoomy } from './lesson/visuals';
 import { ColumnEntryPicture } from './lesson/visuals/ColumnEntry';
+import { LessonPicturesCtx, scenesOf, sceneRequest, type LessonPictures } from './lesson/visuals/Scene';
 import { AnswerWidget, selfSubmitting } from './lesson/widgets';
 import { columnEntryOf } from './lesson/widgets/NumberPad';
 import './Lesson.css';
@@ -87,6 +91,8 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const [, setTick] = useState(0); // the run changed (answered, hint)
   const refresh = (): void => setTick(t => t + 1);
   const pending = useRef<unknown>(null);
+  /** The option on a sheet with gaps, shown in its place while it is chosen. */
+  const [chosen, setChosen] = useState<unknown>(null);
   const [ready, setReady] = useState(false);
   const [marks, setMarks] = useState<PipMark[]>([]);
   const [hint, setHint] = useState<string | null>(null);
@@ -181,10 +187,18 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const c = ctx.current;
   const run = c?.run ?? null;
   const step = phase.kind === 'run' && run ? run.current() : null;
+  const packId = c?.plan.packId;
+  const pictures = useMemo<LessonPictures>(() => ({
+    find: id => (packId ? app.learning.lib.pack(packId)?.pictures?.find(p => p.id === id) : undefined),
+    ...(profile ? { you: { avatar: profile.avatar, outfit: profile.outfit } } : {}),
+  }), [app, packId, contentTick, profile?.avatar, profile?.outfit]);
+  const inPictures = (page: ComponentChildren) => <LessonPicturesCtx.Provider value={pictures}>{page}</LessonPicturesCtx.Provider>;
   const langs = c ? { promptLang: c.plan.promptLang, targetLang: c.plan.targetLang } : { promptLang: 'es' as const, targetLang: 'en' as const };
   /** Reads aloud: the friend on the screen says what is in Spanish. */
   const speak = (list: Speak[]): void => speakAll(app, list);
   const passage = step?.kind === 'question' ? step.passage : undefined;
+  /** A text with gaps to fill: it stays on the page, and each question writes one of them. */
+  const sheet = step?.kind === 'question' && step.sheet?.length ? step.sheet : undefined;
   const readingFirst = !!passage && !readSeen.includes(passage.id) && step?.kind === 'question' && !step.answered;
 
   const save = (): void => {
@@ -218,6 +232,20 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     return () => clearTimeout(t);
   }, [seq, phase.kind, readSeen.length]);
 
+  // the 3D scenes of the whole lesson, in the order they come: each is ready before its step
+  useEffect(() => {
+    const plan = ctx.current?.plan;
+    if (phase.kind !== 'run' || !plan) return;
+    const list: (VisualSpec | undefined)[] = [
+      ...plan.teach.map(t => t.visual),
+      ...plan.items.flatMap(it => [plan.passages?.find(p => p.id === it.question.passage)?.visual, it.question.visual]),
+    ];
+    for (const id of scenesOf(list)) {
+      const req = sceneRequest(pictures, id);
+      if (req) app.world.renderThumb(req).catch(() => { /* asked again when it is on screen */ });
+    }
+  }, [phase.kind, pictures]);
+
   // the voice of what this step can say
   useEffect(() => {
     if (!seq || !run || phase.kind !== 'run') return;
@@ -226,7 +254,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     if (s.kind !== 'question') return;
     const q = s.item.question;
     prepare([
-      ...(s.passage && !readSeen.includes(s.passage.id) ? speakOf({ passage: s.passage }, langs) : []),
+      ...(s.passage && !readSeen.includes(s.passage.id) ? speakOf({ passage: s.passage, sheet: s.sheet }, langs) : []),
       ...speakOf({ prompt: q }, langs),
       ...spokenChoices(q).flatMap(option => speakOf({ option }, langs)),
       ...(q.explain ? [{ text: q.explain, lang: langs.promptLang }] : []),
@@ -235,6 +263,8 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   // a new step starts at the top of the page
   useEffect(() => { scrollRef.current?.scrollTo?.({ top: 0 }); }, [seq]);
+  // and shows as much as it can without scrolling
+  useSnug(scrollRef, `${phase.kind} ${seq} ${readingFirst} ${wide} ${roomy}`);
 
   // ───────────── actions ─────────────
   const submit = (answer: unknown): void => {
@@ -292,6 +322,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     }
     save();
     pending.current = null;
+    setChosen(null);
     setReady(false);
     setHint(null);
     setResumedNote(false);
@@ -400,7 +431,8 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     <header class="s-lesson__top" data-toast-under>
       <IconButton icon="close" label="Salir de la lección" size="md" onClick={askLeave} sound="close" class="s-lesson__x" />
       {c && phase.kind === 'run' ? (
-        <Pips teach={c.plan.teach.length} teachDone={Math.min(c.plan.teach.length, step?.kind === 'teach' ? step.index : c.plan.teach.length)} items={c.plan.items.length} marks={marks} />
+        <Pips teach={c.plan.teach.length} at={c.plan.teachAt} teachDone={step?.kind === 'teach' ? step.index : step?.kind === 'question' ? step.cards : c.plan.teach.length} card={step?.kind === 'teach'}
+          items={c.plan.items.length} marks={marks} />
       ) : (
         <span class="s-lesson__heading"><Icon name={subjectIcon(subject)} size={28} /><span class="s-lesson__heading-t">{c?.title ?? (phase.kind === 'already' ? phase.title : 'Lección')}</span></span>
       )}
@@ -431,7 +463,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   }
 
   if (phase.kind === 'summary' && c) {
-    return (
+    return inPictures(
       <div class={cx('s-lesson s-lesson--summary', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
@@ -448,16 +480,16 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
 
   // ── a teach card ──
   if (step.kind === 'teach') {
-    return (
+    return inPictures(
       <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
           <div class="s-lesson__single" key={`t${seq}`}>
             <Teacher npc={c.npc} name={c.npcName} big={big}>
               {resumedNote && <span class="s-lesson__again is-resume"><Icon name="book" size={16} /> {TEXT.resumed}</span>}
-              <p class="s-lesson__prompt">{step.index === 0 ? `¡Hola, ${name}! Mira esto antes de empezar.` : '¡Una cosa más!'}</p>
+              <p class="s-lesson__prompt is-ask">{step.part > 0 ? '¡Una cosa más!' : step.midway ? '¡Vas muy bien! Ahora, otro tema.' : `¡Hola, ${name}! Mira esto.`}</p>
             </Teacher>
-            <TeachCardView card={step.card} index={step.index} total={step.total} onSpeak={() => speak(speakOf({ teach: step.card }, langs))} />
+            <TeachCardView card={step.card} index={step.part} total={step.parts} onSpeak={() => speak(speakOf({ teach: step.card }, langs))} />
           </div>
         </div>
         <footer class="s-lesson__foot s-lesson__foot--center">
@@ -479,12 +511,12 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const promptSpeak = () => speak(speakOf({ prompt: q }, langs));
 
   if (readingFirst && passage) {
-    return (
+    return inPictures(
       <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', roomy && 'is-roomy')}>
         {top}
         <div class="s-lesson__scroll" ref={scrollRef}>
           <div class="s-lesson__single s-lesson__single--read" key={`r${passage.id}`}>
-            <ReadingPage passage={passage} onSpeak={() => speak(speakOf({ passage }, langs))} />
+            <ReadingPage passage={passage} sheet={sheet?.map(g => (g.state === 'now' ? { ...g, state: 'open' as const } : g))} onSpeak={() => speak(speakOf({ passage, sheet }, langs))} />
           </div>
         </div>
         <footer class="s-lesson__foot s-lesson__foot--center">
@@ -496,8 +528,15 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   }
 
   const sideReading = wide && !!passage;
+  // the gap in turn: the option being chosen, and then the right word
+  const gapWordAt = (i: unknown): string => (q.type === 'mcq' && typeof i === 'number' ? choiceText(q.options[i]) : '');
+  const gapNow: GapNow | undefined = sheet && (result ? { word: gapWordAt(result.correct), state: 'right' } : { word: gapWordAt(o ? pending.current : chosen), state: 'open' });
+  const page = passage && (sideReading || sheet) ? (
+    <ReadingPage passage={passage} compact sheet={sheet} now={gapNow} onSpeak={() => speak(speakOf({ passage, sheet }, langs))} />
+  ) : null;
   // a sum in columns: the answer is written in the boxes of the picture itself
   const boxes = q.type === 'number' ? columnEntryOf(q) : null;
+  const scene = q.visual?.kind === 'picture';
   const stimulus = (q.visual || (q.say && !q.visual)) ? (
     <div class={cx('s-lesson__stim', q.visual && `is-${q.visual.kind}`, boxes && 'is-entry')}>
       {q.visual && (boxes
@@ -518,10 +557,10 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       extra={shownHint ? <p class="s-lbubble__hint"><Icon name="hint" size={22} /> <span>{shownHint}</span></p> : undefined}>
       {resumedNote ? <span class="s-lesson__again is-resume"><Icon name="book" size={16} /> {TEXT.resumed}</span>
         : comeback && <span class="s-lesson__again"><Icon name="refresh" size={16} /> Otra vez</span>}
-      <p class="s-lesson__prompt" lang={q.lang ?? c.plan.promptLang}>{q.prompt}</p>
+      <Prompt text={q.prompt} lang={q.lang ?? c.plan.promptLang} soft={!!sheet || (scene && p.type !== 'mcq' && p.type !== 'tf' && p.type !== 'number')} />
     </Teacher>
   );
-  const readingButton = passage && !sideReading ? (
+  const readingButton = passage && !page ? (
     <Button variant="secondary" size="sm" icon="lectura" onClick={() => setReadingSheet(true)} class="s-lesson__seeread">{TEXT.seeReading}</Button>
   ) : null;
 
@@ -537,22 +576,20 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     </Button>
   );
 
-  return (
-    <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', wide && 'is-wide', roomy && 'is-roomy', o && 'has-feedback', `is-w-${p.type}`, boxes && 'is-boxes', sideReading && 'has-side-reading')}>
+  return inPictures(
+    <div class={cx('s-lesson', `tone-${tone}`, big ? 'is-peque' : 'is-grande', wide && 'is-wide', roomy && 'is-roomy', o && 'has-feedback', `is-w-${p.type}`, boxes && 'is-boxes', sideReading && 'has-side-reading', sheet && 'has-sheet', scene && 'has-scene', q.visual?.kind === 'thing' && 'has-thing', p.type === 'mcq' && p.options.length > 2 && p.options.some(x => !x.visual && [...(x.text ?? '')].length > 8) && 'has-rows')}>
       {top}
       <div class="s-lesson__scroll" ref={scrollRef}>
         <div class="s-lesson__stage" key={`q${seq}`}>
           <div class="s-lesson__ask">
             {teacher}
-            {sideReading && passage ? (
-              <ReadingPage passage={passage} compact onSpeak={() => speak(speakOf({ passage }, langs))} />
-            ) : (
+            {page ?? (
               <>
                 {readingButton}
                 {stimulus}
               </>
             )}
-            {sideReading && stimulus}
+            {page && stimulus}
           </div>
           <div class="s-lesson__answer">
             <AnswerWidget
@@ -564,7 +601,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
               result={result}
               promptLang={c.plan.promptLang}
               targetLang={c.plan.targetLang}
-              onChange={a => { pending.current = a; setReady(a !== null && a !== undefined); }}
+              onChange={a => { pending.current = a; setReady(a !== null && a !== undefined); if (sheet) setChosen(a); }}
               onSubmit={a => submit(a)}
               speakChoice={speakChoice}
               entryKey={`q${seq}`}

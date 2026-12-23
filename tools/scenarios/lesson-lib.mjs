@@ -30,7 +30,9 @@ export function lessonHelpers(api0) {
       const plan = d.plan, snap = d.snapshot;
       if (!snap) return { kind: 'none' };
       const prog = { done: Math.min(snap.teachIndex, plan.teach.length) + snap.items.filter(i => i.final).length, total: plan.teach.length + plan.items.length };
-      if (snap.teachIndex < plan.teach.length) return { kind: 'teach', prog, mode: plan.mode };
+      // the same rule as run.ts: some cards wait until their questions are about to begin
+      const from = plan.teachAt?.[snap.teachIndex] ?? 0;
+      if (snap.teachIndex < plan.teach.length && !snap.answered && (!snap.queue.length || from <= 0 || snap.queue[0] >= from)) return { kind: 'teach', prog, mode: plan.mode };
       if (!snap.queue.length) return { kind: 'done', prog, mode: plan.mode };
       const idx = snap.queue[0];
       const item = plan.items[idx];

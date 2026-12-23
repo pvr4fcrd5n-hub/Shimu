@@ -95,7 +95,8 @@ def('feet', 'ice_skates', colors => {
 
 // ───────────────────────── loose toys ─────────────────────────
 
-def('hand', 'kite', colors => {
+/** The paper kite with its face and its tail, flat, looking at +z (also flown high in the lesson pictures). */
+export function paperKite(colors: string[]): Geo {
   const a = pick(colors, 0, '#EC6A5C'), b = pick(colors, 1, '#FFE27A'), c = pick(colors, 2, '#6FD3D8');
   const k = new Geo(), W = 0.145, T = 0.15, B = 0.23;
   // four panels of paper, two and two, over a cross of sticks: cushioned a little by the wind
@@ -118,10 +119,14 @@ def('hand', 'kite', colors => {
   const tail: V3[] = [[0, -B, 0], [0.034, -B - 0.075, 0.012], [-0.028, -B - 0.15, -0.012], [0.026, -B - 0.225, 0.012], [-0.012, -B - 0.29, 0]];
   k.tube(tail, 0.0046, { c, sway: 0.5 }, 26, 5);
   tail.slice(1).forEach((p, i) => { const t = new Geo(); for (const s of [-1, 1]) t.add(extrudeGeo(softPoly([[0, 0], [s * 0.044, 0.023], [s * 0.044, -0.023]].slice() as [number, number][], 0.006), 0.012, 0.004, 3), { c: i % 2 ? a : b, sway: 0.5 }); t.ball(0.0095, { c, sway: 0.5 }, 8); k.merge(t, { at: p, rot: [0, 0, 0.5 - i * 0.35] }); });
+  return k;
+}
+
+def('hand', 'kite', colors => {
   const g = new Geo();
   // it floats up and behind the shoulder; the string runs down to the paw, wound on a stick
   const at: V3 = [-0.3, 0.72, -0.13];
-  g.merge(k, { at, rot: [-0.16, 0.22, 0.3], s: 0.98 });
+  g.merge(paperKite(colors), { at, rot: [-0.16, 0.22, 0.3], s: 0.98 });
   g.tube([[0, 0.0, 0.008], [-0.04, 0.2, -0.02], [-0.14, 0.45, -0.06], [at[0] + 0.006, at[1] - 0.01, at[2]]], 0.0034, { c: '#FFFDF4', sway: [0, 0.1] }, 24, 5);
   g.cyl(0.0115, 0.0115, 0.095, { at: [0, 0, 0.008], rot: [0, 0, Math.PI / 2], c: '#D9A06B' }, 10);
   g.ball(1, { at: [0, 0, 0.008], s: [0.026, 0.02, 0.02], c: '#FFFDF4' }, 12);
@@ -148,7 +153,8 @@ def('hand', 'flower_bunch', colors => {
   return { hand: g, hold: 'front' };
 });
 
-def('hand', 'camera_toy', colors => {
+/** The toy camera, its lens at +z. */
+export function toyCamera(colors: string[]): Geo {
   const c = pick(colors, 0, '#7FC4EA'), top = pick(colors, 1, '#FFF6E4'), btn = pick(colors, 2, '#FF9E8A');
   const k = new Geo();
   k.box(0.18, 0.112, 0.07, { c: { y: [shade(c, 0.14), lighten(c, 0.12)] } }, 0.026);
@@ -166,7 +172,11 @@ def('hand', 'camera_toy', colors => {
   k.heart(0.0145, 0.006, { at: [0.066, -0.026, 0.037], c: btn });
   // the strap hangs in a loop
   k.tube([[-0.092, 0.036, 0], [-0.122, -0.03, 0.01], [-0.088, -0.115, 0.014], [0, -0.148, 0.012], [0.088, -0.115, 0.014], [0.122, -0.03, 0.01], [0.092, 0.036, 0]], 0.0072, { c: btn, sway: 0.12 }, 40, 7);
+  return k;
+}
+
+def('hand', 'camera_toy', colors => {
   const g = new Geo();
-  g.merge(k, { at: [0.02, 0.052, 0.062], rot: [-0.1, 0.1, 0.06] });
+  g.merge(toyCamera(colors), { at: [0.02, 0.052, 0.062], rot: [-0.1, 0.1, 0.06] });
   return { hand: g, hold: 'front' };
 });

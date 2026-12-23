@@ -39,7 +39,7 @@ const brush = (c: Cue, dt: number, from: number, to: number, dur: number, gain: 
 // ───────────────────────────── building blocks ─────────────────────────────
 
 /** Nodes of one sound: let go together when it is over. */
-class Kit {
+export class Kit {
   private nodes: AudioNode[] = [];
   constructor(readonly ctx: BaseAudioContext) {}
   keep<T extends AudioNode>(x: T): T { this.nodes.push(x); return x; }

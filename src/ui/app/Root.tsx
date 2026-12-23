@@ -157,6 +157,9 @@ function toastSpot(app: App): ToastSpot {
   // a screen whose big button lives at the bottom of a busy page (a lesson) asks for toasts under its header
   const under = document.querySelector('.app-frame.is-top [data-toast-under]')?.getBoundingClientRect();
   if (under && under.height) return { top: `${Math.round(under.bottom + 8)}px` };
+  // …and a screen with controls all round its picture (the camera) asks for them on the picture
+  const over = document.querySelector('.app-frame.is-top [data-toast-in]')?.getBoundingClientRect();
+  if (over && over.height) return { top: `${Math.round(over.top + 12)}px`, left: `${Math.round(over.left + over.width / 2)}px`, w: `${Math.round(Math.min(440, over.width - 20))}px` };
   switch (layout) {
     case 'full':
       return aboveFoot();

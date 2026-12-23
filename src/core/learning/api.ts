@@ -61,6 +61,8 @@ export interface ParentReport {
     subject: SubjectId;
     pct: number;
     units: { id: string; title: string; pct: number; skills: SkillProgress[] }[];
+    /** In the plan, but no lesson of it is dealt until this other pack has no skill left to open (`ContentPack.after`). */
+    waits?: { packId: PackId; title: string };
   }[];
   /** Items the child keeps missing (most missed first). */
   trouble: { key: ItemKey; prompt: string; wrong: number; right: number }[];

@@ -63,7 +63,9 @@ Castor, la Doctora Luna…).
 | `targetLang` | language of the answers / being learned. Options are read aloud in it by default. |
 | `audience`   | `peque` (7-9), `grande` (10+) or `all` (default `all`). |
 | `default`    | `true`: offered automatically to every player the audience fits (see §8). |
-| `pace`       | `"repaso"` for school work the child already saw (a holiday review notebook): every lesson opens the next skill and reviews keep bringing fresh exercises. Leave it out for brand-new material (a new English unit, the tables). See "Pace" below. |
+| `pace`       | For school work. `"repaso"`: the child already saw it (a holiday review notebook, a finished book): every lesson opens the next skill, two when it goes well. `"clase"`: the class is seeing it now (the book just begun): one lesson to learn a skill, one to practise it. Leave it out for anything else (the tables, a language from zero). See "Pace" below. |
+| `after`      | id of the pack that goes before this one: this pack waits until that one has no skill left to start. See "One pack after another" below. |
+| `pictures`   | 3D scenes that questions, cards and texts show (§4b). |
 | `grade`, `description`, `icon`, `color` | optional; `color` is `"#RRGGBB"`. |
 | `passages`   | texts that questions point at (§5). |
 | `units`      | at least one; each with `id`, `title`, optional `description`, and `skills`. |
@@ -122,6 +124,7 @@ Every question has `id`, `type`, `prompt` and optionally:
 | `level`   | 1 easy … 3 hard. |
 | `tags`    | free labels; `"acentos"` makes Spanish accents count in typed answers. |
 | `passage` | id of a passage this question is about (§5). |
+| `gap`     | the gap of that passage this `mcq` fills (§5, "Sheets with gaps"). |
 
 Options and pairs are written as a plain string (`"blue"`) or an object
 `{ "text": "blue", "say": { "text": "blue", "lang": "en" }, "visual": { … } }`.
@@ -149,6 +152,14 @@ does not help and makes the misspellings sound like real words.
 { "id": "col-banana", "type": "tf", "prompt": "The banana is yellow.", "lang": "en",
   "visual": { "kind": "emoji", "value": "🍌" }, "say": { "text": "The banana is yellow.", "lang": "en" },
   "answer": true, "explain": "Sí: el plátano es amarillo, yellow." }
+```
+
+**Yes / No.** `"words": "yes"` writes Yes and No on the two cards. For a sentence to judge, put it in the
+prompt itself after a line break; the whole prompt is read aloud:
+
+```json
+{ "id": "park-cat", "type": "tf", "words": "yes", "prompt": "Is it right?\nThere is a cat under the bench.",
+  "visual": { "kind": "picture", "id": "park" }, "answer": false, "explain": "El gato está sobre la banca: on, no under." }
 ```
 
 ### match: join pairs (2-8 pairs, all lefts different, all rights different)
@@ -250,7 +261,13 @@ exact.
 { "kind": "numberline", "min": 0, "max": 20, "step": 2, "mark": 14 }       // at most 20 ticks; mark inside
 { "kind": "column", "op": "sub", "a": 503, "b": 247 }                     // add | sub; 0-9999; for sub a ≥ b; "solved": true also shows the answer
 { "kind": "icon", "id": "subject_mate" }                                   // an icon of the app
+{ "kind": "thing", "is": "drum" }                                          // one 3D thing alone (names: LESSON_THINGS)
+{ "kind": "week", "on": [1, 3, 5], "is": "soccer_ball" }                   // the seven days, the thing on some: 0 = Sunday … 6 = Saturday
+{ "kind": "picture", "id": "park" }                                        // a 3D scene of the pack's `pictures` (§4b)
 ```
+
+`thing` is better than an emoji for a word of the lesson: it looks the same on every device. An option can be the
+picture alone, or `{ "visual": …, "text": "drum" }`. `week` is for habits: "She plays soccer on Mondays."
 
 `column` writes a sum or subtraction the school way, one number under the other with a column per
 place (C D U). Use it for "sumas y restas en columna"; with `"solved": true` (teach cards, `explain`
@@ -263,6 +280,48 @@ paper (any box can be tapped to fix it). After a miss the picture shows the solv
 only `"type": "number"`, the `column` visual and `answer` = the result.
 
 Use them on questions (`visual`), options and pairs, teach cards and passages.
+
+## 4b. 3D pictures
+
+A scene with the people and things of the game, described once in the pack's `pictures` and shown by any number
+of questions, cards or texts:
+
+```json
+"pictures": [
+  { "id": "park", "place": "park", "time": "day",
+    "alt": "Leo waves next to a bench. A cat sleeps on the bench.",
+    "things": [ { "is": "tree", "x": -3, "z": -1.4 },
+                { "is": "bench", "x": 0, "z": 0.4 },
+                { "is": "cat", "x": 0, "z": 0, "on": "bench", "how": "sleep" } ],
+    "cast":   [ { "who": "leo", "x": 1.4, "z": 0.8, "does": "wave", "holds": "balloon" } ] }
+]
+```
+
+- **Names.** Things, people, places and acts are the lists of `src/data/lessonThings.ts` (`LESSON_THINGS`,
+  `LESSON_PEOPLE`, `LESSON_PLACES`, `LESSON_ACTS`); people are also the island friends' ids (`tula`, `robin`…) and
+  `"you"`, the player's own character. `holds` takes the things marked `held`. The validator knows them all.
+- **Units.** One character is 1 tall. `x` goes from -4 (left) to 4 (right), `z` from -2 (back) to 2 (front).
+  A `map` may be wider. `turn` is in degrees, `size` a factor, `y` lifts something off the floor.
+- **`on`.** `"on": "table"` puts it on top of the table of the picture; its `x` and `z` then count from the middle of
+  the table. With two tables, `"table#2"` is the second in the list.
+- **Things**: `how` (animals: `sleep`, `sit`, `eat`), `color` (`"#RRGGBB"`), `label` (a short tag). **The picture**:
+  `time` (`day`, `sunset`, `night`), `sign` (words on the place's sign), `view` (`x`, `y`, `z` to look at, `zoom` 1-2,
+  `high` 12-70 degrees). Leave `view` out unless the picture needs it.
+- **Light and weather**: a `lantern` at `night` glows around it. For a rainy day indoors use `rainy_window` instead of
+  `window`: grey sky, drops on the glass, and no patch of sun on the wall.
+- **`alt`** (always): the whole picture in one or two sentences. It is what a child who cannot see it gets.
+
+Laying one out so that it reads on a phone:
+
+- 5 to 10 things and people in all (the validator warns over 14). A picture is read at a glance.
+- People and what matters at `z` 0.3 … 1.6; big things (trees, a slide, a bookshelf) at `z` -1.6 … -0.4.
+- 1.1 between the middles of two people, 1.4 between big things. Nothing in front of what matters.
+- Every sentence about it is true or false at a glance too: no "maybe", nothing half hidden, no doubtful colour.
+  Give the `color` when a sentence names it: red `#F2706B`, blue `#6FA8E8`, green `#7FD494`, yellow `#FFD84F`, orange
+  `#FFAA5C`, purple `#9B84DC`, pink `#FF9CC0`, white `#FFFDF8`, brown `#9A6B4F`.
+- Do not put a child and an animal of the same kind together (Leo is a dog, Mía and Memo are cats, Ana is a
+  rabbit, Beto and Nico are bears, Lupe is a fox).
+- Reuse each picture in 4 to 8 questions: two or three are plenty for a skill. Look at every one in the game.
 
 ## 5. Passages: several questions about one text
 
@@ -287,12 +346,46 @@ Use them on questions (`visual`), options and pairs, teach cards and passages.
   10+ a reading of 120-200 words works well in one session.
 - `lang` defaults to the pack's `targetLang` (an English story in an English pack needs nothing).
 
+### Sheets with gaps
+
+A text whose words are missing, filled one by one: `{1}`, `{2}`, `{3}`… in the text, in reading order, and one `mcq`
+for each with its `gap`:
+
+```json
+{ "id": "my-day", "title": "A day at the park", "text": "I {1} Ana. I {2} a dog. We {3} the slide." }
+…
+{ "id": "day-01", "type": "mcq", "passage": "my-day", "gap": 1, "prompt": "Which word goes in the gap?",
+  "options": ["is", "am", "are"], "answer": 1, "explain": "Con «I» va «am»: I am Ana." }
+```
+
+- The gaps are asked in their order, one after another; other questions about the same text come after them.
+- An answered gap shows its word (in an exam, the word that was chosen). When the lesson is shorter than the
+  sheet, the gaps it does not ask are already filled.
+- Every gap has exactly one question, always `mcq`, and its right option has a text. Three options work best.
+- The rest of the text must decide each gap, and no other gap may give it away.
+- At most 6 gaps in one text, 8 in the longest (the validator warns over), and 60-110 words.
+- Read aloud, a gap is a short pause until it has its word.
+
+### Chats and notes
+
+`"style": "chat"` shows the text as messages: one line for each, always `Name: words`. 6-10 lines. Only the words are
+read aloud, not the names. `"style": "note"` shows it on paper: a letter, a list, an invitation.
+
+```json
+{ "id": "plan", "title": "A plan", "style": "chat", "text": "Ana: Hi, Leo! Can you play?\nLeo: Yes, I can.\nAna: See you at 3:30!" }
+{ "id": "note", "style": "note", "text": "Dear Mom,\nI am at the park with Leo.\nLove, Ana" }
+```
+
 ## 6. Teach cards
 
 ```json
 { "title": "La tabla del 4", "text": "Multiplicar por 4 es sacar el doble del doble.",
   "example": "4 × 6: el doble de 6 es 12, y el doble de 12 es 24.", "visual": { "kind": "dots", "rows": 4, "cols": 6 } }
 ```
+
+**Stars** mark the letters to notice, in `title`, `text` and `example`: `*d*rum`, `*kn*ife`, `the ball*s*`. They are shown in
+colour and are not read aloud. Always in pairs, and only in teach cards (not in `say`): anywhere else a star is
+shown as it is.
 
 Fields: `text` (required), `title`, `lang`, `example`, `say`, `visual`. Shown once, before the first
 questions of a skill. 1-3 cards per skill, one idea per card. `title` and `text` are read in `lang`
@@ -388,27 +481,47 @@ A parent turns on some packs (or some units of a pack) and sets how many lessons
   But never more than 4 days in a row without an "Aprende" while something new is left.
 - **Topics go in order.** A pack teaches its skills in the order they are written; the next skill
   starts once 12 questions of the current one were seen (or all of it, if it is shorter).
+- **Nothing is forgotten.** A review is led by the topic that has gone the longest without practice, and
+  a topic with missed questions waits less. An "Aprende" also brings along a couple of questions of the
+  topic that has waited the longest, from any unit. A missed question comes back in about a week or less.
 - **Nothing is lost.** Packs and units that are turned off stay off. The number of questions per
   lesson is the parent's setting. Exams work as before.
 
-**Pace: new material or school review.** The rules above suit things the child has never seen (a
-new English unit, the tables): slow, with many reviews. A holiday review notebook is different: the
-child worked on every topic at school and the notebook touches all of them in three weeks. Give
-such a pack `"pace": "repaso"` and:
+**Pace: brand-new material, a review, or the book of the class.** The rules above suit things the child has
+never seen (the tables, a language from zero): slow, with many reviews. School work moves on faster, and a
+pack says which kind it is with `pace`:
 
-- every lesson of the pack opens its next skill ("Aprende: …", mostly questions of that skill plus
-  a couple of earlier ones from the same unit) until all its skills were started;
-- afterwards its reviews come back as usual, but half of every review is fresh exercises while the
-  skills still have some, and the least practised skill of the lesson gets them (as many
-  subtractions as sums);
-- so group skills that should be practised together in one **unit** (a lesson mixes up to three
-  skills of one unit), and keep one generator per skill.
+- `"repaso"`: the child worked on every topic at school and the notebook touches all of them in a few weeks.
+  Every lesson of the pack opens its next skill ("Aprende: …", mostly questions of that skill plus a couple of
+  the earlier topic that waited the longest) until all its skills were started. When the lesson before went
+  well (85 % right at the first try) and the next skill of the unit fits too, the lesson opens **two**: the
+  cards and questions of one, then the cards and questions of the other;
+- `"clase"`: the class is on this book now. One lesson learns a skill, the next one practises it, then the next
+  skill, whatever is waiting: the book does not stop because reviews piled up;
+- in both, a skill counts as started after 3 of its questions, half of every review is fresh exercises while
+  the skills still have some, and the least practised skill of the lesson gets them (as many subtractions as
+  sums);
+- so put skills that belong together in one **unit** (a review lesson mixes up to three skills of one unit), in
+  the order they are taught, with short skills that open in one lesson (a text and its questions count whole),
+  and keep one generator per skill.
 
 How many lessons a pack gets depends on the day: three lessons a day are one of each subject
-(mathematics, Spanish, English), and the packs of a subject take turns. With seven packs for the
-little ones each review pack has a lesson every third day: seven lessons in three weeks, enough to
-start every skill of a pack with up to seven skills (`tests/learning/content.test.ts` plays those
-three weeks). A parent who wants more of it raises the lessons per day or turns other packs off.
+(mathematics, Spanish, English), and the packs of a subject take turns. With three packs of
+mathematics and three of Spanish for the little ones, each of those review packs has a lesson every
+third day: seven lessons in three weeks, enough to start every skill of a pack with up to seven
+skills. English goes one pack at a time at first (the others wait, see below), so the English review
+has a lesson every day (`tests/learning/content.test.ts` plays those three weeks). A parent who wants
+more of it raises the lessons per day or turns other packs off.
+
+**One pack after another.** Two English books in a row, the review first and the new one after it? Give the second
+pack `"after": "<id of the first>"`:
+
+- while the first is in the child's plan and still has a skill to start (among the units turned on), the second
+  gets no lesson. The parents' page says "Empieza al terminar «…»", with a button to start it now ("Empezar ya");
+- once every skill of the first was started, the second begins the next day and gets two lessons for each one of
+  the first, which keeps its reviews;
+- with the first one turned off, not in the plan or not loaded, the second goes on as if it had no `after`;
+- packs can wait in a row (a third after the second). A circle is a mistake: the first of the list goes.
 
 The rules and numbers are in `docs/LEARNING.md` §3 and `src/core/learning/config.ts` (`plan`).
 
@@ -469,11 +582,13 @@ a card has taught them.
 
 The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of the week".
 
-0. Is it new for the child or a review of school work? A review notebook ("cuaderno de repaso")
-   becomes packs with `"pace": "repaso"`, a few skills each (`mate2-sumas-restas`, `esp2-verbos`
-   and the other second-grade packs are the model); new material keeps the default pace.
-1. One pack per school subject and topic; here the topic joins an existing pack, so add a **unit**
-   `la-hora` ("La hora") to `ingles-inicio` and bump its `version`.
+0. Is it new for the child, a review of school work or the book of the class? A review notebook
+   ("cuaderno de repaso") or a finished book becomes packs with `"pace": "repaso"` (`mate2-sumas-restas`,
+   `esp2-verbos` and `ingles2-repaso` are the model); the book the class is on, `"pace": "clase"`
+   (`ingles2-nuevo`); anything else keeps the default pace.
+1. One pack per school subject and topic; here the topic joins an existing pack: the **unit**
+   `la-hora` ("La hora") of `ingles-inicio`, which so far only has the time. Add to it and bump the
+   pack's `version`.
 2. Split the unit into **skills**, one idea each: "La hora en punto y la media hora" (a `clock`
    generator, `step: 30`) and "Los días de la semana" (written items).
 3. For each skill write 1-3 **teach cards** with the words, a `say` for the English and a picture.
@@ -483,10 +598,11 @@ The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of th
 6. Give every item a new short id (`dia-lunes`, `dia-match`) and never reuse one.
 7. Update `index.json` (`version`, `updated`), run `node tools/validate-content.mjs` and `npm test`.
 
-An `index.json` entry (the fields must match the pack):
+An `index.json` entry (the fields must match the pack; `version` 4 is the pack after this change,
+it is 3 today):
 
 ```json
-{ "id": "ingles-inicio", "file": "packs/ingles-inicio.json", "version": 2, "title": "Inglés para empezar",
+{ "id": "ingles-inicio", "file": "packs/ingles-inicio.json", "version": 4, "title": "Inglés para empezar",
   "subject": "ingles", "default": true, "audience": "peque", "grade": "1.º a 3.º de primaria" }
 ```
 
@@ -552,6 +668,12 @@ No free text from children ever leaves the device; the feed only flows from pare
 6. Commit as work in progress (`[skip ci] …`). It goes online with the next release, cut as
    `docs/DEPLOY.md` §1 says when the family asks for one; the app then picks up the new index at
    the next launch.
+
+**New pieces and older versions of the app.** A device that has not updated yet checks a pack with its own
+validator. It leaves out, whole, a pack with a `thing`, a `week` or a `picture`, and the other lessons go on. But it only
+warns about fields it does not know: a pack whose only new pieces are `gap`, `style`, `words`, stars or `after` is
+accepted there, and that device shows `{1}` in the text and does not wait. So give such a pack at least one 3D
+`visual`, or put it online after the version that knows them.
 
 Errors name the exact place, for example
 `units[0].skills[1].items[3] (id "cow-mcq"): answer must be the index of the right option, 0-3 (0 = first), not 4`.

@@ -3,6 +3,7 @@
  *   ?view=critters&sp=gatito,osito&cols=4&gap=1.15&yaw=0.3
  *   &yaws=0,0.8,1.57,3.14      one yaw per critter (turnarounds)
  *   &emote=wave&tau=0.6        freeze an emote at a time
+ *   &faces=wink,love,…         the face each one makes (Modo foto); poses go in `poses`
  *   &walk=1&ph=1.2&run=1       freeze the walk cycle at a phase
  *   &eyes=dot|oval|sparkle|sleepy   &marking=stripes
  *   &outfit=hat_cap,scarf      outfit model ids applied to everyone (colours: hat_beanie:B9A4F0:FFF6E4:FFE27A)
@@ -17,6 +18,7 @@ import type { Stage } from '../engine/render/stage';
 import { Geo } from '../engine/kit/geo';
 import { MAT } from '../engine/kit/material';
 import { Critter, type EmoteId } from '../engine/critter/rig';
+import type { PhotoFace } from '../engine/api';
 
 export const DEMO_LOOKS: Record<AnySpeciesId, CritterLook> = {
   gatito: { species: 'gatito', fur: '#FFC78A', belly: '#FFF3E0', accent: '#F28C4E', eyes: 'oval', marking: 'stripes' },
@@ -104,6 +106,8 @@ export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: 
     critters.push(c);
     const emote = params.get('emote') as EmoteId | null;
     if (emote) c.play(emote, { hold: true });
+    const mask = params.get('faces')?.split(',')[i];
+    if (mask) c.wearFace(mask as Exclude<PhotoFace, 'auto'>);
     const dbg: NonNullable<Critter['dbg']> = {};
     if (params.has('tau')) dbg.tau = Number(params.get('tau'));
     if (params.has('walk')) { dbg.move = 1; dbg.phase = Number(params.get('ph') ?? 1.2); dbg.run = Number(params.get('run') ?? 0); }

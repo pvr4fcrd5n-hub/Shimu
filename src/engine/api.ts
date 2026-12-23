@@ -4,7 +4,7 @@
  * A no-3D implementation lives in src/engine/stub.ts so UI can be built and tested without WebGL.
  */
 import type { GemId } from './kit/cut';
-import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
+import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, PetNeed, PetSpeciesId, PetTrick, PictureSpec, PotionEffect, ProfileId, RoomState, Vec2 } from '../core/types';
 import type { SpotService } from '../data/islandDef';
 import type { Feel, HiddenId, LightId, SceneCue, SparkId, Voice as StoryVoice } from '../data/campaign/types';
 import type { FamilyCast } from '../data/stories/family';
@@ -43,9 +43,12 @@ export type { SpotService };
  *           the crystals, the alley and the sky (`chimeTap`, `bowlGo`). Driven by `spotGame(game, cue)`
  * gift      the wrapping table (Regalos): the player behind it, a present in the middle, made for a sibling or
  *           opened (`setGift`). A tap on it is `giftTouch`. Driven by `gift(cue)`
+ * photo     Modo foto: the player where they stand, and whoever they invite, in a row that always faces the
+ *           camera, which comes down to the height of their eyes (`setPhoto`). A finger goes round them, two
+ *           fingers come closer, a tap on somebody gives them another pose (`photoTap`). `snapPhoto` takes it
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'spotgame' | 'gift' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'spotgame' | 'gift' | 'photo' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -577,6 +580,30 @@ export interface WorldEvents {
   brewStir: { by: number };
   /** Secretos: something of a hidden surprise happened (see `SecretCue`). */
   secret: SecretCue;
+  /** 'photo' mode: somebody was touched and took another pose; and two fingers (or the wheel) changed how close it is, 0 … 1. */
+  photoTap: { id: string; pose: PhotoPose };
+  photoNear: { k: number };
+}
+
+// ───────────── Modo foto (src/engine/world/photo.ts) ─────────────
+
+/** How everybody stands for a photo. 'view' = with their backs to us, looking at what there is to see. */
+export type PhotoPose = 'smile' | 'wave' | 'heart' | 'star' | 'jump' | 'fly' | 'hug' | 'dance' | 'sit' | 'lie' | 'think' | 'shy' | 'sleep' | 'view';
+/** The face they make: 'auto' = the one that goes with the pose. */
+export type PhotoFace = 'auto' | 'smile' | 'laugh' | 'wink' | 'silly' | 'love' | 'wow' | 'surprise' | 'grumpy' | 'sad' | 'sleepy';
+/** Somebody invited to a photo; `id` is the screen's own name for them (`photoTap` tells it back). */
+export type PhotoGuest =
+  | { id: string; npc: NpcId }
+  | { id: string; look: AvatarSpec; outfit: EquippedOutfit }
+  | { id: string; pet: PetLook }
+  | { id: string; lumi: true };
+/** What the photo shows. The player is always in it (id 'me'); at most three who stand, and besides them pets and Lumi. */
+export interface PhotoSet {
+  pose: PhotoPose;
+  face: PhotoFace;
+  guests: readonly PhotoGuest[];
+  /** The light of another hour of the day, or null = the one there is. */
+  hour: number | null;
 }
 
 // ───────────── Regalos (src/engine/gift/*, src/data/gifts.ts) ─────────────
@@ -658,12 +685,18 @@ export interface RoomScene {
 export type ThumbRequest =
   | { kind: 'item'; item: ItemId; size?: number }
   | { kind: 'avatar'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: 'bust' | 'full' }
+  /** Somebody at the best moment of a pose of the Modo foto, whole; or, with `mood`, their head with that face. */
+  | { kind: 'posing'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: PhotoPose; mood?: Exclude<PhotoFace, 'auto'> }
   | { kind: 'npc'; npc: NpcId; size?: number }
   | { kind: 'pet'; pet: PetLook; size?: number }
   /** A story's book, closed, its cover to the front. */
   | { kind: 'book'; cover: StoryMeta['cover']; size?: number }
   /** Any model by its id (the notebook of secrets, portraits of who speaks in one). */
   | { kind: 'model'; model: string; size?: number }
+  /** A thing, an animal or somebody of the lessons, by its name (src/data/lessonThings.ts) or a friend's id. */
+  | { kind: 'thing'; is: string; size?: number }
+  /** A whole 3D scene of a lesson, 16 : 10 (`you`: the player's own character, when the scene has it). */
+  | { kind: 'picture'; spec: PictureSpec; you?: { avatar: AvatarSpec; outfit?: EquippedOutfit } }
   /** A cart of the Carrera de Planetitas, empty. */
   | { kind: 'cart'; cart: RaceCart; size?: number }
   /** For the wrapping table: a roll of a paper, a spool of a ribbon, a bow in its ribbon's colour, or a whole present. */
@@ -843,6 +876,15 @@ export interface WorldApi {
   setGift(table: GiftTable): void;
   /** 'gift' mode: the next moment (see `GiftCue`). Ignored in other modes. */
   gift(cue: GiftCue): void;
+  /** Modo foto: who is in the photo and how they stand. Before 'photo' mode or during it; a new pose or face is for everybody. */
+  setPhoto(set: PhotoSet): void;
+  /** How close: 0 = everybody small, with the place around them … 0.5 = the group fills it … 1 = the player's face. The camera eases to it. */
+  photoNear(k: number): void;
+  /**
+   * Take it: what is inside `frame` on the screen (a square, CSS px of the page), drawn again at `size` × `size` px
+   * with everybody at the best moment of their pose. Null when there is nothing to draw ('photo' mode only).
+   */
+  snapPhoto(frame: { x: number; y: number; size: number }, size: number): HTMLCanvasElement | null;
   /** The presents that wait at the doors of the casitas of Isla Shimu. Safe to call again whenever it changes. */
   setDoorGifts(doors: readonly DoorGifts[]): void;
   /** 'brew' mode: show the next moment at the cauldron (see `BrewCue`). Ignored in other modes. */

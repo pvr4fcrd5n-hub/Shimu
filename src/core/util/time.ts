@@ -14,15 +14,23 @@ export function formatDay(y: number, m: number, d: number): DayKey {
   return `${String(y).padStart(4, '0')}-${pad2(m)}-${pad2(d)}`;
 }
 
+/** Real days met so far and their number (`ordinal`): a study plan asks about the same few days thousands of times. */
+const known = new Map<string, number>();
+const KNOWN_MAX = 2000;
+
 /** True for a well-formed, real calendar day key. */
 export function isDayKey(v: unknown): v is DayKey {
   if (typeof v !== 'string') return false;
+  if (known.has(v)) return true;
   const m = DAY_RE.exec(v);
   if (!m) return false;
   const y = +m[1], mo = +m[2], d = +m[3];
   if (mo < 1 || mo > 12 || d < 1) return false;
   const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return false;
+  if (known.size >= KNOWN_MAX) known.clear();
+  known.set(v, Math.round(dt.getTime() / MS_PER_DAY));
+  return true;
 }
 
 function parse(day: DayKey): [number, number, number] {
@@ -33,6 +41,8 @@ function parse(day: DayKey): [number, number, number] {
 
 /** Days since epoch for a day key (calendar count, UTC-based so no DST). */
 function ordinal(day: DayKey): number {
+  const n = known.get(day);
+  if (n !== undefined) return n;
   const [y, m, d] = parse(day);
   return Math.round(Date.UTC(y, m - 1, d) / MS_PER_DAY);
 }

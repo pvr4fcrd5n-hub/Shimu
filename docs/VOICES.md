@@ -2,7 +2,9 @@
 
 **Record only what never changes and is heard often**: the stories, the films, their English words, what the
 friends say, hide-and-seek, the treasure maps. Lessons, chores, letters and anything a parent types are read by the
-natural voice that lives on the device: a new task must never need a recording.
+natural voice that lives on the device: a new task must never need a recording. One thing of the lessons is recorded:
+the English they make a player listen to (`say` in a question or in an answer), because how it sounds is what is being
+learned. A new word works without it too, with the device's voice.
 
 Everything the game reads aloud goes through `audio.say(text, lang, { who?, plain? })`. If there is a
 recording of that exact line it is played; if there is none, or it does not sound within 1.2 s, the natural voice

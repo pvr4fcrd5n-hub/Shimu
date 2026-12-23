@@ -42,10 +42,12 @@ export function SortWidget({ p, big, locked, result, onChange, speakChoice }: Wi
     setSel(null);
     commit(next);
   };
+  // many sentences, one per row, would push the baskets off a phone's page: two by two they stay in sight
+  const two = n > 4 && p.items.some(i => [...(i.text ?? '')].length > 16);
   const pool = where.map((g, d) => (g === null ? d : -1)).filter(d => d >= 0);
 
   return (
-    <div class={cx('s-lsort', big && 's-lsort--big', p.labels.length > 2 && 's-lsort--many')}>
+    <div class={cx('s-lsort', big && 's-lsort--big', p.labels.length > 2 && 's-lsort--many', p.labels.length === 3 && p.labels.every(l => [...l].length <= 12) && 's-lsort--three', (p.items.some(i => [...(i.text ?? '')].length > 11) || (p.items.length > 6 && p.items.some(i => i.visual && i.text))) && 's-lsort--long', two && 's-lsort--two')}>
       <div class={cx('s-lpool s-lsort__pool', !pool.length && 'is-empty')} aria-label="Por acomodar">
         {pool.length ? pool.map(d => (
           <Tile key={d} onTap={() => pick(d)} lifted={sel === d} disabled={locked} label={p.items[d].text ?? `Cosa ${d + 1}`}>

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Geo, type V3 } from '../../kit/geo';
 import { mix, type ColorLike } from '../../kit/palette';
-import { defineModels, type Model } from '../types';
+import { defineModels, type Model, type Params } from '../types';
 import { C, bead, hi, lo, qFrom, settle } from './common';
 
 /** Orientation: tilt about local x (top leans toward local +z), then yaw about y. */
@@ -30,9 +30,12 @@ function mount(g: Geo, head: Geo, top: V3, tilt: number, yaw = 0): void {
   g.merge(head, { at: top, q: qYX(yaw, tilt) });
 }
 
+/** Only the flower, open to whoever looks at it (`bloom_*`: the paper frames of the Modo foto). */
+const facing = (h: Geo): Model => { const g = new Geo(); g.merge(h, { rot: [Math.PI / 2 - 0.22, 0, 0], s: 3 }); return { soft: settle(g) }; };
+
 const petalPaint = (c: ColorLike): { y: [THREE.Color, THREE.Color] } => ({ y: [lo(c, 0.18), hi(c, 0.3)] });
 
-defineModels({
+const FLOWERS: Record<string, (p: Params) => Model> = {
   daisy: (p): Model => {
     const pc = C(p, 0, '#FFF8F0');
     const g = new Geo();
@@ -46,6 +49,7 @@ defineModels({
     }
     h.ball(0.032, { at: [0, 0.008, 0], s: [1, 0.55, 1], c: { y: ['#F7A84C', '#FFE070'] } }, 12);
     h.ball(0.026, { at: [0, -0.006, 0], s: [1, 0.5, 1], c: '#6FBF7A' }, 8);
+    if (p.bloom) return facing(h);
     mount(g, h, top, 0.75);
     return { soft: settle(g), thumb: { y: 0.2 } };
   },
@@ -69,7 +73,7 @@ defineModels({
     return { soft: settle(g), thumb: { y: 0.2 } };
   },
 
-  sunflower: (): Model => {
+  sunflower: (p): Model => {
     const g = new Geo();
     const top: V3 = [0.0, 0.3, 0.03];
     plant(g, top, [[0.08, 1.0, 0.12, 0.036], [0.13, -1.7, 0.11, 0.034]], 0.015);
@@ -88,6 +92,7 @@ defineModels({
       const a = i * 2.39996, r = 0.014 * Math.sqrt(i + 0.5);
       bead(h, { at: [Math.cos(a) * r, 0.022 - r * 0.15, Math.sin(a) * r], s: [0.006, 0.004, 0.006], c: '#B88A5E' }, 5, 3);
     }
+    if (p.bloom) return facing(h);
     mount(g, h, top, 0.95);
     return { soft: settle(g), thumb: { y: 0.22 } };
   },
@@ -113,6 +118,7 @@ defineModels({
       const c = mix(lo(pc, 0.3), pc, Math.min(1, t * 1.4));
       h.ball(1, { at: [Math.cos(a) * r, 0.03 - t * 0.008, Math.sin(a) * r], q: qYX(Math.PI / 2 - a, 0.05 + 0.62 * t), s: [0.022 + 0.014 * t, 0.026 + 0.006 * t, 0.009], c: { y: [lo(c, 0.12), hi(c, 0.32)] } }, 8);
     }
+    if (p.bloom) return facing(h);
     mount(g, h, top, 0.5);
     return { soft: settle(g), thumb: { y: 0.2 } };
   },
@@ -163,7 +169,11 @@ defineModels({
       const c = mix(hi(pc, 0.45), pc, Math.min(1, t * 1.3));
       bead(h, { at: [d[0] * (R + len * 0.5), 0.012 + d[1] * (R + len * 0.4), d[2] * (R + len * 0.5)], q: qFrom([1, 0, 0], d), s: [len, 0.012 + 0.004 * t, 0.016 + 0.006 * t], c: { y: [lo(c, 0.15), hi(c, 0.15)] } }, 6, 4);
     }
+    if (p.bloom) return facing(h);
     mount(g, h, top, 0.55);
     return { soft: settle(g), thumb: { y: 0.2 } };
   },
-});
+};
+
+defineModels(FLOWERS);
+defineModels(Object.fromEntries(['daisy', 'sunflower', 'rose', 'dahlia'].map(id => [`bloom_${id}`, (p: Params): Model => FLOWERS[id]!({ ...p, bloom: 1 })])));

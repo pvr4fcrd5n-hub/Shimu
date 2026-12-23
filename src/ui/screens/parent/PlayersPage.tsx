@@ -5,12 +5,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { grapes, profileList, type ProfileCard } from '../../../core/selectors';
 import type { ProfileStage } from '../../../core/types';
-import { useApp, useSave } from '../../app/context';
+import { useApp, usePhotos, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, Sheet, TextField, cx, formatNumber, uiSound } from '../../kit';
 import { ChildAvatar, Choices, Note, notify } from './common';
 import { GrapeWishes } from './GrapeWishes';
 import { StoryFamilyCard } from './StoryFamilyCard';
 import { WishLine } from './WishLine';
+import { PhotosRow } from './PhotosRow';
 import { isLinkedSave, reachesLater } from '../../cloud/elsewhere';
 
 /** Estilo de juego (GAME_DESIGN §8): what changes for the player, one line each. */
@@ -85,6 +86,7 @@ export function PlayersPage() {
               <Button variant="secondary" size="sm" icon="edit" onClick={() => setRenaming(p)}>Nombre</Button>
               <Button variant="secondary" size="sm" icon="outfits" onClick={() => app.ui.open('creator', { profile: p.id })}>Nuevo look</Button>
               <Button variant="ghost" size="sm" icon="trash" class="s-parent__danger-ghost" onClick={() => setDeleting(p)}>Borrar</Button>
+              <PhotosRow pid={p.id} name={p.name} />
             </div>
           </article>
         ))}
@@ -124,9 +126,12 @@ function DeleteSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
   useEffect(() => { setTyped(''); }, [p?.id]);
   const ok = !!p && norm(typed) === norm(p.name);
   const linked = useSave(save => isLinkedSave(save));
+  const photos = usePhotos(p?.id ?? null).length;
   const remove = (): void => {
     if (!p || !ok) return;
     if (app.ok(app.actions.deleteProfile(p.id)) === null) return;
+    // their photos go too, and only here: a player who is just missing (a backup, another device) finds them again
+    for (const f of [...app.photos.list(p.id)]) void app.photos.remove(f.id);
     notify({ text: `Se borró a ${p.name}`, icon: 'trash', tone: 'coral' });
     onClose();
   };
@@ -141,7 +146,7 @@ function DeleteSheet({ p, onClose }: { p: ProfileCard | null; onClose: () => voi
       {p && (
         <div class="s-parent__stack">
           <Note icon="info" tone="coral">
-            Se borra todo de <b>{p.name}</b>: perlas, estrellas, ropa, cartas y amigos{linked ? <>, <b>en todos los dispositivos de la familia</b></> : ''}. <b>No se puede deshacer.</b> Si quieres, guarda antes un respaldo.
+            Se borra todo de <b>{p.name}</b>: perlas, estrellas, ropa, cartas y amigos{linked ? <>, <b>en todos los dispositivos de la familia</b></> : ''}{photos > 0 ? '. También sus fotos de este aparato, que no van en el respaldo' : ''}. <b>No se puede deshacer.</b> Si quieres, guarda antes un respaldo.
           </Note>
           <TextField label={`Escribe «${p.name}» para confirmar`} value={typed} onInput={setTyped} placeholder={p.name} maxLength={20} autoFocus />
         </div>

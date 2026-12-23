@@ -133,6 +133,9 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | the glasses that see what is not seen | **Lentes de Abeja** | from Doctora Luna, chapter 9 |
 | a clue | **pista** | a card taped in the notebook |
 | what opens a chapter | **la luz de tus tareas** | "1 de 2" |
+| posing for a picture | **Modo foto** (button **Tomar una foto**) | anywhere on an island; what is kept is a **foto** |
+| where the pictures are | **Fotos** | the second tab of the Álbum: "12 de 40" |
+| what goes round a picture | **marco** | from the start, with an island, with the story, or for pearls |
 
 Tone: warm, short, informal "tú", Mexican Spanish, no guilt, no pressure. Never gendered when it
 can be avoided (the twins may be any gender): "¡Bien hecho!", not "¡Qué buen niño!".
@@ -301,7 +304,7 @@ is "Laguna Cristal" below). No island is marked `soon` now.
   Bosque Susurro), Mariposa de nieve (2); tesoro Cristal de hielo (1), Cuarzo lila (3), Piedra de
   luna (3), Pedacito de estrella (4, legendary).
 - Aventuras (`q_cumbre_…`): collect 3 flor / 3 bicho / 3 fruta / 2 tesoro, talk to Estela, bring
-  her a Cristal de hielo, dance with her, visit the telescope, the warm pond and the snowman.
+  her a Cristal de hielo, dance with her, visit the telescope, the warm pond and the snowman, and a postcard (Modo foto).
 - **Constelación del día** (Gran Telescopio, `src/core/telescope.ts`, data
   `src/data/constellations.ts`, numbers `CONFIG.telescope`): once a day per profile the telescope
   shows the first constellation not yet discovered, in a fixed order (Osa Mayor, Casiopea, Cruz del
@@ -776,8 +779,8 @@ them already finds it open the next time they come in, like every island (`check
 - Fish: Pez neón, Pez cristal (1), Pez disco, Pez betta (2), Pejelagarto (3), Carpa diamante (4, legendary).
 - **Brillos de la Laguna** (`col_laguna`): eight of the finds in the Álbum win 60 pearls, 25 XP and the **Lámpara Geoda**, a lamp
   for the casita that is given nowhere else.
-- Aventuras (`q_laguna_…`, thirteen): 3 flor / 3 bicho / 3 fruta / 2 tesoro / 2 pez, talk to Cuarzo, bring him a Punta de cristal,
-  dance with him, visit the Gran Cristal and the cave, and one for each game (geodes, crystals, bowling). Those three are
+- Aventuras (`q_laguna_…`, fourteen): 3 flor / 3 bicho / 3 fruta / 2 tesoro / 2 pez, talk to Cuarzo, bring him a Punta de cristal,
+  dance with him, visit the Gran Cristal and the cave, a postcard (Modo foto), and one for each game (geodes, crystals, bowling). Those three are
   `visit` goals counted when the child opens the game (`LAGUNA_SPOTS`, `src/app/bridge.ts`), like the telescope:
   walking past does not count and nothing has to be won.
 - Music: `laguna` (a slow waltz of marimba ripples and glass) and, from 20:30 to 6:00, `laguna_night`.
@@ -899,6 +902,23 @@ The party of the last night of the year, on the beach of Isla Shimu from Dec 31 
 - **Saved** in `world.flags`: `uvasYear`, `uvasDays`, `uvas@day`, `uvasWishes`, `uvasInvited`, `uvasReminded`.
 
 Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/uvas.mjs --out <dir> --stub` (`ONLY=night,again,older,clock,leave,season,parent,longest`).
+
+### Modo foto
+
+A picture anywhere: the player, up to three friends or siblings, the pet and Lumi, a pose, a face, a light; then a frame, stickers and words; then it is kept in the Álbum. Rules: `src/core/photo.ts`, `CONFIG.photo`;
+frames, poses, words: `src/data/photo.ts`; the screen: `src/ui/screens/Photo.tsx`; the Álbum's page: `src/ui/screens/album/PhotosTab.tsx`; where the pictures are: docs/ARCHITECTURE.md "Photos".
+- **It costs nothing and has no limit a day.** What counts is the photo that is kept. It pays no pearls, so that nobody takes forty to earn them.
+- **Friends.** Each friend in a kept photo comes 1 point closer, once a day, if they have met. Company is at most three; the pet and Lumi do not count.
+- **Frames.** Four from the start; one with each other island; "El Faro" when the light of the story is back (chapter 8); "Navidad" while the holidays last; six for pearls (60 to 250), once and for good.
+- **Aventuras** (goal `photo`): any photo, with a friend, a group of three, with the pet, with a sibling, at night (the light of the picture, not the clock's), and a postcard from each island. At most one a day, and only one that can be
+  done today: no pet, no pet photo. The card's button opens the camera.
+- **Calcomanía Cámara** with 20 kept photos.
+- **Fotos, in the Álbum**: a scrapbook, 40 for each player on each device. When it is full nothing is thrown away by itself: the player chooses what to delete.
+- **The pictures stay on the device where they were taken**: not in the save, the backup or the family cloud, and the page says so. A child cannot send or take one out; a parent can, behind the PIN (`shimu-foto-<day>.jpg`, no name in it).
+  Deleting a player deletes their photos on that device.
+- **Saved** in `stats`: `photo:taken`, `photo:frame:<id>`, `photo:with:<friend>` (the day, as a number).
+
+Check: `node tools/play.mjs --port <p> --stub --keep-save --scenario tools/scenarios/fotos-album.mjs --out <dir>` (`ONLY=page`, `size` or, in 3D, `camera`; `PHOTOS=<folder of png>` for real pictures).
 
 ## 8. Brothers and sisters
 
@@ -1060,7 +1080,7 @@ says only what differs.
   practised, how it is going in words, what comes next, and a few questions to look at together.
 - Options: approval default, passes per day, day start hour, quiet hours, sound.
 - Profiles: rename, new look, play style (peque / grande), delete (with confirmation). Backup:
-  export/import a text code.
+  export/import a text code. "Fotos (12)" on a player's card: their photos on this device, and the only way to take one out of the game.
 - Remote channel: the app reads `remote/tasks.json` from the site at launch, so tasks and
   letters can also be published as a file. Idempotent by id.
 - Forgot the PIN: solve a two-digit × two-digit multiplication to reset it.

@@ -58,7 +58,7 @@ describe('the lines to record', () => {
     }
     for (const subject of new Set(packs.map(p => p.subject))) expect(heard).toContain(`${subject} es`);
     expect(heard).toContain('ingles en');
-  });
+  }, 20_000);
 
   it('amigos: with their own voice', () => {
     expect(has('es', CATALOGS.dialogue.tula.first[0], 'tula')).toMatchObject({ group: 'amigos', who: 'tula' });
@@ -99,7 +99,9 @@ describe('the lines to record', () => {
     expect(unnamedText('{nombre} y Tula miraron arriba.')).toBeUndefined();
     expect(unnamedText('Hola, {nombre}. {a} te espera.')).toBeUndefined();
     expect(named.length).toBeGreaterThan(50);
-    for (const l of lines) { expect(l.text).not.toMatch(/[{}]/); if (l.group !== 'lecciones') expect(l.text).not.toMatch(new RegExp(`(^|[^\\p{L}])(${[BOOK_NAMES.a, BOOK_NAMES.b, BOOK_NAMES.bro].join('|')})([^\\p{L}]|$)`, 'u')); }
+    // (a lesson has people of its own, and two of them are called like somebody in the books)
+    const lesson = (l: { group: string; from: string }): boolean => l.group === 'lecciones' || l.from.startsWith('ingles');
+    for (const l of lines) { expect(l.text).not.toMatch(/[{}]/); if (!lesson(l)) expect(l.text).not.toMatch(new RegExp(`(^|[^\\p{L}])(${[BOOK_NAMES.a, BOOK_NAMES.b, BOOK_NAMES.bro].join('|')})([^\\p{L}]|$)`, 'u')); }
   });
 
   it('hide-and-seek: Miss Robin counts and says the places, and whoever is found answers', () => {

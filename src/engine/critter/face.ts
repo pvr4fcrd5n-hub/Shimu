@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { CritterLook } from '../../core/types';
+import type { PhotoFace } from '../api';
 import { softMaterial } from '../kit/material';
 import { col, lighten, mix, type ColorLike } from '../kit/palette';
 import { damp } from '../kit/math';
@@ -30,6 +31,7 @@ uniform vec4 uBlush;  // x, y, half width, strength
 uniform vec4 uMouth;  // kind, half width, curve, open
 uniform vec4 uMouth2; // round, tongue, teeth, −
 uniform vec2 uBuck;   // two front teeth: half width, length
+uniform vec4 uFx;     // a wink, the tongue out, hearts for eyes, stars for eyes
 uniform vec3 uInk; uniform vec3 uIris; uniform vec3 uBlushC; uniform vec3 uBrowC; uniform vec4 uRing; uniform float uShineK;
 
 float faceAA; float faceShine;
@@ -38,6 +40,19 @@ float ell( vec2 p, vec2 r ) { float a = length( p / r ), b = length( p / ( r * r
 float seg( vec2 p, vec2 a, vec2 b, float ra, float rb ) { vec2 pa = p - a, ba = b - a; float h = clamp( dot( pa, ba ) / dot( ba, ba ), 0.0, 1.0 ); return length( pa - ba * h ) - mix( ra, rb, h ); }
 void lay( inout vec4 c, vec3 s, float a ) { a = clamp( a, 0.0, 1.0 ); float A = a + c.a * ( 1.0 - a ); c.rgb = A > 0.0001 ? ( s * a + c.rgb * c.a * ( 1.0 - a ) ) / A : s; c.a = A; }
 
+float heartOf( vec2 p ) {
+  p.x = abs( p.x );
+  if ( p.y + p.x > 1.0 ) return length( p - vec2( 0.25, 0.75 ) ) - 0.35355;
+  vec2 a = p - vec2( 0.0, 1.0 ), b = p - 0.5 * max( p.x + p.y, 0.0 );
+  return sqrt( min( dot( a, a ), dot( b, b ) ) ) * sign( p.x - p.y );
+}
+float starOf( vec2 p, float r, float rf ) {
+  const vec2 k1 = vec2( 0.809016994, -0.587785252 ), k2 = vec2( -0.809016994, -0.587785252 );
+  p.x = abs( p.x ); p -= 2.0 * max( dot( k1, p ), 0.0 ) * k1; p -= 2.0 * max( dot( k2, p ), 0.0 ) * k2; p.x = abs( p.x ); p.y -= r;
+  vec2 ba = rf * vec2( -k1.y, k1.x ) - vec2( 0.0, 1.0 ); float h = clamp( dot( p, ba ) / dot( ba, ba ), 0.0, r );
+  return length( p - ba * h ) * sign( p.y * ba.x - p.x * ba.y );
+}
+
 vec4 drawEye( vec2 p, float side ) {
   vec4 c = vec4( uBlushC, 0.0 );
   vec2 m = vec2( p.x * side, p.y ); // +x = away from the nose
@@ -45,11 +60,24 @@ vec4 drawEye( vec2 p, float side ) {
   float bl = length( ( m - uBlush.xy ) / vec2( uBlush.z, uBlush.z * 0.64 ) );
   lay( c, uBlushC, uBlush.w * smoothstep( 1.12, 0.1, bl ) );
 
-  float open = clamp( uLid.x, 0.0, 1.0 ), shut = 1.0 - open;
+  // in love, or amazed: what it sees shows in its eyes
+  float swap = max( uFx.z, uFx.w );
+  if ( swap > 0.3 ) {
+    float R = max( uEye.x, uEye.y * 0.86 ) * mix( 0.7, 1.32, smoothstep( 0.3, 1.0, swap ) ); vec2 a = vec2( p.x, p.y - 0.002 );
+    float d = uFx.z > uFx.w ? heartOf( a / ( R * 1.92 ) + vec2( 0.0, 0.56 ) ) * R * 1.92 : starOf( a, R * 1.12, 0.52 ) - 0.0062;
+    vec3 deep = uFx.z > uFx.w ? vec3( 0.93, 0.14, 0.33 ) : vec3( 0.95, 0.56, 0.05 ), light = uFx.z > uFx.w ? vec3( 1.0, 0.33, 0.49 ) : vec3( 1.0, 0.83, 0.22 );
+    lay( c, uInk, 0.85 * cov( d - 0.0052 ) );
+    lay( c, mix( deep, light, smoothstep( -R, R * 0.8, a.y ) ), cov( d ) );
+    float s0 = cov( ell( a - R * vec2( -0.42, 0.36 ), R * vec2( 0.2, 0.15 ) ) ) * cov( d );
+    c.rgb = mix( c.rgb, vec3( 1.0 ), s0 ); faceShine = s0;
+    return c;
+  }
+  float wink = side > 0.0 ? uFx.x : 0.0;
+  float open = clamp( uLid.x, 0.0, 1.0 ) * ( 1.0 - wink ), shut = 1.0 - open, bend = mix( uLid.y, 0.03, wink );
   vec2 r = uEye.xy * uLid.w;
   vec2 q = m; float cs = cos( uLid.z ), sn = sin( uLid.z ); q = vec2( cs * q.x + sn * q.y, -sn * q.x + cs * q.y );
   float u = clamp( q.x / ( r.x * 1.12 ), -1.3, 1.3 );
-  q.y -= shut * ( uLid.y * ( 1.0 - u * u ) - ( uLid.y > 0.0 ? 0.004 : r.y * 0.2 ) );
+  q.y -= shut * ( bend * ( 1.0 - u * u ) - ( bend > 0.0 ? 0.004 : r.y * 0.2 ) );
   vec2 e = vec2( r.x * ( 1.0 + 0.16 * shut ), max( r.y * open, 0.0084 ) );
   float d = ell( q, e );
   // it sits in the fur
@@ -123,6 +151,13 @@ vec4 drawMouth( vec2 p ) {
     float bd = length( max( abs( t ) - h, 0.0 ) ) - 0.0032;
     lay( c, uInk, 0.5 * cov( bd - 0.0016 ) ); lay( c, vec3( 1.0, 0.985, 0.95 ), cov( bd ) );
   }
+  if ( uFx.y > 0.02 ) {
+    // the tongue: out from the middle of the smile, a little to one side
+    float tw = max( 0.0125, uMouth.y * ( k > 1.5 ? 0.3 : 0.46 ) ), y0 = ( k > 0.5 && k < 1.5 ? -w * 0.12 : -s * mix( 0.52, 0.2, open ) ) - open * 0.012, len = 0.029 * uFx.y;
+    vec2 t = p - vec2( tw * 0.35, y0 ); float td = max( length( vec2( t.x, t.y - clamp( t.y, -len + tw * 0.9, 0.0 ) ) ) - tw, t.y - 0.001 );
+    lay( c, uInk, cov( td - 0.0036 ) ); lay( c, mix( vec3( 1.0, 0.36, 0.47 ), vec3( 1.0, 0.55, 0.6 ), smoothstep( 0.0, -len, t.y ) ), cov( td ) );
+    lay( c, vec3( 0.86, 0.2, 0.36 ), 0.7 * cov( seg( t, vec2( 0.0, 0.0 ), vec2( 0.0, -len * 0.55 ), 0.0016, 0.0008 ) ) * step( t.y, 0.0 ) );
+  }
   lay( c, uInk, cov( line - th ) * ( 1.0 - rnd * step( 0.02, open ) ) );
   return c;
 }
@@ -144,8 +179,24 @@ export interface Mood {
   open: number; bend: number; slant: number; size: number; shine: number;
   brow: number; browY: number; browSlant: number;
   curve: number; mouth: number; round: number;
+  /** One eye closed, the tongue out, hearts or stars for eyes, more colour in the cheeks: 0 … 1. */
+  wink: number; tongue: number; hearts: number; stars: number; flush: number;
 }
-export const CALM: Mood = { open: 1, bend: -0.012, slant: 0, size: 1, shine: 0, brow: 0, browY: 0, browSlant: 0, curve: 1, mouth: 0, round: 0 };
+export const CALM: Mood = { open: 1, bend: -0.012, slant: 0, size: 1, shine: 0, brow: 0, browY: 0, browSlant: 0, curve: 1, mouth: 0, round: 0, wink: 0, tongue: 0, hearts: 0, stars: 0, flush: 0 };
+
+/** The faces somebody can choose to make (Modo foto): over whatever the body is doing. */
+export const MASKS: Record<Exclude<PhotoFace, 'auto'>, Partial<Mood>> = {
+  smile: { shine: 1, flush: 0.4 },
+  laugh: { open: 0, bend: 0.03, shine: 1, mouth: 1, flush: 0.7 },
+  wink: { wink: 1, shine: 1, mouth: 0.55, flush: 0.6 },
+  silly: { open: 0, bend: 0.03, tongue: 1, flush: 0.5 },
+  love: { hearts: 1, mouth: 0.75, flush: 1 },
+  wow: { stars: 1, mouth: 0.9, flush: 0.5 },
+  surprise: { size: 1.16, shine: 1, brow: 0.9, browY: 0.018, mouth: 0.8, round: 1 },
+  grumpy: { open: 0.8, slant: 0.2, brow: 1, browY: -0.006, browSlant: 0.5, curve: -0.75, flush: 0.6 },
+  sad: { open: 0.86, slant: -0.26, size: 1.06, shine: 1, brow: 0.9, browY: 0.002, browSlant: -0.5, curve: -0.9 },
+  sleepy: { open: 0.3, bend: -0.014, mouth: 0.7, round: 0.8, brow: 0.7, browY: 0.012 },
+};
 
 /** The four eyes a player can choose: half width, half height, colour in them, lashes, where the lid cuts (−1 = nowhere). */
 const EYES: Record<CritterLook['eyes'], [number, number, number, number, number]> = {
@@ -160,7 +211,7 @@ export class Face {
   readonly mesh: THREE.Mesh;
   private now: Mood = { ...CALM };
   private u = {
-    uPull: { value: 0.013 }, uEye: v4(), uLid: v4(1, 0, 0, 1), uGaze: v4(0, 0, 0, -1), uBrow: v4(), uBlush: v4(), uMouth: v4(), uMouth2: v4(0, 1, 1, 0), uBuck: { value: new THREE.Vector2() },
+    uPull: { value: 0.013 }, uEye: v4(), uLid: v4(1, 0, 0, 1), uGaze: v4(0, 0, 0, -1), uBrow: v4(), uBlush: v4(), uMouth: v4(), uMouth2: v4(0, 1, 1, 0), uBuck: { value: new THREE.Vector2() }, uFx: v4(),
     uInk: v3(), uIris: v3(), uBlushC: v3(), uBrowC: v3(), uRing: v4(), uShineK: { value: 1 },
   };
 
@@ -173,7 +224,7 @@ export class Face {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS).replace('#include <color_fragment>', FRAG)
         .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, max( outgoingLight, vec3( 0.93 ) ), faceShine );\n#include <opaque_fragment>');
     };
-    mat.customProgramCacheKey = () => 'shimu-face-1';
+    mat.customProgramCacheKey = () => 'shimu-face-2';
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.mesh.castShadow = this.mesh.receiveShadow = false;
     this.mesh.renderOrder = 1;
@@ -228,6 +279,7 @@ export class Face {
     u.uBrow.value.set(n.brow, n.browY, n.browSlant, 0.004);
     u.uMouth.value.z = n.curve; u.uMouth.value.w = Math.max(0, n.mouth);
     u.uMouth2.value.x = n.round;
+    u.uFx.value.set(n.wink, n.tongue, n.hearts, n.stars); u.uBlush.value.w = 0.72 + 0.28 * n.flush;
   }
   /** Jump to a mood at once (pictures, frozen poses). */
   set(m: Mood): void { Object.assign(this.now, m); this.update(0, m, 1, 0, 0); }

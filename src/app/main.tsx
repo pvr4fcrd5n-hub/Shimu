@@ -24,6 +24,7 @@ import { createCloudClient } from './cloud';
 import { createContentLoader, createLessonDrafts, lessonsOnScreen, onLessonLeft } from './content';
 import { installDebug } from './debug';
 import { startOffline } from './offline';
+import { deviceShelf, memoryShelf } from './photos';
 import { showTabAway } from './TabAway';
 import { tab, type TabStorage } from './tabOwner';
 
@@ -111,7 +112,7 @@ onLessonLeft(ui, () => content.offer());
 const drafts = createLessonDrafts({ storage: contentStorage, now: () => game.clock.now(), today: () => game.env().day });
 
 const app: App = {
-  game, actions: game.actions, world, audio, ui, learning, cloud, content, drafts,
+  game, actions: game.actions, world, audio, ui, learning, cloud, content, drafts, photos: flag('fresh') ? memoryShelf() : deviceShelf(),
   ok(result) {
     if (result.ok) return (result.value === undefined ? true : result.value) as never;
     audio.sfx('error');

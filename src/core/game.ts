@@ -58,6 +58,7 @@ import * as chimes from './chimes';
 import * as bowling from './bowling';
 import * as aguas from './aguas';
 import * as grapes from './grapes';
+import * as photo from './photo';
 import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
@@ -469,6 +470,12 @@ export interface GameActions {
   /** A pearl into the plaza's fountain: the next thing on the list happens. */
   throwPearl(): Result<secrets.WishResult>;
 
+  // ── Modo foto (core/photo.ts) ──
+  /** A photo was kept in the Álbum (`first`: the first one ever; `closer`: the friends it brought closer). */
+  takePhoto(shot: photo.PhotoShot): Result<{ first: boolean; closer: NpcId[] }>;
+  /** Buy a frame with pearls, once and for good. */
+  buyPhotoFrame(id: string): Result<{ id: string; cost: number }>;
+
   // ── family cloud (docs/FAMILY_CLOUD.md; the network client src/app/cloud.ts calls these) ──
   /** "Crear código de familia": `POST /families` gave `code`; every player becomes local. Also "upload the family again" after `problem: 'gone'`. */
   cloudLink(code: string): Result<{ code: string }>;
@@ -761,6 +768,8 @@ export function createGame(opts: GameOptions): Game {
     seeBigDuck: () => mine('seeBigDuck', (s, ctx, pid) => secrets.seeBigDuck(s, ctx, pid), true),
     giveBoot: () => mine('giveBoot', (s, ctx, pid) => secrets.giveBoot(s, ctx, pid), true),
     throwPearl: () => mine('throwPearl', (s, ctx, pid) => secrets.throwPearl(s, ctx, pid), true),
+    takePhoto: shot => mine('takePhoto', (s, ctx, pid) => photo.takePhoto(s, ctx, pid, shot), true),
+    buyPhotoFrame: id => mine('buyPhotoFrame', (s, ctx, pid) => photo.buyPhotoFrame(s, ctx, pid, id), true),
     catchFish: (spot, slot) => mine('catchFish', (s, ctx, pid) => fishing.catchFish(s, ctx, pid, spot, slot), true),
     winGame: (id, level) => mine('winGame', (s, ctx, pid) => games.winGame(s, ctx, pid, id, level), true),
     winGeodes: round => mine('winGeodes', (s, ctx, pid) => geodes.winGeodes(s, ctx, pid, round), true),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentPack, LearningState, SessionPlan } from '../../src/core/types';
 import { createLearning, examQuotas, isDue, LEARNING_CONFIG, masteryLevel, recordAnswer } from '../../src/core/learning';
+import { daysSince, isMissed } from '../../src/core/learning/srs';
 import { createRng } from '../../src/core/util/rng';
 import { addDays } from '../../src/core/util/time';
 import { makeProfile, mcq, shippedPacks, testPack } from './fixtures';
@@ -25,7 +26,7 @@ describe('SRS (Leitner)', () => {
     recordAnswer(l, 'p/a', true, false, '2027-01-03', NOW);
     expect(l.items['p/a']).toMatchObject({ box: 1, due: '2027-01-04', right: 1, wrong: 1, run: 0 });
   });
-  it('promotes one box per first-try answer up to 4; intervals 1, 2, 5, 12 days; month ends and leap day', () => {
+  it('promotes one box per first-try answer up to 4; intervals 1, 2, 5, 12 days, then 30 and 60; month ends and leap day', () => {
     const l = empty();
     const k = 'p/a';
     recordAnswer(l, k, false, false, '2028-02-27', NOW);            // box 1
@@ -36,21 +37,44 @@ describe('SRS (Leitner)', () => {
     expect(l.items[k]).toMatchObject({ box: 3, due: '2028-03-06' });
     recordAnswer(l, k, true, true, '2028-03-06', NOW);              // box 4
     expect(l.items[k]).toMatchObject({ box: 4, due: '2028-03-18', run: 3 });
-    recordAnswer(l, k, true, true, '2028-03-18', NOW);              // stays 4
-    expect(l.items[k]).toMatchObject({ box: 4, due: '2028-03-30', seen: 5, right: 4, wrong: 1 });
-    recordAnswer(l, k, false, false, '2028-03-31', NOW);            // back to 1
-    expect(l.items[k]).toMatchObject({ box: 1, due: '2028-04-01', run: 0 });
+    recordAnswer(l, k, true, true, '2028-03-18', NOW);              // stays 4, and rests longer
+    expect(l.items[k]).toMatchObject({ box: 4, due: '2028-04-17', seen: 5, right: 4, wrong: 1 });
+    recordAnswer(l, k, true, true, '2028-04-17', NOW);
+    expect(l.items[k]).toMatchObject({ box: 4, due: '2028-06-16' });
+    recordAnswer(l, k, true, true, '2028-06-16', NOW);              // never more than the last rest
+    expect(l.items[k]).toMatchObject({ box: 4, due: '2028-08-15' });
+    recordAnswer(l, k, false, false, '2028-08-16', NOW);            // back to 1
+    expect(l.items[k]).toMatchObject({ box: 1, due: '2028-08-17', run: 0 });
+    for (const [on, box, due] of [['2028-08-17', 2, '2028-08-19'], ['2028-08-19', 3, '2028-08-24'], ['2028-08-24', 4, '2028-09-05'], ['2028-09-05', 4, '2028-10-05']] as const) {
+      recordAnswer(l, k, true, true, on, NOW);                      // after a miss the rests start over
+      expect(l.items[k], on).toMatchObject({ box, due });
+    }
   });
-  it('simulated month: an item answered right whenever due is seen on days 0, 2, 7, 19, 31', () => {
+  it('knows when an item was last answered, and what was missed', () => {
+    const l = empty();
+    let day = '2026-12-01';
+    for (let i = 0; i < 7; i++) {
+      recordAnswer(l, 'p/a', true, true, day, NOW);
+      expect(daysSince(l.items['p/a'], day), `right ${i + 1} times`).toBe(0);
+      expect(daysSince(l.items['p/a'], addDays(day, 9)), `right ${i + 1} times`).toBe(9);
+      expect(isMissed(l.items['p/a'], l.items['p/a'].due)).toBe(false);
+      day = l.items['p/a'].due;
+    }
+    recordAnswer(l, 'p/a', false, false, day, NOW);
+    expect(daysSince(l.items['p/a'], addDays(day, 4))).toBe(4);
+    expect(isMissed(l.items['p/a'], day)).toBe(false); // it rests one night first
+    expect(isMissed(l.items['p/a'], addDays(day, 1))).toBe(true);
+  });
+  it('simulated half year: an item answered right whenever due is seen on days 0, 2, 7, 19, 49, 109, 169', () => {
     const l = empty();
     const start = '2026-12-15';
     const seenOn: number[] = [];
-    for (let d = 0; d < 40; d++) {
+    for (let d = 0; d < 180; d++) {
       const day = addDays(start, d);
       const m = l.items['p/a'];
       if (!m || isDue(m, day)) { recordAnswer(l, 'p/a', true, true, day, NOW + d); seenOn.push(d); }
     }
-    expect(seenOn).toEqual([0, 2, 7, 19, 31]);
+    expect(seenOn).toEqual([0, 2, 7, 19, 49, 109, 169]);
   });
   it('due when due <= today; new items are not due', () => {
     const l = empty();
@@ -65,6 +89,7 @@ describe('SRS (Leitner)', () => {
     expect([0, 1, 2, 3, 4].map(b => masteryLevel(m(b as 0)))).toEqual([0, 1, 1, 2, 3]);
     expect(masteryLevel(undefined)).toBe(0);
     expect(LEARNING_CONFIG.srs.intervals).toEqual([0, 1, 2, 5, 12]);
+    expect(LEARNING_CONFIG.srs.mastered[0]).toBe(LEARNING_CONFIG.srs.intervals[LEARNING_CONFIG.srs.maxBox]);
   });
 });
 
@@ -79,7 +104,7 @@ const skillsOf = (plan: SessionPlan) => plan.items.map(i => i.skill);
 const keys = (plan: SessionPlan) => plan.items.map(i => i.key);
 
 describe('buildSession', () => {
-  it('due reviews come first (oldest due first when over capacity)', () => {
+  it('due reviews come first (what was missed, then the oldest due, when over capacity)', () => {
     const L = engine();
     const p = makeProfile();
     seenItem(p.learning, 'tp/a5', 1, '2027-01-09');
@@ -87,9 +112,9 @@ describe('buildSession', () => {
     seenItem(p.learning, 'tp/a7', 3, '2027-01-10');
     seenItem(p.learning, 'tp/a1', 2, '2027-01-12'); // not due
     // the skill is still being opened (4 of 7 seen): one place of a tiny session stays for a new item,
-    // the other goes to the oldest due review
+    // the other goes to the one that was missed last time (a5), before the one due for longest (a6)
     const plan = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 2 }, DAY, createRng(1));
-    expect(keys(plan).sort()).toEqual(['tp/a2', 'tp/a6']);
+    expect(keys(plan).sort()).toEqual(['tp/a2', 'tp/a5']);
     // with room for all three due reviews plus the kept share, the due ones are all there, oldest first
     const four = L.buildSession(p, { packId: 'tp', skills: ['tp/u1/s1'], mode: 'review', questions: 4 }, DAY, createRng(1));
     expect(keys(four).filter(k => ['tp/a5', 'tp/a6', 'tp/a7'].includes(k)).sort()).toEqual(['tp/a5', 'tp/a6', 'tp/a7']);

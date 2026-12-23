@@ -13,6 +13,7 @@
 import type { Game } from '../core/game';
 import type { ContentIndex, ContentPack, ProfileId } from '../core/types';
 import { validateIndex, validatePack, type LearningEngine } from '../core/learning';
+import { PACK_NAMES } from '../data/lessonNames';
 import type { ContentApi, ContentStatus, LessonDraft, LessonDrafts } from '../ui/app/context';
 
 export interface StorageLike { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
@@ -180,7 +181,7 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
   }
 
   function storedPack(id: string): ContentPack | null {
-    const v = validatePack(parseJson(store.get(CONTENT_KEYS.pack(id))));
+    const v = validatePack(parseJson(store.get(CONTENT_KEYS.pack(id))), PACK_NAMES);
     return v.ok && v.pack.id === id ? v.pack : null;
   }
 
@@ -214,7 +215,7 @@ export function createContentLoader(opts: ContentLoaderOptions): ContentLoader {
         if (text === null) {
           failed = true;
         } else {
-          const v = validatePack(parseJson(text));
+          const v = validatePack(parseJson(text), PACK_NAMES);
           if (v.ok && v.pack.id === entry.id) {
             pack = v.pack;
             if (pack.version !== entry.version) console.warn(`[content] pack ${entry.id}: version ${pack.version}, the index says ${entry.version}`);

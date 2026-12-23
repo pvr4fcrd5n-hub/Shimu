@@ -22,7 +22,7 @@ export interface ScreenProps {
   /** Mochila: finds, gifts, seeds, gift boxes. */
   bag: { tab?: 'finds' | 'seeds' | 'boxes' | 'potions' | 'other' };
   /** Álbum: finds by kind with their English word, collections, stickers. */
-  album: { tab?: 'finds' | 'collections' | 'stickers' | 'secrets'; /** Hallazgos: scroll to this find tag's section ('constelacion'). */ section?: string };
+  album: { tab?: 'finds' | 'photos' | 'collections' | 'stickers' | 'secrets'; /** Hallazgos: scroll to this find tag's section ('constelacion'). */ section?: string };
   /** Opening one gift box (interactive shake → loot). No boxId = the next unopened box. */
   box: { boxId?: string };
   /** Globo de Capitán Brisa: travel between islands. */
@@ -120,6 +120,8 @@ export interface ScreenProps {
   lesson: { quest?: QuestId; practice?: { packId: PackId; skills: string[]; mode: StudyMode; questions: number } };
   /** Regalos (bare, world mode 'gift'): a present for a sibling. `to`: for them; `item`: that thing, when it can be given today. */
   gift: { to?: ProfileId; item?: ItemId };
+  /** Modo foto (bare, world mode 'photo'): the camera, then decorating the photo. */
+  photo: Record<string, never>;
   /** Opening the present of that letter in three touches (the same table). */
   present: { letter: string };
   /** Zona de papás (PIN gate inside). */

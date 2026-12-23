@@ -1,5 +1,6 @@
 /**
  * Model studio for look-dev: ?view=models&ids=a,b,c&cols=4&gap=3 (ids may carry params: tree_fruit:fruit=orange)
+ * &pad=1&gap=1.4 for things smaller than a child, &kid=1 puts a child of the lessons beside them
  */
 import * as THREE from 'three';
 import type { Stage } from '../engine/render/stage';
@@ -7,6 +8,7 @@ import { Geo, rng } from '../engine/kit/geo';
 import { MAT } from '../engine/kit/material';
 import { buildModel, modelObject, modelIds, type Params } from '../engine/models/types';
 import '../engine/models';
+import '../engine/models/lesson';
 import { ALL_FURNITURE_MODELS } from '../data/modelKit';
 
 export async function show(stage: Stage, view: string, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
@@ -51,6 +53,14 @@ export async function show(stage: Stage, view: string, params: URLSearchParams, 
     }
     if (obj.userData.update) extras.push(obj.userData.update as (dt: number, t: number) => void);
   });
+  if (params.has('kid')) {
+    // &kid=1: a child of the lessons beside the first model, to judge its size (1 unit = to the top of the head)
+    const { Critter } = await import('../engine/critter/rig'), { LESSON_PEOPLE } = await import('../data/lessonThings');
+    const kid = new Critter(LESSON_PEOPLE.beto!.avatar, { shadows: true });
+    kid.root.position.set(-(cols / 2) * gap - 0.35, 0, -((rows - 1) / 2) * gap);
+    stage.scene.add(kid.root);
+    extras.push((dt, t) => kid.update(dt, t));
+  }
   const w = cols * gap, d = rows * gap;
   const c = (params.get('cam') ?? '').split(',').map(Number);
   if (c.length === 6) { stage.camera.position.set(c[0], c[1], c[2]); stage.camera.lookAt(c[3], c[4], c[5]); }

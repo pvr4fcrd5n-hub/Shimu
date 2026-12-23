@@ -11,11 +11,20 @@ import type { ContentIndex, ContentPack } from '../types';
 import {
   ACCENT_TAG, AUDIENCES, GENERATOR_KINDS, ID_PATTERN, LANGS, LEARNING_CONFIG, QUESTION_TYPES, RESERVED_IDS, SUBJECT_IDS,
 } from './config';
+import { chatLine, gapsOf } from './sheet';
 import { normalizeText } from './words';
 import { isDayKey } from '../util/time';
 
 export type PackValidation = { ok: true; pack: ContentPack; warnings: string[] } | { ok: false; errors: string[]; warnings: string[] };
 export type IndexValidation = { ok: true; index: ContentIndex; warnings: string[] } | { ok: false; errors: string[]; warnings: string[] };
+
+/** A list of names (a Set, or a plain list). */
+export type NameList = ReadonlySet<string> | readonly string[];
+/**
+ * What the 3D pictures may name (src/data/lessonNames.ts makes it: the core cannot import data): every thing, the
+ * ones for the hand, the ones that hang on a wall, the people ('you' included), the places and what a person does.
+ */
+export interface PackNames { things: NameList; held: NameList; walls: NameList; people: NameList; places: NameList; acts: NameList }
 
 type Obj = Record<string, unknown>;
 const V = LEARNING_CONFIG.validation;
@@ -34,6 +43,11 @@ export const BLANK = /_{3,}/g;
 class Report {
   errors: string[] = [];
   warnings: string[] = [];
+  /** The names the 3D pictures may use (absent: only their shape is checked). */
+  names?: PackNames;
+  /** Ids in `pictures`, and the ones some visual shows. */
+  pictures = new Set<string>();
+  usedPictures = new Set<string>();
   err(path: string, msg: string) { this.errors.push(`${path}: ${msg}`); }
   warn(path: string, msg: string) { this.warnings.push(`${path}: ${msg}`); }
   unknownKeys(o: Obj, path: string, known: readonly string[]) {
@@ -67,7 +81,25 @@ const VISUAL_KEYS: Record<string, readonly string[]> = {
   fraction: ['kind', 'shape', 'parts', 'filled'], dots: ['kind', 'rows', 'cols'],
   numberline: ['kind', 'min', 'max', 'step', 'mark'], icon: ['kind', 'id'],
   column: ['kind', 'op', 'a', 'b', 'solved'],
+  thing: ['kind', 'is'], picture: ['kind', 'id'], week: ['kind', 'on', 'is'],
 };
+
+const KNOWN_BY: Record<keyof PackNames, [what: string, list: string]> = {
+  things: ['thing', 'LESSON_THINGS'], held: ['thing for the hand', 'LESSON_THINGS, with "held"'], walls: ['thing for the wall', 'LESSON_THINGS, with "wall"'],
+  people: ['person', 'LESSON_PEOPLE, the friends\' ids and "you"'], places: ['place', 'LESSON_PLACES'], acts: ['act', 'LESSON_ACTS'],
+};
+
+const inList = (list: NameList, v: string): boolean => (Array.isArray(list) ? list.includes(v) : (list as ReadonlySet<string>).has(v));
+
+/** A name of one of the lists; `field` = where it is written ("is", "who", "holds"…). */
+function checkName(r: Report, path: string, v: unknown, field: string, kind: keyof PackNames): boolean {
+  const [what, list] = KNOWN_BY[kind];
+  if (!nonEmpty(v)) { r.err(path, `${field} must be the name of a ${what}${v === undefined ? ' (missing)' : ''}`); return false; }
+  if (!r.names || inList(r.names[kind], v)) return true;
+  if (kind === 'held' && inList(r.names.things, v)) r.err(path, `${field} ${q(v)} cannot be held (${list} in src/data/lessonThings.ts can)`);
+  else r.err(path, `${field}: there is no ${what} called ${q(v)} (the names are in src/data/lessonThings.ts: ${list})`);
+  return false;
+}
 
 function checkVisual(r: Report, path: string, v: unknown) {
   if (v === undefined) return;
@@ -119,8 +151,128 @@ function checkVisual(r: Report, path: string, v: unknown) {
       if (v.solved !== undefined && typeof v.solved !== 'boolean') r.err(path, 'column visual: solved must be true or false');
       break;
     }
+    case 'thing':
+      checkName(r, path, v.is, 'thing visual: is', 'things');
+      break;
+    case 'week':
+      if (!Array.isArray(v.on) || v.on.some(d => !isInt(d) || d < 0 || d > 6)) r.err(path, 'week visual: on must be a list of days 0-6 (0 = Sunday … 6 = Saturday)');
+      else if (new Set(v.on).size !== v.on.length) r.err(path, 'week visual: on has the same day twice');
+      checkName(r, path, v.is, 'week visual: is', 'things');
+      break;
+    case 'picture':
+      if (!isStr(v.id) || !r.pictures.has(v.id)) r.err(path, `picture ${JSON.stringify(v.id)} does not exist in "pictures"`);
+      else r.usedPictures.add(v.id);
+      break;
   }
 }
+
+/** One 3D scene of `pictures` (docs/CONTENT_FORMAT.md "3D pictures"). */
+function checkPicture(r: Report, path0: string, raw: unknown) {
+  const P = V.picture;
+  if (!isObj(raw)) { r.err(path0, 'must be an object { "id", "alt", "place" }'); return; }
+  const path = isStr(raw.id) && raw.id ? `${path0} (id ${q(raw.id)})` : path0;
+  r.unknownKeys(raw, path, ['id', 'alt', 'place', 'time', 'sign', 'things', 'cast', 'view']);
+  if (!nonEmpty(raw.alt)) r.err(path, 'alt is missing: say in one or two sentences what the picture shows');
+  checkName(r, path, raw.place, 'place', 'places');
+  if (raw.time !== undefined && !['day', 'sunset', 'night'].includes(raw.time as string)) r.err(path, 'time must be "day", "sunset" or "night" (or left out)');
+  if (raw.sign !== undefined && !nonEmpty(raw.sign)) r.err(path, 'sign is empty');
+  const num = (at: string, o: Obj, field: string, required = false): void => {
+    const v = o[field];
+    if (v === undefined ? required : typeof v !== 'number' || !Number.isFinite(v)) r.err(at, `${field} must be a number${v === undefined ? ' (missing)' : `, not ${JSON.stringify(v)}`}`);
+  };
+  if (raw.view !== undefined) {
+    if (!isObj(raw.view)) r.err(path, 'view must be an object { "x", "y", "z", "zoom", "high" }');
+    else {
+      const at = `${path}.view`;
+      r.unknownKeys(raw.view, at, ['x', 'y', 'z', 'zoom', 'high']);
+      for (const f of ['x', 'y', 'z', 'zoom', 'high']) num(at, raw.view, f);
+      for (const f of ['zoom', 'high'] as const) {
+        const v = raw.view[f];
+        if (typeof v === 'number' && (v < P[f].min || v > P[f].max)) r.warn(at, `${f} goes from ${P[f].min} to ${P[f].max}, not ${v}`);
+      }
+    }
+  }
+  for (const f of ['things', 'cast'] as const) if (raw[f] !== undefined && !Array.isArray(raw[f])) r.err(path, `${f} must be a list`);
+  const things = Array.isArray(raw.things) ? raw.things : [];
+  const cast = Array.isArray(raw.cast) ? raw.cast : [];
+  /** `on` → the place in `things` of what it names ("table#2" = the second table), or -1. */
+  const standsOn = (on: string): number => {
+    const m = /^([^#]+)(?:#([1-9]\d?))?$/.exec(on);
+    if (!m) return -1;
+    const same = things.flatMap((t, i) => (isObj(t) && t.is === m[1] ? [i] : []));
+    return same[Number(m[2] ?? 1) - 1] ?? -1;
+  };
+  interface Placed { name: string; at: string; x: number; z: number }
+  const floor: Placed[] = [];
+  const check = (o: unknown, at: string, i: number, person: boolean): void => {
+    if (!isObj(o)) { r.err(at, `must be an object { "${person ? 'who' : 'is'}", "x", "z" }`); return; }
+    const both = ['x', 'z', 'y', 'on', 'turn', 'size', 'label'];
+    r.unknownKeys(o, at, person ? ['who', 'does', 'holds', ...both] : ['is', 'how', 'color', ...both]);
+    if (person) {
+      checkName(r, at, o.who, 'who', 'people');
+      if (o.does !== undefined) checkName(r, at, o.does, 'does', 'acts');
+      if (o.holds !== undefined) checkName(r, at, o.holds, 'holds', 'held');
+    } else {
+      checkName(r, at, o.is, 'is', 'things');
+      if (o.how !== undefined && !['sleep', 'sit', 'eat'].includes(o.how as string)) r.err(at, 'how must be "sleep", "sit" or "eat" (or left out: standing)');
+      if (o.color !== undefined && (!isStr(o.color) || !/^#[0-9a-fA-F]{6}$/.test(o.color))) r.err(at, 'color must be "#RRGGBB"');
+    }
+    num(at, o, 'x', true);
+    num(at, o, 'z', true);
+    for (const f of ['y', 'turn', 'size']) num(at, o, f);
+    if (typeof o.size === 'number' && o.size <= 0) r.err(at, 'size must be more than 0');
+    if (o.label !== undefined && !nonEmpty(o.label)) r.err(at, 'label must be a text');
+    if (o.on !== undefined) {
+      if (!nonEmpty(o.on) || standsOn(o.on) < 0) {
+        r.err(at, `on: there is no ${q(String(o.on))} among the things of this picture (write its name, "table", or "table#2" for the second one)`);
+      } else {
+        // up to the floor: a thing that stands on itself, through others or not, has no place
+        const under = new Set(person ? [] : [i]);
+        for (let k = standsOn(o.on); k >= 0;) {
+          if (under.has(k)) { r.err(at, `on: ${q(o.on)} stands on it, or is the same thing: one of them has to be on the floor`); break; }
+          under.add(k);
+          const next = things[k];
+          k = isObj(next) && isStr(next.on) ? standsOn(next.on) : -1;
+        }
+      }
+      return; // its x and z count from what it stands on
+    }
+    if (typeof o.x !== 'number' || typeof o.z !== 'number') return;
+    const name = String(person ? o.who : o.is);
+    if (raw.place !== 'map' && (Math.abs(o.x) > P.x || Math.abs(o.z) > P.z)) {
+      r.warn(at, `${q(name)} is out of the picture (${o.x}, ${o.z}): x goes from -${P.x} to ${P.x} and z from -${P.z} to ${P.z}`);
+    }
+    if (!r.names) return; // what hangs on a wall is not known
+    if ((typeof o.y === 'number' && o.y > P.floats) || (!person && (P.flat.includes(name) || inList(r.names.walls, name)))) return;
+    for (const b of floor) {
+      const d = Math.hypot(b.x - o.x, b.z - o.z);
+      if (d < P.apart && !(d < P.apart / 2 && !person && P.shelter.includes(b.name))) r.warn(at, `${q(name)} and ${q(b.name)} (${b.at}) are one inside the other (${d.toFixed(2)} apart; leave at least ${P.apart}, or use "on")`);
+    }
+    floor.push({ name, at: at.slice(path.length + 1), x: o.x, z: o.z });
+  };
+  things.forEach((t, i) => check(t, `${path}.things[${i}]`, i, false));
+  cast.forEach((c, i) => check(c, `${path}.cast[${i}]`, i, true));
+  if (things.length + cast.length === 0) r.warn(path, 'has nobody and nothing in it');
+  // (many alike in one heap are seen as "a lot of them", not one by one)
+  const heaps = new Map<string, number>();
+  for (const t of things) if (isObj(t)) { const k = `${String(t.is)}|${String(t.on)}`; heaps.set(k, (heaps.get(k) ?? 0) + 1); }
+  const seen = cast.length + [...heaps].reduce((a, [k, m]) => a + (k.endsWith('|undefined') ? m : Math.min(m, P.heap)), 0);
+  if (seen > P.max) r.warn(path, `${seen} things and people (over ${P.max} cannot be read at a glance on a phone)`);
+}
+
+const STAR = '*';
+/** A text of a teach card: its stars go in pairs, around the letters to notice. */
+function checkStars(r: Report, path: string, text: unknown) {
+  if (isStr(text) && (text.split(STAR).length - 1) % 2) r.warn(path, 'has a star without its pair (write them around the letters to notice: "*d*rum")');
+}
+/** Is there a star in any text of this? */
+function hasStar(v: unknown): boolean {
+  if (typeof v === 'string') return v.includes(STAR);
+  if (!v || typeof v !== 'object') return false;
+  for (const k in v) if (k !== 'tags' && hasStar((v as Obj)[k])) return true;
+  return false;
+}
+const ONLY_CARDS = 'has a star (*): they mark letters in teach cards only, and are shown as they are anywhere else';
 
 /** Comparable key of a choice (two options with the same key look the same to a child). */
 export function choiceKey(c: unknown): string {
@@ -160,7 +312,7 @@ function checkChoiceList(r: Report, path: string, list: unknown[], what: string,
   });
 }
 
-const BASE_KEYS = ['id', 'type', 'prompt', 'lang', 'say', 'autoSay', 'visual', 'hint', 'explain', 'level', 'tags', 'passage'];
+const BASE_KEYS = ['id', 'type', 'prompt', 'lang', 'say', 'autoSay', 'visual', 'hint', 'explain', 'level', 'tags', 'passage', 'gap', 'words'];
 const TYPE_KEYS: Record<string, readonly string[]> = {
   mcq: ['options', 'answer', 'shuffle'], tf: ['answer'], match: ['pairs'], order: ['tokens', 'distractors'],
   fill: ['text', 'answers', 'bank'], spell: ['word', 'extraLetters'], number: ['answer', 'unit'], sort: ['groups'],
@@ -176,6 +328,27 @@ interface PackCtx {
   /** Path of the skill being checked, and per passage: how many questions use it, from which skills. */
   skill: string;
   passageUse: Map<string, { count: number; skills: Set<string> }>;
+  /** Sheets: passage id → its gaps, and `id#n` → the question that asks for it. */
+  gaps: Map<string, number[]>;
+  gapUse: Map<string, string>;
+}
+
+/** The question of one gap of a sheet. */
+function checkGap(c: PackCtx, path: string, path0: string, raw: Obj) {
+  const { r } = c;
+  const n = raw.gap;
+  if (raw.type !== 'mcq') r.err(path, 'a gap is asked with an "mcq" question');
+  else if (Array.isArray(raw.options) && isInt(raw.answer) && raw.options[raw.answer] !== undefined && !choiceText(raw.options[raw.answer]).trim()) {
+    r.err(path, 'the right option of a gap needs a text: it is written in the gap');
+  }
+  if (!isInt(n) || n < 1) { r.err(path, `gap must be the number of a gap of its passage, not ${JSON.stringify(n)}`); return; }
+  if (raw.passage === undefined) { r.err(path, `gap ${n} needs a "passage" whose text has {${n}}`); return; }
+  if (!isStr(raw.passage) || !c.passages.has(raw.passage)) return; // said above
+  if (!(c.gaps.get(raw.passage) ?? []).includes(n)) { r.err(path, `there is no {${n}} in the text of passage ${q(raw.passage)}`); return; }
+  const k = `${raw.passage}#${n}`;
+  const prev = c.gapUse.get(k);
+  if (prev) r.err(path, `gap {${n}} of ${q(raw.passage)} is already asked by ${prev} (one question per gap)`);
+  else c.gapUse.set(k, path0);
 }
 
 function checkQuestion(c: PackCtx, path0: string, raw: unknown) {
@@ -215,6 +388,12 @@ function checkQuestion(c: PackCtx, path0: string, raw: unknown) {
       c.passageUse.set(raw.passage, use);
     }
   }
+  if (raw.gap !== undefined) checkGap(c, path, path0, raw);
+  if (raw.words !== undefined) {
+    if (type !== 'tf') r.err(path, 'words is only for "tf" questions');
+    else if (raw.words !== 'yes') r.err(path, `words must be "yes" (the cards say Yes and No) or left out, not ${JSON.stringify(raw.words)}`);
+  }
+  if (hasStar(raw)) r.warn(path, ONLY_CARDS);
 
   switch (type) {
     case 'mcq': {
@@ -452,21 +631,22 @@ function titleAdvice(r: Report, path: string, title: string) {
 /**
  * Validate a study pack (parsed JSON). On success the pack is returned (a deep copy) with the
  * warnings; on failure every error is listed with its path. Never throws: anything unexpected in
- * the input becomes an error.
+ * the input becomes an error. `names`: what the 3D pictures may name; without it only their shape is checked.
  */
-export function validatePack(raw: unknown): PackValidation {
+export function validatePack(raw: unknown, names?: PackNames): PackValidation {
   try {
-    return checkPack(raw);
+    return checkPack(raw, names);
   } catch (e) {
     return { ok: false, errors: [`pack: could not be checked (${e instanceof Error ? e.message : String(e)})`], warnings: [] };
   }
 }
 
-function checkPack(raw: unknown): PackValidation {
+function checkPack(raw: unknown, names?: PackNames): PackValidation {
   const r = new Report();
+  r.names = names;
   if (!isObj(raw)) return { ok: false, errors: ['pack: must be a JSON object'], warnings: [] };
   const P = 'pack';
-  r.unknownKeys(raw, P, ['id', 'version', 'title', 'subject', 'promptLang', 'targetLang', 'grade', 'description', 'icon', 'color', 'audience', 'default', 'pace', 'passages', 'units']);
+  r.unknownKeys(raw, P, ['id', 'version', 'title', 'subject', 'promptLang', 'targetLang', 'grade', 'description', 'icon', 'color', 'audience', 'default', 'pace', 'after', 'passages', 'pictures', 'units']);
   checkId(r, P, raw.id, 'pack id');
   if (!isInt(raw.version) || raw.version < 1) r.err(P, `version must be a positive whole number, not ${JSON.stringify(raw.version)}`);
   if (!nonEmpty(raw.title)) r.err(P, 'title is empty');
@@ -476,10 +656,23 @@ function checkPack(raw: unknown): PackValidation {
   for (const f of ['grade', 'description', 'icon'] as const) if (raw[f] !== undefined && !isStr(raw[f])) r.err(P, `${f} must be a text`);
   if (raw.color !== undefined && (!isStr(raw.color) || !/^#[0-9a-fA-F]{6}$/.test(raw.color))) r.err(P, 'color must be "#RRGGBB"');
   if (raw.audience !== undefined && !AUDIENCES.includes(raw.audience as never)) r.err(P, `audience must be "peque", "grande" or "all", not ${JSON.stringify(raw.audience)}`);
-  if (raw.pace !== undefined && raw.pace !== 'repaso') r.err(P, `pace must be "repaso" (or left out), not ${JSON.stringify(raw.pace)}`);
+  if (raw.pace !== undefined && raw.pace !== 'repaso' && raw.pace !== 'clase') r.err(P, `pace must be "repaso" or "clase" (or left out), not ${JSON.stringify(raw.pace)}`);
+  if (raw.after !== undefined && checkId(r, P, raw.after, 'after') && raw.after === raw.id) r.err(P, 'after may not be the pack itself (write the id of the pack that goes before)');
   if (raw.default !== undefined && typeof raw.default !== 'boolean') r.err(P, 'default must be true or false');
   const forPeque = audienceIncludesPeque(raw.audience);
-  const c: PackCtx = { r, forPeque, passages: new Set(), usedPassages: new Set(), itemIds: new Map(), skill: '', passageUse: new Map() };
+  const c: PackCtx = { r, forPeque, passages: new Set(), usedPassages: new Set(), itemIds: new Map(), skill: '', passageUse: new Map(), gaps: new Map(), gapUse: new Map() };
+
+  if (raw.pictures !== undefined) {
+    if (!Array.isArray(raw.pictures)) r.err(P, 'pictures must be a list');
+    else raw.pictures.forEach((p, i) => {
+      const pp = `pictures[${i}]`;
+      if (isObj(p) && checkId(r, pp, p.id, 'picture id')) {
+        if (r.pictures.has(p.id as string)) r.err(pp, `picture id ${q(p.id as string)} is used twice`);
+        r.pictures.add(p.id as string);
+      }
+      checkPicture(r, pp, p);
+    });
+  }
 
   if (raw.passages !== undefined) {
     if (!Array.isArray(raw.passages)) r.err(P, 'passages must be a list');
@@ -487,7 +680,7 @@ function checkPack(raw: unknown): PackValidation {
       const pp = `passages[${i}]`;
       if (!isObj(p)) { r.err(pp, 'must be an object { "id", "text" }'); return; }
       const path = isStr(p.id) && p.id ? `${pp} (id ${q(p.id)})` : pp;
-      r.unknownKeys(p, path, ['id', 'title', 'text', 'lang', 'visual']);
+      r.unknownKeys(p, path, ['id', 'title', 'text', 'lang', 'visual', 'style']);
       if (checkId(r, path, p.id, 'passage id')) {
         if (c.passages.has(p.id as string)) r.err(path, `passage id ${q(p.id)} is used twice`);
         c.passages.add(p.id as string);
@@ -498,7 +691,18 @@ function checkPack(raw: unknown): PackValidation {
         const words = wordCount(p.text);
         if (forPeque && words > V.peque.passageWords) r.warn(path, `${words} words (over ${V.peque.passageWords} is long for new readers)`);
         else if (!forPeque && words > V.grande.passageWords) r.warn(path, `${words} words (over ${V.grande.passageWords} is long for one session)`);
+        const gaps = gapsOf(p.text);
+        if (isStr(p.id) && gaps.length) c.gaps.set(p.id, gaps);
+        if (new Set(gaps).size !== gaps.length) r.err(path, 'the same gap is twice in the text (each {n} once)');
+        else if (gaps.some((n, k) => n !== k + 1)) r.warn(path, 'number the gaps {1}, {2}, {3}… as they come in the text: they are asked in that order');
+        if (gaps.length > V.sheetGapsMax) r.warn(path, `${gaps.length} gaps (over ${V.sheetGapsMax} is too much for one lesson)`);
+        if (/[{}]/.test(p.text.replace(/\{\d{1,2}\}/g, ''))) r.warn(path, 'has a brace that is not a gap (write {1}, without spaces)');
+        if (p.style === 'chat') p.text.trim().split('\n').forEach((line, k) => {
+          if (!chatLine(line)) r.err(path, `line ${k + 1} of the chat must be "Name: what they say", not ${q(line)}`);
+        });
       }
+      if (p.style !== undefined && p.style !== 'chat' && p.style !== 'note') r.err(path, `style must be "chat" or "note" (or left out), not ${JSON.stringify(p.style)}`);
+      if (hasStar([p.title, p.text])) r.warn(path, ONLY_CARDS);
       checkLang(r, path, p.lang, 'lang', false);
       checkVisual(r, path, p.visual);
     });
@@ -547,6 +751,8 @@ function checkPack(raw: unknown): PackValidation {
             checkLang(r, tp, t.lang, 'lang', false);
             checkSpeak(r, tp, t.say);
             checkVisual(r, tp, t.visual);
+            for (const f of ['title', 'text', 'example']) checkStars(r, `${tp}.${f}`, t[f]);
+            if (hasStar(t.say)) r.warn(tp, 'say has a star (*): what is heard has none');
           });
         }
         const items = s.items;
@@ -571,6 +777,11 @@ function checkPack(raw: unknown): PackValidation {
       r.warn(`passages (id ${q(id)})`, `only ${use.count} question(s) use it (a text is worth ${V.minPassageQuestions}-5 questions)`);
     }
   }
+
+  for (const [id, gaps] of c.gaps) for (const n of new Set(gaps)) {
+    if (!c.gapUse.has(`${id}#${n}`)) r.err(`passages (id ${q(id)})`, `no question asks for gap {${n}} (an "mcq" with "passage": ${q(id)} and "gap": ${n})`);
+  }
+  for (const id of r.pictures) if (!r.usedPictures.has(id)) r.warn(`pictures (id ${q(id)})`, 'nothing shows this picture');
 
   if (r.errors.length) return { ok: false, errors: r.errors, warnings: r.warnings };
   return { ok: true, pack: JSON.parse(JSON.stringify(raw)) as ContentPack, warnings: r.warnings };

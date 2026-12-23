@@ -150,9 +150,8 @@ describe('new material keeps coming', () => {
     const p = setup(LEARNING_CONFIG.plan.minDueToLead);
     p.learning.sessions.push(done('tp', '2027-01-09', 'review'));
     const t = L3.planStudyTargets(p, DAY, rng(), 2);
-    expect(t[0]).toMatchObject({ skills: ['tp/u2/s4'], mode: 'learn', title: 'Aprende: Habilidad cuatro' });
-    // the due reviews still get the pack's next lesson
-    expect(t[1]).toMatchObject({ skills: ['tp/u1/s1'], mode: 'review' });
+    // (what is due comes along, whatever its unit)
+    expect(t[0]).toMatchObject({ skills: ['tp/u1/s1', 'tp/u2/s4'], mode: 'learn', title: 'Aprende: Habilidad cuatro' });
   });
 
   it('after an "Aprende", reviews lead again', () => {

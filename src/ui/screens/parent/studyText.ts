@@ -104,6 +104,12 @@ export function minutesText(questions: number): string {
   return `Más o menos ${lo} a ${hi} minutos por lección.`;
 }
 
+/** A subject that waits for another one (`before` = its title): when its lessons begin, or go on. */
+export const waitLine = (before: string, started = false): string => `${started ? 'Sigue' : 'Empieza'} al terminar «${before}»`;
+/** The toast after "Empezar ya" (`today`: a lesson of it is already in Mi día) and after "Que espere". */
+export const startNowToast = (title: string, today: boolean): string => `${title}: ${today ? 'ya está en «Mi día»' : 'sale en las próximas lecciones'}`;
+export const waitToast = (title: string, before: string): string => `${title}: espera a que termine «${before}»`;
+
 /** How a topic is going, in words (pct = mastery 0..1, seen = items met at least once). */
 export interface Level { words: string; tone: 'sky' | 'honey' | 'leaf' | 'lilac' }
 export function levelOf(pct: number, seen: number): Level {
@@ -137,6 +143,8 @@ export interface SubjectSummary {
   nextKind: 'due' | 'more' | 'new' | null;
   /** Items with a review due today. */
   due: number;
+  /** Title of the subject it waits for: no lesson of this one until that one ends. */
+  waits?: string;
 }
 
 const skillsOf = (p: PackReport): SkillProgress[] => p.units.flatMap(u => u.skills);
@@ -165,6 +173,7 @@ export function summarizePack(p: PackReport, max = 4): SubjectSummary {
     next,
     nextKind,
     due,
+    ...(p.waits ? { waits: p.waits.title } : {}),
   };
 }
 
@@ -179,7 +188,8 @@ export function nextLabel(kind: SubjectSummary['nextKind']): string {
  * The "what comes next" line of a subject card: label and topic, or one short sentence when the
  * topic is the only one practised so far (no repeating "Practicó: X" right above it). null: none.
  */
-export function nextLine(s: Pick<SubjectSummary, 'next' | 'nextKind' | 'practised' | 'practisedCount'>): { label: string; text: string } | null {
+export function nextLine(s: Pick<SubjectSummary, 'next' | 'nextKind' | 'practised' | 'practisedCount' | 'waits'>): { label: string; text: string } | null {
+  if (s.waits) return { label: `${waitLine(s.waits, true)}.`, text: '' };
   if (!s.next) return null;
   const same = s.practisedCount === 1 && s.practised[0] === s.next;
   if (same && s.nextKind === 'more') return { label: 'Sigue practicando ese tema.', text: '' };
@@ -194,6 +204,8 @@ export interface StudyReportView {
   subjects: SubjectSummary[];
   /** Titles of subjects in the plan that were not started yet. */
   notStarted: string[];
+  /** The ones of these that wait for another subject, a sentence each (they are not in `notStarted`). */
+  waiting: string[];
   /** "En los últimos 7 días: 3 lecciones, 12 minutos." (null when none). */
   week: string | null;
   /** Questions to look at together (at most 3 prompts). */
@@ -203,13 +215,14 @@ export interface StudyReportView {
 export function reportView(r: ParentReport): StudyReportView {
   const all = r.packs.map(p => summarizePack(p));
   const subjects = all.filter(s => s.started);
-  const notStarted = all.filter(s => !s.started).map(s => s.title);
+  const notStarted = all.filter(s => !s.started && !s.waits).map(s => s.title);
+  const waiting = all.filter(s => !s.started && s.waits).map(s => `«${s.title}» empieza al terminar «${s.waits}».`);
   const n = r.sessionsLast7Days, m = r.minutesLast7Days;
   const week = n > 0
     ? `En los últimos 7 días: ${n === 1 ? '1 lección' : `${n} lecciones`}${m > 0 ? `, ${m === 1 ? '1 minuto' : `${m} minutos`}` : ''}.`
     : null;
   const together = r.trouble.map(t => t.prompt).filter(t => typeof t === 'string' && t.trim()).slice(0, 3);
-  return { empty: subjects.length === 0 && r.recent.length === 0, subjects, notStarted, week, together };
+  return { empty: subjects.length === 0 && r.recent.length === 0, subjects, notStarted, waiting, week, together };
 }
 
 /** The stories of the Biblioteca Mágica in one line: how many, how the questions went, the last one read. */

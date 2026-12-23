@@ -32,7 +32,7 @@ export function dealRace({ game, learning }: Needs, planet: RacePlanetId): Dealt
   const save = game.store.get(), env = game.env(), p = save.activeProfile ? save.profiles[save.activeProfile] : undefined;
   if (!p) return null;
   const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0, rng = createRng(seed);
-  const gates = raceGates(p, { packs: learning.lib.packs(), words: RACE_WORDS }, { rng, data: game.data }, planet, asked);
+  const gates = raceGates(p, { packs: learning.lib.packs().filter(k => !learning.packWaitsFor(p, k.id)), words: RACE_WORDS }, { rng, data: game.data }, planet, asked);
   const cart = raceCart(p);
   const rivals = raceRivals(p, rng, { host: RACE_HOST, favourites: RACE_FAVOURITES, neighbours: RACE_NEIGHBOURS }, cart, ran);
   const pet = petLookOf(petOf(save, env, p.id));

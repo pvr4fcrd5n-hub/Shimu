@@ -48,7 +48,7 @@ function creases(ctx: BaseAudioContext): AudioBuffer {
   return buf;
 }
 /** Paper crackles for `dur` seconds, its colour going from `from` to `to` (Hz); loudest at `top` (0 … 1 of the way). */
-function crackle(c: Cue, dt: number, dur: number, gain: number, from = 1700, to = 2400, top = 0.3, pan = 0): number {
+export function crackle(c: Cue, dt: number, dur: number, gain: number, from = 1700, to = 2400, top = 0.3, pan = 0): number {
   const { ctx } = c, t = c.t + dt, end = t + dur, src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), g = ctx.createGain(), nodes: AudioNode[] = [src, band, g];
   src.buffer = creases(ctx); src.loop = true; src.playbackRate.value = c.p * vary(0.06);
   band.type = 'bandpass'; band.Q.value = 0.6; band.frequency.setValueAtTime(from, t); band.frequency.exponentialRampToValueAtTime(to, end);
@@ -62,12 +62,12 @@ function crackle(c: Cue, dt: number, dur: number, gain: number, from = 1700, to 
 }
 
 /** A knock on a cardboard box: hollow, dull, soon over. `hz` = how big the box sounds. */
-const tok = (c: Cue, dt: number, hz: number, gain: number, pan = 0): number => Math.max(
+export const tok = (c: Cue, dt: number, hz: number, gain: number, pan = 0): number => Math.max(
   woodblock(c.ctx, c.out, { freq: hz * c.p, time: c.t + dt, dur: 0.05, gain: gain * 0.6, pan }), slip(c, dt, hz * 0.98, hz * 0.76, 0.07, gain * 0.45, 0.003, 'triangle', pan), brush(c, dt, 1500, 700, 0.045, gain * 0.8, 0.003, 0.8, pan),
 );
 
 /** A pearl on the glass of a bowl: a short round ring that never goes over ~5 kHz. */
-function pearl(c: Cue, hz: number, dt: number, ring: number, gain: number, pan = 0): number {
+export function pearl(c: Cue, hz: number, dt: number, ring: number, gain: number, pan = 0): number {
   const { ctx } = c, t = c.t + dt, out = ctx.createGain(), nodes: AudioNode[] = [out]; let end = t, last: AudioNode = out;
   out.gain.value = gain;
   if (pan && typeof ctx.createStereoPanner === 'function') { const p = ctx.createStereoPanner(); p.pan.value = pan; out.connect(p); nodes.push(p); last = p; }

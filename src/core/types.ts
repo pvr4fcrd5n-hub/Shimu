@@ -104,7 +104,7 @@ export type CommandBody =
   | { t: 'bonus'; stars: number; note?: string }
   | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage }
   /** A parent changed the player's study plan (`setStudyPlan`): the same patch, applied where the player lives. */
-  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number };
+  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number; now?: Record<PackId, boolean> };
 
 export interface DeviceSettings {
   sfxVolume: number;      // 0..1
@@ -604,7 +604,9 @@ export type IslandGoal =
   | { type: 'story'; count: number }                        // finish stories in the Biblioteca Mágica
   | { type: 'book'; count: number }                         // catch a runaway book
   | { type: 'film'; count: number }                         // watch films at the Cine Luciérnaga
-  | { type: 'race'; right: number };                        // finish a race of the Carrera de Planetitas with at least this many right answers
+  | { type: 'race'; right: number }                         // finish a race of the Carrera de Planetitas with at least this many right answers
+  /** Keep a photo in the Álbum: any, or one with that company, at night, or on that island. */
+  | { type: 'photo'; with?: 'friend' | 'group' | 'pet' | 'sibling'; night?: true; island?: IslandId };
 
 export interface IslandQuest extends QuestBase {
   kind: 'island';
@@ -662,7 +664,75 @@ export type Visual =
    * (for teach cards); without it the answer row is empty.
    */
   | { kind: 'column'; op: 'add' | 'sub'; a: number; b: number; solved?: boolean }
-  | { kind: 'icon'; id: string };
+  | { kind: 'icon'; id: string }
+  /** One thing, animal or friend as a small 3D picture, by its name in `LESSON_THINGS` (src/data/lessonThings.ts). */
+  | { kind: 'thing'; is: string }
+  /** A whole 3D scene of the pack (`ContentPack.pictures`). */
+  | { kind: 'picture'; id: string }
+  /**
+   * A week for always / usually / sometimes / never: `on` = the days it is done (0 = Sunday … 6 = Saturday),
+   * `is` = what is done (a name of `LESSON_THINGS`).
+   */
+  | { kind: 'week'; on: number[]; is: string };
+
+// ── 3D pictures of the study packs (src/engine/lesson/ draws them; docs/CONTENT_FORMAT.md says how to write one) ──
+
+/** Where a picture happens. */
+export type PicturePlace =
+  | 'park' | 'forest' | 'farm' | 'beach' | 'street' | 'bedroom' | 'living' | 'kitchen' | 'classroom' | 'stage' | 'map' | 'plain';
+
+/** What a character does in a picture (its pose, its face and, for most, what it holds). */
+export type PictureAct =
+  | 'stand' | 'wave' | 'cheer' | 'point' | 'walk' | 'run' | 'jump' | 'sit' | 'sleep' | 'think' | 'sad' | 'angry' | 'laugh' | 'surprise'
+  | 'read' | 'write' | 'paint' | 'sing' | 'dance' | 'guitar' | 'drum' | 'eat' | 'drink' | 'kick' | 'catch' | 'swim' | 'fish' | 'water' | 'kite'
+  | 'photo' | 'phone' | 'carry' | 'climb' | 'cook';
+
+/**
+ * Units: a character is about 1 tall. A picture shows x −4 (left) … 4 (right) and z −2 (back) … 2 (front);
+ * y is the height from the floor.
+ */
+export interface PictureThing {
+  /** Its name in `LESSON_THINGS`. */
+  is: string;
+  x: number; z: number; y?: number;
+  /** Stands on another thing of the picture, by its name (`table`) or, when there are several, `table#2`; x and z then count from its middle. */
+  on?: string;
+  /** Degrees; 0 = its front looks at the reader. */
+  turn?: number;
+  /** Times its usual size. */
+  size?: number;
+  /** Animals: what it is doing (standing when left out). */
+  how?: 'sleep' | 'sit' | 'eat';
+  /** Main colour, for things that can be of several colours ("the red ball"). */
+  color?: Hex;
+  /** A little sign over it: a word, or a number. */
+  label?: string;
+}
+export interface PictureActor {
+  /** One of the children of the lessons (`LESSON_KIDS`), an island friend's id, or 'you' (the player's own character). */
+  who: string;
+  x: number; z: number; y?: number;
+  on?: string;
+  turn?: number;
+  does?: PictureAct;
+  /** Held in the hand instead of what the act brings: a name of `LESSON_THINGS` that can be held. */
+  holds?: string;
+  size?: number;
+  label?: string;
+}
+export interface PictureSpec {
+  id: string;
+  /** One sentence in English that says what is in it (for screen readers, and for whoever checks the pack). */
+  alt: string;
+  place: PicturePlace;
+  time?: 'day' | 'sunset' | 'night';
+  /** Written on the classroom's board, over the stage or on the park's sign. */
+  sign?: string;
+  things?: PictureThing[];
+  cast?: PictureActor[];
+  /** Where the camera looks (x, y, z), how near (1 = the whole scene … 2) and from how high (degrees, 12–70). */
+  view?: { x?: number; y?: number; z?: number; zoom?: number; high?: number };
+}
 
 export interface Choice { text?: string; visual?: Visual; say?: Speak }
 export type ChoiceLike = string | Choice;
@@ -686,13 +756,26 @@ interface QuestionBase {
   tags?: string[];
   /** Id of a text in `ContentPack.passages` this question is about (shown above the question). */
   passage?: string;
+  /** It asks for the word that goes in gap `{gap}` of its passage (the text is shown with that gap open). */
+  gap?: number;
 }
 
-/** A short text several questions are about: a reading, a dialogue, a word problem's story. */
-export interface Passage { id: string; title?: string; text: string; lang?: Lang; visual?: Visual }
+/**
+ * A short text several questions are about: a reading, a dialogue, a word problem's story. With numbered gaps in
+ * its text (`I {1} a dog.`) it is a sheet to complete: one 'mcq' question per gap (`Question.gap`).
+ */
+export interface Passage {
+  id: string; title?: string; text: string; lang?: Lang; visual?: Visual;
+  /** 'chat': each line is `Name: what they say`, shown as speech bubbles (names of `LESSON_KIDS` and island friends have their face). 'note': a note or a message on paper. */
+  style?: 'chat' | 'note';
+}
 
 export interface McqQuestion extends QuestionBase { type: 'mcq'; options: ChoiceLike[]; answer: number; shuffle?: boolean }
-export interface TrueFalseQuestion extends QuestionBase { type: 'tf'; answer: boolean }
+export interface TrueFalseQuestion extends QuestionBase {
+  type: 'tf'; answer: boolean;
+  /** 'yes': the two cards say Yes and No (Sí / No) instead of True and False. */
+  words?: 'yes';
+}
 export interface MatchQuestion extends QuestionBase { type: 'match'; pairs: { left: ChoiceLike; right: ChoiceLike }[] }
 export interface OrderQuestion extends QuestionBase { type: 'order'; tokens: string[]; distractors?: string[] }
 export interface FillQuestion extends QuestionBase {
@@ -768,13 +851,22 @@ export interface ContentPack {
    */
   default?: boolean;
   /**
-   * 'repaso': the child already worked on this at school (a holiday review). The pack moves on
-   * faster: a skill counts as opened after one lesson and every lesson brings the next skill while
-   * one is left to open (LEARNING_CONFIG `…Repaso` numbers). Unset: the pace for brand-new material.
+   * School work moves on faster than brand-new material (LEARNING_CONFIG `…School` numbers): one lesson
+   * opens a skill and reviews keep bringing fresh exercises. 'repaso': the child already saw it (a holiday
+   * review), so every lesson brings the next skill while one is left to open, two when the lesson before
+   * went well. 'clase': the class is on it now (a book just begun): one lesson to learn, one to practise.
+   * Unset: the pace for brand-new material.
    */
-  pace?: 'repaso';
+  pace?: 'repaso' | 'clase';
+  /**
+   * It waits its turn: while that other pack is in the player's plan and still has a skill to open, no lesson
+   * of this one is dealt (the book that comes next, after the review of the one before).
+   */
+  after?: PackId;
   /** Texts that questions point at with `passage`. */
   passages?: Passage[];
+  /** 3D scenes that visuals point at with `{ "kind": "picture", "id": … }`. */
+  pictures?: PictureSpec[];
   units: Unit[];
 }
 
@@ -855,11 +947,15 @@ export interface SessionPlan {
   mode: StudyMode;
   skills: string[];
   teach: TeachCard[];
+  /** Before which item each card of `teach` comes (missing: all at the start): a lesson with two new skills teaches the second one half-way. */
+  teachAt?: number[];
   items: SessionItem[];
   promptLang: Lang;
   targetLang: Lang;
   /** The texts its questions point at (`Question.passage`). */
   passages?: Passage[];
+  /** Sheets with gaps: passage id → gap → its right word (`sheetOf` fills in the ones this lesson does not ask). */
+  gaps?: Record<string, Record<number, string>>;
 }
 
 // ───────────────────────────── catalogs (static game data, not saved) ─────────────────────────────

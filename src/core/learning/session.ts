@@ -9,8 +9,10 @@ import type { Rng } from '../ctx';
 import type { ItemKey, SkillRef, StudyTarget } from './api';
 import type { Library } from './library';
 import { LEARNING_CONFIG } from './config';
-import { isDue, isNew, masteryLevel } from './srs';
+import { daysSince, isDue, isMissed, isNew, masteryLevel } from './srs';
 import { isPractice } from './results';
+import { gapWord, gapsOf } from './sheet';
+import { chosenUnits, isRepaso, isSchool, openAfterOf, packWaitsFor } from './wait';
 import { diffDays, isDayKey } from '../util/time';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -44,8 +46,25 @@ interface Group {
   /** due groups: oldest due day; progress groups: next due day. */
   day: DayKey;
   newCount: number;
+  /** One of its questions was missed last time and is due. */
+  missed: boolean;
   /** A passage group cut to fit the session (only groups larger than the session are cut). */
   cut?: boolean;
+}
+
+/**
+ * The order the questions of one text are asked in: pack order; on a sheet with gaps, its gaps as they are
+ * numbered and then whatever else is asked about it.
+ */
+function byAsking(lib: Library): (a: ItemKey, b: ItemKey) => number {
+  const at = (k: ItemKey): [number, number] => {
+    const e = lib.item(k);
+    return [e?.kind === 'item' && e.question.passage ? e.question.gap ?? Infinity : Infinity, e?.order ?? 0];
+  };
+  return (a, b) => {
+    const [ga, oa] = at(a), [gb, ob] = at(b);
+    return ga === gb ? oa - ob : ga - gb;
+  };
 }
 
 function buildGroups(lib: Library, refs: SkillRef[], items: Record<string, ItemMastery>, day: DayKey): Group[] {
@@ -58,32 +77,94 @@ function buildGroups(lib: Library, refs: SkillRef[], items: Record<string, ItemM
       const passage = e.kind === 'item' ? e.question.passage : undefined;
       let g = passage ? byPassage.get(passage) : undefined;
       if (!g) {
-        g = { keys: [], skill: ref, passage, order: e.order, status: 'new', day: '9999-12-31', newCount: 0 };
+        g = { keys: [], skill: ref, passage, order: e.order, status: 'new', day: '9999-12-31', newCount: 0, missed: false };
         groups.push(g);
         if (passage) byPassage.set(passage, g);
       }
       g.keys.push(key);
     }
   }
-  for (const g of groups) {
-    g.keys.sort((a, b) => (lib.item(a)?.order ?? 0) - (lib.item(b)?.order ?? 0));
-    let anyDue = false, allNew = true, dueDay = '9999-12-31', nextDay = '9999-12-31';
-    for (const k of g.keys) {
-      const m = items[k];
-      if (isNew(m)) { g.newCount++; continue; }
-      allNew = false;
-      if (isDue(m, day)) { anyDue = true; if (m!.due < dueDay) dueDay = m!.due; }
-      else if (m!.due < nextDay) nextDay = m!.due;
-    }
-    g.status = anyDue ? 'due' : allNew ? 'new' : 'progress';
-    g.day = anyDue ? dueDay : nextDay;
-  }
-  return groups;
+  return groups.map(g => { g.keys.sort(byAsking(lib)); return statusOf(g, items, day); });
 }
 
 /** Shuffle (for fair tie-breaks), then stable-sort. */
 function sortWithTies<T>(arr: T[], rng: Rng, cmp: (a: T, b: T) => number): T[] {
   return rng.shuffle(arr).map((v, i) => [v, i] as const).sort((a, b) => cmp(a[0], b[0]) || a[1] - b[1]).map(x => x[0]);
+}
+
+/**
+ * What it takes to open a skill: how many questions of its next new groups (a text comes whole) until
+ * `openAfter` of its items were seen. Infinity: it has nothing new to open it with.
+ */
+function costToOpen(lib: Library, ref: SkillRef, items: Record<string, ItemMastery>, openAfter: number, day: DayKey): number {
+  const keys = lib.itemKeys(ref);
+  const need = Math.min(keys.length, openAfter);
+  let seen = keys.filter(k => !isNew(items[k])).length, cost = 0;
+  for (const g of buildGroups(lib, [ref], items, day)) {
+    if (seen >= need) break;
+    if (!g.newCount) continue;
+    cost += g.keys.length; seen += g.newCount;
+  }
+  return seen >= need ? cost : Infinity;
+}
+
+/**
+ * How long a skill has waited for a review: the days since it was last practised, and `plan.missedWaitDays`
+ * more for every item missed last time that is due. The one that has waited the longest leads. 0: nothing seen.
+ */
+function waitOf(keys: readonly ItemKey[], items: Record<string, ItemMastery>, day: DayKey): number {
+  if (!isDayKey(day)) return 0;
+  let since = Infinity, missed = 0;
+  for (const k of keys) {
+    const m = items[k];
+    if (isNew(m)) continue;
+    if (isDayKey(m!.due)) since = Math.min(since, daysSince(m!, day)); // (a damaged save cannot stop the plan)
+    if (isMissed(m, day)) missed++;
+  }
+  return since < Infinity ? since + missed * LEARNING_CONFIG.plan.missedWaitDays : 0;
+}
+
+/**
+ * Reviews dealt one skill at a time, each skill's own order kept: first the skill with the fewest questions
+ * so far in this lesson, and of those the one that has waited the longest.
+ */
+function inTurns(groups: Group[], wait: (ref: SkillRef) => number): Group[] {
+  const had = new Map<SkillRef, number>(), left = groups.slice(), out: Group[] = [];
+  const waits = new Map(groups.map(g => [g.skill, 0]));
+  for (const ref of waits.keys()) waits.set(ref, wait(ref));
+  while (left.length) {
+    let best = 0;
+    for (let i = 1; i < left.length; i++) {
+      const a = left[i]!.skill, b = left[best]!.skill;
+      const less = (had.get(a) ?? 0) - (had.get(b) ?? 0);
+      if (less < 0 || (less === 0 && waits.get(a)! > waits.get(b)!)) best = i;
+    }
+    const [g] = left.splice(best, 1);
+    had.set(g!.skill, (had.get(g!.skill) ?? 0) + g!.keys.length);
+    out.push(g!);
+  }
+  return out;
+}
+
+/**
+ * Fresh groups of school work, in the order they are taken: what is not opened yet first, and always
+ * the skill that has had the fewest exercises so far (this lesson's included), so two skills opened in one
+ * lesson share it and no subtraction is left behind the sums.
+ */
+function evenly(groups: Group[], opened: Map<SkillRef, number>, seenOf: Map<SkillRef, number>): Group[] {
+  const had = new Map(seenOf), left = groups.slice().sort((a, b) => a.order - b.order), out: Group[] = [];
+  const rank = (g: Group): [number, number] => [opened.get(g.skill) ?? 0, had.get(g.skill) ?? 0];
+  while (left.length) {
+    let best = 0;
+    for (let i = 1; i < left.length; i++) {
+      const [ao, ah] = rank(left[i]!), [bo, bh] = rank(left[best]!);
+      if (ao < bo || (ao === bo && ah < bh)) best = i;
+    }
+    const [g] = left.splice(best, 1);
+    had.set(g!.skill, (had.get(g!.skill) ?? 0) + g!.newCount);
+    out.push(g!);
+  }
+  return out;
 }
 
 interface Unit { keys: ItemKey[]; skill: SkillRef; questions: Question[]; type: string }
@@ -107,6 +188,15 @@ function interleave(units: Unit[]): Unit[] {
     lastKey = u.keys[u.keys.length - 1];
   }
   return out;
+}
+
+/**
+ * A lesson that teaches several skills, one part for each: the part begins with that skill (its cards come
+ * right before) and the reviews are dealt out among the parts, the oldest first.
+ */
+function inHalves(units: Unit[], taught: SkillRef[]): Unit[][] {
+  const others = units.filter(u => !taught.includes(u.skill));
+  return taught.map((ref, h) => interleave([...units.filter(u => u.skill === ref), ...others.filter((_, i) => i % taught.length === h)]));
 }
 
 /** Exam: proportional quota per skill (largest remainder), at least one per skill when possible. */
@@ -136,7 +226,7 @@ export function examQuotas(sizes: number[], n: number): number[] {
   return q;
 }
 
-/** Status, day and newCount of a group, from its keys. */
+/** Status, day, newCount and missed of a group, from its keys. */
 function statusOf(g: Group, items: Record<string, ItemMastery>, day: DayKey): Group {
   let anyDue = false, allNew = true, dueDay = '9999-12-31', nextDay = '9999-12-31', newCount = 0;
   for (const k of g.keys) {
@@ -146,16 +236,17 @@ function statusOf(g: Group, items: Record<string, ItemMastery>, day: DayKey): Gr
     if (isDue(m, day)) { anyDue = true; if (m!.due < dueDay) dueDay = m!.due; }
     else if (m!.due < nextDay) nextDay = m!.due;
   }
-  return { ...g, newCount, status: anyDue ? 'due' : allNew ? 'new' : 'progress', day: anyDue ? dueDay : nextDay };
+  return { ...g, newCount, missed: g.keys.some(k => isMissed(items[k], day)), status: anyDue ? 'due' : allNew ? 'new' : 'progress', day: anyDue ? dueDay : nextDay };
 }
 
 /**
  * Cut a group that is larger than the session to `n` questions. Learn/review: the most needed
- * first (due, oldest first; then new, in pack order; then the rest, soonest due first), so the
+ * first (due, oldest first; then new, in the order they are asked; then the rest, soonest due first), so the
  * questions left out today come first another day. Exam (`rng` given): a random sample.
  */
 function cutGroup(lib: Library, g: Group, n: number, items: Record<string, ItemMastery>, day: DayKey, rng: Rng | null): Group {
-  const order = (k: ItemKey) => lib.item(k)?.order ?? 0;
+  const asked = g.keys.slice().sort(byAsking(lib));
+  const order = (k: ItemKey) => asked.indexOf(k);
   let keys: ItemKey[];
   if (rng) keys = rng.shuffle(g.keys).slice(0, n);
   else {
@@ -247,16 +338,6 @@ function emptyPlan(target: SessionTargetInput, mode: StudyMode, pack?: ContentPa
   };
 }
 
-/** A pack of school work the child already saw (`pace: 'repaso'`): it moves on faster. */
-function isRepaso(pack: ContentPack | undefined): boolean {
-  return pack?.pace === 'repaso';
-}
-
-/** Items of a skill that must be seen before the next skill may start (see plan.openAfter). */
-function openAfterOf(pack: ContentPack | undefined): number {
-  return isRepaso(pack) ? LEARNING_CONFIG.plan.openAfterRepaso : LEARNING_CONFIG.plan.openAfter;
-}
-
 export function buildSession(lib: Library, profile: Profile, target: SessionTargetInput, day: DayKey, rng: Rng): SessionPlan {
   const mode: StudyMode = MODES.includes(target?.mode) ? target.mode : 'review';
   const pack = target ? lib.pack(target.packId) : undefined;
@@ -281,14 +362,18 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
   if (mode === 'exam') {
     pickExam(refs, groups, pool, n, rng, take, () => count, lib, items, day);
   } else {
-    const due = sortWithTies(pool.filter(g => g.status === 'due'), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    // every skill of the lesson gets its reviews: what was missed last time first, then what has been due for longest
+    const due = inTurns(
+      sortWithTies(pool.filter(g => g.status === 'due'), rng, (a, b) => Number(b.missed) - Number(a.missed) || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
+      ref => waitOf(lib.itemKeys(ref), items, day),
+    );
     // groups that bring new questions, in pack order: brand-new ones and passages already begun
     // (a cut passage keeps its left-out questions here, so they come first another day)
     const bringsNew = (g: Group) => g.status === 'new' || (g.status === 'progress' && g.newCount > 0);
     // a skill that is not opened yet (plan.openAfter) comes before the left-over new items of the
     // long skills before it, so the skill being learned is never crowded out by them
     const openAfter = openAfterOf(pack);
-    const repaso = isRepaso(pack);
+    const school = isSchool(pack);
     const opened = new Map<SkillRef, number>();
     const seenOf = new Map<SkillRef, number>();
     for (const ref of refs) {
@@ -298,31 +383,35 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
       opened.set(ref, seen >= Math.min(keys.length, openAfter) ? 1 : 0);
       seenOf.set(ref, seen);
     }
-    // school review: among the skills of the lesson, the least practised one gets the fresh
+    // school work: among the skills of the lesson, the least practised one gets the fresh
     // exercises first (as many subtractions as sums), instead of the first one in pack order
-    const least = (g: Group) => (repaso ? seenOf.get(g.skill) ?? 0 : 0);
-    const fresh = pool.filter(bringsNew).sort((a, b) =>
-      ((opened.get(a.skill) ?? 0) - (opened.get(b.skill) ?? 0)) || least(a) - least(b) || a.order - b.order);
+    const fresh = school ? evenly(pool.filter(bringsNew), opened, seenOf)
+      : pool.filter(bringsNew).sort((a, b) => ((opened.get(a.skill) ?? 0) - (opened.get(b.skill) ?? 0)) || a.order - b.order);
     const progress = sortWithTies(pool.filter(g => g.status === 'progress' && !bringsNew(g)), rng, (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-    const cap = isRepaso(pack) ? LEARNING_CONFIG.session.maxNewPerSessionRepaso
+    const cap = school ? LEARNING_CONFIG.session.maxNewPerSessionSchool
       : profile?.stage === 'grande' ? LEARNING_CONFIG.session.maxNewPerSessionGrande : LEARNING_CONFIG.session.maxNewPerSession;
     // 'learn': keep room for the new skill so due reviews cannot crowd it out
     const S = LEARNING_CONFIG.session;
     let reserve = 0;
     if (mode === 'learn' && fresh.length) {
-      const share = Math.min(cap, Math.ceil(n * (repaso ? S.learnNewShareRepaso : S.learnNewShare)));
-      reserve = Math.min(n, Math.max(share, fresh[0].keys.length));
-    } else if (fresh.length && repaso) {
+      const share = Math.min(cap, Math.ceil(n * (school ? S.learnNewShareSchool : S.learnNewShare)));
+      // (two skills to open, a review going well: room for what opens both of them)
+      const opening = school ? refs.filter(r => !opened.get(r)).map(r => costToOpen(lib, r, items, openAfter, day)).filter(c => Number.isFinite(c)) : [];
+      const both = opening.length > 1 ? opening.reduce((a, c) => a + c, 0) : 0;
+      reserve = Math.min(n, Math.max(share, fresh[0].keys.length, both));
+    } else if (fresh.length && school) {
       // 'review' of school work: half of it is fresh exercises while the skills have some left,
       // and a new passage (never split) always has room
-      const share = Math.min(cap, Math.ceil(n * S.reviewNewShareRepaso));
+      const share = Math.min(cap, Math.ceil(n * S.reviewNewShareSchool));
       reserve = Math.min(n, Math.max(share, fresh[0].keys.length));
     } else if (fresh.length && !opened.get(fresh[0].skill)) {
       // 'review' with a skill still being opened: a few places stay free for its new items
       reserve = Math.min(n, cap, Math.ceil(n * S.reviewNewShare));
     }
+    // (in a review the first one is always taken, however long: a text that is due would never fit beside the
+    // places kept for new items, and its skill would lead every day without being asked)
     const dueLeft: Group[] = [];
-    for (const g of due) { if (count + g.keys.length <= n - reserve) take(g); else dueLeft.push(g); }
+    for (const g of due) { if (count + g.keys.length <= n - reserve || (mode === 'review' && !count)) take(g); else dueLeft.push(g); }
     let newCount = chosen.reduce((a, g) => a + g.newCount, 0);
     const extraNew: Group[] = [];
     for (const g of fresh) {
@@ -342,8 +431,8 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
   for (const g of chosen) {
     const questions: Question[] = [];
     const keys: ItemKey[] = [];
-    // questions about one passage are asked in pack order
-    for (const k of g.keys.slice().sort((a, b) => (lib.item(a)?.order ?? 0) - (lib.item(b)?.order ?? 0))) {
+    // questions about one passage are asked in pack order (a sheet's, in the order of its gaps)
+    for (const k of g.keys.slice().sort(byAsking(lib))) {
       const qn = lib.question(k, rng);
       if (!qn) continue;
       if (mode === 'exam') delete qn.hint;
@@ -352,20 +441,21 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
     }
     if (questions.length) units.push({ keys, skill: lib.item(keys[0])?.ref ?? g.skill, questions, type: questions[0].type });
   }
-  const ordered = interleave(mode === 'exam' ? rng.shuffle(units) : units);
+  const itemsIn = (u: Unit): SessionItem[] => u.questions.map((question, i) => {
+    const key = u.keys[i];
+    return { key, skill: lib.item(key)?.ref ?? u.skill, question, review: !isNew(items[key]) };
+  });
+  // teach cards: skills never taught that bring new items in this session. The first one's open the lesson;
+  // with a second one, the lesson is two halves: learn it, practise it, and then the other
+  const taught = mode === 'exam' ? [] : teachSkillsFor(lib, learning, refs, units.flatMap(itemsIn));
+  const halves = taught.length > 1 ? inHalves(units, taught) : [interleave(mode === 'exam' ? rng.shuffle(units) : units)];
   const planItems: SessionItem[] = [];
-  for (const u of ordered) {
-    u.questions.forEach((question, i) => {
-      const key = u.keys[i];
-      planItems.push({ key, skill: lib.item(key)?.ref ?? u.skill, question, review: !isNew(items[key]) });
-    });
-  }
-
-  // teach cards: skills never taught that bring new items in this session
-  const teach: TeachCard[] = [];
-  if (mode !== 'exam') {
-    for (const ref of teachSkillsFor(lib, learning, refs, planItems)) teach.push(...clone(lib.skill(ref)!.skill.teach ?? []));
-  }
+  const teach: TeachCard[] = [], teachAt: number[] = [];
+  halves.forEach((half, h) => {
+    const cards = taught[h] ? clone(lib.skill(taught[h])!.skill.teach ?? []) : [];
+    for (const card of cards) { teach.push(card); teachAt.push(planItems.length); }
+    for (const u of half) planItems.push(...itemsIn(u));
+  });
 
   const passageIds = [...new Set(planItems.map(it => it.question.passage).filter((p): p is string => !!p))];
   const passages = passageIds.map(p => lib.passage(pack.id, p)).filter((p): p is Passage => !!p).map(clone);
@@ -377,11 +467,24 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
     mode,
     skills: refs,
     teach,
+    ...(teachAt.some(at => at > 0) ? { teachAt } : {}),
     items: planItems,
     promptLang: pack.promptLang,
     targetLang: pack.targetLang,
     ...(passages.length ? { passages } : {}),
+    ...gapWords(lib, pack, passages),
   };
+}
+
+/** The right word of every gap of the lesson's sheets: the ones it does not ask are shown filled (`sheetOf`). */
+function gapWords(lib: Library, pack: ContentPack, passages: Passage[]): Pick<SessionPlan, 'gaps'> {
+  const sheets = passages.filter(p => gapsOf(p.text).length);
+  if (!sheets.length) return {};
+  const gaps: NonNullable<SessionPlan['gaps']> = Object.fromEntries(sheets.map(p => [p.id, {}]));
+  for (const unit of pack.units) for (const skill of unit.skills) for (const q of skill.items ?? []) {
+    if (q.passage && q.gap !== undefined && Object.prototype.hasOwnProperty.call(gaps, q.passage)) gaps[q.passage]![q.gap] = gapWord(q);
+  }
+  return { gaps };
 }
 
 function teachSkillsFor(lib: Library, learning: LearningState | undefined, refs: SkillRef[], items: SessionItem[]): SkillRef[] {
@@ -429,6 +532,10 @@ interface SkillStat {
   seenMorning: number;
   oldestDue: DayKey;
   nextDue: DayKey;
+  /** How long it has waited for a review (`waitOf`). */
+  wait: number;
+  /** Items due or new that are not about a text: they fit in any lesson (a text is asked whole). */
+  loose: number;
   /** Sum of mastery levels (for "least mastered first"). */
   level: number;
   /** 0 due (enough to lead), 1 in progress, 2 next new skill, 3 a few due, 4 resting (all seen, none due), -1 not offered. */
@@ -446,11 +553,12 @@ function skillStats(
       const ref = `${pack.id}/${unit.id}/${skill.id}`;
       const s: SkillStat = {
         ref, unitId: unit.id, unitTitle: unit.title, title: skill.title, index: index++, total: 0, seen: 0, fresh: 0, due: 0, dueStart: 0, seenMorning: 0,
-        oldestDue: '9999-12-31', nextDue: '9999-12-31', level: 0, tier: -1,
+        oldestDue: '9999-12-31', nextDue: '9999-12-31', wait: waitOf(lib.itemKeys(ref), items, day), loose: 0, level: 0, tier: -1,
       };
       for (const k of lib.itemKeys(ref)) {
-        const m = items[k];
+        const m = items[k], e = lib.item(k);
         s.total++;
+        if ((isNew(m) || isDue(m, day)) && !(e?.kind === 'item' && e.question.passage)) s.loose++;
         if (isNew(m)) { s.fresh++; continue; }
         s.seen++;
         if (m!.seen > (answeredToday.get(k) ?? 0)) s.seenMorning++;
@@ -488,7 +596,7 @@ function skillStats(
 function rankStats(stats: SkillStat[]): SkillStat[] {
   return stats.filter(s => s.tier >= 0).sort((a, b) => {
     if (a.tier !== b.tier) return a.tier - b.tier;
-    if (a.tier === 0 || a.tier === 3) return b.due - a.due || (a.oldestDue < b.oldestDue ? -1 : a.oldestDue > b.oldestDue ? 1 : 0) || a.index - b.index;
+    if (a.tier === 0 || a.tier === 3) return b.wait - a.wait || b.due - a.due || (a.oldestDue < b.oldestDue ? -1 : a.oldestDue > b.oldestDue ? 1 : 0) || a.index - b.index;
     if (a.tier === 4) return (a.nextDue < b.nextDue ? -1 : a.nextDue > b.nextDue ? 1 : 0) || a.index - b.index;
     return a.index - b.index;
   });
@@ -499,8 +607,12 @@ interface PackPlan {
   stats: SkillStat[];
   ranked: SkillStat[];
   used: Set<SkillRef>;
+  /** Questions it takes to open a skill (`costToOpen`). */
+  toOpen: (ref: SkillRef) => number;
   /** A skill moved to the front so the pack brings new material today (it leads in 'learn' mode). */
   promoted?: SkillRef;
+  /** School review going well: the skill opened in the same lesson as the promoted one. */
+  second?: SkillStat;
 }
 
 /** What the saved session history (earlier days only) says about one pack. */
@@ -511,6 +623,8 @@ interface Served {
   lastDay: DayKey | null;
   /** Mode of the pack's newest finished session. */
   mode: StudyMode;
+  /** Share right at the first try in the pack's newest planned lesson (0: none kept). */
+  score: number;
 }
 
 function sessionsOf(learning: LearningState | undefined): SessionResult[] {
@@ -541,6 +655,7 @@ function servedOf(sessions: SessionResult[], day: DayKey): Map<string, Served> {
       count: (prev?.count ?? 0) + (recent ? 1 : 0),
       lastDay: d && (!prev?.lastDay || d > prev.lastDay) ? d : prev?.lastDay ?? null,
       mode: s.mode,
+      score: isPractice(s) ? prev?.score ?? 0 : s.total > 0 ? s.firstTry / s.total : 0,
     });
   }
   return out;
@@ -581,39 +696,55 @@ function promoteNew(pp: PackPlan, served: Served | undefined, questions: number,
   if (!force) {
     // school review (`pace: 'repaso'`): a new skill every lesson while one is left to open,
     // whatever the last lesson was and whatever is due (its reviews lead once all are open)
-    const quick = isRepaso(pp.pack) && pp.ranked.some(s => s.tier === 1 || s.tier === 2);
+    // the book the class is on (`pace: 'clase'`): one lesson to learn, one to practise, whatever is due
+    const opening = pp.ranked.some(s => s.tier === 1 || s.tier === 2);
+    const quick = isRepaso(pp.pack) && opening;
     if (!quick) {
       if (served?.mode === 'learn') return false;
       // the backlog as it was this morning, so a lesson finished today cannot turn the pack's next one into an "Aprende"
       const due = pp.stats.reduce((a, s) => a + s.dueStart, 0);
-      if (due > LEARNING_CONFIG.plan.newLeadMaxDueLessons * questions) return false;
+      if (due > LEARNING_CONFIG.plan.newLeadMaxDueLessons * questions && !(pp.pack.pace === 'clase' && opening)) return false;
     }
   }
-  // (school review: of the opened skills with exercises left, the least practised this morning)
-  const least = (s: SkillStat) => (isRepaso(pp.pack) ? s.seenMorning : 0);
+  // (school work: of the opened skills with exercises left, the least practised this morning)
+  const least = (s: SkillStat) => (isSchool(pp.pack) ? s.seenMorning : 0);
   const lead = pp.ranked.find(s => s.tier === 1 || s.tier === 2)
     ?? pp.ranked.filter(s => s.fresh > 0).sort((a, b) => least(a) - least(b) || a.index - b.index)[0];
   if (!lead) return false;
   pp.ranked.splice(pp.ranked.indexOf(lead), 1);
   pp.ranked.unshift(lead);
   pp.promoted = lead.ref;
+  if (isRepaso(pp.pack) && (served?.score ?? 0) >= LEARNING_CONFIG.plan.twoSkillsFrom) pp.second = secondToOpen(pp, lead, questions);
   return true;
+}
+
+/** The next skill of the unit that is not opened either, when one lesson has room to open both. */
+function secondToOpen(pp: PackPlan, lead: SkillStat, questions: number): SkillStat | undefined {
+  const closed = (s: SkillStat) => s.fresh > 0 && s.seen < Math.min(s.total, openAfterOf(pp.pack));
+  if (!closed(lead)) return undefined;
+  const next = pp.stats.find(s => s.index > lead.index && s.unitId === lead.unitId && closed(s));
+  return next && pp.toOpen(lead.ref) + pp.toOpen(next.ref) <= questions ? next : undefined;
 }
 
 function nextTarget(pp: PackPlan, questions: number): StudyTarget | null {
   const cands = pp.ranked.filter(s => !pp.used.has(s.ref));
   if (!cands.length) return null;
   const top = cands[0];
-  const skills: SkillStat[] = [top];
-  for (const s of cands.slice(1)) {
+  const leads = pp.promoted === top.ref;
+  const skills: SkillStat[] = leads && pp.second ? [top, pp.second] : [top];
+  // the reviews of an "Aprende" come from any unit, whatever has waited the longest; a "Repasa" is one unit.
+  // First the ones with questions that fit in what the leading skill leaves (a text is asked whole)
+  // (the book the class is on: the lesson after an "Aprende" practises it, the next skill waits for its own)
+  const alone = pp.pack.pace === 'clase' && !leads && top.seen > 0;
+  const others = cands.slice(1).filter(s => s.unitId === top.unitId && (top.tier === 4) === (s.tier === 4) && !(alone && s.tier === 2));
+  const waiting = leads ? cands.slice(1).filter(s => s.due > 0 && s.loose > 0) : [];
+  for (const s of new Set([...waiting, ...others.filter(x => x.loose > 0), ...others])) {
     if (skills.length >= LEARNING_CONFIG.plan.maxSkillsPerTarget) break;
-    if (s.unitId !== top.unitId) continue;
-    if ((top.tier === 4) !== (s.tier === 4)) continue;
     skills.push(s);
   }
   skills.sort((a, b) => a.index - b.index);
   for (const s of skills) pp.used.add(s.ref);
-  const brandNew = pp.promoted === top.ref ? top : skills.find(s => s.tier === 2 && s.seen === 0);
+  const brandNew = leads ? top : skills.find(s => s.tier === 2 && s.seen === 0);
   const mode: StudyMode = brandNew ? 'learn' : 'review';
   const name = brandNew ? brandNew.title : skills.length === 1 ? top.title : top.unitTitle;
   return {
@@ -666,14 +797,10 @@ export function planStudyTargets(
 
   const plans: PackPlan[] = [];
   for (const pack of lib.packs()) {
-    if (!Object.prototype.hasOwnProperty.call(sel, pack.id)) continue;
-    const raw = sel[pack.id];
-    let units: 'all' | string[];
-    if (raw === 'all') units = 'all';
-    else if (Array.isArray(raw)) {
-      units = raw.filter(u => pack.units.some(x => x.id === u));
-      if (!units.length) continue; // [] = turned off; unknown units only = nothing to do
-    } else continue;
+    const units = chosenUnits(pack, sel);
+    if (!units) continue;
+    // it waits for the pack before it (as that one was this morning: finished today, this one begins tomorrow)
+    if (packWaitsFor(lib, profile, pack.id, { answeredToday, opening: keptLearn })) continue;
     const stats = skillStats(lib, pack, units, items, day, answeredToday);
     // A taken "Aprende" is today's "Aprende" for its pack. Answers given in it before it is finished
     // are in no stored session, so the frontier above may already point at the skill after it: that
@@ -684,7 +811,7 @@ export function planStudyTargets(
     }
     const ranked = rankStats(stats);
     if (!ranked.length) continue;
-    const pp: PackPlan = { pack, stats, ranked, used: new Set() };
+    const pp: PackPlan = { pack, stats, ranked, used: new Set(), toOpen: ref => costToOpen(lib, ref, items, openAfterOf(pack), day) };
     // a pack whose "Aprende" was finished today is not promoted again; otherwise the promotion is
     // decided again from the same history and this morning's backlog, so it is the morning's one
     // even when the child finished the pack's later lesson first
@@ -696,15 +823,18 @@ export function planStudyTargets(
   // fair turns: the pack with the fewest lessons in the last `plan.fairDays` days goes first (a pack
   // with none comes before all), then the one whose last lesson is the oldest; a resting pack (all
   // seen, nothing due) after the packs with work; ties rotate with the day number. Then subjects are
-  // spread within each cycle.
+  // spread within each cycle. The lessons of a pack that another one of the plan waited for (`after`)
+  // count `plan.nextPackTurns` times: the book that comes next leads, the one before it stays alive.
   const turn = dayNumber(day);
   const n = plans.length;
   const rot = new Map(plans.map((p, i) => [p, (((i - turn) % n) + n) % n]));
   const resting = (p: PackPlan) => (p.ranked[0].tier === 4 ? 1 : 0);
   const lastDay = (p: PackPlan) => served.get(p.pack.id)?.lastDay ?? '';
+  const followed = new Set(plans.map(p => p.pack.after).filter((x): x is string => !!x));
+  const count7 = (p: PackPlan) => (served.get(p.pack.id)?.count ?? 0) * (followed.has(p.pack.id) ? LEARNING_CONFIG.plan.nextPackTurns : 1);
   const sorted = plans.slice().sort((a, b) =>
     resting(a) - resting(b)
-    || (served.get(a.pack.id)?.count ?? 0) - (served.get(b.pack.id)?.count ?? 0)
+    || count7(a) - count7(b)
     || (lastDay(a) < lastDay(b) ? -1 : lastDay(a) > lastDay(b) ? 1 : 0)
     || rot.get(a)! - rot.get(b)!);
   const order: PackPlan[] = [];

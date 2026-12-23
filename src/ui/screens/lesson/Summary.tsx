@@ -140,7 +140,7 @@ export function Summary({ data, npc, npcName, name, promptLang }: { data: Summar
               const ans = answerText(m.question, m.correct, promptLang);
               return (
                 <li key={m.key} class="s-lsum__row">
-                  {m.question.visual && <span class="s-lsum__row-pic"><Visual v={m.question.visual} size="sm" /></span>}
+                  {m.question.visual && <span class={cx('s-lsum__row-pic', `is-${m.question.visual.kind}`)}><Visual v={m.question.visual} size="sm" /></span>}
                   <span class="s-lsum__row-text">
                     <span class="s-lsum__row-q">{m.question.prompt}</span>
                     {ans && <span class="s-lsum__row-a"><Icon name="check" size={18} /> {ans}</span>}

@@ -1,5 +1,6 @@
 /**
  * Secretos over the island (one line in Hud.tsx mounts it, inside the HUD's free middle):
+ *   Foto        the round button that takes out the camera (Modo foto); a dot until it was used once
  *   Gestos      a round button with six gestures (wave, dance, sit…): how a player "talks" to the island
  *   a button    what can be pressed at a place with a surprise ("Echar una perla", with its price)
  *   a bubble    whoever speaks, with a portrait; Don Pulpo's has two answers
@@ -11,7 +12,7 @@ import { PRESS, SAY, SPEAKERS, type SpeakerId } from '../../../data/secrets';
 import type { EmoteName } from '../../../engine/api';
 import { answerBoot, pressSecret } from './actions';
 import { ActionButton, AvatarFrame, Icon, SpeechBubble, cx, uiSound, usePresence, type IconName, type Tone } from '../../kit';
-import { useApp, useThumb, useUi } from '../../app/context';
+import { useApp, useSave, useThumb, useUi } from '../../app/context';
 import { secretHud, useSecretHud, type SecretCard, type SecretLineShown } from './state';
 import './secrets.css';
 
@@ -53,6 +54,18 @@ function Gestures() {
         <Icon name="hand" size={32} />
       </button>
     </div>
+  );
+}
+
+const PHOTO_TIP = 'photo';
+
+function Camera() {
+  const app = useApp();
+  const used = useSave(s => !!s.settings.seenTips[PHOTO_TIP]);
+  return (
+    <button type="button" class="sx-gest__open sx-cam" aria-label="Tomar una foto" title="Foto" onClick={() => { uiSound('open'); if (!used) app.actions.markTipSeen(PHOTO_TIP); app.ui.open('photo', {}); }}>
+      <Icon name="camera" size={34} />{!used && <i class="sx-cam__dot" aria-hidden="true" />}
+    </button>
   );
 }
 
@@ -133,7 +146,7 @@ export function SecretLayer() {
       {/* (the card waits while another surprise is on the stage) */}
       {card && !busy && !s.scene && <Found key={`${card.kind}-${card.id}`} card={card} onGone={gone} />}
       <div class="sx__low">
-        {!s.scene && !s.ask && <Gestures />}
+        {!s.scene && !s.ask && <div class="sx-left"><Camera /><Gestures /></div>}
         {s.say ? <Speaks line={s.say} /> : s.ask ? <Asks /> : null}
         {press && !s.say && s.near && (
           <div class="h-act sx-press" key={s.near}>

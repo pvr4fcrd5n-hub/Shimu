@@ -5,6 +5,7 @@ import type { Library } from './library';
 import { LEARNING_CONFIG } from './config';
 import { isDue, isNew, masteryLevel } from './srs';
 import { isFirstTry } from './results';
+import { packWaitsFor } from './wait';
 import { dayKey, diffDays } from '../util/time';
 import { CONFIG } from '../config';
 
@@ -69,7 +70,11 @@ export function parentReport(
       packTotal += tot;
       return { id: u.id, title: u.title, pct: tot > 0 ? lv / (3 * tot) : 0, skills };
     });
-    packs.push({ packId: pack.id, title: pack.title, subject: pack.subject, pct: packTotal > 0 ? packLevels / (3 * packTotal) : 0, units });
+    const before = lib.pack(packWaitsFor(lib, profile, pack.id) ?? '');
+    packs.push({
+      packId: pack.id, title: pack.title, subject: pack.subject, pct: packTotal > 0 ? packLevels / (3 * packTotal) : 0, units,
+      ...(before ? { waits: { packId: before.id, title: before.title } } : {}),
+    });
   }
 
   const sessions = Array.isArray(profile?.learning?.sessions) ? profile.learning.sessions : [];

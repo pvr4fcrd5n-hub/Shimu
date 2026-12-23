@@ -140,18 +140,85 @@ describe('session run: learn / review', () => {
   });
 
   it('teach cards come first, one at a time; markTaught moments are reported', () => {
-    const p = plan('learn', ['tp/u1/s1', 'tp/u1/s2'], 8);
+    const p = plan('learn', ['tp/u1/s1'], 8);
+    expect(p.teachAt).toBeUndefined(); // one skill: every card opens the lesson
     const run = L.startRun(p, { now: T0 });
     const steps = [];
     let s = run.current();
-    while (s.kind === 'teach') { steps.push({ skill: s.skill, last: s.lastOfSkill }); s = run.next(T0); }
-    expect(steps.length).toBe(p.teach.length);
-    expect(steps[0]).toEqual({ skill: 'tp/u1/s1', last: false });
-    expect(steps[1]).toEqual({ skill: 'tp/u1/s1', last: true });
+    while (s.kind === 'teach') { steps.push({ skill: s.skill, last: s.lastOfSkill, part: s.part, parts: s.parts, midway: s.midway }); s = run.next(T0); }
+    expect(steps).toEqual([
+      { skill: 'tp/u1/s1', last: false, part: 0, parts: 2, midway: false },
+      { skill: 'tp/u1/s1', last: true, part: 1, parts: 2, midway: false },
+    ]);
     expect(run.taughtSkills()).toEqual(L.teachSkillsOf(p).map(t => t.ref));
     // answering during a teach card is ignored
     const r2 = createSessionRun(p, { now: T0 });
     expect(r2.answer(0, T0).ignored).toBe(true);
+  });
+
+  /** What a run shows, step by step: `T<card>` and `Q<item>` (a comeback: `q<item>`). */
+  const steps = (run: SessionRun, policy: (index: number, presentation: number) => string) => {
+    const out: string[] = [], counts = new Map<number, number>();
+    for (let g = 0; g < 200; g++) {
+      const s = run.current();
+      if (s.kind === 'done') return out;
+      if (s.kind === 'teach') { out.push(`T${s.index}`); run.next(T0); continue; }
+      const n = (counts.get(s.index) ?? 0) + 1; counts.set(s.index, n);
+      out.push(`${n > 1 ? 'q' : 'Q'}${s.index}`);
+      run.answer(answerFor(run, policy(s.index, n)), T0); run.next(T0);
+    }
+    throw new Error('never ends');
+  };
+
+  it('two new skills are two halves: the cards of the second one come right before its first question', () => {
+    const p = plan('learn', ['tp/u1/s1', 'tp/u1/s2'], 8);
+    const at = p.items.findIndex(i => i.skill === 'tp/u1/s2');
+    expect(p.teach.length).toBe(3);
+    expect(p.teachAt).toEqual([0, 0, at]);
+    expect(at).toBeGreaterThan(1);
+    expect(p.items.slice(at).every(i => i.skill === 'tp/u1/s2')).toBe(true);
+    const shown = steps(L.startRun(p, { now: T0 }), () => RIGHT);
+    expect(shown).toEqual(['T0', 'T1', ...p.items.slice(0, at).map((_, i) => `Q${i}`), 'T2', ...p.items.slice(at).map((_, i) => `Q${at + i}`)]);
+    // the second card says it is alone, and that the lesson is half-way
+    const run = L.startRun(p, { now: T0 });
+    for (let g = 0; g < 50; g++) {
+      const s = run.current();
+      if (s.kind === 'teach' && s.index === 2) { expect(s).toMatchObject({ part: 0, parts: 1, midway: true, skill: 'tp/u1/s2', lastOfSkill: true }); break; }
+      if (s.kind === 'question') { expect(s.cards).toBe(2); run.answer(answerFor(run, RIGHT), T0); }
+      run.next(T0);
+    }
+    expect(run.current().kind).toBe('teach');
+    expect(run.taughtSkills()).toEqual(['tp/u1/s1']); // the second one is not taught until its card is read
+    run.next(T0);
+    expect(run.taughtSkills()).toEqual(['tp/u1/s1', 'tp/u1/s2']);
+  });
+
+  it('a miss of the first half may come back after the second cards; nothing is lost and the cards come once', () => {
+    const p = plan('learn', ['tp/u1/s1', 'tp/u1/s2'], 8);
+    const at = p.teachAt![2]!;
+    const shown = steps(L.startRun(p, { now: T0 }), (i, n) => (i < at && n === 1 ? WRONG : RIGHT));
+    expect(shown.filter(x => x[0] === 'T')).toEqual(['T0', 'T1', 'T2']);
+    // the cards of the second skill come before any of its questions
+    expect(shown.indexOf('T2')).toBeLessThan(shown.findIndex(x => x[0] === 'Q' && Number(x.slice(1)) >= at));
+    expect(shown.filter(x => x[0] === 'Q').map(x => Number(x.slice(1))).sort((a, b) => a - b)).toEqual(p.items.map((_, i) => i));
+    expect(shown.filter(x => x[0] === 'q').length).toBe(at);
+  });
+
+  it('a lesson saved between the halves comes back to the same card; an older draft (no teachAt) shows its cards first', () => {
+    const p = plan('learn', ['tp/u1/s1', 'tp/u1/s2'], 8);
+    const run = L.startRun(p, { now: T0 });
+    for (let g = 0; g < 50; g++) {
+      const s = run.current();
+      if (s.kind === 'teach' && s.midway) break;
+      if (s.kind === 'question') run.answer(answerFor(run, RIGHT), T0);
+      run.next(T0);
+    }
+    const again = restoreSessionRun(JSON.parse(JSON.stringify(p)), JSON.parse(JSON.stringify(run.snapshot())))!;
+    expect(again.current()).toEqual(run.current());
+    expect(again.current()).toMatchObject({ kind: 'teach', index: 2, midway: true });
+    expect(steps(again, () => RIGHT)).toEqual(steps(run, () => RIGHT));
+    const { teachAt: _, ...old } = p;
+    expect(steps(createSessionRun(old as SessionPlan, { now: T0 }), () => RIGHT).slice(0, 4)).toEqual(['T0', 'T1', 'T2', 'Q0']);
   });
 
   it('a question must be answered before moving on, and only once', () => {
@@ -200,17 +267,18 @@ describe('session run: snapshot / restore', () => {
   it('a restored run continues exactly like the original', () => {
     const p = plan('learn', ['tp/u1/s1', 'tp/u1/s2'], 10, 3);
     const policy = (i: number, n: number) => ((i * 7 + n) % 3 === 0 ? WRONG : RIGHT);
+    const last = p.teach.length + 6; // stops at the sixth answer, past the cards of both halves
     const a = L.startRun(p, { now: T0 });
     // play part of it
     let t = T0;
     const counts = new Map<number, number>();
-    for (let g = 0; g < 9; g++) {
+    for (let g = 0; g <= last; g++) {
       const s = a.current();
       if (s.kind === 'teach') { a.next(t += 1000); continue; }
       if (s.kind !== 'question') break;
       const n = (counts.get(s.index) ?? 0) + 1; counts.set(s.index, n);
-      a.answer(answerFor(a, policy(s.index, n)), (t += 2000));
-      if (g === 8) break; // stop with an answered question still on screen
+      const out = a.answer(answerFor(a, policy(s.index, n)), (t += 2000));
+      if (g >= last - 2 && out.record) break; // stop with a question answered for the first time still on screen
       a.next(t += 100);
     }
     const snap = JSON.parse(JSON.stringify(a.snapshot()));

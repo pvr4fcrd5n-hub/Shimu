@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Geo, type V3 } from '../../kit/geo';
 import { defineModels, type Model, type Params } from '../types';
 import {
-  GOLD, ROPE, SAND, TAU, WOOD, WOOD_D, WOOD_L, bead, colorP, grad, grad2, lantern, lbox, lighten, mix, pbox, shade, starfish, twoSided,
+  GOLD, ROPE, SAND, TAU, WOOD, WOOD_D, WOOD_L, bead, colorP, grad, grad2, lantern, lbox, lighten, mix, numP, pbox, shade, starfish, twoSided,
 } from './common';
 
 /** Wooden pier: deck x ∈ [-1, 1], z ∈ [0, 7], top at y 0.1, posts down to -1.8, lantern at the far end. */
@@ -90,7 +90,13 @@ function rowboat(p: Params): Model {
   return { hard: g, soft: s, radius: 0.8, thumb: { y: 0.15 } };
 }
 
-/** Beach parasol, 2.2 tall, tilted, striped canopy, with a towel on the sand. c0 = canopy stripe, c1 = towel. */
+/** The middle of the parasol's towel, from its pole, and how far the towel reaches from there. */
+export const TOWEL = { x: 0.55, z: 0.35, rx: 0.36, rz: 0.56 } as const;
+
+/**
+ * Beach parasol, 2.2 tall, tilted, striped canopy, with a towel on the sand. c0 = canopy stripe, c1 = towel. The island tells
+ * how the sand lies under the towel (`ty` its height there, `tx` and `tz` how it climbs each way): else half of it is buried.
+ */
 function parasol(p: Params): Model {
   const c = colorP(p, 'c0', '#FFE27A'), tw = colorP(p, 'c1', '#A8DDF5');
   const g = new Geo(), s = new Geo();
@@ -106,9 +112,11 @@ function parasol(p: Params): Model {
   s.merge(us, { rot: [0.12, 0, 0.2] });
   g.cyl(0.07, 0.09, 0.06, { at: [0, 0.03, 0], c: shade(SAND, 0.15) }, 7);
   // towel with stripes, lying beside
-  pbox(s, 0.62, 0.02, 1.1, { at: [0.55, 0.012, 0.35], rot: [0, 0.25, 0], c: tw });
-  for (const dz of [-0.38, 0.38]) pbox(s, 0.63, 0.022, 0.08, { at: [0.55 + Math.sin(0.25) * dz, 0.013, 0.35 + Math.cos(0.25) * dz], rot: [0, 0.25, 0], c: '#FFFFFF' });
-  lbox(s, 0.3, 0.07, 0.16, { at: [0.55 - Math.sin(0.25) * 0.4, 0.05, 0.35 - Math.cos(0.25) * 0.4], rot: [0, 0.25, 0], c: '#FFFFFF' }, 0.03);
+  const t = new Geo();
+  pbox(t, 0.62, 0.02, 1.1, { at: [0, 0.012, 0], rot: [0, 0.25, 0], c: tw });
+  for (const dz of [-0.38, 0.38]) pbox(t, 0.63, 0.022, 0.08, { at: [Math.sin(0.25) * dz, 0.013, Math.cos(0.25) * dz], rot: [0, 0.25, 0], c: '#FFFFFF' });
+  lbox(t, 0.3, 0.07, 0.16, { at: [-Math.sin(0.25) * 0.4, 0.05, -Math.cos(0.25) * 0.4], rot: [0, 0.25, 0], c: '#FFFFFF' }, 0.03);
+  s.merge(t, { at: [TOWEL.x, numP(p, 'ty', 0), TOWEL.z], q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-numP(p, 'tx', 0), 1, -numP(p, 'tz', 0)).normalize()) });
   return { hard: g, soft: s, radius: 0.2, thumb: { y: 1.0 } };
 }
 

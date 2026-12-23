@@ -701,7 +701,7 @@ const KINDS: readonly QuestKind[] = ['life', 'study', 'island'];
 const STATUSES: readonly QuestStatus[] = ['open', 'pending', 'done', 'passed', 'rejected'];
 // 'decorate' and 'visit_home' are the Mi casita Aventuras (core/quests.RoomGoal): without them a
 // reload dropped today's room Aventura, done or not.
-const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home', 'brew', 'story', 'book', 'film', 'race'];
+const GOALS = ['collect', 'deliver', 'talk', 'water', 'shake', 'visit', 'emote', 'wear', 'decorate', 'visit_home', 'brew', 'story', 'book', 'film', 'race', 'photo'];
 const MODES: readonly StudyMode[] = ['learn', 'review', 'exam'];
 const SUBJECTS: readonly SubjectId[] = ['ingles', 'mate', 'espanol', 'ciencias', 'otros'];
 

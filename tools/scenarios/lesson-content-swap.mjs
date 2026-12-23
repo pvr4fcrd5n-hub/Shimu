@@ -30,12 +30,14 @@ export default async (api) => {
   // ───────── (a) the lesson on screen when its pack leaves ─────────
   const before = await quests();
   log('before: ' + JSON.stringify(before));
-  h.check(before.some(q => q.pack === 'ingles-inicio'), 'the day starts with an English lesson');
+  // which English pack that is depends on the index (one waits for another), so it is read from the day
+  const eng = before.find(q => q.pack.startsWith('ingles'));
+  h.check(!!eng, 'the day starts with an English lesson');
+  log('English pack of the day: ' + eng.pack);
 
   // the child begins the English lesson and passes the first teach cards
   await s(x => x.ui.open('quests', { tab: 'study' })); await wait(700);
   await shot('list-before');
-  const eng = before.find(q => q.pack === 'ingles-inicio');
   await s((x, id) => x.ui.open('lesson', { quest: id }), eng.id); await wait(900);
   for (let i = 0; i < 3; i++) {
     const c = await h.cur();
@@ -47,7 +49,7 @@ export default async (api) => {
   log('in lesson: ' + JSON.stringify({ kind: stepsBefore.kind, prog: stepsBefore.prog }));
 
   // the index now lists every pack but that one; the 30-minute refresh runs
-  leftOut.add('ingles-inicio');
+  leftOut.add(eng.pack);
   await s(x => x.content.refresh());
   await wait(600);
   const after = await quests();

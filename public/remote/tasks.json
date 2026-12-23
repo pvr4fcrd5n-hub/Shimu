@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "tasks": [],
   "letters": [
     {
@@ -152,6 +152,22 @@
       "from": "Mimi",
       "title": "¡Regalos envueltos!",
       "body": "¡Zuuum! Traigo papel de colores, listones y moños. Ahora puedes envolver un regalo para alguien de tu familia: toca su casita y busca el listón que dice «regalo», o escoge algo en la tienda. Yo lo dejo en su puerta, y se abre con tres toques: ¡uno, dos y tres! Ah, y te cuento dos secretos. La noche del 24, mira bien el cielo. Y el 31 hay una mesa en la playa: doce campanadas, doce uvas y tres deseos. Te dejo una cajita. ¡Zuuum!",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-21",
+      "to": "all",
+      "from": "Tito",
+      "title": "¡Una cámara para ti!",
+      "body": "¡Hola, hola! Cambié tres botones brillantes por algo que brilla más: ¡una cámara! Es para ti. Toca el botón redondo de la cámara, a la izquierda. Invita a tu mascota, a tu familia y a los amigos que ya conoces. Elige una pose, pon tu mejor cara y… ¡clic! Después le pones un marco, estampas y palabras, y la guardas en tu Álbum. A mí me encantan las que salen chistosas. ¡Yo siempre cierro los ojos! Te dejo una cajita.",
+      "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-22",
+      "to": "all",
+      "from": "Miss Robin",
+      "title": "New English lessons!",
+      "body": "Hello! ¡Hola! En mi salón hay lecciones nuevas de inglés. Si te toca clase conmigo en Mi día, vas a encontrar sonidos que se parecen mucho, lecturas cortitas con dibujos y frases para platicar. ¿Se te olvidó una palabra? No pasa nada: toca la bocina y la escuchas otra vez, las veces que quieras. Así aprendí a volar yo: un poquito cada día. Te dejo una cajita. See you soon!",
       "gift": { "boxes": ["small"] }
     }
   ]

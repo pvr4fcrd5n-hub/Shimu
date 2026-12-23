@@ -1,10 +1,10 @@
 /**
- * The lesson screen's pieces: the progress pips, the teacher with a speech bubble, a teach card,
- * the reading page and the feedback panel.
+ * The lesson screen's pieces: the progress pips, the teacher with a speech bubble, a teach card and the
+ * feedback panel (the texts are in Reading.tsx).
  */
 import type { ComponentChildren } from 'preact';
 import type { AnswerOutcome } from '../../../core/learning';
-import type { NpcId, Passage, TeachCard } from '../../../core/types';
+import type { NpcId, TeachCard } from '../../../core/types';
 import { useThumb } from '../../app/context';
 import { AvatarFrame, Button, Icon, cx } from '../../kit';
 import { npcTone } from '../shop/parts';
@@ -16,25 +16,30 @@ import { Visual, useRoomy } from './visuals';
 
 export type PipMark = 'star' | 'dot';
 
-/** One pip per step: teach cards are little books; an item right at the first try becomes a star. */
-export function Pips({ teach, teachDone, items, marks }: { teach: number; teachDone: number; items: number; marks: PipMark[] }) {
+/**
+ * One pip per step: teach cards are little books; an item right at the first try becomes a star.
+ * `at`: before which item each card comes (missing: all at the start); `card`: a card is on screen now.
+ */
+export function Pips({ teach, at, teachDone, card, items, marks }: { teach: number; at?: number[]; teachDone: number; card: boolean; items: number; marks: PipMark[] }) {
   const total = teach + items;
   const done = Math.min(teach, teachDone) + marks.length;
+  const books = (before: number) => Array.from({ length: teach }, (_, i) => i).filter(i => (at?.[i] ?? 0) === before).map(i => (
+    <span key={'t' + i} class={cx('s-lpip s-lpip--book', i < teachDone && 'is-done', card && i === teachDone && 'is-now')}>
+      <Icon name="book" size={16} />
+    </span>
+  ));
   return (
     <div class={cx('s-lpips', total > 16 && 's-lpips--dense')} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`Vas en ${done} de ${total}`}>
-      {Array.from({ length: teach }, (_, i) => (
-        <span key={'t' + i} class={cx('s-lpip s-lpip--book', i < teachDone && 'is-done', i === teachDone && 'is-now')}>
-          <Icon name="book" size={16} />
-        </span>
-      ))}
+      {!items && books(0)}
       {Array.from({ length: items }, (_, i) => {
         const m = marks[i];
-        const now = !m && i === marks.length && teachDone >= teach;
-        return (
+        const now = !m && !card && i === marks.length;
+        return [
+          ...books(i),
           <span key={'q' + i} class={cx('s-lpip', m === 'star' && 's-lpip--star', m === 'dot' && 'is-done', now && 'is-now')}>
             {m === 'star' && <Icon name="star" size={18} />}
-          </span>
-        );
+          </span>,
+        ];
       })}
     </div>
   );
@@ -72,7 +77,24 @@ export function Teacher({ npc, name, big, children, onSpeak, speakLabel, extra, 
   );
 }
 
+/** The words of the teacher: an instruction, and under it (after a line break) the sentence it talks about. */
+export function Prompt({ text, lang, soft }: { text: string; lang?: string; soft?: boolean }) {
+  const cut = text.indexOf('\n');
+  if (cut < 0) return <p class={cx('s-lesson__prompt', soft && 'is-ask')} lang={lang}>{text}</p>;
+  return (
+    <>
+      <p class="s-lesson__prompt is-ask" lang={lang}>{text.slice(0, cut).trim()}</p>
+      <p class="s-lesson__prompt is-line" lang={lang}>{text.slice(cut + 1).trim()}</p>
+    </>
+  );
+}
+
 // ───────────── teach card ─────────────
+
+/** `*d*rum` → the letters to notice in colour (the same stars `unstar` leaves out when it is read aloud). */
+function starred(text: string): ComponentChildren {
+  return text.split(/(\*[^*\s](?:[^*]*[^*\s])?\*)/).map((t, i) => (i % 2 ? <em key={i} class="s-lsound">{t.slice(1, -1)}</em> : t));
+}
 
 export function TeachCardView({ card, index, total, onSpeak }: { card: TeachCard; index: number; total: number; onSpeak: () => void }) {
   return (
@@ -81,34 +103,15 @@ export function TeachCardView({ card, index, total, onSpeak }: { card: TeachCard
         <span class="s-lteach__badge"><Icon name="book" size={22} /> {total > 1 ? `Aprende · ${index + 1} de ${total}` : 'Aprende'}</span>
         <SpeakerButton onSpeak={onSpeak} label="Escuchar la tarjeta" size="lg" />
       </header>
-      {card.visual && <div class="s-lteach__pic"><Visual v={card.visual} size="lg" /></div>}
-      {card.title && <h2 class="s-lteach__title" lang={card.lang}>{card.title}</h2>}
-      <p class="s-lteach__text" lang={card.lang}>{card.text}</p>
+      {card.visual && <div class={cx('s-lteach__pic', `is-${card.visual.kind}`)}><Visual v={card.visual} size="lg" /></div>}
+      {card.title && <h2 class="s-lteach__title" lang={card.lang}>{starred(card.title)}</h2>}
+      <p class="s-lteach__text" lang={card.lang}>{starred(card.text)}</p>
       {card.example && (
         <div class="s-lteach__example">
           <span class="s-lteach__example-tag"><Icon name="sparkle" size={18} /> Ejemplo</span>
-          <p>{card.example}</p>
+          <p>{starred(card.example)}</p>
         </div>
       )}
-    </article>
-  );
-}
-
-// ───────────── reading ─────────────
-
-export function ReadingPage({ passage, onSpeak, compact }: { passage: Passage; onSpeak: () => void; compact?: boolean }) {
-  const paras = passage.text.split(/\n+/).map(t => t.trim()).filter(Boolean);
-  return (
-    <article class={cx('s-lread', compact && 's-lread--compact')} lang={passage.lang}>
-      <header class="s-lread__head">
-        <span class="s-lread__kicker"><Icon name="lectura" size={22} /> {TEXT.readCalm}</span>
-        <SpeakerButton onSpeak={onSpeak} label="Escuchar la lectura" size={compact ? 'md' : 'lg'} />
-      </header>
-      {passage.title && <h2 class="s-lread__title">{passage.title}</h2>}
-      {passage.visual && <div class="s-lread__pic"><Visual v={passage.visual} size="md" /></div>}
-      <div class="s-lread__text">
-        {paras.map((t, i) => <p key={i}>{t}</p>)}
-      </div>
     </article>
   );
 }

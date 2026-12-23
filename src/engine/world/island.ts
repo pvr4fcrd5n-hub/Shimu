@@ -11,6 +11,7 @@ import { Geo, rng } from '../kit/geo';
 import { MAT, flatMaterial } from '../kit/material';
 import { TAU, hash01 } from '../kit/math';
 import { buildModel, modelObject, type Model } from '../models';
+import { TOWEL } from '../models/props/beach';
 import type { BloomAt } from './blooms';
 import { Nav, type Collider } from './nav';
 import type { ShadeDisc } from './shade';
@@ -156,6 +157,19 @@ function collidersOf(p: PropPlacement, m: Model): Collider[] {
   return out;
 }
 
+/** How the sand lies under a parasol's towel, for its model: its height there and how it climbs each way, clear of every bump. */
+function towelOn(terrain: Terrain, p: PropPlacement): { ty: number; tx: number; tz: number } {
+  const s = p.s ?? 1, cos = Math.cos(p.rot ?? 0), sin = Math.sin(p.rot ?? 0), base = p.y ?? terrain.heightAt(p.x, p.z) - 0.01;
+  const at = (i: number, j: number): number => {
+    const x = (TOWEL.x + i * TOWEL.rx) * s, z = (TOWEL.z + j * TOWEL.rz) * s;
+    return (terrain.heightAt(p.x + x * cos + z * sin, p.z - x * sin + z * cos) - base) / s;
+  };
+  const tx = (at(1, 0) - at(-1, 0)) / (2 * TOWEL.rx), tz = (at(0, 1) - at(0, -1)) / (2 * TOWEL.rz);
+  let ty = -Infinity;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) ty = Math.max(ty, at(i, j) - tx * i * TOWEL.rx - tz * j * TOWEL.rz);
+  return { ty: ty + 0.006, tx, tz };
+}
+
 export class Island {
   readonly group = new THREE.Group();
   readonly terrain: Terrain;
@@ -176,6 +190,8 @@ export class Island {
   /** Every placed prop as a rough upright cylinder: what can stand between a camera and a character. */
   private blockers: ViewBlocker[] = [];
   private festBlockers: ViewBlocker[] = [];
+  /** What is too low to hide a conversation, but not somebody small seen from low down (Modo foto). */
+  private low: { x: number; z: number; r: number; top: number; fest: boolean; of: PropInst }[] = [];
   private blockerProps = 0;
   private season: 'none' | 'fiesta' = 'none';
   private festive = new THREE.Group();
@@ -206,7 +222,7 @@ export class Island {
     const place = (p: PropPlacement, festive = false, list: Collider[] = this.colliders): void => {
       const into = festive ? fest : tileAt(p.x, p.z);
       const told = p.id ? opts.params?.[p.id] : undefined, { hidden: _, ...now } = told ?? {};
-      const m = buildModel(p.model, told ? { ...p.params, ...now } : p.params ?? {}, rnd);
+      const m = buildModel(p.model, { ...p.params, ...now, ...(p.model === 'parasol' ? towelOn(terrain, p) : null) }, rnd);
       const s = p.s ?? 1, y = p.y ?? terrain.heightAt(p.x, p.z) - 0.01;
       const rot = p.rot ?? 0, cos = Math.cos(rot), sin = Math.sin(rot);
       const xf = { at: [p.x, y, p.z] as [number, number, number], rot: [0, rot, 0] as [number, number, number], s };
@@ -233,6 +249,7 @@ export class Island {
       this.addBlooms(m, inst, festive);
       const wide = Math.max(bounds.max.x, -bounds.min.x, bounds.max.z, -bounds.min.z) * s;
       const own = inst.own;
+      if (inst.height > 0.14 && inst.height <= 0.45) this.low.push({ x: p.x, z: p.z, r: wide, top: y + inst.height, fest: festive, of: inst });
       if (inst.height > 0.45) {
         // What can get between the camera and a conversation. A round thing is one circle; a long thin
         // one (a string of lights, a fence) is a row of circles; a hanging one lets the view pass under.
@@ -403,6 +420,16 @@ export class Island {
     scan(this.blockers); inside(this.blockers);
     if (this.season === 'fiesta') { scan(this.festBlockers); inside(this.festBlockers); }
     return cost;
+  }
+
+  /** Is a low thing (a flower, a stone: `blockedView` does not know them) on the line from the camera to a point? */
+  lowInView(cx: number, cy: number, cz: number, tx: number, ty: number, tz: number): boolean {
+    const dx = tx - cx, dz = tz - cz, len2 = dx * dx + dz * dz || 1;
+    return this.low.some(b => {
+      if (b.of.hidden || (b.fest && this.season !== 'fiesta')) return false;
+      const t = ((b.x - cx) * dx + (b.z - cz) * dz) / len2;
+      return t > 0.02 && t < 0.95 && b.top > cy + (ty - cy) * t - 0.05 && Math.hypot(cx + dx * t - b.x, cz + dz * t - b.z) < b.r * 0.8 + 0.06 + 0.24 * t;
+    });
   }
 
   /**

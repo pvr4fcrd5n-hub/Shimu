@@ -19,7 +19,7 @@ it('each Aventura of the lagoon is offered, can be finished that same day before
     for (const s of LAGUNA.spots) if (s.service === 'tree') a.shakeTree(s.id, s.item!); else if (s.service !== 'balloon' && s.service !== 'fishing') a.visitSpot(s.id);
     for (const f of sel.fishing(game.store.get(), game.env(), pid, 'la_fish').slots) a.catchFish('la_fish', f.slot);
     const t = expectOk(a.talk('cuarzo')); if (t.kind === 'daily') said.push(t.lines.join(' / '));
-    a.giveGift('cuarzo', 'f_crystal_point'); a.emoteNear('cuarzo');
+    a.giveGift('cuarzo', 'f_crystal_point'); a.emoteNear('cuarzo'); a.takePhoto({ island: 'numeros', npcs: ['cuarzo'], siblings: [], pet: false, lumi: true, hour: 11 });
     for (const q of log()) { offered.add(q.title); if (q.status === 'open' && today.some(t => t.id === q.id)) stuck.push(`day ${d}: ${q.title}`); }
   }
   expect(stuck).toEqual([]);

@@ -8,6 +8,7 @@ import type { Choice, ChoiceLike, Question, Speak, SubjectId } from '../../../co
 import { normalizeChoice } from '../../../core/learning';
 import type { App } from '../../app/context';
 import { Icon, cx, formatNumber, uiSound, type IconName, type Tone } from '../../kit';
+import { useWholeWords } from './fit';
 import { Visual, visualText, type VisualSize } from './visuals';
 
 // ───────────── reading aloud ─────────────
@@ -52,11 +53,12 @@ export function choiceText(c: ChoiceLike | undefined): string {
 
 /** Text and/or picture of an option, a card or a tile. */
 export function ChoiceView({ c, size = 'md', class: cls }: { c: Choice; size?: VisualSize; class?: string }) {
-  const hasText = !!c.text;
+  const hasText = !!c.text, words = useWholeWords(c.text);
+  const long = hasText && c.text!.split(/\s+/).some(w => [...w].length > 7); // the picture beside it makes room
   return (
-    <span class={cx('s-lchoice', hasText && c.visual && 's-lchoice--both', !hasText && 's-lchoice--pic', cls)}>
+    <span class={cx('s-lchoice', hasText && c.visual && 's-lchoice--both', long && 'has-long', !hasText && 's-lchoice--pic', c.visual && `has-${c.visual.kind}`, cls)}>
       {c.visual && <Visual v={c.visual} size={size} />}
-      {hasText && <span class="s-lchoice__text">{c.text}</span>}
+      {hasText && <span ref={words} class={cx('s-lchoice__text', /^[.,!?'’]$/.test(c.text!.trim()) && 'is-mark')}>{c.text}</span>}
     </span>
   );
 }
@@ -105,12 +107,15 @@ export const promptLangOf = (q: Question, fallback: 'es' | 'en'): 'es' | 'en' =>
 
 const fmtNum = (n: number): string => (Number.isFinite(n) ? formatNumber(n).replace(/^-/, '−') : String(n));
 
+/** The two cards of a true or false question, or of a yes or no one. */
+export const tfWord = (v: boolean, en: boolean, yes: boolean): string => (yes ? (v ? (en ? 'Yes' : 'Sí') : 'No') : en ? (v ? 'True' : 'False') : v ? 'Verdadero' : 'Falso');
+
 /** The right answer (`correct`, in checkAnswer's shape) as one short readable line; '' when there is none. */
 export function answerText(q: Question, correct: unknown, promptLang: 'es' | 'en' = 'es'): string {
   try {
     switch (q.type) {
       case 'mcq': return typeof correct === 'number' ? choiceText(q.options[correct]) : '';
-      case 'tf': return typeof correct === 'boolean' ? (promptLangOf(q, promptLang) === 'en' ? (correct ? 'True' : 'False') : (correct ? 'Verdadero' : 'Falso')) : '';
+      case 'tf': return typeof correct === 'boolean' ? tfWord(correct, promptLangOf(q, promptLang) === 'en', q.words === 'yes') : '';
       case 'match': return Array.isArray(correct) ? q.pairs.map((p, i) => `${choiceText(p.left)} → ${choiceText(q.pairs[correct[i] as number]?.right)}`).join(' · ') : '';
       case 'order': return Array.isArray(correct) ? correct.join(' ') : '';
       case 'fill': {

@@ -49,17 +49,23 @@ describe('a re-plan keeps the open lessons', () => {
     expect(L.planStudyTargets(p, DAY, rng(), 2)[0]).toEqual(morning[1]);
   });
 
-  it('finishing the pack\'s later lesson first keeps its "Aprende"', () => {
+  it('finishing the pack\'s later lesson first keeps its "Aprende", and a lesson added then is no second one', () => {
     const L = createLearning([bigPack('ma', 'mate')]);
     const p = makeProfile({ packs: { ma: 'all' } });
-    see(p.learning, L.lib.itemKeys('ma/u1/s1').slice(0, 3), addDays(DAY, -1)); // 3 due
-    see(p.learning, [...L.lib.itemKeys('ma/u1/s1').slice(3), ...L.lib.itemKeys('ma/u1/s2'), ...L.lib.itemKeys('ma/u1/s3')], addDays(DAY, 9));
+    // two due in each skill of the first unit: two of the skills come along with the "Aprende", the third is the next lesson
+    for (const s of ['s1', 's2', 's3']) {
+      see(p.learning, L.lib.itemKeys(`ma/u1/${s}`).slice(0, 2), addDays(DAY, -1));
+      see(p.learning, L.lib.itemKeys(`ma/u1/${s}`).slice(2), addDays(DAY, 9));
+    }
     see(p.learning, L.lib.itemKeys('ma/u2/s1').slice(0, 3), addDays(DAY, 9)); // in progress
     p.learning.sessions = [done('ma', addDays(DAY, -1), 'review')];
     const morning = L.planStudyTargets(p, DAY, rng(), 2);
-    expect(morning.map(t => t.mode)).toEqual(['learn', 'review']);
+    expect(morning.map(t => [t.mode, t.skills])).toEqual([['learn', ['ma/u1/s1', 'ma/u1/s2', 'ma/u2/s1']], ['review', ['ma/u1/s3']]]);
     finish(L, p, morning[1]);
-    expect(L.planStudyTargets(p, DAY, rng(), 2)[0]).toEqual(morning[0]);
+    // (the open lessons are handed over as they are: the plan only adds to them, and here nothing is left for today)
+    expect(L.planStudyTargets(p, DAY, rng(), 1, [morning[0]!])).toEqual([]);
+    see(p.learning, L.lib.itemKeys('ma/u2/s2').slice(0, 2), addDays(DAY, -1));
+    expect(L.planStudyTargets(p, DAY, rng(), 1, [morning[0]!]).map(t => [t.mode, t.skills])).toEqual([['review', ['ma/u2/s2']]]);
   });
 
   it('extra practice of today takes no turn back', () => {

@@ -7,6 +7,7 @@ import type { ContentPack, GeneratorSpec, Passage, PackId, Question, Skill, Unit
 import type { Rng } from '../ctx';
 import type { ContentLibrary, ItemKey, SkillRef } from './api';
 import { validatePack } from './validate';
+import { sheetText } from './sheet';
 import { factLabel, generatorFacts, makeFactQuestion, type GenContext } from './generators';
 
 /** Where an item key points. */
@@ -48,7 +49,8 @@ export function describeQuestion(q: Question): string {
   if (q.type === 'fill') parts.push(q.text);
   const v = q.visual;
   const shown = !v ? '' : v.kind === 'text' || v.kind === 'emoji' ? v.value
-    : v.kind === 'column' ? `${v.a} ${v.op === 'add' ? '+' : '−'} ${v.b}` : '';
+    : v.kind === 'column' ? `${v.a} ${v.op === 'add' ? '+' : '−'} ${v.b}`
+    : v.kind === 'thing' && !q.say ? `(${v.is.replace(/_/g, ' ')})` : '';
   if (shown) parts.push(shown);
   if (q.type === 'spell') parts.push(`(${q.word})`);
   else if (!shown && q.say && !q.prompt.toLowerCase().includes(q.say.text.toLowerCase())) {
@@ -56,6 +58,14 @@ export function describeQuestion(q: Question): string {
     parts.push(`(${q.say.text})`);
   }
   return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** The sentence of the gap a question asks for (every gap has the same prompt): " (I … a dog.)". */
+function gapLine(q: Question, p: Passage | undefined): string {
+  if (!p || q.gap === undefined) return '';
+  // (no lookbehind: older Safari on tablets cannot parse it)
+  const line = (p.text.match(/[^.!?\n]+[.!?]*/g) ?? []).find(l => l.includes(`{${q.gap}}`));
+  return line ? ` (${sheetText({ text: line }).trim()})` : '';
 }
 
 /** `missing`: pack ids the content index lists but that could not be loaded (see `ContentLibrary.missing`). */
@@ -148,7 +158,7 @@ export function createLibrary(packs: readonly unknown[] = [], opts: { missing?: 
     describe(key) {
       const e = items.get(key);
       if (!e) return key;
-      if (e.kind === 'item') return describeQuestion(e.question);
+      if (e.kind === 'item') return describeQuestion(e.question) + gapLine(e.question, passages.get(`${e.pack.id}/${e.question.passage}`));
       return factLabel(e.spec, e.factId);
     },
     passage: (packId, id) => passages.get(`${packId}/${id}`),

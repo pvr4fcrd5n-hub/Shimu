@@ -17,12 +17,16 @@ import { giftSample } from '../gift/samples';
 import { coverModel } from '../library/book';
 import { Cart } from '../race/cart';
 import { buildModel, modelObject } from '../models';
+import type { PictureJob } from '../lesson';
 import { keepPrograms } from '../render/programs';
 import { rideOf, seatOn, wearParts } from './actor';
 import { petScale } from './pet';
+import { strike } from './photo';
 import { pieceInfo, roomItem, styleOf } from '../room/catalog';
 import { fenceRun } from '../room/garden';
 import { grassOf, patternMaterial, setPattern, type Surface } from '../room/patterns';
+
+type LessonArt = typeof import('../lesson');
 
 interface Job {
   req: ThumbRequest;
@@ -32,7 +36,12 @@ interface Job {
   /** The materials the graphics chip is still preparing, and for how many frames they have been waited for. */
   wait?: { isReady(): boolean }[];
   frames?: number;
+  /** A scene of a lesson: built a piece a frame. */
+  scene?: PictureJob; built?: boolean;
 }
+
+/** The scenes of the lessons that are kept: each is a big picture. */
+const SCENES_KEPT = 24;
 
 /** What a small picture shows, and from where. */
 interface Shot { obj: THREE.Object3D; look: THREE.Vector3; eye: THREE.Vector3; dispose: () => void }
@@ -221,6 +230,23 @@ export class Thumbs {
 
   setSpecies(species: AnySpeciesId): void { this.species = species; }
 
+  /** How wide the scenes of the lessons are drawn (pixels), and whether with less detail: the device's quality. */
+  scenes = { w: 1200, light: false };
+  /** What draws the lessons: a chunk of its own, brought by the first picture that needs it. */
+  private lesson: Promise<LessonArt> | null = null;
+  private art: LessonArt | null = null;
+  private lately: string[] = [];
+
+  private async fromLesson(req: ThumbRequest & { kind: 'thing' | 'picture' }): Promise<string> {
+    const art = this.art = await (this.lesson ??= import('../lesson').catch((e: unknown) => { this.lesson = null; throw e; }));
+    if (req.kind === 'thing') {
+      const known = art.sameAs(req.is, req.size);
+      if (known) return this.request(known);
+      if (!art.LESSON_THINGS[req.is]) return '';
+    }
+    return new Promise<string>(resolve => this.queue.push({ req, resolve }));
+  }
+
   private isOutfit(req: ThumbRequest): boolean {
     return req.kind === 'item' && itemDef(req.item)?.kind === 'outfit';
   }
@@ -229,8 +255,13 @@ export class Thumbs {
     const key = JSON.stringify(req) + (this.isOutfit(req) ? '@' + this.species : '');
     let p = this.cache.get(key);
     if (!p) {
-      p = new Promise<string>(resolve => this.queue.push({ req, resolve }));
+      p = req.kind === 'thing' || req.kind === 'picture' ? this.fromLesson(req) : new Promise<string>(resolve => this.queue.push({ req, resolve }));
       this.cache.set(key, p);
+      if (req.kind === 'thing' || req.kind === 'picture') p.catch(() => this.cache.delete(key)); // no network for its chunk: another day
+    }
+    if (req.kind === 'picture') {
+      this.lately = [...this.lately.filter(k => k !== key), key];
+      while (this.lately.length > SCENES_KEPT) this.cache.delete(this.lately.shift()!);
     }
     return p;
   }
@@ -244,10 +275,16 @@ export class Thumbs {
       const job = this.queue[0]!, heavy = job.req.kind !== 'item' || this.isOutfit(job.req);
       let url = '';
       try {
-        if (job.shot === undefined) { job.shot = this.make(job.req); if (job.shot) job.wait = this.prepare(job.shot.obj); }
+        if (job.req.kind === 'picture') {
+          if (!job.scene) { job.scene = new this.art!.PictureJob({ spec: job.req.spec, w: this.scenes.w, h: Math.round(this.scenes.w / 1.6), you: job.req.you, light: this.scenes.light }); return; }
+          if (!job.built) { if ((job.built = job.scene.step())) job.wait = job.scene.prepare(this.renderer); return; }
+          if (job.wait && (job.wait = job.wait.filter(p => !p.isReady())).length && (job.frames = (job.frames ?? 0) + 1) < WAIT_FRAMES) return;
+          url = job.scene.draw(this.renderer);
+        } else if (job.shot === undefined) { job.shot = this.make(job.req); if (job.shot) job.wait = this.prepare(job.shot.obj); }
         if (job.wait && (job.wait = job.wait.filter(p => !p.isReady())).length && (job.frames = (job.frames ?? 0) + 1) < WAIT_FRAMES) return;
         if (job.shot) url = this.draw(job.req, job.shot);
       } catch (err) { console.warn('thumb failed', job.req, err); }
+      job.scene?.dispose();
       this.queue.shift();
       job.resolve(url);
       if (heavy) break; // somebody, a house, a cart: one per frame
@@ -409,6 +446,31 @@ export class Thumbs {
       const yaw = m.thumb?.yaw ?? 0.5;
       eye.set(look.x + Math.sin(yaw) * d * 0.92, look.y + d * 0.42, look.z + Math.cos(yaw) * d * 0.92);
       dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+    } else if (req.kind === 'thing') {
+      // a thing of the lessons, as big as it fits: measured by its own points, so round and thin things fill the frame too
+      const t = this.art!.thingObject(req.is, { shadows: false });
+      if (!t) return null;
+      obj = t.obj; dispose = t.dispose;
+      const yaw = t.model.thumb?.yaw ?? 0.45, pitch = 0.26, fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = new THREE.Vector3().crossVectors(fwd, right), v = new THREE.Vector3();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z1 = -Infinity;
+      obj.updateMatrixWorld(true);
+      const measure = (from: number): void => obj!.traverse(o => {
+        const m = o as THREE.Mesh, P = m.isMesh ? m.geometry.getAttribute('position') : null;
+        if (!P) return;
+        for (let i = 0; i < P.count; i += 2) {
+          v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+          const a = v.dot(right), b = v.dot(up);
+          if (b < from) continue;
+          x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); z1 = Math.max(z1, v.dot(fwd));
+        }
+      });
+      measure(-Infinity);
+      if (x0 > x1) return null;
+      if (t.def.top) { const from = y1 - (y1 - y0) * t.def.top; x0 = y0 = Infinity; x1 = y1 = z1 = -Infinity; measure(from); }
+      const r = Math.max(x1 - x0, y1 - y0) * 0.5 || 0.3;
+      look.set(0, 0, 0).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+      eye.copy(look).addScaledVector(fwd, (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.08 * (t.model.thumb?.zoom ?? 1) + z1);
     } else if (req.kind === 'model') {
       // any model by its id, a little from above (its `thumb` says how near and from which side)
       const m = buildModel(req.model, {}, rng(3));
@@ -491,6 +553,24 @@ export class Thumbs {
         eye.set(0.42 * d * 0.5, look.y + 0.14 * d, d);
         dispose = () => critter.dispose();
       }
+    } else if (req.kind === 'picture') {
+      return null; // (a scene draws itself: `pump`)
+    } else if (req.kind === 'posing') {
+      const critter = new Critter(req.avatar, { blob: false, shadows: false, seed: 2, bare: true }), worn: EquippedOutfit = { ...req.outfit };
+      delete worn.ride;
+      wearParts(critter, worn);
+      if (req.mood) critter.wearFace(req.mood);
+      if (req.pose) strike(critter, req.pose); else for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2);
+      obj = critter.root;
+      const sc = critter.def.scale, up = critter.def.hover ?? 0, half = Math.tan((this.cam.fov * Math.PI) / 360);
+      if (req.pose) {
+        obj.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(obj), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+        // (what lies on the ground is looked at from a little higher)
+        const d = Math.max(s.x * 0.5, s.y * 0.5, 0.46 * sc) / half + s.z * 0.24, high = req.pose === 'lie' || req.pose === 'sleep' ? 0.34 : 0.13;
+        look.copy(c); eye.set(c.x + 0.1 * d, c.y + high * d, c.z + d);
+      } else { look.set(0, (0.76 + up) * sc, 0); const d = 0.43 * sc / half; eye.set(0.05 * d, look.y + 0.05 * d, d); }
+      dispose = () => { critter.root.traverse(o => { if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).geometry.userData.shared && o.parent === critter.root) (o as THREE.Mesh).geometry.dispose(); }); critter.dispose(); };
     } else {
       let avatar: CritterLook, outfit: EquippedOutfit | undefined;
       if (req.kind === 'npc') { const d = npcDef(req.npc); if (!d) return null; avatar = d.avatar; outfit = d.outfit; }
@@ -518,7 +598,7 @@ export class Thumbs {
   }
 
   private draw(req: ThumbRequest, { obj, look, eye, dispose }: Shot): string {
-    const px = Math.round((req.size ?? 96) * 2);
+    const px = Math.round((('size' in req ? req.size : 0) || 96) * 2);
     this.scene.add(obj);
     this.cam.position.copy(eye); this.cam.lookAt(look); this.cam.updateMatrixWorld();
 

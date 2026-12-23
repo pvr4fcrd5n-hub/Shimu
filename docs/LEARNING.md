@@ -15,7 +15,9 @@ library.ts       createLibrary: validated packs, item keys, generated questions
 generators/      times_table, add_sub, clock, fraction, number_words, compare, column_op, series
 words.ts         number words (es/en), clock phrases (es-MX/en), text normalisation
 srs.ts           Leitner boxes (recordAnswer, masteryLevel)
+wait.ts          packWaitsFor: a pack that waits for another one (`after`); chosen units, isSchool, openAfterOf
 session.ts       planStudyTargets (the day's quests) and buildSession (one lesson)
+sheet.ts         sheetOf: what every gap of a text shows during a lesson; chat lines
 present.ts       shuffled presentation + mapping back, normalizeChoice, speakOf
 check.ts         checkAnswer (exact choices, forgiving typed answers)
 run.ts           createSessionRun / restoreSessionRun: the lesson state machine
@@ -46,9 +48,13 @@ Boxes 0-4. `recordAnswer(learning, key, ok, firstTry, day, now)`:
 | anything else (wrong, right after a hint, right on a comeback) | 1 (`missBox`) |
 
 Days until due by box: 1 → 1, 2 → 2, 3 → 5, 4 → 12 (`srs.intervals`; short, because the children
-play daily during a 3-week holiday). Day arithmetic uses `addDays` (month and year ends safe).
-An item is due when `due <= today`. `right` counts first-try right answers, `wrong` the others,
-`run` the consecutive first-try rights, `seen` all recorded answers, `last` the time.
+play daily during a 3-week holiday). In box 4 the rest grows each time the item is right again: 12,
+30, 60 days (`srs.mastered`, `restDays`), so what is mastered does not take the place of what is not.
+Day arithmetic uses `addDays` (month and year ends safe). An item is due when `due <= today`. `right`
+counts first-try right answers, `wrong` the others, `run` the consecutive first-try rights, `seen` all
+recorded answers, `last` the time. Nothing else is saved: the days since an item was practised are
+worked out from `due` and its rest (`daysSince`), and an item is "missed" while it is due in box 1
+(`isMissed`: its last answer was not a first-try right).
 
 Kid-facing level (`masteryLevel`): box 0 → 0 Nueva, 1-2 → 1 Aprendiendo, 3 → 2 Casi,
 4 → 3 Dominada (`MASTERY_LABELS`).
@@ -80,10 +86,22 @@ that is not the one being opened is not offered at all. So units and skills are 
 order, one new skill per pack at a time, and a short skill is always seen whole before the next one
 starts. A LONG skill (a generator with a hundred facts) does not hold the pack back for weeks: after
 12 of its facts the next skill starts, and the rest of the long one keeps arriving a few at a time
-whenever it comes up (with its reviews, or beside another skill of its unit). The best-ranked skill
-gives the target its unit; up to two more skills of the same unit with tiers 0-3.5 join it (tier 4
-skills only join other tier 4 skills). Within a tier: more due first (then oldest due), resting
-skills by soonest due, others in pack order.
+whenever it comes up (with its reviews, or beside another skill of its unit).
+
+**Who leads a review: the skill that has waited the longest** (tiers 0 and 3; `waitOf`, `SkillStat.wait`).
+The wait is the days since any of its items was last practised, plus `plan.missedWaitDays` (3) for each
+of its items that was missed last time and is due. Ties: more due, then the oldest due, then pack order.
+Not "the most items due first", as it was before: a big topic then led day after day (the same title up
+to 18 lessons in a row, other topics unseen for two months). Resting skills go by soonest due, the
+others in pack order.
+
+**Who comes along** (up to `maxSkillsPerTarget` skills in all):
+- in a "Repasa", skills of the same unit with tiers 0-3.5 (tier 4 skills only join other tier 4 skills),
+  first those with due or new questions that are not about a text (`loose`: a text is asked whole and may
+  not fit in what the first skill leaves);
+- in an "Aprende", the skills that have waited the longest from ANY unit, when they have something due
+  that is not about a text; then the unit's own. So every lesson that teaches something also takes care
+  of the topic that is being forgotten, wherever it is in the pack.
 
 `minDueToLead` is a deliberate refinement of "prefer skills with due reviews": with only one or two
 items due, the next new skill goes first and the stragglers join a later review, so a trickle of
@@ -237,26 +255,56 @@ every week while something is unseen.
   title with ":" or "y y".
 - Deterministic for the same (profile, day).
 
-### School review: `pace: 'repaso'`
+### School work: `pace`
 
-A pack with `"pace": "repaso"` holds school work the child already saw (a holiday review notebook).
-It follows the same plan with four differences, all in `session.ts` (`isRepaso`, `openAfterOf`):
+`"pace": "repaso"` is school work the child already saw (a holiday review notebook, a finished book);
+`"pace": "clase"` is what the class is seeing now (the book just begun). Both follow the same plan with
+these differences (`isSchool`, `isRepaso`, `openAfterOf`):
 
-- **A skill is opened after `plan.openAfterRepaso` (4) items**, not 12: one lesson opens it.
-- **Every lesson is an "Aprende" while a skill is left to open**: `promoteNew` skips its two
-  conditions (the last lesson was a 'learn'; more than one lesson's worth is due) for such a pack.
-  Once every skill was started the usual turns are back (a review after an "Aprende"; reviews
-  first with a backlog), and the promoted skill is then the opened one with the fewest items seen
-  this morning (`seenMorning`, so a re-plan later the same day promotes the same skill).
-- **Lessons bring more that is new**: up to `session.maxNewPerSessionRepaso` (8) new items for any
-  player; a 'learn' lesson keeps `session.learnNewShareRepaso` (75 %) for them; a 'review' keeps
-  `session.reviewNewShareRepaso` (50 %) while the lesson's skills still have unseen items, opened
+- **A skill is opened after `plan.openAfterSchool` (3) items**, not 12: one lesson opens it.
+- **Lessons bring more that is new**: up to `session.maxNewPerSessionSchool` (8) new items for any
+  player; a 'learn' lesson keeps `session.learnNewShareSchool` (75 %) for them; a 'review' keeps
+  `session.reviewNewShareSchool` (50 %) while the lesson's skills still have unseen items, opened
   or not, and never less than its first new group (a new passage always fits).
-- **Fresh exercises go to the least practised skill of the lesson** (fewest items seen), then in
-  pack order, so the second skill of a unit is not left behind the first one's long tail.
+- **Fresh exercises go to the least practised skill** (`evenly`: what is not opened yet first, then the
+  fewest items seen, this lesson's included), so the subtractions are not left behind the sums. Once
+  every skill was started, the promoted one is also the least practised this morning (`seenMorning`, so a
+  re-plan later the same day promotes the same skill).
 
-Packs without `pace` are untouched by all of this. The three-week run over the shipped packs in
-`tests/learning/content.test.ts` and `tests/learning/pace_repaso.test.ts` hold the numbers.
+What each one does while it has a skill left to open:
+
+| | `repaso` | `clase` | no `pace` |
+|---|---|---|---|
+| after an "Aprende" | another "Aprende" | a "Repasa" that practises it; the next brand-new skill waits for its own lesson | a "Repasa" |
+| more than a lesson's worth due | the "Aprende" goes on | the "Aprende" goes on (the class does not wait) | reviews first |
+| skills per "Aprende" | two of a unit when it goes well, else one | one | one |
+
+**Two skills in one lesson** (`secondToOpen`, only `repaso`): when the pack's last planned lesson had at
+least `plan.twoSkillsFrom` (85 %) right at the first try, and the next skill of the same unit is not
+opened either, and the questions that open both fit in one lesson (`costToOpen`). The lesson is then two
+halves, each with its own cards (§4). A lesson with misses goes back to one skill at a time.
+
+Packs without `pace` are untouched by all of this. `tests/learning/content.test.ts`,
+`tests/learning/pace_repaso.test.ts` and `tests/learning/plan_fair.test.ts` hold the numbers.
+
+### A pack that waits: `after`
+
+A pack with `after: X` is dealt no lesson while X is loaded, is in the player's plan (not `[]`) and has a skill to
+open: one of its chosen units' skills with unseen items and fewer than `openAfter` (`openAfterSchool`) of them seen.
+`packWaitsFor(lib, profile, id)` returns X or null; it is the only place with the rule, and the planner, `parentReport`
+(`packs[].waits`), the parents' page, the extra practice and the race all ask it.
+
+- **The planner looks at X as it was this morning**: items first answered today, in finished lessons, count as new, and
+  an "Aprende" of X still open today counts as a skill to open. So the pack that waited begins the day after X's last
+  skill was opened, and a re-plan later the same day never slips it in. The screens show the state of now.
+- **A lesson that already exists stays** (`taken`), whatever starts or stops waiting.
+- **A parent can start it now**: `setStudyPlan(profileId, { now: { [packId]: true } })` (`false`: it waits again), kept as
+  `profile.stats['study:now:<packId>'] = 1` (no new saved field). To another device it travels as a `study` command; a
+  build that does not know `now` leaves the command waiting until it updates.
+- **When it begins, it leads**: the lessons of the pack before it count `plan.nextPackTurns` (2) times in the fair
+  turns, so the new book has two lessons for each one of the old book, whose reviews stay alive.
+- **In a row**: each pack looks only at the one before it. **In a circle**: the pack of the circle that comes first in the
+  library goes, the others wait for it (`tests/learning/wait.test.ts`).
 
 ## 4. One lesson: `buildSession(profile, target, day, rng)`
 
@@ -273,18 +321,24 @@ the pack moves on.
 
 'learn' / 'review' selection, in this order, while groups fit:
 
-1. Due reviews, oldest due first. In a `'learn'` session a share of the session
-   (`session.learnNewShare` = 50 %, capped at the new-item cap, and at least the first new passage
-   group) is kept for new items, so a pile of reviews cannot crowd out the skill the quest promised.
+1. Due reviews, dealt one skill at a time (`inTurns`): the skill with the fewest questions so far in
+   this lesson, and of those the one that has waited the longest (`waitOf`, §3). Inside a skill, what
+   was missed last time goes first, then what has been due the longest. So every skill of the lesson
+   gets its reviews, and a miss comes back in the first lesson that touches its skill.
+   In a `'learn'` session a share of the session (`session.learnNewShare` = 50 %, capped at the
+   new-item cap, and at least the first new passage group) is kept for new items, so a pile of
+   reviews cannot crowd out the skill the quest promised (with two skills to open, room for both).
    In a `'review'` session whose skills include one that is not opened yet, a smaller share
    (`session.reviewNewShare` = 25 %) is kept for its new items, so the child moves forward a little
    every day even with many reviews waiting. A session whose skills are all opened keeps nothing.
+   In a `'review'` the first due group is always taken, however long: a text that is due would never
+   fit beside the kept places, and its skill would lead every day without being asked.
 2. Groups that bring new items: first those of a skill that is not opened yet, then the left-over
-   new items of opened (long) skills; in pack order within each; brand-new groups and passage groups
-   already begun count (a cut passage keeps its left-out questions here). At most
-   `session.maxNewPerSession` (5) new items, or `session.maxNewPerSessionGrande` (8) for a 'grande'
-   player, except that one group may pass the cap on its own when the session has no new item yet
-   (a passage group is never split to respect the cap).
+   new items of opened (long) skills; in pack order within each (school work: `evenly`, §3);
+   brand-new groups and passage groups already begun count (a cut passage keeps its left-out
+   questions here). At most `session.maxNewPerSession` (5) new items, or
+   `session.maxNewPerSessionGrande` (8) for a 'grande' player, except that one group may pass the cap
+   on its own when the session has no new item yet (a passage group is never split to respect the cap).
 3. The due reviews that did not fit in step 1.
 4. Items in progress that are not due (fill only).
 5. More new items, only when nothing else is left (a first lesson is all new).
@@ -310,8 +364,25 @@ Order: groups are interleaved greedily so skills and question types alternate an
 appears twice in a row (exam: shuffled first). Passage questions stay consecutive, in pack order,
 and the passages are attached to `plan.passages`.
 
+**Sheets with gaps** (a passage with `{1}`, `{2}`…): its gap questions are asked by `gap` number, then whatever else is
+asked about the text. `plan.gaps[passageId][n]` holds the right word of every gap, also of the ones this lesson does not
+ask. `sheetOf(plan, index, answers)` says what each gap shows while question `index` is on screen:
+
+| `state` | meaning | `word` |
+|---------|---------|--------|
+| `now`   | the question on screen asks it | `''`, and once it is answered the same as `done` |
+| `done`  | asked before in this lesson | the right word, also after a miss; in an exam the word that was chosen |
+| `open`  | comes later in this lesson | `''` |
+| `given` | this lesson does not ask it | the right word, from the start |
+
+The run hands it over ready made as `step.sheet` (absent when the text has no gaps), the same after a restore. A missed gap
+that comes back at the end shows the rest filled and its own empty.
+
 Teach cards: the cards of every skill that was never taught (`learning.taught`) and brings new items
-to this session, before the questions ('learn'/'review' only).
+to this session ('learn'/'review' only). One such skill: its cards open the lesson. Two (`inHalves`): the
+lesson is two halves, each one the cards of a skill and then its questions, with the reviews dealt out
+between both. `plan.teachAt[i]` says before which question (index in `plan.items`) card `i` comes; the
+field is there only when some card comes later than the start.
 
 Generator facts become concrete questions with the session rng, so the same fact can look
 different another day. `plan.id` = `s_<day>_<packId>_<rng>`.
@@ -334,12 +405,18 @@ Changing those config numbers or the selection code changes the facts (new maste
 
 A pure state machine; the screen drives it and the game stores what it reports.
 
-- Steps: the plan's teach cards one at a time (the only way past a card is `next()`), then the
-  questions in plan order.
+- Steps: teach cards one at a time (the only way past a card is `next()`) and questions in plan order.
+  The cards come first, unless `plan.teachAt` says before which question they belong: then they come
+  when that question is about to be asked for the first time (`midway`), and what was missed in the
+  first half comes back after them. A teach step has `index` (of all the lesson's cards), `part` and
+  `parts` (of the ones shown together: "1 de 3"), `midway`, `card`, `skill` and `lastOfSkill`; a question
+  step has `cards` (how many cards were passed so far, for the dots). A draft saved before `teachAt`
+  existed shows all its cards first.
 - One answer per presentation. Right → praise (`cheer`). Wrong → `correct` (and `explain` when the
   question has one).
 - 'learn'/'review': a missed item comes back after `run.comebackGap` (3) other steps, or at the end
-  when fewer remain, until answered right once, at most `run.maxComebacks` (2) times. A session
+  when fewer remain (never between two questions of one sheet with gaps: after the sheet), until answered
+  right once, at most `run.maxComebacks` (2) times. A session
   therefore always ends (at most 3 presentations per item).
 - Hints (`question.hint`) only in 'learn'/'review'; using one makes the answer not first-try.
 - 'exam': nothing comes back, nothing is revealed (`reveal: false`); `missed()` lists the wrong
@@ -433,13 +510,13 @@ never touched.
 ## 10. LEARNING_CONFIG
 
 ```ts
-srs:        { maxBox: 4, knownBox: 2, missBox: 1, intervals: [0, 1, 2, 5, 12], levelByBox: [0, 1, 1, 2, 3] }
-session:    { maxNewPerSession: 5, maxNewPerSessionGrande: 8, maxNewPerSessionRepaso: 8,
-              learnNewShare: 0.5, learnNewShareRepaso: 0.75, reviewNewShare: 0.25, reviewNewShareRepaso: 0.5,
+srs:        { maxBox: 4, knownBox: 2, missBox: 1, intervals: [0, 1, 2, 5, 12], mastered: [12, 30, 60], levelByBox: [0, 1, 1, 2, 3] }
+session:    { maxNewPerSession: 5, maxNewPerSessionGrande: 8, maxNewPerSessionSchool: 8,
+              learnNewShare: 0.5, learnNewShareSchool: 0.75, reviewNewShare: 0.25, reviewNewShareSchool: 0.5,
               minQuestions: 1, maxQuestions: 40 }
 plan:       { minQuestions: 4, maxQuestions: 20, defaultQuestions: 8, maxSkillsPerTarget: 3, minDueToLead: 3,
-              openAfter: 12, openAfterRepaso: 4, newLeadMaxDueLessons: 1, learnWithinDays: 4, busyDueLessons: 5,
-              learnWithinDaysBusy: 7, fairDays: 7 }
+              missedWaitDays: 3, openAfter: 12, openAfterSchool: 3, twoSkillsFrom: 0.85, nextPackTurns: 2,
+              newLeadMaxDueLessons: 1, learnWithinDays: 4, busyDueLessons: 5, learnWithinDaysBusy: 7, fairDays: 7 }
 run:        { comebackGap: 3, maxComebacks: 2 }
 stars:      { three: 0.9, two: 0.7 }
 gradeScale: 10
@@ -453,7 +530,9 @@ validation: { idMaxLength: 40, mcqMinOptions: 2, mcqMaxOptions: 6, minPairs: 2, 
               denominators: { min: 2, max: 12 }, numberWords: { min: 0, max: 1000 },
               compareMax: { min: 10, max: 100000 }, columnMax: 9999,
               series: { stepMin: 2, stepMax: 100, max: 1000, minSteps: 6 },
-              dotsMax: 12, fractionPartsMax: 12, numberlineMaxTicks: 20 }
+              dotsMax: 12, fractionPartsMax: 12, numberlineMaxTicks: 20, sheetGapsMax: 8,
+              picture: { max: 14, apart: 0.6, x: 4, z: 2, floats: 0.3, flat: ['rug', 'blanket'],
+                         zoom: { min: 1, max: 2 }, high: { min: 12, max: 70 } } }
 ```
 
 ## 11. Exported API (`src/core/learning/index.ts`)
@@ -471,6 +550,7 @@ interface LearningEngine extends LearningApi {          // LearningApi: src/core
   restoreRun(plan: SessionPlan, snapshot: unknown, now?: Ms, opts?: { learning?: LearningState }): SessionRun | null;
   parentReport(profile: Profile, day: DayKey, dayStartHour?: number): ParentReport;
   teachSkillsOf(plan: SessionPlan): { ref: SkillRef; from: number; count: number }[];
+  packWaitsFor(profile: Profile, packId: PackId, opts?: { unstarted?: boolean }): PackId | null;   // §3
   describeItem(key: ItemKey): string;
 }
 // LearningApi: setPacks, offerPacks, planStudyTargets, buildSession, checkAnswer, recordAnswer,
@@ -485,7 +565,9 @@ interface Library extends ContentLibrary {
   item(key): ItemEntry | undefined; question(key, rng): Question | undefined;
   describe(key): string; passage(packId, id): Passage | undefined; rejected(): { id; errors }[];
 }
-validatePack(raw: unknown): { ok: true; pack; warnings } | { ok: false; errors; warnings }    // never throws
+validatePack(raw: unknown, names?: PackNames): { ok: true; pack; warnings } | { ok: false; errors; warnings }    // never throws
+interface PackNames { things; held; walls; people; places; acts }   // Sets or lists; the game's: PACK_NAMES in src/data/lessonNames.ts
+                                                                    // (without them the pictures are checked by shape only)
 validateIndex(raw: unknown): { ok: true; index; warnings } | { ok: false; errors; warnings }  // never throws
 skillRefOf(packId, unitId, skillId): SkillRef;  packOfKey(key): string
 describeQuestion(q): string;  genContextOf(pack): GenContext
@@ -512,7 +594,7 @@ interface SessionRun {
 }
 type RunStep =
   | { kind: 'teach'; index; total; card: TeachCard; skill?: SkillRef; lastOfSkill: boolean }
-  | { kind: 'question'; index; item: SessionItem; presentation: Presentation; passage?: Passage;
+  | { kind: 'question'; index; item: SessionItem; presentation: Presentation; passage?: Passage; sheet?: SheetGap[];
       comeback: number; hintAvailable: boolean; hintUsed: boolean; answered: AnswerOutcome | null }
   | { kind: 'done' }
 interface AnswerOutcome {
@@ -521,6 +603,16 @@ interface AnswerOutcome {
 }
 interface RunProgress { done: number; total: number; ratio: number }
 interface MissedItem { index; key; question; given: unknown; correct: unknown }
+```
+
+Sheets with gaps and chats
+
+```ts
+interface SheetGap { n: number; state: 'now' | 'done' | 'open' | 'given'; word: string }
+sheetOf(plan: SessionPlan, index: number, answers: ReadonlyMap<number, unknown>): SheetGap[]   // §4; [] = no gaps
+sheetText(p: { text: string }, sheet?: readonly SheetGap[], blank = '…'): string
+gapsOf(text: string | undefined): number[]
+chatLine(line: string): { who: string; text: string } | null
 ```
 
 Presentation and read-aloud
@@ -536,13 +628,15 @@ spellAnswer(p, tappedTiles: number[]): string
 fillAnswer(p, bankDisplayByBlank: number[]): string[]
 memoryMatch(p, d1, d2): boolean            // two cards a pair? (answer `true` when all found)
 normalizeChoice(c: ChoiceLike): Choice
-speakOf(target: { prompt: Question } | { option: ChoiceLike } | { passage: Passage } | { teach: TeachCard },
+speakOf(target: { prompt: Question } | { option: ChoiceLike } | { passage: Passage; sheet?: readonly SheetGap[] } | { teach: TeachCard },
         langs: { promptLang: Lang; targetLang: Lang }): Speak[]
+unstar(text: string): string               // a teach card's text without the stars around the letters to notice
 ```
 
 `speakOf` order and languages: prompt in `question.lang ?? promptLang` (fill: then the sentence in
 `targetLang`), then `question.say`; option: its `say`, else its text in `targetLang`; passage: title
-and text in `passage.lang ?? targetLang`; teach card: title and text in `card.lang ?? promptLang`,
+and text in `passage.lang ?? targetLang` (a gap: its word once `sheet` has one, else a short pause; a chat: one
+piece per line, without the names); teach card (without its stars): title and text in `card.lang ?? promptLang`,
 `say`, then `example` in `targetLang`. Texts are cleaned for speech (`speechText`): × ÷ + − (and a
 hyphen between numbers) = < > as words ("por", "más", "menos", "es igual a"… / "times", "plus",
 "minus", "equals"…), fractions as words ("3/4" → "tres cuartos" / "three quarters"; past 12ths

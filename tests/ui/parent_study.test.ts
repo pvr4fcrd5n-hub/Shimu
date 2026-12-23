@@ -170,7 +170,9 @@ describe('with the real engine and the shipped packs', () => {
     expect(packsOnCount(info.packs, known)).toBeGreaterThan(0);
     const v = reportView(learning.parentReport(save.profiles[pid]!, game.env().day, save.family.options.dayStartHour));
     expect(v.empty).toBe(true);
-    expect(v.notStarted.length).toBe(packsOnCount(info.packs, known));
+    // (the ones that wait for another subject have a line of their own)
+    expect(v.notStarted.length + v.waiting.length).toBe(packsOnCount(info.packs, known));
+    expect(v.waiting.length).toBeGreaterThan(0);
     // turning every pack off is refused for the last one while there are lessons
     const on = known.filter(id => packOn(info.packs[id]));
     expect(canSwitchOff(info.packs, known, on[0]!, info.sessionsPerDay)).toBe(on.length > 1);

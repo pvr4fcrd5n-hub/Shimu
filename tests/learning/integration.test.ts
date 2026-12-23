@@ -40,7 +40,7 @@ describe('the real game with the learning engine', () => {
     // after every load) adds nothing new and never re-adds a pack a parent turned off
     const packsOf = (pid: ProfileId) => Object.keys(game.store.get().profiles[pid].study.packs).sort();
     expect(packsOf(peque)).toEqual([
-      'esp2-lecturas', 'esp2-palabras', 'esp2-verbos', 'ingles-inicio', 'mate-tablas', 'mate2-series-problemas', 'mate2-sumas-restas',
+      'esp2-lecturas', 'esp2-palabras', 'esp2-verbos', 'ingles-inicio', 'ingles2-nuevo', 'ingles2-repaso', 'mate-tablas', 'mate2-series-problemas', 'mate2-sumas-restas',
     ]);
     expect(packsOf(grande)).toEqual(['ingles-grande', 'lectura-grande', 'mate-grande']);
     expect(expectOk(game.actions.offerPacks()).added).toEqual({});

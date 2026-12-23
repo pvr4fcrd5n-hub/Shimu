@@ -224,8 +224,24 @@ one CSS file per component family. Components are `PascalCase.tsx`, modules `cam
 Non-persistent UI state (open panel, dialogue, running lesson) lives in `src/ui/uiState.ts`.
 All player text is Spanish (Mexico), informal, short; terms must match the design's glossary.
 Touch targets >= 52 px, body text >= 17 px, safe-area padding, works at 390x844 and 1180x820.
-No `alert/confirm/prompt`, no downloads, no external links, no network calls except
+No `alert/confirm/prompt`, no downloads (but one: a parent saving a photo, behind the PIN), no external links, no network calls except
 same-origin relative `fetch` of `content/`, `remote/`, `voces/` and, when a parent asks, `voz/`.
+
+## Photos (`src/app/photos.ts`)
+
+`app.photos` (`PhotoShelf`, `src/ui/app/context.ts`; in the UI `usePhotos(profile)`) keeps the pictures of the Modo foto in IndexedDB `shimu-photos`, on this device only:
+never in the save, the backup or the family cloud. Two stores: `photos` (what is known of each one) and `bytes` (`<id>/full` 1080 px and `<id>/small` 360 px, as ArrayBuffers: old Safari loses Blobs).
+- `add` answers `full` at 40 a player and `space` when the device has no room, and writes both stores in one transaction: never half a photo. After the first one it asks for `navigator.storage.persist()`.
+- With no IndexedDB, or one that does not answer in 4 s, photos live in memory and `state()` is `'memory'` (the page says so); a database that answers late is taken up then. Tabs tell each other over a `BroadcastChannel`.
+- `url` makes the address of a picture (`blob:`) and forgets the big ones, keeping four.
+- Only the parents' page deletes with the player. A player missing from the save (a restored backup, a move to another device) keeps theirs here, and finds them again.
+- `?fresh=1` uses a shelf in memory, so automated plays never touch the real one.
+
+**The camera** (world mode `photo`, `src/engine/world/photo.ts`). `world.setPhoto(set)` says who is in it, their pose and face and the hour of its light; `rowOf` lines them up (pure, tested), whoever
+stands in the way on the island is hidden, and what is between them and the lens is seen through. The sky takes the hour asked for, and `Stage.portrait` brings the sun behind the camera, stronger and whiter,
+so that faces are never dark. `world.snapPhoto(window, size)` draws once more on the game's own canvas and copies the window out of it. A finger turns the camera, two fingers or the wheel come closer, a touch on somebody changes their pose (`photoTap`).
+The screen: `src/ui/screens/Photo.tsx` (camera and countdown) and `src/ui/screens/photo/`: `Decorate` (frame, colour, stickers), `Board` (stickers under a finger), `frames`, `filters` and `words` (drawn on a canvas, blend modes only: old
+Safari has no `ctx.filter`), `compose` (all of it, 1080 px), `people` (who can come). `gallery.html?view=marcos|colores|estampas` shows them all.
 
 ## Read-aloud (docs/VOICES.md)
 
@@ -366,6 +382,8 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   aguas          Puesto de Aguas Frescas: a whole game with a wrong glass and a wrong sum, the shop, a recipe (STAGE=grande, LEVEL=9, KINDS=1)
                      #   regalos        Regalos: a wish given, three touches, thanks, the Buzón, every way in (ONLY=give,open,home,doors; LONG=1: four players, longest names)
                      #   uvas           Las doce uvas: a whole first night, a second visit, the older one's round, the parent's task (ONLY=night,again,older,clock,leave,season,parent,longest)
+                     #   foto-camara    the camera with a finger: friends come and pose, the light, the photo, frames, stickers, kept in the Álbum
+                     #   fotos-album    the photos of the Álbum in the real IndexedDB: kept after a reload, 40 at most, deleted, the parents' file (with --stub --keep-save; ONLY=page|size, or camera in 3D; PHOTOS=<folder>)
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
                      #   story          El secreto del Faro: chapter 1, one step of each kind and the end (PART=chapter|kinds|end|away, or nadie: the ninth)
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md

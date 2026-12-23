@@ -14,6 +14,7 @@ import { masteryLevel, recordAnswer } from './srs';
 import { markTaught, storeResult, summarize } from './results';
 import { parentReport, skillProgress } from './report';
 import { offerPacks } from './offer';
+import { packWaitsFor } from './wait';
 import { createSessionRun, restoreSessionRun, type RestoreOptions, type RunOptions, type SessionRun } from './run';
 
 export { createNullLearning } from './null';
@@ -24,15 +25,19 @@ export type {
 export { LEARNING_CONFIG, ACCENT_TAG, ID_PATTERN, RESERVED_IDS, QUESTION_TYPES, GENERATOR_KINDS, SUBJECT_IDS } from './config';
 export type { LearningConfig } from './config';
 export { validatePack, validateIndex, choiceKey, audienceIncludesPeque, accentsCount } from './validate';
-export type { PackValidation, IndexValidation } from './validate';
+export type { PackValidation, IndexValidation, PackNames, NameList } from './validate';
 export { createLibrary, describeQuestion, skillRefOf, packOfKey, genContextOf } from './library';
 export type { Library, ItemEntry } from './library';
 export { checkAnswer, correctAnswer, matchTyped } from './check';
 export type { CheckResult } from './check';
 export {
-  presentQuestion, normalizeChoice, speakOf, spokenChoices, mcqAnswer, matchAnswer, sortAnswer, orderAnswer, spellAnswer, fillAnswer, memoryMatch,
+  presentQuestion, normalizeChoice, speakOf, spokenChoices, unstar, mcqAnswer, matchAnswer, sortAnswer, orderAnswer, spellAnswer, fillAnswer, memoryMatch,
 } from './present';
 export type { Presentation, PresentOptions, SpeakTarget, Langs } from './present';
+export { sheetOf, sheetText, gapsOf, chatLine } from './sheet';
+export type { SheetGap } from './sheet';
+export { packWaitsFor, startedNow, startNowKey } from './wait';
+export type { WaitOptions } from './wait';
 export { createSessionRun, restoreSessionRun } from './run';
 export type { SessionRun, RunStep, RunOptions, RestoreOptions, RunSnapshot, RunProgress, AnswerOutcome, MissedItem } from './run';
 export { buildSession, planStudyTargets, teachSkillsOf, examQuotas } from './session';
@@ -68,6 +73,8 @@ export interface LearningEngine extends LearningApi {
   parentReport(profile: Profile, day: DayKey, dayStartHour?: number): ParentReport;
   /** Which skills the plan's teach cards belong to. */
   teachSkillsOf(plan: SessionPlan): { ref: SkillRef; from: number; count: number }[];
+  /** The pack this one waits for today (`ContentPack.after`), or null. `unstarted`: as if no parent had started it. */
+  packWaitsFor(profile: Profile, packId: PackId, opts?: { unstarted?: boolean }): PackId | null;
   /** One readable line for an item key (parents' pages). */
   describeItem(key: ItemKey): string;
 }
@@ -94,6 +101,7 @@ export function createLearning(packs: ContentPack[] = []): LearningEngine {
     startRun: (plan, opts) => createSessionRun(plan, { ...opts, teachSkills: teachSkillsOf(lib, plan) }),
     restoreRun: (plan, snapshot, now, opts) => restoreSessionRun(plan, snapshot, now, opts),
     teachSkillsOf: plan => teachSkillsOf(lib, plan),
+    packWaitsFor: (profile, packId, opts) => packWaitsFor(lib, profile, packId, opts),
     describeItem: key => lib.describe(key),
   };
   return engine;

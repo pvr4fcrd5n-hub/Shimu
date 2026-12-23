@@ -442,7 +442,7 @@ describe('finds and other things', () => {
 
   it('stickers exist for the streak, the lighthouse and every friend', () => {
     // 'constelaciones': all 12 constellations of the Gran Telescopio (CONFIG.telescope.allSticker).
-    const keys = ['streak14', 'faro', 'faro_oro', 'constelaciones', 'uvas', ...[...npcIds].map(n => `friend:${n}`)];
+    const keys = ['streak14', 'faro', 'faro_oro', 'constelaciones', 'uvas', 'fotos', ...[...npcIds].map(n => `friend:${n}`)];
     expect(Object.keys(C.stickers).sort()).toEqual(keys.sort());
     for (const id of Object.values(C.stickers)) expect(itemDef(id)?.kind, id).toBe('sticker');
   });
@@ -1019,9 +1019,9 @@ describe('island quest templates', () => {
     }
   });
 
-  it('Cumbre Estelar: ten Aventuras on its own spots; its spot ids never clash with Isla Shimu\'s', () => {
+  it('Cumbre Estelar: eleven Aventuras on its own spots; its spot ids never clash with Isla Shimu\'s', () => {
     const cu = Q.filter(q => q.island === 'cumbre');
-    expect(cu).toHaveLength(10);
+    expect(cu).toHaveLength(11);
     for (const q of cu) expect(q.id.startsWith('q_cumbre_'), q.id).toBe(true);
     for (const q of cu) expect([...q.title].length, q.id).toBeLessThanOrEqual(28);
     // visit events carry no island: a spot id must belong to one island only
@@ -1036,9 +1036,9 @@ describe('island quest templates', () => {
     expect(cu.filter(f => f.rarity === 4).map(f => f.id)).toEqual(['f_star_fragment']);
   });
 
-  it('Laguna Cristal: thirteen Aventuras on its own spots; eleven finds of every kind with one legendary, six fish', () => {
+  it('Laguna Cristal: fourteen Aventuras on its own spots; eleven finds of every kind with one legendary, six fish', () => {
     const la = Q.filter(q => q.island === 'numeros');
-    expect(la).toHaveLength(13);
+    expect(la).toHaveLength(14);
     for (const q of la) { expect(q.id.startsWith('q_laguna_'), q.id).toBe(true); expect([...q.title].length, q.id).toBeLessThanOrEqual(28); }
     expect(LAGUNA_SPOTS.filter(s => ([...SHIMU_SPOTS, ...CUMBRE_SPOTS] as string[]).includes(s))).toEqual([]);
     const mine = finds.filter(f => f.find!.islands.length === 1 && f.find!.islands[0] === 'numeros');

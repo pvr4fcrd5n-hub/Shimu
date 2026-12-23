@@ -45,6 +45,8 @@ function sunVector(el: number, az: number, out: THREE.Vector3): THREE.Vector3 {
   return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
 }
 
+const WHITE = new THREE.Color(0xffffff);
+
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -63,6 +65,13 @@ export class Stage {
   private shadowRange = 24;
   private w = 1; private h = 1;
   private odd = false;
+  /** The lights as the hour has them (`portrait` moves them for a photo). */
+  private readonly sunAt = new THREE.Vector3(0, 1, 0);
+  private readonly sunC = new THREE.Color();
+  private readonly hemiC = [new THREE.Color(), new THREE.Color()] as const;
+  private sunI = 1;
+  private hemiI = 1;
+  private posed = false;
   private programs = 0;
   maxDpr = 2;
 
@@ -158,6 +167,8 @@ export class Stage {
     this.renderer.setClearColor(fog.color);
     const va = sunVector(a.el, a.az, new THREE.Vector3()), vb = sunVector(b.el, b.az, new THREE.Vector3());
     this.sunDir.copy(va).lerp(vb, t).normalize();
+    this.sunAt.copy(this.sunDir); this.sunI = this.sun.intensity; this.hemiI = this.hemi.intensity;
+    this.sunC.copy(this.sun.color); this.hemiC[0].copy(this.hemi.color); this.hemiC[1].copy(this.hemi.groundColor);
     this.sky.uniforms.uSunDir.value.copy(this.sunDir);
     this.sky.uniforms.uSunColor.value.copy(this.sun.color);
     this.sky.uniforms.uStars.value = L(a.stars, b.stars);
@@ -175,6 +186,21 @@ export class Stage {
     FX.uGlow.value = L(a.glow, b.glow);
     this.sea.uniforms.uShine.value.copy(this.seaGlow).multiplyScalar(FX.uGlow.value * 0.85);
     this.sky.cloudMat.color.copy(tint).lerp(new THREE.Color('#FFFFFF'), 0.5);
+  }
+
+  /**
+   * The light of a photo, to be asked for every frame of it: from the afternoon to the morning the sun (or the moon) comes
+   * round to stand behind the camera, a little to its left, and both lights are stronger and whiter, so that nobody's face is
+   * in the dark and clothes keep their colour. By day nothing changes. `yaw` = where the camera is, seen from whoever poses; null = the hour's own light again.
+   */
+  portrait(yaw: number | null): void {
+    if (yaw === null && !this.posed) return;
+    this.posed = yaw !== null;
+    const h = this.hour, k = yaw === null ? 0 : Math.max(1 - Math.min(1, Math.max(0, (h - 5.5) / 2.5)), Math.min(1, Math.max(0, (h - 16) / 1.6)));
+    const a = (yaw ?? 0) + 0.62, el = 0.66;
+    this.sunDir.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)).lerp(this.sunAt, 1 - k).normalize();
+    this.sun.intensity = this.sunI * (1 + 0.42 * k); this.hemi.intensity = this.hemiI * (1 + 0.2 * k);
+    this.sun.color.copy(this.sunC).lerp(WHITE, 0.38 * k); this.hemi.color.copy(this.hemiC[0]).lerp(WHITE, 0.3 * k); this.hemi.groundColor.copy(this.hemiC[1]).lerp(WHITE, 0.3 * k);
   }
 
   /** `clouds`: the sea is a floor of soft clouds (an island above the clouds). */

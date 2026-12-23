@@ -47,10 +47,11 @@ export function isNewerCommand(raw: unknown): boolean {
 /**
  * The text sent for a body (`POST …/commands`): the body with this build's version. A present that comes on a
  * later day says half a version more: a build from before `Letter.day` would show it at once, and the secret would
- * be out; to that build it is from a newer game, so it waits on the server until that device updates.
+ * be out; to that build it is from a newer game, so it waits on the server until that device updates. The same for a
+ * study pack started before its turn (`now`): a build that does not know it would drop it.
  */
 export function commandText(body: CommandBody): string {
-  return JSON.stringify({ ...body, v: SAVE_VERSION + (body.t === 'letter' && body.letter.day ? 0.5 : 0) });
+  return JSON.stringify({ ...body, v: SAVE_VERSION + ((body.t === 'letter' && body.letter.day) || (body.t === 'study' && body.now) ? 0.5 : 0) });
 }
 
 /** A command body made valid (a string is parsed as JSON), or null when it is not one we know. */

@@ -53,15 +53,16 @@ describe('planStudyTargets', () => {
     expect(t[0].mode).toBe('learn');
   });
 
-  it('a few due items (fewer than minDueToLead) do not block the next new skill', () => {
+  it('a few due items (fewer than minDueToLead) do not block the next new skill: they are asked beside it, whatever their unit', () => {
     const p = makeProfile({ packs: { tp: 'all' } });
     const lk = [...s1Keys, ...L.lib.itemKeys('tp/u1/s2'), ...L.lib.itemKeys('tp/u1/s3')];
     seeAll(p.learning, lk, '2027-01-20');
     p.learning.items['tp/a1'].due = '2027-01-01';
     const t = L.planStudyTargets(p, DAY, rng(), 2);
-    expect(t[0]).toMatchObject({ skills: ['tp/u2/s4'], mode: 'learn' });
-    // the few due items still get their own target later
-    expect(t[1]).toMatchObject({ skills: ['tp/u1/s1'], mode: 'review' });
+    expect(t[0]).toMatchObject({ skills: ['tp/u1/s1', 'tp/u2/s4'], mode: 'learn', title: 'Aprende: Habilidad cuatro' });
+    expect(L.buildSession(p, t[0]!, DAY, rng()).items.map(i => i.key)).toContain('tp/a1');
+    // the pack's next lesson of the day keeps the rest awake
+    expect(t[1]).toMatchObject({ skills: ['tp/u1/s2', 'tp/u1/s3'], mode: 'review' });
   });
 
   it('only skills of ONE unit per target, at most 3 skills', () => {

@@ -9,7 +9,8 @@ export function TextVisual({ value, px }: { value: string; px: number }) {
   const len = [...value].length;
   // long texts get smaller type so a sum like "12 × 11 = ___" never overflows its card
   const fs = Math.round(Math.max(18, Math.min(px * 0.4, (px * 3.2) / Math.max(4, len))));
-  return <span class="s-lv-text t-num" style={{ fontSize: `${fs}px` }}>{value}</span>;
+  // ...and on a phone it stays in one line inside its card ("Who? Where? When?")
+  return <span class="s-lv-text t-num" style={`--fs: ${fs}px; --line: calc((100vw - 104px) / ${(Math.max(4, len) * 0.56).toFixed(2)})`}>{value}</span>;
 }
 
 export function IconVisual({ id, px }: { id: string; px: number }) {

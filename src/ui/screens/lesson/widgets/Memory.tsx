@@ -7,12 +7,14 @@ import { memoryMatch } from '../../../../core/learning';
 import { useApp } from '../../../app/context';
 import { Icon, cx } from '../../../kit';
 import { ChoiceView } from '../shared';
+import { useRoomy } from '../visuals';
 import type { WidgetProps } from './types';
 
 const FLIP_BACK_MS = 1000;
 
 export function MemoryWidget({ p, big, locked, result, onSubmit, speakChoice }: WidgetProps<'memory'>) {
   const app = useApp();
+  const roomy = useRoomy();
   const [open, setOpen] = useState<number[]>([]);
   const [found, setFound] = useState<number[]>([]);
   const [miss, setMiss] = useState<number[]>([]);
@@ -49,12 +51,15 @@ export function MemoryWidget({ p, big, locked, result, onSubmit, speakChoice }: 
   };
 
   const n = p.cards.length;
-  const cols = n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  // whole phrases need wide cards, two by two, and so does a long word ("Wednesday")
+  const longest = (t: string): number => Math.max(...t.split(/\s+/).map(w => [...w].length));
+  const wide = p.cards.some(c => { const t = c.choice.text ?? ''; return [...t].length > 16 || (n > 6 && longest(t) > (roomy ? 8 : 7)); });
+  const cols = n <= 4 || wide ? 2 : n <= 6 ? 3 : 4;
   const rows = Math.ceil(n / cols);
   // the stylesheet reads the board's shape to keep it inside the page on wide screens
   const shape = `grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --mem-cols: ${cols}; --mem-rows: ${rows};`;
   return (
-    <div class={cx('s-lmem', big && 's-lmem--big')} style={shape} aria-label="Memoria">
+    <div class={cx('s-lmem', big && 's-lmem--big', wide && 's-lmem--wide')} style={shape} aria-label="Memoria">
       {p.cards.map((card, d) => {
         const isFound = found.includes(card.pair) || all;
         const up = isFound || open.includes(d);

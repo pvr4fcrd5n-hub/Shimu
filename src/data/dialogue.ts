@@ -413,6 +413,7 @@ const tito: NpcDialogue = {
     ['Barrí la Tiendita tres veces. Ahora brilla casi tanto como mi colección.'],
     ['Una vez vendí un paraguas en un día de sol.', 'Al ratito llovió. ¡Ese cliente me dio las gracias!'],
     ['Los mapaches tenemos patitas muy hábiles. ¡Abro un frasco en un segundo!'],
+    ['¿Ya probaste la cámara? ¡Invítame a una foto!', 'Yo siempre salgo con los ojos cerrados.'],
   ],
   levels: {
     1: ['¡Ya tenemos amistad! Te haré descuento… de sonrisas. Esas son gratis.'],

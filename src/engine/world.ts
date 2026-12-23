@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, CinemaCue, CinemaShow, DoorGifts, EmoteName, FishShadow, FishingCue, GiftCue, GiftTable, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PictureInfo, RaceCue, RaceShow, RoomScene,
+  BrewCue, CelebrateKind, CinemaCue, CinemaShow, DoorGifts, EmoteName, FishShadow, FishingCue, GiftCue, GiftTable, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PhotoSet, PictureInfo, RaceCue, RaceShow, RoomScene,
   SecretLook, SpotCues, SpotGame, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
@@ -42,6 +42,7 @@ import { HideGame } from './world/hide';
 import { MapsGame } from './world/maps';
 import type { StoryMeta } from '../data/schema';
 import { PET_AT, PetFollower, PetScene } from './world/pet';
+import { PhotoShoot } from './world/photo';
 import { SecretsWorld } from './world/secrets';
 import { PotionFx, type PotionLook } from './world/potion';
 import { Ambient, Markers, Particles, Rings, SNOW_FLAKES, Snow } from './world/fx';
@@ -117,6 +118,9 @@ export interface WorldOptions {
 }
 export function createWorld(opts: WorldOptions = {}): World { return new WorldImpl(opts); }
 
+/** How big the scenes of the lessons are drawn on a device of each quality. */
+const SCENES = { high: { w: 1200, light: false }, medium: { w: 1000, light: false }, low: { w: 760, light: true } } as const;
+
 class WorldImpl implements World {
   private stage: Stage | null = null;
   private canvas: HTMLCanvasElement | null = null;
@@ -183,6 +187,9 @@ class WorldImpl implements World {
   /** Secretos: what the islands hide from this player. */
   private secrets = new SecretsWorld(this.particles, c => this.emit('secret', c));
   private follower: PetFollower | null = null;
+  /** Modo foto: whoever is in the photo, and where the camera is (the lens it had, in degrees, goes back to the usual one afterwards). */
+  private photo = new PhotoShoot(this.particles);
+  private lens: number | null = null;
   private taleShow: StoryShow | null = null;
   /** "El secreto del Faro": what the story has on this island. */
   private tale = new StoryWorld(this.particles, (ev, payload) => this.emit(ev, payload), () => this.friends);
@@ -310,7 +317,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, ...Object.values(this.shows).map(q => q.group), this.gemRing.group, this.potion.group, this.secrets.group, this.tale.group, this.doors.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.photo.group, ...Object.values(this.shows).map(q => q.group), this.gemRing.group, this.potion.group, this.secrets.group, this.tale.group, this.doors.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -345,6 +352,7 @@ class WorldImpl implements World {
     this.fish.dispose();
     this.secrets.dispose();
     this.follower?.dispose(); this.follower = null;
+    this.photo.exit();
     this.petScene.dispose();
     this.lib?.dispose(); this.lib = null;
     this.cine?.dispose(); this.cine = null;
@@ -903,6 +911,11 @@ class WorldImpl implements World {
       if (mode === 'race') this.enterRace(); else { this.racing?.leave(); this.shadowR = 0; }
     }
     if ((mode === 'cinematic') !== (prev === 'cinematic') && this.frames < 2) this.camSnap = true;
+    if ((mode === 'photo') !== (prev === 'photo')) {
+      this.clockT = 99; this.ptr = null; this.pinch = null;
+      if (mode === 'photo' && this.isl) { this.secrets.stop(); this.photo.enter(this.isl, this.player, this.playerLook.avatar, this.playerLook.outfit, this.camYaw, this.stage?.quality !== 'low'); }
+      else this.photo.exit();
+    }
     // Pociones: Mora's cauldron comes to life, and goes back to its own when the mode ends
     const pot = mode === 'brew' ? this.isl?.spots.find(q => q.def.service === 'potions' && (this.talk?.kind !== 'spot' || q.def.id === this.talk.id)) : undefined;
     if (pot && this.isl) { if (prev !== 'brew') this.ptr = null; this.brewScene.enter(pot, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === 'mora')?.actor ?? null); }
@@ -925,6 +938,35 @@ class WorldImpl implements World {
   mode(): WorldMode { return this.modeV; }
 
   setViewInsets(insets: Partial<ViewInsets>): void { Object.assign(this.insets, insets); }
+
+  setPhoto(set: PhotoSet): void { this.photo.setSet(set); }
+
+  photoNear(k: number): void { this.photo.come(k); }
+
+  snapPhoto(frame: { x: number; y: number; size: number }, size: number): HTMLCanvasElement | null {
+    const stage = this.stage, canvas = this.canvas, out = document.createElement('canvas'), c = out.getContext('2d');
+    if (!stage || !canvas || !c || !this.photo.active || !this.w || !(frame.size > 0)) return null;
+    const cam = stage.camera, r = stage.renderer, rect = canvas.getBoundingClientRect();
+    const dpr = r.getPixelRatio(), was = r.getSize(new THREE.Vector2()), hole = FX.uHole.value.clone(), view = cam.view?.enabled ? { ...cam.view } : null;
+    out.width = out.height = size;
+    this.photo.still(this.time);
+    // the square inside the frame, as if it were the whole screen: drawn on the game's own canvas, which takes that size
+    // for a moment (the same shaders and the same smooth edges), and copied before anybody sees it
+    cam.setViewOffset(this.w, this.h, frame.x - rect.left - this.camOff.x, frame.y - rect.top - this.camOff.y, frame.size, frame.size);
+    if (hole.z > 0.5) FX.uHole.value.set(size / 2, size / 2, size * 3, hole.w);
+    r.shadowMap.needsUpdate = true;
+    try {
+      r.setPixelRatio(1); r.setSize(size, size, false);
+      r.render(stage.scene, cam);
+      c.drawImage(r.domElement, 0, 0, size, size);
+    } finally {
+      FX.uHole.value.copy(hole);
+      if (view) cam.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height); else cam.clearViewOffset();
+      r.setPixelRatio(dpr); r.setSize(was.x, was.y, false);
+      r.render(stage.scene, cam);
+    }
+    return out;
+  }
 
   fishing(cue: FishingCue): void { if (this.modeV === 'fishing') this.fish.cue(cue); }
 
@@ -1054,7 +1096,10 @@ class WorldImpl implements World {
   useNearest(): void { if (this.near && this.modeV === 'explore') this.interact(this.near); }
 
   renderThumb(req: ThumbRequest): Promise<string> {
-    if (this.thumbs) return this.thumbs.request(req);
+    if (this.thumbs) {
+      if (req.kind === 'picture') this.thumbs.scenes = SCENES[this.stage?.quality ?? 'high'];
+      return this.thumbs.request(req);
+    }
     return new Promise<string>(resolve => this.thumbWait.push(() => { void this.thumbs!.request(req).then(resolve); }));
   }
 
@@ -1140,7 +1185,9 @@ class WorldImpl implements World {
     const realNow = this.clock.mode === 'fixed' ? this.clock.hour : realHour(), party = away ? null : this.shows.uvas.hour(realNow, dt);
     if (away) this.shows.uvas.dawn();
     const taleHour = away || this.playing ? null : this.tale.hour(this.clock.mode === 'fixed' ? this.clock.hour : realHour());
-    if (party !== null) { stage.setHour(party); this.shows.uvas.tint(stage); this.clockT = 99; this.forceHour = true; }
+    const inPhoto = this.modeV === 'photo' && this.photo.active, photoHour = inPhoto ? this.photo.hour(realNow, dt) : null;
+    if (photoHour !== null) { if (Math.abs(photoHour - stage.hour) > 0.002) stage.setHour(photoHour); this.clockT = 5; }
+    else if (party !== null) { stage.setHour(party); this.shows.uvas.tint(stage); this.clockT = 99; this.forceHour = true; }
     else if (taleHour !== null) { if (Math.abs(taleHour - stage.hour) > 0.002) stage.setHour(taleHour); this.clockT = 5; }
     else if (this.clockT > 4) {
       this.clockT = 0;
@@ -1149,6 +1196,7 @@ class WorldImpl implements World {
       // the room keeps its own key light and backdrop colours for the hour
       if (inRoom) this.room?.light(h, stage);
     }
+    stage.portrait(inPhoto ? this.photo.yaw : null);
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     if (isl) isl.group.visible = !away;
     stage.sea.mesh.visible = !away;
@@ -1159,9 +1207,10 @@ class WorldImpl implements World {
     if (this.cine) this.cine.group.visible = cineMode;
     if (this.wrapping) this.wrapping.group.visible = giftMode;
     if (this.room) this.room.group.visible = inRoom;
-    p.visible = !away && this.modeV !== 'cinematic';
+    p.visible = !away && this.modeV !== 'cinematic' && !inPhoto;
     this.markers.group.visible = !away && this.modeV === 'explore' && !this.playing;
-    this.rings.group.visible = !away;
+    this.rings.group.visible = !away && !inPhoto;
+    this.photo.group.visible = inPhoto && !!isl;
     if (this.ambient) this.ambient.group.visible = !away;
     if (this.runaway) this.runaway.book.root.visible = !away && !this.playing;
     this.doors.group.visible = !away;
@@ -1208,7 +1257,7 @@ class WorldImpl implements World {
       this.playerHead.set(p.x, p.critter.root.position.y + 0.66 * p.critter.def.scale, p.z);
       this.updateFriends(dt);
       if (this.hideGame) { this.hideGame.petAhead = !!this.follower; this.hideGame.update(dt, t); }
-      if (!up) this.follower?.update(dt, t, isl, p, stage.camera, this.modeV !== 'cinematic');
+      if (!up) this.follower?.update(dt, t, isl, p, stage.camera, this.modeV !== 'cinematic' && !inPhoto);
       for (const f of this.friends) if (!this.wheelScene.has(f.actor)) f.pet?.update(dt, t, isl, f.actor, stage.camera, f.actor.critter.root.visible);
       this.hunt?.update(dt, t);
       if (!this.playing) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is a game
@@ -1218,6 +1267,7 @@ class WorldImpl implements World {
       this.updateNear();
       if (this.tale.gaze) p.critter.lookAt(this.tale.gaze);
       else if (this.sky?.gaze && this.modeV === 'explore') p.critter.lookAt(this.sky.gaze);
+      if (inPhoto) this.photo.update(dt, t, this.camYaw, stage.camera.position);
       isl.update(dt, t, FX.uGlow.value);
       this.wheelScene.update(dt, t, isl, p);
       this.ambient?.update(t);
@@ -1252,8 +1302,16 @@ class WorldImpl implements World {
     const w = this.hunt?.shot ?? { x: p.x, y: p.y + 0.55, z: p.z }, wide = this.hunt?.shot ? 1.9 : 1.25;
     const behind = (x: number, y: number, z: number): number => isl!.blockedView(cam.position.x, cam.position.y, cam.position.z, x, y, z, fishing || !!this.hunt);
     const hidden = !!isl && walkCam && !this.free && Math.max(behind(w.x, w.y, w.z), wide > 1.5 ? Math.max(behind(w.x - 0.8, w.y, w.z), behind(w.x + 0.8, w.y, w.z)) : 0) > (fishing ? 0.6 : this.hunt ? 0.3 : 0);
-    this.hole = walkCam ? damp(this.hole, hidden ? 1 : 0, hidden ? 7 : 4, dt) : 0; // only while walking or fishing
-    if (this.hole > 0.02) {
+    // Modo foto: whatever stands before them goes away altogether, except the ground (a hole in a tree would be in the photo)
+    if (inPhoto) {
+      const tan = Math.tan((cam.fov * Math.PI) / 360), size = stage.renderer.getDrawingBufferSize(this.holeSize), g = this.photo.ground;
+      this.hole = damp(this.hole, this.photo.covered(cam.position, tan * cam.aspect, tan) ? 1 : 0, 6, dt);
+      cam.updateMatrixWorld();
+      const deep = -this.holeV.set(g.x, g.y + 0.6, g.z).applyMatrix4(cam.matrixWorldInverse).z;
+      FX.uHole.value.set(size.x / 2, size.y / 2, this.hole > 0.02 ? this.hole * this.hole * Math.hypot(size.x, size.y) * 1.1 : 0, deep + 0.5);
+      FX.uHoleY.value = g.y + 0.035;
+    } else { FX.uHoleY.value = -1000; this.hole = walkCam ? damp(this.hole, hidden ? 1 : 0, hidden ? 7 : 4, dt) : 0; } // only while walking or fishing
+    if (inPhoto) { /* (done) */ } else if (this.hole > 0.02) {
       cam.updateMatrixWorld();
       const v = this.holeV.set(w.x, w.y, w.z);
       const depth = cam.position.distanceTo(v);
@@ -1277,7 +1335,8 @@ class WorldImpl implements World {
       const talk = (this.modeV === 'dialogue' || this.modeV === 'lesson') && this.talk ? this.info(this.talk) : null;
       const near = talk && Math.hypot(talk.x - p.x, talk.z - p.z) < 5 ? talk : null;
       const lx = near ? (p.x + near.x) / 2 : p.x, lz = near ? (p.z + near.z) / 2 : p.z;
-      if (this.wheelScene.state === 'ride') { const q = this.wheelScene.at; lamp.position.set(q.x + Math.sin(this.camYaw) * 1.5, q.y + 0.3, q.z + Math.cos(this.camYaw) * 1.5); }
+      if (inPhoto) { const g = this.photo.ground; lamp.position.set(g.x + Math.sin(this.camYaw) * 1.7, g.y + 1.9, g.z + Math.cos(this.camYaw) * 1.7); }
+      else if (this.wheelScene.state === 'ride') { const q = this.wheelScene.at; lamp.position.set(q.x + Math.sin(this.camYaw) * 1.5, q.y + 0.3, q.z + Math.cos(this.camYaw) * 1.5); }
       else lamp.position.set(lx + Math.sin(this.camYaw) * 1.2, p.y + 2.1, lz + Math.cos(this.camYaw) * 1.2);
     }
   }
@@ -1325,7 +1384,7 @@ class WorldImpl implements World {
       if (this.tale.holds(f, !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id, dt, t)) continue; // here to see the light of the Faro
       if (this.show?.watch(a, dt)) { a.update(dt, t, isl); continue; } // playing at one of the place's games
       if (this.show?.hides?.(f.kind === 'npc' ? f.id : '')) { a.visible = false; continue; } // (they are in the line at the stand)
-      const out = !f.hours || inHours(hour, f.hours) || this.wheelScene.keeps(f);
+      const out = (!f.hours || inHours(hour, f.hours) || this.wheelScene.keeps(f)) && !(this.photo.active && this.photo.hides(f.kind, f.id, a.x, a.z));
       a.visible = out;
       if (a.ride) a.rideOff = (this.talk?.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore') || !!this.hideGame || (!!a.critter.emoting && a.critter.emoting !== 'wave');
       if (!out) continue;
@@ -1513,7 +1572,10 @@ class WorldImpl implements World {
       return;
     }
     const aspect = cam.aspect, portrait = aspect < 1;
-    const fov = portrait ? 40 : 32;
+    const plain = portrait ? 40 : 32, shot = this.modeV === 'photo' && this.photo.active ? this.photo.view() : null;
+    if (shot) this.lens = damp(this.lens ?? cam.fov, shot.fov, this.photo.quick, dt);
+    else if (this.lens !== null) { this.lens = damp(this.lens, plain, 5, dt); if (this.camSnap || Math.abs(this.lens - plain) < 0.05) this.lens = null; }
+    const fov = this.lens ?? plain;
     const tanH = Math.tan((fov * Math.PI) / 360);
     const ins = this.insets;
     const freeW = Math.max(120, this.w - ins.left - ins.right), freeH = Math.max(120, this.h - ins.top - ins.bottom);
@@ -1521,7 +1583,12 @@ class WorldImpl implements World {
     const mode = this.modeV;
     const stage2 = mode === 'story' ? this.tale.stage() : null;
     const talk = (mode === 'dialogue' || mode === 'lesson') && this.talk ? this.info(this.talk) : stage2 ? ('npc' in stage2 ? this.info({ kind: 'npc', id: stage2.npc }) : stage2) : null;
-    if (mode === 'room' && this.room) {
+    if (shot) {
+      // the photo is a square in the middle of the free part of the screen
+      tx = shot.x; ty = shot.y; tz = shot.z; yaw = shot.yaw; range = 11;
+      dist = (shot.size * this.h) / (2 * tanH * Math.min(freeW, freeH));
+      pitch = this.photo.over(tx, ty, tz, yaw, shot.pitch, dist);
+    } else if (mode === 'room' && this.room) {
       const rc = this.room.cameraFor(fov, aspect, this.w, this.h, ins);
       tx = rc.tx; ty = rc.ty; tz = rc.tz; dist = rc.dist; pitch = rc.pitch; yaw = rc.yaw; range = rc.range;
       this.roomHalf.set(rc.halfW, rc.halfH);
@@ -1636,8 +1703,8 @@ class WorldImpl implements World {
       const big = this.isl ? this.wheelScene.near(dt, this.isl, p, Number(this.propParams.town_wheel?.stage ?? 0), this.camSnap) : 0;
       if (big > 0.002) { pitch = lerp(pitch, 0.3, big); ty += 1.3 * big; dist *= 1 + (portrait ? 0.75 : 0.8) * big; offY = lerp(offY, portrait ? 0.05 : 0.01, big); } // (and the player stays above the cards of the HUD)
     }
-    const k = this.camSnap ? 1 : 1 - Math.exp(-(mode === 'explore' ? 7 : 4.5) * dt);
-    const ks = this.camSnap ? 1 : 1 - Math.exp(-3.6 * dt);
+    const k = this.camSnap ? 1 : 1 - Math.exp(-(shot ? this.photo.quick : mode === 'explore' ? 7 : 4.5) * dt);
+    const ks = this.camSnap ? 1 : 1 - Math.exp(-(shot ? this.photo.quick : 3.6) * dt);
     this.camT.x += (tx - this.camT.x) * k; this.camT.z += (tz - this.camT.z) * k; this.camT.y += (ty - this.camT.y) * ks;
     this.camD += (dist - this.camD) * ks; this.camP += (pitch - this.camP) * ks; this.camYaw = angleDelta(0, this.camYaw + angleDelta(this.camYaw, yaw) * ks);
     const ox = (ins.left - ins.right) / 2, oy = (ins.top - ins.bottom) / 2 + offY * this.h;
@@ -1703,6 +1770,14 @@ class WorldImpl implements World {
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       return;
     }
+    if (this.modeV === 'photo' && this.ptr && !this.pinch && e.pointerId !== this.ptr.id && this.inputOn) {
+      // a second finger: the two of them come closer or go further
+      const q = this.ptr;
+      this.pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, d0: Math.max(24, Math.hypot(e.clientX - q.x, e.clientY - q.y)), z0: this.photo.closeness, cx: 0, cy: 0, px: 0, py: 0 };
+      q.stick = true;
+      try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      return;
+    }
     const hands = this.modeV === 'spotgame' ? this.show?.hands : undefined;
     if (hands) {
       const r = this.inputOn && (e.pointerType !== 'mouse' || e.button === 0) ? this.rayAt(e.clientX, e.clientY) : null;
@@ -1743,7 +1818,7 @@ class WorldImpl implements World {
       try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
       return;
     }
-    const libMode = this.modeV === 'library' || this.modeV === 'gift';
+    const libMode = this.modeV === 'library' || this.modeV === 'gift' || this.modeV === 'photo';
     if (!studio && !petMode && !libMode && (!this.inputOn || this.modeV !== 'explore')) return;
     if ((petMode || libMode) && !this.inputOn) return;
     this.rubbed = 0;
@@ -1763,6 +1838,7 @@ class WorldImpl implements World {
     if (pin && q && (e.pointerId === pin.id || e.pointerId === q.id)) {
       if (e.pointerId === pin.id) { pin.x = e.clientX; pin.y = e.clientY; } else { q.x = e.clientX; q.y = e.clientY; }
       const d = Math.hypot(pin.x - q.x, pin.y - q.y);
+      if (this.modeV === 'photo') { this.photo.come(pin.z0 + Math.log2(d / pin.d0) * 0.36); this.emit('photoNear', { k: this.photo.closeness }); return; }
       this.roomZoomAt(pin.z0 * (d / pin.d0), pin.z0, pin.px, pin.py, pin.cx, pin.cy, (pin.x + q.x) / 2, (pin.y + q.y) / 2, true);
       return;
     }
@@ -1810,6 +1886,12 @@ class WorldImpl implements World {
       return;
     }
     if (this.modeV === 'race') { q.x = e.clientX; q.y = e.clientY; this.racing?.move(e.clientX, this.w); return; }
+    if (this.modeV === 'photo') {
+      if (!q.stick && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) > 9) q.stick = true;
+      if (q.stick) this.photo.drag(e.clientX - q.x, e.clientY - q.y);
+      q.x = e.clientX; q.y = e.clientY;
+      return;
+    }
     if (this.modeV === 'pet') {
       // a finger moving over the pet rubs it (soap in the bath, a caress any other time)
       const step = Math.hypot(e.clientX - q.x, e.clientY - q.y);
@@ -1874,6 +1956,11 @@ class WorldImpl implements World {
       if (hit) this.emit('libraryTap', hit);
       return;
     }
+    if (this.modeV === 'photo') {
+      const r = !q.stick && e.type === 'pointerup' && e.timeStamp - q.t0 < 600 ? this.rayAt(e.clientX, e.clientY) : null, hit = r && this.photo.tap(r);
+      if (hit) this.emit('photoTap', hit);
+      return;
+    }
     if (this.modeV === 'gift') {
       const r = !q.stick && e.type === 'pointerup' && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) < 24 ? this.rayAt(e.clientX, e.clientY) : null;
       if (r && this.wrapping?.hit(r)) { this.wrapping.nudge(); this.emit('giftTouch', undefined); }
@@ -1891,8 +1978,9 @@ class WorldImpl implements World {
   };
 
   private onWheel = (e: WheelEvent): void => {
-    if (this.modeV !== 'room' || !this.inputOn || this.pinch) return;
+    if ((this.modeV !== 'room' && this.modeV !== 'photo') || !this.inputOn || this.pinch) return;
     e.preventDefault();
+    if (this.modeV === 'photo') { this.photo.come(this.photo.closeness - e.deltaY * 0.0011); this.emit('photoNear', { k: this.photo.closeness }); return; }
     this.roomZoomAt(this.roomZoomTo * Math.exp(-e.deltaY * 0.0016), this.roomZoomTo, this.roomPanTo.x, this.roomPanTo.y, e.clientX, e.clientY, e.clientX, e.clientY, false);
   };
 

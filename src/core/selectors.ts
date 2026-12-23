@@ -42,7 +42,7 @@ import { familyStars, lighthouseGlow, teamMilestones, type TeamMilestoneView } f
 import { collectionProgress, type CollectionProgress } from './wardrobe';
 import { scheduledTasks, streakMilestone } from './streak';
 import { bonusStarsLeft, pendingApprovals, type ApprovalItem } from './family';
-import { createNullLearning } from './learning';
+import { createNullLearning, startedNow } from './learning';
 import { createRng, seedFrom } from './util/rng';
 import { addDays, dayKey, isDayKey, isQuietHour } from './util/time';
 import { CLOUD_TEXT, isCopy } from './cloud/state';
@@ -460,6 +460,8 @@ export interface StudyPlanInfo {
   limits: { sessionsPerDay: { min: number; max: number }; questionsPerSession: { min: number; max: number } };
   /** Played on this device (false = a copy: the change travels to its device). */
   here: boolean;
+  /** Packs a parent started without waiting for the one before (which packs wait: `app.learning.packWaitsFor`). */
+  startedNow: PackId[];
 }
 
 export function studyPlanInfo(save: SaveFile, _env: SelectorEnv, pid: ProfileId): StudyPlanInfo | null {
@@ -479,6 +481,7 @@ export function studyPlanInfo(save: SaveFile, _env: SelectorEnv, pid: ProfileId)
       questionsPerSession: { min: c.questionsMin, max: c.questionsMax },
     },
     here: !isCopy(save, pid),
+    startedNow: Object.keys(packs).filter(id => startedNow(p, id)),
   };
 }
 
@@ -2128,3 +2131,8 @@ export function present(save: SaveFile, env: SelectorEnv, pid: ProfileId, letter
     thanks: (env.data.gifts?.thanks ?? []).map((_, i) => thanksText(env.data, i, item)),
   };
 }
+
+// ───────────── Modo foto ─────────────
+
+/** The frames of the Modo foto, in order: the player's, and how the others are got (core/photo.ts). */
+export { photoFrames, type PhotoFrameInfo } from './photo';

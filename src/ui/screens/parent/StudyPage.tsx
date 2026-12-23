@@ -15,7 +15,7 @@ import { subjectIcon, subjectTone } from '../lesson/shared';
 import { Choices, Note, Section, notify } from './common';
 import {
   booksLine, canSwitchOff, capNote, groupPacks, lessonsText, minutesText, nextLine, packOn, packsOnCount, perDayHint, perDayToast,
-  questionsText, reportView, subjectName, todayLine,
+  questionsText, reportView, startNowToast, subjectName, todayLine, waitLine, waitToast,
 } from './studyText';
 
 /** Re-render when study content arrives or changes (packs load after launch). */
@@ -105,6 +105,15 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
       ? { text: `${pack.title}: en el plan de ${name}`, icon: 'check', tone: 'leaf' }
       : { text: `${pack.title}: fuera del plan`, icon: 'close', tone: 'sky' });
   };
+  // a subject that waits for another one: started now, or back to waiting its turn
+  const startNow = (pack: ContentPack, before: string, on: boolean): void => {
+    if (!save({ now: { [pack.id]: on } })) return;
+    const day = app.game.store.get().profiles[pid]?.day;
+    const today = !!day && day.day === app.game.env().day && day.quests.some(q => q.kind === 'study' && q.packId === pack.id && q.status === 'open');
+    notify(on
+      ? { text: startNowToast(pack.title, today), icon: 'check', tone: 'leaf' }
+      : { text: waitToast(pack.title, before), icon: 'calendar', tone: 'sky' });
+  };
   const allowMore = (): void => {
     if (app.ok(app.actions.setOptions({ maxStudyQuestsPerDay: info.sessionsPerDay })) === null) return;
     notify({ text: `Ahora pueden tener hasta ${lessonsText(info.sessionsPerDay).toLowerCase()} al día`, icon: 'check', tone: 'leaf' });
@@ -180,11 +189,24 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
                     const locked = on && !canSwitchOff(info.packs, known, p.id, info.sessionsPerDay);
                     const sel = info.packs[p.id];
                     const some = Array.isArray(sel) && sel.length > 0 && sel.length < p.units.length;
+                    // the subject it would wait for if nobody had started it
+                    const beforeId = on ? app.learning.packWaitsFor(profile, p.id, { unstarted: true }) : null;
+                    const before = beforeId ? packs.find(x => x.id === beforeId)?.title : undefined;
+                    const now = info.startedNow.includes(p.id);
+                    const begun = !!before && Object.keys(profile.learning.items).some(k => k.startsWith(`${p.id}/`));
                     const hint = [subjectName(p.subject), p.grade, some ? 'Algunas unidades' : ''].filter(Boolean).join(' · ');
                     return (
                       <li key={p.id} class={cx('s-parent-study__pack', `tone-${subjectTone(p.subject)}`, on && 'is-on')}>
                         <Toggle icon={subjectIcon(p.subject)} label={p.title} hint={hint} checked={on} onChange={v => toggle(p, v)} />
                         {locked && <span class="s-parent-study__lock"><Icon name="lock" size={18} />Es la única materia encendida</span>}
+                        {before && (
+                          <div class="s-parent-study__wait">
+                            <span class={cx('s-parent-study__wait-line', now && 'is-now')}><Icon name={now ? 'check' : 'calendar'} size={22} />{now ? 'En marcha' : waitLine(before, begun)}</span>
+                            <Button variant="secondary" size="md" aria-label={`${now ? 'Que espere' : 'Empezar ya'}: ${p.title}`} onClick={() => startNow(p, before, !now)}>
+                              {now ? 'Que espere' : 'Empezar ya'}
+                            </Button>
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -233,6 +255,7 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
             {report.notStarted.length > 0 && (
               <p class="s-parent__muted">Aún sin empezar: {report.notStarted.join(', ')}.</p>
             )}
+            {report.waiting.map(t => <p key={t} class="s-parent__muted">{t}</p>)}
             {report.together.length > 0 && (
               <div class="s-parent-study__together">
                 <b>Para repasar juntos</b>

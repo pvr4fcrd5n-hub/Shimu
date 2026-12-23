@@ -204,7 +204,9 @@ function studyAsks(p: Profile, rng: Rng, packs: readonly ContentPack[]): Ask[] {
         if (q.type !== 'mcq' || q.passage || q.autoSay || q.prompt.length > C.promptMax || ODD.test(q.prompt)) continue;
         if (q.visual && (q.visual.kind !== 'emoji' || [...q.visual.value].length > 2)) continue;
         const all = q.options.map(textOf), good = all[q.answer] ?? '';
-        const bad = [...new Set(all.filter((t, i) => i !== q.answer && fits(t) && t !== good))];
+        // (answers that differ only in their capitals cannot be told apart at speed, nor by ear)
+        const low = all.map(t => t.toLowerCase());
+        const bad = all.filter((t, i) => i !== q.answer && fits(t) && low[i] !== good.toLowerCase() && low.indexOf(low[i]!) === i);
         if (!fits(good) || bad.length < 2 || all.some(t => ODD.test(t))) continue;
         const key = `${pack.id}/${q.id}`, lang = q.lang ?? pack.promptLang;
         const [a, b] = rng.shuffle(bad);

@@ -8,7 +8,7 @@ import { useContext, useEffect, useMemo, useReducer, useRef, useState } from 'pr
 import type { EventOf } from '../../core/events';
 import type { Game, GameActions, Result } from '../../core/game';
 import type { SelectorEnv } from '../../core/selectors';
-import type { GameEvent, Profile, ProfileId, SaveFile, SessionPlan } from '../../core/types';
+import type { GameEvent, IslandId, Profile, ProfileId, SaveFile, SessionPlan } from '../../core/types';
 import type { LearningEngine } from '../../core/learning';
 import type { CloudClient } from '../../core/cloud';
 import type { ThumbRequest, WorldApi } from '../../engine/api';
@@ -47,6 +47,36 @@ export interface App {
   content: ContentApi;
   /** Lesson drafts (UI-local, never in the save file): resume a lesson after the app was closed. */
   drafts: LessonDrafts;
+  /** The photos of Modo foto: kept on this device only, never in the save file nor in the family cloud. */
+  photos: PhotoShelf;
+}
+
+/** A photo on the shelf. The picture is asked for apart (`PhotoShelf.url`). */
+export interface PhotoInfo {
+  id: string;
+  profile: ProfileId;
+  /** When it was taken (ms), on which island and, when there was one near, by which place ("Muelle"). */
+  at: number;
+  island: IslandId;
+  place: string | null;
+  /** Who is in it besides the player, with the names they had that day. */
+  who: string[];
+}
+
+export interface PhotoShelf {
+  /** 'loading' until the device's shelf was read; 'memory' = nothing can be kept here (a private window): photos last until the game is closed. */
+  state(): 'loading' | 'ready' | 'memory';
+  /** How many each player can keep. */
+  readonly max: number;
+  /** A player's photos, the newest first. */
+  list(profile: ProfileId): readonly PhotoInfo[];
+  /** Keep a photo: `picture` (JPEG, 1080 px) and a `small` one for the pages (JPEG, 360 px). 'full' = the player has `max` already; 'space' = the device has no room. */
+  add(photo: Omit<PhotoInfo, 'id'>, picture: Blob, small: Blob): Promise<{ ok: true; photo: PhotoInfo } | { ok: false; why: 'full' | 'space' }>;
+  /** An address for an <img>, or null when the photo is gone. The shelf makes and forgets them. */
+  url(id: string, size: 'small' | 'full'): Promise<string | null>;
+  remove(id: string): Promise<void>;
+  /** Called after every change. Returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
 }
 
 /**
@@ -129,6 +159,14 @@ export function useUi<T>(select: (s: UiState) => T): T {
     return app.ui.subscribe(sync);
   }, [app]);
   return value;
+}
+
+/** A player's photos, the newest first; draws again when the shelf changes. */
+export function usePhotos(profile: ProfileId | null): readonly PhotoInfo[] {
+  const { photos } = useApp();
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => photos.subscribe(() => bump(0)), [photos]);
+  return profile ? photos.list(profile) : [];
 }
 
 /** Listen to a game event while the component is mounted. */

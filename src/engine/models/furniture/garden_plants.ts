@@ -399,7 +399,8 @@ defineModels({
       update(0, 0);
       return { obj: grp, update };
     };
-    return { hard: h, soft: s, dyn };
+    // (a lesson that counts ducks has its pond without one)
+    return p.duck === 0 ? { hard: h, soft: s } : { hard: h, soft: s, dyn };
   },
 
   ga_fountain: (p): Model => {

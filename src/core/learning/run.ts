@@ -1,7 +1,8 @@
 /**
  * The lesson flow: a pure state machine the lesson screen drives (docs/LEARNING.md §5).
  *
- * Steps: the plan's teach cards one at a time, then its questions. One answer per presentation.
+ * Steps: the plan's teach cards one at a time, then its questions (a lesson with two new skills shows
+ * the second one's cards half-way: `plan.teachAt`). One answer per presentation.
  * 'learn'/'review': a miss shows the right answer (+ `explain`) and the item comes back after
  * LEARNING_CONFIG.run.comebackGap other steps (or at the end), at most maxComebacks times, so a
  * session always ends. Hints only in 'learn'/'review'; a hint makes the answer not first-try.
@@ -16,14 +17,19 @@ import type { SkillRef } from './api';
 import { checkAnswer } from './check';
 import { LEARNING_CONFIG } from './config';
 import { presentQuestion, type Presentation } from './present';
+import { gapsOf, sheetOf, type SheetGap } from './sheet';
 import { createRng, seedFrom } from '../util/rng';
 
 export type RunStep =
   | {
     kind: 'teach';
-    /** Index in plan.teach and its length. */
+    /** Index in plan.teach. */
     index: number;
-    total: number;
+    /** Its place among the cards shown together (from 0), and how many those are. */
+    part: number;
+    parts: number;
+    /** These cards come in the middle of the lesson: a second skill. */
+    midway: boolean;
     card: TeachCard;
     /** The skill this card teaches (when known). */
     skill?: SkillRef;
@@ -34,10 +40,14 @@ export type RunStep =
     kind: 'question';
     /** Index of the item in plan.items. */
     index: number;
+    /** Teach cards passed so far. */
+    cards: number;
     item: SessionItem;
     presentation: Presentation;
     /** The text the question is about (plan.passages), shown above it. */
     passage?: Passage;
+    /** The passage is a sheet with gaps: what each one shows now (`sheetOf`), in reading order. */
+    sheet?: SheetGap[];
     /** 0 the first time, then 1, 2 for comebacks. */
     comeback: number;
     /** A hint can be asked for now. */
@@ -202,7 +212,11 @@ function makeRun(plan: SessionPlan, s: RunSnapshot): SessionRun {
   const exam = plan.mode === 'exam';
   const cfg = LEARNING_CONFIG.run;
 
-  const inTeach = () => s.teachIndex < plan.teach.length;
+  /** The item a card comes before: 0, the start of the lesson. */
+  const cardAt = (i: number): number => plan.teachAt?.[i] ?? 0;
+  /** A card is next: those of the start, or the next ones when their question is about to come for the first time. */
+  const inTeach = () => s.teachIndex < plan.teach.length && !s.answered
+    && (!s.queue.length || cardAt(s.teachIndex) <= 0 || s.queue[0] >= cardAt(s.teachIndex));
   const ensurePresentation = () => {
     if (inTeach() || !s.queue.length || s.presentation) return;
     const idx = s.queue[0];
@@ -211,12 +225,28 @@ function makeRun(plan: SessionPlan, s: RunSnapshot): SessionRun {
   };
   ensurePresentation();
 
+  /** The answers given so far, by plan item; not the one of a question that waits for its answer (again). */
+  const given = (): Map<number, unknown> => {
+    const out = new Map<number, unknown>();
+    s.items.forEach((st, i) => { if (st.presentations > 0 && (i !== s.queue[0] || s.answered)) out.set(i, st.given); });
+    return out;
+  };
+  /** The sheet with gaps a queued question belongs to. */
+  const sheetId = (i: number | undefined): string | undefined => {
+    const id = i === undefined ? undefined : plan.items[i]!.question.passage;
+    return id && gapsOf(plan.passages?.find(p => p.id === id)?.text).length ? id : undefined;
+  };
+
   const current = (): RunStep => {
     if (inTeach()) {
       const i = s.teachIndex;
       const owner = s.teachOwners[i] ?? undefined;
       const lastOfSkill = !!owner && s.teachOwners[i + 1] !== owner;
-      return { kind: 'teach', index: i, total: plan.teach.length, card: plan.teach[i], ...(owner ? { skill: owner } : {}), lastOfSkill };
+      const together = plan.teach.map((_, k) => k).filter(k => cardAt(k) === cardAt(i));
+      return {
+        kind: 'teach', index: i, part: together.indexOf(i), parts: together.length, midway: cardAt(i) > 0,
+        card: plan.teach[i], ...(owner ? { skill: owner } : {}), lastOfSkill,
+      };
     }
     if (!s.queue.length) return { kind: 'done' };
     ensurePresentation();
@@ -225,12 +255,15 @@ function makeRun(plan: SessionPlan, s: RunSnapshot): SessionRun {
     const st = s.items[idx];
     const passageId = item.question.passage;
     const passage = passageId ? plan.passages?.find(p => p.id === passageId) : undefined;
+    const sheet = passage && sheetOf(plan, idx, given());
     return {
       kind: 'question',
       index: idx,
+      cards: s.teachIndex,
       item,
       presentation: s.presentation!,
       ...(passage ? { passage } : {}),
+      ...(sheet?.length ? { sheet } : {}),
       comeback: Math.max(0, st.presentations - (s.answered ? 1 : 0)),
       hintAvailable: !exam && !!item.question.hint && !s.hintUsed && !s.answered,
       hintUsed: s.hintUsed,
@@ -253,7 +286,12 @@ function makeRun(plan: SessionPlan, s: RunSnapshot): SessionRun {
       if (!s.queue.length) return current();
       if (!s.answered) return current(); // a question must be answered first
       const idx = s.queue.shift()!;
-      if (s.pendingComeback) s.queue.splice(Math.min(cfg.comebackGap, s.queue.length), 0, idx);
+      if (s.pendingComeback) {
+        let at = Math.min(cfg.comebackGap, s.queue.length);
+        // never in the middle of a sheet with gaps: its questions go one after another
+        while (at > 0 && at < s.queue.length && sheetId(s.queue[at]) && sheetId(s.queue[at]) === sheetId(s.queue[at - 1])) at++;
+        s.queue.splice(at, 0, idx);
+      }
       s.pendingComeback = false;
       s.answered = null;
       s.hintUsed = false;

@@ -501,6 +501,7 @@ function IslandList({ quests, here }: { quests: IslandQuest[]; here: string }) {
           const away = q.island !== here;
           const status = kitStatus(q.status);
           const settled = status !== 'open';
+          const photo = q.goal.type === 'photo'; // its button opens the camera right there
           return (
             <div key={q.id} class={cx('s-quests__card', `is-${status}`, settled && 'is-settled')} style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
               <QuestCard
@@ -512,9 +513,9 @@ function IslandList({ quests, here }: { quests: IslandQuest[]; here: string }) {
                 rewards={rewardChips(q.reward)}
                 status={status}
                 progress={status === 'open' && q.target > 1 ? { value: q.progress, max: q.target } : undefined}
-                primaryLabel={away ? 'Volar' : '¡Vamos!'}
-                primaryIcon={away ? 'balloon' : 'explore'}
-                onPrimary={() => (away ? app.ui.open('map') : app.ui.home())}
+                primaryLabel={away ? 'Volar' : photo ? 'Tomar foto' : '¡Vamos!'}
+                primaryIcon={away ? 'balloon' : photo ? 'camera' : 'explore'}
+                onPrimary={() => { if (away) app.ui.open('map'); else { app.ui.home(); if (photo) app.ui.open('photo', {}); } }}
                 class={settled ? 's-quests__settled' : undefined}
               />
             </div>

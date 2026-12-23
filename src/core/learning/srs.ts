@@ -3,10 +3,11 @@
  *  - a new item right at first try → box 2 (it was already known);
  *  - otherwise right at first try → one box up (max 4);
  *  - a miss (wrong, or right only after a hint / another try) → box 1;
- *  - due = day + intervals[box]; an item is due when due <= today.
+ *  - due = day + intervals[box] (`restDays`: in the last box, longer each time it is right again);
+ *    an item is due when due <= today.
  */
 import type { DayKey, ItemMastery, LearningState, Ms } from '../types';
-import { addDays } from '../util/time';
+import { addDays, diffDays } from '../util/time';
 import { LEARNING_CONFIG } from './config';
 
 const C = LEARNING_CONFIG.srs;
@@ -24,19 +25,34 @@ export function nextBox(m: ItemMastery | undefined, ok: boolean, firstTry: boole
   return Math.min(C.maxBox, (m!.box ?? 0) + 1) as ItemMastery['box'];
 }
 
+/** Days an item rests after the answer that left it like this. */
+export function restDays(m: Pick<ItemMastery, 'box' | 'run'>): number {
+  if (m.box < C.maxBox) return C.intervals[m.box] ?? C.intervals[C.missBox];
+  // it climbs one box per right answer, so it reaches the last one with a run of maxBox - 1
+  const again = Math.max(0, Math.min(C.mastered.length - 1, m.run - (C.maxBox - 1)));
+  return C.mastered[again]!;
+}
+
+/** Days since an item was last answered (it is due that many days after its rest began). */
+export const daysSince = (m: ItemMastery, day: DayKey): number => diffDays(m.due, day) + restDays(m);
+
+/** Its last answer was a miss, and it is waiting to be asked again. */
+export const isMissed = (m: ItemMastery | undefined, day: DayKey): boolean => isDue(m, day) && m!.box <= C.missBox;
+
 /** Record one answered item (call once per item per session: its first presentation). */
 export function recordAnswer(learning: LearningState, key: string, ok: boolean, firstTry: boolean, day: DayKey, now: Ms): void {
   if (!learning.items) learning.items = {};
   const prev = learning.items[key];
   const box = nextBox(prev, ok, firstTry);
   const good = ok && firstTry;
+  const run = good ? (prev?.run ?? 0) + 1 : 0;
   const next: ItemMastery = {
     box,
-    due: addDays(day, C.intervals[box]),
+    due: addDays(day, restDays({ box, run })),
     seen: (prev?.seen ?? 0) + 1,
     right: (prev?.right ?? 0) + (good ? 1 : 0),
     wrong: (prev?.wrong ?? 0) + (good ? 0 : 1),
-    run: good ? (prev?.run ?? 0) + 1 : 0,
+    run,
     last: now,
   };
   learning.items[key] = next;

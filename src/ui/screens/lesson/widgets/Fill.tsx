@@ -8,6 +8,17 @@ import { cx, uiSound } from '../../../kit';
 import { Tile } from '../shared';
 import type { WidgetProps } from './types';
 
+/** The marks that touch a gap stay on its line: `R,[   ],` never leaves a comma to start the next one. */
+const OPENS = /["“‘«(¿¡]+$/, CLOSES = /^[.,;:!?…'’"”»)]+/;
+function pieces(parts: readonly string[]): { text: string; open: string; close: string }[] {
+  return parts.map((part, i) => {
+    const mine = i > 0 ? CLOSES.exec(part)?.[0].length ?? 0 : 0, text = part.slice(mine);
+    if (i === parts.length - 1) return { text, open: '', close: '' };
+    const open = OPENS.exec(text)?.[0] ?? '';
+    return { text: open ? text.slice(0, -open.length) : text, open, close: CLOSES.exec(parts[i + 1])?.[0] ?? '' };
+  });
+}
+
 export function FillWidget({ p, big, locked, result, onChange }: WidgetProps<'fill'>) {
   const blanks = Math.max(0, p.parts.length - 1);
   const [slots, setSlots] = useState<(number | null)[]>(() => Array(blanks).fill(null));
@@ -39,10 +50,10 @@ export function FillWidget({ p, big, locked, result, onChange }: WidgetProps<'fi
   return (
     <div class={cx('s-lfill', big && 's-lfill--big', !bank && 's-lfill--typed')}>
       <p class="s-lfill__text" lang={undefined}>
-        {p.parts.map((part, i) => (
+        {pieces(p.parts).map(({ text, open, close }, i) => (
           <span key={i}>
-            {part && <span class="s-lfill__part">{part}</span>}
-            {i < blanks && (showRight ? (
+            {text && <span class="s-lfill__part">{text}</span>}
+            {i < blanks && <span class="s-lfill__keep">{open}{showRight ? (
               <span class={cx('s-lfill__slot is-filled', 'is-right')}>
                 <span class="s-ltile__face">{showRight[i]}</span>
               </span>
@@ -56,7 +67,7 @@ export function FillWidget({ p, big, locked, result, onChange }: WidgetProps<'fi
                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck={false} enterkeyhint="done"
                 size={Math.max(4, Math.min(14, (typed[i] ?? '').length + 2))}
                 onInput={e => type(i, (e.currentTarget as HTMLInputElement).value)} />
-            ))}
+            )}{close}</span>}
           </span>
         ))}
       </p>

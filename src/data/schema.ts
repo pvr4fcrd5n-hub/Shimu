@@ -161,7 +161,12 @@ export interface Catalogs {
   dyes?: DyeDef[];
   /** Regalos: papers, ribbons, bows and phrases (src/data/gifts.ts). Optional like the others: without it a present has no words. */
   gifts?: GiftCatalog;
+  /** The frames of the Modo foto (src/data/photo.ts). Optional like the others: without it there are none. */
+  photoFrames?: readonly PhotoFrameDef[];
 }
+
+/** A frame for a photo, and how it is got: from the start, by opening an island, with pearls, by ending the story, or while the holidays last. */
+export interface PhotoFrameDef { id: string; name: string; en: string; from: 'start' | { island: IslandId } | { pearls: number } | 'story' | 'fiesta' }
 
 export type PaperPattern = 'rayas' | 'lunares' | 'estrellas' | 'corazones' | 'flores' | 'olas' | 'cuadros' | 'papel_picado' | 'copos' | 'coronas';
 /** A wrapping paper. Its id travels between devices and stays in saves: never rename or reuse one (ribbons and bows the same). */

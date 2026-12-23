@@ -3,6 +3,7 @@
  *   Hallazgos    every find by kind; found ones with picture, Spanish name and the English word
  *                (tap = hear it), missing ones as silhouettes with the island where they live;
  *                the last two draw their own: Constelaciones (Gran Telescopio) and Gemas (./album/GemsSection.tsx)
+ *   Fotos        the photos of the Modo foto kept on this device (./album/PhotosTab.tsx)
  *   Colecciones  sets of 4 outfit pieces; a complete set is claimed once (`claimCollection`)
  *   Estampas     the milestone stickers, earned ones shiny, the rest with how to earn them
  *   Secretos     only once something was found (./album/SecretsTab.tsx)
@@ -17,9 +18,10 @@ import { ThingTile } from './bag/things';
 import { ConstellationArt } from './telescope/ConstellationArt';
 import { GemsSection } from './album/GemsSection';
 import { SecretsTab } from './album/SecretsTab';
+import { PhotosCount, PhotosTab } from './album/PhotosTab';
 import './Album.css';
 
-type Tab = 'finds' | 'collections' | 'stickers' | 'secrets';
+type Tab = 'finds' | 'photos' | 'collections' | 'stickers' | 'secrets';
 
 const TAGS: Record<string, { name: string; icon: IconName; tone: string }> = {
   concha: { name: 'Conchas', icon: 'shell', tone: 'peach' },
@@ -235,6 +237,7 @@ function StickersTab() {
     let how = 'Sigue jugando para ganarla.';
     if (key === 'streak14') how = 'Juega 14 días seguidos.';
     else if (key === 'faro') how = 'Enciendan juntos el Faro de Estrellas.';
+    else if (key === 'fotos') how = 'Guarda 20 fotos en tu Álbum.';
     else if (key.startsWith('friend:')) {
       const npc = app.game.data.npcs[key.slice(7)];
       how = `Llega a 5 corazones con ${npc?.name ?? 'un amigo'}.`;
@@ -268,6 +271,7 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
   const secrets = useSave((s, env) => !!pid && !!secretBook(s, env, pid)?.open, [pid]); // until then nothing says that they exist
   const tabs: TabItem<Tab>[] = [
     { id: 'finds', label: 'Hallazgos', icon: 'shell' },
+    { id: 'photos', label: 'Fotos', icon: 'camera' },
     { id: 'collections', label: 'Colecciones', icon: 'outfits', count: summary.claimable || undefined },
     { id: 'stickers', label: 'Estampas', icon: 'sparkle' },
     ...(secrets ? [{ id: 'secrets' as const, label: 'Secretos', icon: 'eye' as const }] : []),
@@ -279,13 +283,14 @@ function AlbumScreen({ props, close }: ScreenComponentProps<'album'>) {
       iconTone="sky"
       onClose={close}
       class="s-album"
-      tabs={<Tabs items={tabs} value={tab} onChange={setTab} label="Partes del álbum" tone="sky" idBase="s-album" class={cx('t-tabs-fit', secrets && 't-tabs-fit--many s-album__four')} />}
-      headerExtra={tab === 'collections'
+      tabs={<Tabs items={tabs} value={tab} onChange={setTab} label="Partes del álbum" tone="sky" idBase="s-album" class={cx('t-tabs-fit t-tabs-fit--many s-album__four', secrets && 's-album__five')} />}
+      headerExtra={tab === 'photos' ? <PhotosCount /> : tab === 'collections'
         ? <Chip icon="pearl" value={profile?.wallet.pearls ?? 0} label="Perlas" fxTarget="pearl" size="sm" />
         : <span class="s-album__total" aria-label={`Encontraste ${summary.found} de ${summary.total}`}><Icon name="book" size={22} />{summary.found}/{summary.total}</span>}
     >
       <div role="tabpanel" id={`s-album-panel-${tab}`} aria-labelledby={`s-album-tab-${tab}`} class="s-album__panel" key={tab}>
         {tab === 'finds' && <FindsTab section={props.section} />}
+        {tab === 'photos' && <PhotosTab />}
         {tab === 'collections' && <CollectionsTab />}
         {tab === 'stickers' && <StickersTab />}
         {tab === 'secrets' && <SecretsTab />}

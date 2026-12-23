@@ -10,7 +10,7 @@
  * Warnings are advice and never fail.
  *
  * How it runs without installing anything: it imports the real validator,
- * src/core/learning/validate.ts, with Node's built-in TypeScript type stripping (Node >= 22.18,
+ * src/core/learning/validate.ts (and the names of src/data/lessonNames.ts), with Node's built-in TypeScript type stripping (Node >= 22.18,
  * on by default). The engine's sources use extensionless relative imports (`./config`), which Node
  * does not resolve on its own, so a tiny synchronous resolve hook (module.registerHooks) adds ".ts".
  * Keep the validator and everything it imports free of path aliases and of non-erasable syntax
@@ -47,6 +47,8 @@ module.registerHooks({
 });
 
 const { validatePack, validateIndex } = await import(pathToFileURL(join(ROOT, 'src/core/learning/validate.ts')).href);
+// what the 3D pictures may name: the things, people, places and acts of the game
+const { PACK_NAMES } = await import(pathToFileURL(join(ROOT, 'src/data/lessonNames.ts')).href);
 
 const args = process.argv.slice(2);
 const KNOWN = new Set(['--quiet', '--pack']);
@@ -89,7 +91,7 @@ function readJson(file, label) {
 function checkPackFile(file, label) {
   const raw = readJson(file, label);
   if (raw === undefined) return null;
-  const v = validatePack(raw);
+  const v = validatePack(raw, PACK_NAMES);
   report(label, v.warnings ?? [], 'warning');
   if (!v.ok) { report(label, v.errors, 'error'); return null; }
   return v.pack;
@@ -121,12 +123,14 @@ if (packArg >= 0) {
     report('index.json', iv.warnings ?? [], 'warning');
     if (!iv.ok) report('index.json', iv.errors, 'error');
     const entries = Array.isArray(raw.packs) ? raw.packs : [];
+    const after = new Map();
     for (const entry of entries) {
       if (!entry || typeof entry.file !== 'string') continue;
       const file = join(CONTENT, entry.file);
       const label = entry.file;
       const pack = checkPackFile(file, label);
       if (!pack) continue;
+      after.set(pack.id, pack.after);
       const mismatches = [];
       const same = (field, a, b) => { if (a !== b) mismatches.push(`${field} is ${JSON.stringify(a)} in the index but ${JSON.stringify(b)} in the pack`); };
       same('id', entry.id, pack.id);
@@ -138,6 +142,17 @@ if (packArg >= 0) {
       if (entry.grade !== undefined || pack.grade !== undefined) same('grade', entry.grade, pack.grade);
       report(label, mismatches, 'error');
       if (!mismatches.length) ok(`  ✓ ${pack.id} v${pack.version}: ${countPack(pack)}`);
+    }
+    // the order of the packs: whoever waits, waits for one that is listed, and nobody waits in a circle
+    for (const [id, before] of after) {
+      if (!before) continue;
+      if (!after.has(before)) report(id, [`after: ${JSON.stringify(before)} is not in the index, so this pack does not wait`], 'warning');
+      const path = [id];
+      for (let at = before; at; at = after.get(at)) {
+        if (at === id) report(id, [`after: a circle (${[...path, id].join(' → ')}): the first one of the index goes first`], 'warning');
+        if (path.includes(at)) break;
+        path.push(at);
+      }
     }
   }
 }

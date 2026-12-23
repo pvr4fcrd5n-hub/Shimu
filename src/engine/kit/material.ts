@@ -21,6 +21,8 @@ export const FX = {
    * player is from the camera. Only things clearly nearer than the player are cut.
    */
   uHole: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** Nothing lower than this (metres) is cut by that window: the boards or the paving they stand on stay whole. */
+  uHoleY: { value: -1000 },
   /**
    * The light nobody sees ("El secreto del Faro", chapter 9): up to three round places lit by it, each
    * (x, z, radius, strength). 0 = she herself, 1 = the Lentes de Abeja, 2 = the Faro. What answers to it is in
@@ -93,6 +95,7 @@ uniform float uWrap;
 uniform float uRimMul;
 uniform float uSelfGlow;
 uniform vec4 uHole;
+uniform float uHoleY;
 `;
 
 const LAMBERT_PARS = /* glsl */ `
@@ -114,7 +117,7 @@ void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometr
 `;
 
 const FRAG_HOLE = /* glsl */ `
-if ( uHole.z > 0.5 && vViewPosition.z < uHole.w - 1.3 ) {
+if ( uHole.z > 0.5 && vViewPosition.z < uHole.w - 1.3 && cameraPosition.y - dot( viewMatrix[ 1 ].xyz, vViewPosition ) > uHoleY ) {
   float holeD = distance( gl_FragCoord.xy, uHole.xy ) / uHole.z;
   float holeN = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
   if ( holeD < 0.7 + 0.3 * holeN ) discard;
@@ -235,6 +238,7 @@ export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
     shader.uniforms.uRimMul = uRimMul;
     shader.uniforms.uSelfGlow = uSelfGlow;
     shader.uniforms.uHole = FX.uHole;
+    shader.uniforms.uHoleY = FX.uHoleY;
     shader.uniforms.uUltra = FX.uUltra;
     shader.uniforms.uUltraOn = FX.uUltraOn;
     const fur = o.fur ? '#define FUR\n' + (o.fur === 'shell' ? '#define FUR_SHELL\n' : '') : '';
@@ -247,10 +251,10 @@ export function softMaterial(o: SoftOpts = {}): THREE.MeshLambertMaterial {
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS + (fur && FUR_FRAG_PARS) + (o.shade ? '\nuniform sampler2D uShade; uniform float uShadeK;' : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur && FUR_FRAG) + (o.shade ? 'diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.52, 0.55, 0.7 ), texture2D( uShade, vMapUv ).r * uShadeK );' : ''))
       .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_HOLE)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (o.shade ? '' : FRAG_HOLE)) // (the ground is never cut)
       .replace('#include <opaque_fragment>', FRAG_FINISH + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'shimu-soft-5' + (o.fur ?? '') + (o.shade ? 'shade' : '');
+  m.customProgramCacheKey = () => 'shimu-soft-6' + (o.fur ?? '') + (o.shade ? 'shade' : '');
   return m;
 }
 

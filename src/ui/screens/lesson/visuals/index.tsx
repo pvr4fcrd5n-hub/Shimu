@@ -11,10 +11,13 @@ import { ColumnVisual } from './Column';
 import { DotsVisual } from './Dots';
 import { FractionVisual } from './Fraction';
 import { NumberLineVisual } from './NumberLine';
+import { SceneVisual, ThingVisual, WeekVisual, thingName } from './Scene';
 import { EmojiVisual, IconVisual, TextVisual } from './Simple';
 
 export type VisualSize = 'xl' | 'lg' | 'md' | 'sm';
 const PX: Record<VisualSize, number> = { xl: 210, lg: 168, md: 96, sm: 52 };
+/** A small thing in 3D has more to show than an emoji: it gets a little more room. */
+const THING_PX: Record<VisualSize, number> = { xl: 200, lg: 176, md: 112, sm: 68 };
 
 /**
  * A roomy page (a tablet): the lesson goes a size up. The same media query as "tablets: a size up"
@@ -38,7 +41,7 @@ export function useRoomy(): boolean {
 }
 
 export function Visual({ v, size = 'lg', class: cls }: { v: VisualSpec; size?: VisualSize; class?: string }) {
-  const px = Math.round(PX[size] * (useRoomy() ? ROOMY_SCALE : 1));
+  const px = Math.round((v.kind === 'thing' ? THING_PX : PX)[size] * (useRoomy() ? ROOMY_SCALE : 1));
   let body = null;
   switch (v.kind) {
     case 'emoji': body = <EmojiVisual value={v.value} px={px} />; break;
@@ -52,6 +55,9 @@ export function Visual({ v, size = 'lg', class: cls }: { v: VisualSpec; size?: V
       body = size === 'sm' ? <TextVisual value={visualText(v)} px={px} /> : <ColumnVisual op={v.op} a={v.a} b={v.b} solved={v.solved} px={px} />;
       break;
     case 'icon': body = <IconVisual id={v.id} px={px} />; break;
+    case 'thing': body = <ThingVisual is={v.is} px={px} />; break;
+    case 'picture': body = <SceneVisual id={v.id} still={size === 'sm' || size === 'md'} />; break;
+    case 'week': body = <WeekVisual on={v.on} is={v.is} px={px} />; break;
     default: return null;
   }
   return <span class={cx('s-lv', `s-lv--${size}`, `s-lv--${v.kind}`, cls)}>{body}</span>;
@@ -67,6 +73,7 @@ export function visualText(v: VisualSpec | undefined): string {
     case 'dots': return `${v.rows} × ${v.cols}`;
     case 'numberline': return typeof v.mark === 'number' ? String(v.mark) : '';
     case 'column': return `${v.a} ${v.op === 'add' ? '+' : '−'} ${v.b}${v.solved ? ` = ${v.op === 'add' ? v.a + v.b : v.a - v.b}` : ''}`;
+    case 'thing': return thingName(v.is);
     default: return '';
   }
 }

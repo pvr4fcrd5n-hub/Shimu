@@ -1003,6 +1003,21 @@ export const CONFIG = {
       card: { from: '12-10', to: '01-05' },
     },
   },
+
+  // ── Modo foto (core/photo.ts; what each frame costs is with the frames, src/data/photo.ts) ──
+  photo: {
+    /** Most who can stand beside the player: friends and siblings (the pet and Lumi do not count). */
+    guests: 3,
+    /** Friendship for each friend in a photo that is kept, once a day (a talk gives 2 or 4, a gift 3). */
+    friendPoints: 1,
+    /** Sticker (key into `ctx.data.stickers`) for this many kept photos. */
+    sticker: 'fotos',
+    stickerAt: 20,
+    /** Company a "group" Aventura asks for: friends, siblings, the pet and Lumi all count. */
+    group: 3,
+    /** The light of the picture is a night's from this hour on, and until this one. */
+    night: { from: 19.4, to: 5.6 },
+  },
 } as const;
 
 export type Config = typeof CONFIG;

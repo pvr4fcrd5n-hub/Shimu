@@ -134,7 +134,7 @@ export const LAGUNA: IslandDef = {
 
     // ── the quiet beach ──
     { id: 'la_bench_beach', model: 'bench', ...BENCH_BEACH, params: { c0: '#FFD36B' }, label: L('banca', 'bench') },
-    { model: 'parasol', x: -14.6, z: 11.6, label: L('sombrilla', 'umbrella') },
+    { model: 'parasol', x: -14.6, z: 11.6, rot: -1.7, label: L('sombrilla', 'umbrella') },
     lamp(-11.9, 9.4, 'cielo', 0.6),
 
     // ── the fishing pier ──

@@ -12,13 +12,13 @@
  */
 import * as THREE from 'three';
 import type { CritterLook, OutfitSlot } from '../../core/types';
-import type { EmoteName } from '../api';
+import type { EmoteName, PhotoFace } from '../api';
 import { Geo, sg, withDetail, type V3, type Xf } from '../kit/geo';
 import { MAT, SHADE, softMaterial } from '../kit/material';
 import { col, mix, shade, type ColorLike } from '../kit/palette';
 import { Spring, TAU, clamp, clamp01, damp, easeInOut, hash01, lerp, smoothstep } from '../kit/math';
 import { furShell } from '../kit/fur';
-import { CALM, Face, type Mood } from './face';
+import { CALM, Face, MASKS, type Mood } from './face';
 import { HatFit } from './hatfit';
 import { mark, noseGeo, padOf, pawArm, pawLeg, radiusAt, weightOf, within, type Mark } from './sculpt';
 import { SPECIES_DEFS, type Cols, type HeadCtx, type SpeciesDef } from './species';
@@ -35,7 +35,9 @@ export const DIM = {
 export const TORSO: [number, number][] = [[0, 0.068], [0.09, 0.074], [0.16, 0.115], [0.192, 0.19], [0.19, 0.262], [0.17, 0.328], [0.14, 0.39], [0.106, 0.445], [0.08, 0.482]];
 export const TORSO_Z = 0.9;
 
-export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive' | 'no';
+export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive' | 'no'
+  /** Modo foto: held until they are told otherwise (see PHOTO_BEST for the moment a picture is taken at). */
+  | 'pSmile' | 'pWave' | 'pHeart' | 'pStar' | 'pJump' | 'pFly' | 'pHug' | 'pHugMe' | 'pLie' | 'pShy' | 'pView';
 
 interface EmoteDef { dur: number; hold?: boolean; upper?: boolean }
 const EMOTES: Record<EmoteId, EmoteDef> = {
@@ -43,7 +45,14 @@ const EMOTES: Record<EmoteId, EmoteDef> = {
   sad: { dur: 2.4 }, spin: { dur: 0.9 }, talk: { dur: 1.6, upper: true }, nod: { dur: 0.9, upper: true }, surprise: { dur: 0.9 },
   pick: { dur: 0.75 }, push: { dur: 0.95 }, hop: { dur: 0.45 }, give: { dur: 1.0, upper: true }, sleep: { dur: 0, hold: true }, eat: { dur: 1.3, upper: true },
   water: { dur: 1.3 }, bounce: { dur: 0, hold: true }, drive: { dur: 0, hold: true }, no: { dur: 1.2, upper: true },
+  pSmile: { dur: 0, hold: true }, pWave: { dur: 0, hold: true }, pHeart: { dur: 0, hold: true }, pStar: { dur: 0, hold: true }, pJump: { dur: 0, hold: true }, pFly: { dur: 0, hold: true },
+  pHug: { dur: 0, hold: true }, pHugMe: { dur: 0, hold: true }, pLie: { dur: 0, hold: true }, pShy: { dur: 0, hold: true }, pView: { dur: 0, hold: true },
 };
+/** Seconds into a pose that moves when it looks its best: a picture is taken there, whenever the button is pressed. */
+const PHOTO_BEST: Partial<Record<EmoteId, number>> = { pWave: 0.12, dance: 0.4, pJump: 0.5, pStar: 0.5, cheer: 0.25 };
+/** How long a jump for a photo lasts, and how much of it is spent up there. */
+const LEAP = 1.0;
+const leap = (tau: number): number => { const u = (tau % (LEAP * 1.25)) / LEAP; return u >= 1 ? 0 : 1 - Math.pow(Math.abs(u * 2 - 1), 3.2); };
 
 /** What an outfit piece adds to each body part (geometry in that part's space). */
 export interface OutfitPart {
@@ -90,8 +99,8 @@ export interface OutfitPart {
 }
 export type OutfitParts = Partial<Record<OutfitSlot, OutfitPart>>;
 
-type EyeMode = 'open' | 'happy' | 'closed' | 'sad' | 'wide';
-type MouthMode = 'rest' | 'open' | 'o' | 'sad' | 'talk';
+export type EyeMode = 'open' | 'happy' | 'closed' | 'sad' | 'wide';
+export type MouthMode = 'rest' | 'open' | 'o' | 'sad' | 'talk';
 
 interface Pose {
   lift: number; squash: number; lean: number; roll: number; twist: number; spin: number; sit: number;
@@ -99,10 +108,11 @@ interface Pose {
   armLs: number; armLr: number; armRs: number; armRr: number;
   legLs: number; legRs: number; legLr: number; legRr: number;
   ears: number; wag: number; /** Lifts the tail (rad): on a ride it clears the seat. */ tail: number;
+  /** 0 = on its feet … 1 = flat on its tummy, head towards where it looks. */ lie: number;
   eyes: EyeMode; mouth: MouthMode;
 }
-const NUM_KEYS = ['lift', 'squash', 'lean', 'roll', 'twist', 'spin', 'sit', 'headX', 'headY', 'headZ', 'armLs', 'armLr', 'armRs', 'armRr', 'legLs', 'legRs', 'legLr', 'legRr', 'ears', 'wag', 'tail'] as const;
-type NumKey = typeof NUM_KEYS[number];
+const NUM_KEYS = ['lift', 'squash', 'lean', 'roll', 'twist', 'spin', 'sit', 'headX', 'headY', 'headZ', 'armLs', 'armLr', 'armRs', 'armRr', 'legLs', 'legRs', 'legLr', 'legRr', 'ears', 'wag', 'tail', 'lie'] as const;
+export type NumKey = typeof NUM_KEYS[number];
 
 const Z = new THREE.Vector3(0, 0, 1);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -294,11 +304,12 @@ export class Critter {
   /** Mesh resolution the body is built with. */
   readonly detail: number;
 
-  private pose: Pose = { lift: 0, squash: 0, lean: 0, roll: 0, twist: 0, spin: 0, sit: 0, headX: 0, headY: 0, headZ: 0, armLs: 0, armLr: 0, armRs: 0, armRr: 0, legLs: 0, legRs: 0, legLr: 0, legRr: 0, ears: 0, wag: 0, tail: 0, eyes: 'open', mouth: 'rest' };
+  private pose: Pose = { lift: 0, squash: 0, lean: 0, roll: 0, twist: 0, spin: 0, sit: 0, headX: 0, headY: 0, headZ: 0, armLs: 0, armLr: 0, armRs: 0, armRr: 0, legLs: 0, legRs: 0, legLr: 0, legRr: 0, ears: 0, wag: 0, tail: 0, lie: 0, eyes: 'open', mouth: 'rest' };
   private phase = 0; private moveW = 0; private runW = 0;
   private emote: EmoteId | null = null; private emoteT = 0; private emoteW = 0; private emoteHold = false; private emoteEnd: (() => void) | null = null;
   private fading: EmoteId | null = null;
   private nextBlink = 1; private blinkT = 0;
+  private mask: Exclude<PhotoFace, 'auto'> | null = null;
   private lookTarget: THREE.Vector3 | null = null; private lookYaw = 0; private lookPitch = 0; private lookWant = 0;
   private mood: Mood = { ...CALM }; private nextGlance = 0; private glance = 0; private gazeX = 0; private gazeY = 0;
   private earSpring = new Spring(0, 150, 9); private tailSpring = new Spring(0, 90, 8); private squashSpring = new Spring(0, 260, 14);
@@ -319,6 +330,8 @@ export class Critter {
    * both paws are on a handlebar, so what it carries is out of sight; else the carrying arm stays as it is.
    */
   readonly ridePose: { w: number; hands: boolean; keys: Partial<Record<NumKey, number>> } = { w: 0, hands: false, keys: {} };
+  /** The face it keeps, whatever it does (the pictures of the lessons): 'cross' = brows down and a mouth to match. */
+  mien: { eyes?: EyeMode; mouth?: MouthMode; cross?: boolean } | null = null;
   /** At the wheel ('drive'): where it is turned (−1 … 1, right is positive) and how high the arms go up for joy (0 … 1). */
   readonly wheel = { turn: 0, joy: 0 };
   private earRest: [THREE.Euler, THREE.Euler] = [new THREE.Euler(), new THREE.Euler()];
@@ -600,6 +613,29 @@ export class Critter {
   /** World-space point the head turns to (null = look ahead). */
   lookAt(p: THREE.Vector3 | null): void { this.lookTarget = p; }
 
+  /** Modo foto, 'pHug': is there somebody at its left and at its right to put an arm round? */
+  readonly hugs = { l: 1, r: 1 };
+  /** Where the middle of its head is at the best moment of what it is doing (see `still`), from its feet, in its own units. */
+  headBest(out: THREE.Vector3, time: number): THREE.Vector3 {
+    const was = { t: this.emoteT, w: this.emoteW, b: this.blinkT };
+    this.still(time);
+    this.root.updateMatrixWorld(true);
+    this.root.worldToLocal(this.head.getWorldPosition(out));
+    this.emoteT = was.t; this.emoteW = was.w; this.blinkT = was.b;
+    return out;
+  }
+  /** The face somebody asked for, over the one of the moment (null = that one). */
+  wearFace(face: Exclude<PhotoFace, 'auto'> | null): void { this.mask = face; }
+
+  /** Hold still for a picture: the pose at its best moment, eyes open. It moves on with the next `update`. */
+  still(time: number): void {
+    const at = this.emoteT, best = this.emote ? PHOTO_BEST[this.emote] : undefined;
+    if (best !== undefined) this.emoteT = best;
+    this.emoteW = this.emote ? 1 : this.emoteW; this.blinkT = 0;
+    this.update(0, time);
+    this.emoteT = at;
+  }
+
   /** A quick squash (landing, being poked). */
   boing(amount = 0.18): void { this.squashSpring.v -= amount * 14; }
 
@@ -707,6 +743,7 @@ export class Critter {
       this.emoteT += dt;
     }
 
+    if (this.mien) { P.eyes = this.mien.eyes ?? 'open'; P.mouth = this.mien.mouth ?? 'rest'; }
     this.applyPose(dt, t);
     this.applyFace(dt, t);
     this.frame++;
@@ -860,6 +897,91 @@ export class Critter {
         face('happy', k > 0 ? 'open' : 'rest');
         break;
       }
+      // ───── Modo foto ─────
+      case 'pSmile': { // weight on one leg, a paw a little out, the head to that side
+        to('armLr', 0.62 + Math.sin(t * 2.1) * 0.03); to('armRr', 0.36); to('armRs', 0.2);
+        to('headZ', -0.13 + Math.sin(t * 1.1) * 0.02); to('roll', 0.045); to('legLr', 0.12);
+        add('wag', Math.sin(t * 7) * 0.25);
+        face('open', 'open');
+        break;
+      }
+      case 'pWave': { // the paw beside the cheek, not behind it
+        const wv = Math.sin(tau * 9);
+        to('armRr', 2.02 + wv * 0.2); to('armRs', 0.62); to('armLr', 0.42);
+        to('headZ', 0.14); to('roll', -0.04); add('lift', Math.abs(Math.sin(tau * 4.5)) * 0.008); add('wag', Math.sin(t * 9) * 0.3);
+        face('happy', 'open');
+        break;
+      }
+      case 'pHeart': { // both paws round a heart in front of the chest (the photo puts the heart there)
+        const b = Math.sin(tau * 4.2) * 0.04;
+        to('armLs', 1.42 + b); to('armRs', 1.42 + b); to('armLr', -0.16); to('armRr', -0.16);
+        to('headZ', 0.15 + Math.sin(tau * 2.1) * 0.03); to('headX', 0.03); to('lean', -0.04); add('wag', Math.sin(t * 9) * 0.3);
+        face('happy', 'open');
+        break;
+      }
+      case 'pStar': { // a jump, wide open
+        const k = leap(tau), j = clamp01(k * 1.3);
+        to('lift', k * 0.42); add('squash', k > 0.02 ? 0.07 * k : -0.1 * Math.sin((tau % 1.25 - LEAP) / 0.25 * Math.PI));
+        to('armLr', lerp(0.5, 2.02, j)); to('armRr', lerp(0.5, 2.02, j)); to('armLs', 0.12); to('armRs', 0.12);
+        to('legLr', 0.72 * j); to('legRr', 0.72 * j); to('headX', -0.1 * j); add('ears', -0.3 * j); add('wag', Math.sin(t * 15) * 0.4);
+        face('happy', 'open');
+        break;
+      }
+      case 'pJump': { // heels up behind, arms to the sky, tilted
+        const k = leap(tau), j = clamp01(k * 1.3);
+        to('lift', k * 0.5); add('squash', k > 0.02 ? 0.08 * k : -0.1 * Math.sin((tau % 1.25 - LEAP) / 0.25 * Math.PI));
+        to('armLr', lerp(0.5, 2.7, j)); to('armRr', lerp(0.5, 2.35, j)); to('armLs', 0.1); to('armRs', 0.35 * j);
+        to('legLs', -0.95 * j); to('legRs', -0.55 * j); to('legLr', 0.16 * j); to('legRr', 0.3 * j);
+        to('roll', -0.1 * j); to('headZ', 0.13 * j); to('headX', -0.12 * j); add('ears', -0.4 * j); add('wag', Math.sin(t * 15) * 0.4);
+        face('happy', 'open');
+        break;
+      }
+      case 'pFly': { // through the air like somebody with a cape: one fist first
+        const b = Math.sin(tau * 2.4);
+        to('lie', 0.62 + b * 0.02); to('lift', 0.36 + b * 0.045);
+        to('armRs', 2.86); to('armRr', 0.32); to('armLs', 0.5); to('armLr', 0.62);
+        to('legLs', -0.22 + Math.sin(tau * 5) * 0.07); to('legRs', 0.1 - Math.sin(tau * 5) * 0.07); to('legLr', 0.08); to('legRr', 0.08);
+        to('headX', -0.98); to('headZ', -0.06); add('ears', 0.45); add('tail', 0.3); add('wag', Math.sin(t * 6) * 0.2);
+        face('open', 'open');
+        break;
+      }
+      case 'pHug': { // arms round whoever is at each side
+        const b = Math.sin(tau * 2.6);
+        const { l, r } = this.hugs;
+        to('armLr', 0.4 + 0.95 * l); to('armRr', 0.4 + 0.95 * r); to('armLs', -0.42 * l); to('armRs', -0.42 * r);
+        to('roll', b * 0.05); to('headZ', b * 0.07); add('lift', Math.abs(b) * 0.012); add('wag', Math.sin(t * 10) * 0.35);
+        face('happy', 'open');
+        break;
+      }
+      case 'pHugMe': { // nobody at the sides: a hug for oneself
+        const b = Math.sin(tau * 2.2);
+        to('armLs', 1.3); to('armLr', -0.62); to('armRs', 1.1); to('armRr', -0.62);
+        to('roll', b * 0.07); to('headZ', 0.12 + b * 0.05); to('headX', 0.06); to('squash', -0.02); add('wag', Math.sin(t * 6) * 0.25);
+        face('happy', 'rest');
+        break;
+      }
+      case 'pLie': { // on the tummy, chin up on the paws, feet in the air
+        const b = Math.sin(tau * 3.2);
+        to('lie', 1); to('lift', 0);
+        to('armLs', 2.62); to('armRs', 2.62); to('armLr', -0.3); to('armRr', -0.3);
+        to('legLs', -1.42 + b * 0.3); to('legRs', -1.42 - b * 0.3); to('legLr', 0.06); to('legRr', 0.06);
+        to('headX', -1.3 + Math.sin(tau * 1.6) * 0.02); to('headZ', 0.1 + Math.sin(tau * 1.1) * 0.03); add('tail', 0.55); add('wag', Math.sin(t * 6) * 0.35);
+        face('open', 'open');
+        break;
+      }
+      case 'pShy': { // paws together, toes in, looking up from under
+        const b = Math.sin(tau * 1.8);
+        to('armLs', 0.92); to('armRs', 0.92); to('armLr', -0.24); to('armRr', -0.24);
+        to('legLr', -0.05); to('legRr', -0.05); to('twist', b * 0.09); to('headX', 0.1); to('headZ', -0.17 + b * 0.02); add('ears', 0.25);
+        face('open', 'rest');
+        break;
+      }
+      case 'pView': { // seen from behind: there is so much to see
+        to('armLs', -0.12); to('armRs', -0.12); to('armLr', 0.34); to('armRr', 0.34);
+        to('headX', -0.1 + Math.sin(t * 0.7) * 0.02); to('headZ', Math.sin(t * 0.5) * 0.04); to('lift', 0); add('wag', Math.sin(t * 2.6) * 0.3);
+        face('open', 'rest');
+        break;
+      }
       case 'water': {
         const k = Math.sin(clamp01(u * 1.3) * Math.PI);
         to('armRs', 1.35); to('armRr', 0.15 + k * 0.25); to('lean', 0.2 * k); to('headX', 0.18 * k);
@@ -873,9 +995,9 @@ export class Critter {
     const hover = def.hover ?? 0;
     const sq = P.squash + this.squashSpring.step(0, dt);
     const y = hover + P.lift - P.sit * 0.092;
-    this.all.position.y = y;
+    this.all.position.set(0, y + P.lie * 0.115, -P.lie * 0.4);
     this.all.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
-    this.all.rotation.y = P.spin;
+    this.all.rotation.set(P.lie * Math.PI * 0.485, P.spin, 0);
     this.torso.rotation.set(P.lean, P.twist, P.roll);
 
     // head: pose + look-at
@@ -977,6 +1099,12 @@ export class Critter {
     }
     const m = this.mood;
     Object.assign(m, CALM);
+    if (this.mask) { // a face chosen for a photo, whatever the body does
+      Object.assign(m, MASKS[this.mask]);
+      this.gazeX = damp(this.gazeX, 0, 14, dt); this.gazeY = damp(this.gazeY, 0, 10, dt);
+      if (this.dbg?.tau !== undefined || dt <= 0) this.face.set(m); else this.face.update(dt, m, lid, this.gazeX, this.gazeY);
+      return;
+    }
     switch (P.eyes) {
       case 'happy': m.open = 0; m.bend = 0.03; m.shine = 1; break;
       case 'closed': m.open = 0; m.bend = -0.014; break;
@@ -984,7 +1112,7 @@ export class Critter {
       case 'wide': m.size = 1.14; m.shine = 1; m.brow = 0.9; m.browY = 0.016; break;
     }
     if (this.emote === 'think') { m.brow = 0.9; m.browY = 0.008; m.browSlant = 0.14; }
-    if (this.emote === 'push') { m.brow = 0.9; m.browY = -0.004; m.browSlant = 0.42; }
+    if (this.emote === 'push' || this.mien?.cross) { m.brow = 0.9; m.browY = -0.004; m.browSlant = 0.42; }
     switch (P.mouth) {
       case 'open': m.mouth = 1; break;
       case 'o': m.mouth = 0.8; m.round = 1; break;
@@ -995,6 +1123,6 @@ export class Critter {
     if (t > this.nextGlance) { const h = hash01(this.frame * 0.91 + this.seed * 37); this.nextGlance = t + 1.1 + h * 2.6; this.glance = h < 0.45 ? 0 : (h - 0.72) * 3; }
     const gx = clamp(this.lookWant - this.lookYaw, -1, 1) * 0.02 + this.glance * 0.004, gy = this.emote === 'think' ? 0.009 : 0;
     this.gazeX = damp(this.gazeX, gx, 14, dt); this.gazeY = damp(this.gazeY, gy, 10, dt);
-    if (this.dbg?.tau !== undefined) this.face.set(m); else this.face.update(dt, m, lid, this.gazeX, this.gazeY);
+    if (this.dbg?.tau !== undefined || dt <= 0) this.face.set(m); else this.face.update(dt, m, lid, this.gazeX, this.gazeY);
   }
 }

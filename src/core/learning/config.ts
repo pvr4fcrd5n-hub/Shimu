@@ -15,6 +15,11 @@ export interface LearningConfig {
     missBox: 1;
     /** Days until an item is due again, by box (index = box). Box 0 is never stored after an answer. */
     intervals: readonly [number, number, number, number, number];
+    /**
+     * The same in the last box, by how many times in a row it was right there: 1, 2, 3 or more. What is
+     * mastered comes back less and less, so it does not take the place of what is not.
+     */
+    mastered: readonly number[];
     /** Kid-facing mastery level by box: 0 nueva, 1 aprendiendo, 2 casi, 3 dominada. */
     levelByBox: readonly [0, 1, 1, 2, 3];
   };
@@ -23,15 +28,15 @@ export interface LearningConfig {
     maxNewPerSession: number;
     /** The same for a 'grande' player (10 or older): they read faster and are mostly reviewing school work. */
     maxNewPerSessionGrande: number;
-    /** The same in a pack with `pace: 'repaso'` (school work the child already saw), any player. */
-    maxNewPerSessionRepaso: number;
+    /** The same in a pack of school work (`pace`: seen before, or being seen now in class), any player. */
+    maxNewPerSessionSchool: number;
     /**
      * In a 'learn' session (the target brings a new skill) this share of the questions is kept for
      * new items, so due reviews cannot crowd the new skill out (at least room for its first passage group).
      */
     learnNewShare: number;
-    /** The same in a pack with `pace: 'repaso'`: the lesson on a skill is mostly that skill. */
-    learnNewShareRepaso: number;
+    /** The same in a pack of school work (`pace`): the lesson on a skill is mostly that skill. */
+    learnNewShareSchool: number;
     /**
      * In a 'review' session whose skills include one that is not opened yet (plan.openAfter), this
      * share of the questions is kept for its new items, so a pile of due reviews never stops the
@@ -39,11 +44,11 @@ export interface LearningConfig {
      */
     reviewNewShare: number;
     /**
-     * In a 'review' session of a pack with `pace: 'repaso'`, this share is kept for new items while
+     * In a 'review' session of a pack of school work (`pace`), this share is kept for new items while
      * the skills still have some (opened or not): practising a procedure means fresh exercises, not
      * the same few sums again. A whole new passage always fits.
      */
-    reviewNewShareRepaso: number;
+    reviewNewShareSchool: number;
     /** Hard bounds of a session's question count (buildSession clamps the target to these). */
     minQuestions: number;
     maxQuestions: number;
@@ -63,6 +68,12 @@ export interface LearningConfig {
      */
     minDueToLead: number;
     /**
+     * Which skill leads a review: the one that has waited the longest since it was last practised, in
+     * days, and every missed item it has waiting counts as this many days more. (Not the one with the
+     * most items due: a big topic would then lead day after day while the others are never seen.)
+     */
+    missedWaitDays: number;
+    /**
      * A skill counts as opened once this many of its items were seen (or all of them, when it has
      * fewer): the next skill may start then. The rest of a big skill (a generator with a hundred
      * facts) keeps arriving a few at a time with its reviews, so one long skill never holds the
@@ -70,17 +81,29 @@ export interface LearningConfig {
      */
     openAfter: number;
     /**
-     * `openAfter` in a pack with `pace: 'repaso'`: one lesson opens a skill (a 'learn' lesson keeps
-     * `session.learnNewShareRepaso` of its questions for new items, so this must not be more than
+     * `openAfter` in a pack of school work (`pace`): one lesson opens a skill (a 'learn' lesson keeps
+     * `session.learnNewShareSchool` of its questions for new items, so this must not be more than
      * that share of `minQuestions`).
      */
-    openAfterRepaso: number;
+    openAfterSchool: number;
+    /**
+     * A pack with `pace: 'repaso'` opens TWO skills of a unit in one lesson when its last planned
+     * lesson had at least this share right at the first try (what is remembered is only looked at
+     * again; after a lesson with misses they come back first, and one skill at a time is enough).
+     */
+    twoSkillsFrom: number;
+    /**
+     * A pack that waited for another one (`after`) gets this many lessons for each one of the pack
+     * before it: the new book leads, the review of the old one stays alive.
+     */
+    nextPackTurns: number;
     /**
      * New material keeps coming: when a pack's last finished lesson was a review and the pack
      * still has unseen items, its next lesson is an "Aprende" (the skill with new items leads),
      * unless more than this many lessons' worth of the pack's items are due (this × the questions
      * per lesson; then reviews go first until the backlog shrinks). A pack with `pace: 'repaso'`
-     * skips both conditions while it has a skill left to open: every lesson is an "Aprende".
+     * skips both conditions while it has a skill left to open: every lesson is an "Aprende"; one with
+     * `pace: 'clase'` skips the second one (the class goes on): "Aprende", "Repasa", "Aprende"…
      * Picked with tools/sim/planner.sim.test.ts.
      */
     newLeadMaxDueLessons: number;
@@ -172,6 +195,14 @@ export interface LearningConfig {
     dotsMax: number;
     fractionPartsMax: number;
     numberlineMaxTicks: number;
+    /** Warn when a sheet has more gaps than this. */
+    sheetGapsMax: number;
+    /**
+     * 3D pictures (warnings): how many things and people a phone shows at a glance, how near two of them may
+     * stand (characters), the half width and depth of the scene, from what height something floats, and the
+     * things that lie flat (anything may stand on them).
+     */
+    picture: { max: number; apart: number; x: number; z: number; floats: number; flat: readonly string[]; shelter: readonly string[]; heap: number; zoom: { min: number; max: number }; high: { min: number; max: number } };
   };
 }
 
@@ -182,16 +213,17 @@ export const LEARNING_CONFIG: LearningConfig = {
     missBox: 1,
     // short intervals: the children play daily during a 3-week school holiday
     intervals: [0, 1, 2, 5, 12],
+    mastered: [12, 30, 60],
     levelByBox: [0, 1, 1, 2, 3],
   },
   session: {
     maxNewPerSession: 5,
     maxNewPerSessionGrande: 8,
-    maxNewPerSessionRepaso: 8,
+    maxNewPerSessionSchool: 8,
     learnNewShare: 0.5,
-    learnNewShareRepaso: 0.75,
+    learnNewShareSchool: 0.75,
     reviewNewShare: 0.25,
-    reviewNewShareRepaso: 0.5,
+    reviewNewShareSchool: 0.5,
     minQuestions: 1,
     maxQuestions: 40,
   },
@@ -201,8 +233,11 @@ export const LEARNING_CONFIG: LearningConfig = {
     defaultQuestions: 8,
     maxSkillsPerTarget: 3,
     minDueToLead: 3,
+    missedWaitDays: 3,
     openAfter: 12,
-    openAfterRepaso: 4,
+    openAfterSchool: 3,
+    twoSkillsFrom: 0.85,
+    nextPackTurns: 2,
     newLeadMaxDueLessons: 1,
     learnWithinDays: 4,
     busyDueLessons: 5,
@@ -253,6 +288,8 @@ export const LEARNING_CONFIG: LearningConfig = {
     dotsMax: 12,
     fractionPartsMax: 12,
     numberlineMaxTicks: 20,
+    sheetGapsMax: 8,
+    picture: { max: 14, apart: 0.6, x: 4, z: 2, floats: 0.3, flat: ['rug', 'blanket'], shelter: ['table'], heap: 3, zoom: { min: 1, max: 2 }, high: { min: 12, max: 70 } },
   },
 };
 

@@ -1,17 +1,19 @@
-/** True or false: two big cards, labelled in the prompt's language. */
+/** True or false (or yes and no): two big cards, labelled in the prompt's language. */
 import { useState } from 'preact/hooks';
 import { Icon, cx, uiSound } from '../../../kit';
+import { tfWord } from '../shared';
 import type { WidgetProps } from './types';
 
 export function TfWidget({ q, locked, result, promptLang, onChange }: WidgetProps<'tf'>) {
   const [sel, setSel] = useState<boolean | null>(null);
   const en = (q.lang ?? promptLang) === 'en';
+  const yes = q.words === 'yes';
   const opts: { v: boolean; label: string }[] = [
-    { v: true, label: en ? 'True' : 'Verdadero' },
-    { v: false, label: en ? 'False' : 'Falso' },
+    { v: true, label: tfWord(true, en, yes) },
+    { v: false, label: tfWord(false, en, yes) },
   ];
   return (
-    <div class="s-ltf" role="radiogroup" aria-label={en ? 'True or false' : 'Verdadero o falso'}>
+    <div class="s-ltf" role="radiogroup" aria-label={yes ? (en ? 'Yes or no' : 'Sí o no') : en ? 'True or false' : 'Verdadero o falso'}>
       {opts.map(o => {
         const right = result && result.correct === o.v;
         const wrong = result && !result.ok && sel === o.v && !right;

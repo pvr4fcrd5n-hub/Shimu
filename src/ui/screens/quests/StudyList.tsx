@@ -34,9 +34,10 @@ export function StudyList(_: { quests?: StudyQuest[] }) {
   const settled = info.cards.filter(c => c.status !== 'open');
   const draftOf = (c: StudyCard): boolean => !!app.drafts.loadDraft(pid, c.key);
 
-  // extra practice: a pack studied today (taking turns), its skills from today's lessons
-  const packs = [...new Set(info.cards.map(c => c.packId))];
-  const packId = packs[(info.extraLeft + packs.length) % packs.length];
+  // extra practice: a pack studied today (taking turns; not one that waits for another), its skills from today's lessons
+  const me = app.game.store.get().profiles[pid];
+  const packs = [...new Set(info.cards.map(c => c.packId))].filter(id => !me || !app.learning.packWaitsFor(me, id));
+  const packId = packs[(info.extraLeft + packs.length) % packs.length] ?? '';
   const ofPack = info.cards.filter(c => c.packId === packId);
   const practice = {
     packId,
@@ -73,7 +74,7 @@ export function StudyList(_: { quests?: StudyQuest[] }) {
           );
         })}
 
-        {!open.length && (
+        {!open.length && packs.length > 0 && (
           <div class="s-quests__card s-study__card s-study__extra" style={{ animationDelay: '0ms' }}>
             <QuestCard
               icon="star"

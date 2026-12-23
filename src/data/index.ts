@@ -34,6 +34,7 @@ import { SECRET_CATALOG } from './secrets';
 import { CAMPAIGN } from './campaign/chapters';
 import { GIFTS, clothesEnglish } from './gifts';
 import { GRAPES } from './grapes';
+import { PHOTO_FRAMES } from './photo';
 
 const FURNITURE: ItemDef[] = [...FURNITURE_BASE, ...ROOM_FURNITURE], ROOM_STYLES: ItemDef[] = [...ROOM_STYLES_BASE, ...ROOM_LOOKS];
 const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...RIDES, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
@@ -81,6 +82,7 @@ export const CATALOGS: Catalogs = {
   campaign: CAMPAIGN,
   gifts: GIFTS,
   grapes: GRAPES,
+  photoFrames: PHOTO_FRAMES,
 };
 
 /**

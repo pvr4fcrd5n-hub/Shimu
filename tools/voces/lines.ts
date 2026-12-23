@@ -21,6 +21,7 @@ import { CHIMES_HOST, CHIMES_LINES } from '../../src/data/chimes';
 import { BOWL_HOST, BOWL_LINES } from '../../src/data/bowling';
 import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
 import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
+import { PHOTO_CHEESE, PHOTO_FACES, PHOTO_FRAMES, PHOTO_LIGHTS, PHOTO_POSES, PHOTO_WORDS } from '../../src/data/photo';
 import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
 import { TOWN_PROJECTS } from '../../src/data/town';
 import { ISLAND_DEFS } from '../../src/data/islands';
@@ -32,6 +33,7 @@ import { plainText, storyText, textSegs, unnamedText } from '../../src/data/stor
 import type { StoryBody, StoryMeta } from '../../src/data/stories/types';
 import { SPECIES_WORDS } from '../../src/data/stories/words';
 import { INVITE_LINES } from '../../src/ui/screens/lesson/text';
+import { PHOTO_FILTERS } from '../../src/ui/screens/photo/filters';
 import * as spoken from '../../src/ui/spoken';
 
 export type Group = 'cuentos' | 'cine' | 'palabras' | 'lecciones' | 'amigos';
@@ -143,6 +145,10 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   add('amigos', `${GRAPES_HOST}:uvas`, 'en', midnightEn, GRAPES_HOST);
   for (const m of GRAPE_MONTHS) { word('uvas', m.en); word('uvas', m.clueEn); }
   for (const n of Object.values(SKY_NAMES)) word('uvas', n.en);
+  // the camera of the Modo foto: poses, faces, lights, frames, colours and the bubbles in English
+  for (const x of [...PHOTO_POSES, ...PHOTO_FACES, ...PHOTO_LIGHTS, ...PHOTO_FRAMES, ...PHOTO_FILTERS]) word('foto', x.en ?? undefined);
+  for (const w of PHOTO_WORDS) if (w.lang === 'en') word('foto', w.text);
+  word('foto', PHOTO_CHEESE);
 
   // the town's projects, in Castor's words, and the paint pots of the Taller de color
   for (const t of Object.values(TOWN_PROJECTS)) for (const s of t.stages) add('amigos', `${t.builder}:rueda`, 'es', s.cheer, t.builder);
@@ -181,6 +187,9 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
     const langs = { promptLang: pack.promptLang, targetLang: pack.targetLang };
     const said = (from: string, l: { text: string; lang: 'es' | 'en' }[]): void => l.forEach(s => add('lecciones', from, s.lang, s.text));
     const ask = (from: string, q: Question): void => {
+      // the English a lesson makes them listen to is a word of the narrator's: how "knee" sounds is the lesson itself
+      // (not what the game makes up, "twenty to six": it is endless, and the device says it well)
+      if (!from.includes(':calc:')) for (const w of [q.say, ...spokenChoices(q).flatMap(option => speakOf({ option }, langs))]) if (w?.lang === 'en') word(from, w.text);
       said(from, speakOf({ prompt: q }, langs));
       if (q.say) said(from, [q.say]);
       for (const option of spokenChoices(q)) said(from, speakOf({ option }, langs));
@@ -188,7 +197,11 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
     };
     for (const passage of pack.passages ?? []) said(`${pack.id}:${passage.id}`, speakOf({ passage }, langs));
     for (const u of pack.units) for (const k of u.skills) {
-      for (const teach of k.teach ?? []) said(`${pack.id}:${k.id}`, speakOf({ teach }, langs));
+      for (const teach of k.teach ?? []) {
+        const from = `${pack.id}:${k.id}`, parts = speakOf({ teach }, langs);
+        for (const w of parts) if (w.lang === 'en' && !/[.!?]/.test(w.text)) word(from, w.text); // "nest, nuts, sun": words to listen to
+        said(from, parts);
+      }
       for (const q of k.items ?? []) ask(`${pack.id}:${q.id}`, q);
       // exercises made up by the game: a finite list too, "calc" sets them apart (there are many)
       for (const g of k.generators ?? []) for (const f of generatorFacts(g)) ask(`${pack.id}:calc:${g.id}`, makeFactQuestion(g, f.id, createRng(1), genContextOf(pack)));

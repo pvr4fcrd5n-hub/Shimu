@@ -170,6 +170,17 @@ export function createStubWorld(): StubWorld {
     setLibrary(show) { note('setLibrary ' + show.books.length); },
     library(cue) { note('library ' + cue.op); },
     setCinema() { note('setCinema'); },
+    setPhoto(set) { note('setPhoto ' + set.pose + ' ' + set.face + ' ' + set.guests.map(g => g.id).join(' ')); },
+    photoNear(k) { note('photoNear ' + k.toFixed(2)); },
+    snapPhoto(frame, size) {
+      // a pretend picture: a sky, a field and somebody in the middle
+      note('snapPhoto ' + size);
+      const cv = document.createElement('canvas'); cv.width = cv.height = size;
+      const c = cv.getContext('2d'); if (!c) return null;
+      c.fillStyle = '#BFE6F7'; c.fillRect(0, 0, size, size); c.fillStyle = '#A9DE9B'; c.fillRect(0, size * 0.62, size, size * 0.38);
+      c.fillStyle = '#FFB3CF'; c.beginPath(); c.arc(size / 2, size * 0.52, size * 0.16, 0, Math.PI * 2); c.fill();
+      return cv;
+    },
     cinema(cue) { note('cinema ' + cue.op); },
     wheel(cue) { note('wheel ' + cue.op); if (cue.op === 'show') window.setTimeout(() => fire('wheelSound', 'built'), 300); },
     setRace(r) { note('setRace ' + r.planet); show = r; stopRace(); if (mode === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
@@ -249,7 +260,9 @@ export function createStubWorld(): StubWorld {
     playSecret(id, step) { note(`playSecret ${id} ${step ?? ''}`); },
     useNearest() { note('useNearest'); },
     async renderThumb(req: ThumbRequest) {
+      if (req.kind === 'picture') return placeholder(req.spec.id, 240);
       const size = req.size ?? 128;
+      if (req.kind === 'thing') return placeholder(req.is, size);
       if (req.kind === 'item') return placeholder(req.item, size);
       if (req.kind === 'npc') return placeholder(req.npc, size);
       if (req.kind === 'pet') return placeholder(req.pet.stage + ' ' + req.pet.species, size);

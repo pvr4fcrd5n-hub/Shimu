@@ -14,6 +14,7 @@ import { grantReward } from './economy';
 import { storyEvent } from './campaignStep';
 import { emptyDay } from './save/defaults';
 import { grapesLetters } from './grapes';
+import { startNowKey } from './learning/wait';
 import { ensureStarterGarden, ensureStarterRoom } from './home';
 import { ctxFor } from './cloud/state';
 import { arriveLetters } from './arrive';
@@ -115,6 +116,33 @@ export function hasUnwornPiece(ctx: Ctx, p: Profile, slot?: OutfitSlot): boolean
   return false;
 }
 
+/** Who a photo Aventura asks for can be there: a friend already met, the pet out of its egg, a sibling (Lumi always comes). */
+function canPhoto(p: Profile, g: Extract<IslandGoal, { type: 'photo' }>, siblings: boolean): boolean {
+  const friends = Object.values(p.friends).filter(f => f.met).length, pet = p.pet?.stage === 'pet';
+  switch (g.with) {
+    case 'friend': return friends > 0;
+    case 'group': return friends + Number(pet) + Number(siblings) + 1 >= CONFIG.photo.group;
+    case 'pet': return pet;
+    case 'sibling': return siblings;
+    default: return true;
+  }
+}
+
+type PhotoEvent = Extract<IslandWorldEvent, { type: 'photo' }>;
+/** The photo that was kept is the one the Aventura asks for. */
+function isPhoto(g: Extract<IslandGoal, { type: 'photo' }>, ev: PhotoEvent): boolean {
+  const N = CONFIG.photo.night;
+  if (g.island && g.island !== ev.island) return false;
+  if (g.night && ev.hour < N.from && ev.hour >= N.to) return false;
+  switch (g.with) {
+    case 'friend': return ev.npcs > 0;
+    case 'group': return ev.npcs + ev.siblings + Number(ev.pet) + Number(ev.lumi) >= CONFIG.photo.group;
+    case 'pet': return ev.pet;
+    case 'sibling': return ev.siblings > 0;
+    default: return true;
+  }
+}
+
 /** The player owns at least one furniture piece, for the room or the garden (a "decorate" Aventura makes sense). */
 function hasFurniture(ctx: Ctx, p: Profile): boolean {
   for (const [id, qty] of Object.entries(p.inventory)) {
@@ -180,7 +208,7 @@ export function goalsOverlap(a: IslandGoal, b: IslandGoal): boolean {
     case 'visit': return a.spot === (b as typeof a).spot;
     case 'emote': return a.npc === (b as typeof a).npc;
     case 'wear': { const bs = (b as typeof a).slot; return !a.slot || !bs || a.slot === bs; }
-    default: return true; // water, shake: every action feeds both
+    default: return true; // water, shake, photo…: one action can feed both
   }
 }
 
@@ -201,6 +229,7 @@ export function pickIslandQuests(
     : g.type === 'story' ? !!ctx.data.library?.stories.some(s => !isFilm(ctx.data, s))
     : g.type === 'film' ? filmsToWatch(ctx, p, day) >= Math.max(1, g.count)
     : g.type === 'book' ? wildBook(p, ctx.data, day) !== null
+    : g.type === 'photo' ? canPhoto(p, g, !!opts.siblings)
     : true;
   const eligible = ctx.data.questTemplates.filter(t =>
     islandOpenFor(ctx, p, t.island, day) &&
@@ -477,6 +506,8 @@ export interface StudyPlanPatch {
   packs?: Record<PackId, 'all' | string[]>;
   sessionsPerDay?: number;
   questionsPerSession?: number;
+  /** Packs that wait for another one (`ContentPack.after`): true starts them now, false lets them wait again. */
+  now?: Record<PackId, boolean>;
 }
 
 const PLAN_ID_RE = /^[a-z0-9_-]{1,40}$/;
@@ -506,7 +537,11 @@ export function cleanStudyPlanPatch(raw: unknown): StudyPlanPatch | null {
   if (spd !== undefined) out.sessionsPerDay = spd;
   const qps = int(v.questionsPerSession, c.questionsMin, c.questionsMax);
   if (qps !== undefined) out.questionsPerSession = qps;
-  return out.packs || out.sessionsPerDay !== undefined || out.questionsPerSession !== undefined ? out : null;
+  if (v.now && typeof v.now === 'object' && !Array.isArray(v.now)) {
+    const now = Object.entries(v.now as Record<string, unknown>).filter((e): e is [PackId, boolean] => planId(e[0]) && typeof e[1] === 'boolean').slice(0, c.planPacksMax);
+    if (now.length) out.now = Object.fromEntries(now);
+  }
+  return out.packs || out.now || out.sessionsPerDay !== undefined || out.questionsPerSession !== undefined ? out : null;
 }
 
 /**
@@ -522,6 +557,7 @@ export function setStudyPlan(save: SaveFile, ctx: Ctx, profileId: ProfileId, raw
   if (patch.packs) for (const [id, units] of Object.entries(patch.packs)) p.study.packs[id] = units === 'all' ? 'all' : units.slice();
   if (patch.sessionsPerDay !== undefined) p.study.sessionsPerDay = patch.sessionsPerDay;
   if (patch.questionsPerSession !== undefined) p.study.questionsPerSession = patch.questionsPerSession;
+  for (const [id, on] of Object.entries(patch.now ?? {})) { if (on) p.stats[startNowKey(id)] = 1; else delete p.stats[startNowKey(id)]; }
   const r = replanStudyQuests(save, ctx, profileId);
   if (!r.ok) return fail(r.error);
   return ok(patch);
@@ -817,7 +853,9 @@ export type IslandWorldEvent =
   /** A film was watched to the end at the Cine Luciérnaga. */
   | { type: 'film'; film: string }
   /** A race was finished, with this many right answers. */
-  | { type: 'race'; right: number };
+  | { type: 'race'; right: number }
+  /** A photo was kept in the Álbum: where, how many friends and siblings, who else, and the hour of its light. */
+  | { type: 'photo'; island: string; npcs: number; siblings: number; pet: boolean; lumi: boolean; hour: number };
 
 /**
  * Feed a world event to today's open Aventuras. Quests that reach their target complete and pay.
@@ -856,6 +894,7 @@ export function islandEvent(save: SaveFile, ctx: Ctx, profileId: ProfileId, ev: 
       case 'book': if (ev.type === 'book') progress += 1; break;
       case 'film': if (ev.type === 'film') progress += 1; break;
       case 'race': if (ev.type === 'race' && ev.right >= g.right) progress = q.target; break;
+      case 'photo': if (ev.type === 'photo' && isPhoto(g, ev)) progress = q.target; break;
     }
     if (progress === q.progress) continue;
     q.progress = Math.min(progress, q.target);

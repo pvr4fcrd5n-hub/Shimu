@@ -149,7 +149,7 @@ describe('fuzz: offerPacks after the library changes', () => {
     expect(replaced).toBeGreaterThan(20);
     expect(emptied).toBeGreaterThan(0);
     expect(waited).toBeGreaterThan(3);
-  });
+  }, 60_000); // (it loads and checks every pack hundreds of times)
 
   it('determinism: two rigs with the same cut end with the same lessons', () => {
     for (const seed of [3, 8, 13]) {

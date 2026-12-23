@@ -82,7 +82,7 @@ describe('the questions', () => {
 
   it('the right number is not always the one in the middle', () => {
     let mid = 0, all = 0;
-    for (let seed = 1; seed <= 200; seed++) for (const q of deal(player('peque'), 'playa', seed)) {
+    for (let seed = 1; seed <= 800; seed++) for (const q of deal(player('peque'), 'playa', seed)) {
       if (worth(q.prompt) === null) continue;
       const n = q.options.map(Number), r = n[q.right]!;
       all++; if (n.filter(x => x < r).length === 1) mid++;

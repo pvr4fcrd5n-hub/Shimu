@@ -11,8 +11,13 @@ export function McqWidget({ p, big, locked, result, onChange, speakChoice }: Wid
   const texts = p.options.map(o => o.text ?? '');
   const longest = Math.max(0, ...texts.map(t => [...t].length));
   const pics = p.options.every(o => !!o.visual);
-  // short options sit two by two; long sentences take a whole row each
-  const cols = pics || longest <= (big ? 12 : 16) ? 2 : 1;
+  const weeks = p.options.some(o => o.visual?.kind === 'week'); // seven days need the whole row
+  // short options sit two by two; long sentences take a whole row each.
+  // Three of them go side by side, or one under another: nobody is left alone in a row.
+  // Under a picture a name may take two lines ("soccer ball"), so there only its longest word counts.
+  const word = Math.max(0, ...texts.flatMap(t => t.split(/\s+/).map(w => [...w].length)));
+  const three = p.options.length === 3, small = pics ? word <= 10 && longest <= 16 : longest <= 8;
+  const cols = weeks ? 1 : three && small ? 3 : three && !pics ? 1 : pics || longest <= (big ? 12 : 16) ? 2 : 1;
   const tap = (d: number): void => {
     if (locked) return;
     uiSound('tap');
@@ -22,7 +27,7 @@ export function McqWidget({ p, big, locked, result, onChange, speakChoice }: Wid
     if (o.say) speakChoice(o);
   };
   return (
-    <div class={cx('s-lmcq', `s-lmcq--c${cols}`, p.options.length > 4 && 's-lmcq--many')} role="radiogroup" aria-label="Opciones">
+    <div class={cx('s-lmcq', `s-lmcq--c${cols}`, p.options.length > 4 && 's-lmcq--many', cols === 3 && longest > 6 && 's-lmcq--tight')} role="radiogroup" aria-label="Opciones">
       {p.options.map((o, d) => {
         const right = result && d === rightD;
         const wrong = result && !result.ok && d === sel && d !== rightD;

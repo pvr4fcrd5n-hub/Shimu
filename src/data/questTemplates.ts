@@ -320,6 +320,28 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
   { id: 'q_home_visit', title: 'Visita una casita de tu familia', subtitle: 'Mira cómo quedó su cuarto.', icon: 'home', island: 'shimu',
     goal: roomGoal('visit_home') },
 
+  // ───────── Modo foto ───────── (counted when the photo is kept in the Álbum; each only offered when it can be taken)
+  { id: 'q_photo', title: 'Toma una foto', subtitle: 'Elige una pose, sonríe y guárdala en tu Álbum.', icon: 'camera', island: 'shimu',
+    goal: { type: 'photo' } },
+  { id: 'q_photo_friend', title: 'Una foto con un amigo', subtitle: 'Invita a alguien de la isla. Say cheese!', icon: 'camera', island: 'shimu',
+    goal: { type: 'photo', with: 'friend' } },
+  { id: 'q_photo_group', title: '¡Foto de grupo!', subtitle: 'Invita a tres: amigos, familia, mascota o Lumi.', icon: 'camera', island: 'shimu',
+    goal: { type: 'photo', with: 'group' } },
+  { id: 'q_photo_pet', title: 'Un retrato con tu mascota', subtitle: 'Busquen juntos la pose más tierna.', icon: 'pet', island: 'shimu',
+    goal: { type: 'photo', with: 'pet' } },
+  { id: 'q_photo_sibling', title: 'Una foto en familia', subtitle: 'Invita a alguien de tu familia a la foto.', icon: 'hug', island: 'shimu',
+    goal: { type: 'photo', with: 'sibling' } },
+  { id: 'q_photo_night', title: 'Una foto de noche', subtitle: 'En la cámara, elige la luz de la noche.', icon: 'moon', island: 'shimu',
+    goal: { type: 'photo', night: true } },
+  { id: 'q_coral_photo', title: 'Postal de Cayo Coral', subtitle: 'Toma una foto con el mar atrás.', icon: 'camera', island: 'coral',
+    goal: { type: 'photo', island: 'coral' } },
+  { id: 'q_bosque_photo', title: 'Postal del Bosque Susurro', subtitle: 'Toma una foto entre los árboles.', icon: 'camera', island: 'bosque',
+    goal: { type: 'photo', island: 'bosque' } },
+  { id: 'q_cumbre_photo', title: 'Postal de Cumbre Estelar', subtitle: 'Toma una foto en la nieve. ¡Brrr!', icon: 'camera', island: 'cumbre',
+    goal: { type: 'photo', island: 'cumbre' } },
+  { id: 'q_laguna_photo', title: 'Postal de Laguna Cristal', subtitle: 'Toma una foto donde todo brilla.', icon: 'camera', island: 'numeros',
+    goal: { type: 'photo', island: 'numeros' } },
+
   // ───────── Fiesta season (Dec 16 – Jan 6) ─────────
   { id: 'q_fiesta_invite', title: 'Invita a todos a la posada', subtitle: 'Nana Coco, Tito, Mimi y el Capitán.', icon: 'mail', island: 'shimu',
     goal: { type: 'talk', npcs: ['coco', 'tito', 'mimi', 'brisa'] }, season: FIESTA },
