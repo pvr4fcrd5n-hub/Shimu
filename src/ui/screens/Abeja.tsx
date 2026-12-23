@@ -124,7 +124,7 @@ function BeeScreen({ props, close }: ScreenComponentProps<'bee'>) {
     Object.assign(n, { at: i, k: 0, miss: 0, open: false, locked: false, poured: false });
     setAt(i); setChip(null);
     audio.prepare([{ text: t.word.w, lang: 'en' }, ...[...new Set(t.word.w)].map(l => ({ text: LETTER_SAY[l]!, lang: 'en' as const }))]);
-    world.bee({ op: 'word', word: t.word.w, is: t.word.is, petals: t.petals, ghost: t.ghost, hidden: t.hidden });
+    world.bee({ op: 'word', word: t.word.w, is: t.word.is, petals: t.petals, ghost: t.ghost, hidden: t.hidden && app.game.store.get().settings.voice }); // (nobody says it: then it is seen)
   };
 
   const say = (hop = true): void => { const t = wordNow(); if (!t) return; if (hop) world.bee({ op: 'say' }); app.say(t.word.w, 'en'); };

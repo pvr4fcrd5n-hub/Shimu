@@ -1679,7 +1679,7 @@
   [data-snug='1'] .s-lteach.has-words .s-lw--2:is(.is-many, .is-beside) { --pic: 46px; }
   [data-snug='2'] .s-lteach.has-words .s-lw, [data-snug='2'] .s-lteach.has-words .s-lw--2 { row-gap: 8px; --pic: 42px; }
   [data-snug='2'] .s-lteach.has-words .s-lw--2:is(.is-many, .is-beside) { row-gap: 6px; --pic: 40px; }
-  [data-snug='2'] .s-lteach.has-words .s-lw--keys { row-gap: 5px; }
+  [data-snug='2'] .s-lteach.has-words .s-lw--keys { row-gap: 6px; }
   [data-snug='1'] .s-lteach.has-words .s-lw--rows { row-gap: 7px; --pic: 42px; }
   [data-snug='2'] .s-lteach.has-words .s-lw--rows { row-gap: 6px; --pic: 34px; }
   [data-snug='1'] .s-lteach.has-words .s-lw--rows.is-few { --pic: 54px; }
@@ -1689,6 +1689,7 @@
   :is([data-snug='1'], [data-snug='2']) .s-lteach.has-words { padding: 8px 12px 10px; }
   :is([data-snug='1'], [data-snug='2']) .s-lteach.has-words .s-lw__tile { min-height: 52px; padding-block: 4px 5px; }
   [data-snug='2'] .s-lteach.has-words :is(.s-lw--rows, .s-lw--keys) .s-lw__tile { min-height: 46px; padding-block: 2px 3px; }
+  [data-snug='2'] .s-lteach.has-words :is(.s-lw--rows, .s-lw--keys) .s-lw__tile::after { content: ''; position: absolute; inset: -6px 0; } /* (the air between two is touched too) */
 }
 /* A phone held sideways: the answer starts at the top of its column and stays in view while a long
    question scrolls beside it (centred, it could start under the fold). */

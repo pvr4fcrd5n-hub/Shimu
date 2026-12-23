@@ -66,12 +66,12 @@
 .s-abeja__prize b { font: 700 17px/1.1 var(--font-display); text-align: center; color: var(--b-ink); }
 .s-abeja__words { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .s-abeja__words.is-many { grid-template-columns: repeat(4, 1fr); }
-.s-abeja__words button { display: grid; justify-items: center; align-content: start; width: 100%; min-height: 84px; padding: 4px 1px 7px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #f0d79c, 0 4px 9px rgb(var(--shadow-rgb) / 0.1); }
+.s-abeja__words button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; width: 100%; min-height: 84px; padding: 4px 1px 7px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #f0d79c, 0 4px 9px rgb(var(--shadow-rgb) / 0.1); }
 .s-abeja__words button:active { transform: translateY(2px); }
 .s-abeja__words i { display: block; width: 46px; height: 46px; }
 .s-abeja__words img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.s-abeja__words b { font: 700 17px/1.1 var(--font-display); color: var(--b-deep); overflow-wrap: anywhere; }
-.s-abeja__words small { font-size: 14px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.s-abeja__words b { max-width: 100%; font: 700 17px/1.1 var(--font-display); color: var(--b-deep); overflow-wrap: anywhere; }
+.s-abeja__words small { max-width: 100%; font-size: 14px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
 .s-abeja__opened { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 6px 16px 8px; border-radius: var(--r-pill); font: 700 18px/1.2 var(--font-display); color: #21527a; background: #def0fc; animation: s-abeja-won 520ms var(--ease-bounce) 1300ms backwards; }
 
 /* sideways: the row's things go to the corners, the little cells stand under the way out */
@@ -122,6 +122,24 @@
 @media (prefers-reduced-motion: reduce) {
   .s-abeja__cells .is-at, .s-abeja__chip, .s-abeja__how, .s-abeja__won > .s-abeja__jar, .s-abeja__prize, .s-abeja__opened { animation: none; }
 }
+@media (max-width: 560px) and (max-aspect-ratio: 9/10) {
+  .s-abeja__words.is-long { display: flex; flex-wrap: wrap; justify-content: center; }
+  .s-abeja__words.is-long li { width: calc((100% - 14px) / 3 - 0.1px); }
+}
+@media (max-width: 400px) {
+  .s-abeja__chip { gap: 7px; padding-inline: 18px 12px; }
+  .s-abeja__chip b { font-size: 28px; }
+  .s-abeja__chip span { font-size: 19px; }
+}
+@media (max-width: 350px) {
+  .s-abeja__top { gap: 5px; }
+  .s-abeja__top > button { flex: none; }
+  .s-abeja__cells { gap: 0; padding: 5px 7px; }
+  .s-abeja__cells svg { width: 17px; height: 19px; }
+  .s-abeja__chip b { font-size: 26px; }
+  .s-abeja__chip span { font-size: 18px; }
+  .s-abeja__won .cz-stars.is-pop { gap: 0; }
+}
 /* a small upright phone: the shelf, the contest's row too, and its button in one look */
 @media (max-height: 700px) and (max-aspect-ratio: 9/10) {
   .s-abeja__card:not(.s-abeja__end) { gap: 7px; padding: 10px 14px calc(var(--safe-b) + 12px); }
@@ -131,6 +149,16 @@
   .s-abeja__contest { min-height: 56px; }
   .s-abeja__about { min-height: 0; }
   .s-abeja__about span { font-size: 17px; }
+  /* the full jar: everything smaller, and Miss Robin only says it */
+  .s-abeja__end { gap: 7px; padding-bottom: calc(var(--safe-b) + 12px); }
+  .s-abeja__end .s-abeja__host { display: none; }
+  .s-abeja__won { gap: 10px; }
+  .s-abeja__won > .s-abeja__jar { width: 56px; }
+  .s-abeja__won > div { gap: 4px; }
+  .s-abeja__prize { width: 88px; }
+  .s-abeja__words button { min-height: 62px; padding: 2px 1px 5px; }
+  .s-abeja__words i { width: 36px; height: 36px; }
+  .s-abeja__opened { padding: 4px 14px 6px; font-size: 17px; }
 }
 /* where the shelf does not fit whole it slides, and its button is always in reach */
 .s-abeja__card:not(.s-abeja__end) > :last-child { position: sticky; bottom: -8px; z-index: 2; }

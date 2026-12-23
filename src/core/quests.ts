@@ -415,7 +415,14 @@ function boostQuests(ctx: Ctx, save: SaveFile, p: Profile, day: DayKey, lessons:
     const list = ctx.learning.planBoostTargets?.(p, day, lessons.map(q => ({ ...takenOf(q), ...(isBoostQuest(q) ? { extra: true } : {}) }))) ?? [];
     // the free places after the plan, first the one that goes on
     const free = [0, 1].map(i => CONFIG.study.boostOrder + i).filter(o => !lessons.some(q => isBoostQuest(q) && q.order === o));
-    return list.map((t, i) => studyQuestOf(ctx, t, day, `${day}${BOOST_ID}${n + i}`, free[i] ?? CONFIG.study.boostOrder + i));
+    // two reviews of one unit would have one name, and the second one would look as if it had not counted
+    const names = new Set(lessons.map(q => q.title));
+    return list.map((t, i) => {
+      const own = names.has(t.title) ? ctx.learning.lib?.skill(t.skills[0] ?? '')?.skill.title : undefined;
+      const title = own ? t.title.replace(/: .*$/, `: ${own}`) : t.title;
+      names.add(title);
+      return studyQuestOf(ctx, { ...t, title }, day, `${day}${BOOST_ID}${n + i}`, free[i] ?? CONFIG.study.boostOrder + i);
+    });
   } catch {
     return [];
   }

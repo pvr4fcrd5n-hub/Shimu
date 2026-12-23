@@ -399,6 +399,18 @@ describe('in the day', () => {
     expect(r.extra()).toBeUndefined();
   });
 
+  it('two reviews of one unit do not share a name: the later one is called after its skill', () => {
+    const skills = [...'abcdefgh'], pack = book({ units: [{ id: 'u', title: 'Los colores', skills: skills.map(k => ({ id: k, title: `Parte ${k}`, items: [1, 2, 3, 4].map(i => mcq(`${k}${i}`)) })) }] });
+    const r = rig('peque', [pack]);
+    r.set({ sessionsPerDay: 1 });
+    for (const k of r.learning.lib.skillRefs('en').flatMap(ref => r.learning.lib.itemKeys(ref))) expectOk(r.game.actions.recordStudyAnswer(k, true, true));
+    moveDays(r.clock, 9, 9); expectOk(r.game.actions.tick());
+    const titles = r.study().map(q => q.title);
+    expect(titles[0]).toBe('Repasa: Los colores');
+    expect(titles.slice(1)).toEqual(r.extras().map(q => `Repasa: Parte ${q.skills[0]!.slice(-1)}`));
+    expect([titles.length, new Set(titles).size]).toEqual([3, 3]);
+  });
+
   it('pays like the others, even past the cap, and Día completo never needs them', () => {
     const r = rig();
     for (const q of r.plan()) expect(r.play(q)!.extra).toBe(false);
