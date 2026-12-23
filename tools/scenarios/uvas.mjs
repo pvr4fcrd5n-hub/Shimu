@@ -57,7 +57,13 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   };
   const look = async (name, ms = stub ? 650 : 1500) => { await wait(ms); await layout(name); await shot(name); };
   const touch = (loc, after = 150) => tap(loc, { after });
-  const grape = async m => { const b = await page.locator(`.s-uvas__grape[data-month="${m}"]`).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+  /** (a finger goes to a grape that hangs still: on a slow machine the bunch may still be coming in) */
+  const grape = async m => {
+    const at = () => page.locator(`.s-uvas__grape[data-month="${m}"]`).boundingBox();
+    let b = await at();
+    for (let i = 0; i < 40; i++) { await wait(60); const c = await at(); const still = Math.hypot(c.x - b.x, c.y - b.y) < 1.5; b = c; if (still) break; }
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  };
   const asked = async at => { await until('at', at); await page.waitForFunction(() => document.querySelector('.s-uvas')?.dataset.want !== undefined, null, { timeout: 60000 }); return Number((await view()).want); };
   const open = async () => { await s(x => { x.ui.home(); x.ui.open('uvas', {}); }); await until('phase', 'hello'); await wait(stub ? 500 : 5000); };
   const eat = async (upTo = 12, from = 0) => { for (let i = from; i < upTo; i++) await grape(await asked(i)); };
