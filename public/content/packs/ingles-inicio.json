@@ -1,6 +1,6 @@
 {
   "id": "ingles-inicio",
-  "version": 3,
+  "version": 4,
   "title": "Inglés para empezar",
   "subject": "ingles",
   "promptLang": "es",
@@ -11,7 +11,7 @@
   "color": "#6FB7E8",
   "audience": "peque",
   "default": true,
-  "after": "ingles2-nuevo",
+  "pace": "repaso",
   "units": [
     {
       "id": "colores",

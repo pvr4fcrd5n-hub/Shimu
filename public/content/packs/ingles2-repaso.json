@@ -1,6 +1,6 @@
 {
   "id": "ingles2-repaso",
-  "version": 1,
+  "version": 2,
   "title": "Inglés de 2.º, repaso",
   "subject": "ingles",
   "promptLang": "es",
@@ -12,6 +12,7 @@
   "audience": "peque",
   "default": true,
   "pace": "repaso",
+  "after": "ingles-inicio",
   "pictures": [
     {"id":"kite-park","alt":"A park with a tree and a bench. Ana flies a kite, Beto eats ice cream, and there is a duck on the grass.","place":"park","things":[{"is":"tree","x":-3.2,"z":-1.4},{"is":"bench","x":0,"z":-1},{"is":"duck","x":3,"z":0.9}],"cast":[{"who":"ana","x":-1.4,"z":0.7,"does":"kite"},{"who":"beto","x":1.3,"z":0.8,"does":"eat","holds":"ice_cream"}]},
     {"id":"show-stage","alt":"On a stage, Ana sings with a microphone and Leo plays the drum.","place":"stage","sign":"TALENT SHOW","cast":[{"who":"ana","x":-1.2,"z":0.6,"does":"sing","holds":"microphone"},{"who":"leo","x":1.2,"z":0.6,"does":"drum"}]},

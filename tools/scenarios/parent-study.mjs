@@ -12,7 +12,7 @@ export default async function (api) {
   const h = lessonHelpers(api);
   const { check, press } = k;
   // the three English packs of the little ones, the one the others wait for first
-  const ENGLISH = [['ingles2-repaso', 'Inglés de 2.º, repaso'], ['ingles2-nuevo', 'Inglés de 2.º, libro nuevo'], ['ingles-inicio', 'Inglés para empezar']];
+  const ENGLISH = [['ingles-inicio', 'Inglés para empezar'], ['ingles2-repaso', 'Inglés de 2.º, repaso'], ['ingles2-nuevo', 'Inglés de 2.º, libro nuevo']];
   const body = () => page.locator('.s-parent__page').innerText();
   const plan = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return { perDay: p.study.sessionsPerDay, q: p.study.questionsPerSession, packs: p.study.packs, cap: st.family.options.maxStudyQuestsPerDay }; });
   const studyQuests = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return p.day.quests.filter(q => q.kind === 'study' && q.day === p.day.day).length; });

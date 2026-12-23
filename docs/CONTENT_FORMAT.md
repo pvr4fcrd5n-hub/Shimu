@@ -509,9 +509,10 @@ How many lessons a pack gets depends on the day: three lessons a day are one of 
 (mathematics, Spanish, English), and the packs of a subject take turns. With three packs of
 mathematics and three of Spanish for the little ones, each of those review packs has a lesson every
 third day: seven lessons in three weeks, enough to start every skill of a pack with up to seven
-skills. English goes one pack at a time at first (the others wait, see below), so the English review
-has a lesson every day (`tests/learning/content.test.ts` plays those three weeks). A parent who wants
-more of it raises the lessons per day or turns other packs off.
+skills. English goes one step at a time (the others wait, see below): the basics (`ingles-inicio`, about a
+week), the review of the finished book, and only then the book of the class
+(`tests/learning/content.test.ts` plays those weeks and checks the order). A parent who wants more of a
+subject turns packs of the others off.
 
 **One pack after another.** Two English books in a row, the review first and the new one after it? Give the second
 pack `"after": "<id of the first>"`:
@@ -598,11 +599,11 @@ The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of th
 6. Give every item a new short id (`dia-lunes`, `dia-match`) and never reuse one.
 7. Update `index.json` (`version`, `updated`), run `node tools/validate-content.mjs` and `npm test`.
 
-An `index.json` entry (the fields must match the pack; `version` 4 is the pack after this change,
-it is 3 today):
+An `index.json` entry (the fields must match the pack; `version` 5 is the pack after this change,
+it is 4 today):
 
 ```json
-{ "id": "ingles-inicio", "file": "packs/ingles-inicio.json", "version": 4, "title": "Inglés para empezar",
+{ "id": "ingles-inicio", "file": "packs/ingles-inicio.json", "version": 5, "title": "Inglés para empezar",
   "subject": "ingles", "default": true, "audience": "peque", "grade": "1.º a 3.º de primaria" }
 ```
 

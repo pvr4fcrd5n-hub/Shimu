@@ -270,6 +270,8 @@ const AFTER_SCREEN_MS = 2400;
 //  a chat with a friend is never interrupted: the new heart shows when they say goodbye;
 //  a treasure hunt pays when the hole is dug, and nothing may cover the chest that comes out of it)
 const HOLD_UNDER = new Set<ScreenId>(['parent', 'title', 'creator', 'lesson', 'talk', 'maps', 'race', 'scene', 'geodes', 'chimes', 'bowling', 'aguas', 'uvas']);
+/** On this screen (or over it) the cards wait until it closes. */
+export const holdsMoments = (stack: readonly { id: ScreenId }[]): boolean => stack.some(e => HOLD_UNDER.has(e.id));
 
 let showing: Moment | null = null;
 const showingSubs = new Set<(v: boolean) => void>();
@@ -302,7 +304,7 @@ export function MomentHost() {
   // the first moment of the player who is playing; the sisters' moments wait for their turn
   const all = useUi(s => s.moments);
   const mine = useMemo(() => all.filter(m => !!pid && m.event.profile === pid), [all, pid]);
-  const calm = useUi(s => s.curtain === null && s.worldReady && !s.stack.some(e => HOLD_UNDER.has(e.id)));
+  const calm = useUi(s => s.curtain === null && s.worldReady && !holdsMoments(s.stack));
   const topId = useUi(s => s.stack[s.stack.length - 1]?.id ?? null);
   const welcome = useWelcomeOpen();
   const [waited, setWaited] = useState<number | null>(null);

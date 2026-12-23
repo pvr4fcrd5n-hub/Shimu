@@ -29,6 +29,7 @@ import { townSeen, townState } from '../core/town';
 import { TOWN_PROJECTS } from '../data/town';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
+import { holdsMoments } from '../ui/hud/Moments';
 import { startStory } from './story';
 import { enterCinema } from '../ui/screens/cinema/enter';
 import { enterLibrary } from '../ui/screens/library/enter';
@@ -360,7 +361,9 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // cauldron they stir; in the library they call a book, turn a page and touch what is on it; the crystals
     // ring under them, and in the alley they aim
     // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
-    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'photo' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas' || top.id === 'uvas' || top.id === 'gift' || top.id === 'present') && s.moments.length === 0;
+    // a celebration card takes the fingers, but not one that waits: for the game on screen to end, or for a sibling's turn
+    const mine = game.store.get().activeProfile, card = !holdsMoments(s.stack) && s.moments.some(m => m.event.profile === mine);
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'photo' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas' || top.id === 'uvas' || top.id === 'gift' || top.id === 'present') && !card;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;

@@ -15,7 +15,7 @@ describe('shipped packs', () => {
     const v = validateIndex(shippedIndex());
     expect(v.ok && v.warnings).toEqual([]);
     expect(packs.map(p => p.id)).toEqual([
-      'mate-tablas', 'ingles2-repaso', 'ingles2-nuevo', 'ingles-inicio',
+      'mate-tablas', 'ingles-inicio', 'ingles2-repaso', 'ingles2-nuevo',
       'mate2-sumas-restas', 'mate2-series-problemas', 'esp2-verbos', 'esp2-palabras', 'esp2-lecturas',
       'mate-grande', 'lectura-grande', 'ingles-grande',
     ]);
@@ -41,8 +41,8 @@ describe('shipped packs', () => {
   it('audiences and defaults', () => {
     expect(packs.map(p => [p.id, p.audience, p.default, p.pace])).toEqual([
       ['mate-tablas', 'peque', true, undefined],
-      // second-grade English: the book they finished, then the one they start, then the first words
-      ['ingles2-repaso', 'peque', true, 'repaso'], ['ingles2-nuevo', 'peque', true, 'clase'], ['ingles-inicio', 'peque', true, undefined],
+      // second-grade English: the basics, then the book they finished, then the one they start
+      ['ingles-inicio', 'peque', true, 'repaso'], ['ingles2-repaso', 'peque', true, 'repaso'], ['ingles2-nuevo', 'peque', true, 'clase'],
       // the second-grade holiday review: school work the children already saw
       ['mate2-sumas-restas', 'peque', true, 'repaso'], ['mate2-series-problemas', 'peque', true, 'repaso'],
       ['esp2-verbos', 'peque', true, 'repaso'], ['esp2-palabras', 'peque', true, 'repaso'], ['esp2-lecturas', 'peque', true, 'repaso'],
@@ -50,8 +50,8 @@ describe('shipped packs', () => {
     ]);
   });
 
-  it('English goes one book at a time: the review, the new book, the first words', () => {
-    expect(packs.filter(p => p.after).map(p => [p.id, p.after])).toEqual([['ingles2-nuevo', 'ingles2-repaso'], ['ingles-inicio', 'ingles2-nuevo']]);
+  it('English goes one step at a time: the basics, the review, the new book', () => {
+    expect(packs.filter(p => p.after).map(p => [p.id, p.after])).toEqual([['ingles2-repaso', 'ingles-inicio'], ['ingles2-nuevo', 'ingles2-repaso']]);
   });
 
   it('a prompt is read by the voice of its own language', () => {
@@ -128,8 +128,8 @@ describe('shipped packs', () => {
   });
 });
 
-/** Play `days` days with everything answered right (or with a miss pattern); returns the profile. */
-function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d: number) => false): { p: Profile; L: ReturnType<typeof createLearning> } {
+/** Play `days` days with everything answered right (or with a miss pattern); returns the profile. `watch` sees every lesson before it is played. */
+function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d: number) => false, watch?: (packId: string, day: number, p: Profile, L: ReturnType<typeof createLearning>) => void): { p: Profile; L: ReturnType<typeof createLearning> } {
   const L = createLearning(packs);
   const p = makeProfile({ stage });
   L.offerPacks(p);
@@ -139,6 +139,7 @@ function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d
     const targets = L.planStudyTargets(p, day, createRng(seedFrom('study', day, p.id)), 3);
     expect(targets.length).toBeGreaterThan(0);
     for (const t of targets) {
+      watch?.(t.packId, d + 1, p, L);
       const plan = L.buildSession(p, t, day, createRng(seedFrom('session', day, t.packId, t.skills.join())));
       expect(plan.items.length).toBeGreaterThan(0);
       const run = L.startRun(plan, { now });
@@ -166,7 +167,6 @@ function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d
 
 describe('a three-week holiday with the shipped packs', () => {
   it('peque: every topic of the school review is reached, tables and English keep opening, and reviews come back', () => {
-    // (the English review has 22 skills, one a day: it ends the day after the three weeks)
     const days = 22, { p, L } = holiday('peque', days, (k, d) => (k.length + d) % 5 === 0);
     const seenOf = (packId: string, unitId: string, skillId: string) =>
       L.lib.itemKeys(`${packId}/${unitId}/${skillId}`).filter(k => p.learning.items[k]).length;
@@ -175,19 +175,36 @@ describe('a three-week holiday with the shipped packs', () => {
     // three lessons a day are one of mathematics, one of Spanish and one of English, so each of the
     // packs of mathematics and Spanish has a lesson every third day at best: the review packs
     // (`pace: 'repaso'`) still reach every one of their skills
-    for (const pack of packs.filter(x => x.pace === 'repaso')) {
+    // (English has the basics first; its review of the book goes on after the three weeks, see below)
+    for (const pack of packs.filter(x => x.pace === 'repaso' && x.id !== 'ingles2-repaso')) {
       for (const u of pack.units) for (const s of u.skills) expect(seenOf(pack.id, u.id, s.id), `${pack.id}/${s.id}`).toBeGreaterThanOrEqual(LEARNING_CONFIG.plan.openAfterSchool);
     }
     // as many subtractions as sums: fresh exercises go to the least practised skill of a lesson
     const sums = (u: string, s: string) => seenOf('mate2-sumas-restas', u, s);
     expect(Math.abs(sums('dos-cifras', 'suma-2') - sums('dos-cifras', 'resta-2'))).toBeLessThanOrEqual(4);
     expect(started('mate-tablas')).toBeGreaterThanOrEqual(2);
-    // English is one book at a time: the review takes these weeks, the others wait for their turn
-    expect(started('ingles2-repaso')).toBe(4);
-    expect(started('ingles-inicio')).toBe(0);
+    // English is one step at a time: the basics are done and the review is well on its way; the new book waits
+    expect(started('ingles-inicio')).toBe(byId('ingles-inicio').units.length);
+    expect(started('ingles2-repaso')).toBeGreaterThanOrEqual(2);
+    expect(started('ingles2-nuevo')).toBe(0);
     expect(Object.keys(p.learning.taught).length).toBeGreaterThanOrEqual(20);
     expect(Object.values(p.learning.items).some(m => m.seen >= 3)).toBe(true);
     expect(p.learning.sessions.length).toBe(Math.min(60, days * 3));
+  });
+
+  it('English: no lesson of a book before every topic of the step before it was started', () => {
+    const chain = ['ingles-inicio', 'ingles2-repaso', 'ingles2-nuevo'], first = new Map<string, number>();
+    holiday('peque', 45, (k, d) => (k.length + d) % 5 === 0, (packId, day, p, L) => {
+      const i = chain.indexOf(packId);
+      if (i < 0 || first.has(packId)) return;
+      first.set(packId, day);
+      for (const before of chain.slice(0, i)) for (const u of byId(before).units) for (const s of u.skills) {
+        const keys = L.lib.itemKeys(`${before}/${u.id}/${s.id}`), seen = keys.filter(k => p.learning.items[k]).length;
+        expect(seen, `${before}/${s.id} before ${packId}`).toBeGreaterThanOrEqual(Math.min(LEARNING_CONFIG.plan.openAfterSchool, keys.length));
+      }
+    });
+    expect([...first.keys()]).toEqual(chain);
+    expect(first.get('ingles2-repaso')!).toBeLessThanOrEqual(10); // a week of basics, not a month
   });
 
   it('grande: all three packs progress', () => {
