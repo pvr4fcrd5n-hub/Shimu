@@ -4,6 +4,7 @@
  * Screens never talk to each other: they open/close through this API.
  */
 import type { GameEvent, HomePlace, IslandId, ItemId, NpcId, PackId, ProfileId, QuestId, StudyMode } from '../../core/types';
+import type { MusicTrack } from '../../audio';
 import type { InteractTarget, ViewInsets } from '../../engine/api';
 
 /** Every screen of the game and the props it takes. A screen module registers itself with `defineScreen`. */
@@ -109,6 +110,8 @@ export interface ScreenProps {
   aguas: Record<string, never>;
   /** Las doce uvas (bare, world mode 'spotgame'): the table on the beach, from Dec 31 to Jan 6. */
   uvas: Record<string, never>;
+  /** La abejita que deletrea (bare, world mode 'bee'): Abecé's jars, spelling, and how it went. `level`: start with that jar at once. Opened with `enterBee` (screens/abeja/enter.ts). */
+  bee: { level?: number | 'concurso' };
   /** El cuaderno del Faro (full): the story's chapters, its clues and the rainbow of the colours that came home. */
   story: Record<string, never>;
   /** One scene of the story (bare, world mode 'story'): the one that waits, or with `opening` Lumi's words that begin a chapter. */
@@ -165,6 +168,8 @@ export interface UiState {
   cover?: Partial<ViewInsets> | null;
   /** The top screen is a game played by walking about the island (Escondidas, Mapas del tesoro) or by steering in it (Carreras): fingers reach the world. That screen clears it. */
   walk?: boolean;
+  /** A tune that the top screen asks for instead of its own (the contest at dusk). The screen that sets it clears it. */
+  tune?: MusicTrack | null;
   /** What the story does on the island now (src/app/story.ts writes it, src/ui/hud/StoryHud.tsx shows it). */
   story?: StoryUi;
 }

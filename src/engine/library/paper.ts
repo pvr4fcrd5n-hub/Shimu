@@ -17,6 +17,7 @@ import { Geo, rng, roundRect, starShape, type V3 } from '../kit/geo';
 import { MAT } from '../kit/material';
 import { TAU, damp, hash01, lerp, smoothstep } from '../kit/math';
 import { col, lighten, mix, shade, type ColorLike } from '../kit/palette';
+import { ENGLISH_CUTOUTS, ENGLISH_PROPS } from './english';
 import { DINO_PROPS, DINO_SETS } from './films/dino';
 import { LIFE_CUTOUTS, LIFE_PROPS, LIFE_SETS } from './films/life';
 import { PLAY_PROPS, PLAY_SETS } from './films/play';
@@ -146,7 +147,7 @@ export function buildSet(id: SetId, time: TimeId, f: PageFormat, seedAny = 1): P
         panel(0.8, g => ridge(g, hw, scallop(0.015, 0.06, 0.24, 0.1), { y: [T('#CFE1F7', 0.6), T('#FFFFFF', 0.6)] })),
       ],
     };
-    case 'room': return {
+    case 'room': case 'rainy_room': return {
       light: time === 'night' ? { color: '#FFD9A6', k: 0.82 } : light,
       ground: (x, z) => {
         const plank = Math.floor((z + 1) * 4.5), seam = Math.abs(((z + 1) * 4.5) % 1 - 0.5) > 0.45 ? 1 : 0;
@@ -160,9 +161,13 @@ export function buildSet(id: SetId, time: TimeId, f: PageFormat, seedAny = 1): P
           // the window, with the sky of that hour
           const y = f.back * 0.64, w = 0.5, h = 0.44, S = SKY[time];
           g.box(w + 0.07, h + 0.07, 0.016, { at: [0, y, 0.01], c: '#FFFFFF' }, 0);
-          g.box(w, h, 0.012, { at: [0, y, 0.018], c: { y: [S[0], S[2]] }, glow: time === 'night' ? 0.25 : 0 }, 0);
+          const wet = id === 'rainy_room';
+          g.box(w, h, 0.012, { at: [0, y, 0.018], c: { y: wet ? ['#C9D3E8', '#8E9CC4'] : [S[0], S[2]] }, glow: time === 'night' ? 0.25 : 0 }, 0);
           if (time === 'night') { for (const [dx, dy] of [[-0.16, 0.12], [-0.05, 0.03], [-0.18, -0.08], [0.18, -0.1], [0.07, 0.15], [0.16, 0.05]] as const) g.star(0.019, 0.006, { at: [dx, y + dy, 0.026], c: '#FFF3C4', glow: 0.8 }); }
-          else for (const [dx, dy, r] of [[-0.08, 0.05, 0.05], [-0.01, 0.06, 0.06], [0.06, 0.045, 0.045]] as const) g.ball(1, { at: [dx, y + dy, 0.026], s: [r * 1.2, r, 0.005], c: '#FFFFFF' }, 10);
+          else if (wet) {
+            for (const [dx, dy, r] of [[-0.11, 0.1, 0.055], [-0.03, 0.125, 0.07], [0.06, 0.115, 0.06], [0.13, 0.1, 0.045]] as const) g.ball(1, { at: [dx, y + dy, 0.026], s: [r * 1.25, r, 0.005], c: '#66759F' }, 12);
+            for (let i = 0; i < 13; i++) g.capsule(0.0055, 0.028, { at: [-0.16 + (i % 5) * 0.08 + (i % 2) * 0.02, y + 0.03 - Math.floor(i / 5) * 0.085 - (i % 3) * 0.018, 0.028], rot: [0, 0, -0.22], c: '#EAF3FF' }, 5);
+          } else for (const [dx, dy, r] of [[-0.08, 0.05, 0.05], [-0.01, 0.06, 0.06], [0.06, 0.045, 0.045]] as const) g.ball(1, { at: [dx, y + dy, 0.026], s: [r * 1.2, r, 0.005], c: '#FFFFFF' }, 10);
           g.box(0.022, h, 0.014, { at: [0, y, 0.026], c: '#FFFFFF' }, 0); g.box(w, 0.022, 0.014, { at: [0, y, 0.026], c: '#FFFFFF' }, 0);
           for (const s of [-1, 1]) g.extrude([[s * 0.36, y + 0.3], [s * 0.1, y + 0.3], [s * 0.21, y + 0.02], [s * 0.3, y - 0.26], [s * 0.37, y - 0.26]], 0.012, { at: [0, 0, 0.034], c: time === 'night' ? '#8E7BC9' : '#FF9CB4' }, 0);
           g.box(0.84, 0.035, 0.02, { at: [0, y + 0.3, 0.04], c: '#C98F5E' }, 0.006);
@@ -223,6 +228,7 @@ export function groundHalf(set: PaperSet, f: PageFormat, side: -1 | 1, stage = f
 /** Paper props stand on y = 0 (or hang when the scene gives them a `y`), about one character tall at most. */
 const PAPER_PROPS: Record<string, PropPainter | PaperThing> = {
   ...LUNARIA_PROPS,
+  ...ENGLISH_PROPS,
   ...SKY_PROPS,
   ...LIFE_PROPS,
   ...PLAY_PROPS,
@@ -407,6 +413,7 @@ const starBody = (g: Geo, c: string): void => {
 
 const CUTOUTS: Record<AnyCutout, CutoutDef> = {
   ...LUNARIA_CUTOUTS,
+  ...ENGLISH_CUTOUTS,
   ...SKY_CUTOUTS,
   ...LIFE_CUTOUTS,
   star: { face: [0, 0.47, 0.125], fs: 1, h: 1, float: 0.05, build: starBody },

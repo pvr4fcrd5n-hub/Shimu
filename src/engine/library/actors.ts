@@ -35,6 +35,8 @@ export interface StageActor {
   /** On the way to another place: how fast (own units a second), 0 = there. */
   walk(speed: number): void;
   react(): void;
+  /** Its tail beats that many times, rests, and does it again (0 = no more). */
+  taps?(n: number): void;
   update(dt: number, t: number): void;
   dispose(): void;
 }
@@ -52,6 +54,7 @@ class CritterActor implements StageActor {
   readonly h: number;
   readonly paper = false;
   private act: ActId = 'idle'; private wait = 0; private n = 0;
+  private beats = 0; private beatT = 0;
 
   constructor(look: CritterLook, wear: (c: Critter) => void, readonly es: string, readonly en: string, seed: number, readonly size = 1, skin?: 'crystal' | 'clouded') {
     this.critter = new Critter(look, { seed, detail: skin ? 0.42 : 0.75, blob: true, shadows: !skin, bare: true });
@@ -72,6 +75,8 @@ class CritterActor implements StageActor {
 
   walk(speed: number): void { this.critter.speed = speed; }
 
+  taps(n: number): void { this.beats = n; this.beatT = -0.9; this.critter.tailBeat = 0; }
+
   react(): void {
     if (this.act === 'sleep') { this.critter.boing(0.1); return; }
     this.critter.play((['hop', 'cheer', 'wave', 'spin'] as EmoteId[])[this.n++ % 4], { hold: false, onEnd: () => { const held = HELD[this.act]; if (held) this.critter.play(held, { hold: true }); } });
@@ -84,6 +89,13 @@ class CritterActor implements StageActor {
     if (once && !this.critter.emoting) {
       this.wait -= dt;
       if (this.wait < 0) { this.critter.play(once[0], { hold: false }); this.wait = once[1] * (0.8 + hash01(t) * 0.5); }
+    }
+    if (this.beats) {
+      // up, and down at once
+      this.beatT += dt;
+      const each = 0.46, u = this.beatT / each, k = u % 1;
+      if (this.beatT > this.beats * each + 1.5) this.beatT = 0;
+      this.critter.tailBeat = u > 0 && u < this.beats ? 0.95 * (k < 0.62 ? Math.sin((k / 0.62) * Math.PI * 0.5) : Math.max(0, 1 - (k - 0.62) / 0.2)) : 0;
     }
     this.critter.update(dt, t);
   }
@@ -175,6 +187,11 @@ const ROLE_SET: ReadonlySet<string> = new Set<RoleId>(['a', 'b', 'c', 'bro', 'pa
 export function makeActor(who: string, story: Story, cast: StoryCast, seed: number): StageActor | null {
   const look: CastLook | undefined = story.cast?.[who];
   const outfit = (o: EquippedOutfit | undefined) => (c: Critter): void => wearParts(c, o);
+  if (look && 'friend' in look) {
+    const n = npcDef(look.friend), w = n && SPECIES_WORDS[n.avatar.species], wear = look.wear ?? n?.outfit;
+    if (!n || !w) return null;
+    return new CritterActor(n.avatar, look.costume ? c => dress(c, look.costume!, wear) : outfit(wear), look.es ?? `${n.name}: ${w[0]}`, look.en ?? w[1], seed, look.size ?? 1);
+  }
   if (look) {
     const size = look.size ?? 1;
     if ('cutout' in look) return new PaperActor(new Cutout(look.cutout, look.color, seed), look.es, look.en, size);

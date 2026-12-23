@@ -41,7 +41,7 @@ const SEAT_Y: Record<string, number> = {
   fu_chair: 0.36, fu_pouf: 0.33, fu_armchair: 0.37, fu_sofa: 0.37, fu_beanbag: 0.3, fu_rocker: 0.38, fu_mushroom_stool: 0.39,
   fu_cushion: 0.13, fu_tent: 0.03, fu_rocking_horse: 0.43, fu_hammock: 0.5, fu_bed: 0.42, fu_bed_cloud: 0.44, fu_bed_canopy: 0.44, fu_bed_shell: 0.4,
   ga_swing: 0.4, ga_trampoline: 0.34, ga_bench: 0.38,
-  fu_bed_castle: 0.44, fu_bed_egg: 0.44, fu_throne: 0.45, fu_chair_print: 0.39,
+  fu_bed_castle: 0.44, fu_bed_egg: 0.44, fu_throne: 0.45, fu_chair_print: 0.39, fu_reading_nest: 0.31,
 };
 
 const C_SHADOW = new THREE.Color('#5E4C9C'), C_GLOW = new THREE.Color('#FFB866'), C_GLOW2 = new THREE.Color('#FFD89A');

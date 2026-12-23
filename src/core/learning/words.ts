@@ -50,6 +50,15 @@ export function typedMatches(input: string, accepted: string, keepAccents = fals
   return a.every((ca, i) => ca === b[i] || (!keepAccents && plainTwin(ca) === b[i]));
 }
 
+// ───────────── letters ─────────────
+
+/** How a voice is asked for the name of a letter in English (a lone letter is easily misread). They are recorded like this. */
+export const ENGLISH_LETTERS: Readonly<Record<string, string>> = {
+  a: 'A', b: 'bee', c: 'see', d: 'dee', e: 'E', f: 'eff', g: 'gee', h: 'aitch', i: 'eye', j: 'jay', k: 'kay', l: 'ell', m: 'em',
+  n: 'en', o: 'oh', p: 'pea', q: 'cue', r: 'are', s: 'ess', t: 'tea', u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'wye', z: 'zee',
+};
+export const letterName = (letter: string, lang: Lang): string => (lang === 'en' ? ENGLISH_LETTERS[letter.toLowerCase()] : undefined) ?? letter;
+
 // ───────────── number words ─────────────
 
 const EN_ONES = [
@@ -237,6 +246,12 @@ export function fractionWords(n: number, d: number, lang: Lang): string {
   }
   return lang === 'en' ? `${n} over ${d}` : `${n} sobre ${d}`;
 }
+
+/**
+ * A teach card's text without the stars that mark the letters to notice (`*d*rum` → `drum`). A lone star, or
+ * one with a space inside it (`2 * 3 * 4`), stays.
+ */
+export const unstar = (text: string): string => text.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, '$1');
 
 /**
  * Text made friendlier for a speech voice: math signs as words (× ÷ + − = < >), fractions as

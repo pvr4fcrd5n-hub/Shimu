@@ -1,0 +1,136 @@
+/* La abejita que deletrea — over Abecé's garden (bare). Prefix .s-abeja. The cards are .cz-card (cuarzo/cuarzo.css) in the
+   colours of the hive: cream paper, honey and warm wood. */
+
+.s-abeja { --b-honey: #ffb938; --b-deep: #c97a12; --b-ink: #7a4300; position: relative; height: 100%; overflow: hidden; color: var(--ink); pointer-events: none; }
+.s-abeja button { pointer-events: auto; }
+.s-abeja .cz-card { background: linear-gradient(#fffaf0, var(--surface) 42%); }
+.s-abeja .cz-host__face { background: radial-gradient(circle at 50% 32%, #fffbe9, #ffd98a); box-shadow: inset 0 -4px 0 rgb(201 122 18 / 0.24); }
+.s-abeja__num { font-family: var(--font-display); font-weight: 700; }
+.s-abeja__jar { display: block; overflow: visible; }
+
+/* ── the shelf ── */
+.s-abeja__host { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; }
+.s-abeja__shelf { display: grid; gap: 12px; padding: 4px 2px 0; }
+.s-abeja__shelf > div { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; padding: 0 6px 21px; }
+/* the board under each row of jars */
+.s-abeja__shelf > div::before { content: ''; position: absolute; left: 0; right: 0; bottom: 3px; height: 20px; border-radius: 8px; background: linear-gradient(#f0c690, #d9a066 55%, #c58a50); box-shadow: 0 5px 9px rgb(var(--shadow-rgb) / 0.2), inset 0 2px 0 rgb(255 255 255 / 0.45); }
+.s-abeja__shelf button { position: relative; display: grid; justify-items: center; width: 100%; max-width: 72px; min-height: 84px; margin: 0; padding: 4px 0 0; border: 0; border-radius: 18px 18px 6px 6px; background: none; transition: transform 160ms var(--ease-out); }
+.s-abeja__shelf .s-abeja__jar { width: min(100%, 60px); height: auto; margin-bottom: -4px; transition: transform 260ms var(--ease-bounce); transform-origin: 50% 96%; }
+.s-abeja__shelf .cz-stars, .s-abeja__none { position: absolute; bottom: -19px; left: 50%; transform: translateX(-50%); display: inline-flex; gap: 0; height: 20px; align-items: center; color: #fff6df; }
+.s-abeja__shelf .cz-stars i:not(.is-on) { opacity: 0.55; filter: grayscale(1) brightness(1.5); }
+.s-abeja__shelf .is-at .s-abeja__jar { transform: translateY(-5px) scale(1.12); filter: drop-shadow(0 0 7px #ffd45e) drop-shadow(0 0 2px #ffb938); }
+.s-abeja__shelf .is-locked .s-abeja__jar { opacity: 0.42; filter: grayscale(0.75); }
+.s-abeja__shelf button:not(:disabled):active .s-abeja__jar { transform: translateY(1px) scale(0.97); }
+.s-abeja__contest { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 4px 14px 5px 8px; border: 0; border-radius: 20px; text-align: left; color: var(--b-ink); background: linear-gradient(#fff3cf, #ffe09a); box-shadow: 0 4px 0 #e9bd57, 0 6px 12px rgb(var(--shadow-rgb) / 0.14); }
+.s-abeja__contest .s-abeja__jar { flex: none; width: 46px; height: auto; margin: -8px 0 -2px; }
+.s-abeja__contest > span:not(.cz-stars) { flex: 1; display: grid; }
+.s-abeja__contest b { font: 700 20px/1.15 var(--font-display); }
+.s-abeja__contest small { font-size: 17px; line-height: 1.2; }
+.s-abeja__contest.is-at { box-shadow: 0 4px 0 #e9bd57, 0 0 0 4px #fff, 0 0 0 7px var(--b-honey); }
+.s-abeja__contest:active { transform: translateY(3px); }
+.s-abeja__about { display: grid; justify-items: center; gap: 1px; min-height: 48px; margin: 0; text-align: center; }
+.s-abeja__about b { font: 700 21px/1.15 var(--font-display); color: var(--b-deep); }
+.s-abeja__about span { font-size: 18px; line-height: 1.25; text-wrap: balance; }
+
+/* ── spelling ── */
+.s-abeja__top { position: absolute; z-index: 4; top: var(--edge-t); left: var(--edge-l); right: var(--edge-r); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.s-abeja__cells { display: inline-flex; align-items: center; gap: 1px; padding: 5px 11px; border-radius: var(--r-pill); background: rgb(255 252 240 / 0.93); box-shadow: 0 3px 12px rgb(var(--shadow-rgb) / 0.18); }
+.s-abeja__cells svg { display: block; width: 27px; height: 29px; }
+.s-abeja__cell { fill: #fff3d2; stroke: #ecc777; }
+.s-abeja__cells .is-done .s-abeja__cell { fill: var(--b-honey); stroke: #e2921f; }
+.s-abeja__cells .is-done { animation: s-abeja-won 520ms var(--ease-bounce); }
+.s-abeja__cells .is-at { animation: s-abeja-beat 1.6s var(--ease-in-out) infinite; }
+.s-abeja__cells .is-at .s-abeja__cell { stroke: #e2921f; }
+@keyframes s-abeja-won { from { transform: scale(0.3); } }
+@keyframes s-abeja-beat { 50% { transform: scale(1.16); } }
+.s-abeja__say { filter: drop-shadow(0 5px 9px rgb(var(--shadow-rgb) / 0.26)); }
+.s-abeja__how { position: absolute; z-index: 3; top: calc(var(--edge-t) + 74px); left: 50%; width: max-content; max-width: min(330px, calc(100% - 40px)); margin: 0; padding: 10px 18px 12px; border-radius: 20px; transform: translateX(-50%); font-size: 19px; line-height: 1.25; text-align: center; text-wrap: balance; background: rgb(255 252 240 / 0.96); box-shadow: 0 5px 16px rgb(var(--shadow-rgb) / 0.22); animation: s-abeja-pop 420ms var(--ease-spring) 500ms backwards; }
+@keyframes s-abeja-pop { from { opacity: 0; transform: translateX(-50%) scale(0.8); } }
+@keyframes s-abeja-pop-side { from { opacity: 0; transform: scale(0.8); } }
+/* the word, written when it is done */
+.s-abeja__chip { position: absolute; z-index: 4; left: 50%; bottom: calc(var(--safe-b) + 18px); display: inline-flex; align-items: baseline; gap: 12px; min-height: 66px; padding: 11px 20px 15px 26px; border: 0; border-radius: 33px; white-space: nowrap; transform: translateX(-50%); color: var(--b-ink); background: linear-gradient(#fffdf4, #fff0c6); box-shadow: 0 5px 0 #eac05c, 0 9px 20px rgb(var(--shadow-rgb) / 0.28); animation: s-abeja-chip 460ms var(--ease-bounce) backwards; }
+@keyframes s-abeja-chip { from { opacity: 0; transform: translateX(-50%) translateY(40px) scale(0.7); } }
+.s-abeja__chip:active { transform: translateX(-50%) translateY(4px); box-shadow: 0 1px 0 #eac05c; }
+.s-abeja__chip b { font: 700 34px/1.05 var(--font-display); letter-spacing: 0.01em; }
+.s-abeja__chip span { font-size: 22px; color: var(--c-ink-deep); }
+.s-abeja__chip .k-icon { align-self: center; color: var(--b-deep); }
+
+/* ── a full jar ── */
+.s-abeja__end { gap: 9px; }
+.s-abeja__end.is-gold { background: linear-gradient(#fff6d6, var(--surface) 50%); }
+.s-abeja__won { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.s-abeja__won > .s-abeja__jar { flex: none; width: 78px; height: auto; animation: s-abeja-jar 700ms var(--ease-bounce) backwards; transform-origin: 50% 100%; }
+@keyframes s-abeja-jar { from { transform: scale(0.4) rotate(-14deg); opacity: 0; } }
+.s-abeja__won > div { display: grid; justify-items: center; gap: 8px; }
+.s-abeja__prize { display: grid; justify-items: center; gap: 3px; width: 104px; animation: s-abeja-jar 620ms var(--ease-bounce) 900ms backwards; }
+.s-abeja__prize b { font: 700 17px/1.1 var(--font-display); text-align: center; color: var(--b-ink); }
+.s-abeja__words { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.s-abeja__words.is-many { grid-template-columns: repeat(4, 1fr); }
+.s-abeja__words button { display: grid; justify-items: center; align-content: start; width: 100%; min-height: 84px; padding: 4px 1px 7px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #f0d79c, 0 4px 9px rgb(var(--shadow-rgb) / 0.1); }
+.s-abeja__words button:active { transform: translateY(2px); }
+.s-abeja__words i { display: block; width: 46px; height: 46px; }
+.s-abeja__words img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.s-abeja__words b { font: 700 17px/1.1 var(--font-display); color: var(--b-deep); overflow-wrap: anywhere; }
+.s-abeja__words small { font-size: 14px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.s-abeja__opened { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 6px 16px 8px; border-radius: var(--r-pill); font: 700 18px/1.2 var(--font-display); color: #21527a; background: #def0fc; animation: s-abeja-won 520ms var(--ease-bounce) 1300ms backwards; }
+
+/* sideways: the row's things go to the corners, the little cells stand under the way out */
+@media (min-aspect-ratio: 9/10) {
+  .s-abeja__top { align-items: flex-start; }
+  .s-abeja__cells { position: absolute; left: 0; top: 64px; display: inline-grid; padding: 9px 5px; }
+  /* (beside the comb: over it, it would hide a letter) */
+  .s-abeja__how { top: calc(var(--edge-t) + 2px); left: calc(var(--edge-l) + 66px); max-width: 215px; transform: none; animation-name: s-abeja-pop-side; }
+  .s-abeja__chip { bottom: calc(var(--safe-b) + 12px); }
+}
+/* tablet: one size up */
+@media (min-width: 700px) and (min-height: 640px) {
+  .s-abeja__shelf button { max-width: 84px; }
+  .s-abeja__shelf .s-abeja__jar { width: min(100%, 68px); }
+  .s-abeja__about b { font-size: 25px; }
+  .s-abeja__about span { font-size: 20px; }
+  .s-abeja__cells svg { width: 34px; height: 36px; }
+  .s-abeja__how { font-size: 22px; }
+  .s-abeja__chip { min-height: 78px; padding: 13px 26px 18px 34px; border-radius: 40px; }
+  .s-abeja__chip b { font-size: 44px; }
+  .s-abeja__chip span { font-size: 27px; }
+  .s-abeja__won > .s-abeja__jar { width: 104px; }
+  .s-abeja__words i { width: 58px; height: 58px; }
+  .s-abeja__words b { font-size: 19px; }
+  .s-abeja__words small { font-size: 16px; }
+}
+/* a phone on its side: everything a little lower, and the jars side by side */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .s-abeja .cz-card { gap: 5px; padding: 8px 14px 14px; width: min(480px, 58vw); }
+  .s-abeja__shelf { gap: 5px; }
+  .s-abeja__shelf > div { padding-bottom: 17px; }
+  .s-abeja__shelf > div::before { height: 17px; bottom: 2px; }
+  .s-abeja__shelf button { min-height: 54px; padding-top: 2px; }
+  .s-abeja__shelf .s-abeja__jar { width: 39px; }
+  .s-abeja__shelf .cz-stars, .s-abeja__none { bottom: -17px; }
+  .s-abeja__about { min-height: 0; }
+  .s-abeja__about b { font-size: 19px; }
+  .s-abeja__about span { font-size: 17px; }
+  .s-abeja__cells svg { width: 24px; height: 25px; }
+  .s-abeja__chip { min-height: 56px; padding: 7px 16px 11px 22px; }
+  .s-abeja__chip b { font-size: 28px; }
+  .s-abeja__chip span { font-size: 19px; }
+  .s-abeja__won > .s-abeja__jar { width: 56px; }
+  .s-abeja__words button { min-height: 62px; padding: 2px 1px 5px; }
+  .s-abeja__end .s-abeja__host { display: none; } /* (Miss Robin says it) */
+  .s-abeja__words i { width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-abeja__cells .is-at, .s-abeja__chip, .s-abeja__how, .s-abeja__won > .s-abeja__jar, .s-abeja__prize, .s-abeja__opened { animation: none; }
+}
+/* a small upright phone: the shelf, the contest's row too, and its button in one look */
+@media (max-height: 700px) and (max-aspect-ratio: 9/10) {
+  .s-abeja__card:not(.s-abeja__end) { gap: 7px; padding: 10px 14px calc(var(--safe-b) + 12px); }
+  .s-abeja__shelf { gap: 5px; }
+  .s-abeja__shelf button { min-height: 62px; }
+  .s-abeja__shelf .s-abeja__jar { width: 44px; }
+  .s-abeja__contest { min-height: 56px; }
+  .s-abeja__about { min-height: 0; }
+  .s-abeja__about span { font-size: 17px; }
+}
+/* where the shelf does not fit whole it slides, and its button is always in reach */
+.s-abeja__card:not(.s-abeja__end) > :last-child { position: sticky; bottom: -8px; z-index: 2; }

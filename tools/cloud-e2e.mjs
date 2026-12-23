@@ -459,10 +459,17 @@ STORIES.c = ['letters, bonus stars, a Cariñito and a visit between two tablets,
   ok(sp.ok, 'phone: changes Sol\'s study plan (1 session, 12 questions)');
   await settle([phone, t2], 1);
   const plan1 = await t2.s(x => x.dev.study.plan());
-  const open1 = plan1.filter(c => c.status === 'open');
-  const done1 = plan1.filter(c => c.status !== 'open');
+  const isExtra = c => c.id.includes(':refuerzo:'); // the "Refuerzo", on top of the plan
+  const open1 = plan1.filter(c => c.status === 'open' && !isExtra(c));
+  const done1 = plan1.filter(c => c.status !== 'open' && !isExtra(c));
   ok(open1.every(c => c.questions === 12) && done1.length + open1.length === Math.min(want.sessionsPerDay, max ?? 99) || (done1.length >= want.sessionsPerDay && open1.length === 0),
     'tablet-2: Sol\'s open study quests were re-planned', { before: plan0.map(c => `${c.status}/${c.questions}`), after: plan1.map(c => `${c.status}/${c.questions}`) });
+  const sb = await phone.s((x, p) => x.actions.setStudyPlan(p, { boost: 'mate', boostLessons: 1 }), solId);
+  await settle([phone, t2], 1);
+  const plan2 = await t2.s(x => x.dev.study.plan());
+  const boost2 = await t2.s((x, n, E) => x.store.get().profiles[E.id(n)].study, 'Sol').then(p => `${p.boost}/${p.boostLessons}`);
+  ok(sb.ok && boost2 === 'mate/1' && plan2.filter(isExtra).every(c => c.subject === 'mate') && plan2.filter(isExtra).length <= 1,
+    'tablet-2: the "Refuerzo" chosen on the phone arrived', { boost2, plan: plan2.map(c => `${c.id}/${c.subject}/${c.status}`) });
   const sp2 = await t2.s((x, n, E) => { const p = x.store.get().profiles[E.id(n)]; return { s: p.study.sessionsPerDay, q: p.study.questionsPerSession }; }, 'Sol');
   ok(sp2.s === 1 && sp2.q === 12, 'tablet-2: Sol\'s plan is stored on his own device', sp2);
   await settle([t2, phone], 1);

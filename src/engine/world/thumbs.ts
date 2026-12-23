@@ -455,19 +455,20 @@ export class Thumbs {
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = new THREE.Vector3().crossVectors(fwd, right), v = new THREE.Vector3();
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z1 = -Infinity;
       obj.updateMatrixWorld(true);
-      const measure = (from: number): void => obj!.traverse(o => {
+      const measure = (from: number, to = Infinity): void => obj!.traverse(o => {
         const m = o as THREE.Mesh, P = m.isMesh ? m.geometry.getAttribute('position') : null;
         if (!P) return;
         for (let i = 0; i < P.count; i += 2) {
           v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
           const a = v.dot(right), b = v.dot(up);
-          if (b < from) continue;
+          if (b < from || b > to) continue;
           x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); z1 = Math.max(z1, v.dot(fwd));
         }
       });
       measure(-Infinity);
       if (x0 > x1) return null;
       if (t.def.top) { const from = y1 - (y1 - y0) * t.def.top; x0 = y0 = Infinity; x1 = y1 = z1 = -Infinity; measure(from); }
+      if (t.def.low) { const to = y0 + (y1 - y0) * t.def.low; x0 = y0 = Infinity; x1 = y1 = z1 = -Infinity; measure(-Infinity, to); }
       const r = Math.max(x1 - x0, y1 - y0) * 0.5 || 0.3;
       look.set(0, 0, 0).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
       eye.copy(look).addScaledVector(fwd, (r / Math.tan((this.cam.fov * Math.PI) / 360)) * 1.08 * (t.model.thumb?.zoom ?? 1) + z1);

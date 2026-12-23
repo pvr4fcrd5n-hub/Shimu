@@ -368,6 +368,23 @@ export function face(g: Geo, b: Body, o: FaceSpec): void {
   }
 }
 
+/** Sunglasses, for a fish that found a pair: a lens over each eye, a bridge over the nose and arms along the flanks. */
+export function shades(g: Geo, b: Body, o: { t: number; v: number; r: number; c?: ColorLike }): void {
+  const c = o.c ?? '#4FC4D2', inner: V3[] = [];
+  for (const s of [1, -1]) {
+    const p = b.skin(o.t, o.v, s), n = b.out(o.t, o.v, s), q = qFrom([0, 0, 1], n);
+    const at = add(p, n, o.r * 0.62);
+    g.ball(1, { at, q, s: [o.r * 1.75, o.r * 1.5, o.r * 0.3], c }, 20);
+    g.ball(1, { at: add(at, n, o.r * 0.12), q, s: [o.r * 1.42, o.r * 1.18, o.r * 0.28], c: { y: ['#2F7F9E', '#1F4E78'] } }, 18);
+    g.ball(1, { at: add(add(at, n, o.r * 0.36), [-o.r * 0.45, o.r * 0.42, 0]), q, s: [o.r * 0.42, o.r * 0.13, o.r * 0.06], c: '#E6FAFF' }, 8);
+    inner.push(add(at, [-o.r * 1.5, o.r * 0.35, 0]));
+    const back = b.skin(o.t + 0.2, o.v + 0.12, s), bn = b.out(o.t + 0.2, o.v + 0.12, s);
+    g.taper([add(at, [o.r * 1.6, o.r * 0.25, 0]), add(add(back, bn, o.r * 0.3), [-o.r * 0.6, 0, 0]), add(back, bn, o.r * 0.1)], () => o.r * 0.17, { c }, 8, 6);
+  }
+  const nose = add([(inner[0]![0] + inner[1]![0]) / 2, (inner[0]![1] + inner[1]![1]) / 2, 0], [-o.r * 0.5, o.r * 0.2, 0]);
+  g.taper([inner[0]!, nose, inner[1]!], () => o.r * 0.2, { c }, 10, 7);
+}
+
 /** Round dots painted on the skin (both flanks): [t, v] each. */
 export function dots(g: Geo, b: Body, at: [number, number][], r: number, c: ColorLike, sides: number[] = [1, -1]): void {
   for (const s of sides) for (const [t, v] of at) spot(g, b.skin(t, v, s), b.out(t, v, s), r, c, 0.2, 7);

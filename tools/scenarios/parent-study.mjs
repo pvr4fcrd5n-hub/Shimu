@@ -1,6 +1,6 @@
 // Zona de papás → Estudio, with real taps: open the zone through its PIN gate, open Estudio, set
 // lessons per day to 0 (Mi día says there are no lessons) and back to 2 (Mi día shows 2), switch the
-// English packs off (the last subject stays on) and on again, the report before and after a finished lesson,
+// English packs off (the last subject stays on) and on again, "Refuerzo" (one or two lessons more of a subject), the report before and after a finished lesson,
 // the family cap note and another player's plan.
 //   node tools/play.mjs --port 5180 --stub --scenario tools/scenarios/parent-study.mjs --out <dir> --preset phone|tablet
 import { makeKit } from './mayor-lib.mjs';
@@ -15,7 +15,10 @@ export default async function (api) {
   const ENGLISH = [['ingles-inicio', 'Inglés para empezar'], ['ingles2-repaso', 'Inglés de 2.º, repaso'], ['ingles2-nuevo', 'Inglés de 2.º, libro nuevo']];
   const body = () => page.locator('.s-parent__page').innerText();
   const plan = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return { perDay: p.study.sessionsPerDay, q: p.study.questionsPerSession, packs: p.study.packs, cap: st.family.options.maxStudyQuestsPerDay }; });
-  const studyQuests = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return p.day.quests.filter(q => q.kind === 'study' && q.day === p.day.day).length; });
+  // the lessons of the plan, and the subject of each one more ("Refuerzo", its id says so)
+  const studyQuests = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return p.day.quests.filter(q => q.kind === 'study' && q.day === p.day.day && !q.id.includes(':refuerzo:')).length; });
+  const extra = () => s(x => { const st = x.store.get(); const p = st.profiles[st.order[0]]; return p.day.quests.filter(q => q.id.includes(':refuerzo:')).map(q => q.subject).join(); });
+  const chip = (name) => page.locator('.s-parent-study__boost').getByRole('radio', { name, exact: true });
   const sw = (name) => page.getByRole('switch', { name: new RegExp(name) }).first();
   const scrollTo = async (sel) => { await page.locator(sel).first().evaluate(el => el.scrollIntoView({ block: 'start' })); await wait(400); };
   const openStudyTab = async () => {
@@ -44,6 +47,36 @@ export default async function (api) {
   await scrollTo('.s-parent-study__report');
   await shot('02-reporte-vacio');
 
+  // ── "Refuerzo": two of English unless a parent says otherwise; one, another subject, none, English again ──
+  await page.locator('.s-parent-study__boost').evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await wait(400);
+  await shot('02b-refuerzo');
+  check('Refuerzo starts on Inglés for a little one', await chip('Inglés').getAttribute('aria-checked') === 'true' && (await extra()) === 'ingles,ingles', await extra());
+  check('the line of today says it', /Hoy: 3 lecciones \+ 2 de inglés en «Mi día»\./.test(t), t.slice(0, 700).replace(/\s+/g, ' '));
+  const chips = await page.locator('.s-parent-study__boost [role=radio]').evaluateAll(els => els.map(e => { const b = e.getBoundingClientRect(); return { t: e.innerText.trim(), w: b.width, h: b.height }; }));
+  check('a chip for none, for each subject with a pack on and for how many, all >= 52 px', chips.map(c => c.t).join() === 'Ninguna,Inglés,Matemáticas,Español,1 más,2 más' && chips.every(c => c.h >= 52 && c.w >= 52), JSON.stringify(chips));
+  check('two a day, and what they are for', await chip('2 más').getAttribute('aria-checked') === 'true' && /Una enseña algo nuevo y la otra repasa/.test(t));
+  await press(chip('1 más')); await wait(400);
+  check('one a day: today has one, and the plan stays', (await extra()) === 'ingles' && (await studyQuests()) === 3 && /\+ 1 de inglés/.test(await body()) && /Repasa lo que ya vio\./.test(await body()), await extra());
+  await shot('02b2-refuerzo-uno');
+  await press(chip('2 más')); await wait(400);
+  check('two again: the second comes at once', (await extra()) === 'ingles,ingles' && (await studyQuests()) === 3, await extra());
+  check('the toast says two', /Luna: 2 lecciones más de inglés al día/.test(await page.locator('.k-toast').allInnerTexts().then(a => a.join(' '))));
+  await press(chip('Matemáticas')); await wait(400);
+  check('maths instead: today follows, the plan stays', /^mate(,mate)?$/.test(await extra()) && (await studyQuests()) === 3 && /\+ [12] de matemáticas/.test(await body()), await extra());
+  await shot('02c-refuerzo-mate');
+  await press(chip('Ninguna')); await wait(400);
+  check('none: only the plan', (await extra()) === '' && (await studyQuests()) === 3 && !/\+ \d de/.test(await body()) && await chip('1 más').count() === 0);
+  await press(chip('Inglés')); await wait(400);
+  check('English again', (await extra()) === 'ingles,ingles');
+  await openStudyTab();
+  const tags = await page.locator('.s-study__card').evaluateAll(els => els.map(e => e.querySelector('.s-study__tag')?.textContent ?? ''));
+  check('Mi día shows them last, with their tag', tags.join() === ',,,Refuerzo,Refuerzo', tags.join());
+  await page.locator('.s-study__card').last().evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await wait(400);
+  await shot('02d-midia-refuerzo');
+  await k.openParent('Estudio');
+
   // ── lessons per day: 3 → 0 ──
   for (let i = 0; i < 3; i++) { await press('Menos Lecciones por día'); await wait(300); }
   let p = await plan();
@@ -53,7 +86,7 @@ export default async function (api) {
   check('questions stepper is off with 0 lessons', await page.getByRole('button', { name: 'Más Preguntas por lección' }).isDisabled());
   await scrollTo('.s-parent-study__plan');
   await shot('03-cero-lecciones');
-  check('no study quests today', (await studyQuests()) === 0, String(await studyQuests()));
+  check('no study quests today, and no Refuerzo', (await studyQuests()) === 0 && (await extra()) === '' && await page.locator('.s-parent-study__boost').count() === 0, String(await studyQuests()));
   await openStudyTab();
   check('Mi día → Estudio says there are no lessons', /Hoy no hay lecciones/.test(await page.locator('.s-quests').innerText()));
   await shot('04-midia-sin-lecciones');
@@ -89,6 +122,7 @@ export default async function (api) {
   }
   t = await body();
   check('the last subject on says so', /Es la única materia encendida/.test(t));
+  check('Refuerzo offers only what is on', (await extra()) === '' && await chip('Inglés').count() === 0 && await chip('Ninguna').getAttribute('aria-checked') === 'true');
   await scrollTo('.s-parent-study__subjects');
   await shot('06-ingles-apagado');
   await press(sw('Las tablas de multiplicar'));
@@ -115,7 +149,7 @@ export default async function (api) {
   // ── a finished lesson, then the report ──
   await openStudyTab();
   const startN = await page.getByRole('button', { name: 'Empezar' }).count();
-  check('Mi día shows 2 study lessons', startN === 2, String(startN));
+  check('Mi día shows 2 study lessons and the two more', startN === 4 && (await extra()) === 'ingles,ingles', String(startN));
   await shot('08-midia-dos');
   await press('Empezar');
   await wait(600);
@@ -204,6 +238,7 @@ export default async function (api) {
   await press(page.getByRole('radio', { name: 'Mar' }));
   await wait(500);
   t = await body();
+  check('Mar has no Refuerzo unless asked', await chip('Ninguna').getAttribute('aria-checked') === 'true');
   check('Mar\'s plan: the grande packs first and on', /Mate para grandes/.test(t) && await sw('Mate para grandes').getAttribute('aria-checked') === 'true' && await sw('Las tablas').getAttribute('aria-checked') === 'false');
   check('Mar has an empty report', /Mar aún no termina ninguna lección/.test(t));
   await page.locator('.s-parent-study__who').evaluate(el => el.scrollIntoView({ block: 'end' }));

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CATALOGS } from '../../src/data';
 import { createGame, createManualClock } from '../../src/core/game';
 import type { GameEvent, ProfileId, SaveFile, StudyQuest } from '../../src/core/types';
-import { studyReward } from '../../src/core/quests';
+import { isBoostQuest, studyReward } from '../../src/core/quests';
 import { gameDay } from '../../src/core/selectors';
 import { createRng, seedFrom } from '../../src/core/util/rng';
 import { correctAnswer, createLearning, type SessionRun } from '../../src/core/learning';
@@ -52,7 +52,9 @@ describe('the real game with the learning engine', () => {
     const qs = studyQuests(s, peque);
     // 3 lessons a day, one per subject (a fresh pack has only one skill to offer: skills open in order)
     expect(Math.min(s.family.options.maxStudyQuestsPerDay, s.profiles[peque].study.sessionsPerDay)).toBe(3);
-    expect(qs.length).toBe(3);
+    // and two more of English, last ("Refuerzo": the default of a `peque`)
+    expect(qs.map(q => isBoostQuest(q))).toEqual([false, false, false, true, true]);
+    expect(qs[3]!.subject).toBe('ingles');
     for (const q of qs) {
       expect(q.npc).toBe(teacherOf(q.subject));
       expect(q.title).toMatch(/^(Aprende|Repasa): /);

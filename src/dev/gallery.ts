@@ -81,6 +81,9 @@ async function main(): Promise<void> {
   } else if (view === 'gifts' || view === 'papers' || view === 'gift' || view === 'door' || view === 'treat' || view === 'sky') {
     // the wrapped presents and their table (see galleryGifts.ts for its parameters)
     await (await import('./galleryGifts')).showGifts(stage, view, params, extras);
+  } else if (view === 'bee') {
+    // the garden of the bee that spells (see galleryBee.ts for its parameters)
+    await (await import('./galleryBee')).showBee(stage, params, extras);
   } else if (view === 'race' || view === 'carts') {
     // the race (see galleryRace.ts for its parameters)
     const mod = await import('./galleryRace');

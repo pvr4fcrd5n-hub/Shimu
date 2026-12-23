@@ -29,6 +29,12 @@ export interface StoryMeta {
   title: string;
   /** The title in English, simple words. */
   english: string;
+  /**
+   * A book in English: `title` and `english` are its English title, `spanish` says what it means, its text and
+   * questions are in English and every page brings its Spanish (`StoryPage.es`), shown only when it is asked for.
+   */
+  lang?: 'en';
+  spanish?: string;
   /** Which shelf it lives on (`SHELVES`). */
   shelf: string;
   /** 1 = a new reader, 2 = reads alone, 3 = long and with a mystery, 4 = in chapters, for several days. */
@@ -49,6 +55,8 @@ export interface ShelfMeta {
   prize: string;
   /** Its stories are films: they are watched in the island's cinema and not on the library's shelves. */
   film?: true;
+  /** Its books are in English: Miss Robin keeps this shelf and asks the questions. */
+  lang?: 'en';
 }
 
 // ───────────── scenes ─────────────
@@ -56,6 +64,8 @@ export interface ShelfMeta {
 /** The paper background that stands up behind the page. */
 export type SetId =
   | 'meadow' | 'forest' | 'beach' | 'sea' | 'underwater' | 'mountain' | 'clouds' | 'room' | 'town' | 'cave'
+  /** The room with rain in its window. */
+  | 'rainy_room'
   // Cuentos de Lunaria (src/engine/library/lunaria/sets.ts says what each `time` means there)
   | 'attic' | 'lunaria' | 'lunaria_gray' | 'lunaria_snow' | 'whispers' | 'mist' | 'tower' | 'loom' | 'dining' | 'bedroom' | 'silence' | 'lookout'
   // the films of the cinema (./films/)
@@ -77,6 +87,8 @@ export type CutoutId =
   | 'star' | 'cloud' | 'moon' | 'sun' | 'drop' | 'seed' | 'seed_root' | 'seedling' | 'bud' | 'sunflower' | 'leaf' | 'snowflake' | 'lighthouse' | 'boat' | 'whale' | 'octopus' | 'book' | 'island' | 'kite' | 'lamp'
   // Cuentos de Lunaria
   | 'spark' | 'spark_out' | 'weaver' | 'swallower' | 'echo' | 'pillow'
+  // the books in English
+  | 'cupcrab'
   | SkyCutoutId | LifeCutoutId;
 
 /**
@@ -92,13 +104,16 @@ export type CastLook =
     skin?: 'crystal' | 'clouded';
     size?: number; es: string; en: string;
   }
+  /** An island friend in other clothes, for one book: `wear` in place of theirs ({} = none), `costume` over them. A touch says who they are, or `es` / `en`. */
+  | { friend: NpcId; wear?: EquippedOutfit; costume?: Record<string, Hex[]>; size?: number; es?: string; en?: string }
   | { cutout: CutoutId; color: Hex; size?: number; es: string; en: string };
 
 /**
  * Places on the page: `x` −1 (left edge) … 1 (right edge), `z` −1 (back) … 1 (front), `y` how high it
- * floats (0 = on the ground, 1 = as high as a character is tall). `size` 1 = its usual size.
+ * floats (0 = on the ground, 1 = as high as a character is tall). `size` 1 = its usual size. `tilt` = how far
+ * it leans to its side round its own middle, in degrees: 30 falls to the right, 180 is upside down.
  */
-interface At { x: number; z: number; y?: number; size?: number }
+interface At { x: number; z: number; y?: number; size?: number; tilt?: number }
 
 export interface CastAt extends At {
   /** An island friend's id ('mora'), 'lumi', 'you' (the player), 'pet' (their pet), or a key of the story's `cast`. */
@@ -109,6 +124,8 @@ export interface CastAt extends At {
   from?: 'left' | 'right' | 'above' | 'below';
   does?: ActId;
   mood?: MoodId;
+  /** Its tail beats this many times, rests and beats again, whatever else it is doing. */
+  taps?: number;
 }
 
 export interface PropAt extends At {
@@ -138,6 +155,8 @@ export interface StoryPage {
    * A line break starts a new paragraph and `*…*` is said in a whisper (slanted letters).
    */
   text: string;
+  /** In a book in English: the same page in Spanish, for whoever asks what it says. (Its marks are `[drum|tambor]`.) */
+  es?: string;
   scene: SceneSpec;
   /**
    * Films only: where the camera drifts to while the page is told. `x` −1 … 1 across, `y` 0 (the ground)
@@ -152,6 +171,8 @@ export interface StoryQuestion {
   wrong: [string, string];
   /** Page (from 1) where the answer is: the book opens there again after a wrong answer. */
   page: number;
+  /** In a book in English: the question in Spanish. */
+  es?: string;
 }
 
 export interface StoryChapter { /** Page (from 1) where it starts. */ from: number; title: string }

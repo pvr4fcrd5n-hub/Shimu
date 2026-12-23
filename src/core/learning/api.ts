@@ -95,11 +95,17 @@ export interface LearningApi {
    * stay as they are (open quests; finished ones the history does not show): they keep their turns
    * and skills, and the `count` targets returned are new ones on top of them.
    */
-  planStudyTargets(profile: Profile, day: DayKey, rng: Rng, count: number, taken?: readonly Pick<StudyTarget, 'packId' | 'skills' | 'mode'>[]): StudyTarget[];
-  /** Build the question list for a session (due reviews first, then new items; teach cards when first seen). */
+  planStudyTargets(profile: Profile, day: DayKey, rng: Rng, count: number, taken?: readonly (Pick<StudyTarget, 'packId' | 'skills' | 'mode'> & { extra?: boolean })[]): StudyTarget[];
+  /**
+   * "Refuerzo": the lessons more of today that are still missing (0 to 2, in their order), of the subject the plan asks
+   * for (`StudyPlan.boost`, `boostLessons`), after `taken`: every other lesson of today, with `extra` on the ones that are
+   * "Refuerzo" already. Fewer than asked when the subject has nothing else to offer. (Method missing: no such lessons.)
+   */
+  planBoostTargets?(profile: Profile, day: DayKey, taken: readonly (Pick<StudyTarget, 'packId' | 'skills' | 'mode'> & { extra?: boolean })[]): StudyTarget[];
+  /** Build the question list for a session (due reviews first, then new items; teach cards when first seen). `extra`: the "Refuerzo", whose "Repasa" keeps no places for new items. */
   buildSession(
     profile: Profile,
-    target: { packId: PackId; skills: SkillRef[]; mode: StudyMode; questions: number },
+    target: { packId: PackId; skills: SkillRef[]; mode: StudyMode; questions: number; extra?: boolean },
     day: DayKey,
     rng: Rng,
   ): SessionPlan;

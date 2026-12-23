@@ -171,6 +171,7 @@ function KidCard({ k, today, onStars, onLetter }: { k: ChildOverview; today: str
   const now = useNow();
   const t = k.today;
   const settled = t.done + t.pending;
+  const left = t.open - t.ownOpen - t.extraOpen; // what Día completo still needs
   const mood = t.total === 0 ? 'Sin tareas hoy'
     : t.claimed ? '¡Día completo!'
     : t.open === 0 ? '¡Terminó por hoy!'
@@ -202,7 +203,8 @@ function KidCard({ k, today, onStars, onLetter }: { k: ChildOverview; today: str
             {t.pending > 0 && <li class="tone-honey"><Icon name="clock" size={18} />{t.pending === 1 ? '1 espera tu OK' : `${t.pending} esperan tu OK`}</li>}
             {t.passed > 0 && <li class="tone-sky"><Icon name="pause" size={18} />{t.passed} «Hoy no»</li>}
             {k.premiosToDeliver > 0 && <li class="tone-lilac"><Icon name="coupon" size={18} />{k.premiosToDeliver} por entregar</li>}
-            {t.total > 0 && t.open - t.ownOpen > 0 && t.pending === 0 && t.passed === 0 && <li class="tone-paper"><Icon name="quests" size={18} />{t.open - t.ownOpen === 1 ? 'Falta 1' : `Faltan ${t.open - t.ownOpen}`}</li>}
+            {t.total > 0 && left > 0 && t.pending === 0 && t.passed === 0 && <li class="tone-paper"><Icon name="quests" size={18} />{left === 1 ? 'Falta 1' : `Faltan ${left}`}</li>}
+            {left === 0 && t.extraOpen > 0 && <li class="tone-sky"><Icon name="book" size={18} />{t.extraOpen === 1 ? 'Queda el refuerzo' : `Quedan ${t.extraOpen} lecciones de refuerzo`}</li>}
             {t.ownOpen > 0 && <li class="tone-paper"><Icon name="flag" size={18} />{t.ownOpen === 1 ? '1 meta propia abierta' : `${t.ownOpen} metas propias abiertas`}</li>}
           </ul>
         </div>

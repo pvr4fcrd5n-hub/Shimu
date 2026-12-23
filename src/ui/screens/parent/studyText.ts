@@ -76,13 +76,27 @@ export function perDayHint(n: number): string {
 /**
  * "Hoy: 2 lecciones en «Mi día»." When the planner found fewer than the plan asks, say so kindly but
  * without claiming a reason the page cannot know (new topics open little by little; with a single
- * subject on there may simply be less to plan).
+ * subject on there may simply be less to plan). `extra`: the subject of each "Refuerzo" of today ("3 lecciones + 2 de inglés").
  */
-export function todayLine(today: number, perDay: number, subjectsOn = 2): string {
-  const base = `Hoy: ${today <= 0 ? 'ninguna lección' : lessonsText(today).toLowerCase()} en «Mi día».`;
+export function todayLine(today: number, perDay: number, subjectsOn = 2, extra: readonly SubjectId[] = []): string {
+  const base = `Hoy: ${today <= 0 ? 'ninguna lección' : lessonsText(today).toLowerCase()}${extraText(extra)} en «Mi día».`;
   if (today >= perDay) return base;
   const more = subjectsOn <= 1 ? ' Con otra materia encendida puede haber más.' : '';
   return `${base} Al principio puede haber menos: los temas nuevos se abren poco a poco.${more}`;
+}
+
+/** The chips of "Refuerzo": none, or a subject. */
+export const boostChip = (s: SubjectId | 'none'): string => (s === 'none' ? 'Ninguna' : subjectName(s));
+const inText = (s: SubjectId): string => (s === 'otros' ? 'otros temas' : subjectName(s).toLowerCase());
+const extraText = (list: readonly SubjectId[]): string => [...new Set(list)].map(s => ` + ${list.filter(x => x === s).length} de ${inText(s)}`).join('');
+/** What the lessons more a day are for, under their number. */
+export const boostMeaning = (n: 1 | 2): string => (n === 2 ? 'Una enseña algo nuevo y la otra repasa lo que ya vio.' : 'Repasa lo que ya vio. Si queda poco por repasar, avanza.');
+/** What the plan gives a day, for a player who has not opened today yet: "Cada día: 3 lecciones + 2 de inglés." */
+export const everyDayLine = (perDay: number, extra: readonly SubjectId[]): string => `Cada día: ${lessonsText(perDay).toLowerCase()}${extraText(extra)}.`;
+/** The toast after choosing (`n` lessons more a day). `today`: a lesson of it is already in Mi día (not when today's was done, or that subject has nothing more for today). */
+export function boostToast(name: string, s: SubjectId | 'none', n: number, today: boolean): string {
+  if (s === 'none' || n < 1) return `${name}: sin refuerzo`;
+  return `${name}: ${n === 1 ? '1 lección más' : `${n} lecciones más`} de ${inText(s)} ${today ? 'al día' : 'desde mañana'}`;
 }
 
 /** The family cap note: the number asked for and the cap, never a third number (today has its own line). */

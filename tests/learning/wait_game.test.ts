@@ -20,6 +20,8 @@ function rig(packs: ContentPack[] = [testPack({ default: true }), A, B]) {
   const learning = createLearning(packs), clock = createManualClock(localMs(2026, 12, 21, 9));
   const game = createGame({ storage: new MemoryStorage(), data: CATALOGS, clock, seed: 5, scheduler: null, strict: true, learning });
   const pid = expectOk(game.actions.createProfile({ name: 'Luna', avatar: AV, stage: 'peque' }), 'createProfile');
+  // (the lessons of the plan alone: the "Refuerzo" has its own file, boost.test.ts)
+  expectOk(game.actions.setStudyPlan(pid, { boost: 'none' }), 'boost');
   const p = () => game.store.get().profiles[pid]!;
   const cards = () => p().day.quests.flatMap(q => (q.kind === 'study' && q.status === 'open' ? [q.packId] : []));
   const ctx = (): Ctx => ({ ...game.env(), data: CATALOGS, now: clock.now() } as unknown as Ctx);

@@ -5,7 +5,8 @@
  *
  *   shelf  the shelves: every cover, what was read, the books still flying loose, each shelf's prize
  *   pick   the book in front: its title in both languages, how long it is, what reading it pays
- *   read   a page: its text (marked words say their English), "Escuchar", back and next
+ *   read   a page: its text (marked words say their English), "Escuchar", back and next. A book in English is
+ *          told in English, and "¿Qué dice?" turns the page into Spanish for as long as they want
  *   quiz   two or three questions. A wrong answer opens the page that tells, then asks again
  *   chapter  (stories with chapters) one is over: its moon lights up; go on, or another day
  *   done   the card: the stamp, what was paid (`finishStory`, once), the shelf's prize
@@ -29,7 +30,7 @@ import { Button, Icon, IconButton, confetti, cx, prefersReducedMotion, toast, ui
 import { NpcPortrait } from './shop/parts';
 import { leaveLibrary } from './library/enter';
 import { chapterAt, chapterSpan, markPage, moonOn, questionsOf } from './library/chapters';
-import { BookPic, ChapterCard, DoneCard, Moons, PickCard, Ribbon, Shelf, StoryText } from './library/parts';
+import { BookPic, ChapterCard, DoneCard, Moons, PickCard, Ribbon, Shelf, StoryText, TongueTab } from './library/parts';
 import './Library.css';
 
 export type LibraryPhase = 'shelf' | 'pick' | 'read' | 'quiz' | 'chapter' | 'done';
@@ -83,9 +84,12 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   const [peek, setPeek] = useState<Story | null>(null);
   const [saying, setSaying] = useState<number | null>(null);
   const [word, setWord] = useState<{ key: number; es: string; en: string } | null>(null);
+  /** A book in English: this page (or question) is being shown in Spanish. */
+  const [inSpanish, setInSpanish] = useState(false);
 
   const all = info?.shelves.flatMap(s => s.stories) ?? [];
   const sel = id ? all.find(s => s.id === id) ?? null : null;
+  const english = sel?.lang === 'en';
   const family = familyCast(kin), names = familyNames(family, me?.name ?? '');
 
   // what the world's events and the timers see
@@ -98,7 +102,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   const clearTimers = (): void => { timers.current.forEach(clearTimeout); timers.current = []; };
   const cue = (c: LibraryCue): void => { try { app.world.library(c); } catch { /* the world only draws */ } };
   const hush = (): void => { app.audio.stopSay(); setSaying(null); };
-  const setPhase = (p: LibraryPhase): void => { live.current.phase = p; setPhaseState(p); };
+  const setPhase = (p: LibraryPhase): void => { live.current.phase = p; setPhaseState(p); setInSpanish(false); };
   const setRun = (r: Run): void => { live.current.run = r; setRunState(r); };
   const hurried = (): boolean => performance.now() - shownAt.current < HURRY_MS;
 
@@ -107,7 +111,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   useLayoutEffect(() => {
     if (!me) return;
     app.world.setLibrary({
-      books: all.filter(s => s.open).map(s => ({ id: s.id, cover: s.cover, read: s.times > 0 })),
+      books: all.filter(s => s.open).map(s => ({ id: s.id, cover: s.cover, read: s.times > 0, en: s.lang === 'en' })),
       you: { avatar: me.avatar, outfit: me.outfit }, pet: me.pet, family,
     });
   }, [shown]);
@@ -123,7 +127,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
     setCaught(false); setId(s.id); setWord(null);
     cue(s.open ? { op: 'pick', id: s.id } : { op: 'shelf' });
     setPhase('pick');
-    if (s.open) { void loadStory(s.id); later(420, () => { if (live.current.phase === 'pick') app.say(storyText(s.title, names), 'es'); }); }
+    if (s.open) { void loadStory(s.id); later(420, () => { if (live.current.phase === 'pick') app.say(storyText(s.title, names), s.lang ?? 'es'); }); }
   };
   useEffect(() => {
     setPeek(null);
@@ -183,26 +187,37 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   useEffect(() => {
     if (!story || (phase !== 'read' && phase !== 'quiz')) return;
     const at = phase === 'read' ? [page, page + 1].flatMap(n => story.pages[n - 1] ?? []) : [];
+    const lang: 'es' | 'en' = story.lang ?? 'es';
     app.audio.prepare([
-      ...at.map(p => ({ text: plainText(p.text, names), plain: unnamedText(p.text), lang: 'es' as const, who: 'cuento' })),
-      ...at.slice(0, 1).flatMap(p => textSegs(p.text, names)).flatMap(s => (s.en ? [{ text: s.en, lang: 'en' as const }] : [])),
-      ...(phase === 'quiz' || closes(story, page, run) ? questionsOf(story, chapterAt(story, page)).map(i => ({ text: storyText(story.quiz[i]!.ask, names), lang: 'es' as const })) : []),
+      ...at.map(p => ({ text: plainText(p.text, names), plain: unnamedText(p.text), lang, ...(lang === 'es' ? { who: 'cuento' } : {}) })),
+      ...at.slice(0, 1).flatMap(p => textSegs(p.text, names)).flatMap(s => (s.en ? [{ text: lang === 'en' ? s.text : s.en, lang: 'en' as const }] : [])),
+      ...(phase === 'quiz' || closes(story, page, run) ? questionsOf(story, chapterAt(story, page)).map(i => ({ text: storyText(story.quiz[i]!.ask, names), lang })) : []),
     ]);
   }, [story, page, phase]);
-  const tellPage = (st: Story, n: number): void => {
-    const text = plainText(st.pages[n - 1]!.text, names);
+  const tellPage = (st: Story, n: number, meaning = false): void => {
+    const p = st.pages[n - 1]!, follow = { onWord: (i: number) => setSaying(i), onEnd: () => setSaying(null) };
     setSaying(-1);
-    app.audio.say(text, 'es', { who: 'cuento', plain: unnamedText(st.pages[n - 1]!.text), onWord: i => setSaying(i), onEnd: () => setSaying(null) });
+    if (st.lang !== 'en') app.audio.say(plainText(p.text, names), 'es', { who: 'cuento', plain: unnamedText(p.text), ...follow });
+    else if (meaning) app.audio.say(p.es ?? '', 'es', follow);
+    else app.audio.say(plainText(p.text, names), 'en', follow);
   };
   const listen = (): void => {
     if (!story) return;
     if (saying !== null) { hush(); return; }
-    tellPage(story, page);
+    tellPage(story, page, inSpanish);
+  };
+  /** "¿Qué dice?": the page, or the question, in Spanish and back. */
+  const turnTongue = (): void => {
+    const st = live.current.story, q = live.current.quiz, to = !inSpanish;
+    if (!st) return;
+    hush(); uiSound('tap'); setWord(null); setInSpanish(to);
+    if (!aloud) return;
+    if (q && !q.look) { const it = st.quiz[q.set[q.q]!]!; app.say(to ? it.es ?? '' : it.ask, to ? 'es' : 'en'); } else tellPage(st, live.current.page, to);
   };
   const goPage = (n: number): void => {
     const st = live.current.story;
     if (!st || n < 1 || n > st.pages.length || n === live.current.page) return;
-    clearTimers(); hush(); setWord(null);
+    clearTimers(); hush(); setWord(null); setInSpanish(false);
     live.current.page = n; setPageState(n);
     if (st.chapters) mark(st, n, live.current.run); else bookmarks.set(markKey, n);
     cue({ op: 'page', n });
@@ -223,7 +238,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   const sayWord = (es: string, en: string, point: boolean): void => {
     hush();
     setWord(w => ({ key: (w?.key ?? 0) + 1, es, en }));
-    if (point) cue({ op: 'point', word: es });
+    if (point) cue({ op: 'point', word: en });
     app.say(en, 'en');
   };
   // (the bubble goes away by itself)
@@ -242,7 +257,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
   useEffect(() => { const on = (e: KeyboardEvent): void => keys.current(e); window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on); }, []);
 
   // ── quiz ──
-  const askNow = (st: Story, q: Quiz): void => { if (aloud) later(500, () => app.say(storyText(st.quiz[q.set[q.q]!]!.ask, names), 'es')); };
+  const askNow = (st: Story, q: Quiz): void => { setInSpanish(false); if (aloud) later(500, () => app.say(storyText(st.quiz[q.set[q.q]!]!.ask, names), st.lang ?? 'es')); };
   const startQuiz = (st: Story): void => {
     clearTimers(); hush(); setWord(null);
     const set = questionsOf(st, chapterAt(st, live.current.page));
@@ -257,7 +272,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
     const it = st.quiz[q.set[q.q]!]!;
     if (text !== it.right) {
       app.audio.sfx('hint');
-      setQuiz({ ...q, tried: [...q.tried, text], missed: true, look: true });
+      setQuiz({ ...q, tried: [...q.tried, text], missed: true, look: true }); setInSpanish(false);
       later(500, () => { if (live.current.page !== it.page) { live.current.page = it.page; setPageState(it.page); cue({ op: 'page', n: it.page }); } });
       return;
     }
@@ -362,7 +377,7 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
 
       {word && (
         <button key={word.key} type="button" class="s-lib__bubble k-hud" onClick={() => app.say(word.en, 'en')} aria-label={`${word.es}, en inglés: ${word.en}`}>
-          <Icon name="speaker" size={26} mono /><span>{word.es}</span><b lang="en">{word.en}</b>
+          <Icon name="speaker" size={26} mono />{!english && <span>{word.es}</span>}<b lang="en">{word.en}</b>{english && <span>{word.es}</span>}
         </button>
       )}
 
@@ -391,7 +406,8 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
       {phase === 'read' && story && (
         <div class={cx('s-lib__panel s-lib__page', chapters && 'is-tale')} ref={panel}>
           {chapters && page === span.from && <Ribbon key={at} n={at + 1} title={storyText(chapters[at]!.title, names)} />}
-          <StoryText key={page} tale={!!chapters} text={story.pages[page - 1]!.text} names={names} saying={saying} onWord={(es, en) => sayWord(es, en, true)} />
+          {english && <TongueTab on={inSpanish} onClick={turnTongue} />}
+          <StoryText key={inSpanish ? -page : page} tale={!!chapters} text={(inSpanish && story.pages[page - 1]!.es) || story.pages[page - 1]!.text} lang={english && !inSpanish ? 'en' : undefined} names={names} saying={saying} onWord={(es, en) => sayWord(es, en, true)} />
           <div class="s-lib__turn">
             <IconButton icon="back" label="Página anterior" size="lg" onClick={prev} disabled={page === 1} />
             {voice && app.audio.ttsAvailable
@@ -409,16 +425,18 @@ function LibraryScreen({ props, close }: ScreenComponentProps<'library'>) {
           {quiz.look ? (
             <>
               <p class="s-lib__look"><Icon name="search" size={26} />Casi. Aquí está la respuesta, léela otra vez:</p>
-              <StoryText tale={!!chapters} text={story.pages[ask.page - 1]!.text} names={names} saying={null} onWord={(es, en) => sayWord(es, en, true)} />
+              {english && <TongueTab on={inSpanish} onClick={turnTongue} />}
+              <StoryText key={inSpanish ? 1 : 0} tale={!!chapters} text={(inSpanish && story.pages[ask.page - 1]!.es) || story.pages[ask.page - 1]!.text} lang={english && !inSpanish ? 'en' : undefined} names={names} saying={null} onWord={(es, en) => sayWord(es, en, true)} />
               <Button variant="primary" size="lg" icon="check" block onClick={() => { uiSound('tap'); setQuiz({ ...quiz, look: false }); }}>¡Ya sé!</Button>
             </>
           ) : (
             <>
+              {english && <TongueTab on={inSpanish} onClick={turnTongue} />}
               <div class="s-lib__ask">
-                <NpcPortrait npc="tula" size={60} />
-                <p class="s-lib__line" key={quiz.q}>{storyText(ask.ask, names)}</p>
+                <NpcPortrait npc={english ? 'robin' : 'tula'} size={60} />
+                <p class="s-lib__line" key={inSpanish ? -quiz.q - 1 : quiz.q} lang={english && !inSpanish ? 'en' : undefined}>{storyText((inSpanish && ask.es) || ask.ask, names)}</p>
               </div>
-              <div class="s-lib__options" role="group" aria-label="Escoge la respuesta">
+              <div class="s-lib__options" role="group" aria-label="Escoge la respuesta" lang={english ? 'en' : undefined}>
                 {quiz.order[quiz.q]!.map(o => (
                   <button key={o} type="button" class={cx('s-lib__option', quiz.tried.includes(o) && 'is-no', quiz.yes && o === ask.right && 'is-yes')}
                     disabled={quiz.tried.includes(o)} onClick={() => answer(o)} data-right={o === ask.right ? '' : undefined}>

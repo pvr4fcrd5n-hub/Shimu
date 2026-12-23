@@ -26,7 +26,9 @@ function rig(stage: ProfileStage, sessionsPerDay: number): Rig {
   const pid = expectOk(game.actions.createProfile({ name: 'Mar', avatar: AV, stage }), 'createProfile');
   const pid2 = expectOk(game.actions.createProfile({ name: 'Sol', avatar: AV, stage: stage === 'grande' ? 'peque' : 'grande' }), 'createProfile');
   expectOk(game.actions.offerPacks(), 'offerPacks');
-  expectOk(game.actions.setStudyPlan(pid, { sessionsPerDay }), 'setStudyPlan');
+  // (the lessons of the plan alone: the "Refuerzo" has its own file, boost.test.ts)
+  expectOk(game.actions.setStudyPlan(pid, { sessionsPerDay, boost: 'none' }), 'setStudyPlan');
+  expectOk(game.actions.setStudyPlan(pid2, { boost: 'none' }), 'setStudyPlan');
   return { game, learning, pid, pid2 };
 }
 
@@ -202,7 +204,7 @@ describe('Día completo when the lessons of the day drop', () => {
     const game = createGame({ storage: new MemoryStorage(), data: CATALOGS, clock, seed: 5, scheduler: null, strict: true, learning });
     const pid = expectOk(game.actions.createProfile({ name: 'Luna', avatar: AV, stage: 'peque' }), 'createProfile');
     expectOk(game.actions.offerPacks(), 'offerPacks');
-    expectOk(game.actions.setStudyPlan(pid, { sessionsPerDay: 2 }), 'setStudyPlan');
+    expectOk(game.actions.setStudyPlan(pid, { sessionsPerDay: 2, boost: 'none' }), 'setStudyPlan');
     const [a, b] = studyOf(game.store.get(), pid).sort((x, y) => x.order - y.order);
     expect(a!.packId).not.toBe(b!.packId);
     // finish lesson a for real

@@ -18,7 +18,7 @@ export interface Place {
   /** The back wall, if there is one (z): what hangs on the wall goes there. */
   wall?: number;
   /** What is written there and has to be read: top, left and right of the board or the banner. */
-  sign?: { y: number; x: number; z: number };
+  sign?: { y: number; x: number; z: number; /** Where its middle is, if not in the middle of the place. */ at?: number };
   /** How much more light there is than outdoors. */
   bright?: number;
   /** Colour of the air: things fade into it with the distance. */
@@ -136,6 +136,29 @@ function bunting(k: Kit, y: number, cs: Hex[]): void {
   }
 }
 
+/** A wooden sign with a few words, at the back where it hides nobody. */
+function signpost(k: Kit, spec: PictureSpec, text: string): NonNullable<Place['sign']> {
+  const w = Math.min(2.6, 0.72 + text.length * 0.17), h = 0.56, y = 1.34, z = -1.75, busy = [...(spec.things ?? []), ...(spec.cast ?? [])].filter(t => !t.on).map(t => t.x);
+  let at = 0, best = -1;
+  for (const x of [0, -0.7, 0.7, -1.4, 1.4, -2.1, 2.1, -2.8, 2.8]) { const free = Math.min(1.7, ...busy.map(b => Math.abs(b - x))) - Math.abs(x) * 0.05; if (free > best) { best = free; at = x; } }
+  for (const s of [-1, 1]) k.hard.cyl(0.05, 0.06, y + h * 0.3, { at: [at + s * w * 0.32, (y + h * 0.3) / 2, z - 0.05], c: { y: ['#A9744F', '#C08E62'] } }, 12);
+  k.hard.box(w + 0.16, h + 0.16, 0.07, { at: [at, y, z], c: { y: ['#B07C52', '#CB9A6B'] } }, 0.05);
+  const t = words(text, { w, h, ink: '#6B4630', paper: '#FFF1CF', font: BANNER });
+  k.mesh(new THREE.PlaneGeometry(w, h), plainMat(t), { receive: true, at: [at, y, z + 0.04], own: true }); k.own(() => t.dispose());
+  return { x: w / 2 + 0.1, y: y + h / 2 + 0.12, z, at };
+}
+
+/** Rain behind whoever is in the picture, and puddles with rings. */
+function drizzle(k: Kit): void {
+  const g = new Geo();
+  for (let i = 0; i < 210; i++) { const z = k.r(-8, -0.9), l = k.r(0.16, 0.3); g.capsule(0.008 + Math.max(0, -z) * 0.0016, l, { at: [k.r(-8.5, 8.5), k.r(0.3, 5.6), z], rot: [0, 0, -0.16], c: '#DDEBFA' }, 5); }
+  k.mesh(g.build(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.62, depthWrite: false }), { own: true });
+  for (const [x, z, r] of [[-3.2, 1.9, 0.52], [3.4, 2.1, 0.6], [0.7, 2.3, 0.42], [-1.6, -1.5, 0.4], [4.2, -0.9, 0.44]] as const) {
+    k.hard.ball(r, { at: [x, 0.004, z], s: [1.25, 0.012, 0.62], c: { y: ['#8FB9DC', '#A9CFEA'] } }, 26);
+    for (const q of [0.34, 0.62]) k.hard.ring(r * q, 0.0065, { at: [x + r * 0.1, 0.014, z], s: [1.25, 0.6, 0.62], c: '#E6F3FC' }, 28, 5);
+  }
+}
+
 // ───────────────────────── the places ─────────────────────────
 
 const AIR = { day: '#DDF2F6', sunset: '#FFD6B0', night: '#5E6DB8' } as const;
@@ -145,17 +168,49 @@ export function buildPlace(k: Kit, spec: PictureSpec): Place {
   const hillC = T === 'day' ? ['#A9E0A4', '#BFE8BE', '#CDEBDD'] : T === 'sunset' ? ['#B4CF9A', '#D0CDB0', '#E4C7C2'] : ['#5F8FA6', '#5C82A8', '#5A78AE'];
   const woodC = T === 'day' ? '#8CCFA0' : T === 'sunset' ? '#97B9A0' : '#4F7F9A';
   const rain = !!spec.things?.some(t => t.is === 'rainy_window');
+  // it rains outdoors: a grey sky, darker clouds, drops in the air and puddles
+  const wet = !!spec.things?.some(t => t.is === 'rain' || t.is === 'storm');
+  const sky = (o: Parameters<Kit['sky']>[0]): void => k.sky(wet && T === 'day' ? { tones: ['#8DA3C4', '#AFC1D8', '#D5DFEA'] } : o);
+  const cloud = (x: number, y: number, z: number, s: number): void => k.cloud(x, y, z, s, wet && T === 'day' ? ['#8E9FBF', '#CBD6E6'] : undefined);
+  const outside = (high: number): Place => {
+    const board = spec.sign ? signpost(k, spec, spec.sign) : undefined;
+    if (wet) drizzle(k);
+    return { ...open(high), ...(wet && T === 'day' ? { fog: '#D0DBE6', bright: 0.95 } : {}), sign: board };
+  };
   switch (spec.place as PicturePlace) {
     case 'park': {
-      k.sky({ glow: T === 'day' ? '#FFF6D8' : T === 'sunset' ? '#FFD9A0' : '#8E9AE6' });
-      k.cloud(-7.4, 6.5, -30, 1.35); k.cloud(4.6, 7.3, -33, 1.6); k.cloud(12.6, 5.7, -34, 1.15); k.cloud(-15, 5.6, -35, 1.1);
+      sky({ glow: T === 'day' ? '#FFF6D8' : T === 'sunset' ? '#FFD9A0' : '#8E9AE6' });
+      cloud(-7.4, 6.5, -30, 1.35); cloud(4.6, 7.3, -33, 1.6); cloud(12.6, 5.7, -34, 1.15); cloud(-15, 5.6, -35, 1.1);
       k.hill(-13, -28, 14, 4.5, hillC[2]!); k.hill(10, -30, 17, 4.9, hillC[2]!); k.hill(-1, -24, 13, 3.7, hillC[1]!); k.hill(-17, -21, 10, 3.6, hillC[0]!); k.hill(17, -21, 11, 3.7, hillC[0]!);
       woods(k, -16.5, 2.5, woodC, 44); woods(k, -13.4, 1.9, lighten(woodC, 0.05), 44);
       // a sand path that comes from the right and winds to the back
       const path = (x: number, z: number): number => Math.abs(x - (2.6 + Math.sin(z * 0.34 + 0.6) * 2.3 - Math.max(0, z) * 0.4)) / (0.62 + Math.max(0, z + 2) * 0.09);
       outdoors(k, { path });
       grassAround(k, 90, T === 'night' ? ['#4F8290', '#7FB4AE'] : ['#63BE7C', '#A8E39A'], (x, z) => path(x, z) < 1.2 || (Math.abs(x) < 4.4 && z > -1.8 && z < 1.9 && k.rnd() < 0.75));
-      return open(8.5);
+      return outside(8.5);
+    }
+    case 'snow': {
+      // a white field between snowy pines, with flakes in the air
+      k.sky(T === 'day' ? { tones: ['#86B4EA', '#B9D5F3', '#E6F0FA'], glow: '#FFFDF4' } : { glow: T === 'sunset' ? '#FFD9A0' : '#8E9AE6' });
+      const lit: ColorLike = T === 'day' ? '#FFFFFF' : T === 'sunset' ? '#FFEBDD' : '#C9D3F6', shade: ColorLike = T === 'day' ? '#CFE0F5' : T === 'sunset' ? '#E3C6DA' : '#8494D2', firs: [ColorLike, ColorLike] = T === 'day' ? ['#6FA9A0', '#8CC4B2'] : T === 'sunset' ? ['#8E9A9E', '#AEB2A8'] : ['#4C6A98', '#5F80AC'];
+      k.cloud(-7.4, 6.5, -30, 1.35); k.cloud(5.6, 7.2, -33, 1.6); k.cloud(14, 5.9, -34, 1.2);
+      for (const [x, z, w, h] of [[-14, -29, 15, 5.4], [11, -31, 18, 6], [-1, -25, 13, 4.1], [-18, -21, 11, 3.8], [18, -21, 12, 4]] as const) k.hill(x, z, w, h, mix(shade, AIR[T], 0.35), lit);
+      // snow lies on whatever looks up
+      const pine = (x: number, z: number, h: number, far: number): void => {
+        const c0 = mix(firs[0], AIR[T], far), c1 = mix(firs[1], AIR[T], far), g = far > 0.05 ? k.far : k.soft;
+        g.cyl(h * 0.035, h * 0.05, h * 0.2, { at: [x, h * 0.08, z], c: mix('#8D6E5E', AIR[T], far) }, 8);
+        for (let i = 0; i < 4; i++) { const r = h * (0.27 - i * 0.052), y = h * (0.28 + i * 0.185), th = h * 0.3; g.cone(r, th, { at: [x, y, z], c: { fn: p => mix(mix(c0, c1, clamp01(p.y / th + 0.5)), lit, smoothstep(0.02, 0.24, p.y / th + 0.5 - 0.42 + Math.sin(Math.atan2(p.z, p.x) * 6 + i * 2) * 0.09)) } }, 22); }
+      };
+      for (let i = 0; i < 24; i++) pine(-19 + i * 1.65 + k.r(-0.4, 0.4), -15.5 + k.r(-1, 1), k.r(2.5, 3.6), 0.42);
+      for (let i = 0; i < 18; i++) { const x = -14 + i * 1.65 + k.r(-0.5, 0.5); if (Math.abs(x) > 1.6) pine(x, -11.4 + k.r(-0.8, 0.8), k.r(1.9, 2.9), 0.2); }
+      for (const [x, z, h] of [[-5.4, -4.2, 2.7], [5.6, -4.6, 3], [-7, -2.8, 2.1], [7.2, -3, 2.3]] as const) pine(x, z, h, 0);
+      const pat = patches(k.rnd() * 50), a = col(lit), b = col(shade), out = new THREE.Color();
+      k.ground((x, z) => { const n = pat(x, z); return out.copy(a).lerp(b, 0.16 + smoothstep(0.55, 0.12, n) * 0.62).lerp(a, smoothstep(-3, -13, z) * 0.5); }, { bump: 0.09 });
+      for (let i = 0; i < 16; i++) { const x = k.r(-7.5, 7.5), z = k.r(-3.6, 4); if (Math.abs(x) < 4.2 && z > -1.9) continue; const r = k.r(0.18, 0.42); k.hard.ball(r, { at: [x, -r * 0.16, z], s: [1.5, 0.52, 1.1], c: { y: [shade, lit] } }, 20); }
+      const flakes = new Geo();
+      for (let i = 0; i < 190; i++) { const z = k.r(-9, 1.6), x = k.r(-8, 8), y = k.r(0.2, 5.4); if (z > -0.8 && Math.abs(x) < 3.6 && y < 1.5) continue; flakes.ball(k.r(0.018, 0.045) * (1 + Math.max(0, -z) * 0.09), { at: [x, y, z], c: '#FFFFFF' }, 7); }
+      k.mesh(flakes.build(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.92 }), { own: true });
+      return { high: 8.5, fog: T === 'day' ? '#E1ECF8' : air, near: 19, far: 66, bright: T === 'day' ? 1.03 : 1, sign: spec.sign ? signpost(k, spec, spec.sign) : undefined };
     }
     case 'forest': {
       k.sky({ glow: T === 'day' ? '#FFFBE0' : undefined, at: [3, 6], stars: false });
@@ -188,8 +243,8 @@ export function buildPlace(k: Kit, spec: PictureSpec): Place {
       return { high: 8.5, fog: mix(deep[2]!, air, 0.35), near: 16, far: 42 };
     }
     case 'farm': {
-      k.sky({ glow: T === 'day' ? '#FFF2C8' : T === 'sunset' ? '#FFD39A' : '#8E9AE6', at: [-11, 8] });
-      k.cloud(-4.6, 6.7, -32, 1.5); k.cloud(7.4, 6.1, -33, 1.25); k.cloud(15, 7, -35, 1.4); k.cloud(-14, 6, -35, 1.2);
+      sky({ glow: T === 'day' ? '#FFF2C8' : T === 'sunset' ? '#FFD39A' : '#8E9AE6', at: [-11, 8] });
+      cloud(-4.6, 6.7, -32, 1.5); cloud(7.4, 6.1, -33, 1.25); cloud(15, 7, -35, 1.4); cloud(-14, 6, -35, 1.2);
       k.hill(-15, -31, 18, 4.6, hillC[2]!); k.hill(14, -33, 20, 5, hillC[2]!);
       // fields in rows on the slopes: wheat, lettuce, earth
       const rows = (x: number, z: number, w: number, h: number, c: ColorLike, c2: ColorLike, n: number): void => { k.far.ball(1, { at: [x, -h * 0.5, z], s: [w, h * 1.5, w * 0.42], c: { fn: p => (Math.sin(p.x * n + p.z * 3) > 0 ? mix(c, '#FFFFFF', p.y * 0.12) : mix(c2, '#FFFFFF', p.y * 0.12)) } }, 90); };
@@ -199,7 +254,7 @@ export function buildPlace(k: Kit, spec: PictureSpec): Place {
       const track = (x: number, z: number): number => Math.abs(x + 1.4 - Math.sin(z * 0.3) * 1.1) / (0.8 + Math.max(0, z + 2) * 0.12);
       outdoors(k, { grass: T === 'day' ? ['#A5DC86', '#C8E89A', '#8DCB7E'] : undefined, path: track, pathC: ['#E9C795', '#F5DDB4'], to: -14 });
       grassAround(k, 100, T === 'night' ? ['#4F8290', '#7FB4AE'] : ['#7CC274', '#C3E68F'], (x, z) => track(x, z) < 1.2 || (Math.abs(x) < 4.2 && z > -1.8 && z < 1.9 && k.rnd() < 0.7));
-      return open(8.5);
+      return outside(8.5);
     }
     case 'beach': {
       k.sky({ glow: T === 'day' ? '#FFF6D8' : T === 'sunset' ? '#FFC98C' : '#8E9AE6', at: [T === 'sunset' ? 5 : -12, T === 'sunset' ? 4 : 9] });
@@ -219,8 +274,8 @@ export function buildPlace(k: Kit, spec: PictureSpec): Place {
       return { high: 9, fog: T === 'day' ? '#D5EEF3' : air, near: 24, far: 70 };
     }
     case 'street': {
-      k.sky({ glow: T === 'day' ? '#FFF6D8' : undefined });
-      k.cloud(-6.4, 6.7, -30, 1.5); k.cloud(7.4, 7.4, -32, 1.7);
+      sky({ glow: T === 'day' ? '#FFF6D8' : undefined });
+      cloud(-6.4, 6.7, -30, 1.5); cloud(7.4, 7.4, -32, 1.7);
       // the houses across the road: soft colours, no signs, far enough to be only "the street"
       const cs = T === 'night' ? ['#6E79BC', '#7C82C6', '#6A83BE', '#8781C2'] : T === 'sunset' ? ['#F3C3A8', '#EDB6B4', '#E8C9A2', '#D9B2C4'] : ['#FBDCC8', '#F8E9BE', '#CFE9DA', '#D9DBF4', '#F9D3DC'];
       let x = -14, i = Math.floor(k.r(0, 5));
@@ -245,7 +300,7 @@ export function buildPlace(k: Kit, spec: PictureSpec): Place {
         return out.set(slab[0]!).lerp(col(slab[1]!), Math.max(smoothstep(0.7, 0.75, line), smoothstep(0.7, 0.75, line2)) * 0.9);
       }, { bump: 0, dip: 0, w: 44 });
       k.hard.box(44, 0.12, 0.26, { at: [0, 0.03, -2.66], c: lighten(slab[0]!, 0.3) }, 0.04);
-      return open(9);
+      return outside(9);
     }
     case 'bedroom':
       room(k, { rain, wall: { pattern: 'stars', colors: ['#EFE4FA', '#DCCBF3', '#FFFFFF'] }, floor: { pattern: 'planks', colors: ['#F3D3A6', '#DDB283', '#EBC494'] }, board: '#FFFDF8' });
@@ -256,6 +311,14 @@ export function buildPlace(k: Kit, spec: PictureSpec): Place {
     case 'kitchen':
       room(k, { rain, wall: { pattern: 'checks', colors: ['#FFF8EA', '#FDEBD0', '#FBE2C0'] }, floor: { pattern: 'checks', colors: ['#FFF9EE', '#BFE6DC', '#A9DACE'] }, board: '#FFFDF8', low: { h: 0.92, c: ['#BFE3EE', '#A6D3E4'] } });
       return { high: 9.5, wall: WALL_Z, bright: rain ? 1.02 : 1.13, fog: '#FFF8EA', near: 40, far: 90 };
+    case 'bathroom':
+      room(k, { rain, wall: { pattern: 'plain', colors: ['#DDF3F1', '#C6E9E8', '#FFFFFF'] }, floor: { pattern: 'checks', colors: ['#FFFDF8', '#F7C9D6', '#F2B7C8'] }, board: '#FFFDF8', low: { h: 1.02, c: ['#FFFDF9', '#E9F2F6'] } });
+      // tiles up to the middle of the wall, a row of coloured ones, and bubbles in the air
+      for (const y of [0.42, 0.66, 0.9]) k.hard.box(26, 0.016, 0.02, { at: [0, y, WALL_Z + 0.052], c: '#D3E4EC' }, 0.006);
+      for (let x = -12.9; x < 13; x += 0.43) k.hard.box(0.016, 0.8, 0.02, { at: [x, 0.62, WALL_Z + 0.052], c: '#D3E4EC' }, 0.006);
+      for (let i = 0; i < 60; i++) k.hard.box(0.4, 0.13, 0.03, { at: [-12.7 + i * 0.43, 1.13, WALL_Z + 0.03], c: ['#7FD0DC', '#FFB3C8', '#FFE08A'][i % 3]! }, 0.012);
+      for (const [x, y, z, r] of [[-2.5, 1.7, -0.9, 0.1], [-2.2, 2.05, -1, 0.065], [2.45, 1.9, -0.9, 0.09], [2.1, 2.3, -1.1, 0.06], [-0.6, 2.4, -1.1, 0.07], [0.9, 2.05, -1.1, 0.05]] as const) { k.soft.ball(r, { at: [x, y, z], c: { y: ['#C9EAF6', '#FFFFFF'] }, glow: 0.25 }, 14); k.soft.ball(r * 0.22, { at: [x - r * 0.4, y + r * 0.45, z + r * 0.75], c: '#FFFFFF', glow: 0.6 }, 7); }
+      return { high: 9.5, wall: WALL_Z, bright: rain ? 1.02 : 1.12, fog: '#DDF3F1', near: 40, far: 90 };
     case 'classroom': {
       room(k, { rain, wall: { pattern: 'plain', colors: ['#FFF3D2', '#FBE6B8', '#F8DDA6'] }, floor: { pattern: 'planks', colors: ['#EFC894', '#D6A573', '#E3B682'] }, board: '#FFFDF8', low: { h: 0.62, c: ['#BFE3EE', '#A3D2E3'] } });
       // the board, with a frame of wood and its ledge

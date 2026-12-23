@@ -29,8 +29,9 @@ function rig(stage: ProfileStage = 'grande', sessionsPerDay = 2, packs: ContentP
   const pid = expectOk(game.actions.createProfile({ name: 'Mar', avatar: AV, stage }), 'createProfile');
   const pid2 = expectOk(game.actions.createProfile({ name: 'Rio', avatar: AV, stage }), 'createProfile');
   expectOk(game.actions.offerPacks(), 'offerPacks');
-  expectOk(game.actions.setStudyPlan(pid, { sessionsPerDay }), 'setStudyPlan');
-  expectOk(game.actions.setStudyPlan(pid2, { sessionsPerDay }), 'setStudyPlan');
+  // (the lessons of the plan alone: the "Refuerzo" has its own file, boost.test.ts)
+  expectOk(game.actions.setStudyPlan(pid, { sessionsPerDay, boost: 'none' }), 'setStudyPlan');
+  expectOk(game.actions.setStudyPlan(pid2, { sessionsPerDay, boost: 'none' }), 'setStudyPlan');
   expect(game.store.get().activeProfile).toBe(pid);
   return { game, learning, clock, pid, pid2 };
 }

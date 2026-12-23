@@ -6,15 +6,17 @@ import { CONFIG } from './config';
 import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
 import type {
   DayKey, IslandGoal, IslandQuest, ItemId, LifeQuest, Ms, NpcId, OutfitSlot, PackId, Profile, ProfileId, Quest, QuestId,
-  QuestStatus, Reward, SaveFile, SessionResult, StudyQuest, TaskDef,
+  QuestStatus, Reward, SaveFile, SessionResult, StudyQuest, SubjectId, TaskDef,
 } from './types';
 import type { Catalogs, IslandQuestTemplate, StoryMeta } from '../data/schema';
-import { bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, summaryFor, syncDaySummary, wornKey } from './common';
+import { BOOST_ID, BOOST_NEXT_STAT, bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, isBoostQuest, summaryFor, syncDaySummary, wornKey } from './common';
 import { grantReward } from './economy';
 import { storyEvent } from './campaignStep';
 import { emptyDay } from './save/defaults';
 import { grapesLetters } from './grapes';
 import { startNowKey } from './learning/wait';
+import { boostCount, boostWish, cleanBoost, cleanBoostLessons } from './learning/boost';
+import { answeredOn } from './learning/session';
 import { ensureStarterGarden, ensureStarterRoom } from './home';
 import { ctxFor } from './cloud/state';
 import { arriveLetters } from './arrive';
@@ -301,10 +303,12 @@ function teacherFor(ctx: Ctx, subject: string): NpcId {
   return ctx.data.npcList.find(n => n.subject === subject)?.id ?? ctx.data.npcList[0]?.id ?? '';
 }
 
-/** How many study quests a player gets today: their plan's sessions, capped by the family rule. */
+/** How many study quests the plan gives a player today: their sessions, capped by the family rule (the "Refuerzo" comes on top). */
 export function studyQuestCount(save: SaveFile, p: Profile): number {
   return Math.max(0, Math.min(save.family.options.maxStudyQuestsPerDay, p.study.sessionsPerDay));
 }
+
+const takenOf = (q: StudyQuest) => ({ packId: q.packId, skills: Array.isArray(q.skills) ? q.skills.slice() : [], mode: q.mode });
 
 type PlannedTarget = ReturnType<Ctx['learning']['planStudyTargets']>[number];
 
@@ -317,7 +321,7 @@ function planTargets(ctx: Ctx, p: Profile, day: DayKey, count: number, taken: re
   try {
     const t = ctx.learning.planStudyTargets(
       p, day, createRng(seedFrom('study', day, p.id)), count,
-      taken.map(q => ({ packId: q.packId, skills: Array.isArray(q.skills) ? q.skills.slice() : [], mode: q.mode })),
+      taken.map(q => ({ ...takenOf(q), ...(isBoostQuest(q) ? { extra: true } : {}) })),
     );
     return Array.isArray(t) ? t : [];
   } catch {
@@ -397,7 +401,62 @@ function studyQuestOf(ctx: Ctx, t: PlannedTarget, day: DayKey, id: QuestId, orde
 
 function studyQuests(ctx: Ctx, save: SaveFile, p: Profile, day: DayKey, startOrder: number): StudyQuest[] {
   const count = studyQuestCount(save, p);
-  return planTargets(ctx, p, day, count).slice(0, count).map((t, i) => studyQuestOf(ctx, t, day, `${day}:study:${i}`, startOrder + i));
+  const plan = planTargets(ctx, p, day, count).slice(0, count).map((t, i) => studyQuestOf(ctx, t, day, `${day}:study:${i}`, startOrder + i));
+  return [...plan, ...boostQuests(ctx, save, p, day, plan)];
+}
+
+/**
+ * The lessons of the "Refuerzo" that `day` still misses (0 to 2), after the lessons of the plan. `lessons`: all of the
+ * day, finished or not, with the "Refuerzo" ones it already has. `n`: the number of the first new id.
+ */
+function boostQuests(ctx: Ctx, save: SaveFile, p: Profile, day: DayKey, lessons: readonly StudyQuest[], n = 0): StudyQuest[] {
+  if (studyQuestCount(save, p) <= 0) return [];
+  try {
+    const list = ctx.learning.planBoostTargets?.(p, day, lessons.map(q => ({ ...takenOf(q), ...(isBoostQuest(q) ? { extra: true } : {}) }))) ?? [];
+    // the free places after the plan, first the one that goes on
+    const free = [0, 1].map(i => CONFIG.study.boostOrder + i).filter(o => !lessons.some(q => isBoostQuest(q) && q.order === o));
+    return list.map((t, i) => studyQuestOf(ctx, t, day, `${day}${BOOST_ID}${n + i}`, free[i] ?? CONFIG.study.boostOrder + i));
+  } catch {
+    return [];
+  }
+}
+
+const boostNumber = (q: StudyQuest): number => Number(q.id.split(BOOST_ID)[1]) || 0;
+const statDay = (day: DayKey): number => diffDays('2000-01-01', day) * 1000;
+/** The number of the next "Refuerzo" id of `day`: after every one it has or had. */
+function nextBoost(p: Profile, day: DayKey, boosts: readonly StudyQuest[]): number {
+  const said = (p.stats[BOOST_NEXT_STAT] ?? 0) - statDay(day);
+  return Math.max(said > 0 && said < 1000 ? said : 0, ...boosts.map(q => boostNumber(q) + 1));
+}
+
+/** An open lesson with answers of today that no finished lesson holds: a child is in the middle of it, on this device or another. */
+function begun(ctx: Ctx, save: SaveFile, p: Profile, q: StudyQuest): boolean {
+  try {
+    const done = answeredOn(p.learning, q.day);
+    return q.skills.some(ref => ctx.learning.lib.itemKeys(ref).some(k => {
+      const m = p.learning.items[k];
+      return !!m && m.last > 0 && !done.has(k) && dayKey(m.last, save.family.options.dayStartHour) === q.day;
+    }));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The "Refuerzo" lessons of today that stay in a re-plan. A finished one always does, and counts. An open one while the
+ * plan asks for its subject and there is room (finished + open = `boostCount`). With more open than places: the one on
+ * screen (`inUse`) first, then one already begun, then the kind the plan would deal now, then their order.
+ */
+function boostsToKeep(ctx: Ctx, save: SaveFile, p: Profile, boosts: readonly StudyQuest[], lessons: readonly StudyQuest[], inUse: ReadonlySet<QuestId>, stays: (q: StudyQuest) => boolean): StudyQuest[] {
+  const finished = boosts.filter(q => q.status !== 'open');
+  const room = studyQuestCount(save, p) > 0 ? Math.max(0, boostCount(p) - finished.length) : 0;
+  let open = boosts.filter(q => q.status === 'open' && boostWish(p) === q.subject && stays(q)).sort((a, b) => a.order - b.order);
+  if (open.length > room && room > 0) {
+    const kind = boostQuests(ctx, save, p, p.day.day, [...lessons, ...finished])[0]?.mode;
+    const rank = new Map(open.map(q => [q, inUse.has(q.id) ? 0 : begun(ctx, save, p, q) ? 1 : q.mode === kind ? 2 : 3]));
+    open = open.sort((a, b) => rank.get(a)! - rank.get(b)!);
+  }
+  return [...finished, ...open.slice(0, room)];
 }
 
 const sameTarget = (q: StudyQuest, t: PlannedTarget): boolean =>
@@ -420,6 +479,8 @@ const sameTarget = (q: StudyQuest, t: PlannedTarget): boolean =>
  *    this device) stays while it is in the plan, whatever the library holds;
  *  - lessons still missing are new ones, dealt in the turns after the ones kept; a new quest never
  *    takes the id of one removed in the same call.
+ *  - the "Refuerzo" (0 to 2 lessons) is apart: it takes no place among the lessons of the plan. See `boostsToKeep`; what
+ *    is missing is dealt last, and an id is never used twice in the day (`BOOST_NEXT_STAT`).
  * Deterministic for the same day and plan.
  */
 export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: ProfileId, opts?: OfferOptions): Result<{ added: number; removed: number; kept: number }> {
@@ -429,23 +490,27 @@ export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: Profile
   ensureDay(save, ctx, profileId);
   const today = ctx.day;
   if (p.day.day !== today) return ok({ added: 0, removed: 0, kept: 0 });
-  const study = p.day.quests.filter((q): q is StudyQuest => q.kind === 'study' && q.day === today);
+  const all = p.day.quests.filter((q): q is StudyQuest => q.kind === 'study' && q.day === today);
+  const study = all.filter(q => !isBoostQuest(q));
   const finished = study.filter(q => q.status !== 'open');
   const open = study.filter(q => q.status === 'open').sort((a, b) => a.order - b.order);
   const total = studyQuestCount(save, p);
   const need = Math.max(0, total - finished.length);
   const inUse = inUseSet(opts);
-  const keep = open.filter(q => inStudyPlan(p, q) && (inUse.has(q.id) || lessonPlayable(ctx.learning, q))).slice(0, need);
+  const stays = (q: StudyQuest): boolean => inStudyPlan(p, q) && (inUse.has(q.id) || lessonPlayable(ctx.learning, q));
+  const keep = open.filter(stays).slice(0, need);
+  const boosts = all.filter(isBoostQuest);
+  const boostKept = boostsToKeep(ctx, save, p, boosts, [...finished, ...keep], inUse, stays);
   // a kept lesson takes the plan's number of questions; one already begun on a device goes on with
   // the questions it was built with (its draft holds them, and `studyQuestKey` does not carry the number)
   const questions = lessonQuestions(p);
-  for (const q of keep) q.questions = questions;
+  for (const q of [...keep, ...boostKept]) if (q.status === 'open') q.questions = questions;
   // the planner reads today's finished lessons from the history; one it cannot see there (passed
   // by a parent, or its result was not kept) is handed over with the open ones
   const inHistory = new Set((Array.isArray(p.learning?.sessions) ? p.learning.sessions : []).map(x => x?.id));
   const unseen = finished.filter(q => !q.result || !inHistory.has(q.result.id));
   const existing = [...finished, ...keep];
-  const targets = planTargets(ctx, p, today, need - keep.length, [...unseen, ...keep])
+  const targets = planTargets(ctx, p, today, need - keep.length, [...unseen, ...keep, ...boostKept])
     .filter(t => !existing.some(q => sameTarget(q, t)))
     .slice(0, need - keep.length);
 
@@ -460,13 +525,17 @@ export function replanStudyQuests(save: SaveFile, ctxIn: Ctx, profileId: Profile
   const lifeCount = p.day.quests.filter(q => q.kind === 'life' && q.day === today).length;
   let order = Math.max(lifeCount, ...existing.map(q => q.order + 1));
   const fresh = targets.map(t => studyQuestOf(ctx, t, today, freshId(), order++));
-  const removed = open.length - keep.length;
-  if (removed === 0 && fresh.length === 0) return ok({ added: 0, removed: 0, kept: keep.length });
-  const keepSet = new Set(keep);
+  const boostNext = nextBoost(p, today, boosts);
+  fresh.push(...boostQuests(ctx, save, p, today, [...existing, ...fresh, ...boostKept], boostNext));
+  if (boostKept.length < boosts.length) p.stats[BOOST_NEXT_STAT] = statDay(today) + boostNext;
+  const kept = [...keep, ...boostKept.filter(q => q.status === 'open')];
+  const removed = all.filter(q => q.status === 'open').length - kept.length;
+  if (removed === 0 && fresh.length === 0) return ok({ added: 0, removed: 0, kept: kept.length });
+  const keepSet = new Set(kept);
   p.day.quests = p.day.quests.filter(q => !(q.kind === 'study' && q.day === today && q.status === 'open' && !keepSet.has(q)));
   for (const q of fresh) p.day.quests.push(q);
   syncDaySummary(p);
-  return ok({ added: fresh.length, removed, kept: keep.length });
+  return ok({ added: fresh.length, removed, kept: kept.length });
 }
 
 /** Does the player have any study quest of today (open or finished)? */
@@ -508,6 +577,10 @@ export interface StudyPlanPatch {
   questionsPerSession?: number;
   /** Packs that wait for another one (`ContentPack.after`): true starts them now, false lets them wait again. */
   now?: Record<PackId, boolean>;
+  /** "Refuerzo": the subject of the lessons more a day, or 'none'. */
+  boost?: SubjectId | 'none';
+  /** How many lessons more a day. */
+  boostLessons?: 1 | 2;
 }
 
 const PLAN_ID_RE = /^[a-z0-9_-]{1,40}$/;
@@ -541,7 +614,11 @@ export function cleanStudyPlanPatch(raw: unknown): StudyPlanPatch | null {
     const now = Object.entries(v.now as Record<string, unknown>).filter((e): e is [PackId, boolean] => planId(e[0]) && typeof e[1] === 'boolean').slice(0, c.planPacksMax);
     if (now.length) out.now = Object.fromEntries(now);
   }
-  return out.packs || out.now || out.sessionsPerDay !== undefined || out.questionsPerSession !== undefined ? out : null;
+  const boost = cleanBoost(v.boost);
+  if (boost) out.boost = boost;
+  const boostLessons = cleanBoostLessons(v.boostLessons);
+  if (boostLessons) out.boostLessons = boostLessons;
+  return out.packs || out.now || out.boost || out.boostLessons || out.sessionsPerDay !== undefined || out.questionsPerSession !== undefined ? out : null;
 }
 
 /**
@@ -557,6 +634,8 @@ export function setStudyPlan(save: SaveFile, ctx: Ctx, profileId: ProfileId, raw
   if (patch.packs) for (const [id, units] of Object.entries(patch.packs)) p.study.packs[id] = units === 'all' ? 'all' : units.slice();
   if (patch.sessionsPerDay !== undefined) p.study.sessionsPerDay = patch.sessionsPerDay;
   if (patch.questionsPerSession !== undefined) p.study.questionsPerSession = patch.questionsPerSession;
+  if (patch.boost) p.study.boost = patch.boost;
+  if (patch.boostLessons) p.study.boostLessons = patch.boostLessons;
   for (const [id, on] of Object.entries(patch.now ?? {})) { if (on) p.stats[startNowKey(id)] = 1; else delete p.stats[startNowKey(id)]; }
   const r = replanStudyQuests(save, ctx, profileId);
   if (!r.ok) return fail(r.error);
@@ -571,7 +650,7 @@ const isRealQuest = (q: Quest): boolean => q.kind === 'life' || q.kind === 'stud
 
 // ───────────── clock errors ─────────────
 
-export { CLOCK_BEHIND_FLAG };
+export { CLOCK_BEHIND_FLAG, isBoostQuest };
 
 /** The device clock's own game day (no clamping to days already reached). */
 export function clockDay(save: SaveFile, now: Ms): DayKey {
@@ -927,7 +1006,8 @@ export function studyReward(result: Pick<SessionResult, 'stars' | 'mode'>): Rewa
 /**
  * A study session ended. With a quest id: that study quest is done and pays (stars capped by
  * `maxStudyQuestsPerDay`). Without one (or over the cap): extra practice, pearls + XP for the
- * first few per day. The learning state stores the result either way.
+ * first few per day. The "Refuerzo" is on top of that cap: it always pays and takes nobody's place.
+ * The learning state stores the result either way.
  */
 export function finishStudy(
   save: SaveFile, ctx: Ctx, profileId: ProfileId, questId: QuestId | null, result: SessionResult,
@@ -943,13 +1023,14 @@ export function finishStudy(
     if (found.status !== 'open') return fail('already_done');
     q = found;
   }
-  // without a quest it is extra practice: kept apart, so it never changes tomorrow's turns between packs
-  try { ctx.learning.storeResult(p.learning, clone(result), !q); } catch { /* learning layer errors never block rewards */ }
+  // without a quest it is extra practice, and the "Refuerzo" is on top of the plan: kept apart, so they never change tomorrow's turns between packs
+  const boost = !!q && isBoostQuest(q);
+  try { ctx.learning.storeResult(p.learning, clone(result), !q || boost); } catch { /* learning layer errors never block rewards */ }
   const minutes = Math.max(0, Math.round((result.endedAt - result.startedAt) / 60000));
   summaryFor(p, ctx.day).minutes += minutes;
 
-  const paidToday = p.day.quests.filter(x => x.kind === 'study' && x.day === ctx.day && x.status === 'done').length;
-  if (q && paidToday < save.family.options.maxStudyQuestsPerDay) {
+  const paidToday = p.day.quests.filter(x => x.kind === 'study' && x.day === ctx.day && x.status === 'done' && !isBoostQuest(x)).length;
+  if (q && (boost || paidToday < save.family.options.maxStudyQuestsPerDay)) {
     const reward = studyReward(result);
     q.status = 'done';
     q.doneAt = ctx.now;
@@ -987,7 +1068,9 @@ export interface DayCompleteStatus {
   pending: number;
   passed: number;
   open: number;
-  /** "Needed" quests: today's real quests that are not the player's own goals ("Mis metas"). */
+  /** Lessons of the "Refuerzo" of today still open (never needed: Día completo is as hard as the parent chose). */
+  extraOpen: number;
+  /** "Needed" quests: today's real quests that are not the player's own goals ("Mis metas") nor the "Refuerzo". */
   needed: number;
   /** Needed quests still open (own goals never block Día completo). */
   neededOpen: number;
@@ -1003,7 +1086,7 @@ const isOwnGoal = (q: Quest): boolean => q.kind === 'life' && q.self === true;
 /**
  * Día completo. With at least one needed quest (not an own goal): every needed quest is done,
  * pending or passed and at least one real quest is done or pending. With only own goals: every
- * own goal is settled the same way. Own goals left open never cost the day's prize.
+ * own goal is settled the same way. Own goals, or the "Refuerzo", left open never cost the day's prize.
  */
 export function dayCompleteStatus(save: SaveFile, ctx: Ctx, profileId: ProfileId): DayCompleteStatus {
   return dayStatusOf(getProfile(save, profileId), ctx.day);
@@ -1015,14 +1098,14 @@ export function dayStatusOf(p: Profile | undefined, day: DayKey): DayCompleteSta
   const count = (s: QuestStatus) => own.filter(q => q.status === s).length;
   const done = count('done'), pending = count('pending'), passed = count('passed');
   const open = own.length - done - pending - passed;
-  const neededList = own.filter(q => !isOwnGoal(q));
+  const neededList = own.filter(q => !isOwnGoal(q) && !isBoostQuest(q));
   const neededOpen = neededList.filter(q => q.status !== 'done' && q.status !== 'pending' && q.status !== 'passed').length;
   const complete = neededList.length > 0
     ? neededOpen === 0 && done + pending > 0
     : own.length > 0 && open === 0 && done + pending > 0;
   const claimed = !!p && p.day.day === day && p.day.completeClaimed;
   return {
-    total: own.length, done, pending, passed, open, needed: neededList.length, neededOpen,
+    total: own.length, done, pending, passed, open, extraOpen: own.filter(q => q.status === 'open' && isBoostQuest(q)).length, needed: neededList.length, neededOpen,
     complete, claimed, ready: complete && !claimed,
   };
 }

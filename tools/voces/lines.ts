@@ -20,6 +20,7 @@ import { englishNumber } from '../../src/core/geodes';
 import { CHIMES_HOST, CHIMES_LINES } from '../../src/data/chimes';
 import { BOWL_HOST, BOWL_LINES } from '../../src/data/bowling';
 import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
+import { ABECE_SAYS, BEE_HOST, BEE_LEVELS, BEE_ROBIN, BEE_TALK, LETTER_SAY } from '../../src/data/beeWords';
 import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
 import { PHOTO_CHEESE, PHOTO_FACES, PHOTO_FRAMES, PHOTO_LIGHTS, PHOTO_POSES, PHOTO_WORDS } from '../../src/data/photo';
 import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
@@ -73,6 +74,18 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   add('cuentos', 'ajustes', 'es', spoken.VOICE_TRY);
   const story = (m: StoryMeta, b: StoryBody): void => {
     const group: Group = films.has(m.shelf) ? 'cine' : 'cuentos';
+    if (m.lang === 'en') {
+      // a book in English: the narrator of the English words tells it (its Spanish is said by the device: nobody asks for it often)
+      add(group, `${m.id}:titulo`, 'en', m.title);
+      b.pages.forEach((p, i) => {
+        add(group, `${m.id}:${i + 1}`, 'en', plainText(p.text, NO_NAMES));
+        for (const s of textSegs(p.text, NO_NAMES)) if (s.en) word(`${m.id}:${i + 1}`, s.text);
+        for (const x of p.scene.props ?? []) word(`${m.id}:${i + 1}`, PROPS[x.is].en);
+      });
+      b.quiz.forEach((q, i) => add(group, `${m.id}:pregunta${i + 1}`, 'en', q.ask));
+      for (const c of Object.values(b.cast ?? {})) if (c.en) word(`${m.id}:quien`, c.en);
+      return;
+    }
     add(group, `${m.id}:titulo`, 'es', group === 'cine' ? spoken.filmToday(m.title) : storyText(m.title, NO_NAMES));
     b.pages.forEach((p, i) => {
       add(group, `${m.id}:${i + 1}`, 'es', plainText(p.text, NO_NAMES), null, unnamedText(p.text));
@@ -80,7 +93,7 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
       for (const x of p.scene.props ?? []) word(`${m.id}:${i + 1}`, PROPS[x.is].en);
     });
     b.quiz.forEach((q, i) => add(group, `${m.id}:pregunta${i + 1}`, 'es', storyText(q.ask, NO_NAMES)));
-    for (const c of Object.values(b.cast ?? {})) word(`${m.id}:quien`, c.en);
+    for (const c of Object.values(b.cast ?? {})) if (c.en) word(`${m.id}:quien`, c.en);
     if (group !== 'cine') word(`${m.id}:titulo`, m.english);
   };
   for (const m of STORIES) story(m, BODIES[m.id]!);
@@ -145,6 +158,12 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   add('amigos', `${GRAPES_HOST}:uvas`, 'en', midnightEn, GRAPES_HOST);
   for (const m of GRAPE_MONTHS) { word('uvas', m.en); word('uvas', m.clueEn); }
   for (const n of Object.values(SKY_NAMES)) word('uvas', n.en);
+  // La abejita que deletrea: its words and the names of the letters are the narrator's; Miss Robin cheers in English
+  for (const l of BEE_LEVELS) for (const w of l.words) word('abeja', w.w);
+  for (const t of Object.values(LETTER_SAY)) word('abeja:letra', t);
+  for (const t of Object.values(ABECE_SAYS)) word('abeja:abece', t); // Abecé herself
+  for (const t of Object.values(BEE_ROBIN)) add('amigos', `${BEE_HOST}:abeja`, 'en', t, BEE_HOST);
+  for (const t of [BEE_TALK.first, ...BEE_TALK.hello, ...BEE_TALK.all, ...Object.values(BEE_TALK.end), BEE_TALK.won]) add('amigos', `${BEE_HOST}:abeja`, 'es', t, BEE_HOST);
   // the camera of the Modo foto: poses, faces, lights, frames, colours and the bubbles in English
   for (const x of [...PHOTO_POSES, ...PHOTO_FACES, ...PHOTO_LIGHTS, ...PHOTO_FRAMES, ...PHOTO_FILTERS]) word('foto', x.en ?? undefined);
   for (const w of PHOTO_WORDS) if (w.lang === 'en') word('foto', w.text);

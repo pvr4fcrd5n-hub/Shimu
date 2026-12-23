@@ -8,6 +8,7 @@ import { DINO_DEFS } from './films/dino';
 import { LIFE_DEFS } from './films/life';
 import { PLAY_DEFS } from './films/play';
 import { SKY_DEFS } from './films/sky';
+import { LESSON_DEFS } from './lessonProps';
 import { LUNARIA_DEFS } from './lunaria/props';
 import { m, p, type PropDef } from './propDef';
 
@@ -150,7 +151,7 @@ const DEFS = {
   firefly: m('firefly', 2.2, 'luciérnaga', 'firefly'),
   crab: m('crab_deco', 1.1, 'cangrejo', 'crab'),
   fish: m('fish_gold', 1.7, 'pez', 'fish'),
-  clownfish: m('fish_clown', 1.7, 'pez payaso', 'clownfish'),
+  clownfish: m('fish_clown', 1.7, 'pez payaso', 'clownfish'), cool_fish: m('fish_clown', 1.7, 'pez payaso', 'clownfish', { shades: 1 }),
   seahorse: m('seahorse', 1.8, 'caballito de mar', 'seahorse'),
   manta: m('manta_ray', 1.7, 'mantarraya', 'manta ray'),
   // ── sky (paper) ──
@@ -161,6 +162,7 @@ const DEFS = {
   big_star: p('big_star', 'estrella', 'star'),
   // ── things that belong to one world: ./lunaria/props.ts, ./films/ ──
   ...LUNARIA_DEFS,
+  ...LESSON_DEFS,
   ...SKY_DEFS,
   ...LIFE_DEFS,
   ...PLAY_DEFS,

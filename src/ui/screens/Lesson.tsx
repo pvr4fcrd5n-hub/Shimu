@@ -27,7 +27,7 @@ import { onBack } from '../app/back';
 import { useApp, useProfile, useProfileId } from '../app/context';
 import { Button, ConfirmDialog, EmptyState, Icon, IconButton, Sheet, Spinner, confetti, cx } from '../kit';
 import { useSnug } from './lesson/fit';
-import { FeedbackPanel, Pips, Prompt, Teacher, TeachCardView, type PipMark } from './lesson/parts';
+import { FeedbackPanel, LexiconCtx, Pips, Prompt, Said, Teacher, TeachCardView, type PipMark } from './lesson/parts';
 import { ReadingPage, type GapNow } from './lesson/Reading';
 import { teacherOf } from '../spoken';
 import { answerText, choiceText, speakAll, stopSpeaking, subjectIcon, subjectTone } from './lesson/shared';
@@ -114,7 +114,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     if (ctx.current || phase.kind !== 'loading' || !pid || !profile) return;
     const save = app.game.store.get();
     const env = app.game.env();
-    let target: { packId: PackId; skills: string[]; mode: StudyMode; questions: number };
+    let target: { packId: PackId; skills: string[]; mode: StudyMode; questions: number; extra?: boolean };
     let key: string, questId: string | null, npc: NpcId, title: string;
     if (props.quest) {
       const card = studyToday(save, env, pid)?.cards.find(c => c.id === props.quest);
@@ -124,7 +124,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
         setPhase({ kind: 'already', title: card.title, stars: card.stars, subject: card.subject });
         return;
       }
-      target = card.quest;
+      target = { ...card.quest, extra: card.extra };
       key = card.key; questId = card.id; npc = card.npc; title = card.title;
     } else if (props.practice) {
       target = props.practice;
@@ -192,8 +192,10 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
     find: id => (packId ? app.learning.lib.pack(packId)?.pictures?.find(p => p.id === id) : undefined),
     ...(profile ? { you: { avatar: profile.avatar, outfit: profile.outfit } } : {}),
   }), [app, packId, contentTick, profile?.avatar, profile?.outfit]);
-  const inPictures = (page: ComponentChildren) => <LessonPicturesCtx.Provider value={pictures}>{page}</LessonPicturesCtx.Provider>;
-  const langs = c ? { promptLang: c.plan.promptLang, targetLang: c.plan.targetLang } : { promptLang: 'es' as const, targetLang: 'en' as const };
+  /** The English words that its explanations use: read in English, and in colour. */
+  const lexicon = useMemo(() => (c && c.plan.promptLang !== c.plan.targetLang ? app.learning.targetWords(c.plan.targetLang) : null), [app, packId, contentTick]);
+  const inPictures = (page: ComponentChildren) => <LexiconCtx.Provider value={lexicon}><LessonPicturesCtx.Provider value={pictures}>{page}</LessonPicturesCtx.Provider></LexiconCtx.Provider>;
+  const langs = c ? { promptLang: c.plan.promptLang, targetLang: c.plan.targetLang, lexicon } : { promptLang: 'es' as const, targetLang: 'en' as const };
   /** Reads aloud: the friend on the screen says what is in Spanish. */
   const speak = (list: Speak[]): void => speakAll(app, list);
   const passage = step?.kind === 'question' ? step.passage : undefined;
@@ -257,7 +259,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
       ...(s.passage && !readSeen.includes(s.passage.id) ? speakOf({ passage: s.passage, sheet: s.sheet }, langs) : []),
       ...speakOf({ prompt: q }, langs),
       ...spokenChoices(q).flatMap(option => speakOf({ option }, langs)),
-      ...(q.explain ? [{ text: q.explain, lang: langs.promptLang }] : []),
+      ...(q.explain ? speakOf({ note: q.explain }, langs) : []),
     ]);
   }, [seq, phase.kind]);
 
@@ -554,10 +556,10 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const comeback = step.comeback > 0 && !o;
   const teacher = (
     <Teacher npc={c.npc} name={c.npcName} big={big} onSpeak={promptSpeak} speakLabel="Escuchar la pregunta"
-      extra={shownHint ? <p class="s-lbubble__hint"><Icon name="hint" size={22} /> <span>{shownHint}</span></p> : undefined}>
+      extra={shownHint ? <p class="s-lbubble__hint"><Icon name="hint" size={22} /> <span><Said text={shownHint} own /></span></p> : undefined}>
       {resumedNote ? <span class="s-lesson__again is-resume"><Icon name="book" size={16} /> {TEXT.resumed}</span>
         : comeback && <span class="s-lesson__again"><Icon name="refresh" size={16} /> Otra vez</span>}
-      <Prompt text={q.prompt} lang={q.lang ?? c.plan.promptLang} soft={!!sheet || (scene && p.type !== 'mcq' && p.type !== 'tf' && p.type !== 'number')} />
+      <Prompt text={q.prompt} lang={q.lang ?? c.plan.promptLang} own={!q.lang || q.lang === c.plan.promptLang} soft={!!sheet || (scene && p.type !== 'mcq' && p.type !== 'tf' && p.type !== 'number')} />
     </Teacher>
   );
   const readingButton = passage && !page ? (
@@ -567,7 +569,7 @@ function LessonScreen({ props, close }: ScreenComponentProps<'lesson'>) {
   const exam = c.plan.mode === 'exam';
   const foot = o ? (
     <FeedbackPanel outcome={o} answerLine={answerLine} onNext={advance}
-      onSpeak={() => speak([o.feedback, o.explain].filter(Boolean).map(t => ({ text: t!, lang: c.plan.promptLang })))} />
+      onSpeak={() => speak([o.feedback, o.explain].flatMap(t => (t ? speakOf({ note: t }, langs) : [])))} />
   ) : selfSubmitting(p) ? (
     <div class="s-lesson__tip"><Icon name="hand" size={24} /> {TEXT.memoryTip}</div>
   ) : (

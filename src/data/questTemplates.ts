@@ -13,7 +13,7 @@ import { FIESTA_SEASON } from './items/outfits';
 /** Spot ids that exist on Isla Shimu and may be used by 'visit' goals. */
 export const SHIMU_SPOTS = [
   'lighthouse', 'fountain', 'pier', 'quest_board', 'orchard', 'garden', 'balloon_deck', 'cafe',
-  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita', 'sh_games', 'sh_hide', 'sh_maps',
+  'library', 'workshop', 'observatory', 'nest_school', 'boutique', 'tiendita', 'sh_games', 'sh_hide', 'sh_maps', 'sh_bee',
 ] as const;
 
 /**
@@ -107,6 +107,8 @@ export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
     goal: { type: 'visit', spot: 'sh_maps' }, npc: 'brisa' },
   { id: 'q_visit_maps_steps', title: 'Cuenta tus pasos', subtitle: 'Norte, sur, este, oeste… ¡y a cavar con el Capitán Brisa!', icon: 'search', island: 'shimu',
     goal: { type: 'visit', spot: 'sh_maps' }, npc: 'brisa', minLevel: 3 },
+  { id: 'q_visit_bee', title: 'Deletrea con Abecé', subtitle: 'Una abejita te espera junto al estanque.', icon: 'flower', island: 'shimu',
+    goal: { type: 'visit', spot: 'sh_bee' }, npc: 'robin' },
 
   // ───────── Isla Shimu: talk ─────────
   { id: 'q_talk_plaza', title: 'Saluda a 3 amigos', subtitle: 'Nana Coco, Tito y Mimi.', icon: 'heart', island: 'shimu',

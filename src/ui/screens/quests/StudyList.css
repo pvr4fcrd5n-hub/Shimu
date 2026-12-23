@@ -20,6 +20,12 @@
   transform: rotate(2deg);
 }
 
+/* "Refuerzo": a lesson more of a subject */
+.s-study__tag.is-extra {
+  top: -14px;
+  background: var(--c-sky-soft);
+}
+
 /* the stars a finished lesson earned */
 /* a done lesson: its stars take the place of the "¡Hecho!" stamp */
 .s-study__card.has-stars .k-quest__stamp { display: none; }

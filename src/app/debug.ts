@@ -5,6 +5,7 @@ import type { ManualClock } from '../core/game';
 import type { AvatarSpec, HomePlace, IslandId, ItemDef, PackId, ProfileStage, Reward, StudyMode } from '../core/types';
 import type { LearningEngine } from '../core/learning';
 import { CONFIG } from '../core/config';
+import { newLibraryState, storyOf, storyOpen } from '../core/library';
 import type { CloudClientStatus, CloudJoinResult, CloudResult, CloudSyncReport } from '../core/cloud';
 import type { CloudClientImpl } from './cloud';
 import type { App, ContentStatus } from '../ui/app/context';
@@ -73,6 +74,8 @@ export interface DebugApi {
     advanceDays(n: number): void;
     teleport(x: number, z: number): void;
     finishQuest(id: string): void;
+    /** Biblioteca: put a runaway book on the active player's shelf, whatever day it is (no reward, today's book still flies). True = it can be read now. */
+    shelve(story: string): boolean;
     /** Unlock every island that exists (gives stars) and fly to one. */
     fly(island: string): void;
     /**
@@ -106,6 +109,8 @@ export interface DebugApi {
       /** Walk to a point of the island. False = the way was cut. */
       walkTo(x: number, z: number): Promise<boolean>;
     };
+    /** La abejita que deletrea: open the game at `level` (default: the next one) or at the contest; the jars below it become full. */
+    bee(level?: number | 'concurso'): void;
   };
   /** The family cloud client (null when the app runs without one). Never prints the family code. */
   cloud: {
@@ -246,6 +251,16 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
       },
       teleport(x, z) { world.teleport({ x, z }); },
       finishQuest(id) { actions.completeQuest(id); },
+      shelve(story) {
+        const pid = game.store.get().activeProfile;
+        if (!pid || !storyOf(game.data, story)) return false;
+        game.store.update(s => {
+          const p = s.profiles[pid];
+          if (p && !storyOpen(p, game.data, story)) (p.library ??= newLibraryState()).caught.push(story);
+        });
+        const p = game.store.get().profiles[pid];
+        return !!p && storyOpen(p, game.data, story);
+      },
       fly(island) { actions.devGrant({ stars: 200 }); actions.travel(island as IslandId); },
       presents(n = 1, opts = {}) {
         const save = game.store.get(), me = save.activeProfile, from = opts.from ?? save.order.find(id => id !== me && save.profiles[id]);
@@ -272,6 +287,14 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
         start: level => startLevel('maps', level),
         hunt: () => (world as Partial<World>).debug?.hunt() ?? null,
         walkTo: (x, z) => world.walkTo({ x, z }),
+      },
+      bee(level) {
+        const save = game.store.get(), info = save.activeProfile ? selectors.bee(save, game.env(), save.activeProfile) : null;
+        if (!info) return;
+        const want = level === 'concurso' ? level : Math.min(info.max, Math.max(1, level ?? info.level));
+        for (let l = info.best + 1; l < (want === 'concurso' ? info.max + 1 : want); l++) actions.winBee(l, 0);
+        ui.home();
+        api.ui.open('bee', { level: want });
       },
       hide: {
         start: level => startLevel('hide', level),

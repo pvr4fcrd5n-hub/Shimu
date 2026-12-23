@@ -158,7 +158,7 @@ function clock(g: Geo, r: number, at: V3): void {
   const k = new Toy(U);
   k.cyl(r, r, 0.12, { rot: [Math.PI / 2, 0, 0], c: '#FFFDF6' }, 26); k.hoop(r, 0.065, { at: [0, 0, 0.03], c: tone(GOLD, 0.12, 0.1) }, 28, 8);
   for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; bead(k, { at: [Math.sin(a) * r * 0.78, Math.cos(a) * r * 0.78, 0.065], s: [i % 3 ? 0.022 : 0.036, i % 3 ? 0.022 : 0.036, 0.015], c: INK }, 7, 5); }
-  k.capsule(0.028, r * 0.42, { at: [-0.07, 0.08, 0.085], rot: [0, 0, 0.78], c: INK }, 8); k.capsule(0.022, r * 0.6, { at: [0.0, 0.14, 0.095], c: '#E9606F' }, 8); k.ball(0.05, { at: [0, 0, 0.095], s: [1, 1, 0.6], c: '#E9606F' }, 10);
+  k.capsule(0.028, r * 0.36, { at: [-0.087, -0.05, 0.085], rot: [0, 0, 2.094], c: INK }, 8); k.capsule(0.022, r * 0.6, { at: [0.0, 0.14, 0.095], c: '#E9606F' }, 8); k.ball(0.05, { at: [0, 0, 0.095], s: [1, 1, 0.6], c: '#E9606F' }, 10);
   g.merge(k, { at });
 }
 /** A golden bell hanging: `at` is its mouth's middle, `r` its mouth. */

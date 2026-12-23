@@ -20,6 +20,7 @@ import { GEM_WORDS } from '../../src/data/gems';
 import { GEODES_LINES } from '../../src/data/geodes';
 import { englishNumber } from '../../src/core/geodes';
 import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
+import { BEE_HOST, BEE_LEVELS, BEE_ROBIN, LETTER_SAY } from '../../src/data/beeWords';
 import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
 
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
@@ -86,6 +87,14 @@ describe('the lines to record', () => {
   it('aguas: Nana Coco and the friends in their own voices, the waters in English', () => {
     for (const l of AGUA_LINES) expect(has('es', l.text, l.who), l.text).toMatchObject({ group: 'amigos', who: l.who });
     for (const f of Object.values(AGUA_FLAVORS)) expect(has('en', f.en), f.en).toBeTruthy();
+  });
+
+  it('la abejita: the words of the ten jars, the letters and Abecé are the narrator\'s, Miss Robin cheers in her own voice', () => {
+    const narrator = { group: 'palabras', who: null };
+    for (const l of BEE_LEVELS) for (const w of l.words) expect(has('en', w.w), w.w).toMatchObject(narrator);
+    expect(Object.keys(LETTER_SAY).join('')).toBe('abcdefghijklmnopqrstuvwxyz');
+    for (const t of [...Object.values(LETTER_SAY), 'A, B, C… A bee, see?', 'Buzz! You did it!']) expect(has('en', t), t).toMatchObject(narrator);
+    for (const t of Object.values(BEE_ROBIN)) expect(has('en', t, BEE_HOST), t).toMatchObject({ group: 'amigos', who: 'robin' });
   });
 
   it('never a name: only the line without it, when it can be said', async () => {

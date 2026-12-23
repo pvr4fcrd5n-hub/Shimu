@@ -5,6 +5,7 @@ import {
   audioSupported, initEngine, isRunning, resumeAudio, setVolumes, suspendAudio, unlock as unlockEngine,
 } from './engine';
 import { type AguaSfx, playAgua } from './sfxAguas';
+import { type BeeOpts, type BeeSound, playBee } from './sfxBee';
 import { type CrystalOpts, playCrystal } from './crystals';
 import { currentMusic, duck, duckHold, duckRelease, MUSIC_TRACKS, type MusicTrack, setMusic, trackInfo } from './music';
 import { natural } from './natural';
@@ -20,6 +21,7 @@ import {
 
 export type { MusicTrack } from './music';
 export type { SfxName, SfxOpts } from './sfx';
+export type { BeeOpts, BeeSound } from './sfxBee';
 export type { GiftNoise } from './sfxGifts';
 export type { PhotoOpts, PhotoSfx } from './sfxPhoto';
 export type { UvasSfx } from './sfxUvas';
@@ -99,6 +101,14 @@ export const audio = {
   /** Modo foto (sfxPhoto.ts): the camera, posing, the picture and its stickers. `at` −1 (left) … 1; `hard` 0 … 1 (for `tick`: how near the shot is). */
   photo(what: PhotoSfx, opts?: PhotoOpts): void {
     playPhoto(what, opts);
+  },
+
+  /**
+   * La abejita que deletrea (sfxBee.ts). `at` −1 (left) … 1. `place`: `step` = which letter (0, 1, 2 …), `of` = how many the
+   * word has, so that the last one arrives home; give `of` to `word` too. `drip`: `step` 0 … 4 = how full the jar is.
+   */
+  bee(what: BeeSound, opts?: BeeOpts): void {
+    playBee(what, opts);
   },
 
   say(text: string, lang: SpeechLang, opts?: SpeakOpts): void {

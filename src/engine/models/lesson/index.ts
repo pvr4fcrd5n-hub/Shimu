@@ -7,3 +7,6 @@ import './things';
 import './food';
 import './town';
 import './nature';
+import './base_food';
+import './base_things';
+import './weather';

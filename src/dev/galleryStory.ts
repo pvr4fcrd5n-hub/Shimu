@@ -12,6 +12,7 @@ import { Particles } from '../engine/world/fx';
 import { PopupBook } from '../engine/library/popup';
 import { Cutout, cutoutIds, paperPropIds, buildPaperProp, TALL, WIDE } from '../engine/library/paper';
 import { makeActor } from '../engine/library/actors';
+import { bringModels } from '../engine/library/models';
 import { FlyingBook, Q_SHOW, bookSeed, coverModel } from '../engine/library/book';
 import { STORIES, loadStory, type SetId, type Story, type TimeId } from '../data/stories';
 import type { FamilyCast } from '../data/stories/family';
@@ -170,6 +171,7 @@ export async function showStory(stage: Stage, view: string, params: URLSearchPar
     story = { ...STORIES[0], pages: [{ text: '', scene: { set, time, cast: [{ who: 'mora', x: -0.4, z: 0.2, does: 'wave' }, { who: 'lumi', x: 0.4, z: 0, does: 'cheer' }] } }], quiz: [] };
   } else story = await loadStory(params.get('id') ?? 'farolito');
   if (!story) throw new Error('no such story');
+  await bringModels(story);
   book.load(story, { you: { avatar: { species: 'conejito', fur: '#F6D3DF', belly: '#FFF6F0', accent: '#FF9CC0', eyes: 'sparkle' }, outfit: {} }, pet: null, family: sample(Number(params.get('fam') ?? 0)) });
   const page = Number(params.get('page') ?? 1);
   if (page > 0) book.open(page);

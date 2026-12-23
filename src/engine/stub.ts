@@ -3,7 +3,7 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { AguaCue, AguaMoment, AguaSound, BowlCue, GiftLook, GiftMoment, GrapeCue, GrapeMoment, GrapeSound, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { AguaCue, AguaMoment, AguaSound, BeeCue, BowlCue, GiftLook, GiftMoment, GrapeCue, GrapeMoment, GrapeSound, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
 import { canPlace, firstFreeSpot } from '../core/room';
 import { CATALOGS } from '../data';
 import { giftPaper, giftRibbon } from '../data/gifts';
@@ -195,6 +195,14 @@ export function createStubWorld(): StubWorld {
       const moment: GiftMoment | null = wrapped ? 'wrapped' : cue.op === 'send' ? 'gone' : cue.op === 'open' ? (['bow', 'paper', 'thing'] as const)[cue.step - 1]! : null;
       if (moment) window.setTimeout(() => fire('giftMoment', moment), 260);
     },
+    setBee(table) { note('setBee ' + (table.contest ? 'contest' : 'day')); },
+    bee(cue: BeeCue) {
+      note('bee ' + cue.op + (cue.op === 'word' ? ' ' + cue.word : ''));
+      if (mode !== 'bee') return;
+      if (cue.op === 'word') window.setTimeout(() => fire('beeMoment', 'open'), 160);
+      if (cue.op === 'done') { window.setTimeout(() => fire('beeMoment', 'spelled'), 160); window.setTimeout(() => fire('beeMoment', 'poured'), 420); }
+      if (cue.op === 'full') window.setTimeout(() => fire('beeMoment', 'full'), 260);
+    },
     setDoorGifts(doors) { note('setDoorGifts ' + doors.map(d => d.gifts.length).join(' ')); },
     brew(cue) { note('brew ' + cue.op); },
     spotGame(game, cue) {
@@ -236,7 +244,7 @@ export function createStubWorld(): StubWorld {
     setCollected(ids) { note('setCollected ' + ids.length); },
     setMarkers(list) { note('setMarkers ' + list.length); },
     setWorldState() { note('setWorldState'); },
-    setMode(m) { if (m !== 'race') stopRace(); mode = m; note('setMode ' + m); if (m === 'library') window.setTimeout(() => fire('libraryReady', undefined), 60); if (m === 'cinema') window.setTimeout(() => fire('cinemaReady', undefined), 60); if (m === 'gift') { gift.wrapped = false; window.setTimeout(() => fire('giftReady', undefined), 60); } if (m === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
+    setMode(m) { if (m !== 'race') stopRace(); mode = m; note('setMode ' + m); if (m === 'library') window.setTimeout(() => fire('libraryReady', undefined), 60); if (m === 'bee') window.setTimeout(() => fire('beeReady', undefined), 60); if (m === 'cinema') window.setTimeout(() => fire('cinemaReady', undefined), 60); if (m === 'gift') { gift.wrapped = false; window.setTimeout(() => fire('giftReady', undefined), 60); } if (m === 'race') window.setTimeout(() => fire('raceReady', undefined), 60); },
     mode: () => mode,
     setViewInsets() { /* no-op */ },
     fishing() { /* no-op */ },

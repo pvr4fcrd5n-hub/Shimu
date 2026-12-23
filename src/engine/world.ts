@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BrewCue, CelebrateKind, CinemaCue, CinemaShow, DoorGifts, EmoteName, FishShadow, FishingCue, GiftCue, GiftTable, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PhotoSet, PictureInfo, RaceCue, RaceShow, RoomScene,
+  BeeCue, BeeTable, BrewCue, CelebrateKind, CinemaCue, CinemaShow, DoorGifts, EmoteName, FishShadow, FishingCue, GiftCue, GiftTable, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PhotoSet, PictureInfo, RaceCue, RaceShow, RoomScene,
   SecretLook, SpotCues, SpotGame, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
@@ -32,6 +32,7 @@ import { GemRing } from './world/gemRing';
 import { tiltOf, type SpotShow } from './world/spotShow';
 import type { CinemaScene } from './world/cinema';
 import type { GiftScene } from './gift/scene';
+import type { BeeScene } from './bee/scene';
 import { DoorPresents } from './gift/doors';
 import type { Visitor, Visitors } from './world/visitors';
 import type { RaceScene } from './world/race';
@@ -90,7 +91,7 @@ const DEFAULT_LOOK: AvatarSpec = { species: 'gatito', fur: '#FFD9A8', belly: '#F
 const LANTERN = 3.4;
 const STUDIO_MODES: WorldMode[] = ['wardrobe', 'creator'];
 /** Modes where the island is not shown. */
-const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library', 'cinema', 'race', 'gift'];
+const AWAY_MODES: WorldMode[] = ['wardrobe', 'creator', 'room', 'pet', 'library', 'cinema', 'race', 'gift', 'bee'];
 /** The middle of what throws a shadow in a race: a little ahead of the carts. */
 const RACE_SHADE = new THREE.Vector3(0, 0, -5);
 /** In the library and in the cinema it is always early night. */
@@ -155,6 +156,12 @@ class WorldImpl implements World {
   private giftLoading = false;
   private giftFrames: number | null = null;
   private doors = new DoorPresents(this.particles);
+  /** The garden where Abecé spells (built the first time somebody goes in), and the same as above for it. */
+  private spelling: BeeScene | null = null;
+  private beeTable: BeeTable | null = null;
+  private beeCues: BeeCue[] = [];
+  private beeLoading = false;
+  private beeFrames: number | null = null;
   private cineShow: CinemaShow | null = null;
   private cineCues: CinemaCue[] = [];
   private cineLoading = false;
@@ -356,7 +363,7 @@ class WorldImpl implements World {
     this.petScene.dispose();
     this.lib?.dispose(); this.lib = null;
     this.cine?.dispose(); this.cine = null;
-    this.wrapping?.dispose(); this.wrapping = null; this.doors.dispose(); this.sky?.dispose(); this.sky = null;
+    this.wrapping?.dispose(); this.wrapping = null; this.spelling?.dispose(); this.spelling = null; this.doors.dispose(); this.sky?.dispose(); this.sky = null;
     this.racing?.dispose(); this.racing = null;
     this.particles.dispose();
     this.thumbs?.dispose();
@@ -707,6 +714,33 @@ class WorldImpl implements World {
   }
   setDoorGifts(doors: readonly DoorGifts[]): void { this.doors.set(doors); }
 
+  // ───────────────────────── La abejita que deletrea ─────────────────────────
+
+  setBee(table: BeeTable): void { this.beeTable = table; this.spelling?.show(table); this.clockT = 99; }
+  bee(cue: BeeCue): void {
+    if (this.modeV !== 'bee') return;
+    if (this.spelling) this.spelling.cue(cue); else this.beeCues.push(cue);
+  }
+  private enterBee(): void {
+    const go = (): void => {
+      if (this.modeV !== 'bee' || !this.spelling) return;
+      if (this.beeTable) this.spelling.show(this.beeTable);
+      this.spelling.enter(); this.camSnap = true; this.clockT = 99;
+      for (const c of this.beeCues.splice(0)) this.spelling.cue(c);
+      this.beeFrames = 3;
+    };
+    if (this.spelling) { go(); return; }
+    if (this.beeLoading) return;
+    this.beeLoading = true;
+    void import('./bee/scene').then(m => {
+      this.beeLoading = false;
+      if (!this.stage) return; // the world was thrown away meanwhile
+      this.spelling = new m.BeeScene(this.particles, { sound: (what, o) => this.emit('beeSound', { what, at: o?.at ?? 0, step: o?.step ?? 0, of: o?.of ?? 0 }), moment: what => this.emit('beeMoment', what) });
+      this.stage.scene.add(this.spelling.group);
+      go();
+    }, () => { this.beeLoading = false; });
+  }
+
   private enterCinema(): void {
     const go = (): void => {
       if (this.modeV !== 'cinema' || !this.cine) return;
@@ -903,6 +937,10 @@ class WorldImpl implements World {
       this.camSnap = true; this.clockT = 99; this.ptr = null; this.giftCues.length = 0;
       if (mode === 'gift') this.enterGift(); else this.wrapping?.leave();
     }
+    if ((mode === 'bee') !== (prev === 'bee')) {
+      this.camSnap = true; this.clockT = 99; this.ptr = null; this.beeCues.length = 0;
+      if (mode === 'bee') this.enterBee(); else this.spelling?.leave();
+    }
     if (mode === 'wheel' && this.wheelNext) this.wheel(this.wheelNext);
     if (mode !== 'wheel') this.wheelNext = null;
     if (mode !== 'wheel' && prev === 'wheel') { const up = this.wheelScene.state === 'ride'; this.wheelScene.exit(this.isl, this.player); if (up) this.camSnap = true; }
@@ -1076,6 +1114,7 @@ class WorldImpl implements World {
     if (this.modeV === 'library') { this.lib?.cue({ op: 'cheer' }); return; }
     if (this.modeV === 'cinema') { this.cine?.cue({ op: 'cheer' }); return; }
     if (this.modeV === 'gift') { this.wrapping?.cheer(kind); return; }
+    if (this.modeV === 'bee') { this.spelling?.cheer(kind); return; }
     if (this.modeV === 'pet') { this.particles.burst(kind, PET_AT.x, PET_AT.y + 0.1, PET_AT.z, PET_AT.y); return; }
     const p = this.player;
     this.particles.burst(kind, p.x, p.y, p.z, p.y);
@@ -1177,8 +1216,9 @@ class WorldImpl implements World {
     const libMode = this.modeV === 'library';
     const cineMode = this.modeV === 'cinema';
     const giftMode = this.modeV === 'gift';
+    const beeMode = this.modeV === 'bee';
     const raceMode = this.modeV === 'race';
-    const away = studio || inRoom || petMode || libMode || cineMode || raceMode || giftMode;
+    const away = studio || inRoom || petMode || libMode || cineMode || raceMode || giftMode || beeMode;
     this.clockT += dt;
     // (a scene of the story may ask for the night: the clock takes over again as soon as it lets go)
     // (and the party of the twelve grapes is always at midnight, whatever the time is)
@@ -1191,7 +1231,7 @@ class WorldImpl implements World {
     else if (taleHour !== null) { if (Math.abs(taleHour - stage.hour) > 0.002) stage.setHour(taleHour); this.clockT = 5; }
     else if (this.clockT > 4) {
       this.clockT = 0;
-      const h = studio || petMode || giftMode ? 11.5 : raceMode ? this.racing?.hour ?? 11 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
+      const h = studio || petMode || giftMode ? 11.5 : beeMode ? this.spelling?.hour ?? 10.6 : raceMode ? this.racing?.hour ?? 11 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
       if (Math.abs(h - stage.hour) > 0.002 || this.forceHour || inRoom) { stage.setHour(h); this.forceHour = false; }
       // the room keeps its own key light and backdrop colours for the hour
       if (inRoom) this.room?.light(h, stage);
@@ -1200,12 +1240,13 @@ class WorldImpl implements World {
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     if (isl) isl.group.visible = !away;
     stage.sea.mesh.visible = !away;
-    stage.sky.group.visible = !inRoom && !libMode && !cineMode && !raceMode;
+    stage.sky.group.visible = !inRoom && !libMode && !cineMode && !raceMode && !beeMode;
     this.studio.visible = studio;
     this.petScene.group.visible = petMode;
     if (this.lib) this.lib.group.visible = libMode;
     if (this.cine) this.cine.group.visible = cineMode;
     if (this.wrapping) this.wrapping.group.visible = giftMode;
+    if (this.spelling) this.spelling.group.visible = beeMode;
     if (this.room) this.room.group.visible = inRoom;
     p.visible = !away && this.modeV !== 'cinematic' && !inPhoto;
     this.markers.group.visible = !away && this.modeV === 'explore' && !this.playing;
@@ -1230,6 +1271,9 @@ class WorldImpl implements World {
     } else if (giftMode) {
       this.wrapping?.update(dt, t);
       if (this.giftFrames !== null && --this.giftFrames <= 0) { this.giftFrames = null; this.emit('giftReady', undefined); }
+    } else if (beeMode) {
+      this.spelling?.update(dt, t);
+      if (this.beeFrames !== null && --this.beeFrames <= 0) { this.beeFrames = null; this.emit('beeReady', undefined); }
     } else if (libMode) {
       this.lib?.update(dt, t);
       if (this.libFrames !== null && --this.libFrames <= 0) { this.libFrames = null; this.emit('libraryReady', undefined); }
@@ -1605,6 +1649,10 @@ class WorldImpl implements World {
       const v = this.wrapping.view(freeW / freeH);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 5;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+    } else if (mode === 'bee' && this.spelling) {
+      const v = this.spelling.view(freeW / freeH);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 8;
+      dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'library' && this.lib) {
       this.lib.setWide(freeW > 1.18 * freeH); // (a phone's shelves leave a square: the near view is the pretty one there)
       const v = this.lib.view();
@@ -1782,6 +1830,12 @@ class WorldImpl implements World {
     if (hands) {
       const r = this.inputOn && (e.pointerType !== 'mouse' || e.button === 0) ? this.rayAt(e.clientX, e.clientY) : null;
       if (r && hands.down(r, e.pointerId)) try { this.canvas?.setPointerCapture(e.pointerId); } catch { /* not capturable (synthetic event) */ }
+      return;
+    }
+    if (this.modeV === 'bee') {
+      // every finger is a tap, the moment it comes down: whoever knows the word goes faster than the bee
+      const r = this.inputOn && (e.pointerType !== 'mouse' || e.button === 0) ? this.rayAt(e.clientX, e.clientY) : null, hit = r && this.spelling?.hit(r);
+      if (hit) { this.spelling!.nudge(hit); this.emit('beeTap', hit); }
       return;
     }
     if (this.ptr || (e.pointerType === 'mouse' && e.button !== 0)) return;

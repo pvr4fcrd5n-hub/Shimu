@@ -95,6 +95,8 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | start counting | **¡A contar!** | the player covers their eyes and counts to ten |
 | finding somebody | **¡Te encontré!** | the action button next to a hidden friend |
 | leaving a game | **Terminar** | any time, nothing is lost |
+| the spelling bee | **La abejita que deletrea** | Isla Shimu, spot `sh_bee`; the bee is **Abecé** |
+| a level of it / its last game | **frasco** (of honey) / **Gran Concurso** | ten jars; the contest opens with all of them full |
 | the treasure hunt | **Mapas del tesoro** | Isla Shimu, spot `sh_maps`, with Capitán Brisa |
 | where he keeps them | **Mesa de mapas** | a barrel with a map on it, by his balloon |
 | going to look for it | **¡A buscar!** | the map rolls up into the small scroll |
@@ -192,9 +194,15 @@ A lesson is a handful of questions with a teacher friend; finishing it (`finishS
 quest once, and a lesson left half-way is kept and resumed. More lessons after the day's quests
 are "práctica extra": a small reward, a few times a day. Study quests count for Día completo like
 life quests do; a family that wants chores only sets the lessons per day to 0.
+**Refuerzo**: one or two lessons more a day of one subject (the parent's choice; two of English for a `peque` who has it on,
+nothing for a `grande`), last in the list with their tag. Of two, the first goes on with the next topic and the second
+reviews. They are on top of the lessons a day and of `maxStudyQuestsPerDay`, pay like the others and count for everything a
+lesson counts for, except that Día completo never needs them: with only they left, the top of Mi día says "¡Lo lograste!"
+or "¡Día completo!" and "Lo que queda es extra." None with 0 lessons a day
+(`docs/LEARNING.md` §3).
 
 **Día completo.** The player's own goals ("Mis metas") never block it. "Needed" quests are
-today's life/study quests that are not own goals. With at least one needed quest: every needed
+today's life/study quests that are not own goals nor the "Refuerzo". With at least one needed quest: every needed
 quest in `done`/`pending`/`passed`, and at least one life/study quest `done` or `pending`. With only
 own goals: every own goal settled the same way. Claimed once per day; an open own goal stays doable
 after claiming, and the day's ring and "N de M" still count every quest.
@@ -596,7 +604,10 @@ opens on the first day, with no level or stars to reach.
   once, on the first reading; starting over or reading again never pays it twice. Chapters cannot be skipped
   the first time, and the last one is the end of the story, which pays the rest. Who the people in them are
   is chosen by the family in Zona de papás (`FamilyOptions.storyFamily`, one shared option).
-- **Runaway books.** Six of the fourteen stories escaped through the window. One of them at a time
+- **Books in English** ("Cuentos en inglés", eight; prize: Nido para Leer). Miss Robin takes Tula's cushion and asks the
+  questions; the book is read aloud in English, and "¿Qué dice?" shows the page or the question in Spanish and back, as often as they
+  like. A coloured word says itself in English and shows what it means. They pay like any other story of their level.
+- **Runaway books.** Nine of the twenty-two stories without chapters escaped through the window. One of them at a time
   flies about on Isla Shimu, in a place that changes with the day; the library says where. It lets
   the player come near, laughs and flits away twice, then gets tired and can be caught with "Atrapar". It
   never gets lost: until then it is a shadow on the shelf.
@@ -903,6 +914,41 @@ The party of the last night of the year, on the beach of Isla Shimu from Dec 31 
 
 Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/uvas.mjs --out <dir> --stub` (`ONLY=night,again,older,clock,leave,season,parent,longest`).
 
+### La abejita que deletrea
+
+Abecé, a small round bee, spells English words with Miss Robin (Isla Shimu, spot `sh_bee`, service `bee`). Rules: `src/core/bee.ts` and `CONFIG.bee`; the words, the names of the letters
+and what Miss Robin says: `src/data/beeWords.ts`; the sounds: `src/audio/sfxBee.ts` (`audio.bee`), the tracks `abeja` and `abejaConcurso`.
+- **A round** is five words of a jar, the shortest first. The word is said with its thing in 3D in front; the player touches the flower of each letter and Abecé carries it to the next cell of the honeycomb.
+  A flower stays after it is used: "apple" touches the P twice. Words of the rounds before wait until the others have come out.
+- **The flowers**: every different letter of the word and at least two wrong ones, never over ten: 6 by level 1, 7 in 2 to 5, 8 in 6 to 8, 9 in 9 and 10 (a long word gets more). The wrong ones are first the letters that the jar mixes up, then those that look or sound like one of the word's.
+- **A wrong flower** costs no more than stars. There is no clock, nothing can be lost, and a round left half-way pays and costs nothing.
+- **Help**: 9 s without a touch and the word is said again; 17 s, or two wrong flowers for the same letter, and the right flower glows and says its letter. The speaker, the thing and Miss Robin say the word whenever they are touched.
+  On a keyboard its letters are flowers too.
+- **At the end** the card shows the jar, its stars, what was won, what opened, and the words of the round with their Spanish, to hear them again; then the next jar or "Otra vez", "Ver frascos" and "Salir". The jar is theirs from its last letter,
+  even if they leave before the card. A level-up card waits until they are back on the island.
+- **Stars** by wrong flowers in the whole round: three with up to 2, two with up to 6, one for filling the jar at all. They never go down.
+
+| Jar | Name | What it practises |
+|---|---|---|
+| 1 | Tres letras | cat, dog, bus: the letters are printed faintly in the cells |
+| 2 | D y T | duck, table |
+| 3 | N y NK | spoon, drink; the silent K of knife |
+| 4 | S y F | soup, frog |
+| 5 | B y V | bird, van |
+| 6 | SH y CH | fish, chair |
+| 7 | Vocales juntas | tree, moon, goat, cloud |
+| 8 | Letras gemelas | apple, ball, rabbit |
+| 9 | Animales y comida | a little of everything |
+| 10 | Palabras largas | rainbow, butterfly |
+
+- **Gran Concurso**: opens for good when the ten jars are full, and is played whenever one likes (it belongs to no day or week). Eight words, each from another jar and one always from the tenth, nine flowers or more, and the picture
+  waits until the word is done. Its own stars: three with up to 3 wrong flowers, two with up to 9.
+- **Prizes** are those of the small games (`winGame`, id `bee`): 5 pearls and 5 XP for the first round of the day, a jar or the contest, and boxes at jars 3, 6 and 10. Besides, the first time they are full (`CONFIG.bee.prizes`), the 4th jar brings the
+  **Palito de Miel** (`o_wand_honey`), the 8th the **Mochila de Miel** (`o_pack_honeypot`) and the 10th the **Corona de Panal** (`o_crown_comb`). They are never sold nor in a box, and filling a jar again never pays them twice.
+- **Voices**: the words, the names of the letters and Abecé's two lines are the narrator's in English; "Listen!", "Spell it!" and "Well done!" are Miss Robin's.
+- **Aventura**: Deletrea con Abecé (`q_visit_bee`), a visit to `sh_bee` with Miss Robin: counted when the child opens the game.
+- **Saved** in `profile.stats` and the per-day markers: `game:bee` (jars full, and the day), `bee` (rounds won, the contest's too), `bee:star:<level>` and `bee:contest` (best stars).
+
 ### Modo foto
 
 A picture anywhere: the player, up to three friends or siblings, the pet and Lumi, a pose, a face, a light; then a frame, stickers and words; then it is kept in the Álbum. Rules: `src/core/photo.ts`, `CONFIG.photo`;
@@ -1075,7 +1121,7 @@ says only what differs.
 - Premios: real-life coupons kids buy with pearls; the parent marks them delivered.
 - Letters to a child (optional gift), bonus stars with a note (capped per day).
 - Regalo sorpresa (§8): first on the letters page from December 1 to January 6; a card on Inicio from December 10 to January 5.
-- Estudio: per player, lessons per day (0 = no study quests), questions per lesson, a switch per
+- Estudio: per player, lessons per day (0 = no study quests), questions per lesson, "Refuerzo" (one or two more a day of a subject), a switch per
   subject (at least one stays on while there are lessons), and "Cómo va": per subject what was
   practised, how it is going in words, what comes next, and a few questions to look at together.
 - Options: approval default, passes per day, day start hour, quiet hours, sound.

@@ -2,8 +2,9 @@
  * The lesson screen's pieces: the progress pips, the teacher with a speech bubble, a teach card and the
  * feedback panel (the texts are in Reading.tsx).
  */
-import type { ComponentChildren } from 'preact';
-import type { AnswerOutcome } from '../../../core/learning';
+import { createContext, type ComponentChildren } from 'preact';
+import { useContext } from 'preact/hooks';
+import { textSpans, type AnswerOutcome, type TargetWords } from '../../../core/learning';
 import type { NpcId, TeachCard } from '../../../core/types';
 import { useThumb } from '../../app/context';
 import { AvatarFrame, Button, Icon, cx } from '../../kit';
@@ -77,24 +78,31 @@ export function Teacher({ npc, name, big, children, onSpeak, speakLabel, extra, 
   );
 }
 
+/** The words of the language the lesson teaches (`Langs.lexicon`): they stand out inside an explanation. */
+export const LexiconCtx = createContext<TargetWords | null>(null);
+
+/**
+ * A text of a lesson. `*d*rum`: the letters to notice in colour (the same stars `unstar` leaves out when it is read
+ * aloud). `own`: written in the language of the explanations, so the English words in it stand out.
+ */
+export function Said({ text, own = false }: { text: string; own?: boolean }) {
+  const lexicon = useContext(LexiconCtx);
+  return <>{textSpans(text, own ? lexicon : null).map((s, i) => (s.mark ? <em key={i} class="s-lsound">{s.text}</em> : s.target ? <em key={i} class="s-lother" lang="en">{s.text}</em> : s.text))}</>;
+}
+
 /** The words of the teacher: an instruction, and under it (after a line break) the sentence it talks about. */
-export function Prompt({ text, lang, soft }: { text: string; lang?: string; soft?: boolean }) {
+export function Prompt({ text, lang, own, soft }: { text: string; lang?: string; own?: boolean; soft?: boolean }) {
   const cut = text.indexOf('\n');
-  if (cut < 0) return <p class={cx('s-lesson__prompt', soft && 'is-ask')} lang={lang}>{text}</p>;
+  if (cut < 0) return <p class={cx('s-lesson__prompt', soft && 'is-ask')} lang={lang}><Said text={text} own={own} /></p>;
   return (
     <>
-      <p class="s-lesson__prompt is-ask" lang={lang}>{text.slice(0, cut).trim()}</p>
-      <p class="s-lesson__prompt is-line" lang={lang}>{text.slice(cut + 1).trim()}</p>
+      <p class="s-lesson__prompt is-ask" lang={lang}><Said text={text.slice(0, cut).trim()} own={own} /></p>
+      <p class="s-lesson__prompt is-line" lang={lang}><Said text={text.slice(cut + 1).trim()} own={own} /></p>
     </>
   );
 }
 
 // ───────────── teach card ─────────────
-
-/** `*d*rum` → the letters to notice in colour (the same stars `unstar` leaves out when it is read aloud). */
-function starred(text: string): ComponentChildren {
-  return text.split(/(\*[^*\s](?:[^*]*[^*\s])?\*)/).map((t, i) => (i % 2 ? <em key={i} class="s-lsound">{t.slice(1, -1)}</em> : t));
-}
 
 export function TeachCardView({ card, index, total, onSpeak }: { card: TeachCard; index: number; total: number; onSpeak: () => void }) {
   return (
@@ -104,12 +112,12 @@ export function TeachCardView({ card, index, total, onSpeak }: { card: TeachCard
         <SpeakerButton onSpeak={onSpeak} label="Escuchar la tarjeta" size="lg" />
       </header>
       {card.visual && <div class={cx('s-lteach__pic', `is-${card.visual.kind}`)}><Visual v={card.visual} size="lg" /></div>}
-      {card.title && <h2 class="s-lteach__title" lang={card.lang}>{starred(card.title)}</h2>}
-      <p class="s-lteach__text" lang={card.lang}>{starred(card.text)}</p>
+      {card.title && <h2 class="s-lteach__title" lang={card.lang}><Said text={card.title} own={!card.lang} /></h2>}
+      <p class="s-lteach__text" lang={card.lang}><Said text={card.text} own={!card.lang} /></p>
       {card.example && (
         <div class="s-lteach__example">
           <span class="s-lteach__example-tag"><Icon name="sparkle" size={18} /> Ejemplo</span>
-          <p>{starred(card.example)}</p>
+          <p><Said text={card.example} /></p>
         </div>
       )}
     </article>
@@ -142,7 +150,7 @@ export function FeedbackPanel({ outcome, answerLine, onNext, onSpeak, extraPrais
         <strong class="s-lfeed__title">{ok ? (outcome.cheer ?? '¡Muy bien!') : TEXT.almost}</strong>
         {ok && extraPraise && <span class="s-lfeed__line">{extraPraise}</span>}
         {!ok && answerLine && <span class="s-lfeed__answer">{TEXT.rightWas} <b>{answerLine}</b></span>}
-        {!ok && explain.map((t, i) => <span key={i} class="s-lfeed__line">{t}</span>)}
+        {!ok && explain.map((t, i) => <span key={i} class="s-lfeed__line"><Said text={t} own /></span>)}
         {!ok && !answerLine && !explain.length && <span class="s-lfeed__line">{TEXT.lookUp}</span>}
         {!ok && outcome.comesBack && <span class="s-lfeed__back"><Icon name="refresh" size={18} /> {TEXT.comesBack}</span>}
       </div>

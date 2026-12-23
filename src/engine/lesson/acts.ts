@@ -11,6 +11,7 @@ import { Critter, type EyeMode, type MouthMode, type NumKey } from '../critter/r
 import { Geo } from '../kit/geo';
 import { MAT } from '../kit/material';
 import { wearParts } from '../world/actor';
+import { words } from './places';
 import { thingObject } from './things';
 
 type Keys = Partial<Record<NumKey, number>>;
@@ -39,7 +40,7 @@ const ACTS: Record<PictureAct, Act> = {
   sit: { keys: { ...SIT, armLr: 0.22, armRr: 0.22, armLs: 0.35, armRs: 0.35, lean: -0.05 } },
   sleep: { keys: { ...SIT, armLr: 0.18, armRr: 0.18, headX: 0.3, headZ: 0.14, lean: 0.08, ears: 0.35 }, eyes: 'closed' },
   think: { keys: { armRs: 1.95, armRr: -0.45, armLr: 0.3, headZ: -0.16, headX: -0.1, headY: 0.18, roll: -0.03 } },
-  sad: { keys: { headX: 0.34, lean: 0.1, armLr: 0.12, armRr: 0.12, ears: 0.55, squash: -0.03 }, eyes: 'sad', mouth: 'sad' },
+  sad: { keys: { headX: 0.13, headZ: -0.1, lean: 0.07, armLr: 0.12, armRr: 0.12, ears: 0.55, squash: -0.03 }, eyes: 'sad', mouth: 'sad' },
   angry: { keys: { armLr: 0.95, armRr: 0.95, armLs: -0.35, armRs: -0.35, headX: 0.12, lean: 0.06, legLr: 0.15, legRr: 0.15 }, mouth: 'sad', cross: true },
   laugh: { keys: { headX: -0.24, lean: -0.08, armLs: 0.95, armRs: 0.95, armLr: -0.3, armRr: -0.3, squash: 0.03 }, eyes: 'happy', mouth: 'open' },
   surprise: { keys: { armLr: 1.2, armRr: 1.2, armLs: 0.2, armRs: 0.2, headX: -0.12, lift: 0.05, ears: -0.35 }, eyes: 'wide', mouth: 'o' },
@@ -53,7 +54,7 @@ const ACTS: Record<PictureAct, Act> = {
   eat: { keys: { armRs: 1.92, armRr: -0.4, armLs: 0.4, armLr: 0.3, headX: 0.08 }, tool: 'sandwich', tip: 0.2, eyes: 'happy', mouth: 'open' },
   drink: { keys: { armRs: 1.85, armRr: -0.42, armLs: 0.3, armLr: 0.3, headX: -0.06 }, tool: 'drink', tip: -0.3, eyes: 'happy' },
   kick: { keys: { legRs: 1.15, legLs: -0.2, armLr: 1.1, armRr: 1.0, armLs: 0.3, armRs: -0.4, lean: -0.12, lift: 0.02, roll: 0.05 }, turn: 40, mouth: 'open', up: true },
-  catch: { keys: { armLs: 2.35, armRs: 2.35, armLr: 0.1, armRr: 0.1, headX: -0.26, lift: 0.03, legLr: 0.2, legRr: 0.2 }, mouth: 'open', up: true },
+  catch: { keys: { armLs: 1.5, armRs: 1.5, armLr: 0.2, armRr: 0.2, headX: -0.05, lean: -0.06, lift: 0.03, legLr: 0.26, legRr: 0.26 }, turn: 16, eyes: 'happy', mouth: 'open', up: true },
   swim: { keys: { armLr: 1.5, armRr: 2.2, armLs: 0.5, armRs: 0.6, headX: -0.12, headZ: 0.06 }, eyes: 'happy', mouth: 'open', up: true },
   fish: { keys: { headX: 0.06 }, turn: 34 },
   water: { keys: { armLr: 0.35, headX: 0.2, lean: 0.1 }, tool: 'watering_can', turn: 24 },
@@ -63,6 +64,12 @@ const ACTS: Record<PictureAct, Act> = {
   carry: { keys: { armLs: 1.3, armRs: 1.3, armLr: 0.02, armRr: 0.02, lean: -0.08 } },
   climb: { keys: { armLs: 2.7, armRs: 2.2, armLr: 0.2, armRr: 0.2, legLs: 0.9, legRs: 0.1, headX: -0.2 }, turn: 160, mouth: 'open', up: true },
   cook: { keys: { armRs: 1.3, armRr: 0.05, armLs: 1.2, armLr: -0.1, headX: 0.12 }, tool: 'spoon', tip: 0.6, mouth: 'open' },
+  raise: { keys: { armLr: 2.52, armLs: 0.22, armRr: 0.22, headX: -0.06, headZ: 0.3, roll: 0.17, lift: 0.02 }, eyes: 'open', mouth: 'open' },
+  clap: { keys: { armLs: 1.62, armRs: 1.62, armLr: -0.52, armRr: -0.52, headX: -0.1, headZ: 0.06, lift: 0.03 }, eyes: 'happy', mouth: 'open' },
+  listen: { keys: { armRr: 2.36, armRs: 0.42, armLr: 0.3, headZ: 0.17, headY: 0.12, roll: 0.04 }, eyes: 'open' },
+  shh: { keys: { armRs: 1.9, armRr: -0.6, armLr: 0.3, headX: 0.05, lean: 0.05 }, eyes: 'wide', mouth: 'o' },
+  brush: { keys: { armRs: 1.55, armRr: 0.02, armLr: 0.35, armLs: 0.2, headX: -0.04 }, eyes: 'happy', mouth: 'open' },
+  wash: { keys: { armLs: 1.18, armRs: 1.18, armLr: -0.3, armRr: -0.3, headX: 0.16 }, eyes: 'happy', mouth: 'open' },
 };
 
 /** What one sits on (everything else is stood on). */
@@ -139,9 +146,41 @@ export function person(o: { who: string; does?: PictureAct; holds?: string; seat
   }
   // the camera at its eye, both paws on it: we see its lens
   if (o.does === 'photo') { const g = new Geo(); g.merge(toyCamera(['#6FC3F0', '#FFF6E4', '#FF8F7A'])); add(g, [0.005, 0.605 + seat, 0.4], [0.02, 0, 0], 1.55); }
+  // little helps, so that each one is plain at a glance
+  if (o.does === 'brush') {
+    give('toothbrush', [-0.215, 0.4 + seat, 0.27], [0.24, 0, -0.76], 0.86);
+    const g = new Geo(); for (const [x, y, z, r] of [[0, 0, 0, 0.026], [0.035, 0.012, -0.004, 0.02], [-0.03, 0.014, -0.004, 0.018], [0.012, -0.02, 0, 0.017]] as const) g.ball(r, { at: [x, y, z], c: { y: ['#DDEBFA', '#FFFFFF'] }, glow: 0.25 }, 9); add(g, [0.012, 0.594 + seat, 0.318]);
+  }
+  if (o.does === 'wash') {
+    // foam between the paws, and bubbles that go up
+    const g = new Geo(); for (const [x, y, z, r] of [[0, 0, 0.03, 0.05], [0.055, 0.02, 0.015, 0.038], [-0.055, 0.018, 0.018, 0.04], [0.022, 0.05, 0.012, 0.034], [-0.03, 0.05, 0.02, 0.03], [0.045, -0.026, 0.028, 0.03], [-0.04, -0.028, 0.03, 0.032]] as const) g.ball(r, { at: [x, y, z], c: { y: ['#CFE3F8', '#FFFFFF'] }, glow: 0.25 }, 11);
+    for (const [x, y, r] of [[0.21, 0.16, 0.03], [-0.2, 0.2, 0.036], [0.26, 0.28, 0.02], [-0.27, 0.07, 0.022]] as const) { g.ball(r, { at: [x, y, 0.03], c: { y: ['#A9D8F4', '#F2FBFF'] }, glow: 0.3 }, 11); g.ball(r * 0.26, { at: [x - r * 0.4, y + r * 0.45, 0.03 + r * 0.72], c: '#FFFFFF', glow: 0.6 }, 6); }
+    add(g, [0, 0.36 + seat, 0.27]);
+  }
+  if (o.does === 'clap' || o.does === 'listen') {
+    // the sound: rays from the paws, or waves that arrive at the ear
+    const g = new Geo(), k = '#FFB31F';
+    if (o.does === 'clap') { for (const [a, l] of [[-0.62, 0.055], [0, 0.07], [0.62, 0.055]] as const) g.capsule(0.0125, l, { at: [Math.sin(a) * 0.12, 0.05 + Math.cos(a) * 0.1, 0], rot: [0, 0, -a], c: k, glow: 0.7 }, 8); add(g, [0, 0.42 + seat, 0.3]); }
+    else { for (const [r, w] of [[0.07, 0.013], [0.122, 0.014], [0.176, 0.015]] as const) g.tube(Array.from({ length: 9 }, (_, i): [number, number, number] => { const a = Math.PI + (i / 8 - 0.5) * 1.35; return [Math.cos(a) * r, Math.sin(a) * r, 0]; }), w, { c: k, glow: 0.7 }, 18, 8); add(g, [-0.36, 0.62 + seat, 0.1], [0, 0, -0.12]); }
+  }
+  if (o.does === 'shh') {
+    // a balloon that says it
+    const g = new Geo(), sh = new THREE.Shape(), w = 0.23, h = 0.125;
+    sh.moveTo(-0.13, -h); sh.lineTo(-0.2, -h - 0.085); sh.lineTo(-0.045, -h); sh.absarc(w - h, 0, h, -Math.PI / 2, Math.PI / 2, false); sh.absarc(-w + h, 0, h, Math.PI / 2, Math.PI * 1.5, false); sh.closePath();
+    g.add(new THREE.ExtrudeGeometry(sh, { depth: 0.022, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.012, bevelSegments: 4, curveSegments: 18 }), { c: '#FFFFFF', glow: 0.35 });
+    add(g, [0.5, 0.97 + seat, 0.1]);
+    const t = words('Shh…', { w: 0.42, h: 0.22, ink: '#5B3A66' }), geo = new THREE.PlaneGeometry(0.42 * sc, 0.22 * sc), mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }), m = new THREE.Mesh(geo, mat);
+    m.position.set(0.5 * sc, (0.97 + seat) * sc, 0.142 * sc); root.add(m); trash.push(() => { t.dispose(); geo.dispose(); mat.dispose(); });
+  }
   if (o.does === 'carry') give(name ?? 'box', [0, 0.27 + seat, 0.34], [0, 0, 0], 1);
   if (o.does === 'kick') give(name ?? 'soccer_ball', [-0.12, 0.16, 0.62], [0.4, 0.6, 0], 0.9);
-  if (o.does === 'catch') give(name ?? 'ball', [0, 0.98, 0.3], [0.3, 0.4, 0], 0.9);
+  if (o.does === 'catch') {
+    // between its paws, and the way it came down
+    give(name ?? 'ball', [-0.02, 0.29, 0.37], [0.3, 0.4, 0], 0.88);
+    const g = new Geo();
+    for (const [a, b] of [[0.06, 0.2], [0.33, 0.5], [0.64, 0.8]] as const) { const at = (t: number): [number, number, number] => [-0.2 - t * 0.62, 0.5 + t * 0.75 - t * t * 0.3, 0.4 - t * 0.1]; g.tube([at(a), at((a + b) / 2), at(b)], 0.021 - a * 0.008, { c: '#FFFFFF', glow: 0.6 }, 8, 7); }
+    add(g, [0, 0, 0]);
+  }
   if (o.does === 'kite') {
     // it flies up to the right, with its line in the paw
     const k = new Geo(), g = new Geo(), up: [number, number, number] = [1.02, 1.62, -0.35];
@@ -165,6 +204,25 @@ export function person(o: { who: string; does?: PictureAct; holds?: string; seat
   c.ridePose.w = 1; Object.assign(c.ridePose.keys, keys);
   c.mien = { eyes: act.eyes, mouth: act.mouth, cross: act.cross };
   for (let i = 0; i < 26; i++) c.update(1 / 30, 2.2);
+  // tears for whoever is sad, and the Z's of whoever sleeps
+  if (o.does === 'sad' || o.does === 'sleep') {
+    root.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    if (o.does === 'sad') for (const [side, drop, s] of [[1, 0.115, 1], [-1, 0.085, 0.78], [1, 0.2, 0.62]] as const) {
+      c.spot('eye', side, v); root.worldToLocal(v);
+      const g = new Geo(); g.ball(0.031 * s, { c: { y: ['#5FAEF0', '#A9DBFF'] }, glow: 0.3 }, 14); g.cone(0.0265 * s, 0.06 * s, { at: [0, 0.036 * s, 0], c: '#A9DBFF', glow: 0.3 }, 14); g.ball(0.008 * s, { at: [-0.011 * s, 0.004, 0.026 * s], c: '#FFFFFF', glow: 0.6 }, 6);
+      add(g, [v.x / sc + side * 0.016, v.y / sc - drop, v.z / sc + 0.02 - drop * 0.06]);
+    }
+    else {
+      c.spot('head', 1, v); root.worldToLocal(v);
+      const g = new Geo();
+      for (const [x, y, s, r] of [[0.2, 0.2, 0.062, -0.12], [0.33, 0.35, 0.084, 0.1], [0.5, 0.52, 0.11, -0.06]] as const) for (const [a, b, d] of [[[-1, 1], [1, 1], 0], [[1, 1], [-1, -1], 0], [[-1, -1], [1, -1], 0]] as const) {
+        const R = (p: readonly [number, number]): [number, number, number] => [x + (p[0] * Math.cos(r) - p[1] * Math.sin(r)) * s * 0.52, y + (p[0] * Math.sin(r) + p[1] * Math.cos(r)) * s * 0.62, d];
+        g.tube([R(a), R([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), R(b)], 0.0145 + s * 0.06, { c: '#8E7CF0', glow: 0.55 }, 8, 7);
+      }
+      add(g, [v.x / sc, v.y / sc, v.z / sc + 0.12]);
+    }
+  }
   return { root, critter: c, lamp, dispose: () => { for (const f of trash) f(); c.dispose(); } };
 }
 

@@ -29,9 +29,10 @@ import { townSeen, townState } from '../core/town';
 import { TOWN_PROJECTS } from '../data/town';
 import { petLookOf } from '../ui/screens/pet/model';
 import { goPlace } from '../ui/screens/room/place';
-import { holdsMoments } from '../ui/hud/Moments';
 import { startStory } from './story';
 import { enterCinema } from '../ui/screens/cinema/enter';
+import { enterBee } from '../ui/screens/abeja/enter';
+import { holdsMoments } from '../ui/hud/Moments';
 import { enterLibrary } from '../ui/screens/library/enter';
 import { enterRace } from '../ui/screens/race/enter';
 import { raceSounds } from '../ui/screens/race/sounds';
@@ -360,10 +361,11 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // in the pet's corner fingers reach the pet (a caress, rubbing in the bath, waking the egg); at the
     // cauldron they stir; in the library they call a book, turn a page and touch what is on it; the crystals
     // ring under them, and in the alley they aim
+    // (in Abecé's garden every flower is a letter)
     // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
     // a celebration card takes the fingers, but not one that waits: for the game on screen to end, or for a sibling's turn
     const mine = game.store.get().activeProfile, card = !holdsMoments(s.stack) && s.moments.some(m => m.event.profile === mine);
-    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'photo' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas' || top.id === 'uvas' || top.id === 'gift' || top.id === 'present') && !card;
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'photo' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas' || top.id === 'uvas' || top.id === 'gift' || top.id === 'present' || top.id === 'bee') && !card;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -394,6 +396,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     else if (top === 'library' || top === 'cinema') track = 'home_night'; // always early night in there
     else if (top === 'race') track = 'race';
     else if (top === 'uvas') track = grapeSky ? 'uvasFiesta' : 'uvas';
+    else if (top === 'bee') track = ui.get().tune ?? 'abeja';
     else {
       const isl = world.island() ?? 'shimu';
       const h = hour();
@@ -558,6 +561,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'wheel': openWheel(); break;
       case 'race': enterRace(app); break;
       case 'geodes': case 'chimes': case 'bowling': case 'aguas': case 'uvas': ui.open(target.service, {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
+      case 'bee': enterBee({ ui, world, audio }); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       case 'hide': ui.open('hide', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
@@ -646,7 +650,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     ui.open('pet', {});
   }));
   off.push(world.on('visit', ({ spot }) => {
-    if (['telescope', 'geodes', 'chimes', 'bowling', 'aguas', 'uvas'].includes(spotOf(spot)?.service ?? '')) return; // counted when the kid looks through it, or plays (openSpot)
+    if (['telescope', 'geodes', 'chimes', 'bowling', 'aguas', 'uvas', 'bee'].includes(spotOf(spot)?.service ?? '')) return; // counted when the kid looks through it, or plays (openSpot)
     if (active(game.store.get()) && !roomOpen()) actions.visitSpot(spot);
   }));
   off.push(world.on('collect', ({ spawn }) => {

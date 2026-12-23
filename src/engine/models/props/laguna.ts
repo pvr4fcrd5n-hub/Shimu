@@ -387,8 +387,8 @@ function crystalLane(): Model {
   for (let i = 0; i < 10; i++) { const [x, z] = pinAt(i); g.merge(pinGeo(i), { at: [x, LANE.y, z] }); }
   return { hard: g, radius: 0.9, colliders: [3.4, 2.4, 1.4, 0.4, -0.6, -1.6, -2.6, -3.6].map(z => [0, z, 0.86] as [number, number, number]), thumb: { y: 0.4, zoom: 1.2 } };
 }
-/** Cuarzo when he is a ball (0.3 in radius): the plates run from side to side, so one sees him roll. */
-export function cuarzoBall(accent: ColorLike, fur: ColorLike, r = 0.31): Geo {
+/** Cuarzo when he is a ball (0.3 in radius): the plates run from side to side, so one sees him roll. `shut` = nothing sticks out. */
+export function cuarzoBall(accent: ColorLike, fur: ColorLike, r = 0.31, shut = false): Geo {
   const g = new Geo(), s = new THREE.SphereGeometry(1, 56, 72), P = s.getAttribute('position') as THREE.BufferAttribute, n = 11;
   const lo = col(shade(accent, 0.24)).clone(), hi = col(mix(accent, '#FFFFFF', 0.12)).clone(), rim = col(mix(accent, '#FFFFFF', 0.56)).clone(), skin = col(fur).clone(), paint: THREE.Color[] = [];
   for (let i = 0; i < P.count; i++) {
@@ -401,6 +401,7 @@ export function cuarzoBall(accent: ColorLike, fur: ColorLike, r = 0.31): Geo {
   }
   s.computeVertexNormals(); let i = 0; const idx = s.getIndex()!; if (idx) { const a = idx.array as Uint16Array; for (let k = 0; k < a.length; k += 3) { const t = a[k]!; a[k] = a[k + 1]!; a[k + 1] = t; } s.computeVertexNormals(); }
   g.add(s, { c: { fn: () => paint[i++]! } });
+  if (shut) return g;
   // what does not fit inside: an ear, the tip of the tail, a crystal
   g.taper([[-0.12, r * 0.93, 0.1], [-0.15, r * 1.05, 0.14], [-0.16, r * 1.13, 0.2]], t => 0.034 * (1 - 0.55 * t), { c: skin }, 6, 8);
   g.taper([[0.1, r * 0.9, 0.12], [0.12, r * 1.03, 0.17], [0.1, r * 1.08, 0.25]], t => 0.03 * (1 - 0.6 * t), { c: { y: [accent, '#FFFFFF'] } }, 6, 8);

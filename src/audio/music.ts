@@ -18,7 +18,7 @@ import { getContext, getGraph, glideParam, isRunning, onEngineChange } from './e
 import { INSTRUMENTS, type InstrumentName, midiToFreq } from './instruments';
 
 export const MUSIC_TRACKS = [
-  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel', 'race', 'race_last', 'laguna', 'laguna_night', 'uvas', 'uvasFiesta',
+  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel', 'race', 'race_last', 'laguna', 'laguna_night', 'uvas', 'uvasFiesta', 'abeja', 'abejaConcurso',
 ] as const;
 
 export type MusicTrack = (typeof MUSIC_TRACKS)[number];
@@ -27,7 +27,11 @@ type When = 'always' | 'odd' | 'even' | 'third' | 'later';
 type CompStyle = 'arp8' | 'arp4' | 'strum' | 'waltz' | 'island' | 'halves' | 'lullaby' | 'twinkle';
 type BassStyle = 'whole' | 'rootFifth' | 'waltz' | 'island';
 
-interface Section { chords: string; melody: string }
+interface Section {
+  chords: string; melody: string;
+  /** This section holds its breath: no thirds, no doubling, a quiet pulse of plucked eighths over long low notes. */
+  hold?: true;
+}
 
 interface TrackDef {
   key: string;
@@ -44,7 +48,7 @@ interface TrackDef {
   lead: { inst: InstrumentName; gain: number; alt?: InstrumentName; octave?: number; thirds?: boolean; pan?: number; roll?: boolean };
   double?: { inst: InstrumentName; gain: number; octave: number; when: When; pan?: number };
   comp?: { style: CompStyle; inst: InstrumentName; gain: number; low: number; when?: When };
-  pad?: { gain: number; low?: number };
+  pad?: { gain: number; low?: number; inst?: InstrumentName };
   bass?: { style: BassStyle; gain: number };
   perc?: { pattern: string[]; gain: number; from?: number };
   /** Now and then, far away: two or three high notes of the chord ringing by themselves (once in every `every` bars). */
@@ -86,6 +90,19 @@ const UVAS_A: Section = {
 const UVAS_B: Section = {
   chords: 'G | A | F#m | Bm7 | Em7 | A7 | D | A7',
   melody: 'b5:3 a5:1 g5:2 | a5:4 e5:2? | f#5:2 a5:2 c#6:2 | b5:6~ | g5:3 f#5:1 e5:2 | c#5:2 e5:2 a5:2 | f#5:3 e5:1 d5:2 | e5:5 r:1',
+};
+
+// La abejita que deletrea: a small turn around a note, as a bee goes round a flower, a hop down, and a silence. Every
+// phrase breathes, so that there is room for the words. The contest plays the same A and B.
+const BEE_A = 'b4:1 c5:1 b4:2 d5:1 b4:1 g4:2 | e4:2 g4:1 b4:3~ r:2 | c5:1 d5:1 c5:2 e5:1 c5:1 a4:2 | f#4:2 a4:1 d5:3~ r:2 | b4:1 c5:1 b4:2 d5:1 g5:3 | f#5:2 d5:1 b4:3 r:2 | c5:1 b4:1 a4:2 f#4:1 a4:1 c5:2?';
+const BEE_B: Section = {
+  chords: 'C | G/B | Am7 | D7 | C | G/B | A7 | D7',
+  melody: 'e5:4 c5:2 e5:2? | d5:5~ r:3 | c5:2 b4:1 a4:3 c5:2 | b4:2 a4:4 r:2 | e5:3 f#5:1 g5:4~ | d5:3 b4:1 g4:4 | a4:2 c#5:2 e5:2 g5:2? | f#5:5 r:3',
+};
+/** The flowers talk and the bee answers: half of it is empty. */
+const BEE_D: Section = {
+  chords: 'G | C/G | G | D/F# | Em7 | C | Am7 | D7',
+  melody: 'r:4 d5:2 b4:2 | r:4 e5:2 c5:2 | r:4 d5:1 e5:1 b4:2 | r:4 a4:4~ | r:4 g4:2 b4:2 | r:4 c5:2 e5:2 | r:4 c5:1 b4:1 a4:2 | r:4 d5:4',
 };
 
 const TRACKS: Record<MusicTrack, TrackDef> = {
@@ -434,6 +451,43 @@ const TRACKS: Record<MusicTrack, TrackDef> = {
     perc: { pattern: ['k.s.s.', 'k.s.sS'], gain: 0.11, from: 4 },
     far: { inst: 'glock', gain: 0.05, every: 4 },
   },
+  // A garden in the sun: a wooden reed that hums to itself, plucked strings, brushes, a hive somewhere behind the flowers.
+  abeja: {
+    key: 'G major', tonic: 7, bpm: 96, meter: 4, swing: 0.07, form: 'ABACDA',
+    sections: {
+      A: { chords: 'G | Em7 | C | D | G | Bm7 | C D | G', melody: `${BEE_A} | b4:1 a4:1 g4:4~ r:2` },
+      B: BEE_B, D: BEE_D,
+      // a nap in the shade
+      C: {
+        chords: 'Em7 | Bm7 | C | G | Am7 | Em7 | Cmaj7 | Dsus4 D',
+        melody: 'g4:1 a4:1 b4:4 r:2 | f#4:1 a4:1 d5:4 r:2 | e4:1 g4:1 c5:3 b4:1 g4:2 | b4:6~ r:2 | e5:2 c5:1 a4:3 r:2 | d5:2 b4:1 g4:3 r:2 | e4:2 g4:2 b4:2 c5:2? | a4:6 r:2',
+      },
+    },
+    lead: { inst: 'reed', gain: 0.155, alt: 'marimba' },
+    double: { inst: 'musicBox', gain: 0.045, octave: 12, when: 'odd' },
+    comp: { style: 'strum', inst: 'softPluck', gain: 0.07, low: 55 },
+    pad: { gain: 0.022, low: 47, inst: 'hum' },
+    bass: { style: 'rootFifth', gain: 0.24 },
+    perc: { pattern: ['..b...b.', '..b..bb.'], gain: 0.09, from: 2 },
+  },
+  // … and the day of the contest: the verse on tiptoe over the minor, and everybody in when it turns.
+  abejaConcurso: {
+    key: 'G major', tonic: 7, bpm: 120, meter: 4, swing: 0.05, form: 'HKBAHDBA',
+    sections: {
+      A: { chords: 'G | Em7 | C | D | G | Bm7 | C D | G', melody: `${BEE_A} | b4:1 a4:1 g4:4~ r:2` },
+      H: { hold: true, chords: 'Em | Em7 | Am7 | B7 | Em | Bm7 | Am7 D7 | Em', melody: `${BEE_A.replace('f#4:2 a4:1 d5:3~', 'f#4:2 a4:1 b4:3')} | b4:1 a4:1 g4:4 r:2` },
+      // the same question once more, and now the door opens
+      K: { hold: true, chords: 'Em | C | Am7 | B7 | Em | Bm7 | Am7 | D7', melody: `${BEE_A.replace('f#4:2 a4:1 d5:3~', 'f#4:2 b4:1 d#5:3')} | d5:1 e5:1 f#5:2 a5:4` },
+      B: BEE_B, D: BEE_D,
+    },
+    lead: { inst: 'reed', gain: 0.145, alt: 'marimba', thirds: true },
+    double: { inst: 'glock', gain: 0.06, octave: 12, when: 'always' },
+    comp: { style: 'strum', inst: 'softPluck', gain: 0.085, low: 55 },
+    pad: { gain: 0.022, low: 47, inst: 'hum' },
+    bass: { style: 'rootFifth', gain: 0.26 },
+    perc: { pattern: ['k.b.k.b.', 'k.b.k.bb'], gain: 0.11 },
+    far: { inst: 'glock', gain: 0.035, every: 8 },
+  },
   race: RACE,
   // the last lap: the same tune, a little quicker
   race_last: { ...RACE, bpm: 168 },
@@ -464,7 +518,7 @@ function parseChord(sym: string): Chord | null {
 
 interface MelNote { beat: number; len: number; midi: number; orn: boolean; opt: boolean }
 interface ChordSpan { beat: number; len: number; chord: Chord }
-interface ParsedSection { bars: number; notes: MelNote[]; chords: ChordSpan[] }
+interface ParsedSection { hold: boolean; bars: number; notes: MelNote[]; chords: ChordSpan[] }
 interface Parsed { sections: Record<string, ParsedSection>; bars: number; loopBeats: number; problems: string[] }
 
 const parsedCache = new Map<MusicTrack, Parsed>();
@@ -508,7 +562,7 @@ function parseTrack(name: MusicTrack): Parsed {
       }
       if (pos !== def.meter * 2) problems.push(`${name}.${key} bar ${bi + 1}: ${pos} eighths, expected ${def.meter * 2}`);
     });
-    sections[key] = { bars: chordBars.length, notes, chords };
+    sections[key] = { hold: !!sec.hold, bars: chordBars.length, notes, chords };
   }
   let bars = 0;
   for (const ch of def.form) {
@@ -584,6 +638,7 @@ const PERC_BASE: Record<string, [InstrumentName, number, number]> = {
   S: ['shaker', 0, 0.9],
   w: ['woodblock', 880, 0.45],
   W: ['woodblock', 1175, 0.4],
+  b: ['brushes', 0, 1],
 };
 
 function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
@@ -618,7 +673,7 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
       const g = leadGain * (0.92 + rnd() * 0.14);
       const dur = n.len * 0.92;
       add(beat, leadInst, n.midi + leadOct, dur, g, def.lead.pan ?? 0);
-      const third = def.lead.thirds ? diatonic(scale, n.midi, -2) : null;
+      const third = def.lead.thirds && !sec.hold ? diatonic(scale, n.midi, -2) : null;
       if (third !== null) add(beat + 0.008, leadInst, third + leadOct, dur, g * 0.7, 0.15);
       if (def.lead.roll && n.len >= 1.5) {
         // Marimba roll: soft repeats keep long notes alive (a marimba bar decays fast).
@@ -632,7 +687,7 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
         const grace = diatonic(scale, n.midi, 1);
         if (grace !== null) add(beat - 0.14, leadInst, grace + leadOct, 0.12, g * 0.5, def.lead.pan ?? 0);
       }
-      if (def.double && when(def.double.when, pass)) {
+      if (def.double && !sec.hold && when(def.double.when, pass)) {
         add(beat, def.double.inst, n.midi + def.double.octave, dur, def.double.gain, def.double.pan ?? 0.3);
       }
     }
@@ -650,7 +705,7 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
       }
       for (const s of spans) {
         voicing(s.chord, def.pad.low ?? 55).forEach((m, i, all) => {
-          add(offset + s.beat, 'pad', m, s.len, def.pad!.gain, (i / Math.max(1, all.length - 1) - 0.5) * 0.6);
+          add(offset + s.beat, def.pad!.inst ?? 'pad', m, s.len, def.pad!.gain, (i / Math.max(1, all.length - 1) - 0.5) * 0.6);
         });
       }
     }
@@ -665,7 +720,7 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
       const b0 = offset + s.beat;
       if (def.bass) {
         const g = def.bass.gain;
-        switch (def.bass.style) {
+        switch (sec.hold ? 'whole' : def.bass.style) {
           case 'whole':
             add(b0, 'softBass', root, s.len * 0.95, g);
             break;
@@ -698,7 +753,7 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
           if (beat < inBar - 1e-6 || beat >= inBar + s.len - 1e-6) return;
           v.forEach((m, i) => add(offset + bar * def.meter + beat + i * 0.035, inst, m, 0.45, g * amp * (i === 0 ? 1 : 0.8), -0.2 + i * 0.15));
         };
-        switch (def.comp.style) {
+        switch (sec.hold ? 'arp8' : def.comp.style) {
           case 'arp8': {
             const pat = ext.length >= 4 ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 1];
             for (let i = 0; i * 0.5 < s.len - 1e-6; i++) {
@@ -794,7 +849,7 @@ function buildPass(name: MusicTrack, pass: number): MusicEvent[] {
 function playEvent(ctx: BaseAudioContext, dest: AudioNode, e: MusicEvent, time: number, spb: number, level: number): void {
   const inst = INSTRUMENTS[e.inst];
   // Percussion uses `midi` as a raw frequency hint (0 = default).
-  const isPerc = e.inst === 'shaker' || e.inst === 'woodblock' || e.inst === 'softKick';
+  const isPerc = e.inst === 'shaker' || e.inst === 'woodblock' || e.inst === 'softKick' || e.inst === 'brushes';
   inst(ctx, dest, { freq: isPerc ? e.midi : midiToFreq(e.midi), time, dur: e.dur * spb, gain: e.gain * level, pan: e.pan });
 }
 

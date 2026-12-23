@@ -78,6 +78,9 @@ const _p = new THREE.Vector3(), _c = new THREE.Color();
 /** Something wonderful is happening: the mirror's glass wakes, or little lights fly (stars and names set free). */
 const magical = (page: StoryPage): boolean => page.scene.fx === 'lights' || !!page.scene.props?.some(p => p.with?.ripple);
 
+/** What tells a thing apart in its English name: "the little boats" → little, boat. */
+const nameWords = (t: string): string[] => t.toLowerCase().split(/[^a-zé]+/).filter(w => w.length > 2 && w !== 'the' && w !== 'and').map(w => w.replace(/([^s])s$/, '$1'));
+
 export class PopupBook {
   readonly group = new THREE.Group();
   /** Everything that lies on the table: shifts sideways as the book opens. */
@@ -284,6 +287,7 @@ export class PopupBook {
       if (!def) return;
       const look = `${p.is}:${p.color ?? ''}:${p.with ? JSON.stringify(p.with) : ''}`;
       const { obj, h, r, dyn } = this.propObj(def, p, look), size = def.s * (p.size ?? 1) * unit, pivot = new THREE.Group();
+      if (p.tilt) { obj.rotation.z = (-p.tilt * Math.PI) / 180; obj.position.set(Math.sin(obj.rotation.z) * h * 0.5, (1 - Math.cos(obj.rotation.z)) * h * 0.5, 0); }
       pivot.add(obj);
       const yaw = ((p.turn ?? 0) * Math.PI) / 180;
       pieces.push({ pivot, kind: 'prop', spring: new Spring(0, 150, 11), to: 0, delay: 0.16 + i * 0.05, x: X(p.x), y: 0.004 + (p.y ?? 0) * unit, z: Z(p.z), yaw, yawNow: yaw, size, es: def.es, en: def.en, hy: h * size * 0.5, r: r * size, poke: 0, dyn, id: p.is, look });
@@ -308,10 +312,12 @@ export class PopupBook {
       if (!a) continue;
       p.actor = a; p.es = a.es; p.en = a.en; p.hy = a.h * p.size * 0.5; p.r = Math.max(0.3, a.h * 0.46) * p.size;
       p.pivot.add(a.root);
-      a.root.position.set(0, 0, 0); a.root.rotation.set(0, 0, 0); a.root.scale.setScalar(1);
+      const lean = (-(p.at.tilt ?? 0) * Math.PI) / 180;
+      a.root.position.set(Math.sin(lean) * a.h * 0.5, (1 - Math.cos(lean)) * a.h * 0.5, 0); a.root.rotation.set(0, 0, lean); a.root.scale.setScalar(1);
+      a.taps?.(p.at.taps ?? 0);
       if (!p.trip) this.act(p);
       const blob = a.root.children.find(o => (o as THREE.Mesh).isMesh && o.renderOrder !== undefined && (o as THREE.Mesh).material instanceof THREE.MeshBasicMaterial);
-      if (blob) blob.visible = (p.at.y ?? 0) < 0.12;
+      if (blob) blob.visible = (p.at.y ?? 0) < 0.12 && !p.at.tilt;
       const sleepy = p.at.does === 'sleep' || p.at.mood === 'sleepy';
       if (b.page.scene.fx !== 'zzz' || sleepy) this.fx.from.push(new THREE.Vector3(p.x, p.y + a.h * p.size * 0.86, p.z));
     }
@@ -460,11 +466,11 @@ export class PopupBook {
     this.onSound('close');
   }
 
-  /** A word was tapped in the text: whatever has that name on the page jumps. */
+  /** A word of the text was tapped (`en`: in English): whatever has that name on the page jumps ("boats" is every boat, "the pink skunk" the skunk, "tub" the bathtub). */
   point(en: string): boolean {
     let any = false;
-    const w = en.toLowerCase();
-    for (const p of this.shown?.pieces ?? []) if (p.en && (p.en.toLowerCase() === w || p.en.toLowerCase().split(' ').includes(w))) { this.touch(p); any = true; }
+    const asked = nameWords(en);
+    for (const p of this.shown?.pieces ?? []) if (p.en && nameWords(p.en).some(w => asked.some(a => w.endsWith(a) || a.endsWith(w)))) { this.touch(p); any = true; }
     return any;
   }
 

@@ -177,6 +177,13 @@ ever kept out by a tab left open somewhere.
   Mode `gift` is the wrapping table: screens `gift` and `present` (`src/ui/screens/Gift.tsx`, `Present.tsx`, parts in `src/ui/screens/gift/`) call `setGift(table)` and `gift(cue)` and wait for `giftMoment`,
   each with a time limit so that nothing gets stuck without 3D; `ui.cover` says what the panel leaves free. `GIFT_EMBLEMS` is the drawing of each card, on the screen and on the 3D card.
   `GiftStrip` and `GiveThing` (`gift/door.tsx`) are the ways in. `__shimu.dev.presents(n, {item, from})` has a sibling send some.
+- La abejita que deletrea (GAME_DESIGN has the rules): mode `bee`, a garden of its own (`BeeScene`, `src/engine/bee/`) built the first time somebody goes in. `setBee({player, contest})` says who spells, and day or dusk;
+  `bee(cue)` (every cue in `BeeCue`, src/engine/api.ts: `rest`, `word`, `right`, `wrong`, `hint`, `done`, `full`, `say`, `cheer`) plays the next moment; cues sent before the garden is built wait in a line. Events: `beeReady` (it is drawn),
+  `beeTap` (a flower, the thing, Miss Robin or Abecé, when the finger comes down; every finger counts), `beeMoment` (`open`, `spelled`, `poured`, `full`) and `beeSound`, which the screen hands to `audio.bee`.
+  The spelling is in the screen (`src/ui/screens/Abeja.tsx`, parts in `src/ui/screens/abeja/`), never behind the drawing: right letters wait in a line for the bee. It deals (`dealBee`) and tells core once, at the last letter
+  (`winBee`); selector `bee()`. In, out and the change of light go behind the clouds (`abeja/enter.ts`); while they are closed nobody leaves. `ui.tune` is the track a screen asks for instead of its own (the contest's); whoever sets it clears it.
+  Checks: `tools/scenarios/abeja.mjs` (`LEVEL=<n>`, `CONTEST=1`, `FAST=1`) plays it, `abeja-firme.mjs` with `--stub` tries to break it. `__shimu.dev.bee(level)` opens it.
+- A celebration card stops the fingers on the world only while it can be on screen: under the screens of `holdsMoments` (`src/ui/hud/Moments.tsx`), and when it is a sibling's, it waits and the world goes on listening.
 - Biblioteca Mágica: `setLibrary(show)` says which stories fly and what the hall shows (`LibraryShow`:
   the shelf, one book picked, a story open at a page), and the world answers with `libraryReady` (the hall is built)
   and `libraryTap` (a flying book, a thing of the page with its two names, or a swipe). `LibraryScene`

@@ -1,20 +1,21 @@
 /**
  * Estudio: one player's study plan and how it is going. Lessons per day and questions per lesson
- * (steppers, saved at once with `setStudyPlan`), the subjects (a switch per study pack: in the plan or
+ * (steppers, saved at once with `setStudyPlan`), "Refuerzo" (one or two lessons more a day of one subject), the subjects (a switch per study pack: in the plan or
  * not; at least one stays on while there are lessons), and "Cómo va" from the learning engine's
  * `parentReport` in plain words. The words live in `studyText.ts`.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
+import { boostCount } from '../../../core/learning';
 import { errorText, library, studyPlanInfo, studyToday } from '../../../core/selectors';
 import type { StudyPlanPatch } from '../../../core/quests';
-import type { ContentPack, ProfileId } from '../../../core/types';
+import type { ContentPack, ProfileId, SubjectId } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
 import { Button, EmptyState, Icon, ProgressBar, Stepper, Toggle, cx, uiSound } from '../../kit';
 import { subjectIcon, subjectTone } from '../lesson/shared';
 import { Choices, Note, Section, notify } from './common';
 import {
-  booksLine, canSwitchOff, capNote, groupPacks, lessonsText, minutesText, nextLine, packOn, packsOnCount, perDayHint, perDayToast,
+  booksLine, boostChip, boostMeaning, boostToast, canSwitchOff, capNote, everyDayLine, groupPacks, lessonsText, minutesText, nextLine, packOn, packsOnCount, perDayHint, perDayToast,
   questionsText, reportView, startNowToast, subjectName, todayLine, waitLine, waitToast,
 } from './studyText';
 
@@ -54,7 +55,9 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
   const day = useSave((_s, env) => env.day);
   const dsh = useSave(save => save.family.options.dayStartHour);
   // today's study quests as Mi día shows them (null when the player has not opened today yet)
-  const todayCount = useSave((save, env) => (save.profiles[pid]?.day.day === env.day ? studyToday(save, env, pid)?.cards.length ?? null : null), [pid]);
+  const todayCount = useSave((save, env) => (save.profiles[pid]?.day.day === env.day ? studyToday(save, env, pid)?.cards.filter(c => !c.extra).length ?? null : null), [pid]);
+  // the subject of each lesson of today's "Refuerzo", finished or not
+  const extraToday = useSave((save, env) => (studyToday(save, env, pid)?.cards.filter(c => c.extra).map(c => c.subject) ?? []).join(), [pid]).split(',').filter(Boolean) as SubjectId[];
   // keys of today's open lessons: one with a draft on this device is a lesson in progress (a plan change keeps it unless it removes that lesson)
   const openKeys = useSave((save, env) => (studyToday(save, env, pid)?.cards.filter(c => c.status === 'open').map(c => c.key).join('\n') ?? ''), [pid]);
   // unit lists of packs switched off here, so switching one back on restores it instead of 'all'
@@ -70,6 +73,9 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
   const stage = profile.stage;
   const known = packs.map(p => p.id);
   const onCount = packsOnCount(info.packs, known);
+  const boostSubjects = app.learning.boostOptions(profile);
+  const boost: SubjectId | 'none' = app.learning.boostSubject(profile) ?? 'none';
+  const boostLessons = boostCount(profile) || 1;
   const inProgress = openKeys !== '' && openKeys.split('\n').some(key => !!app.drafts.loadDraft(pid, key));
 
   const save = (patch: StudyPlanPatch): boolean => {
@@ -114,6 +120,12 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
       ? { text: startNowToast(pack.title, today), icon: 'check', tone: 'leaf' }
       : { text: waitToast(pack.title, before), icon: 'calendar', tone: 'sky' });
   };
+  const setBoost = (s: SubjectId | 'none', n = 0): void => {
+    if (!save(n ? { boostLessons: n as 1 | 2 } : { boost: s })) return;
+    const now = app.game.store.get().profiles[pid];
+    const today = studyToday(app.game.store.get(), app.game.env(), pid)?.cards.some(c => c.extra && c.status === 'open' && c.subject === s) ?? false;
+    notify({ text: boostToast(name, s, now ? boostCount(now) : 0, today), icon: s === 'none' ? 'close' : 'check', tone: s === 'none' ? 'sky' : 'leaf' });
+  };
   const allowMore = (): void => {
     if (app.ok(app.actions.setOptions({ maxStudyQuestsPerDay: info.sessionsPerDay })) === null) return;
     notify({ text: `Ahora pueden tener hasta ${lessonsText(info.sessionsPerDay).toLowerCase()} al día`, icon: 'check', tone: 'leaf' });
@@ -131,7 +143,7 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
 
       <Section title={`Lecciones de ${name}`} icon="estudio" tone="leaf" class="s-parent-study__plan">
         {inProgress && (
-          <Note icon="info" tone="honey" class="s-parent-study__draft">{name} tiene una lección a medias y la termina como está. Solo se pierde si quitas su materia o bajas las lecciones de hoy.</Note>
+          <Note icon="info" tone="honey" class="s-parent-study__draft">{name} tiene una lección a medias y la termina como está. Solo se pierde si quitas su materia o bajas las lecciones de hoy{extraToday.length ? ' (la de refuerzo, si lo cambias)' : ''}.</Note>
         )}
         <div class="s-parent__two s-parent-study__steppers">
           <Stepper
@@ -153,10 +165,25 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
           />
         </div>
         <p class="s-parent__muted">{perDayHint(info.sessionsPerDay)} {info.sessionsPerDay > 0 ? minutesText(info.questionsPerSession) : ''}</p>
-        {todayCount !== null && info.sessionsPerDay > 0 && onCount > 0 && (
+        {info.perDay > 0 && boostSubjects.length > 0 && (
+          <div class="s-parent-study__boost">
+            <h4><Icon name="plus" size={22} />Refuerzo</h4>
+            <p>Lecciones extra al día de la materia que elijas.</p>
+            <Choices label="Refuerzo" hideLabel value={boost} onChange={s => { if (s !== boost) setBoost(s); }}
+              options={(['none', ...boostSubjects] as const).map(s => ({ value: s, label: boostChip(s), tone: s === 'none' ? 'lilac' as const : subjectTone(s) }))} />
+            {boost !== 'none' && (
+              <div class="s-parent-study__more">
+                <Choices label="¿Cuántas lecciones más al día?" value={boostLessons} cols={2} onChange={n => { if (n !== boostLessons) setBoost(boost, n); }}
+                  options={([1, 2] as const).map(n => ({ value: n, label: `${n} más`, tone: subjectTone(boost) }))} />
+                <p>{boostMeaning(boostLessons)}</p>
+              </div>
+            )}
+          </div>
+        )}
+        {info.perDay > 0 && onCount > 0 && (
           <p class="s-parent-study__today">
             <Icon name="calendar" size={22} />
-            <span>{todayLine(todayCount, info.perDay, onCount)}</span>
+            <span>{todayCount === null ? everyDayLine(info.perDay, boost === 'none' ? [] : Array<SubjectId>(boostLessons).fill(boost)) : todayLine(todayCount, info.perDay, onCount, extraToday)}</span>
           </p>
         )}
         {capped && (

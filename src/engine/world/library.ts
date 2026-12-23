@@ -15,6 +15,7 @@ import { TAU, clamp01, damp, easeInOut, hash01, lerp } from '../kit/math';
 import { shade } from '../kit/palette';
 import { BOOK_H, BOOK_W, FlyingBook, Q_LIE, Q_SHOW, bookSeed } from '../library/book';
 import { Hall, STAND } from '../library/hall';
+import { bringModels } from '../library/models';
 import { PopupBook } from '../library/popup';
 import { wearParts } from './actor';
 import type { Particles } from './fx';
@@ -30,7 +31,8 @@ const CUSHION = softMaterial({ wrap: 0.6, rim: 0.8, selfGlow: 0.14 });
 
 interface Flyer {
   id: string; book: FlyingBook; read: boolean; key: string;
-  ring: number; a: number; seed: number;
+  /** Its ring, its place in it (`off`, an angle) and how much it keeps above or below its neighbours. */
+  ring: number; off: number; up: number; seed: number;
   /** fly = round the hall · front = showing its cover · land = coming down to the cloud · big = it is the pop-up now */
   state: 'fly' | 'front' | 'land' | 'big';
   pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3;
@@ -67,22 +69,41 @@ export class LibraryScene {
   /** The books on the wing and who is reading. Called again whenever any of it changes. */
   show(s: LibraryShow): void {
     const keep = new Set(s.books.map(b => b.id));
+    this.inEnglish = new Set(s.books.filter(b => b.en).map(b => b.id));
     this.flyers = this.flyers.filter(f => { if (keep.has(f.id)) return true; f.book.dispose(); if (this.picked === f.id) this.picked = null; return false; });
+    // every ring turns as one and its books keep the same distance, so none ever flies through another; in the narrow
+    // rings of an upright screen they also go one higher, one lower, and are smaller the more there are
+    const size = (ring: number): number => Math.floor((s.books.length + 2 - ring) / 3);
+    this.crowd = 1 / (1 + 0.1 * Math.max(0, size(0) - 5));
     s.books.forEach((b, i) => {
+      const seed = bookSeed(b.id), ring = i % 3, k = Math.floor(i / 3), n = size(ring);
+      const off = (k / n) * TAU + ring * 0.7 + (seed - 0.5) * 0.08, up = n < 5 || (n % 2 && k === n - 1) ? 0 : k % 2 ? 1 : -1;
       const key = JSON.stringify(b.cover), have = this.flyers.find(f => f.id === b.id);
+      // (a book that comes back makes room for itself: the others glide to their new place)
+      if (have && (have.ring !== ring || have.off !== off || have.up !== up)) { have.ring = ring; have.off = off; have.up = up; if (have.state === 'fly') this.start(have, 'fly'); }
       if (have && have.key === key) { have.read = b.read; return; }
       if (have) { have.book.dispose(); this.flyers.splice(this.flyers.indexOf(have), 1); }
-      const seed = bookSeed(b.id), book = new FlyingBook(b.cover, seed);
+      const book = new FlyingBook(b.cover, seed);
       this.group.add(book.root);
-      const ring = i % 3, n = Math.ceil(s.books.length / 3);
-      const f: Flyer = { id: b.id, book, read: b.read, key, ring, a: (Math.floor(i / 3) / Math.max(1, n)) * TAU + ring * 0.7 + (seed - 0.5) * 0.35, seed, state: 'fly', pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: new THREE.Vector3(1, 1, 1), t: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), fromS: new THREE.Vector3(1, 1, 1) };
-      this.orbit(f, 0);
+      const f: Flyer = { id: b.id, book, read: b.read, key, ring, off, up, seed, state: 'fly', pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: new THREE.Vector3(1, 1, 1), t: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), fromS: new THREE.Vector3(1, 1, 1) };
+      this.orbit(f);
       f.pos.copy(_v); f.quat.copy(_q);
       this.flyers.push(f);
     });
-    this.seat(1, 'tula', () => { const d = npcDef('tula')!; const c = new Critter(d.avatar, { seed: 0.31, blob: true, shadows: true, bare: true }); wearParts(c, d.outfit); return c; }, '#7FC48A');
+    this.keeper(this.host);
     if (s.you) { const y = s.you; this.seat(-1, JSON.stringify(y), () => { const c = new Critter(y.avatar, { seed: 0.62, blob: true, shadows: true, bare: true }); wearParts(c, y.outfit); return c; }, '#FF9CB4'); }
     this.you = s.you; this.pet = s.pet; this.family = s.family;
+  }
+  /** Who keeps the books company: Tula, or Miss Robin while one in English is out. */
+  private host: 'tula' | 'robin' = 'tula'; private inEnglish = new Set<string>();
+  private keeper(id: 'tula' | 'robin'): void {
+    const was = this.host; this.host = id;
+    this.seat(1, id, () => { const d = npcDef(id)!; const c = new Critter(d.avatar, { seed: 0.31, blob: true, shadows: true, bare: true }); wearParts(c, d.outfit); return c; }, '#7FC48A');
+    if (was === id) return;
+    const q = this.seats.find(x => x.side === 1);
+    if (!q) return;
+    q.critter.boing(); q.critter.play('wave', { hold: false, onEnd: () => q.critter.play('sit', { hold: true }) });
+    _v.set(q.x, 0.75, q.z).add(this.group.position); this.particles.sparkle(_v.x, _v.y, _v.z, 12);
   }
   private you: LibraryShow['you'] = null; private pet: LibraryShow['pet'] = null; private family: LibraryShow['family'];
 
@@ -119,11 +140,11 @@ export class LibraryScene {
     this.setWide(wide);
     this.picked = null; this.reading = false; this.near = 0;
     this.popup.unload();
-    for (const f of this.flyers) { f.state = 'fly'; f.book.root.visible = true; f.scale.setScalar(1); this.orbit(f, 0); f.pos.copy(_v); f.quat.copy(_q); }
+    for (const f of this.flyers) { f.state = 'fly'; f.book.root.visible = true; f.scale.setScalar(this.flySize); this.orbit(f); f.pos.copy(_v); f.quat.copy(_q); }
     for (const q of this.seats) { [q.x, q.z] = this.seatAt(q.side); }
   }
 
-  leave(): void { this.popup.unload(); this.picked = null; this.reading = false; }
+  leave(): void { this.popup.unload(); this.picked = null; this.reading = false; this.coming = null; }
 
   setWide(wide: boolean): void {
     if (wide === this.wide) return;
@@ -131,20 +152,27 @@ export class LibraryScene {
     this.popup.setFormat(wide);
   }
 
+  /** A book asked for whose models are still on their way. */
+  private coming: Extract<LibraryCue, { op: 'open' }> | null = null;
+
   cue(c: LibraryCue): void {
     switch (c.op) {
-      case 'shelf': this.toShelf(); break;
+      case 'shelf': this.coming = null; this.toShelf(); break;
       case 'pick': {
         if (this.reading) return;
         for (const f of this.flyers) if (f.state === 'front' && f.id !== c.id) this.start(f, 'fly');
         const f = this.flyers.find(q => q.id === c.id);
         this.picked = f ? c.id : null;
+        this.keeper(this.inEnglish.has(c.id) ? 'robin' : 'tula');
         if (f && f.state === 'fly') { this.start(f, 'front'); this.sound('swoop'); }
         break;
       }
       case 'open': {
+        const wait = this.coming === c ? null : bringModels(c.story);
+        if (wait) { this.coming = c; void wait.then(() => { if (this.coming === c) { this.cue(c); this.coming = null; } }); return; }
         if (this.reading && this.popup.isOpen) this.popup.unload();
         this.reading = true; this.openAt = c.page ?? 1;
+        this.keeper(c.story.lang === 'en' ? 'robin' : 'tula');
         this.popup.load(c.story, { you: this.you, pet: this.pet, family: this.family });
         this.popup.group.visible = false;
         for (const f of this.flyers) if (f.id !== c.story.id && f.state !== 'fly') this.start(f, 'fly');
@@ -155,7 +183,7 @@ export class LibraryScene {
         for (const q of this.seats) q.hop = 1;
         break;
       }
-      case 'page': if (this.reading) { this.openAt = c.n; if (this.popup.group.visible) this.popup.show(c.n); } break;
+      case 'page': if (this.coming) this.coming.page = c.n; else if (this.reading) { this.openAt = c.n; if (this.popup.group.visible) this.popup.show(c.n); } break;
       case 'point': if (this.reading) this.popup.point(c.word); break;
       case 'cheer':
         if (this.reading) this.popup.cheer();
@@ -177,7 +205,7 @@ export class LibraryScene {
       this.popup.unload();
       for (const q of this.seats) q.hop = 1;
     };
-    this.picked = null;
+    this.picked = null; this.keeper('tula');
     for (const f of this.flyers) if (f.state === 'front') this.start(f, 'fly');
     if (!this.reading) return;
     if (this.popup.group.visible && this.popup.isOpen) this.popup.close(back); else back();
@@ -185,17 +213,21 @@ export class LibraryScene {
 
   // ───────── poses ─────────
 
+  /** How far each ring has turned, and how big its books are on an upright screen (1 = up to five in a ring). */
+  private turn = RINGS.map(() => 0); private crowd = 1;
+  private get flySize(): number { return this.wide ? 1 : this.crowd; }
+
   /** Where a book on its round is now → `_v`, `_q`. */
-  private orbit(f: Flyer, dt: number): void {
+  private orbit(f: Flyer): void {
     const R = RINGS[f.ring], dir = Math.sign(R.sp), wide = this.wide;
-    f.a += R.sp * dt * (0.85 + f.seed * 0.3);
+    const a = this.turn[f.ring] + f.off;
     // while somebody reads they keep behind the open book and a little higher
     const n = this.near, rx = R.r * (wide ? 2.5 : 1.12), rz = R.r * (wide ? 1.5 : 1.25) * (1 - n * 0.6);
-    const y = R.y + (wide ? 0 : 0.12) + Math.sin(this.time * 0.7 + f.seed * 40) * 0.1 + f.book.lift * 2 + n * 0.5;
-    _v.set(Math.sin(f.a) * rx, y, CENTRE_Z + Math.cos(f.a) * rz - n * 1.75);
+    const y = R.y + (wide ? 0 : 0.12) + Math.sin(this.time * 0.7 + f.seed * 40) * (wide ? 0.1 : 0.04) + (wide ? 0 : f.up * 0.15) + f.book.lift * 2 + n * 0.5;
+    _v.set(Math.sin(a) * rx, y, CENTRE_Z + Math.cos(a) * rz - n * 1.75);
     // nose along the way, leaning into the turn, and a little up so its cover shows from below
-    _f.set(Math.cos(f.a) * rx * dir, Math.cos(this.time * 0.7 + f.seed * 40) * 0.12, -Math.sin(f.a) * rz * dir).normalize();
-    _u.set(-Math.sin(f.a) * 0.42, 1, -Math.cos(f.a) * 0.42 - 0.3).normalize();
+    _f.set(Math.cos(a) * rx * dir, Math.cos(this.time * 0.7 + f.seed * 40) * 0.12, -Math.sin(a) * rz * dir).normalize();
+    _u.set(-Math.sin(a) * 0.42, 1, -Math.cos(a) * 0.42 - 0.3).normalize();
     _x.crossVectors(_u, _w.copy(_f).negate()).normalize();
     _u.crossVectors(_w, _x).normalize();
     _q.setFromRotationMatrix(_m.makeBasis(_x, _u, _w));
@@ -255,15 +287,16 @@ export class LibraryScene {
     this.hall.cloud.scale.x = damp(this.hall.cloud.scale.x, cloudK, 5, dt); this.hall.cloud.scale.z = damp(this.hall.cloud.scale.z, this.reading ? 1.35 : 1, 5, dt);
     this.popup.update(dt, t);
     let gaze: Flyer | null = null;
+    RINGS.forEach((R, i) => { this.turn[i] += R.sp * dt; });
     for (const f of this.flyers) {
       f.t += dt;
       const r = f.book;
       if (f.state === 'big') { r.root.visible = false; continue; }
       if (f.state === 'fly') {
-        this.orbit(f, dt);
+        this.orbit(f);
         const k = easeInOut(clamp01(f.t / 0.9));
-        if (k < 1) { f.pos.lerpVectors(f.from, _v, k); f.quat.slerpQuaternions(f.fromQ, _q, k); f.scale.lerpVectors(f.fromS, _s.setScalar(1), k); }
-        else { f.pos.copy(_v); f.quat.copy(_q); f.scale.setScalar(1); }
+        if (k < 1) { f.pos.lerpVectors(f.from, _v, k); f.quat.slerpQuaternions(f.fromQ, _q, k); f.scale.lerpVectors(f.fromS, _s.setScalar(this.flySize), k); }
+        else { f.pos.copy(_v); f.quat.copy(_q); f.scale.setScalar(damp(f.scale.x, this.flySize, 4, dt)); }
         r.flap(dt, k < 1 ? 0.9 : 0.15 + 0.25 * Math.max(0, Math.sin(t * 0.6 + f.seed * 30)));
       } else if (f.state === 'front') {
         const k = easeInOut(clamp01(f.t / 0.7));

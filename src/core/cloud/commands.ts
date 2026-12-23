@@ -41,16 +41,20 @@ export function isNewerCommand(raw: unknown): boolean {
   if (typeof v === 'string') {
     try { v = JSON.parse(v); } catch { return false; }
   }
-  return isObj(v) && typeof v.v === 'number' && Math.floor(v.v) > SAVE_VERSION;
+  if (!isObj(v) || typeof v.v !== 'number') return false;
+  return Math.floor(v.v) > SAVE_VERSION && !(v.t === 'study' && (v.boost !== undefined || v.boostLessons !== undefined) && v.v === SAVE_VERSION + 1);
 }
 
 /**
  * The text sent for a body (`POST …/commands`): the body with this build's version. A present that comes on a
  * later day says half a version more: a build from before `Letter.day` would show it at once, and the secret would
  * be out; to that build it is from a newer game, so it waits on the server until that device updates. The same for a
- * study pack started before its turn (`now`): a build that does not know it would drop it.
+ * study pack started before its turn (`now`): a build that does not know it would drop it. The "Refuerzo" (`boost`,
+ * `boostLessons`) says a whole version more, because builds that take half a version more do not know it either: only a build that
+ * knows `boost` reads such a message (`isNewerCommand`).
  */
 export function commandText(body: CommandBody): string {
+  if (body.t === 'study' && (body.boost || body.boostLessons)) return JSON.stringify({ ...body, v: SAVE_VERSION + 1 });
   return JSON.stringify({ ...body, v: SAVE_VERSION + ((body.t === 'letter' && body.letter.day) || (body.t === 'study' && body.now) ? 0.5 : 0) });
 }
 

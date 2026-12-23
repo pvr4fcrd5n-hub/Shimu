@@ -104,7 +104,7 @@ export type CommandBody =
   | { t: 'bonus'; stars: number; note?: string }
   | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage }
   /** A parent changed the player's study plan (`setStudyPlan`): the same patch, applied where the player lives. */
-  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number; now?: Record<PackId, boolean> };
+  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number; now?: Record<PackId, boolean>; boost?: SubjectId | 'none'; boostLessons?: 1 | 2 };
 
 export interface DeviceSettings {
   sfxVolume: number;      // 0..1
@@ -679,13 +679,13 @@ export type Visual =
 
 /** Where a picture happens. */
 export type PicturePlace =
-  | 'park' | 'forest' | 'farm' | 'beach' | 'street' | 'bedroom' | 'living' | 'kitchen' | 'classroom' | 'stage' | 'map' | 'plain';
+  | 'park' | 'forest' | 'farm' | 'beach' | 'street' | 'bedroom' | 'living' | 'kitchen' | 'classroom' | 'stage' | 'map' | 'plain' | 'bathroom' | 'snow';
 
 /** What a character does in a picture (its pose, its face and, for most, what it holds). */
 export type PictureAct =
   | 'stand' | 'wave' | 'cheer' | 'point' | 'walk' | 'run' | 'jump' | 'sit' | 'sleep' | 'think' | 'sad' | 'angry' | 'laugh' | 'surprise'
   | 'read' | 'write' | 'paint' | 'sing' | 'dance' | 'guitar' | 'drum' | 'eat' | 'drink' | 'kick' | 'catch' | 'swim' | 'fish' | 'water' | 'kite'
-  | 'photo' | 'phone' | 'carry' | 'climb' | 'cook';
+  | 'photo' | 'phone' | 'carry' | 'climb' | 'cook' | 'raise' | 'clap' | 'listen' | 'shh' | 'brush' | 'wash';
 
 /**
  * Units: a character is about 1 tall. A picture shows x −4 (left) … 4 (right) and z −2 (back) … 2 (front);
@@ -867,6 +867,11 @@ export interface ContentPack {
   passages?: Passage[];
   /** 3D scenes that visuals point at with `{ "kind": "picture", "id": … }`. */
   pictures?: PictureSpec[];
+  /**
+   * More words of `targetLang` that the explanations use and no exercise does ("chips empieza con CH"), so they are
+   * read aloud in that language. The words of the pack's own texts are known without this.
+   */
+  words?: string[];
   units: Unit[];
 }
 
@@ -905,6 +910,10 @@ export interface StudyPlan {
   packs: Record<PackId, 'all' | string[]>;
   sessionsPerDay: number;
   questionsPerSession: number;
+  /** "Refuerzo": the subject of the lessons more a day. Missing or unknown = the default of the play style (`boostWish`). */
+  boost?: SubjectId | 'none';
+  /** How many lessons more a day. Missing or unknown = the default of the play style (`boostCount`). */
+  boostLessons?: 1 | 2;
 }
 
 export interface AnswerRecord { key: string; ok: boolean; tries: number; ms: number; hint: boolean }

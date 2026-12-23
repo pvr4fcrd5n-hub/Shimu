@@ -74,6 +74,8 @@ export const CONFIG = {
     /** At most this many pack keys per `setStudyPlan` call, and unit ids per pack. */
     planPacksMax: 40,
     planUnitsMax: 40,
+    /** "Refuerzo" (one or two lessons more a day of one subject): the place of the first in the list, after every lesson of the plan. */
+    boostOrder: 1000,
     /** Longest item key / skill ref the lesson actions accept. */
     keyMax: 160,
   },
@@ -1017,6 +1019,27 @@ export const CONFIG = {
     group: 3,
     /** The light of the picture is a night's from this hour on, and until this one. */
     night: { from: 19.4, to: 5.6 },
+  },
+
+  // ── La abejita que deletrea (core/bee.ts); levels and prizes as every small game (`games`). ──
+  bee: {
+    /** Words that fill a jar, and those of the Gran Concurso (each from another jar). */
+    words: 5,
+    contestWords: 8,
+    /** Flowers by level, and in the contest. A long word gets more: always `minWrong` wrong ones, never over `maxPetals`. */
+    petals: [6, 7, 7, 7, 7, 8, 8, 8, 9, 9],
+    contestPetals: 9,
+    minWrong: 2,
+    maxPetals: 10,
+    /** Wrong flowers for each word of the round, at most, for three stars and for two (one is always won). */
+    stars: { three: 0.4, two: 1.2 },
+    /** The thing that comes with these jars, the first time they are full (once the catalogue has it). */
+    prizes: { 4: 'o_wand_honey', 8: 'o_pack_honeypot', 10: 'o_crown_comb' } as Readonly<Record<number, string>>,
+    /** What looks or sounds like each letter: wrong flowers, after those of the level. */
+    alike: {
+      a: 'eo', b: 'dpv', c: 'ksg', d: 'btp', e: 'iao', f: 'tvs', g: 'jcq', h: 'njb', i: 'eyl', j: 'gyi', k: 'cqg', l: 'itr', m: 'nwu',
+      n: 'mhu', o: 'uae', p: 'bqd', q: 'pgk', r: 'lnv', s: 'zcx', t: 'dfl', u: 'oav', v: 'buw', w: 'vmu', x: 'szk', y: 'ijv', z: 'sxc',
+    } as Readonly<Record<string, string>>,
   },
 } as const;
 

@@ -65,8 +65,8 @@ export class Kit {
   }
 
   /** The sky: three colours down to the horizon, with a warm light where the sun is. */
-  sky(o: { glow?: string; at?: [number, number]; stars?: boolean } = {}): void {
-    const [top, mid, low] = this.light.sky, W = 120, H = 44, g = new THREE.PlaneGeometry(W, H, 40, 44), P = g.getAttribute('position'), C = new Float32Array(P.count * 3);
+  sky(o: { glow?: string; at?: [number, number]; stars?: boolean; tones?: [string, string, string] } = {}): void {
+    const [top, mid, low] = o.tones ?? this.light.sky, W = 120, H = 44, g = new THREE.PlaneGeometry(W, H, 40, 44), P = g.getAttribute('position'), C = new Float32Array(P.count * 3);
     const [gx, gy] = o.at ?? [-13, 9];
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i) + H / 2 - 10, t = (y - 1.5) / 12;

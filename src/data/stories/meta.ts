@@ -8,6 +8,7 @@ export const SHELVES: ShelfMeta[] = [
   { id: 'isla', name: 'Cuentos de la isla', prize: 'fu_book_lamp' },
   { id: 'noche', name: 'Cuentos para soñar', prize: 'o_wings_story' },
   { id: 'lunaria', name: 'Cuentos de Lunaria', prize: 'fu_moon_mirror' },
+  { id: 'ingles', name: 'Cuentos en inglés', prize: 'fu_reading_nest', lang: 'en' },
   { id: 'cine', name: 'Cine Luciérnaga', prize: 'fu_projector', film: true },
 ];
 
@@ -35,6 +36,15 @@ export const STORIES: StoryMeta[] = [
   { id: 'lu_zorra', title: 'La Zorra que Esperaba', english: 'The Fox Who Waited', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b}, {c}, {bro}, {papa}, {mama}, {fox}… y la abuela', cover: { color: '#C27A54', trim: '#FFF0D2', emblem: 'paw' } },
   { id: 'lu_espejos_rotos', title: 'El Chico que Rompía Espejos', english: 'The Boy Who Broke Mirrors', shelf: 'lunaria', level: 4, parts: 7, starring: 'Con {c}, {a}, {b} y {fox}', cover: { color: '#2F5E86', trim: '#D3F0FA', emblem: 'snow' } },
   { id: 'lu_estrella', title: 'La Estrella que se Caía', english: 'The Star That Kept Falling', shelf: 'lunaria', level: 4, parts: 6, starring: 'Con {a}, {b}, {c}, {fox}, la abuela, {papa}, {mama}… y Chispa', cover: { color: '#3A3F7E', trim: '#FFDE82', emblem: 'star' } },
+  // ── Cuentos en inglés: one for each unit of the English packs (ingles2-repaso, ingles2-nuevo), with its sounds and its grammar ──
+  { id: 'en_drum', title: 'Ten Little Taps', english: 'Ten Little Taps', spanish: 'Diez golpecitos', lang: 'en', shelf: 'ingles', level: 1, cover: { color: '#E0785C', trim: '#FFE6A8', emblem: 'star' } },
+  { id: 'en_skunk', title: 'The Pink Skunk', english: 'The Pink Skunk', spanish: 'La zorrillita rosa', lang: 'en', shelf: 'ingles', level: 1, cover: { color: '#E583B4', trim: '#FFF3FA', emblem: 'paw' } },
+  { id: 'en_wave', title: 'Six Big Splashes', english: 'Six Big Splashes', spanish: 'Seis chapuzones', lang: 'en', shelf: 'ingles', level: 1, wild: true, cover: { color: '#3E9CC9', trim: '#FFE9C0', emblem: 'shell' } },
+  { id: 'en_van', title: 'The Van That Went Up', english: 'The Van That Went Up', spanish: 'La camioneta que subió', lang: 'en', shelf: 'ingles', level: 2, cover: { color: '#5E8FD6', trim: '#FFD98A', emblem: 'cloud' } },
+  { id: 'en_sneeze', title: "Don't Sneeze, Olita!", english: "Don't Sneeze, Olita!", spanish: '¡No estornudes, Olita!', lang: 'en', shelf: 'ingles', level: 2, cover: { color: '#8A6FCB', trim: '#C9F2DE', emblem: 'key' } },
+  { id: 'en_blue', title: 'Somebody Small and Blue', english: 'Somebody Small and Blue', spanish: 'Alguien pequeño y azul', lang: 'en', shelf: 'ingles', level: 2, wild: true, cover: { color: '#2F9C9C', trim: '#FFF0C8', emblem: 'bottle' } },
+  { id: 'en_eggs', title: 'Whose Eggs Are These?', english: 'Whose Eggs Are These?', spanish: '¿De quién son estos huevos?', lang: 'en', shelf: 'ingles', level: 2, cover: { color: '#6BAE5C', trim: '#FFF6D6', emblem: 'flower' } },
+  { id: 'en_hat', title: 'The Best Bad Day', english: 'The Best Bad Day', spanish: 'El mejor día malo', lang: 'en', shelf: 'ingles', level: 2, wild: true, cover: { color: '#C98A3E', trim: '#FFF1CE', emblem: 'sun' } },
   // ── Cine Luciérnaga: short films, one premiere a day in this order ──
   { id: 'film_dia_noche', title: '¿Por qué hay día y noche?', english: 'Why Is There Day and Night?', shelf: 'cine', level: 2, cover: { color: '#3F62B8', trim: '#FFE27A', emblem: 'sun' } },
   { id: 'film_dinosaurios', title: '¿Qué pasó con los dinosaurios?', english: 'What Happened to the Dinosaurs?', shelf: 'cine', level: 2, cover: { color: '#3E8E6B', trim: '#FFE08A', emblem: 'print' } },

@@ -27,7 +27,7 @@ export const thingName = (is: string): string => LESSON_THINGS[is]?.en ?? LESSON
 export function ThingVisual({ is, px }: { is: string; px: number }) {
   const url = useThumb({ kind: 'thing', is, size: px <= 76 ? 76 : px <= 124 ? 124 : 212 });
   return (
-    <span class={cx('s-lthing', url === '' && 'is-lost')} style={{ width: `${px}px`, height: `${px}px` }} role="img" aria-label={thingName(is)}>
+    <span class={cx('s-lthing', url === '' && 'is-lost')} style={{ width: `${px}px` }} role="img" aria-label={thingName(is)}>
       {url ? <img src={url} alt="" draggable={false} /> : url === '' ? <Icon name="camera" size={Math.round(px * 0.5)} /> : <span class="s-lthing__wait" />}
     </span>
   );

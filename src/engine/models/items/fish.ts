@@ -8,7 +8,7 @@ import { Geo, type V3 } from '../../kit/geo';
 import { col, mix } from '../../kit/palette';
 import { defineModels, type Model } from '../types';
 import { C, hi, lo, INK, WHITE, pose, bead, add } from './common';
-import { anal, body, dorsal, dots, face, fin, gloss, ramp, shaded, sideFins, step, tail, type Body } from './fishKit';
+import { anal, body, dorsal, dots, face, fin, gloss, ramp, shaded, shades, sideFins, step, tail, type Body } from './fishKit';
 
 /** Lay the finished fish for its picture: turned a little toward the viewer, nose slightly up. */
 const show = (g: Geo, yaw = 0.42, up = 0.14, roll = 0): Geo => pose(g, [roll, yaw, -up]);
@@ -190,6 +190,7 @@ defineModels({
     sideFins(g, b, { t: 0.42, v: -0.95, len: 0.04, wid: 0.03, down: 1.0, flare: 0.2, paint: rim, rays: 3 });
     gloss(g, b, 0.4, 0.72, 0.022, 0.008);
     face(g, b, { t: 0.105, v: 0.2, r: 0.0175, smile: 0.09, blush: '#FFB4A0' });
+    if (p.shades) shades(g, b, { t: 0.115, v: 0.22, r: 0.0175 });
     return { soft: show(g), thumb: { y: 0.08, zoom: 0.95 } };
   },
 

@@ -33,6 +33,8 @@ function rig(opts: { packs?: boolean; stages?: ProfileStage[]; storage?: MemoryS
   game.bus.on(e => { events.push(e); });
   const names = ['Luna', 'Sol', 'Mar', 'Rio'];
   const ids = (opts.stages ?? []).map((stage, i) => expectOk(game.actions.createProfile({ name: names[i]!, avatar: AV, stage }), 'createProfile'));
+  // (the lessons of the plan alone: the "Refuerzo" has its own file, boost.test.ts)
+  for (const id of ids) expectOk(game.actions.setStudyPlan(id, { boost: 'none' }), 'setStudyPlan');
   return { game, learning, clock, storage, events, ids };
 }
 

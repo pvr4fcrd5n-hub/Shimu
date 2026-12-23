@@ -252,7 +252,7 @@
 .s-lib__moon.is-ahead .s-lib__moon-rim { stroke: var(--c-lilac); }
 .s-lib__moons { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 .s-lib__moon.is-here { scale: 1.12; }
-.s-lib__shelf-head h3:has(.s-lib__moon) { display: flex; align-items: center; gap: 7px; }
+.s-lib__shelf-head h3:has(.s-lib__moon), .s-lib__shelf[data-shelf='ingles'] h3 { display: flex; align-items: center; gap: 7px; }
 .s-lib__stamp.is-moon { background: var(--surface); box-shadow: 0 2px 6px rgb(var(--shadow-rgb) / 0.3); }
 
 .s-lib__starring { margin: 0; max-width: 24em; font-size: var(--fs-md); line-height: 1.28; color: var(--c-violet-ink); text-wrap: balance; }
@@ -288,6 +288,34 @@
 .s-lib__ribbon.is-two span { display: block; font-size: 0.88em; }
 .s-lib__ribbon.is-two i { display: none; }
 @keyframes s-lib-ribbon { from { transform: translateX(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* a book in English: a tab on the edge that says the page in Spanish, and back */
+.s-lib__tongue {
+  appearance: none;
+  position: relative;
+  flex: none;
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin: -4px -18px -4px 0;
+  padding: 4px 18px 4px 28px;
+  border: 0;
+  background: var(--c-honey-soft);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 14px 50%);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  line-height: 1.1;
+  color: var(--c-honey-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--dur-press);
+}
+/* (a fingertip is bigger than the tab) */
+.s-lib__page > .s-lib__tongue, .s-lib__quiz > .s-lib__tongue { z-index: 1; }
+.s-lib__tongue:active { background: var(--c-honey); }
+.s-lib__tongue.is-on { background: var(--c-lilac-soft); color: var(--c-violet-ink); }
 
 /* a chapter is over: its moon lights up */
 .s-lib__card.is-chapter { gap: 12px; }
@@ -364,10 +392,13 @@
   .s-lib__ribbon.is-two span { display: inline; font-size: 1em; }
   .s-lib__ribbon.is-two i { display: inline; }
   .s-lib__ribbon { margin: -2px 0 0 -14px; padding: 4px 26px 4px 14px; }
+  .s-lib__tongue { margin: -4px -14px -6px 0; padding-block: 2px; }
   .s-lib__card.is-tale { gap: 5px; }
   .s-lib__card.is-tale .s-lib__go { margin-top: 2px; gap: 8px; }
   .s-lib__card.is-tale .k-btn { min-height: 54px; height: auto; }
   .s-lib__card.is-chapter { gap: 8px; }
+  /* (low and slim: it stays off whoever stands on the page) */
+  .s-lib__bubble { bottom: calc(var(--safe-b) + 3px); min-height: 52px; padding-block: 2px; }
 }
 
 @media (orientation: landscape) and (max-height: 380px) {
@@ -394,6 +425,7 @@
   .s-lib__ribbon.is-two span { display: inline; font-size: 1em; }
   .s-lib__ribbon.is-two i { display: inline; }
   .s-lib__ribbon { margin-left: -28px; padding: 9px 36px 9px 30px; font-size: var(--fs-lg); }
+  .s-lib__tongue { min-height: 54px; margin: -6px -28px -6px 0; padding: 6px 28px 6px 36px; font-size: var(--fs-lg); }
   .s-lib__starring { font-size: var(--fs-lg); }
 }
 @media (min-width: 700px) and (min-height: 560px) and (orientation: portrait) {

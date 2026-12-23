@@ -1823,6 +1823,37 @@
 .s-parent-study__steppers {
   align-items: start;
 }
+.s-parent-study__boost {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--c-sky-soft);
+}
+.s-parent-study__boost h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+}
+/* how many lessons more a day, and what they are for */
+.s-parent-study__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  max-width: 460px;
+}
+.s-parent-study__more .s-parent__choice {
+  flex-direction: row;
+}
+.s-parent-study__boost p {
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
 .s-parent-study__packs {
   display: grid;
   grid-template-columns: 1fr;

@@ -96,7 +96,7 @@ function sortWithTies<T>(arr: T[], rng: Rng, cmp: (a: T, b: T) => number): T[] {
  * What it takes to open a skill: how many questions of its next new groups (a text comes whole) until
  * `openAfter` of its items were seen. Infinity: it has nothing new to open it with.
  */
-function costToOpen(lib: Library, ref: SkillRef, items: Record<string, ItemMastery>, openAfter: number, day: DayKey): number {
+export function costToOpen(lib: Library, ref: SkillRef, items: Record<string, ItemMastery>, openAfter: number, day: DayKey): number {
   const keys = lib.itemKeys(ref);
   const need = Math.min(keys.length, openAfter);
   let seen = keys.filter(k => !isNew(items[k])).length, cost = 0;
@@ -321,7 +321,8 @@ function pickExam(
   }
 }
 
-export interface SessionTargetInput { packId: string; skills: SkillRef[]; mode: StudyMode; questions: number }
+/** `extra`: the "Refuerzo" of the day (boost.ts). Its "Repasa" is all review: no places are kept for fresh exercises. */
+export interface SessionTargetInput { packId: string; skills: SkillRef[]; mode: StudyMode; questions: number; extra?: boolean }
 
 function emptyPlan(target: SessionTargetInput, mode: StudyMode, pack?: ContentPack): SessionPlan {
   return {
@@ -393,7 +394,9 @@ export function buildSession(lib: Library, profile: Profile, target: SessionTarg
     // 'learn': keep room for the new skill so due reviews cannot crowd it out
     const S = LEARNING_CONFIG.session;
     let reserve = 0;
-    if (mode === 'learn' && fresh.length) {
+    if (mode === 'review' && target.extra) {
+      // the "Refuerzo": every place is for what waits, new exercises only fill what is left
+    } else if (mode === 'learn' && fresh.length) {
       const share = Math.min(cap, Math.ceil(n * (school ? S.learnNewShareSchool : S.learnNewShare)));
       // (two skills to open, a review going well: room for what opens both of them)
       const opening = school ? refs.filter(r => !opened.get(r)).map(r => costToOpen(lib, r, items, openAfter, day)).filter(c => Number.isFinite(c)) : [];
@@ -516,7 +519,7 @@ export function teachSkillsOf(lib: Library, plan: SessionPlan): { ref: SkillRef;
 
 // ───────────── planStudyTargets ─────────────
 
-interface SkillStat {
+export interface SkillStat {
   ref: SkillRef;
   unitId: string;
   unitTitle: string;
@@ -542,7 +545,7 @@ interface SkillStat {
   tier: number;
 }
 
-function skillStats(
+export function skillStats(
   lib: Library, pack: ContentPack, units: 'all' | string[], items: Record<string, ItemMastery>, day: DayKey, answeredToday: Map<string, number>,
 ): SkillStat[] {
   const stats: SkillStat[] = [];
@@ -593,7 +596,7 @@ function skillStats(
   return stats;
 }
 
-function rankStats(stats: SkillStat[]): SkillStat[] {
+export function rankStats(stats: SkillStat[]): SkillStat[] {
   return stats.filter(s => s.tier >= 0).sort((a, b) => {
     if (a.tier !== b.tier) return a.tier - b.tier;
     if (a.tier === 0 || a.tier === 3) return b.wait - a.wait || b.due - a.due || (a.oldestDue < b.oldestDue ? -1 : a.oldestDue > b.oldestDue ? 1 : 0) || a.index - b.index;
@@ -602,7 +605,7 @@ function rankStats(stats: SkillStat[]): SkillStat[] {
   });
 }
 
-interface PackPlan {
+export interface PackPlan {
   pack: ContentPack;
   stats: SkillStat[];
   ranked: SkillStat[];
@@ -627,13 +630,13 @@ interface Served {
   score: number;
 }
 
-function sessionsOf(learning: LearningState | undefined): SessionResult[] {
+export function sessionsOf(learning: LearningState | undefined): SessionResult[] {
   const list = learning && Array.isArray(learning.sessions) ? learning.sessions : [];
   return list.filter(s => !!s && typeof s === 'object' && typeof s.packId === 'string');
 }
 
 /** The day a finished session was built for: its id is the plan id `s_<day>_<packId>_<n>` (`x_…` once kept as extra practice). */
-function sessionDay(s: SessionResult): DayKey | null {
+export function sessionDay(s: SessionResult): DayKey | null {
   const m = typeof s.id === 'string' ? /^[sx]_(\d{4}-\d{2}-\d{2})_/.exec(s.id) : null;
   return m && isDayKey(m[1]) ? m[1] : null;
 }
@@ -726,7 +729,7 @@ function secondToOpen(pp: PackPlan, lead: SkillStat, questions: number): SkillSt
   return next && pp.toOpen(lead.ref) + pp.toOpen(next.ref) <= questions ? next : undefined;
 }
 
-function nextTarget(pp: PackPlan, questions: number): StudyTarget | null {
+export function nextTarget(pp: PackPlan, questions: number): StudyTarget | null {
   const cands = pp.ranked.filter(s => !pp.used.has(s.ref));
   if (!cands.length) return null;
   const top = cands[0];
@@ -758,8 +761,22 @@ function nextTarget(pp: PackPlan, questions: number): StudyTarget | null {
   };
 }
 
-/** A lesson already planned today that the caller keeps as it is (see `planStudyTargets`). */
-export type TakenTarget = Pick<StudyTarget, 'packId' | 'skills' | 'mode'>;
+/**
+ * A lesson already planned today that the caller keeps as it is (see `planStudyTargets`). `extra`: a "Refuerzo" of
+ * today (boost.ts), which is on top of the plan: it takes no turn, only its skills count as used.
+ */
+export type TakenTarget = Pick<StudyTarget, 'packId' | 'skills' | 'mode'> & { extra?: boolean };
+
+/** How often each item was answered in the finished sessions of `day`, practice included (for the pile of reviews as it was that morning). */
+export function answeredOn(learning: LearningState | undefined, day: DayKey): Map<ItemKey, number> {
+  const out = new Map<ItemKey, number>();
+  for (const t of sessionsOf(learning)) {
+    if (sessionDay(t) !== day) continue;
+    const keys = new Set((Array.isArray(t.answers) ? t.answers : []).map(a => a?.key).filter((k): k is string => typeof k === 'string'));
+    for (const k of keys) out.set(k, (out.get(k) ?? 0) + 1);
+  }
+  return out;
+}
 
 /**
  * `count` NEW targets for `day`. `taken`: lessons of today that already exist and stay as they are
@@ -772,8 +789,11 @@ export function planStudyTargets(
 ): StudyTarget[] {
   const want = clampInt(count, 0, 50, 0);
   if (want <= 0) return [];
-  const kept = (Array.isArray(taken) ? taken : []).filter(t => !!t && typeof t === 'object' && typeof t.packId === 'string');
+  const valid = (Array.isArray(taken) ? taken : []).filter(t => !!t && typeof t === 'object' && typeof t.packId === 'string');
+  const kept = valid.filter(t => !t.extra);
+  const extras = valid.filter(t => t.extra);
   const keptLearn = new Set(kept.filter(t => t.mode === 'learn').map(t => t.packId));
+  const opening = new Set([...keptLearn, ...extras.filter(t => t.mode === 'learn').map(t => t.packId)]);
   const sel = profile?.study?.packs;
   if (!sel || typeof sel !== 'object') return [];
   const questions = clampInt(profile.study.questionsPerSession, LEARNING_CONFIG.plan.minQuestions, LEARNING_CONFIG.plan.maxQuestions, LEARNING_CONFIG.plan.defaultQuestions);
@@ -788,19 +808,14 @@ export function planStudyTargets(
   const todays = allToday.filter(s => !isPractice(s));
   const learnedPacks = new Set(todays.filter(s => s.mode === 'learn').map(s => s.packId));
   const served = servedOf(sessions, day);
-  // how often each item was answered today, practice included (for the pile of reviews as it was this morning)
-  const answeredToday = new Map<string, number>();
-  for (const t of allToday) {
-    const keys = new Set((Array.isArray(t.answers) ? t.answers : []).map(a => a?.key).filter((k): k is string => typeof k === 'string'));
-    for (const k of keys) answeredToday.set(k, (answeredToday.get(k) ?? 0) + 1);
-  }
+  const answeredToday = answeredOn(profile.learning, day);
 
   const plans: PackPlan[] = [];
   for (const pack of lib.packs()) {
     const units = chosenUnits(pack, sel);
     if (!units) continue;
     // it waits for the pack before it (as that one was this morning: finished today, this one begins tomorrow)
-    if (packWaitsFor(lib, profile, pack.id, { answeredToday, opening: keptLearn })) continue;
+    if (packWaitsFor(lib, profile, pack.id, { answeredToday, opening })) continue;
     const stats = skillStats(lib, pack, units, items, day, answeredToday);
     // A taken "Aprende" is today's "Aprende" for its pack. Answers given in it before it is finished
     // are in no stored session, so the frontier above may already point at the skill after it: that
@@ -809,6 +824,11 @@ export function planStudyTargets(
       const mine = new Set(kept.filter(t => t.packId === pack.id).flatMap(t => (Array.isArray(t.skills) ? t.skills : [])));
       for (const s of stats) if (s.tier === 2 && !mine.has(s.ref)) s.tier = -1;
     }
+    // a "Refuerzo" of today (extra) opens a skill too: the brand-new one after it also waits for tomorrow. Only after
+    // the skill it opens: the ones it brings along for review come from anywhere and hold nothing back
+    const opens = extras.filter(t => t.packId === pack.id && t.mode === 'learn').flatMap(t => t.skills);
+    const ahead = stats.filter(s => opens.includes(s.ref) && s.seenMorning < Math.min(s.total, openAfterOf(pack))).map(s => s.ref);
+    if (ahead.length) for (const s of stats) if (s.tier === 2 && !ahead.includes(s.ref) && stats.some(x => x.index < s.index && ahead.includes(x.ref))) s.tier = -1;
     const ranked = rankStats(stats);
     if (!ranked.length) continue;
     const pp: PackPlan = { pack, stats, ranked, used: new Set(), toOpen: ref => costToOpen(lib, ref, items, openAfterOf(pack), day) };
@@ -857,7 +877,7 @@ export function planStudyTargets(
     const out: StudyTarget[] = [];
     const finished = new Map<string, { skills: unknown }[]>();
     for (const s of [...todays, ...kept]) finished.set(s.packId, [...(finished.get(s.packId) ?? []), s]);
-    for (const pp of order) pp.used.clear();
+    for (const pp of order) pp.used = new Set(extras.flatMap(t => (Array.isArray(t.skills) ? t.skills : [])));
     for (let round = 0; out.length < want; round++) {
       let any = false;
       for (const pp of order) {

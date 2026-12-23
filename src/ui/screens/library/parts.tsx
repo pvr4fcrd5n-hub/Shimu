@@ -12,6 +12,7 @@ import { useApp, useThumb } from '../../app/context';
 import { Button, Icon, IconButton, cx, uiSound } from '../../kit';
 import { pageSize } from './chapters';
 import { BOX_ICON, BOX_NAME } from '../quests/shared';
+import { NpcPortrait } from '../shop/parts';
 
 const LEVEL = { 1: 'Cortito', 2: 'Mediano', 3: 'Largo, con misterio', 4: 'Por capítulos' } as const;
 
@@ -69,7 +70,7 @@ export function Shelf({ shelf, names, onPick }: { shelf: ShelfInfo; names: Famil
   return (
     <section class="s-lib__shelf" data-shelf={shelf.id}>
       <header class="s-lib__shelf-head">
-        <h3>{shelf.stories.some(s => s.parts > 0) && <Moon fill={0.38} size={24} />}{shelf.name}</h3>
+        <h3>{shelf.stories.some(s => s.parts > 0) && <Moon fill={0.38} size={24} />}{shelf.lang === 'en' && <NpcPortrait npc="robin" size={44} />}{shelf.name}</h3>
         <span class="s-lib__tally" aria-label={`Leíste ${shelf.read} de ${shelf.total}`}>{shelf.read}/{shelf.total}</span>
         <button type="button" class={cx('s-lib__gift', shelf.prizeWon && 'is-won')} onClick={() => { uiSound('tap'); setTold(t => !t); }} aria-expanded={told}
           aria-label={shelf.prizeWon ? `Premio ganado: ${shelf.prizeName}` : `Premio: ${shelf.prizeName}`}>
@@ -82,7 +83,7 @@ export function Shelf({ shelf, names, onPick }: { shelf: ShelfInfo; names: Famil
         <div class="s-lib__row" ref={row}>
           {shelf.stories.map(s => (
             <button key={s.id} type="button" class={cx('s-lib__cover', s.wild && 'is-wild', s.times > 0 && 'is-read')} data-story={s.id} onClick={() => onPick(s)}
-              aria-label={s.wild ? 'Un libro que anda volando' : `${storyText(s.title, names)}${s.times ? ', ya lo leíste' : s.chaptersPaid ? `, leíste ${s.chaptersPaid} de ${s.parts} capítulos` : ''}`}>
+              aria-label={s.wild ? 'Un libro que anda volando' : `${storyText(s.title, names)}${s.spanish ? ` (${s.spanish})` : ''}${s.times ? ', ya lo leíste' : s.chaptersPaid ? `, leíste ${s.chaptersPaid} de ${s.parts} capítulos` : ''}`}>
               <BookPic cover={s.cover} size={118} dim={s.wild} />
               {s.wild && <span class="s-lib__q" aria-hidden="true">?</span>}
               {s.times > 0 && <span class="s-lib__stamp" aria-hidden="true"><Icon name="check" size={18} mono /></span>}
@@ -142,11 +143,18 @@ export function PickCard({ s, names, caught, near, mark, chapter, cardRef, onRea
   return (
     <div class={cx('s-lib__panel s-lib__card', tale && 'is-tale')} ref={cardRef} role="dialog" aria-label={title}>
       {caught && <p class="s-lib__caught"><Icon name="sparkle" size={24} />¡Lo atrapaste! Ya es de tu estante.</p>}
-      <p class="s-lib__title">{title}</p>
+      <p class="s-lib__title" lang={s.lang ?? undefined}>{title}</p>
       {s.starring && <p class="s-lib__starring">{storyText(s.starring, names)}</p>}
-      <button type="button" class="s-lib__en" lang="en" onClick={() => { uiSound('tap'); app.say(s.english, 'en'); }} aria-label={`En inglés: ${s.english}. Escuchar`}>
-        <span><Icon name="speaker" size={24} mono /></span>{s.english}
-      </button>
+      {/* the title in the other language */}
+      {s.spanish ? (
+        <button type="button" class="s-lib__en" onClick={() => { uiSound('tap'); app.say(s.spanish!, 'es'); }} aria-label={`En español: ${s.spanish}. Escuchar`}>
+          <span><Icon name="speaker" size={24} mono /></span>{s.spanish}
+        </button>
+      ) : (
+        <button type="button" class="s-lib__en" lang="en" onClick={() => { uiSound('tap'); app.say(s.english, 'en'); }} aria-label={`En inglés: ${s.english}. Escuchar`}>
+          <span><Icon name="speaker" size={24} mono /></span>{s.english}
+        </button>
+      )}
       <p class="s-lib__meta">
         {!tale && <span class="s-lib__level" aria-hidden="true">{[1, 2, 3].map(i => <i key={i} class={cx(i <= s.level && 'is-on')} />)}</span>}
         {tale ? `${s.parts} capítulos` : LEVEL[s.level]}{again && <> · {s.times === 1 ? 'Lo leíste una vez' : `Lo leíste ${s.times} veces`}</>}
@@ -165,8 +173,9 @@ export function PickCard({ s, names, caught, near, mark, chapter, cardRef, onRea
  * The text of a page, paragraph by paragraph: marked words can be tapped, whispers are slanted, and the
  * word being said is lit (`saying` counts the words of the whole page, as the voice does).
  */
-export function StoryText({ text, names, saying, onWord, tale }: {
+export function StoryText({ text, names, saying, onWord, tale, lang }: {
   text: string; names: FamilyNames; saying: number | null; onWord: (es: string, en: string) => void;
+  /** The page is in English, and its marks have the Spanish. */ lang?: 'en';
   /** A story with chapters: its pages are longer. */ tale?: boolean;
 }) {
   let n = 0;
@@ -175,17 +184,24 @@ export function StoryText({ text, names, saying, onWord, tale }: {
   const run = (s: TextSeg & { pre?: string; post?: string }) => (s.en
     ? (
       <span class="s-lib__stay">
-        {s.pre}<button type="button" class="s-lib__mark" onClick={() => onWord(s.text, s.en!)} aria-label={`${s.text}: escuchar en inglés`}>{words(s.text)}</button>{s.post}
+        {s.pre}<button type="button" class="s-lib__mark" onClick={() => (lang === 'en' ? onWord(s.en!, s.text) : onWord(s.text, s.en!))} aria-label={lang === 'en' ? `${s.text}: escuchar y ver qué quiere decir` : `${s.text}: escuchar en inglés`}>{words(s.text)}</button>{s.post}
       </span>
     )
     : <span>{words(s.text)}</span>);
   const parts = paragraphs(text, names), long = plainText(text, names).length, step = tale ? pageSize(long, parts.length) : 0;
   return (
-    <div class={cx('s-lib__text', long < 92 && 'is-short', step > 0 && `is-long${step}`)}>
+    <div class={cx('s-lib__text', long < 92 && 'is-short', step > 0 && `is-long${step}`)} lang={lang}>
       {parts.map((p, k) => <p key={k}>{joinSigns(p).map((s, i) => (s.soft ? <em key={i} class="s-lib__soft">{run(s)}</em> : <Fragment key={i}>{run(s)}</Fragment>))}</p>)}
     </div>
   );
 }
+
+/** On a page or a question in English: what it says in Spanish, and back. */
+export const TongueTab = ({ on, onClick }: { on: boolean; onClick: () => void }) => (
+  <button type="button" class={cx('s-lib__tongue', on && 'is-on')} onClick={onClick} aria-pressed={on}>
+    <Icon name={on ? 'ingles' : 'hint'} size={26} />{on ? <span lang="en">In English</span> : '¿Qué dice?'}
+  </button>
+);
 
 /** Over the first page of a chapter: its number and its name (a long one goes under the number). */
 export const Ribbon = ({ n, title }: { n: number; title: string }) => (

@@ -14,7 +14,7 @@
     {
       "id": "ingles-inicio",
       "file": "packs/ingles-inicio.json",
-      "version": 4,
+      "version": 5,
       "title": "Inglés para empezar",
       "subject": "ingles",
       "default": true,
@@ -24,7 +24,7 @@
     {
       "id": "ingles2-repaso",
       "file": "packs/ingles2-repaso.json",
-      "version": 2,
+      "version": 3,
       "title": "Inglés de 2.º, repaso",
       "subject": "ingles",
       "default": true,
@@ -34,7 +34,7 @@
     {
       "id": "ingles2-nuevo",
       "file": "packs/ingles2-nuevo.json",
-      "version": 1,
+      "version": 2,
       "title": "Inglés de 2.º, libro nuevo",
       "subject": "ingles",
       "default": true,

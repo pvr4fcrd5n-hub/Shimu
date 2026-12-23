@@ -88,7 +88,8 @@ vec4 drawEye( vec2 p, float side ) {
   float eye = cov( cut > 0.5 && open > 0.4 ? max( d, lid ) : d );
   float hi = open * open;
 
-  vec3 ink = uInk;
+  // closed eyes on dark fur are drawn light, or nobody would see them smile
+  vec3 ink = mix( uInk, uRing.rgb, step( 0.01, uRing.a ) * smoothstep( 0.55, 0.95, shut ) );
   float low = smoothstep( 0.75 * r.y, -0.95 * r.y, q.y );
   ink = mix( ink, mix( ink, uIris, 0.55 ), low * uEye.z * hi );
   vec2 g = q - uGaze.xy * vec2( side, 1.0 );

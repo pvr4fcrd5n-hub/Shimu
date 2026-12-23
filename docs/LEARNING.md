@@ -15,6 +15,7 @@ library.ts       createLibrary: validated packs, item keys, generated questions
 generators/      times_table, add_sub, clock, fraction, number_words, compare, column_op, series
 words.ts         number words (es/en), clock phrases (es-MX/en), text normalisation
 srs.ts           Leitner boxes (recordAnswer, masteryLevel)
+boost.ts         "Refuerzo": one or two lessons more a day of one subject (boostSubject, boostCount, planBoostTargets)
 wait.ts          packWaitsFor: a pack that waits for another one (`after`); chosen units, isSchool, openAfterOf
 session.ts       planStudyTargets (the day's quests) and buildSession (one lesson)
 sheet.ts         sheetOf: what every gap of a text shows during a lesson; chat lines
@@ -306,6 +307,58 @@ open: one of its chosen units' skills with unseen items and fewer than `openAfte
 - **In a row**: each pack looks only at the one before it. **In a circle**: the pack of the circle that comes first in the
   library goes, the others wait for it (`tests/learning/wait.test.ts`).
 
+### One or two more lessons: "Refuerzo" (`boost.ts`)
+
+One or two lessons more a day of ONE subject, on top of the plan. `StudyPlan.boost?: SubjectId | 'none'` (missing or unknown:
+`boost.byStage`, English for a `peque`, nothing for a `grande`) and `StudyPlan.boostLessons?: 1 | 2` (missing or unknown:
+`boost.lessonsByStage`, 2 for a `peque`, 1 for a `grande`). `boostCount` is the number after both: `'none'` is 0 whatever the number says.
+`boostSubject` is the subject when it has a pack on in the plan. `planBoostTargets(profile, day, taken)` gives the lessons
+still missing (0 to 2), after the normal deal, which never looks at them. Each has a kind (`planBoostTarget(…, kind)`):
+
+| a day | kind | what it is |
+|---|---|---|
+| 1 | `auto` | **pile small** (at most `boost.learnMaxDueLessons` (1) lessons' worth of the subject due this morning): "Aprende" with the next skill to open; **pile big**: a "Repasa" of the pack with most waiting |
+| 2, first | `go` | "Aprende" with the next skill to open, whatever waits; none left to open: a "Repasa" |
+| 2, second | `review` | a "Repasa" of what waits; nothing waits: the next skill to open; none left either: no second lesson |
+
+- **Never a skill that another lesson of today has** (`taken`), so the lessons can be done in any order.
+- The next skill to open: in `pace: 'repaso'` also when another lesson of today opens one (it goes on from there); in the
+  other packs only when they have no "Aprende" today (the book of the class opens one skill a day, no more).
+- The pack that waits for another (`after`) never starts the day the last skill of the one before is opened, also when an
+  extra lesson opens it.
+- `buildSession(…, { …, extra: true })` keeps no places for fresh exercises in its "Repasa". (With the usual half of fresh
+  ones the pile of a child with 60 % right grew faster than with one lesson a day.)
+- **They take no turn**: their results are kept like extra practice (`x_…`), so the fair turns of the next days do not
+  change. In a re-plan they go to `planStudyTargets` as `taken` with `extra: true`: their skills count as used, nothing else.
+- **Re-plan** (`replanStudyQuests`, `boostsToKeep`): finished ones stay and count; open ones stay while the plan asks for
+  their subject and there is room. One missing beside an "Aprende" is the review, beside a "Repasa" the one that goes on. When one
+  of two open ones must go, the one on screen stays, then one already begun, then the kind one a day would be today.
+  Ids are `<day>:refuerzo:<n>`, never used twice in a day (`stats['study:refuerzo:next']`). A day that was built with one
+  gets its second at the next re-plan, else the next day.
+
+Measured with the shipped packs (three lessons a day, one of them English, 8 questions, from 23 December, 200 days, three runs each: the
+day the last skill of each English pack is opened, first-last of the three runs; English questions a day that are reviews, mean
+until the last skill is opened; English questions waiting on days 30 / 60 / 120, means):
+
+| right | extra a day | Inglés para empezar | repaso (book 1) | libro nuevo (book 2) | reviews a day | waiting |
+|---|---|---|---|---|---|---|
+| 90 % | 0 | 22-23 | 47-48 | 116-117 | 3.3 | 166 / 308 / 530 |
+| 90 % | 1 | 22 | 43-47 | 111-116 | 10.8 | 150 / 255 / 421 |
+| 90 % | 2 | 12-13 | 23-24 | 42-43 | 12.2 | 301 / 396 / 473 |
+| 75 % | 0 | 24-28 | 53-56 | 126-129 | 3.3 | 170 / 331 / 545 |
+| 75 % | 1 | 25-27 | 52-55 | 122-126 | 11.0 | 176 / 314 / 508 |
+| 75 % | 2 | 13-14 | 25-27 | 44-46 | 12.4 | 326 / 467 / 587 |
+| 60 % | 0 | 31 | 60-65 | 130-138 | 3.2 | 170 / 333 / 575 |
+| 60 % | 1 | 29-31 | 60-64 | 130-132 | 11.0 | 182 / 344 / 557 |
+| 60 % | 2 | 15-16 | 28-29 | 47-48 | 12.6 | 340 / 529 / 670 |
+
+So two a day halve the way to the new book: the basics fit in the holidays and the finished book is reviewed in about four
+weeks. One a day hardly moves the books: it is a review from the third day on. The price of two: skills
+open twice as fast, so in the first two months more questions wait than without it (the reviews done a day are the
+same with one or two). After that the pile grows slower, and it is smaller than with none from about day 110 (90 %
+right), 150 (75 %) or 190 (60 %). `learnMaxDueLessons` only matters with one a day.
+`tests/learning/boost.test.ts`; the weeks as a child lives them: `tests/learning/content.test.ts`.
+
 ## 4. One lesson: `buildSession(profile, target, day, rng)`
 
 `target.questions` (clamped 1-40) items drawn from `target.skills` (unknown refs dropped; none left
@@ -517,6 +570,7 @@ session:    { maxNewPerSession: 5, maxNewPerSessionGrande: 8, maxNewPerSessionSc
 plan:       { minQuestions: 4, maxQuestions: 20, defaultQuestions: 8, maxSkillsPerTarget: 3, minDueToLead: 3,
               missedWaitDays: 3, openAfter: 12, openAfterSchool: 3, twoSkillsFrom: 0.85, nextPackTurns: 2,
               newLeadMaxDueLessons: 1, learnWithinDays: 4, busyDueLessons: 5, learnWithinDaysBusy: 7, fairDays: 7 }
+boost:      { byStage: { peque: 'ingles', grande: 'none' }, lessonsByStage: { peque: 2, grande: 1 }, learnMaxDueLessons: 1 }
 run:        { comebackGap: 3, maxComebacks: 2 }
 stars:      { three: 0.9, two: 0.7 }
 gradeScale: 10
@@ -551,9 +605,10 @@ interface LearningEngine extends LearningApi {          // LearningApi: src/core
   parentReport(profile: Profile, day: DayKey, dayStartHour?: number): ParentReport;
   teachSkillsOf(plan: SessionPlan): { ref: SkillRef; from: number; count: number }[];
   packWaitsFor(profile: Profile, packId: PackId, opts?: { unstarted?: boolean }): PackId | null;   // §3
+  boostSubject(profile: Profile): SubjectId | null; boostOptions(profile: Profile): SubjectId[];   // §3 "One or two more lessons"
   describeItem(key: ItemKey): string;
 }
-// LearningApi: setPacks, offerPacks, planStudyTargets, buildSession, checkAnswer, recordAnswer,
+// LearningApi: setPacks, offerPacks, planStudyTargets, planBoostTargets, buildSession, checkAnswer, recordAnswer,
 // markTaught, summarize, storeResult, masteryLevel, skillProgress, parentReport
 ```
 
@@ -629,7 +684,9 @@ fillAnswer(p, bankDisplayByBlank: number[]): string[]
 memoryMatch(p, d1, d2): boolean            // two cards a pair? (answer `true` when all found)
 normalizeChoice(c: ChoiceLike): Choice
 speakOf(target: { prompt: Question } | { option: ChoiceLike } | { passage: Passage; sheet?: readonly SheetGap[] } | { teach: TeachCard },
-        langs: { promptLang: Lang; targetLang: Lang }): Speak[]
+        langs: { promptLang: Lang; targetLang: Lang; lexicon?: TargetWords | null }): Speak[]   // also { note: string }: an explanation or a hint
+targetWords(lang: Lang): TargetWords | null   // the words of that language in the loaded packs; null when no pack explains it in another one
+textSpans(text: string, words: TargetWords | null): Span[]   // the same split, to draw it: { text, mark, target }
 unstar(text: string): string               // a teach card's text without the stars around the letters to notice
 ```
 
@@ -643,6 +700,14 @@ hyphen between numbers) = < > as words ("por", "más", "menos", "es igual a"… 
 "7 sobre 20"), thousands commas dropped ("19,704" → "19704", so no voice says "coma"), a blank as a
 short pause ("…"), "·" and "→" as a comma, emoji removed. Use `plan.promptLang` /
 `plan.targetLang` as `langs`.
+
+**Two languages in one text** (`bilingual.ts`). An English lesson is explained in Spanish: "Pen es pluma, pero hen es
+gallina". With `langs.lexicon` such a text (prompt, card, explanation, hint) is cut into pieces and each one is said in
+its own language, so a lone word also finds its recording; `textSpans` draws the same cut (the English in violet).
+Nobody marks anything in a pack: the English words are the ones of the English texts of all the loaded packs, plus the
+`words` of each. A word of both languages ("a", "no", "red", "van", "come") is English only beside an English word it is
+known to go with ("a kite"), or where it is the word being explained ("Red es rojo"). In "red = rojo" the sign is not
+read. A word spelled out ("b-e-a-c-h", "c, a, t") is said with the English names of its letters.
 
 Checking, mastery, results, reports, offer
 

@@ -25,6 +25,8 @@ function rig(stage: 'grande' | 'peque'): Rig {
   const game = createGame({ storage: new MemoryStorage(), data: CATALOGS, clock, seed: 5, scheduler: null, strict: true, learning });
   const pid = expectOk(game.actions.createProfile({ name: 'Mar', avatar: AV, stage }), 'createProfile');
   expectOk(game.actions.offerPacks(), 'offerPacks');
+  // (the lessons of the plan alone: the "Refuerzo" has its own file, boost.test.ts)
+  expectOk(game.actions.setStudyPlan(pid, { boost: 'none' }), 'setStudyPlan');
   return { game, learning, clock, pid };
 }
 const studyOf = (s: SaveFile, pid: ProfileId): StudyQuest[] =>

@@ -51,6 +51,8 @@ export interface SpeciesDef {
   /** Soft snout bump in the belly colour: half width, half height, centre height, depth. */
   muzzle?: { w: number; h: number; y: number; d: number; c?: 'belly' | 'fur' | 'mix' };
   nose: 'dot' | 'tri' | 'wide' | 'none';
+  /** What is round its eyes: patches of the other colour (absent = its fur). On something dark, closed eyes are drawn light. */
+  eyesOn?: 'accent';
   noseColor?: 'dark' | 'pink' | 'accent';
   mouth: 'smile' | 'w' | 'wide' | 'grin' | 'none';
   /** Which colour the limbs use. */
@@ -347,7 +349,7 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
   }),
 
   panda: base({
-    nose: 'wide', mouth: 'smile', limbs: 'accent', bellyPatch: false, fur: 1.1,
+    nose: 'wide', mouth: 'smile', limbs: 'accent', bellyPatch: false, fur: 1.1, eyesOn: 'accent',
     face: { eyeX: 0.118, eyeY: -0.016, eyeS: 0.94, blushX: 0.202, blushY: -0.1, noseY: -0.058, mouthY: -0.096 },
     muzzle: { w: 0.086, h: 0.06, y: -0.084, d: 0.05, c: 'fur' },
     ear(side, g, c, H) {
@@ -531,7 +533,7 @@ export const SPECIES_DEFS: Record<AnySpeciesId, SpeciesDef> = {
   }),
 
   mapache: base({
-    nose: 'dot', mouth: 'smile', paws: 'accent',
+    nose: 'dot', mouth: 'smile', paws: 'accent', eyesOn: 'accent',
     face: { eyeX: 0.118, eyeY: -0.018, eyeS: 0.92, blushX: 0.192, blushY: -0.1, noseY: -0.058, mouthY: -0.094 },
     muzzle: { w: 0.094, h: 0.064, y: -0.084, d: 0.052 },
     ear(side, g, c, H) {

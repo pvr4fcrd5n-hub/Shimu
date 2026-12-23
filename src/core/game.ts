@@ -57,6 +57,7 @@ import * as race from './race';
 import * as chimes from './chimes';
 import * as bowling from './bowling';
 import * as aguas from './aguas';
+import * as bee from './bee';
 import * as grapes from './grapes';
 import * as photo from './photo';
 import * as pet from './pet';
@@ -281,6 +282,8 @@ export interface GameActions {
   chooseGlass(id: aguas.GlassId): Result<{ id: aguas.GlassId }>;
   /** "Inventa tu agua": is this drink one of the secret recipes? (the first time it pays). */
   tryRecipe(drink: aguas.Drink): Result<{ recipe: aguas.RecipeId | null; first: boolean; reward: Reward }>;
+  /** La abejita que deletrea (core/bee.ts): every word of a round was spelled, with so many wrong flowers. */
+  winBee(level: bee.BeeRound, misses: number): Result<bee.BeeResult>;
   // ── El secreto del Faro (core/campaign.ts) ──
   /** The next chapter's opening was seen: its first step begins. */
   startChapter(): Result<{ chapter: number }>;
@@ -784,6 +787,7 @@ export function createGame(opts: GameOptions): Game {
     buyGlass: id => mine('buyGlass', (s, ctx, pid) => aguas.buyGlass(s, ctx, pid, id), true),
     chooseGlass: id => mine('chooseGlass', (s, ctx, pid) => aguas.chooseGlass(s, ctx, pid, id)),
     tryRecipe: drink => mine('tryRecipe', (s, ctx, pid) => aguas.tryRecipe(s, ctx, pid, drink), true),
+    winBee: (level, misses) => mine('winBee', (s, ctx, pid) => bee.winBee(s, ctx, pid, level, misses), true),
     startChapter: () => mine('startChapter', (s, ctx, pid) => campaign.startChapter(s, ctx, pid), true),
     storyReach: what => mine('storyReach', (s, ctx, pid) => campaign.storyReach(s, ctx, pid, what), true),
     storyPick: i => mine('storyPick', (s, ctx, pid) => campaign.storyPick(s, ctx, pid, i), true),

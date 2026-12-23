@@ -4,6 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { dailyGift, dayProgress, ownTasks, questLog, streakInfo, type LifeRow, type OwnTasksInfo } from '../../core/selectors';
+import { isBoostQuest } from '../../core/quests';
 import type { IslandQuest, LifeQuest, StudyQuest, TaskId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
@@ -238,7 +239,7 @@ function QuestsScreen({ props, close }: ScreenComponentProps<'quests'>) {
       <div class="s-quests__mood">
         <p class="s-quests__mood-title">{mood}</p>
         <p class="s-quests__mood-sub">
-          {prog.total ? `${prog.settled} de ${prog.total} ${dayWord}` : 'Hoy puedes jugar libre'}
+          {(prog.ready || prog.claimed) && study.some(q => q.status === 'open' && isBoostQuest(q)) ? 'Lo que queda es extra.' : prog.total ? `${prog.settled} de ${prog.total} ${dayWord}` : 'Hoy puedes jugar libre'}
         </p>
       </div>
       <div class="s-quests__chips">

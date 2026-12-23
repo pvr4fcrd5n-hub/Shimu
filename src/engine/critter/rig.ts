@@ -86,6 +86,8 @@ export interface OutfitPart {
   hold?: 'front' | 'up' | 'low';
   /** A tail to wear: takes the place of its own and wags like it (tail space: base at the origin, growing toward -z). */
   tail?: { g: Geo; at: V3; rot?: V3 };
+  /** Something on its own tail, in the same space (a medal, a bow). */
+  onTail?: Geo;
   /** Little wings that buzz: one side, in its own space (root at the origin). They are see-through. */
   wing?: (side: 1 | -1) => { g: Geo; at: V3; rot?: V3 };
   /** A wide skirt (root space) that hangs from height `y`: it opens when its owner spins and swings when it turns. */
@@ -272,6 +274,8 @@ export class Critter {
   speed = 0;
   /** 0..1 excitement: tail wags, more bounce. */
   happy = 0;
+  /** Lifts the tail (rad), whatever else it is doing: a tail that beats time. */
+  tailBeat = 0;
   /** Extra scale multiplier (studio previews). */
   readonly scale: number;
   def: SpeciesDef;
@@ -535,6 +539,7 @@ export class Critter {
       const worn = o.back?.tail;
       const place = worn ? { ...worn, at: [worn.at[0], worn.at[1], worn.at[2] - (o.body?.outline ? Math.max(0, reach(o.body.outline, worn.at[1]) - 0.21) : 0)] as V3 } : def.tail?.(g, c, look.marking) ?? null;
       if (worn) g.merge(worn.g);
+      if (place && o.back?.onTail) g.merge(o.back.onTail);
       this.tailPivot.visible = !!worn || (!!place && !o.back?.hideTail && !o.body?.hideTail);
       if (place) {
         this.tailPivot.position.set(place.at[0], (place.at[1] - DIM.hipY) * BH, place.at[2] * BW);
@@ -564,7 +569,7 @@ export class Critter {
     }
 
     // face
-    this.face.fit(def, look, H, c, luminance(look.fur) < 0.12);
+    this.face.fit(def, look, H, c, luminance(def.eyesOn === 'accent' ? look.accent : look.fur) < 0.12);
     this.face.set(CALM);
     if (this.blob) this.blob.scale.setScalar(def.hover ? 0.2 : 0.3);
   }
@@ -584,6 +589,25 @@ export class Critter {
   faceXf(): Xf {
     const h = this.def.head, f = this.def.face;
     return { at: [0, h.y + f.eyeY, h.z], s: [f.eyeX / DIM.eyeX, 1, h.c / DIM.skull.c] };
+  }
+
+  /** Where a part of its body is, in the world (the lessons point at it): the middle of an ear, of an arm, the tip of a foot… */
+  spot(part: 'head' | 'eye' | 'ear' | 'nose' | 'mouth' | 'tummy' | 'arm' | 'hand' | 'leg' | 'foot' | 'tail', side: 1 | -1, out: THREE.Vector3): THREE.Vector3 {
+    const h = this.def.head, f = this.def.face, on = (g: THREE.Object3D, x: number, y: number, z: number): THREE.Vector3 => g.localToWorld(out.set(x, y, z));
+    this.root.updateMatrixWorld(true);
+    switch (part) {
+      case 'head': return on(this.head, 0, h.y, h.z);
+      case 'eye': return on(this.head, side * f.eyeX, h.y + f.eyeY, h.z + h.c * 0.9);
+      case 'nose': return on(this.head, 0, h.y + f.noseY, h.z + h.c);
+      case 'mouth': return this.mouthAt(out);
+      case 'ear': { new THREE.Box3().setFromObject(side === 1 ? this.earL : this.earR).getCenter(out); return out; }
+      case 'tummy': return on(this.torso, 0, (0.222 - DIM.hipY) * (this.def.body?.h ?? 1), 0.17);
+      case 'arm': return on(side === 1 ? this.armL : this.armR, 0, -0.1, 0);
+      case 'hand': return on(side === 1 ? this.armL : this.armR, ...DIM.hand);
+      case 'leg': return on(side === 1 ? this.legL : this.legR, 0, -0.055, 0.02);
+      case 'foot': return on(side === 1 ? this.legL : this.legR, 0, -0.1, 0.05);
+      case 'tail': { new THREE.Box3().setFromObject(this.tail).getCenter(out); return out; }
+    }
   }
 
   /** Where its mouth is, in the world. */
@@ -1053,7 +1077,7 @@ export class Critter {
     }
     const wagFast = this.happy > 0.5 && def.wag ? Math.sin(t * 17) * 0.55 : 0;
     const ta = this.tailSpring.step(clamp(-turn * 0.12, -0.6, 0.6), dt);
-    this.tailPivot.rotation.set(this.tailRest.x + clamp(vy * 0.1, -0.3, 0.3) - P.sit * 0.5 + P.tail, this.tailRest.y + ta + P.wag + wagFast, this.tailRest.z);
+    this.tailPivot.rotation.set(this.tailRest.x + clamp(vy * 0.1, -0.3, 0.3) - P.sit * 0.5 + P.tail + this.tailBeat, this.tailRest.y + ta + P.wag + wagFast, this.tailRest.z);
 
     if (this.outfit.body?.skirt) {
       const whirl = dt > 0 ? (P.spin - this.prevSpin) / dt : 0, w = clamp((Math.abs(whirl) > 40 ? 0 : whirl) + turn, -14, 14);

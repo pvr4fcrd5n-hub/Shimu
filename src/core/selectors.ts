@@ -19,7 +19,7 @@ import { OUTFIT_SLOTS } from './types';
 import { getProfile, shopTierOf } from './common';
 import { levelGiftItem, levelProgress, type LevelProgress } from './economy';
 import {
-  DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, passesLeft, sortTasks, storedDayTrusted, studyQuestCount, type DayCompleteStatus,
+  DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, isBoostQuest, passesLeft, sortTasks, storedDayTrusted, studyQuestCount, type DayCompleteStatus,
 } from './quests';
 import { canHitPinata, fiestaActive, islandViews, plotView, roscaAvailable, spawnItem, type IslandView, type PlotView, type SpawnInput, type SpawnView } from './world';
 import {
@@ -65,6 +65,7 @@ import { here } from './arrive';
 import { giverOf } from './surprise';
 import { giftShelf, giftsLeft, giftsWaiting, siblingsWaiting, thanked, thanksText, wrapFor, type GiftRow, type WaitingGift } from './gifts';
 import { aguasInfo, type AguasInfo } from './aguas';
+import { beeInfo, type BeeInfo } from './bee';
 import { grapesInfo, type GrapesInfo } from './grapes';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
 import { storyBook, storyNow, type StoryBook, type StoryNow } from './campaign';
@@ -304,7 +305,7 @@ export function dayProgress(save: SaveFile, env: SelectorEnv, pid: ProfileId): D
   const settled = st.done + st.pending + st.passed;
   return {
     settled, total: st.total, pct: st.total ? settled / st.total : 0,
-    ready: st.ready, claimed: st.claimed, ownOpen: st.open - st.neededOpen, today: p.history[env.day] ?? null,
+    ready: st.ready, claimed: st.claimed, ownOpen: st.open - st.neededOpen - st.extraOpen, today: p.history[env.day] ?? null,
   };
 }
 
@@ -400,6 +401,8 @@ export interface StudyCard {
   grade: number | null;
   /** What it pays when open; what it paid when done. */
   reward: Reward;
+  /** A "Refuerzo" of today: a lesson more of a subject, on top of the plan. */
+  extra: boolean;
   /** The quest itself (for `finishStudy(quest.id, …)` and `learning.buildSession(profile, quest, …)`). */
   quest: StudyQuest;
 }
@@ -432,7 +435,7 @@ export function studyToday(save: SaveFile, env: SelectorEnv, pid: ProfileId): St
       npc: q.npc, npcName: npc?.name ?? '', status: q.status,
       stars: q.status === 'done' && q.result ? q.result.stars : null,
       grade: q.status === 'done' && q.result && typeof q.result.grade === 'number' ? q.result.grade : null,
-      reward: q.reward, quest: q,
+      reward: q.reward, extra: isBoostQuest(q), quest: q,
     };
   });
   const used = current ? p.day.extraSessions : 0;
@@ -1623,6 +1626,8 @@ export interface ChildOverview {
     ready: boolean;
     /** Own goals ("Mis metas") still open: part of `open`, never block Día completo. */
     ownOpen: number;
+    /** Lessons of the "Refuerzo" still open: the same. */
+    extraOpen: number;
   };
   /** The last 7 game days, oldest first (summary null = the app was not opened that day). */
   last7: { day: DayKey; summary: DaySummary | null }[];
@@ -1646,7 +1651,7 @@ export function parentOverview(save: SaveFile, env: SelectorEnv): ChildOverview[
     });
     return {
       id, name: p.name, level: p.level, pearls: p.wallet.pearls, stars: p.wallet.stars, streak: p.streak.current,
-      today: { done: st.done, pending: st.pending, passed: st.passed, open: st.open, total: st.total, claimed: st.claimed, ready: st.ready, ownOpen: st.open - st.neededOpen },
+      today: { done: st.done, pending: st.pending, passed: st.passed, open: st.open, total: st.total, claimed: st.claimed, ready: st.ready, ownOpen: st.open - st.neededOpen - st.extraOpen, extraOpen: st.extraOpen },
       last7,
       stars7: last7.reduce((n, d) => n + (d.summary?.stars ?? 0), 0),
       pendingApprovals: approvalsAll.filter(a => a.profileId === id).length,
@@ -1796,6 +1801,12 @@ export function aguas(save: SaveFile, env: SelectorEnv, pid: ProfileId): AguasIn
   return p ? aguasInfo(p, env.day) : null;
 }
 
+/** La abejita que deletrea: the jars with their stars, the level that comes next, today's prize and the contest. */
+export function bee(save: SaveFile, env: SelectorEnv, pid: ProfileId): BeeInfo | null {
+  const p = getProfile(save, pid);
+  return p ? beeInfo(p, env.day) : null;
+}
+
 // ───────────── Mi mascota ─────────────
 
 export interface PetInfo {
@@ -1874,6 +1885,9 @@ export interface StoryInfo {
   id: string;
   title: string;
   english: string;
+  /** A book in English: `title` is English too, and `spanish` says what it means. */
+  lang: 'en' | null;
+  spanish: string | null;
   level: StoryMeta['level'];
   cover: StoryMeta['cover'];
   /** Level 4: how many chapters, and who is in it ('Con {a} y {b}'). */
@@ -1899,6 +1913,8 @@ export interface StoryInfo {
 export interface ShelfInfo {
   id: string;
   name: string;
+  /** Its books are in English (Miss Robin's shelf). */
+  lang: 'en' | null;
   prize: ItemId;
   prizeName: string;
   prizeWon: boolean;
@@ -1943,14 +1959,14 @@ export function library(save: SaveFile, env: SelectorEnv, pid: ProfileId): Libra
       const open = storyOpen(p, env.data, x.id);
       const parts = x.parts ?? 0, before = Math.max(0, parts - 1), done = Math.min(before, chaptersDone(p, x.id));
       return {
-        id: x.id, title: x.title, english: x.english, level: x.level, cover: x.cover, parts, starring: x.starring ?? null, mark: p.library?.marks[x.id] ?? null, open, wild: !open,
+        id: x.id, title: x.title, english: x.english, lang: x.lang ?? null, spanish: x.spanish ?? null, level: x.level, cover: x.cover, parts, starring: x.starring ?? null, mark: p.library?.marks[x.id] ?? null, open, wild: !open,
         chapterPays: times === 0 && done < before ? { ...CONFIG.library.chapter } : null, chaptersPaid: times ? parts : done,
         times, last: r?.last ?? null, right: r?.right ?? 0, of: r?.of ?? 0, pays: payFor(p, x, env.day),
       };
     });
     const read = stories.filter(x => x.times > 0).length;
     out.shelves.push({
-      id: sh.id, name: sh.name, prize: sh.prize, prizeName: itemOf(env, sh.prize)?.name ?? sh.prize,
+      id: sh.id, name: sh.name, lang: sh.lang ?? null, prize: sh.prize, prizeName: itemOf(env, sh.prize)?.name ?? sh.prize,
       prizeWon: !!p.library?.prizes.includes(sh.id), read, total: stories.length, stories,
     });
     out.read += read;

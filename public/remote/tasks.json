@@ -169,6 +169,14 @@
       "title": "New English lessons!",
       "body": "Hello! ¡Hola! En mi salón hay lecciones nuevas de inglés. Primero repasamos lo más importante: colores, números y saludos. Después vienen sonidos que se parecen mucho, lecturas cortitas con dibujos y frases para platicar. ¿Se te olvidó una palabra? No pasa nada: toca la bocina y la escuchas otra vez, las veces que quieras. Así aprendí a volar yo: un poquito cada día. Te dejo una cajita. See you soon!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-23",
+      "to": "all",
+      "from": "Miss Robin",
+      "title": "Books and a tiny hive!",
+      "body": "Hello! ¡Hola! Tula hizo lugar en la Biblioteca Mágica para un estante de cuentos en inglés. Escoge uno y ábrelo: yo te escucho desde el cojín. ¿No entiendes una página? Toca «¿Qué dice?» y te lo dice en español. ¡Y hay más! Junto al estanque hay una colmena chiquitita. Ahí vive Abecé, una abejita que adora las letras. ¡Bzz! Ve a saludarla y deletrea palabras con ella. Te dejo una cajita. See you soon!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

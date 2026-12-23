@@ -9,7 +9,8 @@ import type { Choice, ChoiceLike, Lang, Passage, Question, Speak, TeachCard } fr
 import type { Rng } from '../ctx';
 import { BLANK } from './validate';
 import { chatLine, sheetText, type SheetGap } from './sheet';
-import { plainTwin, speechText } from './words';
+import { plainTwin, speechText, unstar } from './words';
+import { bilingual, type TargetWords } from './bilingual';
 
 export type Presentation =
   /** `options` in display order; `order[d]` = original index of the option shown at position d. */
@@ -166,25 +167,30 @@ export function memoryMatch(p: Extract<Presentation, { type: 'memory' }>, d1: nu
 
 // ───────────── read aloud ─────────────
 
-export interface Langs { promptLang: Lang; targetLang: Lang }
+export interface Langs {
+  promptLang: Lang; targetLang: Lang;
+  /** The words of `targetLang` (`LearningEngine.targetWords`): inside a text in `promptLang` they are read in their own language. */
+  lexicon?: TargetWords | null;
+}
 
 export type SpeakTarget =
   | { prompt: Question }
   | { option: ChoiceLike }
   /** `sheet`: what the gaps of the text show now (`RunStep.sheet`); without it every gap is a pause. */
   | { passage: Passage; sheet?: readonly SheetGap[] }
-  | { teach: TeachCard };
-
-/**
- * A teach card's text without the stars that mark the letters to notice (`*d*rum` → `drum`). A lone star, or
- * one with a space inside it (`2 * 3 * 4`), stays.
- */
-export const unstar = (text: string): string => text.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, '$1');
+  | { teach: TeachCard }
+  /** An explanation or a hint. */
+  | { note: string };
 
 const say = (text: string, lang: Lang): Speak[] => {
   const t = speechText(text, lang);
   return t ? [{ text: t, lang }] : [];
 };
+
+/** A text that may be in `promptLang` with words of `targetLang` in it. */
+const mixed = (text: string, lang: Lang, langs: Langs): Speak[] => (langs.lexicon && lang === langs.promptLang && lang !== langs.targetLang
+  ? bilingual(text, lang, langs.targetLang, langs.lexicon) : say(unstar(text), lang));
+const bare = (s: Speak): string => `${s.lang}:${s.text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`;
 
 /** The choices of a question that say something when they are touched (the ones with a `say` of their own). */
 export function spokenChoices(q: Question): ChoiceLike[] {
@@ -200,16 +206,20 @@ export function spokenChoices(q: Question): ChoiceLike[] {
  *  option  → `choice.say`, else its text in targetLang (pictures alone: nothing);
  *  passage → its title and text in `passage.lang ?? targetLang` (a chat: one piece per line, without the
  *            names; a gap of a sheet: its word once it shows one, else a short pause);
- *  teach   → title and text in `card.lang ?? promptLang`, `say`, then the example in targetLang.
+ *  teach   → title and text in `card.lang ?? promptLang`, `say`, then the example in targetLang;
+ *  note    → the text in promptLang.
+ * With `langs.lexicon`, a text in promptLang is cut where it changes language ("Pen es pluma": bilingual.ts).
  * Texts are cleaned for speech (a teach card's stars are not read; × → "por"/"times", blanks, emoji removed).
  */
 export function speakOf(target: SpeakTarget, langs: Langs): Speak[] {
   if ('prompt' in target) {
     const q = target.prompt;
-    const out = say(q.prompt, q.lang ?? langs.promptLang);
+    const out = mixed(q.prompt, q.lang ?? langs.promptLang, langs);
     if (q.type === 'fill') out.push(...say(q.text, langs.targetLang));
-    if (q.say) out.push(...say(q.say.text, q.say.lang));
-    return out;
+    const heard = q.say ? say(q.say.text, q.say.lang) : [];
+    // "¿Cuál rima con box?" already ends with the word: it is said once
+    if (heard.length === 1 && out.length > 1 && bare(out[out.length - 1]) === bare(heard[0])) out.pop();
+    return [...out, ...heard];
   }
   if ('option' in target) {
     const c = normalizeChoice(target.option);
@@ -223,11 +233,12 @@ export function speakOf(target: SpeakTarget, langs: Langs): Speak[] {
     const parts = p.style === 'chat' ? text.split('\n').map(l => chatLine(l)?.text ?? l) : [text];
     return [...(p.title ? say(p.title, lang) : []), ...parts.flatMap(t => say(t, lang))];
   }
+  if ('note' in target) return mixed(target.note, langs.promptLang, langs);
   const t = target.teach;
   const lang = t.lang ?? langs.promptLang;
   return [
-    ...(t.title ? say(unstar(t.title), lang) : []),
-    ...say(unstar(t.text), lang),
+    ...(t.title ? mixed(t.title, lang, langs) : []),
+    ...mixed(t.text, lang, langs),
     ...(t.say ? say(t.say.text, t.say.lang) : []),
     ...(t.example ? say(unstar(t.example), langs.targetLang) : []),
   ];

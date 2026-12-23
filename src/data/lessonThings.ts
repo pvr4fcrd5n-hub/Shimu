@@ -31,9 +31,17 @@ export interface LessonThing {
   ask?: Readonly<Record<string, number | string>>;
   /** By itself, only this much of it from the top is framed (the balloon without its long string). */
   top?: number;
+  /** The same from its feet up (the legs of somebody). */
+  low?: number;
+  /** A part of the body: somebody of the lessons, with a ring of light round it and an arrow (src/engine/lesson/body.ts). */
+  body?: BodyPart;
 }
 
+/** The parts of the body that a picture can point at. */
+export type BodyPart = 'head' | 'eyes' | 'eye' | 'ears' | 'ear' | 'nose' | 'mouth' | 'tummy' | 'arms' | 'arm' | 'hands' | 'hand' | 'legs' | 'leg' | 'feet' | 'foot' | 'tail';
+
 const item = (id: ItemId, en: string, es: string, more: Partial<LessonThing> = {}): LessonThing => ({ en, es, item: id, ...more });
+const part = (body: BodyPart, en: string, es: string): LessonThing => ({ en, es, body });
 const made = (model: string, en: string, es: string, more: Partial<LessonThing> = {}): LessonThing => ({ en, es, model, ...more });
 
 export const LESSON_THINGS: Readonly<Record<string, LessonThing>> = {
@@ -53,7 +61,7 @@ export const LESSON_THINGS: Readonly<Record<string, LessonThing>> = {
   rocking_horse: item('fu_rocking_horse', 'rocking horse', 'caballito'), music_box: item('fu_music_box', 'music box', 'cajita de música'), tea_set: item('fu_tea_set', 'tea set', 'juego de té'),
   hammock: item('fu_hammock', 'hammock', 'hamaca'), piggy_bank: item('fu_piggy', 'piggy bank', 'alcancía'), gifts: item('fu_gifts', 'gifts', 'regalos'), treasure_chest: item('fu_treasure_chest', 'treasure chest', 'cofre'),
   // ── outside ──
-  tree: made('wo_tree', 'tree', 'árbol'), apple_tree: item('ga_tree', 'apple tree', 'manzano'), pine_tree: made('wo_pine', 'pine tree', 'pino'), palm_tree: made('palm', 'palm tree', 'palmera', { size: 0.74 }),
+  tree: made('wo_tree', 'tree', 'árbol'), apple_tree: item('ga_tree', 'apple tree', 'manzano'), pine_tree: made('wo_pine', 'pine tree', 'pino'), christmas_tree: made('wo_xmas', 'Christmas tree', 'árbol de Navidad'), palm_tree: made('palm', 'palm tree', 'palmera', { size: 0.74 }),
   bush: made('wo_bush', 'bush', 'arbusto'), flowers: item('ga_tulips', 'flowers', 'flores'), sunflowers: item('ga_sunflowers', 'sunflowers', 'girasoles'), roses: item('ga_rosebush', 'roses', 'rosal'),
   bench: item('ga_bench', 'bench', 'banca'), slide: item('ga_slide', 'slide', 'resbaladilla'), swing: item('ga_swing', 'swing', 'columpio'), sandbox: item('ga_sandbox', 'sandbox', 'arenero'),
   trampoline: item('ga_trampoline', 'trampoline', 'brincolín'), fountain: item('ga_fountain', 'fountain', 'fuente'), pond: item('ga_pond', 'pond', 'estanque', { ask: { duck: 0 } }),
@@ -105,6 +113,24 @@ export const LESSON_THINGS: Readonly<Record<string, LessonThing>> = {
   museum: made('wo_museum', 'museum', 'museo'), movie_theater: made('wo_movie_theater', 'movie theater', 'cine'), restaurant: made('wo_restaurant', 'restaurant', 'restaurante'), fire_station: made('wo_fire_station', 'fire station', 'estación de bomberos'), toy_store: made('wo_toy_store', 'toy store', 'juguetería'), barn: made('wo_barn', 'barn', 'granero'), farm: made('wo_farm', 'farm', 'granja'), castle: made('wo_castle', 'castle', 'castillo'),
   bridge: made('wo_bridge', 'bridge', 'puente'), cave: made('wo_cave', 'cave', 'cueva'), fence: made('wo_fence', 'fence', 'cerca'), mailbox: made('wo_mailbox', 'mailbox', 'buzón'), traffic_light: made('wo_traffic_light', 'traffic light', 'semáforo'), bus_stop: made('wo_bus_stop', 'bus stop', 'parada del camión'),
   sun: made('wo_sun', 'sun', 'sol'), moon: made('wo_moon', 'moon', 'luna'), cloud: made('wo_cloud', 'cloud', 'nube'), rain: made('wo_rain', 'rain', 'lluvia'), rainbow: made('wo_rainbow', 'rainbow', 'arcoíris'), snowman: made('wo_snowman', 'snowman', 'mono de nieve'), haystack: made('wo_haystack', 'hay', 'paja'), corn: made('wo_corn', 'corn', 'maíz'),
+  // ── the basics: the body ──
+  head: part('head', 'head', 'cabeza'), eyes: part('eyes', 'eyes', 'ojos'), eye: part('eye', 'eye', 'ojo'), ears: part('ears', 'ears', 'orejas'), ear: part('ear', 'ear', 'oreja'), nose: part('nose', 'nose', 'nariz'), mouth: part('mouth', 'mouth', 'boca'),
+  tummy: part('tummy', 'tummy', 'panza'), arms: part('arms', 'arms', 'brazos'), arm: part('arm', 'arm', 'brazo'), hands: part('hands', 'hands', 'manos'), hand: part('hand', 'hand', 'mano'),
+  legs: part('legs', 'legs', 'piernas'), leg: part('leg', 'leg', 'pierna'), feet: part('feet', 'feet', 'pies'), foot: part('foot', 'foot', 'pie'), tail: part('tail', 'tail', 'cola'),
+  // ── the basics: more clothes, and the bathroom (src/engine/models/lesson/base_things.ts) ──
+  pants: made('wo_pants', 'pants', 'pantalón'), skirt: made('wo_skirt', 'skirt', 'falda'), gloves: made('wo_gloves', 'gloves', 'guantes'), jacket: item('o_jacket', 'jacket', 'chamarra'), coat: item('o_coat_sky', 'coat', 'abrigo'), scarf: item('o_scarf_rainbow', 'scarf', 'bufanda'),
+  pajamas: item('o_pajama_stripes', 'pajamas', 'pijama'), sandals: item('o_sandals_sand', 'sandals', 'sandalias'), sunglasses: item('o_shades_sea', 'sunglasses', 'lentes de sol'), watch: made('wo_watch', 'watch', 'reloj de pulsera'),
+  bathtub: made('wo_bathtub', 'bathtub', 'tina'), toilet: made('wo_toilet', 'toilet', 'excusado'), towel: made('wo_towel', 'towel', 'toalla'), tooth: made('wo_tooth', 'tooth', 'diente'),
+  // ── the basics: short words that are easy to draw ──
+  bone: made('wo_bone', 'bone', 'hueso'), cube: made('wo_cube', 'cube', 'cubo'), pen: made('wo_pen', 'pen', 'pluma', { held: true }), pot: made('wo_pot', 'pot', 'olla'), map: made('wo_map', 'map', 'mapa', { held: true }), web: made('wo_web', 'web', 'telaraña'),
+  ship: made('wo_ship', 'ship', 'barco grande'), helicopter: made('wo_helicopter', 'helicopter', 'helicóptero'), rocket: made('wo_rocket', 'rocket', 'cohete'),
+  // ── the basics: more food (src/engine/models/lesson/base_food.ts) ──
+  water: made('wo_water', 'water', 'agua'), loaf: made('wo_loaf', 'bread', 'pan'), chicken: made('wo_chicken', 'chicken', 'pollo'), rice: made('wo_rice', 'rice', 'arroz'), beans: made('wo_beans', 'beans', 'frijoles'), salad: made('wo_salad', 'salad', 'ensalada'),
+  tomato: made('wo_tomato', 'tomato', 'jitomate'), potato: made('wo_potato', 'potato', 'papa'), lemon: made('wo_lemon', 'lemon', 'limón'), grapes: made('wo_grapes', 'grapes', 'uvas'), pear: made('wo_pear', 'pear', 'pera'), watermelon: made('wo_watermelon', 'watermelon', 'sandía'),
+  chips: made('wo_chips', 'chips', 'papitas'), taco: made('wo_taco', 'taco', 'taco', { held: true }), butter: made('wo_butter', 'butter', 'mantequilla'),
+  // ── the basics: the weather and the seasons (src/engine/models/lesson/weather.ts) ──
+  snow: made('wo_snow', 'snow', 'nieve'), wind: made('wo_wind', 'wind', 'viento'), storm: made('wo_storm', 'storm', 'tormenta'), leaves: made('wo_leaves', 'leaves', 'hojas'),
+  spring: made('wo_spring', 'spring', 'primavera'), summer: made('wo_summer', 'summer', 'verano'), fall: made('wo_fall', 'fall', 'otoño'), winter: made('wo_winter', 'winter', 'invierno'),
 };
 
 /** Somebody of the lessons: always the same look, so a child gets to know them. */
@@ -143,8 +169,8 @@ export const LESSON_PEOPLE: Readonly<Record<string, LessonPerson>> = {
 };
 
 /** Checked by the validator of the packs (the core cannot import this file: it gets the lists). */
-export const LESSON_PLACES: readonly PicturePlace[] = ['park', 'forest', 'farm', 'beach', 'street', 'bedroom', 'living', 'kitchen', 'classroom', 'stage', 'map', 'plain'];
+export const LESSON_PLACES: readonly PicturePlace[] = ['park', 'forest', 'farm', 'beach', 'street', 'bedroom', 'living', 'kitchen', 'classroom', 'stage', 'map', 'plain', 'bathroom', 'snow'];
 export const LESSON_ACTS: readonly PictureAct[] = [
   'stand', 'wave', 'cheer', 'point', 'walk', 'run', 'jump', 'sit', 'sleep', 'think', 'sad', 'angry', 'laugh', 'surprise', 'read', 'write', 'paint', 'sing', 'dance', 'guitar', 'drum',
-  'eat', 'drink', 'kick', 'catch', 'swim', 'fish', 'water', 'kite', 'photo', 'phone', 'carry', 'climb', 'cook',
+  'eat', 'drink', 'kick', 'catch', 'swim', 'fish', 'water', 'kite', 'photo', 'phone', 'carry', 'climb', 'cook', 'raise', 'clap', 'listen', 'shh', 'brush', 'wash',
 ];

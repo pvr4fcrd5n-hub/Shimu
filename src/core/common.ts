@@ -1,7 +1,7 @@
 /** Small shared helpers for the logic modules (profile lookup, inventory, summaries, counters). */
 import { CONFIG } from './config';
 import type { Ctx } from './ctx';
-import type { DayKey, DaySummary, ItemDef, ItemId, Profile, ProfileId, SaveFile } from './types';
+import type { DayKey, DaySummary, ItemDef, ItemId, Profile, ProfileId, Quest, SaveFile } from './types';
 import { placedCount } from './room';
 import { inSeason } from './util/time';
 
@@ -31,6 +31,19 @@ export function summaryFor(p: Profile, day: DayKey): DaySummary {
   return s;
 }
 
+export const BOOST_ID = ':refuerzo:';
+/**
+ * Is this a "Refuerzo" of its day (a lesson more of one subject, on top of the plan)? Its id says so: nothing new
+ * is saved, and to an older version it is a lesson like the others. It pays like them; Día completo never needs it.
+ */
+export const isBoostQuest = (q: Pick<Quest, 'id' | 'kind'>): boolean => q.kind === 'study' && q.id.includes(BOOST_ID);
+
+/**
+ * `Profile.stats` key: the number the next "Refuerzo" of a day may use, so an id is never used twice in the day even after
+ * its lesson was removed: the day (days since 2000) × 1000 + the number.
+ */
+export const BOOST_NEXT_STAT = 'study:refuerzo:next';
+
 /** Recompute today's quest counts in the history summary from the day's quest list. */
 export function syncDaySummary(p: Profile): void {
   if (!p.day.day) return;
@@ -38,7 +51,8 @@ export function syncDaySummary(p: Profile): void {
   const own = p.day.quests.filter(q => q.day === p.day.day);
   s.lifeTotal = own.filter(q => q.kind === 'life').length;
   s.lifeDone = own.filter(q => q.kind === 'life' && q.status === 'done').length;
-  s.studyTotal = own.filter(q => q.kind === 'study').length;
+  // the "Refuerzo" counts once it is done: left open, it never makes the day less whole
+  s.studyTotal = own.filter(q => q.kind === 'study' && (q.status === 'done' || !isBoostQuest(q))).length;
   s.studyDone = own.filter(q => q.kind === 'study' && q.status === 'done').length;
   s.islandDone = own.filter(q => q.kind === 'island' && q.status === 'done').length;
   s.complete = p.day.completeClaimed;

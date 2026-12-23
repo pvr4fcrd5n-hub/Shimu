@@ -14,7 +14,8 @@ import { addDays } from '../../src/core/util/time';
 function rig(): Harness {
   const learning = createLearning(shippedPacks());
   const h = createHarness({ profiles: 1, learning });
-  h.run(s => { s.family.options.maxStudyQuestsPerDay = 5; });
+  // (the lessons of the plan alone: the "Refuerzo" has its own file, boost.test.ts)
+  h.run(s => { s.family.options.maxStudyQuestsPerDay = 5; s.profiles[h.pid()]!.study.boost = 'none'; });
   // offer the packs (the day's study quests are planned now), then give the player some history:
   // every skill of the first two units seen, due today, so each pack has several lessons to deal
   h.run((s, ctx) => offerAndPlan(s, ctx, h.pid()));

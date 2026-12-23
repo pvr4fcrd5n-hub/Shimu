@@ -267,6 +267,8 @@ const MORE: ItemDef[] = [
   fu('fu_camp_lamp', 'fu_camp_lamp', 'Lámpara Dormilona', ['#FFB26B', '#8E7BD0', '#FFF0D6'], 3, { sources: ['quest'], desc: 'La lámpara que ronca.' }),
   fu('fu_camp_faro', 'fu_camp_faro', 'Farito con Niebla', ['#FFF6E4', '#F08FB4', '#E6EEFC'], 4, { sources: ['quest'], desc: 'Su luz se ve porque hay niebla. ¡Gracias, Bruma!' }),
   fu('fu_moon_mirror', 'fu_moon_mirror', 'Espejo de Luna', ['#D9DAF0', '#8FB4EC'], 4, { sources: ['friend'], desc: 'A veces el cristal ondula. ¿Lo viste?' }),
+  // ── and the eight Cuentos en inglés, with Miss Robin ──
+  fu('fu_reading_nest', 'fu_reading_nest', 'Nido para Leer', ['#D9A86C', '#8CCBEE', '#FFB3CF'], 4, { sources: ['friend'], desc: 'Regalo de Miss Robin. Siéntate, prende la flor y lee otro.' }),
   // ── the prize of the Cine Luciérnaga: every film of the ticket seen ──
   fu('fu_projector', 'fu_projector', 'Proyector de Luciérnagas', ['#8E7FD2', '#FFE8A3'], 3, { sources: ['friend'], desc: 'Premio del Cine Luciérnaga. Llena tu piso de estrellas.' }),
   // ── Las doce uvas: the prize of the third day ──

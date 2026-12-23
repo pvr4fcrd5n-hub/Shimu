@@ -43,12 +43,15 @@ export type { SpotService };
  *           the crystals, the alley and the sky (`chimeTap`, `bowlGo`). Driven by `spotGame(game, cue)`
  * gift      the wrapping table (Regalos): the player behind it, a present in the middle, made for a sibling or
  *           opened (`setGift`). A tap on it is `giftTouch`. Driven by `gift(cue)`
+ * bee       La abejita que deletrea: a garden as a bee sees it, with a flower for each letter, the honeycomb where the
+ *           word is written, its picture and the jar of honey (`setBee`). A tap on any of them is `beeTap`. Driven
+ *           by `bee(cue)`
  * photo     Modo foto: the player where they stand, and whoever they invite, in a row that always faces the
  *           camera, which comes down to the height of their eyes (`setPhoto`). A finger goes round them, two
  *           fingers come closer, a tap on somebody gives them another pose (`photoTap`). `snapPhoto` takes it
  * paused    stop simulating/rendering (a full-screen panel covers the world)
  */
-export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'spotgame' | 'gift' | 'photo' | 'paused';
+export type WorldMode = 'explore' | 'dialogue' | 'wardrobe' | 'creator' | 'lesson' | 'cinematic' | 'room' | 'fishing' | 'pet' | 'brew' | 'library' | 'cinema' | 'wheel' | 'race' | 'story' | 'spotgame' | 'gift' | 'bee' | 'photo' | 'paused';
 
 export type InteractTarget =
   | { kind: 'npc'; id: NpcId }
@@ -229,7 +232,7 @@ export interface PetLook {
 /** Who is on the reader's cushion, and in the stories' "you" and "pet". */
 export interface LibraryShow {
   /** The stories on the shelf: they fly round the hall. */
-  books: { id: string; cover: StoryMeta['cover']; read: boolean }[];
+  books: { id: string; cover: StoryMeta['cover']; read: boolean; /** It is in English. */ en?: boolean }[];
   you: { avatar: AvatarSpec; outfit: EquippedOutfit } | null;
   pet: { look: CritterLook; outfit: EquippedOutfit } | null;
   /** Who plays the family of the Cuentos de Lunaria (their stories say 'a', 'b', 'bro'…). */
@@ -243,8 +246,9 @@ export interface LibraryShow {
  *   pick    this book comes to the front and shows its cover
  *   open    it lands on the cloud and opens, as a pop-up book, at `page` (1 when absent)
  *   page    a leaf turns and another scene stands up
- *   point   a word of the text was tapped: whatever it names on the page jumps
+ *   point   a word of the text was tapped (`word`: in English): whatever it names on the page jumps
  *   cheer   the page, the player and Tula celebrate
+ * With a book in English, Miss Robin takes Tula's cushion.
  */
 export type LibraryCue =
   | { op: 'shelf' }
@@ -576,6 +580,12 @@ export interface WorldEvents {
   visitor: { what: 'sleigh' | 'kings' | 'hello' };
   /** The wrapping table is on the screen (sent each time it opens; the first time it has to be built). */
   giftReady: void;
+  /** 'bee' mode: what was touched (told at once, when the finger comes down); what a cue started is over; and what is heard. */
+  beeTap: BeeTap;
+  beeMoment: BeeMoment;
+  beeSound: { what: BeeNoise; /** From the left or the right, −1 … 1. */ at: number; step: number; of: number };
+  /** The garden is on the screen (sent each time it opens; the first time it has to be built). */
+  beeReady: void;
   /** 'brew' mode, while stirring: the finger went round the pot by `by` turns (+ = to the right). */
   brewStir: { by: number };
   /** Secretos: something of a hidden surprise happened (see `SecretCue`). */
@@ -584,6 +594,44 @@ export interface WorldEvents {
   photoTap: { id: string; pose: PhotoPose };
   photoNear: { k: number };
 }
+
+// ───────────── La abejita que deletrea (src/engine/bee/*, src/core/bee.ts, src/data/beeWords.ts) ─────────────
+
+/** Who spells, and where: the garden by day, or at dusk with its lamps for the Gran Concurso. */
+export interface BeeTable { player: { avatar: AvatarSpec; outfit: EquippedOutfit }; contest: boolean }
+
+/**
+ * What the garden shows next. The UI owns the rules (src/ui/screens/Abeja.tsx); the world only shows, and tells with
+ * `beeMoment` when something that takes a while is over:
+ *   rest    nobody spells: flowers closed, comb empty, Abecé plays about. `jar`: what the jar holds, 0 … 1 (its lid off)
+ *   word    the next word: its picture comes up (behind a little curtain when `hidden`), its cells (with the letters
+ *           faint in them when `ghost`), and its flowers open, `petals[i]` on flower i → 'open' (about 1 s)
+ *   right   flower `petal` was the right one: it gives its pollen at once and Abecé takes it to cell `cell`. May be
+ *           sent faster than she flies: she hurries
+ *   wrong   flower `petal` shakes its head
+ *   hint    flower `petal` glows until it is touched or another cue comes (null = none does)
+ *   done    sent right after the last 'right' of a word. When its last letter is in its cell → 'spelled' (say the word
+ *           now); the cells shine, the picture dances (its curtain opens), and the honey goes into the jar up to `jar`
+ *           (0 … 1) → 'poured' (about 2 s after 'spelled')
+ *   full    the lid comes down on the jar and everybody is glad → 'full' (about 1.6 s)
+ *   say     the word is said again: its picture hops and Miss Robin says it
+ *   cheer   a little jump of joy of the player and Miss Robin
+ */
+export type BeeCue =
+  | { op: 'rest'; jar?: number }
+  | { op: 'word'; word: string; /** Its picture: a name of `LESSON_THINGS`. */ is: string; petals: readonly string[]; ghost: boolean; hidden: boolean }
+  | { op: 'right'; petal: number; cell: number }
+  | { op: 'wrong'; petal: number }
+  | { op: 'hint'; petal: number | null }
+  | { op: 'done'; jar: number }
+  | { op: 'full' }
+  | { op: 'say' }
+  | { op: 'cheer' };
+export type BeeMoment = 'open' | 'spelled' | 'poured' | 'full';
+/** A flower (only while it is open), the picture, Miss Robin or Abecé herself. */
+export type BeeTap = { what: 'petal'; petal: number } | { what: 'thing' | 'host' | 'abece' };
+/** Names of `audio.bee` (src/audio/sfxBee.ts). */
+export type BeeNoise = 'fly' | 'pluck' | 'place' | 'no' | 'hint' | 'up' | 'word' | 'loop' | 'drip' | 'lid' | 'shelf' | 'curtain';
 
 // ───────────── Modo foto (src/engine/world/photo.ts) ─────────────
 
@@ -876,6 +924,10 @@ export interface WorldApi {
   setGift(table: GiftTable): void;
   /** 'gift' mode: the next moment (see `GiftCue`). Ignored in other modes. */
   gift(cue: GiftCue): void;
+  /** Who spells in the garden, and by day or at dusk. Before 'bee' mode or during it. */
+  setBee(table: BeeTable): void;
+  /** 'bee' mode: the next moment (see `BeeCue`). Ignored in other modes. */
+  bee(cue: BeeCue): void;
   /** Modo foto: who is in the photo and how they stand. Before 'photo' mode or during it; a new pose or face is for everybody. */
   setPhoto(set: PhotoSet): void;
   /** How close: 0 = everybody small, with the place around them … 0.5 = the group fills it … 1 = the player's face. The camera eases to it. */

@@ -58,6 +58,7 @@ export function StudyList(_: { quests?: StudyQuest[] }) {
           return (
             <div key={c.key} class="s-quests__card s-study__card" style={{ animationDelay: `${Math.min(n++, 8) * 45}ms` }}>
               {c.mode === 'exam' && <span class="s-study__tag">Examen</span>}
+              {c.extra && <span class="s-study__tag is-extra">Refuerzo</span>}
               <QuestCard
                 icon={subjectIcon(c.subject)}
                 tone={subjectTone(c.subject)}

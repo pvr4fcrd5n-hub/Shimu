@@ -471,6 +471,13 @@ export const GEODE_PIECES: ItemDef[] = [
   piece('o_gem_crown', 'Corona de las Doce Gemas', 'gem_crown', [X.gold, P.cream], 4, { sources: ['friend'], desc: 'Regalo de Cuarzo. En cada pico brilla una gema que tú encontraste.' }),
 ];
 
+/** La abejita que deletrea: the 4th, the 8th and the 10th jar (CONFIG.bee.prizes). Never sold, never in a box. */
+export const BEE_PIECES: ItemDef[] = [
+  piece('o_wand_honey', 'Palito de Miel', 'wand_honey', ['#D9A066', '#FFB938'], 3, { sources: ['friend'], desc: 'Regalo de Abecé, por tus primeros cuatro frascos de miel.' }),
+  piece('o_pack_honeypot', 'Mochila de Miel', 'pack_honeypot', ['#FFE3A6', '#FFB938', P.cocoa], 3, { sources: ['friend'], desc: 'Regalo de Abecé. Huele a flores y a palabras nuevas.' }),
+  piece('o_crown_comb', 'Corona de Panal', 'crown_comb', ['#FFC93C', '#FF9F2E'], 4, { sources: ['friend'], desc: 'Regalo de Abecé. Brilla por tus diez frascos llenos.' }),
+];
+
 /** What "El secreto del Faro" gives (src/data/campaign). Never sold, never in a box. */
 export const STORY_PIECES: ItemDef[] = [
   piece('o_camp_hat', 'Gorra de Detective', 'hat_detective', ['#D9B48A', '#A8744E', P.berry], 3, { sources: ['quest'], desc: 'Era de la tía Casilda de Tula. Resolvió el caso del queso perdido.' }),
@@ -493,5 +500,6 @@ export const OUTFITS: ItemDef[] = [
   ...LIBRARY_PIECES,
   ...SECRET_PIECES,
   ...GEODE_PIECES,
+  ...BEE_PIECES,
   ...STORY_PIECES,
 ];

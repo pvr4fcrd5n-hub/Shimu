@@ -270,7 +270,8 @@ type CommandBody =
   | { t: 'letter'; letter: Letter }                            // parent letter, Cariñito, visit note, wrapped present, thank-you
   | { t: 'bonus'; stars: number; note?: string }               // parent: bonus stars
   | { t: 'profile'; name?: string; avatar?: AvatarSpec; stage?: ProfileStage }    // parent edits
-  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number };
+  | { t: 'study'; packs?: Record<PackId, 'all' | string[]>; sessionsPerDay?: number; questionsPerSession?: number;
+      now?: Record<PackId, boolean>; boost?: SubjectId | 'none'; boostLessons?: 1 | 2 };
                                                                // parent: study plan (the same patch `setStudyPlan` takes);
                                                                // the player's device re-plans today's open study quests
 ```
@@ -289,7 +290,8 @@ type CommandBody =
   lists is never forgotten to make room in `received` (else it would be applied again).
 - The text sent is the body plus `v` (the save version of the game that wrote it). A body with a
   NEWER `v` may be a kind this build does not know: it is not applied, not confirmed, and sets
-  `problem: 'update'`; it waits on the server until this device updates.
+  `problem: 'update'`; it waits on the server until this device updates. A `study` body with `boost` or `boostLessons` ("Refuerzo") says
+  `v` + 1 for that reason: older builds would drop it; a build that knows them reads exactly that one (`isNewerCommand`).
 - Commands wait on the server up to 60 days; the outbox holds at most 100. Ages that throw something
   away (outbox entries, parked progress) only count while the device clock is within a day of the
   server's `now`: a child setting the date months ahead must not make them expire.

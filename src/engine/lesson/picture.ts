@@ -30,7 +30,7 @@ export interface PictureAsk {
 const NEAR = 0.8;
 const DEG = Math.PI / 180;
 /** Seen from the front, thin and flat things show little: they stand a little turned. */
-const LOOK: Record<string, number> = { log: 32, car: 38, van: 38, truck: 40, bus: 40, tractor: 40, bike: 62, train: 48, plane: 40, boat: 24, cow: 38, horse: 40, pig: 38, sheep: 36, goat: 38, deer: 38, dog: 32, cat: 28, fox: 36, wolf: 38, bear: 24, skunk: 40, duck: 34, goose: 36, hen: 36, rooster: 40, rabbit: 26, mouse: 34, turtle: 40, squirrel: 32, snail: 40, sofa: 0, bed: 0 };
+const LOOK: Record<string, number> = { log: 32, car: 38, van: 38, truck: 40, bus: 40, ship: 55, helicopter: 40, tractor: 40, bike: 62, train: 48, plane: 40, boat: 24, cow: 38, horse: 40, pig: 38, sheep: 36, goat: 38, deer: 38, dog: 32, cat: 28, fox: 36, wolf: 38, bear: 24, skunk: 40, duck: 34, goose: 36, hen: 36, rooster: 40, rabbit: 26, mouse: 34, turtle: 40, squirrel: 32, snail: 40, sofa: 0, bed: 0 };
 
 interface Placed { obj: THREE.Object3D; is: string; top: THREE.Vector3; box: THREE.Box3; label?: string; people?: boolean; onto?: boolean; wall?: boolean }
 
@@ -133,7 +133,7 @@ export class PictureJob {
     if (who.lamp) this.lamps.push(who.lamp);
     this.keep(who.root, a.who, { label: a.label, people: true, onto: !!at.under });
     // its name goes over its head, not over the kite it flies
-    if (a.label && !inBed) { const b = new THREE.Box3().setFromObject(who.critter.root); this.placed[this.placed.length - 1]!.top.set(at.x, b.max.y, at.z); }
+    if (a.label && !inBed) { const b = new THREE.Box3().setFromObject(a.does === 'catch' ? who.root : who.critter.root); this.placed[this.placed.length - 1]!.top.set(at.x, b.max.y, at.z); }
   }
 
   /** On its side in the bed, its face to us and its head on the pillow, under a quilt. */
@@ -162,7 +162,7 @@ export class PictureJob {
       const top = p.people || p.onto || p.wall ? p.box.max.y + (p.label ? 0.42 : 0.08) : Math.min(p.box.max.y + (p.label ? 0.42 : 0.05), 2.5);
       for (const x of [p.box.min.x, p.box.max.x]) for (const z of [p.box.min.z, p.box.max.z]) for (const y of [Math.min(p.box.min.y, top), top]) pts.push(new THREE.Vector3(x, y, z));
     }
-    const S = this.place.sign; if (S) for (const s of [-1, 1]) pts.push(new THREE.Vector3(s * S.x, S.y, S.z));
+    const S = this.place.sign; if (S) for (const s of [-1, 1]) pts.push(new THREE.Vector3((S.at ?? 0) + s * S.x, S.y, S.z));
     if (map) for (const s of [-1, 1]) pts.push(new THREE.Vector3(s * 5.2, 0, 3.1), new THREE.Vector3(s * 5.2, 0.1, -3.1));
     if (!pts.length) pts.push(new THREE.Vector3(-2, 0, 0), new THREE.Vector3(2, 1.6, 0));
     const target = new THREE.Vector3(0, 0.7, 0), tan = Math.tan((cam.fov * DEG) / 2), q = new THREE.Vector3();
@@ -174,10 +174,10 @@ export class PictureJob {
       for (const p of pts) { q.copy(p).project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
       // margins: a little floor below, more air above
       const right = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3().crossVectors(dir, right);
-      const L = map ? -0.97 : -0.93, R = -L, B = map ? -0.93 : -0.86, T = map ? 0.93 : S ? 0.95 : 0.76, k = Math.max((x1 - x0) / (R - L), (y1 - y0) / (T - B));
+      const L = map ? -0.97 : -0.93, R = -L, B = map ? -0.93 : -0.86, T = map ? 0.93 : S && S.at === undefined ? 0.95 : 0.76, k = Math.max((x1 - x0) / (R - L), (y1 - y0) / (T - B));
       target.addScaledVector(right, ((x0 + x1) / 2 - (L + R) / 2) * tan * cam.aspect * dist);
       // what is low and wide stands on the lower part, with the air over it
-      const mid = map || S ? (B + T) / 2 : B + Math.max(0, T - B - (y1 - y0)) * 0.3 + (y1 - y0) / 2;
+      const mid = map || (S && S.at === undefined) ? (B + T) / 2 : B + Math.max(0, T - B - (y1 - y0)) * 0.3 + (y1 - y0) / 2;
       target.addScaledVector(up, ((y0 + y1) / 2 - mid) * tan * dist);
       dist = Math.max(dist * k, map ? 6 : 5.4);
     }

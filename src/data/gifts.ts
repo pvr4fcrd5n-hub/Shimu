@@ -98,6 +98,8 @@ const CLOTHES_EN: Record<string, string> = {
   hat_midnight: 'top hat', hat_mushroom: 'mushroom hat', hat_party: 'party hat', hat_sombrero: 'sombrero', hat_sprout: 'sprout', hat_straw: 'straw hat', hat_tiara: 'tiara', hat_winter: 'winter hat',
   hat_wizard: 'wizard hat', hood_dino: 'hood', hood_shark: 'shark hood',
   bowtie: 'bow tie', medal: 'medal', necklace: 'necklace', paliacate: 'bandana', rebozo: 'shawl', scarf: 'scarf', tie: 'tie',
+  // Abecé's prizes
+  wand_honey: 'honey stick', pack_honeypot: 'honey pot', crown_comb: 'crown',
   // the rides (only a parent gives them)
   ride_skate: 'skateboard', ride_trike: 'tricycle', ride_scooter: 'scooter', ride_donut: 'inflatable donut', ride_leaf: 'flying leaf', ride_snail: 'turbo snail',
   ride_bee: 'bumblebee', ride_cloud: 'cloud', ride_carpet: 'flying carpet', ride_moon: 'moon',

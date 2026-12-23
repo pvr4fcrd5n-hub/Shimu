@@ -215,3 +215,13 @@ def('neck', 'long_braid', colors => {
   g.ball(0.0135, { at: [e.x, e.y + 0.003, e.z + 0.036], c: lighten(ribbon, 0.25) }, 8);
   return { torso: g };
 });
+
+// ── back: a medal tied to the tail of a raccoon (it is the tail that won it) ──
+def('back', 'tail_medal', colors => {
+  const gold = pick(colors, 0, '#FFC94A'), band = pick(colors, 1, '#5E8FE0'), g = new Geo(), x = 0.045;
+  g.ring(0.082, 0.026, { at: [x, 0.23, -0.236], rot: [-0.25, 0, 0], s: [1, 1.4, 1], c: band }, 24, 8);
+  for (const s of [-1, 1]) g.blade([[x + s * 0.02, 0.2, -0.31], [x + s * 0.03, 0.13, -0.345], [x + s * 0.012, 0.07, -0.36]], () => 0.024, 0.01, { c: s > 0 ? band : lighten(band, 0.25) }, 6);
+  g.cyl(0.092, 0.092, 0.03, { at: [x, 0.0, -0.37], rot: [0, 0, Math.PI / 2], c: { y: [shade(gold, 0.1), lighten(gold, 0.25)] } }, 26);
+  for (const s of [-1, 1]) { g.hoop(0.082, 0.012, { at: [x + s * 0.016, 0.0, -0.37], rot: [0, Math.PI / 2, 0], c: lighten(gold, 0.35) }, 26, 6); g.star(0.055, 0.016, { at: [x + s * 0.018, 0.0, -0.37], rot: [0, s * Math.PI / 2, 0], c: '#FFF6D8', glow: 0.3 }); }
+  return { onTail: g };
+});

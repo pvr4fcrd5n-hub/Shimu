@@ -66,6 +66,7 @@ Castor, la Doctora Luna…).
 | `pace`       | For school work. `"repaso"`: the child already saw it (a holiday review notebook, a finished book): every lesson opens the next skill, two when it goes well. `"clase"`: the class is seeing it now (the book just begun): one lesson to learn a skill, one to practise it. Leave it out for anything else (the tables, a language from zero). See "Pace" below. |
 | `after`      | id of the pack that goes before this one: this pack waits until that one has no skill left to start. See "One pack after another" below. |
 | `pictures`   | 3D scenes that questions, cards and texts show (§4b). |
+| `words`      | English words that only the Spanish explanations use ("No se dice mouses"), so that they are read in English too. Every word of an English question, option, `say` or `example` is known already. |
 | `grade`, `description`, `icon`, `color` | optional; `color` is `"#RRGGBB"`. |
 | `passages`   | texts that questions point at (§5). |
 | `units`      | at least one; each with `id`, `title`, optional `description`, and `skills`. |
@@ -308,7 +309,12 @@ of questions, cards or texts:
   `time` (`day`, `sunset`, `night`), `sign` (words on the place's sign), `view` (`x`, `y`, `z` to look at, `zoom` 1-2,
   `high` 12-70 degrees). Leave `view` out unless the picture needs it.
 - **Light and weather**: a `lantern` at `night` glows around it. For a rainy day indoors use `rainy_window` instead of
-  `window`: grey sky, drops on the glass, and no patch of sun on the wall.
+  `window`: grey sky, drops on the glass, and no patch of sun on the wall. Outdoors, a `rain` or `storm` cloud (lifted
+  with `y`) makes it a rainy day: grey sky, falling drops, puddles. The place `snow` is a winter day of its own.
+- **The place's sign** hangs over the `stage` and on the `classroom`'s board; outdoors it is a wooden board on two posts
+  that finds a spot where nobody stands ("MAY", "THE BIG RACE").
+- **Clothes and parts of the body**: a piece of clothing takes the `color` of the picture; the parts of the body
+  (`hand`, `ears`, `knee`…) are a friendly bear with that part painted and pointed at. They are for options and cards.
 - **`alt`** (always): the whole picture in one or two sentences. It is what a child who cannot see it gets.
 
 Laying one out so that it reads on a phone:
@@ -392,7 +398,8 @@ questions of a skill. 1-3 cards per skill, one idea per card. `title` and `text`
 (default `promptLang`), then `say` in its own language, then `example` in `targetLang`: in an
 English pack the example is the English model ("3:20 twenty past three"), in a Spanish pack it is
 Spanish. Use `"lang": "en"` on a card whose text is English (a word list), and `say` only for the
-English a Spanish card teaches.
+English a Spanish card teaches. The English words inside a Spanish text (card, prompt, `hint`, `explain`) are read in
+English and stand out in violet by themselves: write "Pen es pluma" or "pen = pluma" and mark nothing.
 
 Math cards follow the engine's reading of a multiplication: **a × b = a groups of b** («3 × 5 son
 tres manos de 5»; the dots picture of 3 × 5 has 3 rows of 5). Say "y es lo mismo al revés" when a
@@ -509,8 +516,9 @@ How many lessons a pack gets depends on the day: three lessons a day are one of 
 (mathematics, Spanish, English), and the packs of a subject take turns. With three packs of
 mathematics and three of Spanish for the little ones, each of those review packs has a lesson every
 third day: seven lessons in three weeks, enough to start every skill of a pack with up to seven
-skills. English goes one step at a time (the others wait, see below): the basics (`ingles-inicio`, about a
-week), the review of the finished book, and only then the book of the class
+skills. English goes one step at a time (the others wait, see below): the basics (`ingles-inicio`, about
+two weeks with the two extra lessons a day of the "Refuerzo", which a little one has unless a parent says otherwise; three to four
+with one or none), the review of the finished book (two weeks more; four with one or none), and only then the book of the class
 (`tests/learning/content.test.ts` plays those weeks and checks the order). A parent who wants more of a
 subject turns packs of the others off.
 
@@ -588,7 +596,7 @@ The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of th
    `esp2-verbos` and `ingles2-repaso` are the model); the book the class is on, `"pace": "clase"`
    (`ingles2-nuevo`); anything else keeps the default pace.
 1. One pack per school subject and topic; here the topic joins an existing pack: the **unit**
-   `la-hora` ("La hora") of `ingles-inicio`, which so far only has the time. Add to it and bump the
+   `la-hora` ("La hora") of `ingles-inicio`, which only has the time. Add to it and bump the
    pack's `version`.
 2. Split the unit into **skills**, one idea each: "La hora en punto y la media hora" (a `clock`
    generator, `step: 30`) and "Los días de la semana" (written items).
@@ -599,11 +607,11 @@ The worksheet: "Unit 4: telling the time (o'clock, half past) and the days of th
 6. Give every item a new short id (`dia-lunes`, `dia-match`) and never reuse one.
 7. Update `index.json` (`version`, `updated`), run `node tools/validate-content.mjs` and `npm test`.
 
-An `index.json` entry (the fields must match the pack; `version` 5 is the pack after this change,
-it is 4 today):
+An `index.json` entry (the fields must match the pack; `version` 6 is the pack after this change,
+it is 5 today):
 
 ```json
-{ "id": "ingles-inicio", "file": "packs/ingles-inicio.json", "version": 5, "title": "Inglés para empezar",
+{ "id": "ingles-inicio", "file": "packs/ingles-inicio.json", "version": 6, "title": "Inglés para empezar",
   "subject": "ingles", "default": true, "audience": "peque", "grade": "1.º a 3.º de primaria" }
 ```
 

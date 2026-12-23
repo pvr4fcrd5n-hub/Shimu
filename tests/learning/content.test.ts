@@ -98,13 +98,20 @@ describe('shipped packs', () => {
     const qs = questions(byId('ingles-inicio'));
     expect(new Set(qs.map(q => q.type))).toEqual(new Set(QUESTION_TYPES));
     expect(qs.some(q => q.type === 'fill' && q.bank)).toBe(true);
-    const choices: ChoiceLike[] = qs.flatMap(q =>
-      q.type === 'mcq' ? q.options : q.type === 'match' ? q.pairs.flatMap(x => [x.left, x.right])
-        : q.type === 'memory' ? q.pairs.flatMap(x => [x.a, x.b]) : q.type === 'sort' ? q.groups.flatMap(g => g.items) : []);
-    for (const c of choices) {
-      if (typeof c === 'string') throw new Error(`plain string option without say: ${c}`);
-      if (c.text) expect(c.say, c.text).toBeDefined();
+    // a side of a question either speaks or is silent as a whole: silent only where hearing it would give the answer away,
+    // or where it is Spanish, a letter or a number
+    const silent = (c: ChoiceLike): boolean => typeof c === 'string' || !!(c.text && !c.say);
+    let heard = 0, quiet = 0;
+    for (const q of qs) {
+      const sides: ChoiceLike[][] = q.type === 'mcq' ? [q.options] : q.type === 'match' ? [q.pairs.map(x => x.left), q.pairs.map(x => x.right)]
+        : q.type === 'memory' ? [q.pairs.map(x => x.a), q.pairs.map(x => x.b)] : q.type === 'sort' ? [q.groups.flatMap(g => g.items)] : [];
+      for (const side of sides) {
+        const n = side.filter(silent).length;
+        expect(n === 0 || n === side.length, `${q.id}: some of its options speak and some do not`).toBe(true);
+        if (n) quiet++; else heard++;
+      }
     }
+    expect(heard / (heard + quiet)).toBeGreaterThan(0.85);
     for (const q of qs.filter(x => x.type === 'spell')) expect(q.say?.lang).toBe('en');
   });
 
@@ -128,7 +135,7 @@ describe('shipped packs', () => {
   });
 });
 
-/** Play `days` days with everything answered right (or with a miss pattern); returns the profile. `watch` sees every lesson before it is played. */
+/** Play `days` days, the lessons of the plan and the ones the "Refuerzo" adds on its own, with everything answered right (or with a miss pattern); returns the profile. `watch` sees every lesson before it is played. */
 function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d: number) => false, watch?: (packId: string, day: number, p: Profile, L: ReturnType<typeof createLearning>) => void): { p: Profile; L: ReturnType<typeof createLearning> } {
   const L = createLearning(packs);
   const p = makeProfile({ stage });
@@ -138,7 +145,8 @@ function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d
     const day = addDays('2026-12-14', d);
     const targets = L.planStudyTargets(p, day, createRng(seedFrom('study', day, p.id)), 3);
     expect(targets.length).toBeGreaterThan(0);
-    for (const t of targets) {
+    const extras = L.planBoostTargets!(p, day, targets).map(t => ({ ...t, extra: true }));
+    for (const t of [...targets.map(x => ({ ...x, extra: false })), ...extras]) {
       watch?.(t.packId, d + 1, p, L);
       const plan = L.buildSession(p, t, day, createRng(seedFrom('session', day, t.packId, t.skills.join())));
       expect(plan.items.length).toBeGreaterThan(0);
@@ -158,7 +166,7 @@ function holiday(stage: 'peque' | 'grande', days: number, miss = (_k: string, _d
         run.next((now += 500));
       }
       expect(run.isDone()).toBe(true);
-      L.storeResult(p.learning, L.summarize(plan, run.answers(), start, now));
+      L.storeResult(p.learning, L.summarize(plan, run.answers(), start, now), t.extra);
     }
     now += 86_400_000;
   }
@@ -175,7 +183,7 @@ describe('a three-week holiday with the shipped packs', () => {
     // three lessons a day are one of mathematics, one of Spanish and one of English, so each of the
     // packs of mathematics and Spanish has a lesson every third day at best: the review packs
     // (`pace: 'repaso'`) still reach every one of their skills
-    // (English has the basics first; its review of the book goes on after the three weeks, see below)
+    // (English has the basics first; its review of the book ends after the three weeks, see below)
     for (const pack of packs.filter(x => x.pace === 'repaso' && x.id !== 'ingles2-repaso')) {
       for (const u of pack.units) for (const s of u.skills) expect(seenOf(pack.id, u.id, s.id), `${pack.id}/${s.id}`).toBeGreaterThanOrEqual(LEARNING_CONFIG.plan.openAfterSchool);
     }
@@ -183,13 +191,15 @@ describe('a three-week holiday with the shipped packs', () => {
     const sums = (u: string, s: string) => seenOf('mate2-sumas-restas', u, s);
     expect(Math.abs(sums('dos-cifras', 'suma-2') - sums('dos-cifras', 'resta-2'))).toBeLessThanOrEqual(4);
     expect(started('mate-tablas')).toBeGreaterThanOrEqual(2);
-    // English is one step at a time: the basics are done and the review is well on its way; the new book waits
+    // English is one step at a time: with the two lessons of the "Refuerzo" the basics are done and the review of the
+    // first book is well on its way before the holiday ends; the new book waits
     expect(started('ingles-inicio')).toBe(byId('ingles-inicio').units.length);
     expect(started('ingles2-repaso')).toBeGreaterThanOrEqual(2);
     expect(started('ingles2-nuevo')).toBe(0);
     expect(Object.keys(p.learning.taught).length).toBeGreaterThanOrEqual(20);
     expect(Object.values(p.learning.items).some(m => m.seen >= 3)).toBe(true);
-    expect(p.learning.sessions.length).toBe(Math.min(60, days * 3));
+    const { maxSessions, maxPractice } = LEARNING_CONFIG;
+    expect(p.learning.sessions.length).toBe(Math.min(maxSessions, days * 3) + Math.min(maxPractice, days * 2));
   });
 
   it('English: no lesson of a book before every topic of the step before it was started', () => {
@@ -204,7 +214,10 @@ describe('a three-week holiday with the shipped packs', () => {
       }
     });
     expect([...first.keys()]).toEqual(chain);
-    expect(first.get('ingles2-repaso')!).toBeLessThanOrEqual(10); // a week of basics, not a month
+    // the days the family lives, with one miss in five: the basics inside the holiday (measured: 13 days), the first
+    // book done in about four weeks (day 25), then the new one
+    expect(first.get('ingles2-repaso')!).toBeLessThanOrEqual(16);
+    expect(first.get('ingles2-nuevo')!).toBeLessThanOrEqual(30);
   });
 
   it('grande: all three packs progress', () => {

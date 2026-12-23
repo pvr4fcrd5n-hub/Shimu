@@ -296,7 +296,79 @@ export const flute: Instrument = (ctx, dest, o) => {
   return end;
 };
 
+/** A wooden reed, like a small clarinet in its low voice: a square whose edges are gone, a slow breath in, almost no vibrato. */
+export const reed: Instrument = (ctx, dest, o) => {
+  const v = new Voice(ctx, dest, o.gain, o.pan);
+  const t = o.time;
+  const g = v.gainNode();
+  const end = swell(g.gain, t, 1, 0.045, 0.8, o.dur, 0.14);
+  const lp = v.filter('lowpass', Math.min(o.freq * 2.4, 1500), 0.4);
+  const main = v.osc('square', o.freq, t, end);
+  const wood = v.gainNode();
+  wood.gain.value = 0.4;
+  main.connect(wood);
+  wood.connect(lp);
+  const body = v.gainNode();
+  body.gain.value = 0.5;
+  v.osc('sine', o.freq, t, end).connect(body);
+  body.connect(lp);
+  const lfo = v.osc('sine', 4.6, t, end);
+  const depth = v.gainNode();
+  depth.gain.setValueAtTime(0, t + 0.25);
+  depth.gain.linearRampToValueAtTime(o.freq * 0.0035, t + 0.6);
+  lfo.connect(depth);
+  depth.connect(main.frequency);
+  lp.connect(g);
+  g.connect(v.out);
+  return end;
+};
+
+/** Somebody hums with a full mouth (a hive, far away): low, woolly, with a slow flutter. */
+export const hum: Instrument = (ctx, dest, o) => {
+  const v = new Voice(ctx, dest, o.gain, o.pan);
+  const t = o.time;
+  const g = v.gainNode();
+  const end = swell(g.gain, t, 1, 0.45, 0.85, o.dur, 0.5);
+  const lp = v.filter('lowpass', Math.min(620, o.freq * 3.2), 0.5);
+  for (const cents of [-6, 5]) {
+    const wool = v.gainNode();
+    wool.gain.value = 0.5;
+    v.osc('sawtooth', o.freq, t, end, cents).connect(wool);
+    wool.connect(lp);
+  }
+  const wings = v.gainNode();
+  wings.gain.value = 0.85;
+  const flap = v.osc('sine', 6.5, t, end);
+  const depth = v.gainNode();
+  depth.gain.value = 0.15;
+  flap.connect(depth);
+  depth.connect(wings.gain);
+  lp.connect(wings);
+  wings.connect(g);
+  g.connect(v.out);
+  return end;
+};
+
 // ───────────────────────────── percussion ─────────────────────────────
+
+/** Wire brushes on a small drum: a soft "ch" with no edge. `dur` is how long the stroke is. */
+export const brushes: Instrument = (ctx, dest, o) => {
+  const v = new Voice(ctx, dest, o.gain, o.pan);
+  const t = o.time;
+  const dur = Math.max(0.05, o.dur);
+  const bp = v.filter('bandpass', 2100, 0.5);
+  const lp = v.filter('lowpass', 3600, 0.4);
+  const g = v.gainNode();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(1, t + Math.min(0.03, dur * 0.3));
+  g.gain.exponentialRampToValueAtTime(0.002, t + dur + 0.08);
+  g.gain.linearRampToValueAtTime(0, t + dur + 0.09);
+  v.noise(t, t + dur + 0.1).connect(bp);
+  bp.connect(lp);
+  lp.connect(g);
+  g.connect(v.out);
+  return t + dur + 0.1;
+};
 
 export const shaker: Instrument = (ctx, dest, o) => {
   const v = new Voice(ctx, dest, o.gain, o.pan);
@@ -407,7 +479,7 @@ export function audioClockTimer(ctx: BaseAudioContext, at: number, onEnd: () => 
 }
 
 export const INSTRUMENTS = {
-  musicBox, marimba, glock, softPluck, pad, softBass, flute, shaker, woodblock, softKick,
+  musicBox, marimba, glock, softPluck, pad, softBass, flute, shaker, woodblock, softKick, reed, hum, brushes,
 } as const;
 
 export type InstrumentName = keyof typeof INSTRUMENTS;

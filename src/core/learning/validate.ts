@@ -239,7 +239,9 @@ function checkPicture(r: Report, path0: string, raw: unknown) {
     }
     if (typeof o.x !== 'number' || typeof o.z !== 'number') return;
     const name = String(person ? o.who : o.is);
-    if (raw.place !== 'map' && (Math.abs(o.x) > P.x || Math.abs(o.z) > P.z)) {
+    // (at the beach the sea is behind: that is where one swims)
+    const back = raw.place === 'beach' && person && o.does === 'swim' ? P.z * 2.5 : P.z;
+    if (raw.place !== 'map' && (Math.abs(o.x) > P.x || o.z > P.z || o.z < -back)) {
       r.warn(at, `${q(name)} is out of the picture (${o.x}, ${o.z}): x goes from -${P.x} to ${P.x} and z from -${P.z} to ${P.z}`);
     }
     if (!r.names) return; // what hangs on a wall is not known
@@ -646,7 +648,8 @@ function checkPack(raw: unknown, names?: PackNames): PackValidation {
   r.names = names;
   if (!isObj(raw)) return { ok: false, errors: ['pack: must be a JSON object'], warnings: [] };
   const P = 'pack';
-  r.unknownKeys(raw, P, ['id', 'version', 'title', 'subject', 'promptLang', 'targetLang', 'grade', 'description', 'icon', 'color', 'audience', 'default', 'pace', 'after', 'passages', 'pictures', 'units']);
+  r.unknownKeys(raw, P, ['id', 'version', 'title', 'subject', 'promptLang', 'targetLang', 'grade', 'description', 'icon', 'color', 'audience', 'default', 'pace', 'after', 'passages', 'pictures', 'words', 'units']);
+  if (raw.words !== undefined && !(Array.isArray(raw.words) && raw.words.every(nonEmpty))) r.err(P, 'words must be a list of words of targetLang');
   checkId(r, P, raw.id, 'pack id');
   if (!isInt(raw.version) || raw.version < 1) r.err(P, `version must be a positive whole number, not ${JSON.stringify(raw.version)}`);
   if (!nonEmpty(raw.title)) r.err(P, 'title is empty');

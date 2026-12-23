@@ -135,6 +135,10 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'kite', slot: 'hand', es: 'papalote con cola de moños', colors: ['papalote', 'papalote 2', 'cola'] },
   { id: 'flower_bunch', slot: 'hand', es: 'ramo de flores', colors: ['flores', 'flores 2', 'papel'] },
   { id: 'camera_toy', slot: 'hand', es: 'cámara de juguete', colors: ['cámara', 'tapa', 'botón'] },
+  // ── Abecé's prizes ──
+  { id: 'wand_honey', slot: 'hand', es: 'palito de miel, de madera, con miel que escurre', colors: ['madera', 'miel'] },
+  { id: 'pack_honeypot', slot: 'back', es: 'mochila que es un tarro de miel con tapa', colors: ['tarro', 'miel', 'correas'] },
+  { id: 'crown_comb', slot: 'head', es: 'corona de celditas de panal con gotas de miel', colors: ['panal', 'miel'] },
   { id: 'slippers_claw', slot: 'feet', es: 'pantuflas con garritas', colors: ['pantufla', 'garras'] },
   { id: 'flippers', slot: 'feet', es: 'aletas para nadar', colors: ['aletas', 'correa'] },
   { id: 'shoes_dance', slot: 'feet', es: 'zapatos de tacón bajo con moño', colors: ['zapato', 'moño'] },
@@ -404,6 +408,7 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_potions', 'floor', 2, 1, 1.3, 'repisa de madera con frascos de pociones que brillan', 'potion shelf', ['madera', 'pociones', 'pociones 2'], { glow: true }),
   F('fu_book_lamp', 'surface', 1, 1, 0.48, 'lámpara que es un libro abierto: salen una luna y estrellas que dan vueltas', 'story lamp', ['libro', 'luz'], { glow: true }),
   F('fu_moon_mirror', 'floor', 2, 1, 1.32, 'espejo ovalado de plata con siete lunas talladas; a ratos el cristal ondula como agua', 'moon mirror', ['plata', 'cristal'], { glow: true }),
+  F('fu_reading_nest', 'floor', 2, 2, 1.16, 'nido grande tejido con cojín, un libro abierto en la orilla, un huevo para abrazar y una lámpara de campanita', 'reading nest', ['ramitas', 'cojín', 'lámpara'], { seat: true, glow: true }),
   F('fu_projector', 'floor', 1, 1, 0.86, 'proyector gordito en su banquito, con dos carretes que giran; echa estrellas y una luciérnaga de luz en el piso', 'projector', ['proyector', 'luz'], { glow: true }),
   // ── Tesoros del Capitán (Mapas del tesoro) ──
   F('fu_cap_coin', 'floor', 1, 1, 0.55, 'moneda de oro gigante con una patita, en su base', 'giant coin', ['oro', 'madera']),

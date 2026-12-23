@@ -31,6 +31,8 @@ const WHEEL_AT = { x: -28.6, z: -10.0 };
 const CINE = { x: 11.4, z: 15.0 };
 /** Las doce uvas: its table, on the open sand in front of the two southern casitas (no treasure, step or duck needs that ground). */
 const UVAS_AT = { x: -9.6, z: 17.9 };
+/** Abecé's hive: by the pond, between the games table and the school (away from every treasure of the maps, and in sight). */
+const HIVE_AT = { x: 14.0, z: -8.5 };
 
 /** A festive line (string lights and bunting are 6 long with ends at 2.5) hung between two posts. */
 function span(model: string, a: [number, number], b: [number, number]): PropPlacement {
@@ -206,6 +208,8 @@ export const SHIMU: IslandDef = {
     // ── the Nest and the pond ──
     // Escondidas: Miss Robin's base, on the grass between the Nest and the balloon
     { id: 'hide_base', model: 'hide_base', x: 20.0, z: 0.4, label: L('la base', 'home base') },
+    // Abecé's hive, by the school (La abejita que deletrea)
+    { id: 'abece_hive', model: 'abece_hive', x: HIVE_AT.x, z: HIVE_AT.z, rot: 0.12, label: L('colmena', 'beehive'), late: 1.5 },
     { model: 'bench', x: 21.2, z: -8.9, rot: -Math.PI / 2, params: { c0: '#A8DDF5' }, label: L('banca', 'bench') },
     { model: 'lily_pads', x: 16.2, z: -9.8, y: 0.85, solid: 0 },
     { model: 'lily_pads', x: 18.1, z: -11.5, y: 0.85, rot: 2, solid: 0 },
@@ -341,6 +345,8 @@ export const SHIMU: IslandDef = {
     { id: 'sh_wheel', service: 'wheel', x: WHEEL_AT.x + 0.3, z: WHEEL_AT.z + 1.5, r: 2.4, label: 'La Rueda', prop: 'town_wheel', top: 2.7 },
     // Las doce uvas (Dec 31 – Jan 6): the table on the beach, in front of the southern casitas
     { id: 'sh_uvas', service: 'uvas', x: UVAS_AT.x, z: UVAS_AT.z + 1.15, r: 1.7, label: 'Las doce uvas', prop: 'uvas_table', top: 1.5, late: true },
+    // La abejita que deletrea: spelling with Abecé and Miss Robin
+    { id: 'sh_bee', service: 'bee', x: HIVE_AT.x + 0.1, z: HIVE_AT.z + 1.3, r: 1.6, label: 'Abecé', prop: 'abece_hive', top: 2.5, late: true },
     // fiesta season
     { id: 'pinata', service: 'pinata', x: 4.3, z: 6.1, r: 1.5, label: 'Piñata', prop: 'pinata', season: 'fiesta' },
     { id: 'rosca', service: 'rosca', x: -4.4, z: 6.5, r: 1.5, label: 'Rosca de Reyes', season: 'fiesta', top: 1.5 },

@@ -121,6 +121,63 @@ read but its subtitles. It is always a theatre, without chapters.
 - The player and their friends can be in it (`you`, the islanders). One film opens each day, in the order of
   `meta.ts`: put a new one at the end.
 
+## Books in English
+
+The shelf `ingles` ("Cuentos en inglés"): the same pop-up books, told in English for a child in second grade. Everything
+above holds, except what is said here. Models: `text/en_skunk.ts` (level 1) and `text/en_van.ts` (level 2).
+
+- In `meta.ts`: `lang: 'en'`, `title` and `english` with the same English title, and `spanish`, what it means.
+- `text`, `ask`, `right` and `wrong` are in English. `es` on every page and every question is the same in Spanish: it
+  appears only when "¿Qué dice?" is touched. The answers have no Spanish, so keep them to words of the page.
+- **Marks are the other way round**: `[drum|tambor]`, English first; one or two on every page. In `es` there are no
+  brackets, but whatever is marked and stands on the page is named there too, in the same order ("pajarito" is fine for `pájaro`).
+- A marked word makes its thing jump when it is the English name of something on the page (`en` in `props.ts` and in
+  `cast`): `[tree|árbol]` with a `tree`. At least a third of the marks name something of their page; most should.
+- The player is **"you"**: no names in braces, on the page or in `es`. Dialogue goes in `"…"`, with straight `'` and `"`;
+  no Spanish signs in the English. `es` is natural Spanish (long dash, `¡…!`), 5 to 48 words.
+
+| level | which words | pages | words on a page | longest sentence | questions |
+| --- | --- | --- | --- | --- | --- |
+| 1 | sounds and first words: the units of the pack `ingles2-repaso` | 7–9 | 7–22 | 10 words | 3 |
+| 2 | grammar: the units of `ingles2-nuevo` | 8–10 | 10–30 | 12 words | 3 |
+
+Each book takes one unit, says so in the comment at its top, and repeats its sounds or its grammar inside a joke. There
+are no levels 3 and 4 in English.
+
+**What can stand on a page.** Besides everything in `props.ts`:
+
+- `src/data/stories/lessonProps.ts`: the lessons' models (animals, toys, food, vehicles, houses), each with its size and
+  its two names. They are fetched when a book needs them. **Never in a film**: the cinema does not fetch them. A new
+  name there must not exist already in `props.ts`, `lunaria/` or `films/`: it would take that thing's place. The same
+  model can have two names: `egg_nest` is `nest` when what matters is the eggs in it ("nest with eggs", `nido con huevos`).
+- In `props.ts`, `cool_fish`: the clownfish with sunglasses. Its name is still "clownfish", and `[fish|peces]` makes it jump too.
+- `src/engine/library/english.ts`: the paper made for these books, and what each `with` takes. A `clock` (`{ h: 3, half: true }`),
+  the judges' `score` cards (`{ n: 7 }`), a `machine` (`{ on: true }`), an `egg` (`{ crack: 1 }`), a `note`, a `bathtub`…
+- `types.ts`, for any story: the place `rainy_room` (rain in its window); `tilt` on anybody or anything (degrees it leans
+  to its side: 30 falls to the right, 180 is upside down); `taps` on a character (its tail beats that many times, rests
+  and beats again); and in `cast` a friend in other clothes, `{ friend: 'castor', wear: {}, costume: { … } }` (`wear`
+  replaces theirs, `{}` = none; `costume` goes over them, `tail_medal` hangs on a raccoon's tail). A touch says the animal
+  ("beaver"), or `es` and `en` when what they wear or carry is the news: `{ friend: 'tito', costume: { tail_medal: […] },
+  es: 'la medalla de la cola', en: 'medal' }`. Then `[medal|medalla]` makes him jump, and `en` is one more word to record.
+  Among the paper characters, `cupcrab` is a crab that lives in a cup (`color` = the cup).
+- At most 4 characters and 6 things on a page.
+
+**Who tells it.** The narrator of the English words (Bella) reads the title, the pages and the questions; Miss Robin takes
+Tula's cushion and is the face that asks. The Spanish is said by the device's own voice and is not recorded.
+`tools/voces/lines.ts` takes every line from the book by itself: nothing to add there. Until a line is recorded the
+device says it, and a changed sentence is a new line: finish the words before recording (`docs/VOICES.md`).
+
+**Check it and look at it.**
+
+```
+STORY=en_skunk npx vitest run tests/data/stories.test.ts
+gallery.html?view=story&id=en_skunk&page=3&fmt=tall      # and fmt=wide
+PART=1 STORY=en_skunk node tools/play.mjs --port <dev server> --scenario tools/scenarios/cuentos-en.mjs --out <dir> --preset phone
+```
+
+The last one reads the whole book in the game and says, page by page, which marked words made nothing jump. A `wild` book
+is put on its shelf first (`__shimu.dev.shelve(id)`; it works in the console too). `PART=2` reads the shelf to its prize.
+
 ## The questions
 
 Three options each, about something said on `page` (the book opens there again after a wrong

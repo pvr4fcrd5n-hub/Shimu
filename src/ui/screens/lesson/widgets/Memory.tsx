@@ -53,7 +53,7 @@ export function MemoryWidget({ p, big, locked, result, onSubmit, speakChoice }: 
   const n = p.cards.length;
   // whole phrases need wide cards, two by two, and so does a long word ("Wednesday")
   const longest = (t: string): number => Math.max(...t.split(/\s+/).map(w => [...w].length));
-  const wide = p.cards.some(c => { const t = c.choice.text ?? ''; return [...t].length > 16 || (n > 6 && longest(t) > (roomy ? 8 : 7)); });
+  const wide = p.cards.some(c => { if (c.choice.visual?.kind === 'picture') return true; const t = c.choice.text ?? ''; return [...t].length > 16 || (n > 6 && longest(t) > (roomy ? 8 : 7)); });
   const cols = n <= 4 || wide ? 2 : n <= 6 ? 3 : 4;
   const rows = Math.ceil(n / cols);
   // the stylesheet reads the board's shape to keep it inside the page on wide screens
@@ -70,7 +70,7 @@ export function MemoryWidget({ p, big, locked, result, onSubmit, speakChoice }: 
               <span class="s-lmem__back" aria-hidden="true">
                 <Icon name="shell" size={big ? 40 : 34} />
               </span>
-              <span class="s-lmem__front">
+              <span class={cx('s-lmem__front', card.choice.visual?.kind === 'picture' && 'is-photo')}>
                 <ChoiceView c={card.choice} size="sm" />
               </span>
             </span>

@@ -353,3 +353,27 @@ export interface SecretCatalog {
   /** The secret that is counted in boots, and what a boot is. */
   boots: { secret: string; item: ItemId };
 }
+
+// ───────────── La abejita que deletrea (src/data/beeWords.ts) ─────────────
+
+export interface BeeWord {
+  /** As it is spelled, lower case, letters only. It is also what the voice says. */
+  w: string;
+  /** What it means. */
+  es: string;
+  /** Its picture: a name of LESSON_THINGS. */
+  is: string;
+}
+
+export interface BeeLevel {
+  level: number;
+  /** On the jar's label, up to 22 letters. */
+  name: string;
+  /** One line for the list, up to 60 letters: what to listen for. */
+  tip: string;
+  words: BeeWord[];
+  /** Letters a child mixes up here, the likeliest first: they become the wrong flowers. */
+  near: string;
+  /** The letters are printed faintly in the cells (only to match them). */
+  ghost?: true;
+}

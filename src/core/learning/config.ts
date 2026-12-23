@@ -5,6 +5,8 @@
  * non-erasable TypeScript syntax such as enums).
  */
 
+import type { ProfileStage, SubjectId } from '../types';
+
 export interface LearningConfig {
   /** Leitner boxes 0 (new) … 4 (mastered). */
   srs: {
@@ -127,6 +129,19 @@ export interface LearningConfig {
      */
     fairDays: number;
   };
+  /** "Refuerzo": one or two lessons more a day of one subject (boost.ts). */
+  boost: {
+    /** The subject of a player whose plan says nothing, by play style. */
+    byStage: Record<ProfileStage, SubjectId | 'none'>;
+    /** How many lessons more a day when the plan says no number, by play style (none at all while the subject is 'none'). */
+    lessonsByStage: Record<ProfileStage, 1 | 2>;
+    /**
+     * Only with ONE lesson more a day (of two, the first always goes on and the second always reviews): with more than this many lessons' worth of the subject's items due this morning, the extra lesson is a "Repasa" of
+     * what waits instead of one more new skill. (The normal plan has its own: `plan.newLeadMaxDueLessons`.) Higher: the
+     * books go faster and more is left to review.
+     */
+    learnMaxDueLessons: number;
+  };
   run: {
     /** A missed item comes back after this many other steps (or at the end if fewer remain). */
     comebackGap: number;
@@ -244,6 +259,7 @@ export const LEARNING_CONFIG: LearningConfig = {
     learnWithinDaysBusy: 7,
     fairDays: 7,
   },
+  boost: { byStage: { peque: 'ingles', grande: 'none' }, lessonsByStage: { peque: 2, grande: 1 }, learnMaxDueLessons: 1 },
   run: {
     comebackGap: 3,
     maxComebacks: 2,

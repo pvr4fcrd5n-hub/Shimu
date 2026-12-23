@@ -29,6 +29,8 @@ export type SpotService =
   | 'aguas'
   /** The table of the twelve grapes (Las doce uvas), under its paper moon: Dec 31 – Jan 6. */
   | 'uvas'
+  /** Abecé's hive (La abejita que deletrea): spelling English words, in a garden of its own (world mode 'bee'). */
+  | 'bee'
   /** Doctora Luna's games table (Juegos de pensar). */
   | 'games'
   /** Miss Robin's base (Escondidas): hide-and-seek with the island's friends. */
