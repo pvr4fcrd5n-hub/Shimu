@@ -334,6 +334,10 @@ export const FIESTA: ItemDef[] = set('col_fiesta', [
 export const REYES_CROWN: ItemDef = piece('o_reyes_crown', 'Corona de Reyes', 'hat_crown', [X.gold, P.berry], 3,
   { sources: ['event'], season: FIESTA_SEASON, desc: '¡Te salió en la rosca! Brilla como el 6 de enero.' });
 
+/** Las doce uvas: given to whoever eats them (Dec 31 – Jan 6). */
+export const MIDNIGHT_HAT: ItemDef = piece('o_midnight_hat', 'Sombrero de Medianoche', 'hat_midnight', [X.night, X.gold, P.lilac], 4,
+  { sources: ['event'], desc: 'Con su reloj a las doce en punto. ¡Feliz Año Nuevo!' });
+
 // ───────────────────────── level gifts: "Luces de Aurora" (levels 15, 20, 25, 30) ─────────────────────────
 
 /** In CONFIG.levels.gifts order: one piece at each of the big levels 15, 20, 25 and 30. Never sold, never in boxes. */
@@ -482,6 +486,7 @@ export const OUTFITS: ItemDef[] = [
   ...TEAM,
   ...FIESTA,
   REYES_CROWN,
+  MIDNIGHT_HAT,
   ...LEVEL_GIFTS,
   ...Object.values(FRIEND_PIECES).flatMap(f => [f.piece1, f.piece2]),
   ...POTION_PIECES,

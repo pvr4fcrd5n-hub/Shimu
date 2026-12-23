@@ -27,6 +27,8 @@ export type SpotService =
   | 'geodes' | 'chimes' | 'bowling'
   /** Nana Coco's drinks stand (Puesto de Aguas Frescas): orders, pouring, and the money. */
   | 'aguas'
+  /** The table of the twelve grapes (Las doce uvas), under its paper moon: Dec 31 – Jan 6. */
+  | 'uvas'
   /** Doctora Luna's games table (Juegos de pensar). */
   | 'games'
   /** Miss Robin's base (Escondidas): hide-and-seek with the island's friends. */

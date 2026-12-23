@@ -20,6 +20,7 @@ import { GEM_WORDS } from '../../src/data/gems';
 import { GEODES_LINES } from '../../src/data/geodes';
 import { englishNumber } from '../../src/core/geodes';
 import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
+import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
 
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
   .filter(([f]) => index.packs.some(p => f.endsWith(p.file))).map(([, p]) => p);
@@ -68,6 +69,18 @@ describe('the lines to record', () => {
     for (const t of GEODES_LINES) expect(has('es', t, 'cuarzo'), t).toMatchObject({ group: 'amigos' });
     for (const n of [13, 47, 100]) expect(has('en', englishNumber(n)), `${n}`).toBeTruthy();
     for (const g of Object.values(GEM_WORDS)) { expect(has('en', g.en), g.en).toBeTruthy(); expect(has('es', g.es), g.es).toBeTruthy(); }
+  });
+
+  it('las doce uvas: Miss Robin asks and answers, the months in English are the narrator\'s', () => {
+    const robin = { group: 'amigos', who: GRAPES_HOST };
+    for (const m of GRAPE_MONTHS) {
+      for (const t of [m.es, ...m.clues]) expect(has('es', t, GRAPES_HOST), t).toMatchObject(robin);
+      for (const t of [m.en, m.clueEn]) expect(has('en', t), t).toBeTruthy();
+    }
+    for (const w of WISHES) expect(has('es', w.text, GRAPES_HOST), w.text).toMatchObject(robin);
+    expect(has('es', GRAPES_SAY.howClues, GRAPES_HOST)).toMatchObject(robin);
+    expect(has('en', GRAPES_SAY.midnightEn, GRAPES_HOST)).toMatchObject(robin);
+    for (const n of Object.values(SKY_NAMES)) expect(has('en', n.en), n.en).toBeTruthy();
   });
 
   it('aguas: Nana Coco and the friends in their own voices, the waters in English', () => {

@@ -32,7 +32,7 @@ export function Host({ text, small, npc = 'cuarzo' }: { text: ComponentChildren;
 export function DailyLine({ paid, daily, children }: { paid: boolean; daily: Reward; children?: ComponentChildren }) {
   return (
     <p class={cx('cz-prize', paid && 'is-paid')}>
-      {paid ? <><Icon name="check" size={20} />Premio de hoy: listo</> : <>Premio de hoy&nbsp;<Icon name="pearl" size={20} />+{daily.pearls ?? 0}<b class="cz-xp">+{daily.xp ?? 0} XP</b></>}
+      {paid ? <><Icon name="check" size={20} />Premio de hoy: listo</> : <>Premio de hoy&nbsp;<Icon name="pearl" size={20} />+{daily.pearls ?? 0}{!!daily.xp && <b class="cz-xp">+{daily.xp} XP</b>}</>}
       {children}
     </p>
   );

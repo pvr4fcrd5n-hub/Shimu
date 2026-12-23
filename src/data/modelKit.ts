@@ -39,6 +39,7 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'hat_sombrero', slot: 'head', es: 'sombrero de fiesta de ala ancha', colors: ['sombrero', 'bordado', 'borlas'] },
   { id: 'hat_winter', slot: 'head', es: 'gorro de invierno con borla', colors: ['gorro', 'borde', 'borla'] },
   { id: 'hat_tiara', slot: 'head', es: 'tiara de conchas y perlas', colors: ['tiara', 'perlas'] },
+  { id: 'hat_midnight', slot: 'head', es: 'sombrero de copa de medianoche: un relojito a las doce y una chispa de cohete', colors: ['sombrero', 'listón y estrellas', 'forro'] },
   { id: 'hat_mushroom', slot: 'head', es: 'gorro de honguito', colors: ['sombrerillo', 'lunares'] },
   { id: 'hat_duck', slot: 'head', es: 'patito de hule sentado en la cabeza', colors: ['patito', 'pico'] },
   // ── face ──
@@ -362,6 +363,7 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_rug_leaf', 'rug', 3, 2, 0.02, 'tapete en forma de hoja', 'leaf rug', ['hoja', 'nervadura']),
   F('fu_doormat', 'rug', 2, 1, 0.02, 'tapetito de entrada con un corazón', 'doormat', ['tapete', 'dibujo']),
   // ── on the wall ──
+  F('fu_moon_clock', 'floor', 1, 1, 1.05, 'reloj de pie con cara de luna, doce lucecitas y manecillas que marcan la hora de verdad', 'moon clock', ['madera', 'luna', 'luces'], { glow: true }),
   F('fu_clock', 'wallhang', 1, 1, 0.45, 'reloj de pared redondo', 'clock', ['caja', 'carátula', 'manecillas']),
   F('fu_poster_star', 'wallhang', 2, 1, 0.7, 'póster de una estrella sonriente', 'poster', ['fondo', 'dibujo', 'marco']),
   F('fu_poster_boat', 'wallhang', 2, 1, 0.7, 'póster de un barquito en el mar', 'poster', ['fondo', 'dibujo', 'marco']),

@@ -9,6 +9,7 @@ import type { SpotService } from '../data/islandDef';
 import type { Feel, HiddenId, LightId, SceneCue, SparkId, Voice as StoryVoice } from '../data/campaign/types';
 import type { FamilyCast } from '../data/stories/family';
 import type { Story, StoryMeta } from '../data/stories/types';
+import type { FireShape } from '../data/schema';
 
 export type { SpotService };
 
@@ -39,7 +40,7 @@ export type { SpotService };
  *           room for the words; at the Faro the camera follows the light. Input off. Driven by `story(cue)`
  * spotgame  a game played at a place of the island (`opts.target` = its spot; which one, its service says: see
  *           `SpotGame`): the player and a friend go to their places and the camera comes close. A finger reaches
- *           the crystals and the alley (`chimeTap`, `bowlGo`). Driven by `spotGame(game, cue)`
+ *           the crystals, the alley and the sky (`chimeTap`, `bowlGo`). Driven by `spotGame(game, cue)`
  * gift      the wrapping table (Regalos): the player behind it, a present in the middle, made for a sibling or
  *           opened (`setGift`). A tap on it is `giftTouch`. Driven by `gift(cue)`
  * paused    stop simulating/rendering (a full-screen panel covers the world)
@@ -153,8 +154,29 @@ export type AguaMoment = 'here' | 'drunk' | 'back' | 'gone' | 'clean';
 /** What is heard at the stand: the glass slides, a tap opens (`hard` = how full the glass is) and closes, a mark is reached, … */
 export type AguaSound = 'slide' | 'open' | 'close' | 'mark' | 'full' | 'ice' | 'slice' | 'straw' | 'umbrella' | 'out' | 'pour' | 'grab' | 'gulp' | 'ahh' | 'no' | 'coin' | 'step' | 'hop';
 
+/**
+ * What the party of the twelve grapes shows next ('uvas', in 'spotgame' mode). The screen owns the months, the counting
+ * and the wishes; the world has the table on the beach, a paper moon tied over it with a lamp for each month, whoever
+ * came (Miss Robin, the player, the sisters who are on the island) and the sky over the lighthouse. It is night there.
+ *   idle      at the table: the lamps out and the moon asleep (`awake`: today's grapes were eaten: all lit, its eyes open)
+ *   grape     the right one: a bell, the lamp of `month` (0 – 11) lights up and everybody eats a grape
+ *   no        that was another month: the moon mumbles in its sleep and Miss Robin shakes her head
+ *   midnight  all twelve are eaten: the moon wakes up, its ribbon comes loose and it rises to the sky, everybody turns
+ *             round to look, the `year` is written up there and the fireworks begin (`uvasAt`: 'awake', 'up', 'year', 'done')
+ *   wish      a wish goes up like a rocket and opens in its shape (`uvasAt` 'open' when it can be seen)
+ *   sky       the sky is the player's: every finger on the picture sends a rocket there, several at a time
+ *   shape     what the next rockets of the fingers look like when they open (null = a surprise each time)
+ * 'wish' and 'sky' straight from the table send the moon up first, quickly and without the show.
+ */
+export type GrapeCue =
+  | { op: 'idle'; awake?: boolean } | { op: 'grape'; month: number } | { op: 'no' } | { op: 'midnight'; year: number }
+  | { op: 'wish'; shape: FireShape } | { op: 'sky' } | { op: 'shape'; shape: FireShape | null };
+export type GrapeMoment = 'awake' | 'up' | 'year' | 'done' | 'open';
+/** What is heard there: a bell, a bite, the moon mumbles, wakes up and comes loose; a rocket leaves, opens, crackles, or rains gold. */
+export type GrapeSound = 'bell' | 'munch' | 'mumble' | 'wake' | 'loose' | 'launch' | 'burst' | 'crackle' | 'willow';
+
 /** The games of 'spotgame' mode, by the service of their spot, and what each one is told. */
-export interface SpotCues { geodes: GeodeCue; chimes: ChimeCue; bowling: BowlCue; aguas: AguaCue }
+export interface SpotCues { geodes: GeodeCue; chimes: ChimeCue; bowling: BowlCue; aguas: AguaCue; uvas: GrapeCue }
 export type SpotGame = keyof SpotCues;
 /** What is heard in the alley: he rolls away, a pin is hit, the edge, the cushion, the pins land on their feet. */
 export type BowlSound = 'curl' | 'pin' | 'wall' | 'stop' | 'stand';
@@ -539,6 +561,10 @@ export interface WorldEvents {
   aguaFull: undefined;
   aguaAt: AguaMoment;
   aguaSound: { what: AguaSound; hard: number };
+  /** 'spotgame' at the twelve grapes: how far the show in the sky is, and what is heard: from the left or the right
+   *  (`at` −1 … 1), and how strong (`hard` 0 … 1; for a bell, how many of the twelve lamps are lit). */
+  uvasAt: GrapeMoment;
+  uvasSound: { what: GrapeSound; at: number; hard: number };
   /** 'gift' mode: the present (or the open box) was tapped; what a cue started is over; and what is heard. */
   giftTouch: void;
   giftMoment: GiftMoment;

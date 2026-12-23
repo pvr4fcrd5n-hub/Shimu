@@ -13,7 +13,7 @@ import { itemColors, itemDef, npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type { SpotDef } from '../data/islandDef';
 import { CONFIG } from '../core/config';
-import { cinema, errorText, fiesta, fishing, garden, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, potionBook, questLog, roomState, worldState } from '../core/selectors';
+import { cinema, errorText, fiesta, fishing, garden, grapes, hiddenSpawns, houses, mailbox, otherProfiles, pet as petOf, placeCheck, potionBook, questLog, roomState, worldState } from '../core/selectors';
 import type { GameEvent, IslandId, Profile, ProfileId, SaveFile } from '../core/types';
 import type { FishShadow, InteractTarget, MarkerKind, RoomScene, SpotGame, ViewInsets, WorldMode } from '../engine/api';
 import type { MusicTrack } from '../audio';
@@ -52,7 +52,7 @@ const CURTAIN_CLOSE_MS = 650;
 const CURTAIN_HOLD_MS = 550;
 
 /** The games that are played where they stand, and the place of each one (Laguna Cristal's three, and Nana Coco's stand). */
-const SPOT_GAMES: Record<SpotGame, string> = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane', aguas: 'co_aguas' };
+const SPOT_GAMES: Record<SpotGame, string> = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane', aguas: 'co_aguas', uvas: 'sh_uvas' };
 
 type RoomEntry = ScreenEntry<'room'> & { props: ScreenProps['room'] };
 
@@ -154,6 +154,13 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     }
     // casita lots: lot i belongs to the i-th player; an empty lot hides its house and its little garden
     const spots: Record<string, { off?: boolean; label?: string }> = {};
+    // Las doce uvas: the table and its moon come out on Dec 31 and stay until Reyes
+    if (wantIsland === 'shimu') {
+      const g = p ? grapes(save, env, p.id) : null;
+      props.uvas_table = { hidden: !g?.open };
+      props.uvas_moon = { hidden: !g?.open, awake: !!g?.today };
+      if (!g?.open) spots[SPOT_GAMES.uvas] = { off: true };
+    }
     // (before the first player exists the island keeps its default first casita)
     const lots = layout && save.order.some(id => save.profiles[id]) ? layout.spots.filter(s => s.service === 'home') : [];
     const homes = lots.length ? houses(save, env, p ? p.id : null) : [];
@@ -286,6 +293,8 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       if ((log?.life ?? []).some(r => r.quest.status === 'open')) { const b = layout.spots.find(s => s.service === 'questboard'); if (b) spot(b.id, 'life'); }
       const f = fiesta(save, env, p.id);
       if (f.active && f.canHitPinata) { const s = layout.spots.find(q => q.service === 'pinata'); if (s) spot(s.id, 'gift'); }
+      const g = grapes(save, env, p.id);
+      if (g?.open && !g.today) spot(SPOT_GAMES.uvas, 'gift'); // today's twelve grapes
       // a sibling's ¡Día completo!: a rosette over their casita
       lots.forEach((s, i) => { const h = homes[i]; if (h?.profile && !h.mine && h.dayComplete) spot(s.id, 'party'); });
       for (const d of doors) if (d.mine) add({ kind: 'gift', id: d.spot }, 'gift'); // presents at the player's own door
@@ -351,7 +360,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     // cauldron they stir; in the library they call a book, turn a page and touch what is on it; the crystals
     // ring under them, and in the alley they aim
     // (and while playing hide-and-seek or hunting for a treasure the player walks about, with the screen over the island)
-    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas' || top.id === 'gift' || top.id === 'present') && s.moments.length === 0;
+    const input = (!top || inRoom || ((top.id === 'hide' || top.id === 'maps' || top.id === 'race') && !!s.walk) || top.id === 'pet' || top.id === 'potions' || top.id === 'library' || top.id === 'chimes' || top.id === 'bowling' || top.id === 'aguas' || top.id === 'uvas' || top.id === 'gift' || top.id === 'present') && s.moments.length === 0;
     const key = JSON.stringify([mode, insets, target, !!top, input]);
     if (key !== keys.mode) {
       keys.mode = key;
@@ -363,10 +372,17 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     music();
   }
 
+  // Las doce uvas: from the new year (or the first rocket) on, the melody opens up; at the first bell of another round it is quiet again
+  let grapeSky = false;
+  const grapeTune = (sky: boolean): void => { if (sky !== grapeSky) { grapeSky = sky; music(); } };
+  off.push(world.on('uvasAt', at => { if (at === 'year') grapeTune(true); }));
+  off.push(world.on('uvasSound', ({ what }) => { if (what === 'bell') grapeTune(false); else if (what === 'launch') grapeTune(true); }));
+
   function music(): void {
     const s = ui.get();
     const top = s.stack[s.stack.length - 1]?.id;
     const save = game.store.get();
+    if (grapeSky && !s.stack.some(e => e.id === 'uvas')) grapeSky = false;
     let track: MusicTrack | null;
     if (!active(save) || top === 'title' || top === 'creator') track = 'title';
     else if (top === 'shop' || top === 'boutique' || top === 'dye' || top === 'premios' || top === 'gift' || top === 'present') track = 'shop';
@@ -374,6 +390,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     else if (top === 'wheelRide' || (wheelNear && (!top || top === 'wheelShow'))) track = 'wheel';
     else if (top === 'library' || top === 'cinema') track = 'home_night'; // always early night in there
     else if (top === 'race') track = 'race';
+    else if (top === 'uvas') track = grapeSky ? 'uvasFiesta' : 'uvas';
     else {
       const isl = world.island() ?? 'shimu';
       const h = hour();
@@ -537,7 +554,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
       case 'cinema': enterCinema({ ui, world, audio }); break;
       case 'wheel': openWheel(); break;
       case 'race': enterRace(app); break;
-      case 'geodes': case 'chimes': case 'bowling': case 'aguas': ui.open(target.service, {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
+      case 'geodes': case 'chimes': case 'bowling': case 'aguas': case 'uvas': ui.open(target.service, {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       // sitting down at the table is the visit ("Juega con la Doctora Luna"), not walking past it
       case 'games': ui.open('games', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
       case 'hide': ui.open('hide', {}); if (active(game.store.get())) actions.visitSpot(target.id); break;
@@ -624,7 +641,7 @@ export function startBridge(app: App, canvas: HTMLCanvasElement, opts: BridgeOpt
     ui.open('pet', {});
   }));
   off.push(world.on('visit', ({ spot }) => {
-    if (['telescope', 'geodes', 'chimes', 'bowling', 'aguas'].includes(spotOf(spot)?.service ?? '')) return; // counted when the kid looks through it, or plays (openSpot)
+    if (['telescope', 'geodes', 'chimes', 'bowling', 'aguas', 'uvas'].includes(spotOf(spot)?.service ?? '')) return; // counted when the kid looks through it, or plays (openSpot)
     if (active(game.store.get()) && !roomOpen()) actions.visitSpot(spot);
   }));
   off.push(world.on('collect', ({ spawn }) => {

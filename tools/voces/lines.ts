@@ -20,6 +20,7 @@ import { englishNumber } from '../../src/core/geodes';
 import { CHIMES_HOST, CHIMES_LINES } from '../../src/data/chimes';
 import { BOWL_HOST, BOWL_LINES } from '../../src/data/bowling';
 import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
+import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
 import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
 import { TOWN_PROJECTS } from '../../src/data/town';
 import { ISLAND_DEFS } from '../../src/data/islands';
@@ -136,6 +137,12 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   // Puesto de Aguas Frescas: Nana Coco, the thanks of each friend and the waters in English
   for (const l of AGUA_LINES) add('amigos', `${l.who}:aguas`, 'es', l.text, l.who);
   for (const f of Object.values(AGUA_FLAVORS)) word('aguas', f.en);
+  // Las doce uvas: Miss Robin asks for the months and gives the clues; the months in English are the narrator's
+  const { midnightEn, ...grapes } = GRAPES_SAY;
+  for (const t of [...GRAPE_MONTHS.flatMap(m => [m.es, ...m.clues]), ...Object.values(grapes).flat(), ...WISHES.map(w => w.text)]) add('amigos', `${GRAPES_HOST}:uvas`, 'es', t, GRAPES_HOST);
+  add('amigos', `${GRAPES_HOST}:uvas`, 'en', midnightEn, GRAPES_HOST);
+  for (const m of GRAPE_MONTHS) { word('uvas', m.en); word('uvas', m.clueEn); }
+  for (const n of Object.values(SKY_NAMES)) word('uvas', n.en);
 
   // the town's projects, in Castor's words, and the paint pots of the Taller de color
   for (const t of Object.values(TOWN_PROJECTS)) for (const s of t.stages) add('amigos', `${t.builder}:rueda`, 'es', s.cheer, t.builder);

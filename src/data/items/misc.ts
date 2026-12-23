@@ -77,6 +77,7 @@ export const STICKERS: Record<string, ItemDef> = {
   faro: sticker('st_faro', 'Calcomanía Faro encendido', [P.violet, P.lemon], 'Entre toda la familia encendieron el faro.', ['event']),
   faro_oro: sticker('st_faro_oro', 'Calcomanía Faro dorado', [P.lemon, P.honey], 'Entre toda la familia juntaron 1600 estrellas.', ['event']),
   constelaciones: sticker('st_constelaciones', 'Calcomanía Cuentaestrellas', [X.night, P.lemon], '¡Encontraste las 12 constelaciones!', ['event']),
+  uvas: sticker('st_uvas', 'Calcomanía Doce Uvas', [P.leaf, P.lilac], '¡Te comiste las doce uvas de Año Nuevo!', ['event']),
   'friend:tula': sticker('st_friend_tula', 'Calcomanía de Tula', [P.leaf, P.honey], '¡Cinco corazones de amistad con Tula!', ['friend']),
   'friend:robin': sticker('st_friend_robin', 'Calcomanía de Miss Robin', [P.sky, P.coral], 'Best friends: ¡cinco corazones con Miss Robin!', ['friend']),
   'friend:castor': sticker('st_friend_castor', 'Calcomanía de Castor', [P.honey, P.cocoa], '¡Cinco corazones de amistad con Castor!', ['friend']),

@@ -9,7 +9,13 @@ import type { Actor } from './actor';
 import type { Particles } from './fx';
 import type { Island, SpotInst } from './island';
 
-export interface ShowView { x: number; y: number; z: number; yaw: number; pitch: number; across: number; tall: number; range: number }
+export interface ShowView {
+  x: number; y: number; z: number; yaw: number; pitch: number; across: number; tall: number; range: number;
+  /** For a show that looks up: the camera never sinks below this height, however far back it has to stand. */
+  floor?: number;
+}
+/** The tilt of a view once its distance is known. */
+export const tiltOf = (v: ShowView, dist: number): number => (v.floor === undefined ? v.pitch : Math.max(v.pitch, Math.asin(Math.max(-1, Math.min(1, (v.floor - v.y) / dist)))));
 
 export interface SpotShow {
   readonly group: THREE.Group;
@@ -18,7 +24,8 @@ export interface SpotShow {
   exit(): void;
   update(dt: number, t: number): void;
   billboard?(cam: THREE.Camera, t: number): void;
-  view(portrait: boolean): ShowView;
+  /** `shape` = width over height of the part of the picture that no panel covers. */
+  view(portrait: boolean, shape?: number): ShowView;
   /** The friend belongs to the scene now. True = its usual manners can wait. */
   watch(a: Actor, dt: number): boolean;
   /** This friend of the island is playing under another skin meanwhile: the one that walks about is put away. */

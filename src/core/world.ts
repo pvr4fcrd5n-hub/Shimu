@@ -7,6 +7,7 @@ import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
 import type { DayKey, IslandId, ItemId, PlantState, Profile, ProfileId, SaveFile, Vec2 } from './types';
 import { CLOCK_BEHIND_FLAG, dailyCount, bumpDaily, getProfile, itemDef, removeItem } from './common';
 import { GARDEN_STARTER_FLAG, ROOM_STARTER_FLAG } from './save/defaults';
+import { GRAPES_FLAGS } from './grapes';
 import { grantReward } from './economy';
 import { sendSystemLetter } from './mail';
 import { islandEvent } from './quests';
@@ -255,11 +256,12 @@ export function setPosition(save: SaveFile, _ctx: Ctx, profileId: ProfileId, pos
 
 /** Flags the game logic keeps itself (daily counters use "<key>@day"/"<key>@n"); the app cannot set them. */
 const RESERVED_FLAGS = new Set(['pinataSeason', 'pinataHits', 'roscaDone', CLOCK_BEHIND_FLAG, ROOM_STARTER_FLAG, GARDEN_STARTER_FLAG]);
+const reserved = (key: string): boolean => RESERVED_FLAGS.has(key) || (GRAPES_FLAGS as readonly string[]).includes(key);
 
 export function setFlag(save: SaveFile, _ctx: Ctx, profileId: ProfileId, key: string, value: number | string | boolean | null): Result {
   const p = getProfile(save, profileId);
   if (!p) return fail('not_found');
-  if (typeof key !== 'string' || !key || key.includes('@') || RESERVED_FLAGS.has(key)) return fail('not_allowed');
+  if (typeof key !== 'string' || !key || key.includes('@') || reserved(key)) return fail('not_allowed');
   if (value === null) delete p.world.flags[key];
   else p.world.flags[key] = value;
   return okVoid;

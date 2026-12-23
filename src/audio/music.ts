@@ -18,7 +18,7 @@ import { getContext, getGraph, glideParam, isRunning, onEngineChange } from './e
 import { INSTRUMENTS, type InstrumentName, midiToFreq } from './instruments';
 
 export const MUSIC_TRACKS = [
-  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel', 'race', 'race_last', 'laguna', 'laguna_night',
+  'title', 'home_day', 'home_evening', 'home_night', 'shop', 'lesson', 'festive', 'balloon_ride', 'coral', 'bosque', 'cumbre', 'wheel', 'race', 'race_last', 'laguna', 'laguna_night', 'uvas', 'uvasFiesta',
 ] as const;
 
 export type MusicTrack = (typeof MUSIC_TRACKS)[number];
@@ -76,6 +76,16 @@ const RACE: TrackDef = {
   pad: { gain: 0.02 },
   bass: { style: 'rootFifth', gain: 0.27 },
   perc: { pattern: ['k.s.k.sS', 'k.s.kws.'], gain: 0.12 },
+};
+
+// Las doce uvas: one melody of our own, that climbs like the bells and always comes down home.
+const UVAS_A: Section = {
+  chords: 'D | Bm7 | G | A | D | F#m | A7 | D',
+  melody: 'f#5:2 e5:1 f#5:1 a5:2 | f#5:4 d5:2 | b4:2 d5:2 g5:2 | e5:6~ | f#5:2 e5:1 f#5:1 b5:2 | a5:4 f#5:2? | g5:2 e5:2 c#5:2 | d5:6~',
+};
+const UVAS_B: Section = {
+  chords: 'G | A | F#m | Bm7 | Em7 | A7 | D | A7',
+  melody: 'b5:3 a5:1 g5:2 | a5:4 e5:2? | f#5:2 a5:2 c#6:2 | b5:6~ | g5:3 f#5:1 e5:2 | c#5:2 e5:2 a5:2 | f#5:3 e5:1 d5:2 | e5:5 r:1',
 };
 
 const TRACKS: Record<MusicTrack, TrackDef> = {
@@ -377,6 +387,52 @@ const TRACKS: Record<MusicTrack, TrackDef> = {
     pad: { gain: 0.05, low: 50 },
     bass: { style: 'whole', gain: 0.17 },
     far: { inst: 'glock', gain: 0.05, every: 3 },
+  },
+  // Las doce uvas, while they eat: a quiet night waltz. A music box, a few soft strings, a low note far below; no drums,
+  // and room for the bells (they are in D too) and for Miss Robin.
+  uvas: {
+    key: 'D major', tonic: 2, bpm: 76, meter: 3, form: 'ABAC',
+    sections: {
+      A: UVAS_A, B: UVAS_B,
+      // it waits for something
+      C: {
+        chords: 'Em7 | A7 | D/F# | G | Em7 | D/F# | Em7 | Asus4',
+        melody: 'e5:2 g5:1 b5:3 | a5:4 g5:2? | f#5:2 a5:1 d6:3 | b5:5~ r:1 | e5:1 f#5:1 g5:2 b5:2 | a5:4 f#5:2? | g5:2 e5:2 b4:2 | e5:5 r:1',
+      },
+    },
+    lead: { inst: 'musicBox', gain: 0.2 },
+    comp: { style: 'arp4', inst: 'softPluck', gain: 0.065, low: 54 },
+    pad: { gain: 0.035, low: 54 },
+    bass: { style: 'whole', gain: 0.17 },
+    far: { inst: 'glock', gain: 0.03, every: 8 },
+  },
+  // … and from midnight on: twice as quick (so the beats of both fall together), the same melody with everybody in it.
+  uvasFiesta: {
+    key: 'D major', tonic: 2, bpm: 152, meter: 3, form: 'AABDACEBDD',
+    sections: {
+      A: UVAS_A, B: UVAS_B,
+      C: {
+        chords: 'Em7 | A7 | D/F# | G | Em7 | A7 | D | D',
+        melody: 'e5:2 g5:1 b5:3 | a5:4 g5:2? | f#5:2 a5:1 d6:3 | b5:5~ r:1 | e5:1 f#5:1 g5:2 b5:2 | a5:2 g5:2 e5:2 | f#5:2 a5:2 f#5:2 | d5:4 r:2',
+      },
+      // round and round, hands together
+      D: {
+        chords: 'D | G | D | A7 | D | G | A7 | D',
+        melody: 'd5:1 f#5:1 a5:1 f#5:1 d6:2 | b5:1 d6:1 b5:1 a5:1 g5:2 | f#5:1 a5:1 d6:2 a5:2 | e5:1 g5:1 c#6:2 a5:2 | d5:1 f#5:1 a5:1 f#5:1 d6:2 | b5:1 a5:1 g5:2 b5:2? | a5:1 g5:1 e5:2 c#5:2 | d5:4~ r:2',
+      },
+      // everybody looks up
+      E: {
+        chords: 'G | D/F# | Em7 | D | G | Gm | D | A7',
+        melody: 'd6:4 b5:2 | a5:6~ | g5:4 e5:2 | f#5:6~ | b5:4 d6:2 | bb5:4 g5:2 | a5:6 | c#5:2 e5:2 g5:2',
+      },
+    },
+    lead: { inst: 'marimba', gain: 0.24, alt: 'musicBox', thirds: true },
+    double: { inst: 'glock', gain: 0.075, octave: 0, when: 'always' },
+    comp: { style: 'waltz', inst: 'softPluck', gain: 0.085, low: 57 },
+    pad: { gain: 0.04 },
+    bass: { style: 'waltz', gain: 0.27 },
+    perc: { pattern: ['k.s.s.', 'k.s.sS'], gain: 0.11, from: 4 },
+    far: { inst: 'glock', gain: 0.05, every: 4 },
   },
   race: RACE,
   // the last lap: the same tune, a little quicker
@@ -759,6 +815,9 @@ class Player {
     this.lastTime = start;
   }
 
+  /** When its next beat falls, at `t` or later. */
+  nextBeat(t: number): number { return this.start + Math.ceil(Math.max(0, t - this.start) / this.spb) * this.spb; }
+
   private timeOf(beat: number): number {
     const def = TRACKS[this.name];
     const frac = beat - Math.floor(beat);
@@ -822,6 +881,7 @@ const TAIL = 4;
 
 interface Playing { name: MusicTrack; player: Player; gain: GainNode }
 
+const UVAS = new Set<MusicTrack>(['uvas', 'uvasFiesta']);
 let desired: MusicTrack | null = null;
 let desiredFade = 1.2;
 let current: Playing | null = null;
@@ -851,6 +911,9 @@ function apply(): void {
   if (!g || !ctx || !isRunning()) return;
   if (current?.name === desired) return;
   const now = ctx.currentTime;
+  // the two of Las doce uvas are one melody: the new one comes in on a beat of the old one, with its full voice
+  const oneTune = !!current && !!desired && UVAS.has(current.name) && UVAS.has(desired);
+  const beat = oneTune ? current!.player.nextBeat(now + 0.08) : now + 0.08;
   if (current) {
     fadeParam(current.gain.gain, 0, now, desiredFade);
     current.player.stopAt = now + desiredFade;
@@ -862,8 +925,8 @@ function apply(): void {
     gain.gain.value = 0;
     gain.connect(g.music);
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + Math.max(0.03, desiredFade));
-    current = { name: desired, player: new Player(ctx, gain, desired, now + 0.08), gain };
+    gain.gain.linearRampToValueAtTime(1, now + (oneTune ? 0.08 : Math.max(0.03, desiredFade)));
+    current = { name: desired, player: new Player(ctx, gain, desired, beat), gain };
   }
   ensureTimer();
   tick();

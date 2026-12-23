@@ -3,11 +3,12 @@
  * profile) and delete (`deleteProfile`) behind a typed confirmation: the parent types the name.
  */
 import { useEffect, useState } from 'preact/hooks';
-import { profileList, type ProfileCard } from '../../../core/selectors';
+import { grapes, profileList, type ProfileCard } from '../../../core/selectors';
 import type { ProfileStage } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
-import { Button, EmptyState, Icon, Sheet, TextField, formatNumber, uiSound } from '../../kit';
+import { Button, EmptyState, Icon, Sheet, TextField, cx, formatNumber, uiSound } from '../../kit';
 import { ChildAvatar, Choices, Note, notify } from './common';
+import { GrapeWishes } from './GrapeWishes';
 import { StoryFamilyCard } from './StoryFamilyCard';
 import { WishLine } from './WishLine';
 import { isLinkedSave, reachesLater } from '../../cloud/elsewhere';
@@ -34,6 +35,7 @@ export function PlayersPage() {
     }
     return n;
   });
+  const wished = useSave((save, env) => save.order.filter(id => grapes(save, env, id)?.wishes.length));
   const [renaming, setRenaming] = useState<ProfileCard | null>(null);
   const [deleting, setDeleting] = useState<ProfileCard | null>(null);
 
@@ -58,7 +60,7 @@ export function PlayersPage() {
     <div class="s-parent__stack">
       <div class="s-parent__players">
         {list.map(p => (
-          <article key={p.id} class="s-parent__player">
+          <article key={p.id} class={cx('s-parent__player', wished.includes(p.id) && 'has-uvas')}>
             <ChildAvatar pid={p.id} size={96} level={p.level} />
             <div class="s-parent__player-info">
               <h3>{p.name}</h3>
@@ -70,6 +72,7 @@ export function PlayersPage() {
               <WishLine pid={p.id} />
               {!p.here && <p class="s-parent__away"><Icon name="cloud" size={20} />Juega en otro dispositivo. Los cambios le llegan allá la próxima vez que se conecte.</p>}
             </div>
+            <GrapeWishes pid={p.id} name={p.name} />
             <Choices
               class="s-parent__player-style"
               label="Estilo de juego"

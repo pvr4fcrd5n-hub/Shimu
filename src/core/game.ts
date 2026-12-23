@@ -20,7 +20,7 @@
 import { produce, type Draft } from 'immer';
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
-import type { Catalogs, TaskTemplate } from '../data/schema';
+import type { Catalogs, GrapeWish, TaskTemplate } from '../data/schema';
 import type {
   AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, EquippedOutfit, FamilyOptions, GameEvent, IslandId, ItemId,
   HomePlace, Letter, Ms, NpcId, OutfitSlot, PackId, PetSpeciesId, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile,
@@ -57,6 +57,7 @@ import * as race from './race';
 import * as chimes from './chimes';
 import * as bowling from './bowling';
 import * as aguas from './aguas';
+import * as grapes from './grapes';
 import * as pet from './pet';
 import { dyeItem } from './dye';
 import { setWish } from './wishes';
@@ -228,6 +229,10 @@ export interface GameActions {
   hitPinata(): Result<world.PinataResult>;
   /** Cut the Rosca de Reyes (Jan 5–6, once): the Reyes crown. */
   cutRosca(): Result<ItemId>;
+  /** Las doce uvas: the twelfth grape was eaten (pays once a day of the party). */
+  eatGrapes(): Result<grapes.GrapesResult>;
+  /** Las doce uvas: the three wishes for the year that begins. */
+  makeWishes(ids: string[]): Result<GrapeWish[]>;
   /** Gran Telescopio: joined every star of today's constellation `id` (once a day; written at once). */
   observeConstellation(id: string): Result<telescope.TelescopeResult>;
   /** Pesca: the catch in `slot` of the fishing spot is out of the water (once a day per slot; written at once). */
@@ -736,6 +741,8 @@ export function createGame(opts: GameOptions): Game {
     emoteNear: npc => worldEvent('emoteNear', { type: 'emote', npc }),
     hitPinata: () => mine('hitPinata', (s, ctx, pid) => world.hitPinata(s, ctx, pid), true),
     cutRosca: () => mine('cutRosca', (s, ctx, pid) => world.cutRosca(s, ctx, pid), true),
+    eatGrapes: () => mine('eatGrapes', (s, ctx, pid) => grapes.eatGrapes(s, ctx, pid), true),
+    makeWishes: ids => mine('makeWishes', (s, ctx, pid) => grapes.makeWishes(s, ctx, pid, ids), true),
     observeConstellation: id => mine('observeConstellation', (s, ctx, pid) => telescope.observeConstellation(s, ctx, pid, id), true),
     brewPotion: (item, used) => mine('brewPotion', (s, ctx, pid) => potions.brewPotion(s, ctx, pid, item, used), true),
     drinkPotion: item => mine('drinkPotion', (s, ctx, pid) => potions.drinkPotion(s, ctx, pid, item), true),

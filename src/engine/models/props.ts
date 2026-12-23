@@ -18,3 +18,4 @@ import './props/mora';
 import './props/ducks';
 import './props/secrets';
 import './props/aguas';
+import './props/uvas';

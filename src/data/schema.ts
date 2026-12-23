@@ -60,6 +60,22 @@ export interface TaskTemplate {
   schedule: TaskSchedule | { kind: 'daily' };
 }
 
+/** Las doce uvas: a month, how it is asked for, and its grape. */
+export interface GrapeMonth { es: string; en: string; clues: string[]; clueEn: string }
+/** A picture that a firework can draw in the sky (engine/world/fireShapes.ts paints them). */
+export type FireShape =
+  | 'heart' | 'hearts' | 'star' | 'flower' | 'cat' | 'smile' | 'spiral' | 'grapes' | 'moon' | 'butterfly'
+  | 'book' | 'bike' | 'fish' | 'palette' | 'note' | 'cake' | 'paw' | 'ball' | 'house';
+/** A wish for the year that begins, one of the cards. */
+export interface GrapeWish { id: string; text: string; icon: string; fire: FireShape; task: { title: string; category: TaskCategory } }
+export interface GrapesCatalog {
+  /** January to December. */
+  months: GrapeMonth[];
+  wishes: GrapeWish[];
+  /** The prizes: the hat of the first time, and the clock of another day. */
+  hat: ItemId; clock: ItemId;
+}
+
 /** A set of tasks a parent adds in one tap. */
 export interface Routine { id: string; name: string; desc: string; tasks: TaskTemplate[] }
 
@@ -125,6 +141,8 @@ export interface Catalogs {
    * older fixture catalogs keep compiling; without it nobody fishes.
    */
   fishing?: FishingSpotDef[];
+  /** Las doce uvas (src/data/grapes.ts). Optional only so older fixture catalogs keep compiling. */
+  grapes?: GrapesCatalog;
   /** Secretos: the hidden surprises, the rubber ducks and their prizes (src/data/secrets.ts). */
   secrets?: SecretCatalog;
   /**

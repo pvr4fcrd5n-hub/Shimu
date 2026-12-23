@@ -2016,3 +2016,15 @@
 .s-parent__wish { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-md); line-height: var(--lh-snug); }
 .s-parent__wish .k-icon { flex: none; margin-top: 1px; }
 .s-parent__wish b { font-weight: var(--fw-semi); }
+
+/* Las doce uvas: what each child asked for this year, and a button to make a task of it */
+.s-parent__player { align-content: start; }
+.s-parent__player.has-uvas { grid-template-areas: 'pic info' 'uvas uvas' 'style style' 'actions actions'; }
+.s-parent__uvas { grid-area: uvas; min-width: 0; display: grid; gap: 7px; padding: 11px 12px 12px; border-radius: var(--r-lg); background: var(--c-lilac-soft); }
+.s-parent__uvas h4 { display: flex; align-items: center; gap: 7px; font-size: var(--fs-md); color: var(--c-violet-ink); }
+.s-parent__uvas ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.s-parent__uvas li { display: flex; align-items: center; gap: 9px; min-height: 60px; padding: 3px 5px 5px 11px; border-radius: var(--r-md); background: var(--c-paper-hi); }
+.s-parent__uvas li > span { flex: 1 1 auto; min-width: 0; font-size: var(--fs-md); line-height: 1.2; }
+.s-parent__uvas .k-btn { flex: none; padding-inline: 13px; }
+.s-parent__uvas em { display: inline-flex; align-items: center; gap: 4px; padding-right: 9px; font: var(--fw-semi) var(--fs-md) / 1.1 var(--font-display); color: var(--c-moss-ink); }
+@media (max-width: 430px) { .s-parent__uvas li:not(.is-made) { flex-wrap: wrap; padding: 8px 9px 9px; } .s-parent__uvas li > span { flex-basis: 60%; } .s-parent__uvas .k-btn { flex: 1 1 100%; } }

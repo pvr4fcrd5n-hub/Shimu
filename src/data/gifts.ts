@@ -82,7 +82,7 @@ const CLOTHES_EN: Record<string, string> = {
   umbrella: 'umbrella', watering_can: 'watering can',
   earmuffs: 'earmuffs', hair_ribbons: 'braids', hat_antennae: 'antennae', hat_astro: 'helmet', hat_beanie: 'beanie', hat_beret: 'beret', hat_bow: 'bow', hat_cap: 'cap',
   hat_chef: 'baker\'s hat', hat_cowboy: 'cowboy hat', hat_explorer: 'explorer hat', hat_flower_crown: 'flower crown', hat_headphones: 'headphones', hat_moon: 'headband',
-  hat_mushroom: 'mushroom hat', hat_party: 'party hat', hat_sombrero: 'sombrero', hat_sprout: 'sprout', hat_straw: 'straw hat', hat_tiara: 'tiara', hat_winter: 'winter hat',
+  hat_midnight: 'top hat', hat_mushroom: 'mushroom hat', hat_party: 'party hat', hat_sombrero: 'sombrero', hat_sprout: 'sprout', hat_straw: 'straw hat', hat_tiara: 'tiara', hat_winter: 'winter hat',
   hat_wizard: 'wizard hat', hood_dino: 'hood', hood_shark: 'shark hood',
   bowtie: 'bow tie', medal: 'medal', necklace: 'necklace', paliacate: 'bandana', rebozo: 'shawl', scarf: 'scarf', tie: 'tie',
 };

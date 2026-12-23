@@ -121,6 +121,9 @@ ever kept out by a tab left open somewhere.
 - Puesto de Aguas Frescas (Cayo Coral), the same mode: `spotGame('aguas', cue)` (every cue in `AguaCue`, src/engine/api.ts) tells `aguaPour {jar, marks}`, `aguaFull`, `aguaAt` (a customer came, drank, went…) and
   `aguaSound {what, hard}`, which the screen hands to `audio.agua(what, hard)`: the water runs from 'open' to 'close' and always ends by itself. `jarTags()` = where the names of the jars go. Core deals (`aguaRound`), compares (`missing`) and is told
   once (`finishAguas`); selector `aguas()`; the bridge shows what was bought (`stand:<id>`). Without 3D the stub pours.
+- Las doce uvas (Isla Shimu, Dec 31 – Jan 6), the same mode: `spotGame('uvas', cue)` (every cue in `GrapeCue`, src/engine/api.ts) tells `uvasAt` ('awake', 'up', 'year', 'done' of midnight; 'open' of a wish) and `uvasSound {what, at, hard}`, which the
+  screen `uvas` hands to `audio.uvas(what, {at, hard})`. The screen asks (`grapeRound`), is told once (`eatGrapes`, `makeWishes`) and in the sky covers only its buttons: every other touch is the world's rocket. No event is waited for longer than `WAIT` (Grapes.tsx).
+  Selector `grapes()`. The bridge shows `uvas_table` and `uvas_moon` only in those days and changes `uvas` for `uvasFiesta` when the year begins. `FireArt` draws the points of `firePoints` on buttons and cards.
 - El secreto del Faro: `setStory(show)` says what the story has on this island (`lamp`, the colours home; `along`, who floats
   beside the player; `waits`, who stands at a place; `things` to pick up; `flees`, Bruma's points; `trail`, where the dots
   lead; `over`), and `story(cue)` plays a scene in `story` mode (`open`, `say`, `cue`, `close`). Events: `storyPick {id}`,
@@ -362,6 +365,7 @@ node tools/play.mjs --port 5173 --scenario tools/scenarios/<name>.mjs --out <dir
                      #   bowling        Boliche de Cuarzo: whole games with --stub (BIG=1, LEVEL=9, WRONG=2); in 3D two turns
                      #   aguas          Puesto de Aguas Frescas: a whole game with a wrong glass and a wrong sum, the shop, a recipe (STAGE=grande, LEVEL=9, KINDS=1)
                      #   regalos        Regalos: a wish given, three touches, thanks, the Buzón, every way in (ONLY=give,open,home,doors; LONG=1: four players, longest names)
+                     #   uvas           Las doce uvas: a whole first night, a second visit, the older one's round, the parent's task (ONLY=night,again,older,clock,leave,season,parent,longest)
                      #   hide-places    every hiding place from 6 units away, how much of the friend shows
                      #   story          El secreto del Faro: chapter 1, one step of each kind and the end (PART=chapter|kinds|end|away, or nadie: the ninth)
 npm run site:dev     # the site as it runs online (Workers runtime, 127.0.0.1:8787); docs/DEPLOY.md

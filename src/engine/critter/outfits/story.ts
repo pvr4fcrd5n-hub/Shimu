@@ -7,7 +7,7 @@ import { Geo, starShape, type V3 } from '../../kit/geo';
 import { col, lighten, mix, shade, type ColorLike } from '../../kit/palette';
 import { TORSO_Z, headCtx } from '../rig';
 import type { SpeciesDef } from '../species';
-import { capShell, def, ellipse, faceAt, flowerGeo, latheFn, longSleeve, onSkull, pick, rAtY, torsoFront, torsoR } from './fit';
+import { capShell, def, ellipse, faceAt, flowerGeo, latheFn, longSleeve, onSkull, pick, rAtY, torsoFront, torsoR, earsClose } from './fit';
 
 type Grad = { y: [ColorLike, ColorLike] };
 
@@ -128,8 +128,6 @@ def('head', 'fringe', colors => {
   return { head: g };
 });
 
-/** How far apart the ears stand on top (a bunny's are close together). */
-const earsClose = (sp: SpeciesDef): boolean => { const e = sp.ear; if (!e) return false; const p = e(1, new Geo(), { fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFFFFF', dark: '#000000', furLo: '#FFFFFF', f: 0, stage: 1 }, headCtx(sp)); return !!p && Math.abs(p.at[0]) < 0.14 && p.at[1] > sp.head.y + 0.15; };
 
 // ── head: a grandmother's bun with a little flower ──
 def('head', 'hair_bun', (colors, sp) => {

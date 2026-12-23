@@ -65,6 +65,7 @@ export function actionFor(t: InteractTarget, wheelUp = false): { verb: string; i
     case 'chimes': return { verb: 'Tocar', icon: 'music', tone: 'sky' };
     case 'bowling': return { verb: 'Jugar', icon: 'bowl', tone: 'berry' };
     case 'aguas': return { verb: 'Atender', icon: 'glass', tone: 'leaf' };
+    case 'uvas': return { verb: 'Las doce uvas', icon: 'grapes', tone: 'lilac' };
     default: return { verb: 'Ver', icon: 'search', tone: 'berry' };
   }
 }

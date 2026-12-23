@@ -10,6 +10,7 @@ import { currentMusic, duck, duckHold, duckRelease, MUSIC_TRACKS, type MusicTrac
 import { natural } from './natural';
 import { playSfx, SFX_NAMES, type SfxName, type SfxOpts } from './sfx';
 import { GIFT_NOISES, type GiftNoise } from './sfxGifts';
+import { playUvas, type UvasOpts, type UvasSfx } from './sfxUvas';
 import { type Line, siteClips, startVoices } from './voices';
 import {
   initTts, prepareSpeech, primeSpeech, setTtsSettings, speak, type SpeakOpts, type SpeechLang, stopSpeaking, ttsAvailable,
@@ -18,6 +19,7 @@ import {
 export type { MusicTrack } from './music';
 export type { SfxName, SfxOpts } from './sfx';
 export type { GiftNoise } from './sfxGifts';
+export type { UvasSfx } from './sfxUvas';
 export type { SpeakOpts, SpeechLang } from './tts';
 export type { SaveEnd, Saved } from './clipSet';
 export type { Line } from './voices';
@@ -82,6 +84,11 @@ export const audio = {
   /** The wrapped presents (sfxGifts.ts): what the world says in `giftSound`, and the screens' own (`card`, `pick`, `coin`). */
   gift(what: GiftNoise): void {
     playSfx(GIFT_NOISES[what]);
+  },
+
+  /** The twelve grapes (sfxUvas.ts): what the world says in `uvasSound`, and the screen's own (`pop`, `giggle`, `pick`, `unpick`, `write`). `at` −1 (left) … 1, `hard` 0 … 1. */
+  uvas(what: UvasSfx, opts?: UvasOpts): void {
+    playUvas(what, opts);
   },
 
   say(text: string, lang: SpeechLang, opts?: SpeakOpts): void {

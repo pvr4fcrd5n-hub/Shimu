@@ -7,6 +7,7 @@ import { crystalInto } from '../audio/crystals';
 import { waterInto } from '../audio/aguas';
 import { renderTrackInto } from '../audio/music';
 import { renderSfxInto } from '../audio/sfx';
+import { UVAS_SFX } from '../audio/sfxUvas';
 import { pickVoice } from '../audio/tts';
 
 interface Render {
@@ -173,6 +174,15 @@ function buildPage(): void {
       drip = window.setInterval(() => { if (full >= parts) { lift(); audio.agua('full'); return; } full++; audio.agua('mark', full / parts); }, 450);
     }, onpointerup: lift, onpointercancel: lift, onpointerleave: lift,
   }))));
+
+  // the bell goes up one lamp each time; the last button is a finger in the sky
+  let lamps = 0;
+  root.append(el('h2', { textContent: 'Las doce uvas' }), el('div', { className: 'grid' }, ...UVAS_SFX.map((w) => el('button', {
+    textContent: w, onclick: () => { audio.unlock(); if (w === 'bell') lamps = lamps % 12 + 1; audio.uvas(w, { hard: w === 'bell' ? lamps / 12 : 0.4 + Math.random() * 0.6 }); },
+  })), el('button', { textContent: 'cohete', onclick: () => {
+    audio.unlock(); const at = Math.random() * 2 - 1; audio.uvas('launch', { at });
+    setTimeout(() => { audio.uvas('burst', { at, hard: 0.4 + Math.random() * 0.6 }); setTimeout(() => audio.uvas(Math.random() < 0.6 ? 'crackle' : 'willow', { at }), 150); }, 650);
+  } })));
 
   root.append(el('h2', { textContent: 'Música' }));
   const musicGrid = el('div', { className: 'grid' });

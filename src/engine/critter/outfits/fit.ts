@@ -78,6 +78,9 @@ export function faceAt(sp: SpeciesDef, x: number, y: number, lift = 0): V3 {
   return [(p[0]) / s[0], (p[1] - (h.y + sp.hat.dy)) / s[1], (p[2] - h.z) / s[2]];
 }
 
+/** How far apart the ears stand on top (a bunny's are close together). */
+export const earsClose = (sp: SpeciesDef): boolean => { const e = sp.ear; if (!e) return false; const p = e(1, new Geo(), { fur: '#FFFFFF', belly: '#FFFFFF', accent: '#FFFFFF', dark: '#000000', furLo: '#FFFFFF', f: 0, stage: 1 }, headCtx(sp)); return !!p && Math.abs(p.at[0]) < 0.14 && p.at[1] > sp.head.y + 0.15; };
+
 // ───────────────────────── torso ─────────────────────────
 
 /** Torso radius at root height y (x direction; multiply z by TORSO_Z). */

@@ -3,7 +3,7 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { AguaCue, AguaMoment, AguaSound, BowlCue, GiftLook, GiftMoment, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { AguaCue, AguaMoment, AguaSound, BowlCue, GiftLook, GiftMoment, GrapeCue, GrapeMoment, GrapeSound, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
 import { canPlace, firstFreeSpot } from '../core/room';
 import { CATALOGS } from '../data';
 import { giftPaper, giftRibbon } from '../data/gifts';
@@ -131,6 +131,20 @@ export function createStubWorld(): StubWorld {
     else if (c.op === 'leave') later(200, 'gone');
     else if (c.op === 'idle') aguaClose();
   };
+  // a pretend party: a bell for each grape, a short show, and a rocket for each touch of the sky
+  const uvas = { lit: 0, sky: false };
+  const uvasHeard = (what: GrapeSound, at = 0, hard = 0.6): void => fire('uvasSound', { what, at, hard });
+  const rocket = (at: number): void => { uvasHeard('launch', at); window.setTimeout(() => uvasHeard('burst', at, 0.8), 700); };
+  const uvasCue = (c: GrapeCue): void => {
+    const later = (ms: number, what: GrapeMoment): void => { window.setTimeout(() => fire('uvasAt', what), ms); };
+    if (c.op === 'idle') { uvas.lit = c.awake ? 12 : 0; uvas.sky = false; }
+    else if (c.op === 'grape') { uvas.lit++; uvasHeard('bell', 0, uvas.lit / 12); window.setTimeout(() => uvasHeard('munch'), 420); }
+    else if (c.op === 'no') uvasHeard('mumble');
+    else if (c.op === 'midnight') { uvas.sky = true; uvasHeard('wake'); later(300, 'awake'); later(700, 'up'); later(1300, 'year'); later(2600, 'done'); [900, 1200, 1500, 1900].forEach((ms, i) => window.setTimeout(() => rocket(i / 2 - 0.75), ms)); }
+    else if (c.op === 'wish') { uvas.sky = true; rocket(0); later(760, 'open'); }
+    else if (c.op === 'sky') uvas.sky = true;
+  };
+  if (typeof window !== 'undefined') window.addEventListener('pointerdown', e => { if (mode === 'spotgame' && uvas.sky && (e.target as Element | null)?.tagName === 'CANVAS') rocket((e.clientX / window.innerWidth) * 2 - 1); });
   const gift = { wrapped: false };
   return {
     log,
@@ -175,7 +189,7 @@ export function createStubWorld(): StubWorld {
     spotGame(game, cue) {
       note(game + ' ' + cue.op);
       if (mode !== 'spotgame') return;
-      if (game === 'bowling') bowlCue(cue as BowlCue); else if (game === 'aguas') aguaCue(cue as AguaCue);
+      if (game === 'bowling') bowlCue(cue as BowlCue); else if (game === 'aguas') aguaCue(cue as AguaCue); else if (game === 'uvas') uvasCue(cue as GrapeCue);
     },
     crystalTips: () => null,
     jarTags: () => (mode === 'spotgame' ? [0, 1, 2, 3].map(i => ({ x: window.innerWidth / 2 + (i - 1.5) * 84 + (i < 2 ? -14 : 14), y: window.innerHeight * 0.46, w: 78 })) : null),

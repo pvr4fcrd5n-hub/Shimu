@@ -625,7 +625,8 @@ export class Island {
     const y = this.terrain.heightAt(lh.x, lh.z) + (0.5 + 6.4 + 0.85) * (lh.s ?? 1);
     const mat = flatMaterial({ transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const cg = new Geo();
-    cg.cyl(2.6, 0.25, 22, { at: [0, 0, 11.2], rot: [Math.PI / 2, 0, 0], c: { y: ['#FFF3B0', '#FFE27A'] } }, 16, true);
+    // (light added to the sky: black at its far end, so that it fades away instead of ending in a disc)
+    cg.cyl(2.6, 0.25, 22, { at: [0, 0, 11.2], rot: [Math.PI / 2, 0, 0], c: { y: ['#FFF3B0', '#000000'] } }, 20, true);
     const cone = new THREE.Mesh(cg.build(), mat);
     cone.position.set(lh.x, y, lh.z);
     const hg = new Geo();
@@ -697,7 +698,7 @@ export class Island {
       const on = Math.max(0, night - 0.25) / 0.75, lv = 0.35 + this.beam.level * 0.65;
       this.beam.cone.visible = on > 0.02;
       this.beam.cone.rotation.y = t * 0.35;
-      (this.beam.cone.material as THREE.MeshBasicMaterial).opacity = 0.16 * on * lv;
+      (this.beam.cone.material as THREE.MeshBasicMaterial).opacity = 0.3 * on * lv;
       this.beam.halo.visible = true;
       (this.beam.halo.material as THREE.MeshBasicMaterial).opacity = (0.05 + 0.3 * on) * lv;
       this.beam.halo.scale.setScalar(0.8 + this.beam.level * 0.5 + Math.sin(t * 2) * 0.04);

@@ -107,6 +107,8 @@ export interface ScreenProps {
   bowling: Record<string, never>;
   /** Puesto de Aguas Frescas (bare, world mode 'spotgame'): Nana Coco's stand on Cayo Coral. */
   aguas: Record<string, never>;
+  /** Las doce uvas (bare, world mode 'spotgame'): the table on the beach, from Dec 31 to Jan 6. */
+  uvas: Record<string, never>;
   /** El cuaderno del Faro (full): the story's chapters, its clues and the rainbow of the colours that came home. */
   story: Record<string, never>;
   /** One scene of the story (bare, world mode 'story'): the one that waits, or with `opening` Lumi's words that begin a chapter. */

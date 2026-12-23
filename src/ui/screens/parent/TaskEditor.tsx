@@ -29,9 +29,12 @@ interface Form {
   needsApproval: boolean;
 }
 
-function fromTask(t: TaskDef | null, today: DayKey, approvalDefault: boolean): Form {
+/** What a new task begins with, when something in the game proposed it (a wish of the twelve grapes). */
+export type TaskStart = Partial<Pick<Form, 'title' | 'icon' | 'category' | 'who'>>;
+
+function fromTask(t: TaskDef | null, today: DayKey, approvalDefault: boolean, start?: TaskStart): Form {
   if (!t) {
-    return { title: '', icon: 'star', category: 'otro', effort: 1, who: 'all', when: 'daily', weekdays: SCHOOL, day: today, tod: 'any', needsApproval: approvalDefault };
+    return { title: '', icon: 'star', category: 'otro', effort: 1, who: 'all', when: 'daily', weekdays: SCHOOL, day: today, tod: 'any', needsApproval: approvalDefault, ...start };
   }
   const s = t.schedule;
   return {
@@ -48,12 +51,12 @@ function fromTask(t: TaskDef | null, today: DayKey, approvalDefault: boolean): F
   };
 }
 
-export function TaskEditor({ open, task, onClose }: { open: boolean; task: TaskDef | null; onClose: () => void }) {
+export function TaskEditor({ open, task, start, onClose }: { open: boolean; task: TaskDef | null; start?: TaskStart; onClose: () => void }) {
   const app = useApp();
   const today = useSave((_, env) => env.day);
   const approvalDefault = useSave(save => save.family.options.approvalDefault);
   const kids = useSave(save => save.order.filter(id => save.profiles[id]).map(id => ({ id, name: save.profiles[id].name })));
-  const [f, setF] = useState<Form>(() => fromTask(task, today, approvalDefault));
+  const [f, setF] = useState<Form>(() => fromTask(task, today, approvalDefault, start));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -62,7 +65,7 @@ export function TaskEditor({ open, task, onClose }: { open: boolean; task: TaskD
   // a fresh form every time the sheet opens
   useEffect(() => {
     if (!open) return;
-    setF(fromTask(task, today, approvalDefault));
+    setF(fromTask(task, today, approvalDefault, start));
     setError('');
     setBusy(false);
     setAllIcons(!!task && !TASK_ICONS.slice(0, 12).includes(icon(task.icon)));
@@ -143,7 +146,7 @@ export function TaskEditor({ open, task, onClose }: { open: boolean; task: TaskD
               maxLength={CONFIG.limits.taskTitleMax}
               error={error || undefined}
               hint={error ? undefined : 'Escríbelo como lo diría tu peque: «Recoger mi cuarto»'}
-              autoFocus={!task}
+              autoFocus={!task && !start}
               onInput={v => { set({ title: v }); if (error) setError(''); }}
               onEnter={save}
             />

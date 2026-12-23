@@ -29,6 +29,8 @@ const PLAZA: [number, number] = [0, -2];
 const WHEEL_AT = { x: -28.6, z: -10.0 };
 /** The Cine Luciérnaga: the middle of its screen, facing south. */
 const CINE = { x: 11.4, z: 15.0 };
+/** Las doce uvas: its table, on the open sand in front of the two southern casitas (no treasure, step or duck needs that ground). */
+const UVAS_AT = { x: -9.6, z: 17.9 };
 
 /** A festive line (string lights and bunting are 6 long with ends at 2.5) hung between two posts. */
 function span(model: string, a: [number, number], b: [number, number]): PropPlacement {
@@ -238,7 +240,8 @@ export const SHIMU: IslandDef = {
     { model: 'bush_berry', x: -6.2, z: -23.6, s: 1.1, label: L('zarzamoras', 'blackberries') }, { model: 'bush_berry', x: -9.9, z: -17.2, label: L('zarzamoras', 'blackberries') },
 
     // ── beach ──
-    { model: 'palm', x: -9.2, z: 20.8, label: L('palmera', 'palm tree') }, { model: 'palm', x: -16.2, z: 18.6, s: 1.1 },
+    // (its own thing: it steps aside while they play at the table of the grapes, right behind it)
+    { id: 'palm_beach', model: 'palm', x: -9.2, z: 20.8, label: L('palmera', 'palm tree') }, { model: 'palm', x: -16.2, z: 18.6, s: 1.1 },
     { model: 'palm', x: 7.4, z: 14.5, s: 1.05, label: L('palmera', 'palm tree') }, { model: 'palm', x: 15.9, z: 18.9 },
     { model: 'palm', x: -4.6, z: 21.2 }, { model: 'palm', x: 5.4, z: 21.4, s: 1.1 }, { model: 'palm', x: 17.2, z: 13.9, s: 0.95 }, { model: 'palm', x: -18.8, z: 14.8 },
     { model: 'parasol', x: -6.6, z: 17.6, rot: 0.4, label: L('sombrilla', 'umbrella') },
@@ -272,6 +275,9 @@ export const SHIMU: IslandDef = {
     { model: 'flower_patch', x: -3.45, z: -20.1, rot: 3.0, s: 1.1, solid: 0, late: 0.01, params: { n: 5 } },
     { model: 'flower_patch', x: -2.6, z: -20.5, rot: 5.2, s: 1.2, solid: 0, late: 0.01, params: { n: 6 } },
     { model: 'flower_patch', x: -3.25, z: -21.0, rot: 2.1, s: 1.1, solid: 0, late: 0.01, params: { n: 5 } },
+    // Las doce uvas (the app shows them from Dec 31 to Jan 6): the table, and the paper moon tied over it
+    { id: 'uvas_table', model: 'uvas_table', x: UVAS_AT.x, z: UVAS_AT.z, late: 1.7, label: L('mesa', 'table') },
+    { id: 'uvas_moon', model: 'uvas_moon', x: UVAS_AT.x, z: UVAS_AT.z, solid: 0, late: 0.01, label: L('luna de papel', 'paper moon') },
   ],
 
   festive: [
@@ -333,6 +339,8 @@ export const SHIMU: IslandDef = {
     { id: 'sh_cauldron', service: 'potions', x: -4.9, z: -18.75, r: 1.6, label: 'Caldero de Mora', prop: 'mora_cauldron', top: 2.2 },
     // la Rueda de la Fortuna
     { id: 'sh_wheel', service: 'wheel', x: WHEEL_AT.x + 0.3, z: WHEEL_AT.z + 1.5, r: 2.4, label: 'La Rueda', prop: 'town_wheel', top: 2.7 },
+    // Las doce uvas (Dec 31 – Jan 6): the table on the beach, in front of the southern casitas
+    { id: 'sh_uvas', service: 'uvas', x: UVAS_AT.x, z: UVAS_AT.z + 1.15, r: 1.7, label: 'Las doce uvas', prop: 'uvas_table', top: 1.5, late: true },
     // fiesta season
     { id: 'pinata', service: 'pinata', x: 4.3, z: 6.1, r: 1.5, label: 'Piñata', prop: 'pinata', season: 'fiesta' },
     { id: 'rosca', service: 'rosca', x: -4.4, z: 6.5, r: 1.5, label: 'Rosca de Reyes', season: 'fiesta', top: 1.5 },

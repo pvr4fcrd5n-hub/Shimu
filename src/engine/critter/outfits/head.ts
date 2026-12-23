@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Geo, type V3 } from '../../kit/geo';
 import { col, lighten, shade, type ColorLike } from '../../kit/palette';
-import { SK, SKZ, capShell, def, ellipse, extrudeGeo, flowerGeo, softPoly, headBand, knit, latheFn, onSkull, openShell, pick, qYawUp, sectorsY, skullR } from './fit';
+import { SPECIES_DEFS } from '../species';
+import { SK, SKZ, capShell, def, earsClose, ellipse, extrudeGeo, flowerGeo, softPoly, headBand, knit, latheFn, onSkull, openShell, pick, qYawUp, sectorsY, skullR } from './fit';
 
 /** A fluffy pom-pom: a ball with a few soft bumps. */
 function pompom(g: Geo, at: V3, r: number, c: string, sway = 0): void {
@@ -515,3 +516,38 @@ def('head', 'hat_mushroom', colors => {
 });
 
 
+
+// ── the midnight hat (Las doce uvas): a velvet top hat, its clock at twelve and a rocket going off behind the ribbon ──
+def('head', 'hat_midnight', (colors, sp) => {
+  const night = pick(colors, 0, '#3B3F92'), gold = pick(colors, 1, '#F7C85B'), lilac = pick(colors, 2, '#C9B4F4');
+  const g = new Geo(), goldP = { y: [shade(gold, 0.2), lighten(gold, 0.22)] as [ColorLike, ColorLike] };
+  // the brim, curled up at both sides
+  latheFn(g, [[0.12, 0.004], [0.2, 0], [0.236, 0.014], [0.243, 0.027], [0.232, 0.034], [0.196, 0.02], [0.12, 0.022]], { c: { y: [shade(night, 0.2), lighten(night, 0.2)] } }, 40, v => { const k = Math.min(1, Math.max(0, (Math.hypot(v.x, v.z) - 0.15) / 0.09)); v.y += k * k * Math.pow(Math.abs(v.x) / 0.24, 2) * 0.05; v.z *= 0.95; });
+  // the tall part, a little wider at the top
+  g.turned([[0.138, 0.012], [0.131, 0.05], [0.129, 0.1], [0.136, 0.165], [0.153, 0.226], [0.155, 0.238], [0.146, 0.247], [0.08, 0.243], [0, 0.243]], { c: { y: [shade(night, 0.16), lighten(night, 0.24)], pow: 1.3 } }, 30, 3);
+  // stars sewn all over it
+  for (const [a, y, r] of [[-0.95, 0.185, 0.02], [-1.75, 0.125, 0.016], [1.95, 0.19, 0.021], [2.75, 0.13, 0.017], [-2.6, 0.19, 0.019], [0.78, 0.21, 0.013]] as const) { const R = 0.13 + Math.max(0, y - 0.1) * 0.17; starAt(g, [Math.sin(a) * (R + 0.004), y, Math.cos(a) * (R + 0.004)], qYawUp(a, -0.14, a * 3), r, gold, 0.45); }
+  for (const [a, y] of [[-0.6, 0.145], [-1.3, 0.215], [1.45, 0.14], [2.35, 0.215], [-2.15, 0.13], [3.1, 0.205], [1.1, 0.165]] as const) { const R = 0.132 + Math.max(0, y - 0.1) * 0.17; g.ball(0.0062, { at: [Math.sin(a) * R, y, Math.cos(a) * R], c: '#FFFFFF', glow: 0.5 }, 5); }
+  // the ribbon
+  g.lathe([[0.134, 0.022], [0.143, 0.026], [0.1405, 0.066], [0.137, 0.07], [0.128, 0.07]], { c: goldP }, 34);
+  g.lathe([[0.1425, 0.041], [0.1455, 0.0435], [0.1448, 0.0485], [0.1415, 0.051]], { c: lighten(gold, 0.5) }, 34);
+  // the rocket behind it: curled wires with a star or a bead at each tip
+  const spray: [number, number, number, string, boolean][] = [[0.95, 0.19, 0.085, gold, true], [0.55, 0.245, 0.03, lilac, false], [1.4, 0.135, 0.13, lilac, true], [0.2, 0.205, -0.05, '#FFFFFF', false], [1.05, 0.275, 0.12, gold, false], [1.75, 0.07, 0.145, gold, false]];
+  for (const [dx, dy, dz, c, star] of spray) {
+    const from: V3 = [0.122, 0.055, 0.052], to: V3 = [0.13 + dx * 0.085, 0.06 + dy * 0.86, 0.05 + dz * 0.55];
+    g.tube([from, [from[0] + (to[0] - from[0]) * 0.3, from[1] + (to[1] - from[1]) * 0.55, from[2] + (to[2] - from[2]) * 0.4], to], 0.0042, { c: lighten(gold, 0.3), sway: 0.25 }, 10, 5);
+    if (star) g.star(0.03, 0.013, { at: to, q: qYawUp(0.5, 0.15, dx), c: { y: [shade(c, 0.1), lighten(c, 0.25)] }, glow: 0.5, sway: 0.25 });
+    else g.ball(0.0135, { at: to, c: { y: [c, lighten(c, 0.3)] }, glow: 0.45, sway: 0.25 }, 9);
+  }
+  // the clock at the front, both hands on the twelve
+  const q = qYawUp(-0.12, 0.05), at = (x: number, y: number, z: number): V3 => { const v = new THREE.Vector3(x, y, z).applyQuaternion(q); return [v.x - 0.018, v.y + 0.088, v.z + 0.137]; };
+  g.ball(1, { at: at(0, 0, 0), q, s: [0.066, 0.066, 0.017], c: goldP }, 24);
+  g.ball(1, { at: at(0, 0, 0.007), q, s: [0.054, 0.054, 0.014], c: { y: ['#FFF1C9', '#FFFFFF'] }, glow: 0.3 }, 24);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = i % 3 ? 0.0038 : 0.0062; g.ball(r, { at: at(Math.sin(a) * 0.041, Math.cos(a) * 0.041, 0.0165), c: i % 3 ? night : shade(gold, 0.25) }, 6); }
+  g.box(0.0075, 0.036, 0.004, { at: at(-0.0016, 0.014, 0.0215), q, c: night }, 0.0015); g.box(0.0105, 0.024, 0.004, { at: at(0.0014, 0.009, 0.0235), q, c: shade(night, 0.12) }, 0.0015);
+  g.ball(0.0074, { at: at(0, 0, 0.0245), c: gold }, 8);
+  const out = new Geo();
+  // (ears that stand close together keep it in front of them, small and jaunty)
+  if (earsClose(sp)) out.merge(g, { at: [0.012, 0.226, 0.108], rot: [0.16, 0, -0.1], s: 0.84 }); else out.merge(g, { at: [0.03, 0.212, 0.012], rot: [-0.05, sp === SPECIES_DEFS.unicornio ? -0.62 : 0, -0.17], s: 1.12 }); // (the horn beside the clock)
+  return { head: out };
+});

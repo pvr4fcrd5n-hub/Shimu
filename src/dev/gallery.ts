@@ -59,6 +59,8 @@ async function main(): Promise<void> {
     if (c.length === 6) { stage.camera.position.set(c[0]!, c[1]!, c[2]!); stage.camera.lookAt(c[3]!, c[4]!, c[5]!); stage.setShadowRange(26); stage.focusShadow(new THREE.Vector3(c[3], 0, c[5])); }
     else { stage.camera.fov = 30; stage.camera.position.set(at[0]!, Number(params.get('h') ?? 130), at[1]! + 0.01); stage.camera.lookAt(at[0]!, 0, at[1]!); stage.setShadowRange(40); stage.focusShadow(new THREE.Vector3(at[0], 0, at[1])); }
     stage.camera.updateProjectionMatrix();
+  } else if (view === 'fuegos') {
+    (await import('./galleryFire')).showFire(stage, params, extras);
   } else if (view === 'show') {
     // a game played at a spot, at any moment (see galleryShow.ts for its scripts)
     await (await import('./galleryShow')).show(stage, params, extras);

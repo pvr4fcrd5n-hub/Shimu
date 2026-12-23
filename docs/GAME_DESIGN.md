@@ -870,6 +870,23 @@ the sounds: `src/audio/aguas.ts` (its door: `sfxAguas.ts`).
 
 Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/aguas.mjs --out <dir> --stub` (`STAGE=grande`, `LEVEL=9`, `KINDS=1`: every level of both styles).
 
+### Las doce uvas
+
+The party of the last night of the year, on the beach of Isla Shimu from Dec 31 to Jan 6 (spot `sh_uvas`, service `uvas`; out of those days neither the table nor its button exist). Rules: `src/core/grapes.ts` and
+`CONFIG.grapes`; every word that is said: `src/data/grapes.ts`; the drawings of the rockets: `src/data/fireShapes.ts`; the screen: `src/ui/screens/Grapes.tsx` and `src/ui/screens/grapes/`; the table, the moon and the sky:
+`src/engine/world/uvas.ts`; the sounds: `src/audio/sfxUvas.ts` (`audio.uvas`), the tracks `uvas` and `uvasFiesta`.
+- **Twelve grapes, twelve months.** Miss Robin says a month in Spanish and the player touches its grape, which says it in English. A bell, a lamp around the paper moon, everybody eats one. The first time in the year they come from
+  enero to diciembre; afterwards in any order and half of them with a clue ("El mes más cortito del año."). The older player always gets clues, half of them in English.
+- **Nothing can be lost.** Another month's grape giggles and says which one it is; mistakes are not counted. After two, or 7 s without a touch, the right one glows. A finger faster than the bell counts as soon as the next month is asked for.
+- **With the twelfth it is paid at once** (`eatGrapes`), then the moon wakes up and rises, the year is written in the sky and the fireworks begin. Who has seen it before may skip it ("Seguir").
+- **Pay**, once a day: 40 pearls, 25 XP, the Sombrero de Medianoche and a sticker the first day; 10 pearls on the others; on the third day of eating them, the Reloj de la Luna. The grapes can be eaten again as often as one likes, without pay.
+- **Three wishes** of twelve cards, for the year that begins (`makeWishes`). Each goes up as a rocket and opens in its own drawing. They can be left for later and changed ("Mis deseos") while the party lasts; from Feb 1 Mimi brings them back in a letter with 10 pearls, once.
+- **The sky is the player's** at the end, and from the card at any time once the grapes were eaten: every finger on it sends a rocket; ten buttons choose its drawing (and say it in English).
+- **Parents** see "Sus deseos para 2027" on each player's card in Zona de papás → Jugadores for as long as that year lasts; "Hacer tarea" opens the task editor filled in for that player, and nothing is made until it is saved.
+- **Saved** in `world.flags`: `uvasYear`, `uvasDays`, `uvas@day`, `uvasWishes`, `uvasInvited`, `uvasReminded`.
+
+Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/uvas.mjs --out <dir> --stub` (`ONLY=night,again,older,clock,leave,season,parent,longest`).
+
 ## 8. Brothers and sisters
 
 Up to four profiles, separate economies. Text never assumes how many siblings there are or their

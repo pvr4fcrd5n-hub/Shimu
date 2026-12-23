@@ -63,6 +63,7 @@ import { chimesInfo, type ChimesInfo } from './chimes';
 import { bowlingInfo, type BowlingInfo } from './bowling';
 import { giftShelf, giftsLeft, giftsWaiting, thanked, thanksText, wrapFor, type GiftRow, type WaitingGift } from './gifts';
 import { aguasInfo, type AguasInfo } from './aguas';
+import { grapesInfo, type GrapesInfo } from './grapes';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
 import { storyBook, storyNow, type StoryBook, type StoryNow } from './campaign';
 import {
@@ -1533,6 +1534,8 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   grantBonusStars: { limit_reached: 'Hoy ya diste todas las estrellas extra.' },
   createProfile: { limit_reached: 'Ya no caben más perfiles.' },
   claimDailyGift: { already_done: 'Ya abriste tu Regalo del día. ¡Mañana hay otro!' },
+  eatGrapes: { out_of_season: 'Las doce uvas vuelven el 31 de diciembre.' },
+  makeWishes: { out_of_season: 'Las doce uvas vuelven el 31 de diciembre.', not_allowed: 'Primero cómete las doce uvas.', invalid: 'Escoge tres deseos.' },
   hitPinata: { already_done: 'Hoy ya le pegaste a la piñata. ¡Mañana otra vez!' },
   shakeTree: { already_done: 'Este árbol ya dio su fruta hoy. ¡Mañana tendrá más!' },
   selectProfile: { not_allowed: CLOUD_TEXT.playsElsewhere },
@@ -1773,6 +1776,12 @@ export function chimes(save: SaveFile, env: SelectorEnv, pid: ProfileId): Chimes
 export function bowling(save: SaveFile, env: SelectorEnv, pid: ProfileId): BowlingInfo | null {
   const p = getProfile(save, pid);
   return p ? bowlingInfo(p, env.day) : null;
+}
+
+/** Las doce uvas for this player: whether the party is on, and the wishes for the year. */
+export function grapes(save: SaveFile, env: SelectorEnv, pid: ProfileId): GrapesInfo | null {
+  const p = getProfile(save, pid);
+  return p && env.data.grapes ? grapesInfo(p, env.day, env.data.grapes.wishes) : null;
 }
 
 /** Nana Coco's drinks stand: the level, today's prize, the piggy bank, what the stand and the shelf of glasses have, the recipes found. */

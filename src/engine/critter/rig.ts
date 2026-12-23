@@ -573,6 +573,9 @@ export class Critter {
     return { at: [0, h.y + f.eyeY, h.z], s: [f.eyeX / DIM.eyeX, 1, h.c / DIM.skull.c] };
   }
 
+  /** Where its mouth is, in the world. */
+  mouthAt(out: THREE.Vector3): THREE.Vector3 { const h = this.def.head; return this.head.localToWorld(out.set(0, h.y + this.def.face.mouthY, h.z + h.c * 0.96)); }
+
   // ───────── control ─────────
 
   /** Start an emote. `hold` keeps looping poses (sit, sleep, talk, dance) until `stop()`. */

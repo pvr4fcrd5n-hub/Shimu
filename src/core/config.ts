@@ -312,6 +312,22 @@ export const CONFIG = {
     rosca: { from: '01-05', to: '01-06' },
   },
 
+  // ── Las doce uvas (Dec 31 – Jan 6): a grape for each month, in English; three wishes; fireworks. ──
+  grapes: {
+    season: { from: '12-31', to: '01-06' },
+    /** The first twelve of the season, and those of another day (once a day). */
+    first: { pearls: 40, xp: 25 }, again: { pearls: 10 },
+    /** On which day of eating them each prize comes. */
+    prizeDays: { hat: 1, clock: 3 },
+    /** Sticker (key into `ctx.data.stickers`) of the first time. */
+    sticker: 'uvas',
+    wishes: 3,
+    /** From this day on Mimi brings the wishes back, once, with a little something. */
+    remind: { from: '02-01', pearls: 10 },
+    /** Wrong grapes, or seconds without a touch, before the right one glows. */
+    hint: { misses: 2, seconds: 7 },
+  },
+
   // ── Gran Telescopio (Cumbre Estelar): the "Constelación del día". Pearls and XP, never stars. ──
   telescope: {
     /** A NEW constellation (the first not yet discovered, one a day). */

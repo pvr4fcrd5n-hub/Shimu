@@ -23,12 +23,13 @@ import { FishingScene } from './world/fishing';
 import { WheelScene } from './world/wheel';
 import { BrewScene } from './world/brew';
 import { AguaShow } from './world/aguas';
+import { GrapeShow } from './world/uvas';
 import { BowlShow } from './world/bowling';
 import { ChimeShow } from './world/chimes';
 import { noteAt, noteTop } from './models/props/laguna';
 import { GeodeShow } from './world/geodes';
 import { GemRing } from './world/gemRing';
-import type { SpotShow } from './world/spotShow';
+import { tiltOf, type SpotShow } from './world/spotShow';
 import type { CinemaScene } from './world/cinema';
 import type { GiftScene } from './gift/scene';
 import { DoorPresents } from './gift/doors';
@@ -171,7 +172,7 @@ class WorldImpl implements World {
   /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
   private brewScene = new BrewScene(this.particles);
   /** Laguna Cristal's three games and Nana Coco's drinks stand ('spotgame' mode), and the gems round the Great Crystal. */
-  private shows = { geodes: new GeodeShow(this.particles), chimes: new ChimeShow(this.particles), bowling: new BowlShow(this.particles), aguas: new AguaShow(this.particles) };
+  private shows = { geodes: new GeodeShow(this.particles), chimes: new ChimeShow(this.particles), bowling: new BowlShow(this.particles), aguas: new AguaShow(this.particles), uvas: new GrapeShow(this.particles) };
   private show: SpotShow | null = null;
   private gems: readonly GemId[] = []; private gemRing = new GemRing();
   private potion = new PotionFx(this.particles);
@@ -269,7 +270,7 @@ class WorldImpl implements World {
     let kept: string | null = null;
     try { kept = opts.memory?.read() ?? null; } catch { /* a device that keeps nothing starts from the top each time */ }
     this.detail = new DetailKeeper(readDetail(kept), () => Date.now());
-    const { chimes, bowling, aguas } = this.shows;
+    const { chimes, bowling, aguas, uvas } = this.shows;
     chimes.onTap = (n, slide) => this.emit('chimeTap', { n, slide });
     bowling.onGo = () => this.emit('bowlGo', undefined);
     bowling.onRolled = (fell, up) => this.emit('bowlRolled', { fell, up });
@@ -278,6 +279,8 @@ class WorldImpl implements World {
     aguas.onFull = () => this.emit('aguaFull', undefined);
     aguas.onAt = what => this.emit('aguaAt', what);
     aguas.onSound = (what, hard) => this.emit('aguaSound', { what, hard });
+    uvas.onAt = what => this.emit('uvasAt', what);
+    uvas.onSound = (what, at, hard) => this.emit('uvasSound', { what, at, hard });
   }
 
   readonly debug = {
@@ -884,7 +887,8 @@ class WorldImpl implements World {
     const show = play ? this.shows[play.def.service as SpotGame] ?? null : null;
     if (this.show && this.show !== show) this.show.exit();
     this.show = show;
-    if (show && play && this.isl) { if (prev !== 'spotgame') this.ptr = null; show.enter(play, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === (show === this.shows.aguas ? 'coco' : 'cuarzo'))?.actor ?? null); }
+    if (show && play && this.isl) { if (prev !== 'spotgame') this.ptr = null; show.enter(play, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === (show === this.shows.aguas ? 'coco' : show === this.shows.uvas ? 'robin' : 'cuarzo'))?.actor ?? null); }
+    if (show === this.shows.uvas) this.shows.uvas.family(this.friends.filter(f => f.kind === 'visitor').map(f => f.actor));
     // Pesca: the player takes the rod out on the spot, and puts it away when the mode ends
     const spot = mode === 'fishing' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id && q.def.service === 'fishing') : undefined;
     if (spot && this.isl) { this.player.critter.stop(); this.fish.enter(spot, this.isl, this.player); }
@@ -1107,8 +1111,12 @@ class WorldImpl implements World {
     const away = studio || inRoom || petMode || libMode || cineMode || raceMode || giftMode;
     this.clockT += dt;
     // (a scene of the story may ask for the night: the clock takes over again as soon as it lets go)
+    // (and the party of the twelve grapes is always at midnight, whatever the time is)
+    const realNow = this.clock.mode === 'fixed' ? this.clock.hour : realHour(), party = away ? null : this.shows.uvas.hour(realNow, dt);
+    if (away) this.shows.uvas.dawn();
     const taleHour = away || this.playing ? null : this.tale.hour(this.clock.mode === 'fixed' ? this.clock.hour : realHour());
-    if (taleHour !== null) { if (Math.abs(taleHour - stage.hour) > 0.002) stage.setHour(taleHour); this.clockT = 5; }
+    if (party !== null) { stage.setHour(party); this.shows.uvas.tint(stage); this.clockT = 99; this.forceHour = true; }
+    else if (taleHour !== null) { if (Math.abs(taleHour - stage.hour) > 0.002) stage.setHour(taleHour); this.clockT = 5; }
     else if (this.clockT > 4) {
       this.clockT = 0;
       const h = studio || petMode || giftMode ? 11.5 : raceMode ? this.racing?.hour ?? 11 : libMode || cineMode ? LIBRARY_HOUR : this.clock.mode === 'fixed' ? this.clock.hour : realHour();
@@ -1234,6 +1242,7 @@ class WorldImpl implements World {
     if (libMode && this.lib) { this.lib.lamp(lamp); return; }
     if (cineMode && this.cine) { this.cine.lamp(lamp); return; }
     if (raceMode && this.racing) { this.racing.lamp(lamp); return; }
+    if (this.show && this.show === this.shows.uvas) { this.shows.uvas.lamp(lamp, lit, dt); return; }
     if (lamp.distance !== 9) { lamp.distance = 9; lamp.color.set('#FFD6A8'); lamp.intensity = 0; }
     lamp.intensity = damp(lamp.intensity, lit, 3, dt); // stays in the scene at 0 by day: turning a light on recompiles every shader
     if (lamp.intensity > 0.01) {
@@ -1521,9 +1530,10 @@ class WorldImpl implements World {
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = 9;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
     } else if (mode === 'spotgame' && this.show?.active) {
-      const v = this.show.view(portrait);
-      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;
+      const v = this.show.view(portrait, freeW / freeH);
+      tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; range = v.range;
       dist = Math.max((v.across * (this.w / freeW)) / (2 * tanH * aspect), (v.tall * (this.h / freeH)) / (2 * tanH));
+      pitch = tiltOf(v, dist);
     } else if (mode === 'wheel' && this.wheelScene.state !== 'off') {
       const v = this.wheelScene.view(this.time, portrait);
       tx = v.x; ty = v.y; tz = v.z; yaw = v.yaw; pitch = v.pitch; range = v.range;

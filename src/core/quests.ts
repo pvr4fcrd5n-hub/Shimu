@@ -13,6 +13,7 @@ import { bumpStat, CLOCK_BEHIND_FLAG, clone, getProfile, summaryFor, syncDaySumm
 import { grantReward } from './economy';
 import { storyEvent } from './campaignStep';
 import { emptyDay } from './save/defaults';
+import { grapesLetters } from './grapes';
 import { ensureStarterGarden, ensureStarterRoom } from './home';
 import { ctxFor } from './cloud/state';
 import { scheduledTasks, settleMissedDays, touchStreak } from './streak';
@@ -637,6 +638,7 @@ export function ensureDay(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Res
   p.day.quests.push(...life, ...study, ...island);
   syncDaySummary(p);
   ctx.emit({ type: 'new_day', profile: p.id, day: today });
+  grapesLetters(save, ctx, p.id);
   return ok({ rolled: true });
 }
 
