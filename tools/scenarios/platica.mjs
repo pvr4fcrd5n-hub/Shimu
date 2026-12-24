@@ -7,6 +7,10 @@
  *   BLIND=1     no wrong answers         STAGE=grande   the older player                HOUR=21  at that time of the day
  * At every step: nothing is off the screen, every button is big enough, and neither face is under anything.
  */
+import { readFileSync } from 'node:fs';
+/** The English word of every thing, read from the source (the built site has no sources to ask). */
+const THINGS = Object.fromEntries([...readFileSync(new URL('../../src/data/lessonThings.ts', import.meta.url), 'utf8').matchAll(/(\w+): \w+\('[^']+', '([^']+)'/g)].map(m => [m[1], m[2]]));
+
 export default async function ({ page, s, shot, wait, log, tap }) {
   const id = process.env.CHAT ?? 'robin-1', name = process.env.NAME ?? 'Luna', bad = [];
   const until = (fn, arg, ms = 25000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 });
@@ -111,7 +115,7 @@ export default async function ({ page, s, shot, wait, log, tap }) {
     const labels = await page.locator('.s-chat__card').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
     const same = await page.evaluate(({ t, i, acts }) => { const o = t.options[i]; return o.act ? acts[o.act] : [o.thing.n > 1 ? o.thing.n : '', o.thing.color ?? ''].filter(Boolean).join(' '); }, { t, i, acts: ACTS });
     if (t.kind === 'do') return labels.indexOf(same);
-    const en = await s(async (x, is) => (await import('/src/data/lessonThings.ts')).LESSON_THINGS[is]?.en ?? is, t.options[i].thing.is);
+    const en = THINGS[t.options[i].thing.is] ?? t.options[i].thing.is;
     return labels.indexOf([same, en].filter(Boolean).join(' '));
   };
 

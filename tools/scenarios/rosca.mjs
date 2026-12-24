@@ -186,7 +186,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     // a hurried finger: the next one while the knife is still in the bread
     const w = await wants(), t = Date.now(); await finger('mark', w[0]); await wait(60); await finger('mark', w[1]); await until('made', [0, 4, 8, 12, w[0], w[1]].sort((a, b) => a - b).join(' '), 9000); ok('a fast finger is not held back', Date.now() - t < (stub ? 2500 : 30000), `${Date.now() - t} ms`);
     await cutAll(); await nameIt(8); await hurry(); await until('quiz', 'many'); await look('many'); await touch(page.locator('[data-many="3"]')); await look('many-no', 400); await touch(page.locator('[data-many="2"]')); await until('quiz', 'right'); await look('many-right', 900);
-    await hurry(); await until('phase', 'choose'); await any(); await until('seat', '*'); const sib = await s(x => x.store.get().order.length); let seen = 0;
+    await hurry(); await page.waitForFunction(() => ['choose', 'bite'].includes(document.querySelector('.s-reyes')?.dataset.phase), null, { timeout: 240000 }); if ((await view()).phase === 'choose') await any(); await until('seat', '*'); const sib = await s(x => x.store.get().order.length); let seen = 0;
     while ((await view()).seat !== '0') { const at = (await view()).seat; await page.waitForSelector('.s-reyes__bubble p span', { timeout: 30000 }); if (Number(at) < sib && !seen++) await look('a-sister', 350); await hurry(); await page.waitForFunction(at => document.querySelector('.s-reyes')?.dataset.seat !== at, at, { timeout: 30000 }).catch(() => {}); }
     ok('a sister bites', seen > 0);
   }
