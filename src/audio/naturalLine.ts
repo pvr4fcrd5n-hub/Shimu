@@ -3,6 +3,7 @@
  * said in the sound that comes back (the voice does not tell). Pure.
  */
 import { chunkText, countWords, numberEn, numberEs, sayLine } from './say';
+import { englishFor } from './spellEnglish';
 import type { VoiceLang } from './voices';
 
 /** `from`: which word of the line each word of `text` stands for (−1: a word of a sign). `rest`: the line from here on. */
@@ -145,7 +146,7 @@ export function piecesOf(line: string, lang: VoiceLang, firstMax: number, pace =
     if (!n) return [];
     // (with the ¿, ¡ or « that opens it)
     const open = words ? line.slice(0, starts[words]).match(/[^\s\p{L}\p{N}.,;:!?…]*$/u)![0].length : 0;
-    return [{ text, from: of, words, rest: words ? line.slice((starts[words] ?? line.length) - open) : line }];
+    return [{ text: lang === 'en' ? englishFor(text) : text, from: of, words, rest: words ? line.slice((starts[words] ?? line.length) - open) : line }];
   });
 }
 

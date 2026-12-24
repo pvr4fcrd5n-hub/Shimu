@@ -219,6 +219,7 @@ describe('normalizeChoice and speakOf', () => {
   it('passages in passage.lang ?? targetLang; teach cards in card.lang ?? promptLang with the example in targetLang', () => {
     expect(speakOf({ passage: { id: 'p', title: 'Day', text: 'I wake up.' } }, langs)).toEqual([{ text: 'Day', lang: 'en' }, { text: 'I wake up.', lang: 'en' }]);
     expect(speakOf({ passage: { id: 'p', text: 'Hola.', lang: 'es' } }, langs)).toEqual([{ text: 'Hola.', lang: 'es' }]);
+    expect(speakOf({ passage: { id: 'p', title: '¿Qué comemos?', text: 'Soup.', lang: 'en' } }, langs)[0]).toEqual({ text: '¿Qué comemos?', lang: 'es' });
     expect(speakOf({ teach: { title: 'Mira', text: 'Así.', say: { text: 'red', lang: 'en' }, example: 'red car' } }, langs)).toEqual([
       { text: 'Mira', lang: 'es' }, { text: 'Así.', lang: 'es' }, { text: 'red', lang: 'en' }, { text: 'red car', lang: 'en' },
     ]);

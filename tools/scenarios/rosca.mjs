@@ -1,6 +1,6 @@
 // La Rosca de Reyes, whole: the bread is adorned, baked, cut in equal parts as people arrive, a piece for everybody, the bites, the prize.
 //   node tools/play.mjs --port <p> --scenario tools/scenarios/rosca.mjs --out <dir> --stub [--preset phone|tablet|phone-land|tablet-small|tablet-port | --size 320x568]
-// ONLY=first,second,leave,older,finger,season: some parts (without: all; each under 100 s). Without --stub the real table answers (use one part at a time).
+// ONLY=first,second,leave,older,finger,season: some parts (without: all; each under 100 s). COST=1: what each moment costs to draw. Without --stub the real table answers (use one part at a time).
 // With --stub a drawing stands in for the table, so that a picture says how much room is left. THUMBS=<json of name → data URL>: real portraits and toppings in it.
 import { readFileSync } from 'node:fs';
 import { layoutFaults } from './laguna-layout.mjs';
@@ -58,7 +58,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
   }, thumbs);
   const clear = async () => { await s(x => { for (let i = 0; i < 30; i++) x.ui.nextMoment(); }); await page.waitForFunction(() => !document.querySelector('.k-toast'), null, { timeout: 30000 }).catch(() => {}); };
   const view = () => page.evaluate(() => ({ ...document.querySelector('.s-reyes')?.dataset }));
-  const until = (k, v, ms = 60000) => page.waitForFunction(([k, v]) => { const d = document.querySelector('.s-reyes')?.dataset[k]; return v === '*' ? d !== undefined : String(d) === String(v); }, [k, v], { timeout: ms, polling: 60 });
+  const until = (k, v, ms = stub ? 60000 : 240000) => page.waitForFunction(([k, v]) => { const d = document.querySelector('.s-reyes')?.dataset[k]; return v === '*' ? d !== undefined : String(d) === String(v); }, [k, v], { timeout: ms, polling: 60 });
   const info = () => s(x => { const st = x.store.get(); return x.selectors.rosca(st, x.app.game.env(), st.activeProfile); });
   const purse = () => s(x => { const st = x.store.get(), p = st.profiles[st.activeProfile]; return { pearls: p.wallet.pearls, crown: p.inventory[x.app.game.data.rosca.crown] ?? 0, slices: p.inventory.t_rosca ?? 0, worn: Object.values(p.outfit ?? {}).includes(x.app.game.data.rosca.crown) }; });
   const cues = () => page.evaluate(() => window.__cues), said = () => page.evaluate(() => window.__said), words = () => page.locator('.s-reyes__words').textContent();
@@ -78,7 +78,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     const left = [...new Set(bad)].filter(b => !/^small text "(Quitar|Sorpréndeme)"|^"¡.*encontr.* is cut/.test(b));
     ok(`layout: ${name}`, left.length === 0, left.join(' · '));
   };
-  const look = async (name, ms = 600) => { await wait(ms * (stub ? 1 : 2)); await layout(name); await shot(name); };
+  const look = async (name, ms = 600) => { await wait(ms * (stub ? 1 : 2)); await layout(name); await shot(name); if (process.env.COST) log(`cost ${name}`, await s(x => x.world.stats())); };
   const touch = (loc, after = 120) => tap(loc, { after, timeout: 40000 }), btn = name => page.getByRole('button', { name });
   /** A finger on the bread: where the world says it is, or, in the drawing, what the world would tell. */
   const finger = async (what, at, of) => {
@@ -135,7 +135,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     await until('phase', 'choose'); await look('choose'); await finger('piece', 3); await until('phase', 'bite'); ok('the third piece', (await cues()).some(c => c.op === 'mine' && c.piece === 3));
     await until('seat', '*'); let n = 0;
     while ((await view()).seat !== '0' && n < 8) { const at = (await view()).seat; await page.waitForSelector('.s-reyes__bubble p span', { timeout: 30000 }); if (n < 2 || await page.locator('.s-reyes__shout').count()) await look(`bite-${n}${await page.locator('.s-reyes__shout').count() ? '-found' : ''}`, 420); n++; await hurry(); await page.waitForFunction(at => document.querySelector('.s-reyes')?.dataset.seat !== at, at, { timeout: 30000 }); }
-    ok('the player is the last', n === 7, `${n}`); await look('my-bite', 500); await touch(btn('¡Muerde!'), 700); await look('second-bite', 300); ok('not paid yet', (await purse()).pearls === before.pearls);
+    { const ate = (await cues()).filter(c => c.op === 'bite' && c.seat !== 0).length; ok('the player is the last', ate === 7, `${ate}`); } await look('my-bite', 500); await touch(btn('¡Muerde!'), 700); await look('second-bite', 300); ok('not paid yet', (await purse()).pearls === before.pearls);
     await touch(btn('¡Otra mordida!'), 200); await page.waitForSelector('.s-reyes__shout', { timeout: 30000 }); await look('found', 700);
     const paid = await purse(); ok('paid', paid.pearls === before.pearls + 40 && paid.crown === 1 && paid.slices === 2, JSON.stringify(paid));
     await until('phase', 'prize'); await look('prize', 1300); ok('one doll', (await info()).dolls.length === 1);
@@ -184,7 +184,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     await cutAll(); await look('names-en'); await nameIt(2); await hurry(); await until('people', 4); await until('ready', 1);
     ok('the sisters before the friends', (await cues()).filter(c => c.op === 'guests').at(-1).who.filter(w => w.look).length === 2); await cutAll(); await nameIt(4); await hurry(); await until('people', 8); await until('ready', 1);
     // a hurried finger: the next one while the knife is still in the bread
-    const w = await wants(), t = Date.now(); await finger('mark', w[0]); await wait(60); await finger('mark', w[1]); await until('made', [0, 4, 8, 12, w[0], w[1]].sort((a, b) => a - b).join(' '), 9000); ok('a fast finger is not held back', Date.now() - t < 2500 * T, `${Date.now() - t} ms`);
+    const w = await wants(), t = Date.now(); await finger('mark', w[0]); await wait(60); await finger('mark', w[1]); await until('made', [0, 4, 8, 12, w[0], w[1]].sort((a, b) => a - b).join(' '), 9000); ok('a fast finger is not held back', Date.now() - t < (stub ? 2500 : 30000), `${Date.now() - t} ms`);
     await cutAll(); await nameIt(8); await hurry(); await until('quiz', 'many'); await look('many'); await touch(page.locator('[data-many="3"]')); await look('many-no', 400); await touch(page.locator('[data-many="2"]')); await until('quiz', 'right'); await look('many-right', 900);
     await hurry(); await until('phase', 'choose'); await any(); await until('seat', '*'); const sib = await s(x => x.store.get().order.length); let seen = 0;
     while ((await view()).seat !== '0') { const at = (await view()).seat; await page.waitForSelector('.s-reyes__bubble p span', { timeout: 30000 }); if (Number(at) < sib && !seen++) await look('a-sister', 350); await hurry(); await page.waitForFunction(at => document.querySelector('.s-reyes')?.dataset.seat !== at, at, { timeout: 30000 }).catch(() => {}); }

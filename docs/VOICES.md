@@ -71,7 +71,7 @@ same voice, each friend with the voice and the tone of `WHO_ENGLISH`, by a tool 
 
 ```
 node tools/voces/collect.mjs --out work/lines.json
-node tools/voces/pack.mjs --lines work/lines.json --out work --only platica --missing --max 3200      # (or --only platica:tito-2)
+node tools/voces/pack.mjs --lines work/lines.json --out work --only platica --missing --natural --max 3200      # (or --only platica:tito-2)
 python tools/voces/natural_voice.py --model <model folder> --voices <voices folder> work/batch-*.json   # → work/batch-NN.wav
 VOCES_MODEL=base node tools/voces/cut.mjs work/batch-*.json                                             # → public/voces
 ```
@@ -108,6 +108,11 @@ nothing that is read leaves the device. A device without the download is exactly
   sound is made shorter and higher and then played slower by as much: another pitch at the same speed. From 0.88 to
   1.24 every word is still understood (tried with a recogniser); further it starts to sound like a toy. The tones come
   from measuring how high each friend's recordings are.
+- **A word it says wrong in English** gets a line in `SAID_EN` (`src/audio/spellEnglish.ts`): the word, and a spelling with
+  which the voice says it right ("Lupe" was "Loop": `loopay`). One word for one word, never in the content, and nobody
+  sees it; what is recorded with these voices uses it too (`pack.mjs --natural`). `ALONE_EN` is for words that only fail
+  as a whole text. Try a spelling in several sentences and with several voices, and listen: what helps one word ("kight")
+  ruins another. The voice has no table of sounds of its own: spelling is all there is.
 - It loads in a quiet moment after the first screen, and is freed after a minute out of sight or when reading aloud is
   turned off. There is never a second program beside one that is starting. Its speed is measured at the start and while
   it is used: under 1.3 times real time it is left off (by the sentence in the middle, not the average: a device that

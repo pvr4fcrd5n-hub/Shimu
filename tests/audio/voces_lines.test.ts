@@ -12,6 +12,9 @@ import { loadStory } from '../../src/data/stories';
 import { BOOK_NAMES, familyCast, familyNames } from '../../src/data/stories/family';
 import { plainText, storyText, textSegs, unnamedText } from '../../src/data/stories/read';
 import { filmToday, welcomeLines } from '../../src/ui/spoken';
+import recordings from '../../public/voces/index.json';
+import { CHATS } from '../../src/data/chats';
+import { rightOrders, sentence, unnamed } from '../../src/ui/screens/chat/deal';
 import { asSaid, edgesByPauses } from '../../tools/voces/lib.mjs';
 import { collectLines } from '../../tools/voces/lines';
 import { allClues, clueText } from '../../src/data/maps';
@@ -28,6 +31,7 @@ const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content
 const { lines, named } = collectLines(packs);
 const byId = new Map([...lines].reverse().map(l => [l.id, l])); // (the first with an id is the one)
 const has = (lang: 'es' | 'en', text: string, who?: string) => byId.get(clipId(lang, text, who));
+const recorded: Record<string, unknown> = recordings.clips;
 // what a screen has in hand: this player and their family
 const hero = { id: null, name: '', avatar: null, outfit: {} };
 const names = familyNames(familyCast({ a: hero, b: hero, c: hero, bro: '', pa: '', ma: '', fox: '', boy: '' }), 'Zutana');
@@ -65,6 +69,18 @@ describe('the lines to record', () => {
   it('amigos: with their own voice', () => {
     expect(has('es', CATALOGS.dialogue.tula.first[0], 'tula')).toMatchObject({ group: 'amigos', who: 'tula' });
     expect(has('es', CATALOGS.dialogue.tula.first[0])).toBeUndefined();
+  });
+
+  it('pláticas: what is asked, every answer, and the names left out as the chat leaves them out', () => {
+    for (const c of CHATS.list) for (const t of [c.hello, c.bye, ...c.turns.map(t => t.ask)].map(l => l.en)) {
+      const text = t.includes('{you}') ? unnamed(t) : t;
+      expect(text && has('en', text, c.npc), t).toMatchObject({ who: c.npc, from: `platica:${c.id}` });
+    }
+    const mine = CHATS.list.flatMap(c => c.turns).flatMap(t => (t.kind === 'say' ? t.options.map(o => o.en) : t.kind === 'build' ? rightOrders(t).map(w => sentence(w, t.end)) : [])).filter(t => !t.includes('{you}'));
+    for (const t of mine) expect(has('en', t, 'you'), t).toBeTruthy();
+    for (const l of lines.filter(l => l.from.startsWith('platica'))) expect(recorded, l.text).toHaveProperty(l.id);
+    // (only a name that is what the sentence says is left to the device)
+    expect(named.filter(n => n.from.startsWith('platica') && !n.plain).map(n => n.text)).toEqual(['My name is {you}.']);
   });
 
   it('geodas: what Cuarzo says, the numbers in English and the gems', () => {

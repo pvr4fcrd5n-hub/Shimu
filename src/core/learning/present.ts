@@ -241,7 +241,8 @@ export function speakOf(target: SpeakTarget, langs: Langs): Spoken[] {
     const lang = p.lang ?? langs.targetLang;
     const text = sheetText(p, target.sheet, ' … ');
     const parts = p.style === 'chat' ? text.split('\n').map(l => chatLine(l)?.text ?? l) : [text];
-    return [...(p.title ? say(p.title, lang) : []), ...parts.flatMap(t => say(t, lang))];
+    // (a title may be in Spanish over an English text: «¿Qué comemos?»)
+    return [...(p.title ? say(p.title, /[¿¡]/.test(p.title) ? 'es' : lang) : []), ...parts.flatMap(t => say(t, lang))];
   }
   if ('note' in target) return mixed(target.note, langs.promptLang, langs);
   const t = target.teach;

@@ -111,7 +111,8 @@ export function targetWords(packs: readonly ContentPack[], target: Lang): Target
 
 /** Which of the words are said in the other language. */
 function foreign(list: Token[], tw: TargetWords): boolean[] {
-  const has = (t: Token): boolean => tw.words.has(t.key);
+  // ("TH" is two letters, said in Spanish like the SH and the CH beside it, not a word)
+  const has = (t: Token): boolean => tw.words.has(t.key) && (t.key.length === 1 || CAPITAL.has(t.key) || /[aeiouy]/.test(t.key));
   const named = (t: Token): boolean => tw.names.has(t.key) || PEOPLE.has(t.key.replace(/'s$/, ''));
   const letter = (t: Token): boolean => t.key.length === 1;
   // a word that is only of that language

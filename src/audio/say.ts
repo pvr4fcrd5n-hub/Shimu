@@ -47,6 +47,7 @@ const MASCULINE = new Set(('coco honguito cristal cristales libro libros pan pan
 const NO_NOUN = /^(?:para|hasta|contra|como|pero|cuando|solo|cada|entonces|menos|era|sería|quedan?|sobra|falta|suma|resta)$/;
 const formBefore = (word: string): Form => (FEMININE.has(word) ? 'f' : MASCULINE.has(word) ? 'm' : word.length < 4 || NO_NOUN.test(word) ? 'one' : /as?$/.test(word) ? 'f' : /os?$/.test(word) ? 'm' : 'one');
 const PART: Record<string, string> = { 2: 'medio', 3: 'tercio', 4: 'cuarto', 5: 'quinto', 6: 'sexto', 7: 'séptimo', 8: 'octavo', 9: 'noveno', 10: 'décimo', 12: 'doceavo' };
+const PART_EN: Record<string, string> = { 2: 'half', 3: 'third', 4: 'quarter', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 12: 'twelfth' };
 
 const SIGNS: Record<Lang, Record<string, string>> = {
   es: { '×': 'por', '+': 'más', '−': 'menos', '÷': 'entre', '=': 'es igual a', '>': 'es mayor que', '<': 'es menor que' },
@@ -93,7 +94,8 @@ const RULES: Record<Lang, Rule[]> = {
     // "14 fourteen", "3:20 twenty past three", "fourteen equals 14": the words are enough
     [/\d+(?::\d\d)? (?=[a-z-]+(?: [a-z-]+)*(?:,|$))/, (m, before, after) => (IN_WORDS.has(after.match(/^[a-z]+/)?.[0] ?? '-') ? '' : null)],
     [/ equals \d+/, () => ''],
-    [/(\d{1,2}):(\d\d)(?!\d)/, (m, h, min) => `${numberEn(+h)} ${+min ? numberEn(+min) : "o'clock"}`],
+    [/(\d{1,2}):(\d\d)(?!\d)/, (m, h, min) => `${numberEn(+h)} ${+min ? (+min < 10 ? 'oh ' : '') + numberEn(+min) : "o'clock"}`],
+    [/(\d+)\/(\d+)/, (m, a, b) => (PART_EN[b] ? `${numberEn(+a)} ${+a > 1 ? PART_EN[b].replace(/f$/, 've') + 's' : PART_EN[b]}` : `${numberEn(+a)} over ${numberEn(+b)}`)],
     [/\d{1,3}(?:,\d{3})+(?!\d)|\d+/, m => numberEn(int(m))],
   ],
 };

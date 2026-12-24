@@ -400,6 +400,18 @@ describe('a line for the voice', () => {
     expect(p.from).toEqual([0, 1, 3, 4, 5, 6, 7, -1, 8, -1, -1, -1, 9, 10]);
     expect(piecesOf('We won $3.50 on the 21st, 50%!', 'en', 200)[0].text).toBe('We won three dollars and fifty cents on the twenty-first, fifty percent!');
   });
+  it.each([
+    ['1/2, 3/4 and 1/12', 'One half, three quarters and one twelfth.'], ['It is 10:05.', "It is ten oh five."],
+    // spelled the way the voice says them right; what is seen and the light do not change
+    ["Lupe's kite is in the closet, says Ana.", "Loopay's kyte is in the closset, says Ana."], ['She has two pears.', 'She has two pairs.'],
+    ['Can a fish read?', 'Can a fish reed?'], ['Yesterday I read a book.', 'Yesterday I read a book.'],
+    ['The answer is No. Why?', 'The answer is Noh. Why?'], ['No. Come here.', 'No. Come here.'], ['Look: it is red!', 'Look, it is red!'], ['says Leo.', 'sez Leo.'], ['Soup? I like soup.', 'Soupe? I like soup.'], ['Oh! Soup on my nose!', 'Oh! soup on my nose!'], ['p … n', 'p… en.'], ['the', 'thee.'], ['the cat', 'the cat.'], ['The sky is …', 'The sky is.'],
+  ])('in English: %s', (line, said) => {
+    const [p] = piecesOf(line, 'en', 200);
+    expect(p.text).toBe(said);
+    expect(p.from).toHaveLength(said.match(/[\p{L}\p{N}]+/gu)!.length);
+  });
+  it('and those spellings are only for English', () => { expect(piecesOf('Ana dice: no. Los tacos…', 'es', 200)[0].text).toBe('Ana dice: no. Los tacos…'); });
   it('on a slow device each piece can be made while the one before sounds', () => {
     const text = 'Una mañana salieron. Encontraron una caja llena de piedras de colores y las llevaron con la doctora Luna para que les explicara de dónde venían y por qué brillaban tanto por la noche.';
     const slow = piecesOf(text, 'es', 40, 1.4);

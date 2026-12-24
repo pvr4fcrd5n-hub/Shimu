@@ -24,6 +24,7 @@ describe('two languages in one text', () => {
 
   it('finds the English words inside a sentence', () => {
     expect(read('Pen es pluma, pero hen es gallina.')).toBe('[pen] es pluma, pero [hen] es gallina.');
+    expect(read('Para decir TH, asoma la punta de la lengua.')).toBe('Para decir TH, asoma la punta de la lengua.');
     expect(read("Contestas Yes, it is o No, it isn't.")).toBe("Contestas [Yes, it is] o [No, it isn't]");
     expect(read('Si es una, preguntas What is it? y contestas It is a.')).toBe('Si es una, preguntas [What is it?] y contestas [It is a]');
     expect(read('El texto dice: Leo plays the drum. La que canta es Ana.')).toBe('El texto dice: [Leo plays the drum] La que canta es Ana.');

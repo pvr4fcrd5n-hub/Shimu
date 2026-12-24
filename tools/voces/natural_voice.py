@@ -4,7 +4,7 @@ that a device with the download has. For lines that never change and are heard b
 
   python natural_voice.py --model <folder with model.q8.gguf> --voices <folder with Zoey.safetensors, …> [--take 2] batch-01.json ...
 
-Reads the batches of pack.mjs and writes batch-NN.wav (one take, a rest between two lines), which cut.mjs cuts, levels and listens to.
+Reads the batches of pack.mjs --natural (which spells the words this voice says wrong: src/audio/spellEnglish.ts) and writes batch-NN.wav (one take, a rest between two lines), which cut.mjs cuts, levels and listens to.
 `--take`: another go at the same lines, a little different (for those cut.mjs was in doubt about: pack them again with --only).
 Needs a python with `ptts`, `numpy`, and ffmpeg with rubberband. Who has which voice comes from src/audio/natural.ts.
 """
@@ -60,7 +60,7 @@ for path in o.batches:
     voice, tone = WHO[batch["who"]]
     out = [rest(0.4)]
     for l in batch["lines"]:
-        out += [sized(said(l["said"], voice), tone), rest(0.7)]
+        out += [sized(said(l.get("voice", l["said"]), voice), tone), rest(0.7)]
     whole = np.clip(np.concatenate(out), -1, 1)
     f = ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", path[:-5] + ".wav"]
     subprocess.run(f, input=whole.astype(np.float32).tobytes(), check=True)
