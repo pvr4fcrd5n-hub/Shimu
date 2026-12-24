@@ -79,7 +79,7 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     ok(`layout: ${name}`, left.length === 0, left.join(' · '));
   };
   const look = async (name, ms = 600) => { await wait(ms * (stub ? 1 : 2)); await layout(name); await shot(name); };
-  const touch = (loc, after = 120) => tap(loc, { after }), btn = name => page.getByRole('button', { name });
+  const touch = (loc, after = 120) => tap(loc, { after, timeout: 40000 }), btn = name => page.getByRole('button', { name });
   /** A finger on the bread: where the world says it is, or, in the drawing, what the world would tell. */
   const finger = async (what, at, of) => {
     if (stub && !process.env.PLAIN) { await s((x, t) => { window.dispatchEvent(new PointerEvent('pointerdown')); x.world.fire('reyesTouch', t); }, { what, at }); return; }
@@ -171,7 +171,10 @@ export default async function ({ page, shot, tap, s, wait, log }) {
     await cutAll(); await nameIt(4); await touch(btn('Volver')); await touch(btn('Seguir con mi rosca')); await until('phase', 'name'); await nameIt(4); await hurry(); await until('people', 8); await until('ready', 1); await cutAll(); await nameIt(8); await hurry(); await until('phase', 'choose');
     await any(); await until('seat', '*'); await touch(btn('Volver')); await touch(btn('Seguir con mi rosca')); await until('phase', 'choose'); await until('ready', 1); await any(); await until('seat', '*');
     while ((await view()).seat !== '0') { const at = (await view()).seat; await hurry(); await page.waitForFunction(at => document.querySelector('.s-reyes')?.dataset.seat !== at, at, { timeout: 30000 }).catch(() => {}); }
-    await touch(btn('¡Muerde!'), 800); await touch(btn('¡Otra mordida!'), 900); await s(x => x.ui.home()); await wait(500); await shot('left-with-the-prize');
+    await touch(btn('¡Muerde!'), 800); await touch(btn('¡Otra mordida!'), 0);
+    // (gone the moment it is paid, before the card with the prize)
+    for (let i = 0; i < 400 && !(await info()).dolls.length; i++) await wait(60);
+    await s(x => x.ui.home()); await wait(500); await shot('left-with-the-prize');
     ok('they hear what it was', await page.locator('.k-toast').count() > 0 && (await info()).dolls.length === 1); await clear(); await open(); ok('nothing half-way', await btn('Seguir con mi rosca').count() === 0);
   }
 

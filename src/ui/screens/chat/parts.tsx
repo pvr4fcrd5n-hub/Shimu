@@ -111,7 +111,7 @@ function ThingCard({ thing, ...p }: { thing: Extract<ChatTurn, { kind: 'give' }>
   return <Card src={src} label={[thing.n && thing.n > 1 ? thing.n : '', thing.color ?? '', LESSON_THINGS[thing.is]?.en ?? thing.is].filter(Boolean).join(' ')} {...p} />;
 }
 function ActCard({ act, avatar, outfit, ...p }: { act: ChatAct; avatar: AvatarSpec; outfit: EquippedOutfit; k: number; cls: string; disabled: boolean; onClick(): void }) {
-  const src = useThumb({ kind: 'posing', avatar, outfit, pose: act, size: 212 });
+  const src = useThumb({ kind: 'posing', avatar, outfit, act, size: 212 });
   return <Card src={src} label={ACT_NAME[act]} {...p} />;
 }
 

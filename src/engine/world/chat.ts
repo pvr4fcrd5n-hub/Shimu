@@ -17,7 +17,7 @@ const FEELS: Record<ChatFeel, EmoteId> = {
   talk: 'talk', wave: 'wave', cheer: 'cheer', nod: 'nod', no: 'no', laugh: 'laugh', think: 'think', surprise: 'surprise', sad: 'sad', spin: 'spin', dance: 'dance', heart: 'pHeart', hug: 'pHugMe', shy: 'pShy',
 };
 const ACTS: Record<ChatAct, EmoteId> = {
-  jump: 'pJump', turn: 'spin', dance: 'dance', sit: 'sit', lie: 'pLie', sleep: 'sleep', wave: 'wave', fly: 'pFly', star: 'pStar', heart: 'pHeart', hug: 'pHugMe', hide: 'pShy', hands_up: 'cheer', think: 'think',
+  jump: 'pJump', turn: 'spin', dance: 'dance', sit: 'sit', lie: 'pLie', sleep: 'sleep', wave: 'wave', fly: 'pFly', star: 'pStar', heart: 'pHeart', hug: 'pHugMe', hide: 'peek', hands_up: 'cheer', think: 'think',
 };
 /** A pose that would last for ever, when it only says how somebody feels. */
 const HELD = new Set<EmoteId>(['pHeart', 'pHugMe', 'pShy']);

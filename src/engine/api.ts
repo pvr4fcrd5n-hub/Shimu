@@ -791,8 +791,8 @@ export interface RoomScene {
 export type ThumbRequest =
   | { kind: 'item'; item: ItemId; size?: number }
   | { kind: 'avatar'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: 'bust' | 'full' }
-  /** Somebody at the best moment of a pose of the Modo foto, whole; or, with `mood`, their head with that face. */
-  | { kind: 'posing'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: PhotoPose | ChatAct; mood?: Exclude<PhotoFace, 'auto'> }
+  /** Somebody at the best moment of a pose of the Modo foto, whole; or, with `mood`, their head with that face. `act`: a movement of a chat, with what tells it from the others. */
+  | { kind: 'posing'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: PhotoPose; act?: ChatAct; mood?: Exclude<PhotoFace, 'auto'> }
   | { kind: 'npc'; npc: NpcId; size?: number }
   | { kind: 'pet'; pet: PetLook; size?: number }
   /** A story's book, closed, its cover to the front. */

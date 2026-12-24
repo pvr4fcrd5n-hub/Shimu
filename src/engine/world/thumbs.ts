@@ -22,6 +22,7 @@ import { keepPrograms } from '../render/programs';
 import { rideOf, seatOn, wearParts } from './actor';
 import { petScale } from './pet';
 import { strike } from './photo';
+import { actSign } from './actSigns';
 import { pieceInfo, roomItem, styleOf } from '../room/catalog';
 import { fenceRun } from '../room/garden';
 import { grassOf, patternMaterial, setPattern, type Surface } from '../room/patterns';
@@ -564,17 +565,22 @@ export class Thumbs {
       delete worn.ride;
       wearParts(critter, worn);
       if (req.mood) critter.wearFace(req.mood);
-      if (req.pose) strike(critter, req.pose); else for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2);
-      obj = critter.root;
+      const pose = req.act ?? req.pose, set = new THREE.Group();
+      if (pose) strike(critter, pose); else for (let i = 0; i < 12; i++) critter.update(1 / 30, 3.2);
+      if (req.act === 'sit') critter.root.rotation.y = -0.62; // (its legs, seen from the front, are two soles)
+      const sign = req.act ? actSign(req.act, critter) : null;
+      set.add(critter.root); if (sign) set.add(sign);
+      if (req.act === 'lie') set.rotation.y = -0.95; // (from the front it is only a head)
+      obj = set;
       const sc = critter.def.scale, up = critter.def.hover ?? 0, half = Math.tan((this.cam.fov * Math.PI) / 360);
-      if (req.pose) {
+      if (pose) {
         obj.updateMatrixWorld(true);
         const b = new THREE.Box3().setFromObject(obj), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
         // (what lies on the ground is looked at from a little higher)
-        const d = Math.max(s.x * 0.5, s.y * 0.5, 0.46 * sc) / half + s.z * 0.24, high = req.pose === 'lie' || req.pose === 'sleep' ? 0.34 : 0.13;
+        const d = (Math.max(s.x * 0.5, s.y * 0.5, 0.46 * sc) + (sign ? 0.035 * sc : 0)) / half + s.z * 0.24, high = pose === 'lie' || pose === 'sleep' ? 0.34 : 0.13;
         look.copy(c); eye.set(c.x + 0.1 * d, c.y + high * d, c.z + d);
       } else { look.set(0, (0.76 + up) * sc, 0); const d = 0.43 * sc / half; eye.set(0.05 * d, look.y + 0.05 * d, d); }
-      dispose = () => { critter.root.traverse(o => { if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).geometry.userData.shared && o.parent === critter.root) (o as THREE.Mesh).geometry.dispose(); }); critter.dispose(); };
+      dispose = () => { sign?.geometry.dispose(); critter.root.traverse(o => { if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).geometry.userData.shared && o.parent === critter.root) (o as THREE.Mesh).geometry.dispose(); }); critter.dispose(); };
     } else {
       let avatar: CritterLook, outfit: EquippedOutfit | undefined;
       if (req.kind === 'npc') { const d = npcDef(req.npc); if (!d) return null; avatar = d.avatar; outfit = d.outfit; }

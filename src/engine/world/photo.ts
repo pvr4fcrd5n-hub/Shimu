@@ -53,7 +53,7 @@ function heldHeart(): THREE.Mesh {
 
 /** An arrow that goes round somebody's feet, for what turns. */
 function turnArrow(): THREE.Mesh {
-  const g = new Geo(), R = 0.46, c = '#FFB84D', from = 0.5, to = 5.4, n = 22, tip = to + 0.34;
+  const g = new Geo(), R = 0.46, c = '#FFB84D', from = 1.95, to = 6.72, n = 22, tip = to + 0.34;
   for (let i = 0; i < n; i++) {
     const a = from + ((to - from) * (i + 0.5)) / n;
     g.capsule(0.03, 0.075, { at: [Math.sin(a) * R, 0, Math.cos(a) * R], rot: [0, a, Math.PI / 2], c }, 8);
@@ -71,11 +71,11 @@ export function strike(c: Critter, pose: PhotoPose | ChatAct): void {
     c.still(3.1); c.root.rotation.y = -0.85; c.root.add(turnArrow());
     return;
   }
-  const p: PhotoPose | null = pose === 'hide' ? 'shy' : pose === 'hands_up' ? null : pose;
-  c.play(p === null ? 'cheer' : p === 'hug' ? 'pHugMe' : EMOTE[p], { hold: true });
+  const p: PhotoPose | null = pose === 'hide' || pose === 'hands_up' ? null : pose;
+  c.play(pose === 'hide' ? 'peek' : p === null ? 'cheer' : p === 'hug' ? 'pHugMe' : EMOTE[p], { hold: true });
   if (p === 'heart') c.root.add(heldHeart());
   // ("hands up" is a moment of the cheer, on the ground)
-  for (let i = 0, n = p === null ? 12 : 50; i < n; i++) c.update(1 / 30, 1.4 + i / 30);
+  for (let i = 0, n = pose === 'hands_up' ? 12 : 50; i < n; i++) c.update(1 / 30, 1.4 + i / 30);
   c.still(3.1);
   c.root.rotation.y = p === 'view' ? 2.5 : p === 'fly' ? 0.5 : 0;
 }

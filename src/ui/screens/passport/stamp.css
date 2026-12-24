@@ -11,12 +11,13 @@
 .s-stamp.is-gold { color: #c98a17; }
 .s-stamp svg { display: block; overflow: visible; }
 .s-stamp__words text {
-  font: 700 19px/1 var(--font-display);
-  letter-spacing: 1.4px;
+  /* (the letters she learns to read with: in the round display face an A this small is an R) */
+  font: 700 20px/1 var(--font-text);
+  letter-spacing: 1.6px;
   text-anchor: middle;
 }
-.s-stamp__words .is-name { font-size: 15.500px; letter-spacing: 1.8px; }
-.s-stamp__words .is-date { font-size: 13.500px; letter-spacing: 1px; }
+.s-stamp__words .is-name { font-size: 16.500px; letter-spacing: 2px; }
+.s-stamp__words .is-date { font-size: 14.500px; letter-spacing: 1px; }
 
 .s-stampfall { position: relative; display: inline-block; flex: none; }
 .s-stampfall .s-stamp { position: absolute; left: 0; top: 0; }

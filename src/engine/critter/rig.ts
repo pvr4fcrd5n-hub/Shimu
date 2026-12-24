@@ -36,6 +36,8 @@ export const TORSO: [number, number][] = [[0, 0.068], [0.09, 0.074], [0.16, 0.11
 export const TORSO_Z = 0.9;
 
 export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive' | 'no' | 'laugh' | 'take'
+  /** Paws over the eyes, and a quick look between them now and then. */
+  | 'peek'
   /** Modo foto: held until they are told otherwise (see PHOTO_BEST for the moment a picture is taken at). */
   | 'pSmile' | 'pWave' | 'pHeart' | 'pStar' | 'pJump' | 'pFly' | 'pHug' | 'pHugMe' | 'pLie' | 'pShy' | 'pView';
 
@@ -45,11 +47,12 @@ const EMOTES: Record<EmoteId, EmoteDef> = {
   sad: { dur: 2.4 }, spin: { dur: 0.9 }, talk: { dur: 1.6, upper: true }, nod: { dur: 0.9, upper: true }, surprise: { dur: 0.9 },
   pick: { dur: 0.75 }, push: { dur: 0.95 }, hop: { dur: 0.45 }, give: { dur: 1.0, upper: true }, sleep: { dur: 0, hold: true }, eat: { dur: 1.3, upper: true },
   water: { dur: 1.3 }, bounce: { dur: 0, hold: true }, drive: { dur: 0, hold: true }, no: { dur: 1.2, upper: true }, laugh: { dur: 1.9 }, take: { dur: 1.15, upper: true },
+  peek: { dur: 0, hold: true },
   pSmile: { dur: 0, hold: true }, pWave: { dur: 0, hold: true }, pHeart: { dur: 0, hold: true }, pStar: { dur: 0, hold: true }, pJump: { dur: 0, hold: true }, pFly: { dur: 0, hold: true },
   pHug: { dur: 0, hold: true }, pHugMe: { dur: 0, hold: true }, pLie: { dur: 0, hold: true }, pShy: { dur: 0, hold: true }, pView: { dur: 0, hold: true },
 };
 /** Seconds into a pose that moves when it looks its best: a picture is taken there, whenever the button is pressed. */
-const PHOTO_BEST: Partial<Record<EmoteId, number>> = { pWave: 0.12, dance: 0.4, pJump: 0.5, pStar: 0.5, cheer: 0.25 };
+const PHOTO_BEST: Partial<Record<EmoteId, number>> = { pWave: 0.12, dance: 0.4, pJump: 0.5, pStar: 0.5, cheer: 0.25, peek: 0.8 };
 /** How long a jump for a photo lasts, and how much of it is spent up there. */
 const LEAP = 1.0;
 const leap = (tau: number): number => { const u = (tau % (LEAP * 1.25)) / LEAP; return u >= 1 ? 0 : 1 - Math.pow(Math.abs(u * 2 - 1), 3.2); };
@@ -111,9 +114,10 @@ interface Pose {
   legLs: number; legRs: number; legLr: number; legRr: number;
   ears: number; wag: number; /** Lifts the tail (rad): on a ride it clears the seat. */ tail: number;
   /** 0 = on its feet … 1 = flat on its tummy, head towards where it looks. */ lie: number;
+  /** That arm so much longer (1 = twice): short as they are, a paw that goes up stays behind the cheek, and none gets to the eyes. */ reachL: number; reachR: number;
   eyes: EyeMode; mouth: MouthMode;
 }
-const NUM_KEYS = ['lift', 'squash', 'lean', 'roll', 'twist', 'spin', 'sit', 'headX', 'headY', 'headZ', 'armLs', 'armLr', 'armRs', 'armRr', 'legLs', 'legRs', 'legLr', 'legRr', 'ears', 'wag', 'tail', 'lie'] as const;
+const NUM_KEYS = ['lift', 'squash', 'lean', 'roll', 'twist', 'spin', 'sit', 'headX', 'headY', 'headZ', 'armLs', 'armLr', 'armRs', 'armRr', 'legLs', 'legRs', 'legLr', 'legRr', 'ears', 'wag', 'tail', 'lie', 'reachL', 'reachR'] as const;
 export type NumKey = typeof NUM_KEYS[number];
 
 const Z = new THREE.Vector3(0, 0, 1);
@@ -308,7 +312,7 @@ export class Critter {
   /** Mesh resolution the body is built with. */
   readonly detail: number;
 
-  private pose: Pose = { lift: 0, squash: 0, lean: 0, roll: 0, twist: 0, spin: 0, sit: 0, headX: 0, headY: 0, headZ: 0, armLs: 0, armLr: 0, armRs: 0, armRr: 0, legLs: 0, legRs: 0, legLr: 0, legRr: 0, ears: 0, wag: 0, tail: 0, lie: 0, eyes: 'open', mouth: 'rest' };
+  private pose: Pose = { lift: 0, squash: 0, lean: 0, roll: 0, twist: 0, spin: 0, sit: 0, headX: 0, headY: 0, headZ: 0, armLs: 0, armLr: 0, armRs: 0, armRr: 0, legLs: 0, legRs: 0, legLr: 0, legRr: 0, ears: 0, wag: 0, tail: 0, lie: 0, reachL: 0, reachR: 0, eyes: 'open', mouth: 'rest' };
   private phase = 0; private moveW = 0; private runW = 0;
   private emote: EmoteId | null = null; private emoteT = 0; private emoteW = 0; private emoteHold = false; private emoteEnd: (() => void) | null = null;
   private fading: EmoteId | null = null;
@@ -786,15 +790,15 @@ export class Critter {
     switch (name) {
       case 'wave': {
         const wv = Math.sin(tau * 13);
-        to('armRr', 2.45 + wv * 0.3); to('armRs', 0.1);
+        to('armRr', 2.3 + wv * 0.3); to('armRs', -0.4); to('reachR', 0.5);
         to('headZ', 0.13); add('lift', Math.abs(Math.sin(tau * 6.5)) * 0.012);
         face('happy', 'open');
         break;
       }
       case 'cheer': {
         const j = Math.abs(Math.sin(tau * Math.PI / 0.5));
-        to('armLr', 2.6 + Math.sin(tau * 18) * 0.12); to('armRr', 2.6 - Math.sin(tau * 18) * 0.12);
-        to('armLs', 0.1); to('armRs', 0.1);
+        to('armLr', 2.5 + Math.sin(tau * 18) * 0.12); to('armRr', 2.5 - Math.sin(tau * 18) * 0.12);
+        to('armLs', -0.4); to('armRs', -0.4); to('reachL', 0.75); to('reachR', 0.75); // (−: in front of ears, gills and manes)
         to('lift', j * 0.17); add('squash', (j - 0.45) * 0.1);
         to('legLs', -0.25 * j); to('legRs', -0.25 * j); to('legLr', 0.25 * j); to('legRr', 0.25 * j);
         to('headX', -0.16); add('ears', -0.2); add('wag', Math.sin(t * 17) * 0.5);
@@ -948,7 +952,7 @@ export class Critter {
       }
       case 'pWave': { // the paw beside the cheek, not behind it
         const wv = Math.sin(tau * 9);
-        to('armRr', 2.02 + wv * 0.2); to('armRs', 0.62); to('armLr', 0.42);
+        to('armRr', 2.25 + wv * 0.2); to('armRs', -0.5); to('armLr', 0.42); to('reachR', 0.62); // (−: forward, or gills and manes hide it)
         to('headZ', 0.14); to('roll', -0.04); add('lift', Math.abs(Math.sin(tau * 4.5)) * 0.008); add('wag', Math.sin(t * 9) * 0.3);
         face('happy', 'open');
         break;
@@ -971,7 +975,7 @@ export class Critter {
       case 'pJump': { // heels up behind, arms to the sky, tilted
         const k = leap(tau), j = clamp01(k * 1.3);
         to('lift', k * 0.5); add('squash', k > 0.02 ? 0.08 * k : -0.1 * Math.sin((tau % 1.25 - LEAP) / 0.25 * Math.PI));
-        to('armLr', lerp(0.5, 2.7, j)); to('armRr', lerp(0.5, 2.35, j)); to('armLs', 0.1); to('armRs', 0.35 * j);
+        to('armLr', lerp(0.5, 2.7, j)); to('armRr', lerp(0.5, 2.35, j)); to('armLs', 0.1); to('armRs', 0.35 * j); to('reachL', 0.45 * j); to('reachR', 0.5 * j);
         to('legLs', -0.95 * j); to('legRs', -0.55 * j); to('legLr', 0.16 * j); to('legRr', 0.3 * j);
         to('roll', -0.1 * j); to('headZ', 0.13 * j); to('headX', -0.12 * j); add('ears', -0.4 * j); add('wag', Math.sin(t * 15) * 0.4);
         face('happy', 'open');
@@ -1017,6 +1021,17 @@ export class Critter {
         face('open', 'rest');
         break;
       }
+      case 'peek': {
+        // where the eyes are once the head is down, from the shoulder: that is where the paw goes
+        const h = this.def.head, f = this.def.face, down = 0.3, look = smoothstep(0, 0.12, (tau % 2.7) - 2.1) * (1 - smoothstep(0.38, 0.5, (tau % 2.7) - 2.1));
+        const ey = h.y + f.eyeY, ez = h.z + h.c + 0.045, dx = f.eyeX + look * 0.09 - this.armL.position.x;
+        const dy = this.head.position.y + ey * Math.cos(down) - ez * Math.sin(down) - this.armL.position.y, dz = ey * Math.sin(down) + ez * Math.cos(down), far = Math.hypot(dx, dy, dz);
+        const s = Math.atan2(dz, -dy), r = Math.asin(clamp(dx / far, -1, 1)), shy = Math.sin(tau * 15) * 0.012 * (1 - look);
+        to('armLs', s); to('armRs', s); to('armLr', r); to('armRr', r); to('reachL', far / -DIM.hand[1] - 1); to('reachR', far / -DIM.hand[1] - 1);
+        to('headX', down); to('headZ', look * 0.1); to('roll', shy); to('squash', -0.05); add('ears', 0.3); add('tail', -0.2);
+        face(look > 0.5 ? 'wide' : 'closed', look > 0.5 ? 'o' : 'rest');
+        break;
+      }
       case 'pView': { // seen from behind: there is so much to see
         to('armLs', -0.12); to('armRs', -0.12); to('armLr', 0.34); to('armRr', 0.34);
         to('headX', -0.1 + Math.sin(t * 0.7) * 0.02); to('headZ', Math.sin(t * 0.5) * 0.04); to('lift', 0); add('wag', Math.sin(t * 2.6) * 0.3);
@@ -1060,6 +1075,7 @@ export class Critter {
     const palm = (a: number): number => smoothstep(1.3, 2.1, a) * Math.PI * 0.5;
     this.armL.rotation.set(-P.armLs, palm(P.armLr), P.armLr);
     this.armR.rotation.set(-P.armRs, this.holdMode || this.toolObj ? 0 : -palm(P.armRr), -P.armRr);
+    this.armL.scale.y = 1 + P.reachL; this.armR.scale.y = 1 + P.reachR;
     this.legL.rotation.set(-P.legLs, 0, P.legLr);
     this.legR.rotation.set(-P.legRs, 0, -P.legRr);
     if (this.toolObj) {

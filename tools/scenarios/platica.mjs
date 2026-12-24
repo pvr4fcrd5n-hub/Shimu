@@ -22,6 +22,8 @@ export default async function ({ page, s, shot, wait, log, tap }) {
 
   /** What is cut, too small, or on somebody's face. */
   const look = async where => {
+    // (on a slow machine the answers are still sliding in)
+    await page.waitForFunction(() => !document.querySelector('.s-chat')?.getAnimations({ subtree: true }).some(a => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)), null, { timeout: 8000 }).catch(() => {});
     const out = await page.evaluate(all => {
       const w = innerWidth, h = innerHeight, res = [], seen = el => { const r = el.getBoundingClientRect(); return r.width > 0 && getComputedStyle(el).visibility !== 'hidden' ? r : null; };
       for (const el of document.querySelectorAll('.s-chat button, .s-chat__bubble, .s-chat__text, .s-chat__line, .s-chat__prog, .s-chat__hint, .s-chat__card-end')) {

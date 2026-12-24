@@ -26,7 +26,8 @@ interface Top { n: number; what: RoscaTop; obj: THREE.Mesh; f: number; to: numbe
 interface Piece { from: number; to: number; g: THREE.Group; mesh: THREE.Mesh; at: THREE.Vector3; mid: number; out: number; outTo: number; eaten: number; seat: number; fly: { t: number; from: THREE.Vector3; seat: number } | null; pop: number }
 interface Person { a: Actor; seat: number; key: string; own: boolean; way: [number, number][]; wait: number; here: boolean; piece: Piece | null }
 interface Doll { obj: THREE.Mesh; mode: 'off' | 'wait' | 'hop' | 'show' | 'home'; t: number; from: THREE.Vector3; to: THREE.Vector3; seat: number }
-type Focus = 'dough' | 'cut' | 'crowd' | 'seat';
+/** 'hello' = who is there, over the table, before anything is touched. */
+type Focus = 'hello' | 'dough' | 'cut' | 'crowd' | 'seat';
 
 const UP = new THREE.Vector3(0, 1, 0), Y = RING.y, WALK = 3.1, ON_PLATE = 0.56, IN_PAWS = 0.52, DOLL = 1.12;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -113,7 +114,7 @@ export class RoscaShow implements SpotShow {
     this.group.visible = true;
     if (!friend && !this.ownHost) { const d = npcDef(ROSCA_HOST); if (d) { this.ownHost = new Actor(d.avatar, d.outfit, 6); this.ownHost.rideOff = true; this.folk.add(this.ownHost.critter.root); } }
     this.host = friend ?? this.ownHost; if (this.host) this.host.visible = true;
-    this.clear(); this.dough(Array.from({ length: PLACES }, () => null));
+    this.clear(); this.dough(Array.from({ length: PLACES }, () => null)); this.focus = 'hello';
     player.critter.play('hop'); this.host?.critter.play('wave');
   }
   exit(): void {
@@ -249,7 +250,7 @@ export class RoscaShow implements SpotShow {
       case 'turn': this.focus = 'seat'; this.seatOf = c.seat; break;
       case 'bite': this.eat(c.seat, c.doll); break;
       case 'party': this.party(); break;
-      case 'idle': this.of = 0; this.glow.clear(); this.choosing = false; break;
+      case 'idle': this.of = 0; this.glow.clear(); this.choosing = false; this.focus = 'hello'; break;
     }
   }
   private asOnBread(): (RoscaTop | null)[] { return Array.from({ length: PLACES }, (_, n) => this.tops.find(q => q.n === n && q.off < 0)?.what ?? null); }
@@ -490,6 +491,7 @@ export class RoscaShow implements SpotShow {
 
   view(portrait: boolean, shape = 1): ShowView {
     const wide = shape > 1.15, v = (x: number, y: number, z: number, pitch: number, across: number, tall: number, turned = 0): ShowView => { const p = this.world(x, y, z, _w); return { x: p.x, y: p.y, z: p.z, yaw: this.yaw + turned, pitch, across, tall, range: 5.5 }; };
+    if (this.focus === 'hello') return this.people.length > 2 ? v(0, 0.72, -0.4, 0.5, portrait ? 3.9 : 4.6, 2.7) : portrait ? v(0, 0.86, -0.62, 0.44, 2.35, 2.2) : v(0, 0.8, -0.5, 0.42, 3.2, 2.3);
     if (this.focus === 'dough') return v(0, Y + 0.1, wide ? -0.08 : -0.12, 0.92, 1.92, 1.62);
     if (this.focus === 'cut') return this.people.length > 2 || wide ? v(0, Y + 0.1, -0.42, 0.86, 1.98, 2.3) : v(0, Y + 0.1, -0.36, 0.86, 1.92, 2.1);
     if (this.focus === 'crowd') return portrait ? v(0, 0.62, -0.32, 0.6, this.people.length > 6 ? 4.35 : this.people.length > 4 ? 4.2 : 3.4, 2.5) : v(0, 0.62, -0.3, 0.52, 4.6, 2.5);
