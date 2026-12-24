@@ -57,7 +57,7 @@ const hear = async (text, lang, opts = {}) => {
   await page.mouse.click(5, 5);
   const r = await page.evaluate(([text, lang, opts]) => new Promise(done => {
     const { audio } = window.__shimu.app, play = HTMLMediaElement.prototype.play, speak = speechSynthesis.speak, out = { natural: [], device: 0, words: [], ends: 0, first: 0 }, t = performance.now();
-    HTMLMediaElement.prototype.play = function () { return play.call(this).then(() => { if (this.src.startsWith('blob:')) { out.first ||= Math.round(performance.now() - t); out.natural.push(fetch(this.src).then(x => x.arrayBuffer()).then(b => btoa(new Uint8Array(b).reduce((s, c) => s + String.fromCharCode(c), '')))); } }); };
+    HTMLMediaElement.prototype.play = function () { return play.call(this).then(() => { if (this.src.startsWith('blob:')) { window.__heardAt = this.playbackRate; out.first ||= Math.round(performance.now() - t); out.natural.push(fetch(this.src).then(x => x.arrayBuffer()).then(b => btoa(new Uint8Array(b).reduce((s, c) => s + String.fromCharCode(c), '')))); } }); };
     speechSynthesis.speak = u => { if (u.text.trim()) out.device++; setTimeout(() => u.onend?.(), 50); };
     audio.say(text, lang, { ...opts, onWord: i => out.words.push(i), onEnd: () => { out.ends++; setTimeout(async () => { HTMLMediaElement.prototype.play = play; speechSynthesis.speak = speak; out.ms = Math.round(performance.now() - t); done({ ...out, natural: await Promise.all(out.natural) }); }, 400); } });
   }), [text, lang, opts]);
@@ -97,9 +97,11 @@ try {
   await heardWell('a line in Spanish', ES, 'es');
   await heardWell('a line in English', EN, 'en');
   await heardWell('a friend with their own voice', 'Uno, dos y tres. ¡Listo, Sol!', 'es', { who: 'castor' });
+  await heardWell('a small friend in English, higher and at the same speed', 'I am a fast little bird! Fly with me, Sol! Red house, blue house!', 'en', { who: 'mimi' });
+  check('that is another pitch, not another speed', await page.evaluate(() => { const a = window.__heardAt; return a > 0.7 && a < 0.9; }), `played at ${await page.evaluate(() => window.__heardAt?.toFixed(2))}`);
   const again = await hear(ES, 'es');
   check('what was made already starts at once', again.first < 400, `${again.first} ms`);
-  check('nothing is asked of the site any more', !asked.length, asked.join(' '));
+  check('nothing is asked of the site any more', !asked.some(p => !p.endsWith('index.json')), asked.join(' '));
 
   // ── no connection ──
   served = join(tmpdir(), 'shimu-nothing-here') + '/';
@@ -120,7 +122,23 @@ try {
   check('the update is in', await page.evaluate(() => document.querySelector('meta[name="shimu-build"]').content) === NEW);
   check('the update keeps the voice', await until('ready'));
   await heardWell('after the update', ES, 'es');
-  check('and downloads none of it again', !asked.length, asked.join(' '));
+  check('and downloads none of it again', !asked.some(p => !p.endsWith('index.json')), asked.join(' '));
+
+  // ── a device whose download is from before two of the voices ──
+  const NEWER = ['voice-hadley', 'voice-micah'];
+  await page.evaluate(async newer => {
+    const cache = await caches.open('shimu-voz-v1'), at = new URL('voz/index.json', location.href).href, ix = await (await cache.match(at)).json();
+    for (const k of newer) { await cache.delete(new URL(`voz/${ix.files[k][0]}`, location.href).href); delete ix.files[k]; }
+    ix.voices = ix.voices.filter(v => !newer.includes(`voice-${v.id}`)); ix.version = 'before';
+    await cache.put(at, Response.json(ix));
+  }, NEWER);
+  asked = []; await page.reload(); await ready();
+  check('an older download still works', await until('ready'));
+  await heardWell('and a friend without their voice borrows one', 'Zoom! Here comes a letter for you!', 'en', { who: 'mimi' });
+  await page.waitForTimeout(48000);
+  check('the two new voices came by themselves, and nothing else', asked.filter(p => p.endsWith('.bin')).length === 2 && NEWER.every(k => asked.some(p => p.includes(k))), asked.join(' '));
+  await page.reload(); await ready(); await until('ready');
+  check('and they are used from the next start on', await page.evaluate(async () => { const ix = await (await (await caches.open('shimu-voz-v1')).match(new URL('voz/index.json', location.href).href)).json(); return ix.version !== 'before' && !!ix.files['voice-hadley']; }));
 
   // ── a start that never ended, twice ──
   await page.evaluate(() => { const m = JSON.parse(localStorage.getItem('shimu.voz')); localStorage.setItem('shimu.voz', JSON.stringify({ ...m, starting: 2 })); });

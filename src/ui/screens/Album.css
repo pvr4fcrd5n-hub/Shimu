@@ -28,6 +28,7 @@
   background: var(--surface-sunken);
 }
 .s-album__lead .k-icon { flex: none; }
+.s-album__passport { margin-bottom: var(--sp-4); }
 
 /* finds */
 .s-album__finds { display: flex; flex-direction: column; gap: var(--sp-6); }

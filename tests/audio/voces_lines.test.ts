@@ -26,7 +26,8 @@ import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
   .filter(([f]) => index.packs.some(p => f.endsWith(p.file))).map(([, p]) => p);
 const { lines, named } = collectLines(packs);
-const has = (lang: 'es' | 'en', text: string, who?: string) => lines.find(l => l.id === clipId(lang, text, who));
+const byId = new Map([...lines].reverse().map(l => [l.id, l])); // (the first with an id is the one)
+const has = (lang: 'es' | 'en', text: string, who?: string) => byId.get(clipId(lang, text, who));
 // what a screen has in hand: this player and their family
 const hero = { id: null, name: '', avatar: null, outfit: {} };
 const names = familyNames(familyCast({ a: hero, b: hero, c: hero, bro: '', pa: '', ma: '', fox: '', boy: '' }), 'Zutana');

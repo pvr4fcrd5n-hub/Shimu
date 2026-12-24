@@ -1,5 +1,5 @@
 /**
- * Paseos: the ten things to ride about the islands (outfit slot `ride`). Here is only what each one
+ * Paseos: the things to ride about the islands (outfit slot `ride`). Here is only what each one
  * is made of and where its rider goes; how they move is in `src/engine/world/ride.ts`.
  *
  * Units: the rider's own (1 = as tall as a critter, `DIM` in critter/rig.ts). A ride faces +z and
@@ -8,13 +8,14 @@
  */
 import * as THREE from 'three';
 import { Geo, type Paint, type V3 } from '../kit/geo';
-import { col, mix, shade } from '../kit/palette';
+import { col, lighten, mix, shade } from '../kit/palette';
 import { TAU, clamp01, lerp, smoothstep } from '../kit/math';
+import { luggageTag, stick, suitcase } from './luggage';
 import { defineModels, str, type Model } from './types';
 
 export type RideId =
   | 'ride_skate' | 'ride_scooter' | 'ride_trike' | 'ride_donut' | 'ride_leaf'
-  | 'ride_snail' | 'ride_carpet' | 'ride_bee' | 'ride_cloud' | 'ride_moon';
+  | 'ride_snail' | 'ride_carpet' | 'ride_bee' | 'ride_cloud' | 'ride_moon' | 'ride_suitcase';
 
 /** Pose values a ride asks of its rider (the names of the rig's pose, critter/rig.ts). */
 export type RiderPose = Partial<Record<
@@ -457,6 +458,61 @@ export const RIDES: Record<RideId, RideSpec> = {
       star.star(0.068, 0.034, { at: [0, -0.15, 0], c: { y: ['#FFD25E', '#FFF1A8'] }, glow: 1 });
       const tip = path[0]!;
       return [{ id: 'body', g }, { id: 'star', g: star, at: [0, tip[1], tip[2] - 0.0] }];
+    },
+  },
+
+  // the last prize of the Pasaporte de inglés: a suitcase that has seen the whole world, and grew wings
+  ride_suitcase: {
+    seat: [0, 0.432, -0.07], float: 0.2, reach: 0.58,
+    pose: { ...ASTRIDE, legLs: 0.5, legRs: 0.5, legLr: 0.42, legRr: 0.42, armLs: 0.62, armRs: 0.62, armLr: -0.1, armRr: -0.1, lean: 0.1 },
+    colors: ['#FF8E7E', '#A8643F', '#FFFDF8', '#7C6BD6'],
+    thumb: { yaw: 0.86, zoom: 0.74 },
+    parts: ([body, hide, plume, tag]) => {
+      const g = new Geo(), W = 0.66, H = 0.35, D = 0.225, Y = 0.04 + H / 2, GOLD = '#FFD25E';
+      // it stands on its long side and goes ahead with its narrow one: the rider sits astride, holding on to the handle
+      const c = suitcase(W, H, D, { body: body!, leather: hide!, gold: GOLD }, { belts: 0.3, handle: false });
+      const show = [['plane', 0.0, 0.074, 0.056, 0.14], ['hi', -0.082, -0.075, 0.05, -0.14], ['sun', 0.074, -0.066, 0.052, 0.1], ['star', -0.268, -0.03, 0.036, 0.2], ['heart', 0.266, -0.04, 0.036, -0.2]] as const;
+      const face1 = new Geo(), face2 = new Geo();
+      stick(face1, D / 2 + 0.0005, show); stick(face2, D / 2 + 0.0005, [['flag', -0.01, 0.076, 0.056, 0.1], ['heart', 0.078, -0.07, 0.05, 0.16], ['star', -0.078, -0.07, 0.05, -0.1], ['plane', 0.268, -0.03, 0.036, 0.3], ['sun', -0.266, -0.036, 0.036, 0]]);
+      c.merge(face1); c.merge(face2, { rot: [0, Math.PI, 0] });
+      g.merge(c, { at: [0, Y, 0], rot: [0, Math.PI / 2, 0] });
+      for (const x of [-1, 1]) for (const z of [-1, 1]) g.ball(0.022, { at: [x * D * 0.3, 0.036, z * W * 0.38], s: [1, 0.8, 1], c: GOLD }, 10);
+      // a folded blanket for a saddle, with its stripes
+      const blanket = '#FFF1DC';
+      g.box(D + 0.05, 0.042, 0.25, { at: [0, 0.04 + H + 0.016, -0.075], c: { y: [shade(blanket, 0.1), lighten(blanket, 0.2)] } }, 0.02);
+      for (const s of [1, -1]) g.box(0.026, 0.105, 0.24, { at: [s * (D / 2 + 0.02), 0.04 + H - 0.028, -0.075], rot: [0, 0, s * 0.06], c: { y: [shade(blanket, 0.12), blanket] } }, 0.0125);
+      for (const z of [-0.165, 0.015]) { g.box(D + 0.056, 0.047, 0.022, { at: [0, 0.04 + H + 0.016, z], c: '#F56F9A' }, 0.009); for (const s of [1, -1]) g.box(0.032, 0.108, 0.022, { at: [s * (D / 2 + 0.02), 0.04 + H - 0.028, z], rot: [0, 0, s * 0.06], c: '#F56F9A' }, 0.009); }
+      // the handle, across, where the rider's paws are
+      const hy = 0.04 + H, hz = 0.135;
+      g.tube([[-0.082, hy, hz], [-0.08, hy + 0.05, hz], [0, hy + 0.078, hz + 0.004], [0.08, hy + 0.05, hz], [0.082, hy, hz]], 0.0175, { c: { y: [shade(hide!, 0.12), lighten(hide!, 0.14)] } }, 26, 10);
+      for (const s of [1, -1]) g.box(0.036, 0.022, 0.052, { at: [s * 0.081, hy + 0.007, hz], c: GOLD }, 0.007);
+      // who it is: a friendly face in front, under a small golden lock
+      face(g, { at: [0, Y + 0.016, W / 2 + 0.0075], k: 0.84, gap: 0.054 });
+      g.box(0.044, 0.026, 0.02, { at: [0, Y + 0.112, W / 2 + 0.006], c: { y: [shade(GOLD, 0.14), lighten(GOLD, 0.14)] } }, 0.007);
+      // its propeller at the back
+      g.cyl(0.03, 0.04, 0.04, { at: [0, Y + 0.02, -W / 2 - 0.018], rot: [-Math.PI / 2, 0, 0], c: { y: [shade(GOLD, 0.2), GOLD] } }, 14);
+      const prop = new Geo();
+      for (let i = 0; i < 3; i++) { const b = new Geo(); b.taper([[0, 0.02, 0], [0.012, 0.08, 0.004], [0.004, 0.155, 0]], t => 0.014 + 0.026 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.8)), { s: [1, 1, 0.34], c: { y: [shade(plume!, 0.1), plume!] } }, 9, 10); prop.merge(b, { rot: [0, 0, (i / 3) * TAU] }); }
+      prop.ball(0.03, { at: [0, 0, -0.008], s: [1, 1, 0.9], c: { y: [shade(tag!, 0.1), lighten(tag!, 0.14)] } }, 12);
+      // wings of big soft feathers, one row over the other
+      const wing = (s: 1 | -1): Geo => {
+        const w = new Geo(), tip = mix(plume!, tag!, 0.3);
+        const feather = (a: number, len: number, wide: number, x0: number, z0: number, y: number): void => {
+          const dx = Math.cos(a), dz = -Math.sin(a), P = (t: number, up: number): V3 => [s * (x0 + dx * len * t), y + up, z0 + dz * len * t];
+          w.blade([P(0, 0), P(0.35, 0.02), P(0.72, 0.016), P(1, -0.012)], t => wide * Math.pow(Math.sin(Math.PI * clamp01(0.16 + t * 0.8)), 0.62), 0.017,
+            { c: { fn: p => { const t = clamp01(((s * p.x - x0) * dx + (p.z - z0) * dz) / len); return col(plume!).clone().lerp(col(tip), smoothstep(0.45, 1, t) * 0.75); } } }, 9);
+        };
+        for (const [a, len, z0, y] of [[0.02, 0.43, 0.075, 0.012], [0.2, 0.42, 0.04, 0.006], [0.4, 0.38, 0.0, 0], [0.62, 0.32, -0.035, -0.006], [0.86, 0.25, -0.065, -0.012]] as const) feather(a, len, 0.062, 0.02, z0, y);
+        for (const [a, len, z0, y] of [[0.05, 0.27, 0.07, 0.03], [0.28, 0.25, 0.03, 0.025], [0.54, 0.21, -0.01, 0.02], [0.84, 0.16, -0.045, 0.014]] as const) feather(a, len, 0.054, 0.012, z0, y);
+        // the arm of the wing, plump in front
+        w.taper([[0, 0.02, 0.06], [s * 0.13, 0.045, 0.098], [s * 0.27, 0.04, 0.094], [s * 0.36, 0.022, 0.078]], t => 0.036 - 0.018 * t, { c: { y: [shade(plume!, 0.08), plume!] } }, 12, 10);
+        w.ball(0.045, { at: [0, 0.012, 0.03], s: [0.7, 1, 1.5], c: plume! }, 12);
+        return w;
+      };
+      const hang = new Geo();
+      hang.tube([[0, 0, 0], [0.002, -0.03, 0.004], [0, -0.052, 0]], 0.0055, { c: hide! }, 6, 6);
+      hang.merge(luggageTag(tag!, GOLD), { at: [0, -0.062, 0.004], s: 1.02 });
+      return [{ id: 'body', g }, { id: 'wingL', g: wing(1), at: [0.108, 0.335, -0.165] }, { id: 'wingR', g: wing(-1), at: [-0.108, 0.335, -0.165] }, { id: 'prop', g: prop, at: [0, Y + 0.02, -W / 2 - 0.044] }, { id: 'tag', g: hang, at: [0.128, hy + 0.004, hz + 0.052] }];
     },
   },
 };

@@ -20,7 +20,7 @@
 import { produce, type Draft } from 'immer';
 import { CONFIG } from './config';
 import { fail, ok, type Ctx, type ErrorCode, type Result } from './ctx';
-import type { Catalogs, GrapeWish, TaskTemplate } from '../data/schema';
+import type { Catalogs, GrapeWish, RoscaTop, TaskTemplate } from '../data/schema';
 import type {
   AvatarSpec, BoxLoot, CouponDef, CouponInstance, DeviceSettings, EquippedOutfit, FamilyOptions, GameEvent, IslandId, ItemId,
   HomePlace, Letter, Ms, NpcId, OutfitSlot, PackId, PetSpeciesId, PlacedFurniture, ProfileId, ProfileStage, QuestId, QuestStatus, Reward, SaveFile,
@@ -58,7 +58,9 @@ import * as chimes from './chimes';
 import * as bowling from './bowling';
 import * as aguas from './aguas';
 import * as bee from './bee';
+import * as chats from './chats';
 import * as grapes from './grapes';
+import * as rosca from './rosca';
 import * as photo from './photo';
 import * as pet from './pet';
 import { dyeItem } from './dye';
@@ -230,8 +232,8 @@ export interface GameActions {
   emoteNear(npc: NpcId): Result<QuestId[]>;
   /** Hit the piñata (fiesta season, once a day). */
   hitPinata(): Result<world.PinataResult>;
-  /** Cut the Rosca de Reyes (Jan 5–6, once): the Reyes crown. */
-  cutRosca(): Result<ItemId>;
+  /** La Rosca de Reyes: it was adorned, cut and shared (pays once a day of its season). */
+  shareRosca(input: { tops: (RoscaTop | null)[]; found: boolean }): Result<rosca.RoscaResult>;
   /** Las doce uvas: the twelfth grape was eaten (pays once a day of the party). */
   eatGrapes(): Result<grapes.GrapesResult>;
   /** Las doce uvas: the three wishes for the year that begins. */
@@ -284,6 +286,8 @@ export interface GameActions {
   tryRecipe(drink: aguas.Drink): Result<{ recipe: aguas.RecipeId | null; first: boolean; reward: Reward }>;
   /** La abejita que deletrea (core/bee.ts): every word of a round was spelled, with so many wrong flowers. */
   winBee(level: bee.BeeRound, misses: number): Result<bee.BeeResult>;
+  /** Pláticas en inglés (core/chats.ts): a chat was had to its end, with so many wrong answers. */
+  finishChat(id: string, misses: number): Result<chats.ChatResult>;
   // ── El secreto del Faro (core/campaign.ts) ──
   /** The next chapter's opening was seen: its first step begins. */
   startChapter(): Result<{ chapter: number }>;
@@ -644,7 +648,9 @@ export function createGame(opts: GameOptions): Game {
       const pid = s.activeProfile;
       if (!pid || !getProfile(s, pid)) return fail('not_found');
       quests.ensureDay(s, ctx, pid);
+      const keep = chats.keepChats(s.profiles[pid], ctx.data, ctx.day); // today's two chats stay, whatever this changes
       const r = fn(s, ctx, pid);
+      keep();
       campaign.settleStory(s, ctx, s.profiles[pid]);
       return r;
     }, important);
@@ -753,7 +759,7 @@ export function createGame(opts: GameOptions): Game {
     visitSpot: spotId => worldEvent('visitSpot', { type: 'visit', spot: spotId }),
     emoteNear: npc => worldEvent('emoteNear', { type: 'emote', npc }),
     hitPinata: () => mine('hitPinata', (s, ctx, pid) => world.hitPinata(s, ctx, pid), true),
-    cutRosca: () => mine('cutRosca', (s, ctx, pid) => world.cutRosca(s, ctx, pid), true),
+    shareRosca: input => mine('shareRosca', (s, ctx, pid) => rosca.shareRosca(s, ctx, pid, input), true),
     eatGrapes: () => mine('eatGrapes', (s, ctx, pid) => grapes.eatGrapes(s, ctx, pid), true),
     makeWishes: ids => mine('makeWishes', (s, ctx, pid) => grapes.makeWishes(s, ctx, pid, ids), true),
     observeConstellation: id => mine('observeConstellation', (s, ctx, pid) => telescope.observeConstellation(s, ctx, pid, id), true),
@@ -788,6 +794,7 @@ export function createGame(opts: GameOptions): Game {
     chooseGlass: id => mine('chooseGlass', (s, ctx, pid) => aguas.chooseGlass(s, ctx, pid, id)),
     tryRecipe: drink => mine('tryRecipe', (s, ctx, pid) => aguas.tryRecipe(s, ctx, pid, drink), true),
     winBee: (level, misses) => mine('winBee', (s, ctx, pid) => bee.winBee(s, ctx, pid, level, misses), true),
+    finishChat: (id, misses) => mine('finishChat', (s, ctx, pid) => chats.finishChat(s, ctx, pid, id, misses), true),
     startChapter: () => mine('startChapter', (s, ctx, pid) => campaign.startChapter(s, ctx, pid), true),
     storyReach: what => mine('storyReach', (s, ctx, pid) => campaign.storyReach(s, ctx, pid, what), true),
     storyPick: i => mine('storyPick', (s, ctx, pid) => campaign.storyPick(s, ctx, pid, i), true),

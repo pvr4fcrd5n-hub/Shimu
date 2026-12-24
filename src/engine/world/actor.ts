@@ -61,7 +61,8 @@ export class Actor {
   private pathSpeed = 4.6;
   private done: ((ok: boolean) => void) | null = null;
   private stuck = 0;
-  private lookKey = '';
+  private lookKey = ''; private ownKey = '';
+  private over: EquippedOutfit | null = null;
 
   /** Characters in the world are small on screen: they are built with fewer triangles than the close-up ones. */
   static DETAIL = 0.7;
@@ -71,8 +72,9 @@ export class Actor {
     this.setLook(look, outfit, true);
   }
 
-  setLook(look: CritterLook, outfit: EquippedOutfit | undefined, force = false): void {
-    const key = JSON.stringify([look, outfit ?? {}]);
+  setLook(look: CritterLook, own: EquippedOutfit | undefined, force = false): void {
+    this.ownKey = JSON.stringify([look, own ?? {}]);
+    const outfit = this.over ? { ...own, ...this.over } : own, key = JSON.stringify([look, outfit ?? {}]);
     if (!force && key === this.lookKey) return;
     const lookChanged = JSON.stringify(look) !== JSON.stringify(this.critter.look);
     this.lookKey = key;
@@ -87,6 +89,12 @@ export class Actor {
       this.hopOn = true; // the new one is tried at once
       this.sync();
     }
+  }
+
+  /** Something over its own clothes for a while (the paper crowns of a party), or nothing any more. What it puts on of its own meanwhile stays. */
+  dressUp(over: EquippedOutfit | null): void {
+    this.over = over;
+    const [look, own] = JSON.parse(this.ownKey) as [CritterLook, EquippedOutfit]; this.setLook(look, own);
   }
 
   /** On its ride now. */

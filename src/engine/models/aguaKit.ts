@@ -16,7 +16,7 @@ import { GOLD, INK, TAU, WOOD, WOOD_L, bead, blossom, flip, grad, grad2, lbox, p
 
 interface Finish { key: string; code: string; color?: string; pars?: string; uniforms?: Record<string, THREE.IUniform> }
 /** The soft material with a last step of its own. `vLocal` = the point in the thing's own space. */
-function finish(o: SoftOpts, f: Finish): THREE.MeshLambertMaterial {
+export function finish(o: SoftOpts, f: Finish): THREE.MeshLambertMaterial {
   const m = softMaterial(o), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);

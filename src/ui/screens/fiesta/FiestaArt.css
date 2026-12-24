@@ -30,13 +30,8 @@
   100% { transform: translate(calc(150px + var(--x) * 1.3), var(--y, 290px)) scale(1) rotate(var(--r, 200deg)); opacity: 1; }
 }
 
-/* rosca */
-.s-fart__slice { transition: transform 0.7s var(--ease-spring); }
-.s-fart--rosca.is-cut .s-fart__slice { transform: translate(0, 34px); }
-
 @media (prefers-reduced-motion: reduce) {
   .s-fart__tassel { animation: none; }
-  .s-fart__slice { transition: none; }
   .s-fart--pinata.is-broken .s-fart__cone,
   .s-fart--pinata.is-broken .s-fart__half--l,
   .s-fart--pinata.is-broken .s-fart__half--r,

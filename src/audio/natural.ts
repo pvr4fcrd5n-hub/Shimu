@@ -9,19 +9,39 @@
 import { playClip } from './clipPlayer';
 import type { SaveEnd } from './clipSet';
 import { piecesOf, type Piece, voiced, wordStarts } from './naturalLine';
-import { armPlayer, findClip, type Line, NORMAL_RATE, type VoiceLang } from './voices';
+import { armPlayer, betterWhole, findClip, type Line, NORMAL_RATE, type VoiceLang } from './voices';
 import { createVozFiles, hasRelaxedSimd, hasSimd, type VozFiles, type VozIndex, type VozVoice } from './vozFiles';
 
 /** The voice that reads what nobody in particular says, until a parent chooses another. */
 const FIRST_VOICE = 'ximena', ENGLISH = 'zoey';
-/** Each friend, with the voice nearest to their recorded one. `cuento`: who tells a story or a film. */
+/**
+ * Each friend, with the voice nearest to their recorded one and, after the star, how much higher (or lower) it is played:
+ * these are the voices of grown people, and a hummingbird is smaller. `cuento`: who tells a story or a film.
+ */
 const WHO: Record<string, string> = {
-  tula: 'ximena', robin: 'rebeca', castor: 'leonel', luna: 'danae', coco: 'jimena', tito: 'lalo', brisa: 'aldo', mimi: 'rebeca',
-  olita: 'danae', pino: 'ulises', estela: 'ximena', mora: 'rebeca', cuarzo: 'nico', lumi: 'danae', cuento: 'nico',
+  tula: 'ximena*0.9', robin: 'rebeca*1.16', castor: 'leonel*1.05', luna: 'danae*1.16', coco: 'jimena*0.92', tito: 'lalo', brisa: 'aldo*1.05', mimi: 'rebeca*1.2',
+  olita: 'danae*1.14', pino: 'ulises', estela: 'ximena*1.12', mora: 'rebeca*1.18', cuarzo: 'nico', lumi: 'danae*1.14', cuento: 'nico',
   // El secreto del Faro: the seven colours, and Bruma
   rojo: 'lalo', naranja: 'jimena', amarillo: 'nico', verde: 'ulises', azul: 'danae', anil: 'leonel', violeta: 'rebeca', ultra: 'jimena', bruma: 'ximena',
 };
-const WHO_ENGLISH: Record<string, string> = { robin: 'harper' };
+/** In English, too, each has their own (`you`: what the player says in a chat). After the space: who does it on a device whose download is from before. */
+const WHO_ENGLISH: Record<string, string> = {
+  robin: 'harper*1.08', mimi: 'hadley*1.24 zoey*1.2', luna: 'everly*1.18 harper*1.16', olita: 'zoey*1.2', estela: 'juniper*1.15 zoey*1.1', mora: 'delia*1.22 harper*1.2',
+  tula: 'delia*0.94 zoey*0.92', coco: 'hadley*0.98 harper*0.94', castor: 'micah*1.1 easton', tito: 'easton*1.14', brisa: 'miles*1.12 easton*1.08', pino: 'russell*0.94 easton*0.88',
+  cuarzo: 'trevor easton*1.04', you: 'zoey*1.06',
+};
+/** 'harper*1.08' → its file and its tone. */
+const toned = (voice: string): { id: string; tone: number } => { const [id, tone] = voice.split('*'); return { id, tone: Number(tone) || 1 }; };
+/** The same sound out of a smaller body (`tone` over 1: higher, and shorter by as much) or a larger one. Its speed is put right when it is played. */
+function sized(pcm: Float32Array, tone: number): Float32Array {
+  if (tone === 1 || pcm.length < 8) return pcm;
+  const out = new Float32Array(Math.floor((pcm.length - 3) / tone));
+  for (let i = 0; i < out.length; i++) {
+    const at = 1 + i * tone, k = Math.min(Math.floor(at), pcm.length - 3), f = at - k, a = pcm[k - 1], b = pcm[k], c = pcm[k + 1], d = pcm[k + 2];
+    out[i] = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+  }
+  return out;
+}
 
 /** What the voice must reach to be used. An object: the tools that try it on a slow machine loosen it. */
 export const LIMITS = {
@@ -31,6 +51,8 @@ export const LIMITS = {
   startMs: 2500,
 };
 const HIDDEN_MS = 60_000, KEEP_BYTES = 12e6, AHEAD = 6, FULL_START = 2, LATE = 3;
+/** New voices up to this size come by themselves, this long after the start. */
+const LITTLE = 6e6, LITTLE_MS = 45_000;
 const WARM_UP = 'Hola, vamos a leer un cuento.';
 
 /** The program, once it runs. */
@@ -110,18 +132,18 @@ export function createNatural(d: NaturalDeps) {
     for (const [k, x] of made) { if (sum <= KEEP_BYTES || k === key) break; made.delete(k); sum -= x.blob.size; }
   };
   /** The sound as it is played: without the silence around it, and with the start of each word (its light a little before). */
-  const finish = (s: Synth, text: string, pcm: Float32Array): Made => {
+  const finish = (s: Synth, text: string, pcm: Float32Array, tone: number): Made => {
     const sound = voiced(pcm, s.rate), long = pcm.length / s.rate;
     if (!sound.length || sound.at(-1)![1] - sound[0][0] < 0.08) throw new Error('nothing is heard');
     const from = Math.max(0, sound[0][0] - 0.04), to = Math.min(long, sound.at(-1)![1] + 0.2);
-    return { blob: s.wav(pcm.slice(Math.round(from * s.rate), Math.round(to * s.rate))), starts: wordStarts(text, sound).map(t => Math.max(0, t - from - 0.04)) };
+    return { blob: s.wav(sized(pcm.slice(Math.round(from * s.rate), Math.round(to * s.rate)), tone)), starts: wordStarts(text, sound).map(t => Math.max(0, t - from - 0.04) / tone) };
   };
   const work = (): void => {
     const job = busy || !synth ? undefined : jobs.shift();
     if (!job || !synth) return;
-    const s = synth, ac = new AbortController(), mine = busy = { job, ac };
-    void s.make(job.text, job.voice, ac.signal).then(({ pcm, ms }) => {
-      const m = finish(s, job.text, pcm);
+    const s = synth, ac = new AbortController(), mine = busy = { job, ac }, { id, tone } = toned(job.voice);
+    void s.make(job.text, id, ac.signal).then(({ pcm, ms }) => {
+      const m = finish(s, job.text, pcm, tone);
       keep(job.key, m);
       wrong = 0;
       job.ok(m);
@@ -205,7 +227,7 @@ export function createNatural(d: NaturalDeps) {
       for (let k = 0; k < 2 && mine === turn; k++) {
         if (k) await new Promise(r => setTimeout(r, 2500));
         if (mine !== turn) break;
-        const { pcm, ms } = await s.make(WARM_UP, voiceFor('es'), new AbortController().signal);
+        const { pcm, ms } = await s.make(WARM_UP, toned(voiceFor('es')).id, new AbortController().signal);
         speed = pcm.length / s.rate / (Math.max(1, ms) / 1000);
         if (speed >= LIMITS.speed) break;
       }
@@ -250,8 +272,8 @@ export function createNatural(d: NaturalDeps) {
   // ───────────── saying a line ─────────────
 
   const voiceFor = (lang: VoiceLang, who = '', asked?: string): string => {
-    const all = index?.voices.filter(v => v.lang === lang) ?? [], has = (id?: string): id is string => all.some(v => v.id === id);
-    return [asked, (lang === 'es' ? WHO : WHO_ENGLISH)[who], lang === 'es' ? mem.voice : ENGLISH, all[0]?.id].find(has) ?? '';
+    const all = index?.voices.filter(v => v.lang === lang) ?? [], has = (voice?: string): voice is string => !!voice && all.some(v => v.id === toned(voice).id);
+    return [asked, ...((lang === 'es' ? WHO : WHO_ENGLISH)[who]?.split(' ') ?? []), lang === 'es' ? mem.voice : ENGLISH, all[0]?.id].find(has) ?? '';
   };
   const plan = (l: Line, rate = 1): Piece[] => { try { return piecesOf(l.text, l.lang, firstMax, speed / rate); } catch { return []; } }; // (a number too large to say)
 
@@ -266,7 +288,7 @@ export function createNatural(d: NaturalDeps) {
       let came = false;
       for (const x of pieces.slice(k, k + 2)) void want(x.text, voice, true);
       stop = playClip(() => want(p.text, voice, true).then(m => { came = true; return m; }), {
-        rate,
+        rate: rate / toned(voice).tone,
         startMs: LIMITS.startMs,
         ...(o.onWord ? { onWord: (i: number) => { const w = p.from[i]; if (w >= 0 && w !== word) o.onWord!(word = w); } } : {}),
         onEnd: cut => {
@@ -286,13 +308,25 @@ export function createNatural(d: NaturalDeps) {
     return () => { over = true; stop?.(); calm(); };
   }
 
+  /**
+   * A parent asked for the voice once: a few voices more come without asking again, in a quiet moment. Only when they add to
+   * what is here (what is being used stays), and they speak from the next start on.
+   */
+  const topUp = async (here: VozIndex): Promise<void> => {
+    if (typeof navigator !== 'undefined' && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const ix = await d.files.list(), names = new Set(Object.values(ix?.files ?? {}).map(([name]) => name));
+    if (!ix || ix.version === here.version || !Object.values(here.files).every(([name]) => names.has(name))) return;
+    const { have, total } = await d.files.size(ix);
+    if (total - have <= LITTLE && !saving && index === here) await d.files.save(() => undefined, new AbortController().signal);
+  };
+
   let wanted: Line[] | null = null;
   /** Makes ahead how the next lines begin (the ones without a recording). A new call forgets the last one. */
   function prepare(lines: Line[]): void {
     wanted = lines;
     if (!synth) return;
     jobs = jobs.filter(j => { if (!j.now) j.no(new Error('not wanted')); return j.now; });
-    for (const l of lines.filter(x => x.text && !findClip(x)).slice(0, AHEAD)) {
+    for (const l of lines.filter(x => { const f = x.text ? findClip(x) : null; return !!x.text && (!f || betterWhole(x, f)); }).slice(0, AHEAD)) {
       const voice = voiceFor(l.lang, l.who), first = plan(l)[0];
       if (voice && first) void want(first.text, voice, false);
     }
@@ -311,6 +345,7 @@ export function createNatural(d: NaturalDeps) {
         if (!ix) { remember({ here: false }); return; }
         index = ix;
         live(); tell(); wake(2500);
+        setTimeout(() => void topUp(ix).catch(() => undefined), LITTLE_MS);
       });
     },
     say, prepare,

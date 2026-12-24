@@ -111,6 +111,10 @@ export interface DebugApi {
     };
     /** La abejita que deletrea: open the game at `level` (default: the next one) or at the contest; the jars below it become full. */
     bee(level?: number | 'concurso'): void;
+    /** Pláticas en inglés: have this chat now ('robin-1'; default: today's first), on that friend's island. Its lessons count as begun. False = there is none, or the island did not open. */
+    chat(id?: string): Promise<boolean>;
+    /** La Rosca de Reyes: Jan 6 at 17:00 (the next one), on Isla Shimu, with the game open. False = no manual clock (?debug=1), nobody is playing, or the island did not open. */
+    rosca(): Promise<boolean>;
   };
   /** The family cloud client (null when the app runs without one). Never prints the family code. */
   cloud: {
@@ -295,6 +299,39 @@ export function installDebug(app: App, clock: ManualClock | null, cloud: CloudCl
         for (let l = info.best + 1; l < (want === 'concurso' ? info.max + 1 : want); l++) actions.winBee(l, 0);
         ui.home();
         api.ui.open('bee', { level: want });
+      },
+      async chat(id) {
+        const all = (): selectors.ChatsInfo | null => { const s = game.store.get(); return s.activeProfile ? selectors.chats(s, game.env(), s.activeProfile) : null; };
+        const info = all(), want = id ?? (info?.today.find(c => !c.done) ?? info?.list.find(c => c.open))?.id;
+        const def = game.data.chats?.list.find(c => c.id === want), island = def && game.data.npcs[def.npc]?.island;
+        if (!info || !def || !island) return false;
+        if (!info.list.find(c => c.id === def.id)?.open) for (const ref of def.needs) actions.markTaught(ref);
+        ui.home();
+        if (world.island() !== island) {
+          if (!all()?.list.find(c => c.id === def.id)?.near) actions.devGrant({ stars: 200 });
+          if (!actions.travel(island).ok) return false;
+        }
+        // the friend has to stand there before the camera looks for them
+        for (let i = 0; world.island() !== island || !ui.get().worldReady; i++) {
+          if (i > 300) return false;
+          await new Promise(done => window.setTimeout(done, 100));
+        }
+        ui.open('chat', { npc: def.npc, id: def.id });
+        return true;
+      },
+      async rosca() {
+        if (!clock || !game.store.get().activeProfile) return false;
+        const d = new Date(clock.now()), past = d.getMonth() > 0 || d.getDate() > 6;
+        clock.set(new Date(d.getFullYear() + (past ? 1 : 0), 0, 6, 17).getTime());
+        actions.tick();
+        ui.home();
+        if (world.island() !== 'shimu' && !actions.travel('shimu').ok) return false;
+        for (let i = 0; world.island() !== 'shimu' || !ui.get().worldReady; i++) {
+          if (i > 300) return false;
+          await new Promise(done => window.setTimeout(done, 100));
+        }
+        ui.open('reyes', {});
+        return true;
       },
       hide: {
         start: level => startLevel('hide', level),

@@ -47,7 +47,8 @@ export function actionFor(t: InteractTarget, wheelUp = false): { verb: string; i
     case 'lighthouse': return { verb: 'Ver el faro', icon: 'lighthouse', tone: 'honey' };
     case 'home': return { verb: 'Entrar', icon: 'home', tone: 'peach' };
     case 'pinata': return { verb: '¡Pegarle!', icon: 'gift', tone: 'berry' };
-    case 'rosca': return { verb: 'Partir', icon: 'crown', tone: 'honey' };
+    case 'rosca': return { verb: 'Ver', icon: 'crown', tone: 'honey' };
+    case 'reyes': return { verb: 'Partir la rosca', icon: 'crown', tone: 'honey' };
     case 'cafe': return { verb: 'Entrar', icon: 'glass', tone: 'peach' };
     case 'bench': return { verb: 'Sentarse', icon: 'sofa', tone: 'lilac' };
     case 'sign': return { verb: 'Leer', icon: 'book', tone: 'lilac' };

@@ -248,7 +248,8 @@ function playDay(t: TestGame, style: Style, pid: ProfileId, twin: ProfileId, d: 
   if (sel.carinito(s(), t.game.env(), pid).canSend) expectOk(a.sendCarinito(twin, d), 'cariñito');
   const f = sel.fiesta(s(), t.game.env(), pid);
   if (f.canHitPinata) expectOk(a.hitPinata(), 'pinata');
-  if (f.rosca) expectOk(a.cutRosca(), 'rosca');
+  const bread = sel.rosca(s(), t.game.env(), pid);
+  if (bread?.open && !bread.today) expectOk(a.shareRosca({ tops: [], found: bread.lucky }), 'rosca');
   wrapUp(t, pid, log);
 
   const fresh = sel.wardrobe(s(), t.game.env(), pid).flatMap(x => x.pieces).find(x => x.fresh);

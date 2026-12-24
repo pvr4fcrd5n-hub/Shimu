@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../../core/config';
 import { boostCount } from '../../../core/learning';
-import { errorText, library, studyPlanInfo, studyToday } from '../../../core/selectors';
+import { chats, errorText, library, studyPlanInfo, studyToday } from '../../../core/selectors';
 import type { StudyPlanPatch } from '../../../core/quests';
 import type { ContentPack, ProfileId, SubjectId } from '../../../core/types';
 import { useApp, useSave } from '../../app/context';
@@ -15,7 +15,7 @@ import { Button, EmptyState, Icon, ProgressBar, Stepper, Toggle, cx, uiSound } f
 import { subjectIcon, subjectTone } from '../lesson/shared';
 import { Choices, Note, Section, notify } from './common';
 import {
-  booksLine, boostChip, boostMeaning, boostToast, canSwitchOff, capNote, everyDayLine, groupPacks, lessonsText, minutesText, nextLine, packOn, packsOnCount, perDayHint, perDayToast,
+  booksLine, boostChip, boostMeaning, boostToast, canSwitchOff, capNote, chatsLine, everyDayLine, groupPacks, lessonsText, minutesText, nextLine, packOn, packsOnCount, perDayHint, perDayToast,
   questionsText, reportView, startNowToast, subjectName, todayLine, waitLine, waitToast,
 } from './studyText';
 
@@ -67,6 +67,7 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
   const report = useMemo(() => (profile ? reportView(app.learning.parentReport(profile, day, dsh)) : null), [profile, day, dsh, tick]);
 
   const books = useSave((save, env) => library(save, env, pid), [pid]);
+  const talks = useSave((save, env) => chats(save, env, pid), [pid]);
 
   if (!info || !profile) return null;
   const name = profile.name;
@@ -293,6 +294,9 @@ function PlanFor({ pid, app }: { pid: ProfileId; app: ReturnType<typeof useApp> 
         )}
         {books && books.read > 0 && (
           <p class="s-parent-study__books"><Icon name="book" size={22} /><span>{booksLine(books)}</span></p>
+        )}
+        {talks && talks.stamps > 0 && (
+          <p class="s-parent-study__books"><Icon name="ingles" size={22} /><span>{chatsLine(talks)}</span></p>
         )}
       </Section>
     </>

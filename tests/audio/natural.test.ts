@@ -28,6 +28,8 @@ const IX: VozIndex = { version: 'a', files: {}, voices: [['ximena', 'es'], ['leo
 /** How long a text takes to be made (ms), or an error. */
 let cost: (text: string) => number | Error;
 let long: (text: string) => number;
+/** How long each sound was when it was handed over. */
+let made: number[];
 let asked: string[], stopped: string[], closed: number, opens: number, memory: string | null, open: NaturalDeps['open'];
 const program = (): Synth => ({
   rate: RATE,
@@ -38,7 +40,7 @@ const program = (): Synth => ({
     const t = setTimeout(() => ok({ pcm: tone(long(text)), ms: c }), c);
     stop.addEventListener('abort', () => { clearTimeout(t); stopped.push(text); no(new Error('stopped')); });
   }),
-  wav: () => new Blob(['x'.repeat(100)]),
+  wav: pcm => { made.push(pcm.length); return new Blob(['x'.repeat(100)]); },
   close: () => { closed++; },
 });
 
@@ -51,7 +53,7 @@ const fire = (e: string) => { for (const f of page.on[e] ?? []) f(); };
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
-  asked = []; stopped = []; closed = 0; opens = 0; cost = () => 100; long = () => 1; open = async () => { opens++; return program(); };
+  asked = []; stopped = []; made = []; closed = 0; opens = 0; cost = () => 100; long = () => 1; open = async () => { opens++; return program(); };
   memory = JSON.stringify({ here: true, on: true, voice: 'ximena', starting: 0, slow: false });
   Object.assign(device, { spoken: [], now: null, speaking: false });
   page = { visibilityState: 'visible', on: {} };
@@ -118,11 +120,50 @@ describe('who says a line', () => {
     expect([asked.length, FakeAudio.last.plays]).toEqual([0, 1]);
   });
 
+  it('a chat was recorded without the name: where the natural voice lives it says the line whole; a recording of somebody else is kept', async () => {
+    const voices = await import('../../src/audio/voices'), have = new Set([clipId('en', 'Hello!', 'robin'), clipId('es', '¡Hola!', 'lumi')]);
+    voices.addClipSource({ size: 2, find: x => (have.has(x) ? { file: x, bytes: 1 } : null), load: async () => ({ blob: new Blob(['x']), starts: [] }) });
+    const hello = async (): Promise<void> => { tts.speak('Hello, Sol!', 'en', { who: 'robin', plain: 'Hello!' }); await pass(200); };
+    await hello();
+    expect([FakeAudio.last.plays, device.spoken.length]).toEqual([1, 0]);
+    await begin();
+    await hello();
+    expect(asked).toEqual(['harper: Hello, Sol!']);
+    asked = [];
+    tts.speak('¡Hola, Sol!', 'es', { who: 'lumi', plain: '¡Hola!' }); await pass(200);
+    expect([asked.length, FakeAudio.last.plays, device.spoken.length]).toEqual([0, 3, 0]);
+    // and what comes next is made ahead whole too
+    tts.prepareSpeech([{ text: 'Goodbye, Sol!', plain: 'Hello!', lang: 'en', who: 'robin' }, { text: 'Hello!', lang: 'en', who: 'robin' }]); await pass(300);
+    expect(asked).toEqual(['harper: Goodbye, Sol!']);
+  });
+
   it('each friend with their own voice, English in English, and the chosen one for the rest', async () => {
     await begin();
     natural.choose('lalo');
     for (const [who, lang] of [['castor', 'es'], ['cuento', 'es'], ['nobody', 'es'], [undefined, 'es'], ['robin', 'en'], ['tula', 'en']] as const) { tts.speak('Hola, Sol.', lang, { who }); await pass(200); }
     expect(asked.map(a => a.split(':')[0])).toEqual(['leonel', 'nico', 'lalo', 'harper', 'zoey']); // (lalo had it made already)
+  });
+
+  it('a small friend is played higher, at the same speed; with a download from before, by a voice it has', async () => {
+    await begin();
+    tts.speak('Hello, Sol.', 'en', { who: 'nobody' }); await pass(200);
+    const plain = { rate: FakeAudio.last.playbackRate, sound: made.at(-1)! };
+    tts.speak('Hello, Sol.', 'en', { who: 'mimi' }); await pass(200); // (hadley is not in this list)
+    expect(asked).toEqual(['zoey: Hello, Sol.', 'zoey: Hello, Sol.']);
+    const higher = plain.sound / made.at(-1)!;
+    expect(higher).toBeCloseTo(1.2, 1);
+    expect(plain.rate / FakeAudio.last.playbackRate).toBeCloseTo(1.2, 5);
+  });
+
+  it('a few new voices come by themselves, once; not what is large, nor what would change the ones here', async () => {
+    const had = { ...IX, files: { 'voice-zoey': ['z.1.bin', 9] } } as unknown as VozIndex, news = (files: object) => ({ ...IX, version: 'b', files }) as unknown as VozIndex;
+    for (const [files2, left, times] of [[{ ...had.files, 'voice-micah': ['m.1.bin', 9] }, 2e6, 1], [{ ...had.files, 'voice-micah': ['m.1.bin', 9] }, 9e6, 0], [{ 'voice-zoey': ['z.2.bin', 9] }, 9, 0]] as const) {
+      const save = vi.fn(async () => 'ok' as const);
+      const { createNatural } = await vi.importActual<typeof import('../../src/audio/natural')>('../../src/audio/natural');
+      const n = createNatural({ files: { kept: async () => had, list: async () => news(files2), size: async () => ({ have: 5, total: 5 + left }), save } as unknown as VozFiles, able: () => true, open: async () => program(), memory: { read: () => memory, write: () => undefined } });
+      n.start(); await pass(120000);
+      expect([save.mock.calls.length, n.status().state]).toEqual([times, 'ready']);
+    }
   });
 });
 

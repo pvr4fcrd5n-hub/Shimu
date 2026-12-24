@@ -29,6 +29,8 @@ export type SpotService =
   | 'aguas'
   /** The table of the twelve grapes (Las doce uvas), under its paper moon: Dec 31 – Jan 6. */
   | 'uvas'
+  /** The long table of the Rosca de Reyes (Jan 5 – Jan 10): adorn it, cut it in equal parts, look for the little doll. */
+  | 'reyes'
   /** Abecé's hive (La abejita que deletrea): spelling English words, in a garden of its own (world mode 'bee'). */
   | 'bee'
   /** Doctora Luna's games table (Juegos de pensar). */
@@ -194,6 +196,8 @@ export interface FindSpawn {
   id: string;
   x: number;
   z: number;
+  /** Where it lies now, if something was built on its place later. (x, z) still keeps the plants away: with other numbers every bush of the island would grow somewhere else. */
+  aside?: [x: number, z: number];
   tag: 'concha' | 'bicho' | 'pez' | 'fruta' | 'flor' | 'tesoro';
   /** Candidate items; one is chosen per day (seeded by day + spawn id). */
   items: ItemId[];

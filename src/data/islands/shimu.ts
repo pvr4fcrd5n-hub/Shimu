@@ -31,6 +31,8 @@ const WHEEL_AT = { x: -28.6, z: -10.0 };
 const CINE = { x: 11.4, z: 15.0 };
 /** Las doce uvas: its table, on the open sand in front of the two southern casitas (no treasure, step or duck needs that ground). */
 const UVAS_AT = { x: -9.6, z: 17.9 };
+/** La Rosca de Reyes: its long table, on the open meadow across the path from the shops (flat, no treasure under it, and nothing before its camera, which looks east over it to the sea). */
+const REYES_AT = { x: 10, z: 11 }, REYES_YAW = -1.6;
 /** Abecé's hive: by the pond, between the games table and the school (away from every treasure of the maps, and in sight). */
 const HIVE_AT = { x: 14.0, z: -8.5 };
 
@@ -282,6 +284,8 @@ export const SHIMU: IslandDef = {
     // Las doce uvas (the app shows them from Dec 31 to Jan 6): the table, and the paper moon tied over it
     { id: 'uvas_table', model: 'uvas_table', x: UVAS_AT.x, z: UVAS_AT.z, late: 1.7, label: L('mesa', 'table') },
     { id: 'uvas_moon', model: 'uvas_moon', x: UVAS_AT.x, z: UVAS_AT.z, solid: 0, late: 0.01, label: L('luna de papel', 'paper moon') },
+    // La Rosca de Reyes (the app shows it from Jan 5 to Jan 10, instead of the little table)
+    { id: 'reyes_table', model: 'reyes_table', x: REYES_AT.x, z: REYES_AT.z, rot: REYES_YAW, late: 1.7, label: L('rosca', 'sweet bread') },
   ],
 
   festive: [
@@ -291,7 +295,7 @@ export const SHIMU: IslandDef = {
     span('bunting', LAMPS[3], LAMPS[4]), span('bunting', LAMPS[5], LAMPS[0]),
     { model: 'arch_post', x: 4.3, z: 5.2, params: { c0: '#FFE27A' } },
     { id: 'pinata', model: 'pinata_star', x: 4.3, z: 5.2, solid: 0, label: L('piñata', 'piñata') },
-    { model: 'rosca_table', x: -4.4, z: 5.4, label: L('rosca', 'sweet bread') },
+    { id: 'rosca_small', model: 'rosca_table', x: -4.4, z: 5.4, label: L('rosca', 'sweet bread') },
     { model: 'gift_pile', x: -7.0, z: 3.5, rot: 0.5, label: L('regalos', 'gifts') },
     { model: 'snowman_sand', x: -3.4, z: 15.6, rot: 0.3, label: L('muñeco de arena', 'sand snowman') },
   ],
@@ -347,6 +351,8 @@ export const SHIMU: IslandDef = {
     { id: 'sh_uvas', service: 'uvas', x: UVAS_AT.x, z: UVAS_AT.z + 1.15, r: 1.7, label: 'Las doce uvas', prop: 'uvas_table', top: 1.5, late: true },
     // La abejita que deletrea: spelling with Abecé and Miss Robin
     { id: 'sh_bee', service: 'bee', x: HIVE_AT.x + 0.1, z: HIVE_AT.z + 1.3, r: 1.6, label: 'Abecé', prop: 'abece_hive', top: 2.5, late: true },
+    // La Rosca de Reyes (Jan 5 – Jan 10)
+    { id: 'sh_reyes', service: 'reyes', x: REYES_AT.x + 0.3, z: REYES_AT.z - 2, r: 1.5, label: 'Rosca de Reyes', prop: 'reyes_table', top: 1.5, late: true },
     // fiesta season
     { id: 'pinata', service: 'pinata', x: 4.3, z: 6.1, r: 1.5, label: 'Piñata', prop: 'pinata', season: 'fiesta' },
     { id: 'rosca', service: 'rosca', x: -4.4, z: 6.5, r: 1.5, label: 'Rosca de Reyes', season: 'fiesta', top: 1.5 },
@@ -381,7 +387,7 @@ export const SHIMU: IslandDef = {
     // bugs in the meadows, the garden, the pond and the woods
     { id: 'b1', x: -17.6, z: 9.8, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_pink'] },
     { id: 'b2', x: -9.6, z: 10.8, tag: 'bicho', kind: 'air', items: ['f_butterfly', 'f_butterfly_blue'] },
-    { id: 'b3', x: 9.2, z: 11.6, tag: 'bicho', kind: 'air', items: ['f_butterfly_pink', 'f_bee', 'f_butterfly_blue'] },
+    { id: 'b3', x: 9.2, z: 11.6, aside: [6.5, 11.4], tag: 'bicho', kind: 'air', items: ['f_butterfly_pink', 'f_bee', 'f_butterfly_blue'] },
     { id: 'b4', x: -14.0, z: 2.2, tag: 'bicho', items: ['f_ladybug', 'f_snail'] },
     { id: 'b5', x: 14.9, z: -6.9, tag: 'bicho', kind: 'air', items: ['f_dragonfly', 'f_butterfly_blue'] },
     { id: 'b6', x: 5.6, z: -15.8, tag: 'bicho', items: ['f_beetle', 'f_snail'] },
@@ -390,7 +396,7 @@ export const SHIMU: IslandDef = {
     // flowers
     { id: 'fl1', x: -12.2, z: 11.8, tag: 'flor', items: ['f_daisy_lemon', 'f_daisy'] },
     { id: 'fl2', x: -8.6, z: 13.2, tag: 'flor', items: ['f_tulip', 'f_daisy_lemon'] },
-    { id: 'fl3', x: 10.6, z: 12.0, tag: 'flor', items: ['f_daisy', 'f_rose'] },
+    { id: 'fl3', x: 10.6, z: 12.0, aside: [13.2, 11.3], tag: 'flor', items: ['f_daisy', 'f_rose'] },
     { id: 'fl4', x: 2.7, z: -13.9, tag: 'flor', items: ['f_rose', 'f_tulip'] },
     { id: 'fl5', x: 21.6, z: -0.9, tag: 'flor', items: ['f_tulip', 'f_daisy'] },
     { id: 'fl6', x: 15.4, z: 11.4, tag: 'flor', items: ['f_sunflower', 'f_daisy_lemon'], chance: 0.8 },

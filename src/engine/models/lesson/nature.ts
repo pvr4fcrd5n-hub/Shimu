@@ -60,8 +60,14 @@ function rings(g: Geo, at: V3, rot: V3, r: number): void {
 /** A stone: a few lumps, darker below, with moss on its shoulder. */
 function rock(p: Params, rnd: () => number): Model {
   const g = new Geo(), T = new Clay(g, 0.04), c = str(p, 'c0', '#B4B2C6');
-  T.ball([0, 0.17, 0], [0.4, 0.27, 0.31], c).ball([-0.2, 0.13, 0.08], [0.22, 0.18, 0.2], c, { k: 0.05 }).ball([0.24, 0.12, 0.05], [0.2, 0.16, 0.2], darken(c, 0.03), { k: 0.05 }).ball([0.05, 0.33, -0.04], [0.24, 0.13, 0.19], lighten(c, 0.03), { k: 0.06 });
-  T.stain([-0.1, 0.46, 0], [0.24, 0.12, 0.22], MOSS, 0.35);
+  // a round stone with a smaller one beside it; painted, it has no moss
+  const stone = (x: number, z: number, r: number, h: number, sides: V3[]): void => {
+    T.ball([x, h * 0.42, z], [r, h * 0.62, r * 0.88], c, { k: 0.012 });
+    // broad flat sides with soft edges: it is a stone, not a potato
+    for (const [a, up, d] of sides) { const e = Math.cos(up), n: V3 = [Math.sin(a) * e, Math.sin(up), Math.cos(a) * e], R = 0.9, far = Math.hypot(n[0] * r, n[1] * h * 0.62, n[2] * r * 0.88) * d; T.ball([x + n[0] * (far + R), h * 0.42 + n[1] * (far + R), z + n[2] * (far + R)], R, c, { cut: true, k: 0.02 }); }
+  };
+  stone(-0.06, 0, 0.36, 0.5, [[0.5, 0.55, 0.8], [-0.75, 0.5, 0.82], [1.75, 0.35, 0.8], [-0.1, 1.35, 0.84], [0.05, 0.02, 0.86], [-1.7, 0.2, 0.84], [3, 0.5, 0.8]]);
+  if (!p.c0) T.stain([-0.2, 0.47, 0.02], [0.17, 0.1, 0.16], MOSS, 0.4);
   for (let i = 0; i < 5; i++) T.stain([-0.3 + rnd() * 0.6, 0.1 + rnd() * 0.2, 0.28], 0.03 + rnd() * 0.02, lighten(c, 0.1), 0.5);
   T.skin();
   return { soft: g, radius: 0.42, thumb: { yaw: 0.2 } };

@@ -37,7 +37,7 @@ export const CORAL_SPOTS = ['co_aguas'] as const;
 const roomGoal = (type: 'decorate' | 'visit_home'): IslandGoal => ({ type });
 
 const FIESTA = FIESTA_SEASON;
-const REYES = { from: '01-01', to: '01-06' };
+const REYES = { from: '01-01', to: '01-10' };
 
 export const QUEST_TEMPLATES: IslandQuestTemplate[] = [
   // ───────── Isla Shimu: collect ─────────

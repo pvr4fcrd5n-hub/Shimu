@@ -54,6 +54,12 @@ export function findClip(l: Line): Found | null {
   return null;
 }
 
+/**
+ * The recording leaves out the player's name, and it was made with the natural voice itself (the chats in English,
+ * docs/VOICES.md): where that voice lives on the device, it says the line whole.
+ */
+export const betterWhole = (l: Line, f: Found | null): boolean => !!f?.words && l.lang === 'en';
+
 // ───────────── the ones at hand ─────────────
 
 /** Oldest first. */

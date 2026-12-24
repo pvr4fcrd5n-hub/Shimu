@@ -11,11 +11,12 @@
  *             the thing an Aventura asks for flagged) → `giveGift` → the friend's reaction line;
  *             loved gifts make hearts fly and the friend cheers. Already gave today → a kind line.
  *   Saludar   `world.emote('wave')` + the friend waves back + `actions.emoteNear(npc)`.
+ *   En inglés a little chat in English with this friend (`chat`); it leads while they wear the "Hi!" sign.
  *   Estudiar  a teacher with an open study quest of the active player says a short inviting line and
  *             offers "Estudiar: <title>" as the first choice, which opens the lesson (`lesson`).
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { friendInfo, inventory, npcServices, questLog, studyToday, type BagItem } from '../../core/selectors';
+import { friendChat, friendInfo, inventory, npcServices, questLog, studyToday, type BagItem } from '../../core/selectors';
 import type { NpcId } from '../../core/types';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave } from '../app/context';
@@ -27,7 +28,7 @@ import { INVITE_LINES } from './lesson/text';
 import { enterLibrary } from './library/enter';
 import './Talk.css';
 
-type Choice = 'study' | 'gift' | 'service' | 'workshop' | 'wave' | 'bye';
+type Choice = 'study' | 'chat' | 'gift' | 'service' | 'workshop' | 'wave' | 'bye';
 
 const SERVICE: Record<string, { label: string; icon: 'shop' | 'balloon' | 'mail' | 'coupon' | 'potion' | 'book' | 'geode'; open: 'shop' | 'map' | 'mail' | 'premios' | 'potions' | 'library' | 'geodes' }> = {
   shop: { label: 'Tiendita', icon: 'shop', open: 'shop' },
@@ -59,6 +60,9 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
     const c = studyToday(s, env, pid)?.cards.find(cc => cc.npc === npc && cc.status === 'open');
     return c ? { id: c.id, title: c.title, subject: c.subject } : null;
   }, [pid, npc]);
+
+  // a chat in English with this friend
+  const chat = useSave((s, env) => { const c = pid ? friendChat(s, env, pid, npc) : null; return c ? { id: c.chat.id, sign: c.sign } : null; }, [pid, npc]);
 
   // the builder's workshop (Castor): wallpapers and floors, and Ampliar mi casita
   const builder = useSave((s, env) => (pid ? npcServices(s, env, pid, npc).some(x => x.id === 'styles' || x.id === 'expand') : false), [pid, npc]);
@@ -112,20 +116,27 @@ function TalkScreen({ props, close }: ScreenComponentProps<'talk'>) {
   const choices = useMemo((): SpeechChoice<Choice>[] => {
     const list: SpeechChoice<Choice>[] = [];
     if (lesson) list.push({ value: 'study', label: `Estudiar: ${shortTitle(lesson.title)}`, icon: subjectIcon(lesson.subject), variant: 'good' });
-    list.push({ value: 'gift', label: 'Regalar', icon: 'gift', variant: lesson ? 'secondary' : 'primary', disabled: !!noGift, hint: noGift ?? undefined });
+    const english: SpeechChoice<Choice> | null = chat && { value: 'chat', label: 'En inglés', icon: 'ingles', variant: 'primary', class: cx('s-talk__en', chat.sign && 'is-new') };
+    if (english && chat?.sign) list.push(english);
+    list.push({ value: 'gift', label: 'Regalar', icon: 'gift', variant: lesson || chat?.sign ? 'secondary' : 'primary', disabled: !!noGift, hint: noGift ?? undefined });
     const svc = def?.service ? SERVICE[def.service] : undefined;
     if (svc) list.push({ value: 'service', label: svc.label, icon: svc.icon, variant: 'good' });
     if (builder) list.push({ value: 'workshop', label: 'Taller', icon: 'home', variant: 'good' });
+    if (english && !chat?.sign) list.push(english);
     list.push({ value: 'wave', label: 'Saludar', icon: 'hand', variant: 'secondary' });
     list.push({ value: 'bye', label: 'Adiós', icon: 'close', variant: 'secondary' });
     return list;
-  }, [def?.service, builder, noGift, lesson?.id, lesson?.title]);
+  }, [def?.service, builder, noGift, lesson?.id, lesson?.title, chat?.id, chat?.sign]);
 
   const choose = (c: Choice): void => {
     if (c === 'study') {
       if (!lesson) return;
       app.world.npcEmote(npc, 'cheer');
       app.ui.replace('lesson', { quest: lesson.id });
+      return;
+    }
+    if (c === 'chat') {
+      if (chat) app.ui.replace('chat', { npc, id: chat.id });
       return;
     }
     if (c === 'bye') { app.world.npcEmote(npc, 'wave'); close(); return; }

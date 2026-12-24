@@ -1,6 +1,6 @@
 /**
  * The island: daily finds (the same for every player), Álbum, fruit trees, the garden, island unlocks
- * and travel, position and flags, the fiesta piñata and the Rosca de Reyes.
+ * and travel, position and flags, and the fiesta piñata.
  */
 import { CONFIG } from './config';
 import { fail, ok, okVoid, type Ctx, type Result } from './ctx';
@@ -254,7 +254,7 @@ export function setPosition(save: SaveFile, _ctx: Ctx, profileId: ProfileId, pos
   return okVoid;
 }
 
-/** Flags the game logic keeps itself (daily counters use "<key>@day"/"<key>@n"); the app cannot set them. */
+/** Flags the game logic keeps itself (daily counters use "<key>@day"/"<key>@n"); the app cannot set them. 'roscaDone': the crown was given by the Rosca of before (core/rosca.ts). */
 const RESERVED_FLAGS = new Set(['pinataSeason', 'pinataHits', 'roscaDone', CLOCK_BEHIND_FLAG, ROOM_STARTER_FLAG, GARDEN_STARTER_FLAG]);
 const reserved = (key: string): boolean => RESERVED_FLAGS.has(key) || (GRAPES_FLAGS as readonly string[]).includes(key);
 
@@ -275,7 +275,7 @@ export function setBeat(save: SaveFile, _ctx: Ctx, profileId: ProfileId, beat: s
   return okVoid;
 }
 
-// ───────────── fiesta: piñata and rosca ─────────────
+// ───────────── fiesta: piñata ─────────────
 
 export const PINATA_KEY = 'pinata';
 
@@ -308,20 +308,4 @@ export function hitPinata(save: SaveFile, ctx: Ctx, profileId: ProfileId): Resul
   const grants = items.map(item => ({ item, qty: item === ctx.data.candy ? CONFIG.fiesta.pinataCandy : 1 }));
   grantReward(save, ctx, p.id, { pearls: CONFIG.fiesta.pinataPearls, items: grants }, 'other', 'Piñata');
   return ok({ pearls: CONFIG.fiesta.pinataPearls, items, hit });
-}
-
-export function roscaAvailable(save: SaveFile, ctx: Ctx, profileId: ProfileId): boolean {
-  const p = getProfile(save, profileId);
-  return !!p && inSeason(ctx.day, CONFIG.fiesta.rosca) && (p.inventory[ctx.data.reyesCrown] ?? 0) <= 0 && !p.world.flags.roscaDone;
-}
-
-/** Jan 5–6: the Rosca de Reyes gives the Reyes crown, once. */
-export function cutRosca(save: SaveFile, ctx: Ctx, profileId: ProfileId): Result<ItemId> {
-  const p = getProfile(save, profileId);
-  if (!p) return fail('not_found');
-  if (!inSeason(ctx.day, CONFIG.fiesta.rosca)) return fail('out_of_season');
-  if (p.world.flags.roscaDone || (p.inventory[ctx.data.reyesCrown] ?? 0) > 0) return fail('already_done');
-  p.world.flags.roscaDone = true;
-  grantReward(save, ctx, p.id, { items: [{ item: ctx.data.reyesCrown, qty: 1 }] }, 'other', 'Rosca de Reyes');
-  return ok(ctx.data.reyesCrown);
 }

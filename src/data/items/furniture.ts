@@ -273,6 +273,10 @@ const MORE: ItemDef[] = [
   fu('fu_projector', 'fu_projector', 'Proyector de Luciérnagas', ['#8E7FD2', '#FFE8A3'], 3, { sources: ['friend'], desc: 'Premio del Cine Luciérnaga. Llena tu piso de estrellas.' }),
   // ── Las doce uvas: the prize of the third day ──
   fu('fu_moon_clock', 'fu_moon_clock', 'Reloj de la Luna', ['#8E7FD2', '#FFF1C9', '#F7C85B'], 4, { sources: ['event'], desc: 'Sus manecillas marcan la hora de verdad.' }),
+  // ── La Rosca de Reyes: the three little dolls that hide in it ──
+  fu('fu_rosca_doll_sol', 'fu_rosca_doll', 'Muñequito Sol', ['#FFD86B', '#FF9F45', '#FFC93C'], 4, { sources: ['event'], desc: 'Te salió en la rosca. ¡Tú invitas los tamales!' }),
+  fu('fu_rosca_doll_luna', 'fu_rosca_doll', 'Muñequito Luna', ['#A9B8FF', '#7C82E0', '#E8ECFF'], 4, { sources: ['event'], desc: 'Estaba bien escondido en la rosca, dormido como la luna.' }),
+  fu('fu_rosca_doll_estrella', 'fu_rosca_doll', 'Muñequito Estrella', ['#FFB0CB', '#EE6F9C', '#FFE07A'], 4, { sources: ['event'], desc: 'El último de los tres. ¡Ya tienes a todos!' }),
   // ── a present from Migaja, the mouse of the tiny door (Secretos) ──
   fu('fu_mouse_chair', 'fu_mouse_chair', 'Sillita de Migaja', [X.tan, P.berry, P.lemon], 3, { sources: ['friend'], desc: 'Un carrete de hilo con cojín. Aquí se sienta un ratón muy educado.' }),
   // ── shop tier 15: the aquarium and a sea-at-night look (sold only) ──

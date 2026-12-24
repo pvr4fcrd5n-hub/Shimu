@@ -100,6 +100,8 @@ const CLOTHES_EN: Record<string, string> = {
   bowtie: 'bow tie', medal: 'medal', necklace: 'necklace', paliacate: 'bandana', rebozo: 'shawl', scarf: 'scarf', tie: 'tie',
   // Abecé's prizes
   wand_honey: 'honey stick', pack_honeypot: 'honey pot', crown_comb: 'crown',
+  // the prizes of the Pasaporte de inglés
+  tag_luggage: 'luggage tag', hat_aviator: 'pilot hat', pack_suitcase: 'suitcase', ride_suitcase: 'flying suitcase',
   // the rides (only a parent gives them)
   ride_skate: 'skateboard', ride_trike: 'tricycle', ride_scooter: 'scooter', ride_donut: 'inflatable donut', ride_leaf: 'flying leaf', ride_snail: 'turbo snail',
   ride_bee: 'bumblebee', ride_cloud: 'cloud', ride_carpet: 'flying carpet', ride_moon: 'moon',

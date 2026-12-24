@@ -8,7 +8,7 @@ interface Cue { ctx: BaseAudioContext; out: AudioNode; t: number; p: number }
 type Recipe = (c: Cue) => number;
 
 export const RIDE_SFX_NAMES = [
-  'rideSkate', 'rideScooter', 'rideTrike', 'rideDonut', 'rideLeaf', 'rideSnail', 'rideCarpet', 'rideBee', 'rideCloud', 'rideMoon',
+  'rideSkate', 'rideScooter', 'rideTrike', 'rideDonut', 'rideLeaf', 'rideSnail', 'rideCarpet', 'rideBee', 'rideCloud', 'rideMoon', 'rideCase',
   'rideBell', 'rideOn', 'build',
 ] as const;
 export type RideSfxName = (typeof RIDE_SFX_NAMES)[number];
@@ -16,7 +16,7 @@ export type RideSfxName = (typeof RIDE_SFX_NAMES)[number];
 /** Its running sound, by model. */
 export const RIDE_SFX: Record<string, RideSfxName> = {
   ride_skate: 'rideSkate', ride_scooter: 'rideScooter', ride_trike: 'rideTrike', ride_donut: 'rideDonut', ride_leaf: 'rideLeaf',
-  ride_snail: 'rideSnail', ride_carpet: 'rideCarpet', ride_bee: 'rideBee', ride_cloud: 'rideCloud', ride_moon: 'rideMoon',
+  ride_snail: 'rideSnail', ride_carpet: 'rideCarpet', ride_bee: 'rideBee', ride_cloud: 'rideCloud', ride_moon: 'rideMoon', ride_suitcase: 'rideCase',
 };
 
 /** Pitched instruments, in midi. */
@@ -29,7 +29,7 @@ const slide = (c: Cue, freq: number, to: number, dt: number, dur: number, gain: 
 /** A little tune that goes on from one step to the next, so a long ride does not repeat one note. */
 const turn = (notes: readonly number[]): (() => number) => { let i = 0; return () => notes[i++ % notes.length]!; };
 const leaf = turn([79, 84, 81, 86]), carpet = turn([76, 79, 83, 81, 86, 83]), moon = turn([84, 88, 91, 95, 91, 88]);
-const cloud = turn([72, 76, 74, 79]), snail = turn([67, 71, 69, 74]);
+const cloud = turn([72, 76, 74, 79]), snail = turn([67, 71, 69, 74]), trip = turn([72, 76, 79, 84, 81, 79, 76, 74]);
 
 export const RIDE_RECIPES: Record<RideSfxName, Recipe> = {
   // wheels over the paving: a soft roll and its two clicks
@@ -57,6 +57,8 @@ export const RIDE_RECIPES: Record<RideSfxName, Recipe> = {
     glide(c.ctx, c.out, { freq: 287 * c.p, to: 312 * c.p, time: c.t + 0.04, dur: 0.5, gain: 0.03, type: 'triangle', attack: 0.12 })),
   // a sleepy little snore of air and one soft note
   rideCloud: c => Math.max(air(c, 380, 240, 0, 0.58, 0.09, 0.8, 0.22), at(c, softPluck, cloud(), 0.05, 0.4, 0.055)),
+  // two beats of its wings, and a note of the song it travels with
+  rideCase: c => Math.max(air(c, 520, 260, 0, 0.2, 0.12, 0.9, 0.05), air(c, 560, 280, 0.29, 0.2, 0.1, 0.9, 0.05), at(c, softPluck, trip(), 0.05, 0.42, 0.06), at(c, glock, trip() + 12, 0.33, 0.35, 0.022)),
   rideMoon: c => Math.max(at(c, glock, moon(), 0, 0.6, 0.05, 0.2), at(c, musicBox, moon() - 12, 0.3, 0.5, 0.045, -0.2)),
 
   rideBell: c => Math.max(at(c, glock, 91, 0, 0.35, 0.12), at(c, glock, 91, 0.13, 0.5, 0.13), at(c, glock, 95, 0.13, 0.5, 0.06)),

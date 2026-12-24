@@ -21,7 +21,7 @@ import { levelGiftItem, levelProgress, type LevelProgress } from './economy';
 import {
   DAILY_GIFT_STAT, dailyGiftPreview, dayCompleteStatus, isBoostQuest, passesLeft, sortTasks, storedDayTrusted, studyQuestCount, type DayCompleteStatus,
 } from './quests';
-import { canHitPinata, fiestaActive, islandViews, plotView, roscaAvailable, spawnItem, type IslandView, type PlotView, type SpawnInput, type SpawnView } from './world';
+import { canHitPinata, fiestaActive, islandViews, plotView, spawnItem, type IslandView, type PlotView, type SpawnInput, type SpawnView } from './world';
 import {
   boutiqueStock, couponList, ownedOnce, pendingCoupons, sellBasket, sellPreview, sellPrice, sellQty, tienditaStock,
   type CouponView, type SellBasket, type SellManyResult, type StockEntry,
@@ -66,7 +66,10 @@ import { giverOf } from './surprise';
 import { giftShelf, giftsLeft, giftsWaiting, siblingsWaiting, thanked, thanksText, wrapFor, type GiftRow, type WaitingGift } from './gifts';
 import { aguasInfo, type AguasInfo } from './aguas';
 import { beeInfo, type BeeInfo } from './bee';
+import { chatsInfo, friendChat as chatOf, type ChatInfo, type ChatsInfo } from './chats';
+export type { ChatInfo, ChatsInfo } from './chats';
 import { grapesInfo, type GrapesInfo } from './grapes';
+import { roscaInfo, type RoscaInfo } from './rosca';
 import { RACE_STAT, hasRaceCart, raceCart, racePay, racePlanets, raceStars, type RaceCartId, type RacePay, type RacePlanetInfo } from './race';
 import { storyBook, storyNow, type StoryBook, type StoryNow } from './campaign';
 import {
@@ -1459,8 +1462,6 @@ export interface FiestaInfo {
   hits: number;
   /** Hit count that pays the next fiesta piece (null = all given or season over). */
   nextPieceAt: number | null;
-  /** The Rosca de Reyes table is up and this profile has not cut it yet. */
-  rosca: boolean;
 }
 
 export function fiesta(save: SaveFile, env: SelectorEnv, pid: ProfileId): FiestaInfo {
@@ -1474,7 +1475,6 @@ export function fiesta(save: SaveFile, env: SelectorEnv, pid: ProfileId): Fiesta
     canHitPinata: !!p && canHitPinata(save, ctx, pid),
     hits,
     nextPieceAt,
-    rosca: !!p && roscaAvailable(save, ctx, pid),
   };
 }
 
@@ -1545,6 +1545,7 @@ export const ACTION_ERROR_TEXT: Readonly<Record<string, Partial<Record<ErrorCode
   claimDailyGift: { already_done: 'Ya abriste tu Regalo del día. ¡Mañana hay otro!' },
   eatGrapes: { out_of_season: 'Las doce uvas vuelven el 31 de diciembre.' },
   makeWishes: { out_of_season: 'Las doce uvas vuelven el 31 de diciembre.', not_allowed: 'Primero cómete las doce uvas.', invalid: 'Escoge tres deseos.' },
+  shareRosca: { out_of_season: 'La Rosca de Reyes vuelve el 5 de enero.' },
   hitPinata: { already_done: 'Hoy ya le pegaste a la piñata. ¡Mañana otra vez!' },
   shakeTree: { already_done: 'Este árbol ya dio su fruta hoy. ¡Mañana tendrá más!' },
   selectProfile: { not_allowed: CLOUD_TEXT.playsElsewhere },
@@ -1795,6 +1796,12 @@ export function grapes(save: SaveFile, env: SelectorEnv, pid: ProfileId): Grapes
   return p && env.data.grapes ? grapesInfo(p, env.day, env.data.grapes.wishes) : null;
 }
 
+/** La Rosca de Reyes for this player: whether the table is out, today's round, the dolls, and how they adorned it. */
+export function rosca(save: SaveFile, env: SelectorEnv, pid: ProfileId): RoscaInfo | null {
+  const p = getProfile(save, pid);
+  return p && env.data.rosca ? roscaInfo(p, env.day, env.data.rosca) : null;
+}
+
 /** Nana Coco's drinks stand: the level, today's prize, the piggy bank, what the stand and the shelf of glasses have, the recipes found. */
 export function aguas(save: SaveFile, env: SelectorEnv, pid: ProfileId): AguasInfo | null {
   const p = getProfile(save, pid);
@@ -1805,6 +1812,18 @@ export function aguas(save: SaveFile, env: SelectorEnv, pid: ProfileId): AguasIn
 export function bee(save: SaveFile, env: SelectorEnv, pid: ProfileId): BeeInfo | null {
   const p = getProfile(save, pid);
   return p ? beeInfo(p, env.day) : null;
+}
+
+/** Pláticas en inglés: every chat, today's two, and the passport's stamps. */
+export function chats(save: SaveFile, env: SelectorEnv, pid: ProfileId): ChatsInfo | null {
+  const p = getProfile(save, pid);
+  return p && env.data.chats ? chatsInfo(p, env.data, env.day) : null;
+}
+
+/** The chat in English that this friend has now, or null while none of theirs is open. `sign`: wears the "Hi!" sign for it. */
+export function friendChat(save: SaveFile, env: SelectorEnv, pid: ProfileId, npc: NpcId): { chat: ChatInfo; sign: boolean } | null {
+  const p = getProfile(save, pid), info = chats(save, env, pid), chat = p && info ? chatOf(p, info, npc) : null;
+  return chat ? { chat, sign: chat.today && !chat.done } : null;
 }
 
 // ───────────── Mi mascota ─────────────

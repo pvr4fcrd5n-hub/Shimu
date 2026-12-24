@@ -20,3 +20,4 @@ import './props/ducks';
 import './props/secrets';
 import './props/aguas';
 import './props/uvas';
+import './props/reyes';

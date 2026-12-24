@@ -8,7 +8,7 @@ import { createGame, createManualClock } from '../../src/core/game';
 import { createLearning, type ParentReport, type SkillProgress } from '../../src/core/learning';
 import * as sel from '../../src/core/selectors';
 import {
-  audienceText, booksLine, canSwitchOff, fitsStage, lessonsText, levelOf, minutesText, packOn, packsOnCount, perDayHint, questionsText,
+  audienceText, booksLine, canSwitchOff, chatsLine, fitsStage, lessonsText, levelOf, minutesText, packOn, packsOnCount, perDayHint, questionsText,
   reportView, subjectName, summarizePack, todayLine, groupPacks, nextLabel, nextLine, capNote, perDayToast,
 } from '../../src/ui/screens/parent/studyText';
 import { localMs, MemoryStorage, expectOk } from '../integration/helpers';
@@ -190,5 +190,9 @@ describe('the stories read, in one line', () => {
       .toBe('Biblioteca: 2 de 3 cuentos leídos (3 lecturas). En las preguntas, 5 de 6 bien. El más reciente: «La luna».');
     expect(booksLine(lib([st('El faro', 1, '2026-12-20', 2, 2), st('El mar', 0, null)])))
       .toBe('Biblioteca: 1 de 2 cuentos leídos. En las preguntas, 2 de 2 bien. El más reciente: «El faro».');
+  });
+
+  it('and the stamps of the chats in English', () => {
+    expect(chatsLine({ stamps: 5, list: Array(39).fill(null) as never })).toBe('Pláticas en inglés: 5 de 39 sellos.');
   });
 });

@@ -35,6 +35,7 @@ import './outfits/secrets';
 import './outfits/laguna';
 import './outfits/bee';
 import './outfits/honey';
+import './outfits/travel';
 
 export * from './outfits/fit';
 

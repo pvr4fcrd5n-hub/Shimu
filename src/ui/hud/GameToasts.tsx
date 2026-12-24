@@ -79,12 +79,13 @@ export function GameToasts() {
     const letterToast = (from: string): void => {
       toast({ text: `¡Te llegó una carta ${from.startsWith('Capitán ') ? 'del' : from.startsWith('Doctora ') ? 'de la' : 'de'} ${from}!`, icon: 'mail', tone: 'sky', id: 'letter', duration: 3600 });
     };
-    // a letter that came in the middle of a lesson: said once the lesson is closed
+    // a letter that came in the middle of a lesson or a chat in English (and the passport that follows it): said once it is closed
+    const busy = (): boolean => ui.isOpen('lesson') || ui.isOpen('chat') || ui.isOpen('passport');
     let heldLetter: string | null = null;
     const surprise = surpriseNotice(app, () => hudShown() && !ui.get().moments.length);
     const offUi = ui.subscribe(() => {
       surprise();
-      if (!heldLetter || ui.isOpen('lesson')) return;
+      if (!heldLetter || busy()) return;
       const from = heldLetter;
       heldLetter = null;
       if (!ui.isOpen('mail') && !grownUps()) letterToast(from);
@@ -107,7 +108,7 @@ export function GameToasts() {
         case 'letter':
           if (e.letter.wrap && e.letter.from.kind === 'parent') { surprise(); break; }
           if (ui.isOpen('mail') || grownUps()) break;
-          if (ui.isOpen('lesson')) { heldLetter = e.letter.from.name; break; }
+          if (busy()) { heldLetter = e.letter.from.name; break; }
           letterToast(e.letter.from.name);
           break;
         case 'item_new': {

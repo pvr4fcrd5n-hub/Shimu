@@ -159,7 +159,7 @@ describe('world, friends and progress selectors', () => {
     const lvl = sel.levelInfo(t.game.store.get().profiles[t.pid]);
     expect(lvl).toMatchObject({ level: 1, xp: 10, into: 10, needed: 50, max: false });
 
-    expect(sel.fiesta(...S(t), t.pid)).toMatchObject({ active: true, canHitPinata: true, hits: 0, nextPieceAt: 1, rosca: false });
+    expect(sel.fiesta(...S(t), t.pid)).toMatchObject({ active: true, canHitPinata: true, hits: 0, nextPieceAt: 1 });
     expectOk(t.game.actions.hitPinata());
     expect(sel.fiesta(...S(t), t.pid)).toMatchObject({ canHitPinata: false, hits: 1, nextPieceAt: 4 });
     expect(sel.worldState(...S(t))).toMatchObject({ season: 'fiesta' });

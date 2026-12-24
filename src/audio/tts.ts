@@ -15,7 +15,7 @@
 import { duckHold, duckRelease } from './music';
 import { natural } from './natural';
 import { chunkText, countWords } from './say';
-import { findClip, type Line, playFound, prepareClips } from './voices';
+import { betterWhole, findClip, type Line, playFound, prepareClips } from './voices';
 
 export type SpeechLang = 'es' | 'en';
 
@@ -164,14 +164,18 @@ export function speak(text: string, lang: SpeechLang, opts?: SpeakOpts): void {
       onWord: opts?.onWord && ((i: number) => { if (id === session) try { opts.onWord!(i); } catch { /* the caller's problem */ } }),
       onEnd: () => { if (id === session) finish(); },
     };
-    const byNatural = (): void => {
+    const byDevice = (): void => speakByDevice(id, busy, text, lang, opts);
+    const byNatural = (or: () => void): void => {
       stopClip = able ? natural.say(line, { ...heard, rate, voice: opts?.voice, onFail: (rest, words) => { if (id === session) { stopClip = null; speakByDevice(id, busy, rest, lang, opts, words); } } }) : null;
-      if (stopClip) duckHold(DUCK_KEY, DUCK_AMOUNT); else speakByDevice(id, busy, text, lang, opts);
+      if (stopClip) duckHold(DUCK_KEY, DUCK_AMOUNT); else or();
     };
     const clip = able && !opts?.voice ? findClip(line) : null;
-    if (!clip) { byNatural(); return; }
-    duckHold(DUCK_KEY, DUCK_AMOUNT);
-    stopClip = playFound(clip, rate, { ...heard, onFail: () => { if (id === session) byNatural(); } });
+    if (!clip) { byNatural(byDevice); return; }
+    const byClip = (): void => {
+      duckHold(DUCK_KEY, DUCK_AMOUNT);
+      stopClip = playFound(clip, rate, { ...heard, onFail: () => { if (id === session) byNatural(byDevice); } });
+    };
+    if (betterWhole(line, clip)) byNatural(byClip); else byClip();
   } catch {
     finish();
   }

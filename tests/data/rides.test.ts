@@ -4,14 +4,18 @@ import { OUTFIT_SLOTS } from '../../src/core/types';
 import { CATALOGS, boxPool, itemColors, shopPool } from '../../src/data/index';
 import { RIDE_MODELS } from '../../src/data/modelKit';
 
-const rides = CATALOGS.itemList.filter(i => i.outfit?.slot === 'ride');
+const all = CATALOGS.itemList.filter(i => i.outfit?.slot === 'ride');
+/** The Maleta Voladora is won (Pasaporte de inglés, 39 stamps): it has no price and no shop. */
+const rides = all.filter(i => i.sources.includes('shop')), won = all.filter(i => !i.sources.includes('shop'));
 
 describe('Paseos: the catalog', () => {
-  it('ten rides, one for each model, the slot last of all', () => {
+  it('ten rides to buy and one to win, one for each model, the slot last of all', () => {
     expect(rides).toHaveLength(10);
+    expect(won.map(r => r.id)).toEqual(['o_ride_suitcase']);
+    expect(won[0]!.price).toBeUndefined();
     expect(OUTFIT_SLOTS.at(-1)).toBe('ride');
-    expect(rides.map(r => r.outfit!.model).sort()).toEqual(RIDE_MODELS.map(m => m.id).sort());
-    for (const r of rides) {
+    expect(all.map(r => r.outfit!.model).sort()).toEqual(RIDE_MODELS.map(m => m.id).sort());
+    for (const r of all) {
       expect(r.id).toMatch(/^o_ride_/);
       expect(itemColors(r.id)).toHaveLength(RIDE_MODELS.find(m => m.id === r.outfit!.model)!.colors.length);
       for (const c of itemColors(r.id)) expect(c, r.id).toMatch(/^#[0-9A-F]{6}$/i);

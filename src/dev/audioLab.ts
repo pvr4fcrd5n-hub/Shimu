@@ -7,7 +7,8 @@ import { crystalInto } from '../audio/crystals';
 import { waterInto } from '../audio/aguas';
 import { renderTrackInto } from '../audio/music';
 import { renderSfxInto } from '../audio/sfx';
-import { UVAS_SFX } from '../audio/sfxUvas';
+import { REYES_SFX, type ReyesSfx, ReyesVoices } from '../audio/sfxReyes';
+import { UVAS_SFX, type UvasSfx, UvasVoices } from '../audio/sfxUvas';
 import { pickVoice } from '../audio/tts';
 
 interface Render {
@@ -65,6 +66,18 @@ async function renderWater(levels: [number, number][], lift: number): Promise<Re
   const w = waterInto(ctx, g.sfx, 0.01, levels[0]![1]);
   for (const [at, full] of levels.slice(1)) w.level(full, 0.01 + at);
   w.close(0.01 + lift);
+  return analyse(await ctx.startRendering(), true);
+}
+
+/** What is heard at the two tables of the season, as it sounds in the game: [what, when (s), hard]. */
+async function renderReyes(notes: [ReyesSfx, number, number?][], seconds = 5): Promise<Render> {
+  const ctx = new OfflineAudioContext(2, RATE * seconds, RATE), v = new ReyesVoices(ctx, buildGraph(ctx, DEFAULTS.sfx, DEFAULTS.music).sfx);
+  for (const [what, at, hard] of notes) v.play(what, 0.01 + at, 0, hard);
+  return analyse(await ctx.startRendering(), true);
+}
+async function renderUvas(what: UvasSfx, hard?: number): Promise<Render> {
+  const ctx = new OfflineAudioContext(2, RATE * 11, RATE);
+  new UvasVoices(ctx, buildGraph(ctx, DEFAULTS.sfx, DEFAULTS.music).sfx).play(what, 0.01, { hard });
   return analyse(await ctx.startRendering(), true);
 }
 
@@ -184,6 +197,12 @@ function buildPage(): void {
     setTimeout(() => { audio.uvas('burst', { at, hard: 0.4 + Math.random() * 0.6 }); setTimeout(() => audio.uvas(Math.random() < 0.6 ? 'crackle' : 'willow', { at }), 150); }, 650);
   } })));
 
+  // the topping climbs one place each time
+  let places = 0, doll = 0;
+  root.append(el('h2', { textContent: 'Rosca de Reyes' }), el('div', { className: 'grid' }, ...REYES_SFX.map((w) => el('button', {
+    textContent: w, onclick: () => { audio.unlock(); audio.reyes(w, 0, w === 'land' ? places++ % 16 / 15 : w === 'doll' ? (doll++ % 3 + 1) / 3 : 0.6); },
+  }))));
+
   root.append(el('h2', { textContent: 'Música' }));
   const musicGrid = el('div', { className: 'grid' });
   const musicButtons: HTMLButtonElement[] = [];
@@ -243,6 +262,8 @@ interface AudioLabApi {
   renderMusic(track: MusicTrack, seconds: number): Promise<Render>;
   renderCrystals(notes: [number, number, number?][], seconds?: number): Promise<Render>;
   renderWater(levels: [number, number][], lift: number): Promise<Render>;
+  renderReyes(notes: [ReyesSfx, number, number?][], seconds?: number): Promise<Render>;
+  renderUvas(what: UvasSfx, hard?: number): Promise<Render>;
   toPcm16Base64(samples: Float32Array): string;
   sfxNames: readonly SfxName[];
   tracks: readonly MusicTrack[];
@@ -251,5 +272,5 @@ interface AudioLabApi {
 
 buildPage();
 const w = window as unknown as { __audioLab: AudioLabApi; __ready: boolean };
-w.__audioLab = { renderSfx, renderMusic, renderCrystals, renderWater, toPcm16Base64, sfxNames: SFX_NAMES, tracks: MUSIC_TRACKS, trackInfo };
+w.__audioLab = { renderSfx, renderMusic, renderCrystals, renderWater, renderReyes, renderUvas, toPcm16Base64, sfxNames: SFX_NAMES, tracks: MUSIC_TRACKS, trackInfo };
 w.__ready = true;

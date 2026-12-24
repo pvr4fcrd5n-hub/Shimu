@@ -5,6 +5,7 @@ import type { ThumbRequest } from '../api';
 
 export { PictureJob, type PictureAsk } from './picture';
 export { thingObject, type Thing } from './things';
+export { asOnADie, thingSet, type ThingSet } from './set';
 export { LESSON_THINGS };
 
 /** What is already in the game (its things, its friends, the children of the lessons) has the picture it has everywhere. */

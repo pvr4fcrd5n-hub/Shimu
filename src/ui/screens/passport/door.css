@@ -1,0 +1,32 @@
+/* The card that opens the Pasaporte de inglés. */
+.s-passdoor {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 92px;
+  padding: 10px 14px 12px 16px;
+  border-radius: var(--r-xl, 26px);
+  text-align: left;
+  color: #fff;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60' fill='none' stroke='%23fff' stroke-width='1.2'%3E%3Cg opacity='.13'%3E%3Cpath d='M0 10q15-14 30 0t30 0 30 0 30 0M0 25q15-14 30 0t30 0 30 0 30 0M0 40q15-14 30 0t30 0 30 0 30 0M0 55q15-14 30 0t30 0 30 0 30 0'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(100deg, #6a57bf, #8472da 62%, #9384e6);
+  box-shadow: 0 5px 0 #54429f, 0 12px 22px rgb(70 50 140 / 0.26);
+  transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+.s-passdoor:active { transform: translateY(4px); box-shadow: 0 1px 0 #54429f, 0 5px 10px rgb(70 50 140 / 0.26); }
+.s-passdoor__book { flex: none; width: 50px; transform: rotate(-7deg); filter: drop-shadow(0 4px 5px rgb(40 24 100 / 0.4)); }
+.s-passdoor__book svg { display: block; width: 100%; height: auto; }
+.s-passdoor__say { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.s-passdoor__say b { font: var(--fw-semi) 20px/1.1 var(--font-display); }
+.s-passdoor__say small { font: 400 17px/1.22 var(--font-text); color: #f3efff; }
+.s-passdoor__n { flex: none; display: grid; place-items: center; align-content: center; min-width: 58px; height: 58px; padding: 0 8px; border-radius: 20px; color: #4d3d9c; background: #fffaef; }
+.s-passdoor__n b { font: var(--fw-semi) 24px/1 var(--font-display); }
+.s-passdoor__n small { font: 400 14px/1.1 var(--font-text); color: var(--ink-soft); }
+.s-passdoor__hi { position: absolute; right: 48px; top: -11px; padding: 3px 11px 4px; border-radius: 14px 14px 14px 4px; font: var(--fw-semi) 17px/1.1 var(--font-display); color: #4d3d9c; background: #ffe39a; box-shadow: 0 3px 0 #d9a93a; }
+.s-passdoor > .k-icon { flex: none; }
+@media (max-width: 459px) { .s-passdoor { gap: 11px; padding-inline: 13px 12px; } .s-passdoor > .k-icon { display: none; } .s-passdoor__hi { right: 18px; } }
+@media (max-width: 359px) { .s-passdoor { gap: 8px; padding-inline: 10px; } .s-passdoor__book { width: 40px; } .s-passdoor__n { min-width: 50px; } .s-passdoor__say b { font-size: 18px; } }

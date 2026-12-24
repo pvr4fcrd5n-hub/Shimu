@@ -112,6 +112,13 @@
   }
 }
 
+/* The narrowest phones (or a small one with its letters made larger): a short title is one line, never cut in two. */
+@media (max-width: 345px) {
+  .k-panel__head { gap: 7px; padding-inline: 12px 8px; }
+  .k-panel__medal { width: 44px; height: 42px; margin-left: -8px; }
+  .k-panel__title { font-size: 21px; hyphens: none; }
+}
+
 /* A phone held sideways (short and wide): every pixel of height counts. */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .k-panel__head { min-height: 60px; padding-block: 4px; }

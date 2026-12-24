@@ -9,7 +9,7 @@ import { itemColors, itemModel } from '../../data';
 import { spawnItem } from '../../core/world';
 import { Geo, rng } from '../kit/geo';
 import { MAT, flatMaterial } from '../kit/material';
-import { TAU, hash01 } from '../kit/math';
+import { TAU, clamp01, hash01 } from '../kit/math';
 import { buildModel, modelObject, type Model } from '../models';
 import { TOWEL } from '../models/props/beach';
 import type { BloomAt } from './blooms';
@@ -196,6 +196,9 @@ export class Island {
   private season: 'none' | 'fiesta' = 'none';
   private festive = new THREE.Group();
   private findGroup = new THREE.Group();
+  private hushed: { x: number; z: number; r: number } | null = null;
+  private hushOn = false;
+  private hushK = 0;
   private decks: { d: DeckDef; cos: number; sin: number }[] = [];
   private rnd: () => number = Math.random;
   private beam: { cone: THREE.Mesh; halo: THREE.Mesh; level: number } | null = null;
@@ -336,8 +339,8 @@ export class Island {
       this.spots.push({ def: s, x: s.x, y: this.heightAt(s.x, s.z), z: s.z, r: s.r ?? 1.6, prop, active: !s.season });
     }
     for (const f of def.finds) {
-      const lift = f.kind === 'air' ? 0.75 : f.kind === 'tree' ? 0.25 : 0.06;
-      this.finds.push({ def: f, item: null, obj: null, x: f.x, y: Math.max(FLOAT_Y, this.heightAt(f.x, f.z)), z: f.z, lift, taken: false, pop: 0 });
+      const lift = f.kind === 'air' ? 0.75 : f.kind === 'tree' ? 0.25 : 0.06, [x, z] = f.aside ?? [f.x, f.z];
+      this.finds.push({ def: f, item: null, obj: null, x, y: Math.max(FLOAT_Y, this.heightAt(x, z)), z, lift, taken: false, pop: 0 });
     }
     this.buildBeam();
   }
@@ -634,6 +637,9 @@ export class Island {
     }
   }
 
+  /** While a game is played at its table nothing flies or lies before its camera: the finds of this place step aside, and come back with `null`. */
+  hush(at: { x: number; z: number; r: number } | null): void { this.hushOn = !!at; if (at) this.hushed = at; }
+
   /** Decoration that depends on progress and season. */
   setState(s: { lighthouse?: number; season?: 'none' | 'fiesta' }): void {
     if (s.season !== undefined && s.season !== this.season) {
@@ -703,6 +709,8 @@ export class Island {
         p.obj.rotation.x = Math.cos(t * 23) * 0.05 * k;
       }
     }
+    if (this.hushed) { this.hushK = clamp01(this.hushK + (this.hushOn ? dt : -dt) * 4); if (!this.hushOn && !this.hushK) this.hushed = null; }
+    const h = this.hushed;
     for (const f of this.finds) {
       if (!f.obj) continue;
       if (f.pop > 0) {
@@ -717,7 +725,7 @@ export class Island {
         f.obj.position.y = f.y + f.lift + (f.def.kind === 'air' ? Math.sin(ph) * 0.12 : Math.abs(Math.sin(ph)) * 0.05);
         if (f.def.kind === 'air') { f.obj.position.x = f.x + Math.cos(ph * 0.6) * 0.3; f.obj.position.z = f.z + Math.sin(ph * 0.45) * 0.3; }
         f.obj.rotation.y += dt * 0.9;
-        f.obj.scale.setScalar(1);
+        f.obj.scale.setScalar(h && Math.hypot(f.x - h.x, f.z - h.z) < h.r ? Math.max(0.0001, 1 - this.hushK) : 1);
       }
     }
     if (this.beam && this.storyLamp) this.beam.cone.visible = this.beam.halo.visible = false;

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import type { CritterLook, EquippedOutfit } from '../../core/types';
 import { npcDef } from '../../data';
 import type { Feel } from '../../data/campaign/types';
+import type { ChatAct } from '../../data/schema';
 import { petLook } from '../../data/pets';
 import type { PhotoGuest, PhotoPose, PhotoSet } from '../api';
 import { Critter, type EmoteId } from '../critter/rig';
@@ -50,13 +51,33 @@ function heldHeart(): THREE.Mesh {
   return h;
 }
 
+/** An arrow that goes round somebody's feet, for what turns. */
+function turnArrow(): THREE.Mesh {
+  const g = new Geo(), R = 0.46, c = '#FFB84D', from = 0.5, to = 5.4, n = 22, tip = to + 0.34;
+  for (let i = 0; i < n; i++) {
+    const a = from + ((to - from) * (i + 0.5)) / n;
+    g.capsule(0.03, 0.075, { at: [Math.sin(a) * R, 0, Math.cos(a) * R], rot: [0, a, Math.PI / 2], c }, 8);
+  }
+  g.cone(0.085, 0.17, { at: [Math.sin(tip - 0.12) * R, 0, Math.cos(tip - 0.12) * R], rot: [0, tip - 0.12, -Math.PI / 2], c }, 12);
+  const m = new THREE.Mesh(g.build(), MAT.soft); m.position.y = 0.05;
+  return m;
+}
+
 /** Somebody at the best moment of a pose, turned as the camera would see them (for the small pictures of the buttons). */
-export function strike(c: Critter, pose: PhotoPose): void {
-  c.play(pose === 'hug' ? 'pHugMe' : EMOTE[pose], { hold: true });
-  if (pose === 'heart') c.root.add(heldHeart());
-  for (let i = 0; i < 50; i++) c.update(1 / 30, 1.4 + i / 30);
+export function strike(c: Critter, pose: PhotoPose | ChatAct): void {
+  if (pose === 'turn') { // half way round, with an arrow that goes on
+    c.play('pStar', { hold: true });
+    for (let i = 0; i < 50; i++) c.update(1 / 30, 1.4 + i / 30);
+    c.still(3.1); c.root.rotation.y = -0.85; c.root.add(turnArrow());
+    return;
+  }
+  const p: PhotoPose | null = pose === 'hide' ? 'shy' : pose === 'hands_up' ? null : pose;
+  c.play(p === null ? 'cheer' : p === 'hug' ? 'pHugMe' : EMOTE[p], { hold: true });
+  if (p === 'heart') c.root.add(heldHeart());
+  // ("hands up" is a moment of the cheer, on the ground)
+  for (let i = 0, n = p === null ? 12 : 50; i < n; i++) c.update(1 / 30, 1.4 + i / 30);
   c.still(3.1);
-  c.root.rotation.y = pose === 'view' ? 2.5 : pose === 'fly' ? 0.5 : 0;
+  c.root.rotation.y = p === 'view' ? 2.5 : p === 'fly' ? 0.5 : 0;
 }
 
 type Kind = 'me' | 'friend' | 'pet' | 'lumi';

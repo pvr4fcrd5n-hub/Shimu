@@ -1,6 +1,6 @@
 /**
- * Paseos (outfit slot `ride`): the ten things to ride about the islands. Sold in the Boutique's
- * "Para pasear", all of them always there; never in the daily rotation nor in a gift box. All go
+ * Paseos (outfit slot `ride`): the things to ride about the islands. Ten are sold in the Boutique's
+ * "Para pasear", all of them always there; never in the daily rotation nor in a gift box. One is won. All go
  * equally fast (CONFIG.ride.speed): what changes is how they look and move.
  *
  * Item ids are saved in profiles: never rename or reuse one.
@@ -25,4 +25,9 @@ export const RIDES: ItemDef[] = [
   ride('o_ride_cloud', 'Nube de Paseo', 'ride_cloud', 3, 700, 11, 'Va dormida, pero nunca se pierde.', ['#FFFFFE', '#C6DBF8', '#FFB3CC']),
   ride('o_ride_carpet', 'Alfombra Voladora', 'ride_carpet', 3, 820, 13, 'Ondula en el aire y suelta chispitas doradas.', ['#9B84DC', '#FFD25E', '#FF9CC0']),
   ride('o_ride_moon', 'Luna Creciente', 'ride_moon', 3, 950, 15, 'Se mece como una cuna y deja estrellas.', ['#FFE27A', '#FFF6D2', '#C9B4F4']),
+];
+
+/** The last prize of the Pasaporte de inglés, with all its stamps: never sold. */
+export const WON_RIDES: ItemDef[] = [
+  { id: 'o_ride_suitcase', kind: 'outfit', name: 'Maleta Voladora', desc: 'Ya conoce toda la isla en inglés. Ahora quiere que la lleves a volar.', rarity: 4, sources: ['friend'], outfit: { slot: 'ride', model: 'ride_suitcase', colors: ['#FF8E7E', '#A8643F', '#FFFDF8', '#7C6BD6'] } },
 ];

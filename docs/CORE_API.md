@@ -94,7 +94,7 @@ Actions without a profile id act on the active profile and roll its day first. E
 | `harvestPlot(plotId): Result<{item, qty}>` | Harvests a ripe plot. | `reward` (find); `item_new` |
 | `visitSpot(spotId)`, `emoteNear(npc): Result<QuestId[]>` | Feed "visit" and "emote" Aventuras; return the quests they completed. | `quest_done` + R |
 | `hitPinata(): Result<{pearls, items, hit}>` | Fiesta season, once a day. | `reward`; `item_new`; `collection_complete` |
-| `cutRosca(): Result<ItemId>` | Jan 5–6, once. | `reward`; `item_new` |
+| `shareRosca({tops, found}): Result<{first, reward, crown, doll}>` | Rosca de Reyes, Jan 5–10; pays once a day. | `reward`; `item_new` |
 | `travel(island): Result` | Resets `pos` to 0,0; the engine places the player at the island spawn. | none |
 | `savePosition(pos): Result` | Remembers where the player stands. | none |
 
@@ -262,7 +262,8 @@ All are pure and never mutate.
 - `islandList(save, env, pid) → (IslandView & {tagline, accent, starsMissing, current, visited, season?})[]`, where `state` is `'open'|'locked'|'soon'|'out_of_season'`.
 - `lighthouse(save, env, pid) → {familyStars, glow, milestones: TeamMilestoneView[], claimable, next: {id, stars, missing} | null}`
 - `worldState(save, env) → {lighthouse: 0..1, season: 'none'|'fiesta'}`, for `world.setWorldState`.
-- `fiesta(save, env, pid) → {active, canHitPinata, hits, nextPieceAt, rosca}`
+- `fiesta(save, env, pid) → {active, canHitPinata, hits, nextPieceAt}`
+- `rosca(save, env, pid) → {open, first, today, days, dolls, next, lucky, tops} | null`
 - `spawnStates(save, env, pid, spawns) → {id, item|null, collected}[]`
 - `hiddenSpawns(save, env, pid, spawns) → string[]`, for `world.setCollected`.
 - `treesShaken(save, env, pid) → spotId[]`

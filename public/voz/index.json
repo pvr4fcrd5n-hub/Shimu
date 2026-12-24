@@ -1,6 +1,6 @@
 {
  "v": 1,
- "version": "4667dc63",
+ "version": "576dab74",
  "voices": [
   {
    "id": "ximena",
@@ -75,6 +75,46 @@
   {
    "id": "easton",
    "name": "Easton",
+   "lang": "en"
+  },
+  {
+   "id": "juniper",
+   "name": "Juniper",
+   "lang": "en"
+  },
+  {
+   "id": "everly",
+   "name": "Everly",
+   "lang": "en"
+  },
+  {
+   "id": "hadley",
+   "name": "Hadley",
+   "lang": "en"
+  },
+  {
+   "id": "delia",
+   "name": "Delia",
+   "lang": "en"
+  },
+  {
+   "id": "micah",
+   "name": "Micah",
+   "lang": "en"
+  },
+  {
+   "id": "trevor",
+   "name": "Trevor",
+   "lang": "en"
+  },
+  {
+   "id": "russell",
+   "name": "Russell",
+   "lang": "en"
+  },
+  {
+   "id": "miles",
+   "name": "Miles",
    "lang": "en"
   }
  ],
@@ -173,6 +213,38 @@
   ],
   "voice-easton": [
    "voice-easton.45c58267.bin",
+   256136
+  ],
+  "voice-juniper": [
+   "voice-juniper.444378eb.bin",
+   256136
+  ],
+  "voice-everly": [
+   "voice-everly.958ea94d.bin",
+   256136
+  ],
+  "voice-hadley": [
+   "voice-hadley.a879938a.bin",
+   256136
+  ],
+  "voice-delia": [
+   "voice-delia.a0c3dcb9.bin",
+   256136
+  ],
+  "voice-micah": [
+   "voice-micah.0de1098d.bin",
+   256136
+  ],
+  "voice-trevor": [
+   "voice-trevor.dc1341c8.bin",
+   256136
+  ],
+  "voice-russell": [
+   "voice-russell.beae9e40.bin",
+   256136
+  ],
+  "voice-miles": [
+   "voice-miles.eab20e4f.bin",
    256136
   ]
  }

@@ -12,6 +12,7 @@ import { natural } from './natural';
 import { playSfx, SFX_NAMES, type SfxName, type SfxOpts } from './sfx';
 import { GIFT_NOISES, type GiftNoise } from './sfxGifts';
 import { type PhotoOpts, type PhotoSfx, playPhoto } from './sfxPhoto';
+import { playReyes, type ReyesSfx } from './sfxReyes';
 import { playUvas, type UvasOpts, type UvasSfx } from './sfxUvas';
 import { VISITOR_NOISES, type VisitorNoise } from './sfxVisitors';
 import { type Line, siteClips, startVoices } from './voices';
@@ -24,6 +25,7 @@ export type { SfxName, SfxOpts } from './sfx';
 export type { BeeOpts, BeeSound } from './sfxBee';
 export type { GiftNoise } from './sfxGifts';
 export type { PhotoOpts, PhotoSfx } from './sfxPhoto';
+export type { ReyesSfx } from './sfxReyes';
 export type { UvasSfx } from './sfxUvas';
 export type { SpeakOpts, SpeechLang } from './tts';
 export type { SaveEnd, Saved } from './clipSet';
@@ -96,6 +98,11 @@ export const audio = {
   /** The twelve grapes (sfxUvas.ts): what the world says in `uvasSound`, and the screen's own (`pop`, `giggle`, `pick`, `unpick`, `write`). `at` −1 (left) … 1, `hard` 0 … 1. */
   uvas(what: UvasSfx, opts?: UvasOpts): void {
     playUvas(what, opts);
+  },
+
+  /** The Rosca de Reyes (sfxReyes.ts): what the world says in `reyesSound`. `at` −1 (left) … 1; `hard` 0 … 1 (for `land`: how full the ring is; for `doll`: which of the three). */
+  reyes(what: ReyesSfx, at?: number, hard?: number): void {
+    playReyes(what, at, hard);
   },
 
   /** Modo foto (sfxPhoto.ts): the camera, posing, the picture and its stickers. `at` −1 (left) … 1; `hard` 0 … 1 (for `tick`: how near the shot is). */

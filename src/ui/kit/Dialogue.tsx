@@ -16,6 +16,8 @@ export interface SpeechChoice<T extends string = string> {
   disabled?: boolean;
   /** Small second line under the label when disabled (e.g. "Ya le diste uno hoy"). */
   hint?: string;
+  /** A colour of its own (e.g. the violet of English). */
+  class?: string;
 }
 
 export interface SpeechBubbleProps<T extends string = string> {
@@ -113,7 +115,7 @@ export function SpeechBubble<T extends string>({ name, text, tone = 'lilac', ava
               variant={c.disabled ? 'secondary' : (c.variant ?? (i === 0 ? 'primary' : 'secondary'))}
               icon={c.icon}
               aria-disabled={c.disabled ? 'true' : undefined}
-              class={cx('k-say__choice', c.disabled && 'is-disabled', shake?.v === c.value && 'is-shake')}
+              class={cx('k-say__choice', c.class, c.disabled && 'is-disabled', shake?.v === c.value && 'is-shake')}
               key={shake?.v === c.value ? `${c.value}${shake.k}` : c.value}
               sound={c.disabled ? 'error' : undefined}
               onClick={() => {

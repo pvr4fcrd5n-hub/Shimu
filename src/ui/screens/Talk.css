@@ -46,6 +46,12 @@
   .s-talk__say .k-say__choices > .k-btn { min-width: 150px; }
 }
 
+/* "En inglés": the violet of English; a little dot while there is something new to talk about */
+.k-btn.s-talk__en { position: relative; --tone-hi: #a597ee; --tone-face: #7c6bd6; --tone-lip: #6553c4; --tone-on: #fff; --tone-glow: rgb(101 83 196 / 0.4); }
+.s-talk__en.is-new::after { content: ''; position: absolute; top: -5px; right: 6px; width: 19px; height: 19px; border-radius: 50%; border: 3px solid #fff; background: var(--c-berry); animation: k-pulse 1.4s var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .s-talk__en.is-new::after { animation: none; } }
+:root[data-motion='reduced'] .s-talk__en.is-new::after { animation: none; }
+
 .s-talk__lost { pointer-events: auto; margin: auto; padding: var(--sp-5); border-radius: var(--r-2xl); background: var(--surface); }
 
 /* gift sheet */

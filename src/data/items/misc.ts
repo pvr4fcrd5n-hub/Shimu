@@ -59,7 +59,7 @@ export const TREATS: ItemDef[] = [
   treat('t_ponche', 'Ponche de frutas', 'ponche', 2,
     { price: 20, season: FIESTA_SEASON, desc: 'Calientito, con guayaba, caña y canela.' }),
   treat('t_rosca', 'Rebanada de rosca', 'rosca_slice', 2,
-    { price: 26, season: { from: '01-01', to: '01-06' }, desc: 'Para compartir en Día de Reyes.' }),
+    { price: 26, season: { from: '01-01', to: '01-10' }, desc: 'Para compartir en Día de Reyes.' }),
 ];
 
 /** Paid by the piñata every fiesta day. Can be given to friends. */
@@ -78,6 +78,7 @@ export const STICKERS: Record<string, ItemDef> = {
   faro_oro: sticker('st_faro_oro', 'Calcomanía Faro dorado', [P.lemon, P.honey], 'Entre toda la familia juntaron 1600 estrellas.', ['event']),
   constelaciones: sticker('st_constelaciones', 'Calcomanía Cuentaestrellas', [X.night, P.lemon], '¡Encontraste las 12 constelaciones!', ['event']),
   uvas: sticker('st_uvas', 'Calcomanía Doce Uvas', [P.leaf, P.lilac], '¡Te comiste las doce uvas de Año Nuevo!', ['event']),
+  rosca: sticker('st_rosca', 'Calcomanía Rosca de Reyes', [P.honey, P.rose], '¡Partiste la Rosca en pedazos iguales!', ['event']),
   fotos: sticker('st_fotos', 'Calcomanía Cámara', [P.aqua, P.rose], '¡Guardaste 20 fotos en tu Álbum!', ['event']),
   'friend:tula': sticker('st_friend_tula', 'Calcomanía de Tula', [P.leaf, P.honey], '¡Cinco corazones de amistad con Tula!', ['friend']),
   'friend:robin': sticker('st_friend_robin', 'Calcomanía de Miss Robin', [P.sky, P.coral], 'Best friends: ¡cinco corazones con Miss Robin!', ['friend']),

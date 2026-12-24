@@ -7,7 +7,7 @@ import type { AvatarSpec, CritterLook, EquippedOutfit, IslandId, ItemId, NpcId, 
 import { npcDef } from '../data';
 import { islandLayout } from '../data/islands';
 import type {
-  BeeCue, BeeTable, BrewCue, CelebrateKind, CinemaCue, CinemaShow, DoorGifts, EmoteName, FishShadow, FishingCue, GiftCue, GiftTable, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PhotoSet, PictureInfo, RaceCue, RaceShow, RoomScene,
+  BeeCue, ChatCue, BeeTable, BrewCue, CelebrateKind, CinemaCue, CinemaShow, DoorGifts, EmoteName, FishShadow, FishingCue, GiftCue, GiftTable, HideCue, HideShow, InteractTarget, LibraryCue, LibraryShow, MapsCue, MapsShow, MarkerKind, PetCue, PetLook, PhotoSet, PictureInfo, RaceCue, RaceShow, RoomScene, RoscaTouch,
   SecretLook, SpotCues, SpotGame, StoryCue, StoryShow, ThumbRequest, ViewInsets, WheelCue, WorldApi, WorldEvents, WorldMode,
 } from './api';
 import { Critter } from './critter/rig';
@@ -22,8 +22,10 @@ import type { Ride } from './world/ride';
 import { FishingScene } from './world/fishing';
 import { WheelScene } from './world/wheel';
 import { BrewScene } from './world/brew';
+import { ChatShow } from './world/chat';
 import { AguaShow } from './world/aguas';
 import { GrapeShow } from './world/uvas';
+import { RoscaShow } from './world/reyes';
 import { BowlShow } from './world/bowling';
 import { ChimeShow } from './world/chimes';
 import { noteAt, noteTop } from './models/props/laguna';
@@ -156,6 +158,8 @@ class WorldImpl implements World {
   private giftLoading = false;
   private giftFrames: number | null = null;
   private doors = new DoorPresents(this.particles);
+  /** Pláticas en inglés: what the two do while they talk. */
+  private chatting = new ChatShow(this.particles, m => this.emit('chatMoment', m));
   /** The garden where Abecé spells (built the first time somebody goes in), and the same as above for it. */
   private spelling: BeeScene | null = null;
   private beeTable: BeeTable | null = null;
@@ -187,7 +191,7 @@ class WorldImpl implements World {
   /** Pociones: Mora's cauldron ('brew' mode) and what a potion does to the player. */
   private brewScene = new BrewScene(this.particles);
   /** Laguna Cristal's three games and Nana Coco's drinks stand ('spotgame' mode), and the gems round the Great Crystal. */
-  private shows = { geodes: new GeodeShow(this.particles), chimes: new ChimeShow(this.particles), bowling: new BowlShow(this.particles), aguas: new AguaShow(this.particles), uvas: new GrapeShow(this.particles) };
+  private shows = { geodes: new GeodeShow(this.particles), chimes: new ChimeShow(this.particles), bowling: new BowlShow(this.particles), aguas: new AguaShow(this.particles), uvas: new GrapeShow(this.particles), reyes: new RoscaShow(this.particles) };
   private show: SpotShow | null = null;
   private gems: readonly GemId[] = []; private gemRing = new GemRing();
   private potion = new PotionFx(this.particles);
@@ -288,7 +292,7 @@ class WorldImpl implements World {
     let kept: string | null = null;
     try { kept = opts.memory?.read() ?? null; } catch { /* a device that keeps nothing starts from the top each time */ }
     this.detail = new DetailKeeper(readDetail(kept), () => Date.now());
-    const { chimes, bowling, aguas, uvas } = this.shows;
+    const { chimes, bowling, aguas, uvas, reyes } = this.shows;
     chimes.onTap = (n, slide) => this.emit('chimeTap', { n, slide });
     bowling.onGo = () => this.emit('bowlGo', undefined);
     bowling.onRolled = (fell, up) => this.emit('bowlRolled', { fell, up });
@@ -299,6 +303,9 @@ class WorldImpl implements World {
     aguas.onSound = (what, hard) => this.emit('aguaSound', { what, hard });
     uvas.onAt = what => this.emit('uvasAt', what);
     uvas.onSound = (what, at, hard) => this.emit('uvasSound', { what, at, hard });
+    reyes.onAt = what => this.emit('reyesAt', what);
+    reyes.onTouch = what => this.emit('reyesTouch', what);
+    reyes.onSound = (what, at, hard) => this.emit('reyesSound', { what, at, hard });
   }
 
   readonly debug = {
@@ -324,7 +331,7 @@ class WorldImpl implements World {
     this.thumbs.setSpecies(this.thumbSpecies);
     for (const f of this.thumbWait.splice(0)) f();
     this.buildStudio();
-    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.photo.group, ...Object.values(this.shows).map(q => q.group), this.gemRing.group, this.potion.group, this.secrets.group, this.tale.group, this.doors.group, this.studio, this.lantern);
+    stage.scene.add(this.player.critter.root, this.particles.group, this.markers.group, this.rings.group, this.fish.group, this.petScene.group, this.brewScene.group, this.photo.group, ...Object.values(this.shows).map(q => q.group), this.gemRing.group, this.potion.group, this.secrets.group, this.tale.group, this.doors.group, this.chatting.group, this.studio, this.lantern);
     this.room = new RoomView((ev, payload) => this.emit(ev, payload), (kind, x, y, z, floor) => this.particles.burst(kind, x, y, z, floor));
     this.room.attach(stage.camera);
     this.room.group.visible = this.modeV === 'room';
@@ -716,6 +723,34 @@ class WorldImpl implements World {
 
   // ───────────────────────── La abejita que deletrea ─────────────────────────
 
+  chat(cue: ChatCue): void {
+    if (this.modeV !== 'dialogue') return;
+    const who = this.talk?.kind === 'npc' ? this.talk.id : null;
+    this.chatting.cue(cue, this.player, this.friends.find(f => f.kind === 'npc' && f.id === who)?.actor ?? null);
+  }
+  chatHeads(): Record<'friend' | 'you', { x: number; y: number; r: number }> | null {
+    const f = this.modeV === 'dialogue' && this.talk ? this.info(this.talk)?.friend : null, cam = this.stage?.camera;
+    if (!f || !cam) return null;
+    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const at = (a: Actor): { x: number; y: number; r: number } => {
+      const v = a.critter.spot('head', 1, new THREE.Vector3()), top = v.clone().addScaledVector(up, a.critter.def.head.b * a.critter.def.scale).project(cam);
+      v.project(cam);
+      return { x: (v.x * 0.5 + 0.5) * this.w, y: (0.5 - v.y * 0.5) * this.h, r: (top.y - v.y) * 0.5 * this.h };
+    };
+    return { friend: at(f.actor), you: at(this.player) };
+  }
+  meet(id: NpcId): boolean {
+    const f = this.friends.find(q => q.kind === 'npc' && q.id === id)?.actor, isl = this.isl, p = this.player;
+    if (!f || !isl) return false;
+    if (Math.hypot(p.x - f.x, p.z - f.z) > 2.6) {
+      // in front of them, or at whichever side there is room
+      const turn = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI].find(q => isl.nav.open(f.x + Math.sin(f.yaw + q) * 1.35, f.z + Math.cos(f.yaw + q) * 1.35)) ?? 0;
+      const open = isl.nav.nearestOpen(f.x + Math.sin(f.yaw + turn) * 1.35, f.z + Math.cos(f.yaw + turn) * 1.35, 3), x = open?.[0] ?? p.x, z = open?.[1] ?? p.z;
+      p.place(x, z, Math.atan2(f.x - x, f.z - z), isl);
+      this.camSnap = true;
+    }
+    return true;
+  }
   setBee(table: BeeTable): void { this.beeTable = table; this.spelling?.show(table); this.clockT = 99; }
   bee(cue: BeeCue): void {
     if (this.modeV !== 'bee') return;
@@ -812,6 +847,13 @@ class WorldImpl implements World {
     });
   }
 
+  roscaAt(what: RoscaTouch, of?: number): { x: number; y: number; r: number } | null {
+    const s = this.shows.reyes, cam = this.stage?.camera;
+    const at = this.modeV === 'spotgame' && this.show === s && cam ? s.where(what, of) : null; if (!at || !cam) return null;
+    const side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(at.r).add(at.p).project(cam), c = at.p.clone().project(cam);
+    return c.z > 1 ? null : { x: (c.x * 0.5 + 0.5) * this.w, y: (0.5 - c.y * 0.5) * this.h, r: Math.abs(side.x - c.x) * 0.5 * this.w };
+  }
+
   setGems(gems: readonly GemId[]): void { this.gems = gems; this.gemRing.set(gems, this.isl); }
 
   brew(cue: BrewCue): void {
@@ -906,6 +948,7 @@ class WorldImpl implements World {
     this.modeV = mode;
     this.talk = opts.target ?? (opts.npc ? { kind: 'npc', id: opts.npc } : null);
     if (mode !== 'dialogue' && mode !== 'lesson') this.talkPick = null;
+    if (mode !== 'dialogue' && prev === 'dialogue') this.chatting.end();
     // (walking round to their side of the cauldron goes on when only the covered area changed)
     if (mode !== 'explore') this.secrets.stop();
     if (mode !== 'explore') { this.releaseStick(); if (mode !== 'brew' || prev !== 'brew') this.player.cancel(false); }
@@ -963,7 +1006,9 @@ class WorldImpl implements World {
     const show = play ? this.shows[play.def.service as SpotGame] ?? null : null;
     if (this.show && this.show !== show) this.show.exit();
     this.show = show;
-    if (show && play && this.isl) { if (prev !== 'spotgame') this.ptr = null; show.enter(play, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === (show === this.shows.aguas ? 'coco' : show === this.shows.uvas ? 'robin' : 'cuarzo'))?.actor ?? null); }
+    const calm = show && play ? { x: play.def.x, z: play.def.z, r: 6.5 } : null;
+    this.isl?.hush(calm); if (this.ambient) this.ambient.hushed = calm;
+    if (show && play && this.isl) { if (prev !== 'spotgame') this.ptr = null; show.enter(play, this.isl, this.player, this.friends.find(f => f.kind === 'npc' && f.id === (show === this.shows.aguas || show === this.shows.reyes ? 'coco' : show === this.shows.uvas ? 'robin' : 'cuarzo'))?.actor ?? null); }
     if (show === this.shows.uvas) this.shows.uvas.family(this.friends.filter(f => f.kind === 'visitor').map(f => f.actor));
     // Pesca: the player takes the rod out on the spot, and puts it away when the mode ends
     const spot = mode === 'fishing' && this.talk?.kind === 'spot' ? this.isl?.spots.find(q => q.def.id === this.talk!.id && q.def.service === 'fishing') : undefined;
@@ -1306,6 +1351,8 @@ class WorldImpl implements World {
       this.hunt?.update(dt, t);
       if (!this.playing) { this.updateFinds(dt); this.runaway?.update(dt, t, p.x, p.z); } // both wait while there is a game
       this.doors.update(dt, t, p.x, p.z);
+      this.chatting.update(dt, t);
+      if (this.modeV === 'dialogue' && this.insets.close) this.turnToUs();
       this.updateSky(dt, t, isl);
       if (!this.playing) this.tale.update(dt, t, p, this.modeV === 'explore', stage.camera.position);
       this.updateNear();
@@ -1403,6 +1450,20 @@ class WorldImpl implements World {
     p.face(f.x, f.z);
   }
 
+  /**
+   * In a chat the player is an actor too. The camera is behind their shoulder, so they stand half turned to us, as on a
+   * stage, looking at the friend: their face is seen while they answer, and all of them while they do what was asked.
+   */
+  private turnToUs(): void {
+    const p = this.player, f = this.talk ? this.info(this.talk) : null;
+    if (!f || p.walking) return;
+    const to = Math.atan2(f.x - p.x, f.z - p.z), us = angleDelta(to, this.camYaw), what = this.chatting.busy;
+    const [stay, most] = what === 'act' ? [0.45, 2.6] : what === 'give' ? [1.9, 0.5] : [1.2, 1.05];
+    p.faceYaw = to + Math.sign(us) * clamp(Math.abs(us) - stay, 0, most);
+    this.nearLook.set(f.x, f.friend ? f.top - 0.3 : f.y + 0.7, f.z);
+    p.critter.lookAt(what === 'act' ? null : this.nearLook);
+  }
+
   private applyInput(): void {
     const p = this.player;
     let sx = this.stickX, sy = this.stickY;
@@ -1427,7 +1488,7 @@ class WorldImpl implements World {
       if (this.wheelScene.has(a)) continue; // up in a cabin
       if (this.tale.holds(f, !!this.talk && this.talk.kind === f.kind && this.talk.id === f.id, dt, t)) continue; // here to see the light of the Faro
       if (this.show?.watch(a, dt)) { a.update(dt, t, isl); continue; } // playing at one of the place's games
-      if (this.show?.hides?.(f.kind === 'npc' ? f.id : '')) { a.visible = false; continue; } // (they are in the line at the stand)
+      if (this.show?.hides?.(f.kind === 'npc' ? f.id : '', a)) { a.visible = false; continue; } // (they are in the line at the stand)
       const out = (!f.hours || inHours(hour, f.hours) || this.wheelScene.keeps(f)) && !(this.photo.active && this.photo.hides(f.kind, f.id, a.x, a.z));
       a.visible = out;
       if (a.ride) a.rideOff = (this.talk?.kind === f.kind && this.talk.id === f.id && this.modeV !== 'explore') || !!this.hideGame || (!!a.critter.emoting && a.critter.emoting !== 'wave');
@@ -1483,7 +1544,8 @@ class WorldImpl implements World {
     if (this.twinkleT <= 0) {
       this.twinkleT = 0.35;
       const live = isl.finds.filter(f => !f.taken && f.obj?.visible && Math.hypot(p.x - f.x, p.z - f.z) < 20);
-      if (live.length) { const f = pick(live); this.particles.sparkle(f.x + (Math.random() - 0.5) * 0.3, f.y + f.lift + 0.3, f.z + (Math.random() - 0.5) * 0.3, 1); }
+      // (only while walking: before a camera that stands close to two who talk, it is a huge white star)
+      if (live.length && this.modeV === 'explore') { const f = pick(live); this.particles.sparkle(f.x + (Math.random() - 0.5) * 0.3, f.y + f.lift + 0.3, f.z + (Math.random() - 0.5) * 0.3, 1, Math.random() < 0.7 ? '#FFE27A' : '#FFF6D2'); }
     }
   }
 
@@ -1705,7 +1767,8 @@ class WorldImpl implements World {
       range = 9;
       const tale = mode === 'story' ? 0.42 : 0; // (room over their heads for whoever floats)
       // from how far both fit: side by side across the screen, and (seen from above) one behind the other
-      const fullAt = (pt: number): number => clamp(Math.max(((across + (portrait ? 0.78 : 1.2)) * (this.w / freeW)) / (2 * tanH * aspect), (((portrait ? 1.95 : 1.8) + tale + deep * Math.sin(pt)) * (this.h / freeH)) / (2 * tanH)), 4.2, 15);
+      const [beside, tall, least] = ins.close ? [portrait ? 0.78 : 1.18, 1.42, 3.5] : portrait ? [0.78, 1.95, 4.2] : [1.2, 1.8, 4.2];
+      const fullAt = (pt: number): number => clamp(Math.max(((across + beside) * (this.w / freeW)) / (2 * tanH * aspect), ((tall + tale + deep * Math.sin(pt)) * (this.h / freeH)) / (2 * tanH)), least, 15);
       const at = this.talkAt;
       const stepped = (me.x - at[0]!) ** 2 + (me.z - at[1]!) ** 2 + (talk.x - at[2]!) ** 2 + (talk.z - at[3]!) ** 2 > 0.2;
       if ((this.talkPick !== this.talk && mode !== 'story') || stepped) {

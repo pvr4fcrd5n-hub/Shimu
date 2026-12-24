@@ -21,6 +21,7 @@ import { CHIMES_HOST, CHIMES_LINES } from '../../src/data/chimes';
 import { BOWL_HOST, BOWL_LINES } from '../../src/data/bowling';
 import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
 import { ABECE_SAYS, BEE_HOST, BEE_LEVELS, BEE_ROBIN, BEE_TALK, LETTER_SAY } from '../../src/data/beeWords';
+import { CHATS } from '../../src/data/chats';
 import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
 import { PHOTO_CHEESE, PHOTO_FACES, PHOTO_FRAMES, PHOTO_LIGHTS, PHOTO_POSES, PHOTO_WORDS } from '../../src/data/photo';
 import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
@@ -33,6 +34,7 @@ import { PROPS } from '../../src/data/stories/props';
 import { plainText, storyText, textSegs, unnamedText } from '../../src/data/stories/read';
 import type { StoryBody, StoryMeta } from '../../src/data/stories/types';
 import { SPECIES_WORDS } from '../../src/data/stories/words';
+import { rightOrders, sentence, unnamed } from '../../src/ui/screens/chat/deal';
 import { INVITE_LINES } from '../../src/ui/screens/lesson/text';
 import { PHOTO_FILTERS } from '../../src/ui/screens/photo/filters';
 import * as spoken from '../../src/ui/spoken';
@@ -127,6 +129,19 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
     say('regalo', [...d.giftLoved, ...d.giftLiked]); say('animo', [...d.cheerTodo, ...d.cheerDone]);
     say('comun', [spoken.talkIntro(def.name), spoken.TALK_HELLO, ...spoken.WAVE_BACK, ...Object.values(spoken.GIFT_DEFAULT), spoken.GIFT_ALREADY, spoken.GIFT_EMPTY]);
     say('invita', INVITE_LINES);
+  }
+
+  // Pláticas en inglés: what the friend says, and what the player's character answers. Made with the natural voice's friends
+  // (natural_voice.py), so `from` starts with "platica": leave them out of what is recorded in a studio (--skip platica)
+  for (const c of CHATS.list) {
+    const say = (text: string, who: string): void => add('amigos', `platica:${c.id}`, 'en', text, who, unnamed(text));
+    for (const l of [c.hello, c.bye]) say(l.en, c.npc);
+    for (const t of c.turns) {
+      say(t.ask.en, c.npc);
+      if (t.kind === 'build') { say(t.back.en, c.npc); for (const w of rightOrders(t)) say(sentence(w, t.end), 'you'); }
+      else for (const o of t.options) say(o.back.en, c.npc);
+      if (t.kind === 'say') for (const o of t.options) say(o.en, 'you');
+    }
   }
 
   // Escondidas: Miss Robin counts and gives the hints in English; each friend has a word on being found

@@ -121,7 +121,7 @@ export const LESSON_THINGS: Readonly<Record<string, LessonThing>> = {
   picnic_table: item('ga_picnic', 'picnic table', 'mesa de picnic'), blanket: item('ga_blanket', 'blanket', 'mantel'), treehouse: item('ga_treehouse', 'treehouse', 'casita del árbol'),
   well: item('ga_well', 'well', 'pozo'), windmill: item('ga_windmill', 'windmill', 'molino'), wheelbarrow: item('ga_wheelbarrow', 'wheelbarrow', 'carretilla'), scarecrow: item('ga_scarecrow', 'scarecrow', 'espantapájaros'),
   vegetables: item('ga_veggies', 'vegetables', 'verduras'), campfire: item('ga_campfire', 'campfire', 'fogata'), street_lamp: item('ga_lamp', 'street lamp', 'farol'), beehive: item('ga_beehive', 'beehive', 'colmena'),
-  dog_house: item('ga_pethouse', 'dog house', 'casa del perro'), rock: made('wo_rock', 'rock', 'piedra'), log: made('wo_log', 'log', 'tronco'), stump: made('wo_stump', 'tree stump', 'tocón'),
+  dog_house: item('ga_pethouse', 'doghouse', 'casa del perro'), rock: made('wo_rock', 'rock', 'piedra'), log: made('wo_log', 'log', 'tronco'), stump: made('wo_stump', 'tree stump', 'tocón'),
   mushrooms: made('mushrooms', 'mushrooms', 'hongos'), reeds: made('reeds', 'reeds', 'juncos'),
   // ── small things of the islands ──
   apple: item('f_apple', 'apple', 'manzana'), banana: item('f_banana', 'banana', 'plátano'), orange: item('f_orange', 'orange', 'naranja'), strawberry: item('f_strawberry', 'strawberry', 'fresa'),
@@ -171,8 +171,8 @@ export const LESSON_THINGS: Readonly<Record<string, LessonThing>> = {
   tummy: part('tummy', 'tummy', 'panza'), arms: part('arms', 'arms', 'brazos'), arm: part('arm', 'arm', 'brazo'), hands: part('hands', 'hands', 'manos'), hand: part('hand', 'hand', 'mano'),
   legs: part('legs', 'legs', 'piernas'), leg: part('leg', 'leg', 'pierna'), feet: part('feet', 'feet', 'pies'), foot: part('foot', 'foot', 'pie'), tail: part('tail', 'tail', 'cola'),
   // ── the basics: more clothes, and the bathroom (src/engine/models/lesson/base_things.ts) ──
-  pants: made('wo_pants', 'pants', 'pantalón'), skirt: made('wo_skirt', 'skirt', 'falda'), gloves: made('wo_gloves', 'gloves', 'guantes'), jacket: item('o_jacket', 'jacket', 'chamarra'), coat: item('o_coat_sky', 'coat', 'abrigo'), scarf: item('o_scarf_rainbow', 'scarf', 'bufanda'),
-  pajamas: item('o_pajama_stripes', 'pajamas', 'pijama'), sandals: item('o_sandals_sand', 'sandals', 'sandalias'), sunglasses: item('o_shades_sea', 'sunglasses', 'lentes de sol'), watch: made('wo_watch', 'watch', 'reloj de pulsera'),
+  pants: made('wo_pants', 'pants', 'pantalón'), skirt: made('wo_skirt', 'skirt', 'falda'), gloves: made('wo_gloves', 'gloves', 'guantes'), jacket: item('o_jacket', 'jacket', 'chamarra'), coat: item('o_coat_sky', 'coat', 'abrigo'), scarf: made('wo_scarf', 'scarf', 'bufanda'),
+  pajamas: item('o_pajama_stripes', 'pajamas', 'pijama'), sandals: made('wo_sandals', 'sandals', 'sandalias'), sunglasses: item('o_shades_sea', 'sunglasses', 'lentes de sol'), watch: made('wo_watch', 'watch', 'reloj de pulsera'),
   bathtub: made('wo_bathtub', 'bathtub', 'tina'), toilet: made('wo_toilet', 'toilet', 'excusado'), towel: made('wo_towel', 'towel', 'toalla'), teeth: group('teeth', 'dientes', [{ is: 'tooth', x: -0.27, turn: -8 }, { is: 'tooth', x: 0.27, turn: 8 }], { yaw: 0.02 }), tooth: made('wo_tooth', 'tooth', 'diente'),
   // ── the basics: short words that are easy to draw ──
   bone: made('wo_bone', 'bone', 'hueso'), cube: made('wo_cube', 'cube', 'cubo'), pen: made('wo_pen', 'pen', 'pluma', { held: true }), pot: made('wo_pot', 'pot', 'olla'), map: made('wo_map', 'map', 'mapa', { held: true }), web: made('wo_web', 'web', 'telaraña'),

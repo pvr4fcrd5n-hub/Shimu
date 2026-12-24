@@ -24,7 +24,7 @@ import { rolldown } from 'rolldown';
 
 const VOICES = {
   es: ['Ximena', 'Regina', 'Azucena', 'Jimena', 'Danae', 'Rebeca', 'Lalo', 'Nico', 'Leonel', 'Aldo', 'Ulises', 'Yael'],
-  en: ['Zoey', 'Harper', 'Easton'],
+  en: ['Zoey', 'Harper', 'Easton', 'Juniper', 'Everly', 'Hadley', 'Delia', 'Micah', 'Trevor', 'Russell', 'Miles'],
 };
 const PARTS = 3, LIMIT = 25 * 1024 * 1024;
 

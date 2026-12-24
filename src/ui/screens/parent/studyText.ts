@@ -5,7 +5,7 @@
  * what was practised, how it is going, what comes next. Never a word that judges the child.
  */
 import type { ParentReport, SkillProgress } from '../../../core/learning/api';
-import type { LibraryInfo } from '../../../core/selectors';
+import type { ChatsInfo, LibraryInfo } from '../../../core/selectors';
 import type { PackId, ProfileStage, SubjectId } from '../../../core/types';
 
 export const SUBJECT_NAME: Record<SubjectId, string> = {
@@ -250,3 +250,6 @@ export function booksLine(b: LibraryInfo): string {
     last ? `El más reciente: «${last.title}».` : '',
   ].filter(Boolean).join(' ');
 }
+
+/** The chats in English in one line: the stamps of the passport. */
+export const chatsLine = (c: Pick<ChatsInfo, 'stamps' | 'list'>): string => `Pláticas en inglés: ${c.stamps} de ${c.list.length} ${c.list.length === 1 ? 'sello' : 'sellos'}.`;

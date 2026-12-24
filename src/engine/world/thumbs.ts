@@ -240,7 +240,7 @@ export class Thumbs {
   private async fromLesson(req: ThumbRequest & { kind: 'thing' | 'picture' }): Promise<string> {
     const art = this.art = await (this.lesson ??= import('../lesson').catch((e: unknown) => { this.lesson = null; throw e; }));
     if (req.kind === 'thing') {
-      const known = art.sameAs(req.is, req.size);
+      const known = (req.n ?? 1) > 1 || req.color ? null : art.sameAs(req.is, req.size); // several of them, or painted, are never the item's own picture
       if (known) return this.request(known);
       if (!art.LESSON_THINGS[req.is]) return '';
     }
@@ -355,6 +355,7 @@ export class Thumbs {
         this.bare.set(this.species, bare);
       }
       wearParts(critter, { [piece.slot]: req.item });
+      if (piece.slot === 'back') critter.tuckTail(); // (it would stand in front of what is shown)
       settle();
       obj = critter.root;
       const sc = critter.def.scale, hover = critter.def.hover ?? 0;
@@ -448,12 +449,14 @@ export class Thumbs {
       dispose = () => obj.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
     } else if (req.kind === 'thing') {
       // a thing of the lessons, as big as it fits: measured by its own points, so round and thin things fill the frame too
-      const t = this.art!.thingObject(req.is, { shadows: false });
+      const many = (req.n ?? 1) > 1 || !!req.color, set = many ? this.art!.thingSet(req.is, req.n, req.color, false) : null;
+      const t = many ? set?.first : this.art!.thingObject(req.is, { shadows: false });
       if (!t) return null;
-      obj = t.obj; dispose = t.dispose;
+      obj = set?.obj ?? t.obj; dispose = set?.dispose ?? t.dispose;
       const yaw = t.model.thumb?.yaw ?? 0.45, pitch = 0.26, fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = new THREE.Vector3().crossVectors(fwd, right), v = new THREE.Vector3();
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z1 = -Infinity;
+      if (set && set.obj.children.length > 2) this.art!.asOnADie(set, right, up);
       obj.updateMatrixWorld(true);
       const measure = (from: number, to = Infinity): void => obj!.traverse(o => {
         const m = o as THREE.Mesh, P = m.isMesh ? m.geometry.getAttribute('position') : null;

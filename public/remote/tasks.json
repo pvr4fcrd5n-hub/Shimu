@@ -177,6 +177,14 @@
       "title": "Books and a tiny hive!",
       "body": "Hello! ¡Hola! Tula hizo lugar en la Biblioteca Mágica para un estante de cuentos en inglés. Escoge uno y ábrelo: yo te escucho desde el cojín. ¿No entiendes una página? Toca «¿Qué dice?» y te lo dice en español. ¡Y hay más! Junto al estanque hay una colmena chiquitita. Ahí vive Abecé, una abejita que adora las letras. ¡Bzz! Ve a saludarla y deletrea palabras con ella. Te dejo una cajita. See you soon!",
       "gift": { "boxes": ["small"] }
+    },
+    {
+      "id": "novedades-24",
+      "to": "all",
+      "from": "Miss Robin",
+      "title": "Say hi to your friends!",
+      "body": "Hello! ¡Hola! ¿Sabes qué? Tus amigos de las islas ya dicen cosas en inglés. Busca a quien tenga un letrero que dice «Hi!» y toca «En inglés». Te harán preguntas, te pedirán cosas ¡y hasta que brinques! ¡Contesta como puedas! Si te equivocas, no pasa nada: nos reímos y seguimos platicando. Ah, y te hice un pasaporte. Cada plática te deja un sello. ¿De quién será el primero? Te dejo una cajita. See you soon!",
+      "gift": { "boxes": ["small"] }
     }
   ]
 }

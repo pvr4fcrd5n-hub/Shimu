@@ -547,7 +547,8 @@ export function runScenario(sc: Scenario, seed: number): RunResult {
     // ── fiesta, siblings ──
     const f = sel.fiesta(S(), env(), pid);
     if (f.canHitPinata) ok(A.hitPinata(), 'pinata');
-    if (f.rosca) ok(A.cutRosca(), 'rosca');
+    const bread = sel.rosca(S(), env(), pid);
+    if (bread?.open && !bread.today) ok(A.shareRosca({ tops: [], found: bread.lucky }), 'rosca');
     if (others.length) {
       for (const to of spec.carinitoAll ? others : [others[d % others.length]]) {
         const c = A.sendCarinito(to, d);

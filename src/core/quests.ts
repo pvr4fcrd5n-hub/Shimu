@@ -14,6 +14,7 @@ import { grantReward } from './economy';
 import { storyEvent } from './campaignStep';
 import { emptyDay } from './save/defaults';
 import { grapesLetters } from './grapes';
+import { roscaLetters } from './rosca';
 import { startNowKey } from './learning/wait';
 import { boostCount, boostWish, cleanBoost, cleanBoostLessons } from './learning/boost';
 import { answeredOn } from './learning/session';
@@ -764,6 +765,7 @@ export function ensureDay(save: SaveFile, ctxIn: Ctx, profileId: ProfileId): Res
   syncDaySummary(p);
   ctx.emit({ type: 'new_day', profile: p.id, day: today });
   grapesLetters(save, ctx, p.id);
+  roscaLetters(save, ctx, p.id);
   return ok({ rolled: true });
 }
 

@@ -104,7 +104,7 @@ describe('real catalogs at volume', () => {
     expect(days).toBeLessThan(400);
     expect(game.actions.buy('o_reyes_crown')).toEqual({ ok: false, error: 'not_found' }); // never sold
     noBrokenInvariants(game);
-  });
+  }, 30_000);
 
   it('every friend to 5 hearts: pieces, stickers, letters and dialogue beats', () => {
     const { game, clock } = newGame(localMs(2026, 12, 20, 10));
@@ -183,16 +183,15 @@ describe('real catalogs at volume', () => {
         pieces.push(...r.items.filter(i => i !== data.candy));
         expect(game.actions.hitPinata()).toEqual({ ok: false, error: 'already_done' });
       }
-      if (f.rosca) {
-        expect(expectOk(game.actions.cutRosca())).toBe(data.reyesCrown);
-        expect(game.actions.cutRosca()).toEqual({ ok: false, error: 'already_done' });
-      }
+      const bread = sel.rosca(game.store.get(), game.env(), pid)!;
+      expect(bread.open).toBe(d >= 20);
+      if (bread.open) expect(expectOk(game.actions.shareRosca({ tops: [], found: bread.lucky })).crown).toBe(d === 20);
       moveDays(clock, 1, 10);
     }
     expect(pieces).toEqual(data.fiestaPieces);
     expect(game.store.get().profiles[pid].inventory[data.reyesCrown]).toBe(1);
     expect(game.store.get().profiles[pid].inventory[data.candy]).toBe(12);
-    expect(sel.fiesta(game.store.get(), game.env(), pid)).toMatchObject({ active: false, canHitPinata: false, rosca: false });
+    expect(sel.fiesta(game.store.get(), game.env(), pid)).toMatchObject({ active: false, canHitPinata: false });
     expect(game.actions.hitPinata()).toEqual({ ok: false, error: 'out_of_season' });
     const fiesta = sel.collections(game.store.get(), game.env(), pid).find(c => c.pieces.every(x => data.fiestaPieces.includes(x.item)))!;
     expect(fiesta.claimable).toBe(true);

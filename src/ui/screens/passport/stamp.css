@@ -1,0 +1,67 @@
+/* The stamps of the Pasaporte de inglés. The ink has the colour of its level. */
+.s-stamp {
+  display: inline-block;
+  flex: none;
+  color: #5a48b8;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.s-stamp.is-l2 { color: #13818c; }
+.s-stamp.is-l3 { color: #c23f6d; }
+.s-stamp.is-gold { color: #c98a17; }
+.s-stamp svg { display: block; overflow: visible; }
+.s-stamp__words text {
+  font: 700 19px/1 var(--font-display);
+  letter-spacing: 1.4px;
+  text-anchor: middle;
+}
+.s-stamp__words .is-name { font-size: 15.500px; letter-spacing: 1.8px; }
+.s-stamp__words .is-date { font-size: 13.500px; letter-spacing: 1px; }
+
+.s-stampfall { position: relative; display: inline-block; flex: none; }
+.s-stampfall .s-stamp { position: absolute; left: 0; top: 0; }
+.s-stampfall.is-wait .s-stamp, .s-stampfall.is-down .s-stamp { opacity: 0; }
+.s-stampfall__tool {
+  position: absolute;
+  left: 50%;
+  bottom: 24%;
+  width: 92%;
+  height: auto;
+  margin-left: -46%;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 10px 10px rgb(var(--shadow-rgb) / 0.28));
+  opacity: 0;
+  pointer-events: none;
+}
+.s-stampfall.is-down .s-stampfall__tool { animation: stamp-down 0.23s cubic-bezier(0.55, 0, 0.9, 0.5) both; }
+.s-stampfall.is-up .s-stampfall__tool { animation: stamp-up 0.62s cubic-bezier(0.3, 0.1, 0.3, 1) both; }
+.s-stampfall__ring {
+  position: absolute;
+  left: 4%;
+  top: 4%;
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+  border: 4px solid #cfc4f4;
+  opacity: 0;
+  pointer-events: none;
+}
+.s-stampfall.is-up .s-stampfall__ring { animation: stamp-ring 0.5s ease-out both; }
+@keyframes stamp-down {
+  from { opacity: 0; transform: translateY(-120%) rotate(-7deg); }
+  30% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes stamp-up {
+  0% { opacity: 1; transform: scale(1.09, 0.84); }
+  26% { opacity: 1; transform: scale(1.02, 0.95); }
+  46% { opacity: 1; transform: translateY(-6%); }
+  100% { opacity: 0; transform: translateY(-96%) rotate(9deg); }
+}
+@keyframes stamp-ring {
+  from { opacity: 0.9; transform: scale(0.86); }
+  to { opacity: 0; transform: scale(1.34); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-stampfall__tool, .s-stampfall__ring { display: none; }
+}

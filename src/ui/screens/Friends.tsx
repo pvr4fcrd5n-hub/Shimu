@@ -6,6 +6,7 @@ import { friendList, type FriendInfo } from '../../core/selectors';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfileId, useSave, useThumb } from '../app/context';
 import { AvatarFrame, Hearts, Icon, ItemTile, Panel, cx, type Tone } from '../kit';
+import { PassportDoor } from './passport/Door';
 import './Friends.css';
 
 const TONES: Tone[] = ['berry', 'sky', 'leaf', 'honey', 'lilac', 'peach', 'coral'];
@@ -27,6 +28,7 @@ function FriendsScreen({ close }: ScreenComponentProps<'friends'>) {
       {!met.length && (
         <p class="s-friends__intro"><Icon name="hand" size={30} /><span>¡Ve a saludar a quien veas en la isla! Así se hacen amigos.</span></p>
       )}
+      {met.length > 0 && <PassportDoor />}
       {met.length > 0 && (
         <section class="s-friends__section" aria-label="Tus amigos">
           <div class="s-friends__grid">

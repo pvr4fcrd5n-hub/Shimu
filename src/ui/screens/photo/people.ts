@@ -37,7 +37,7 @@ export function people(save: SaveFile, env: SelectorEnv, pid: ProfileId): Person
 }
 
 /** Places that say little about where one is: only when nothing better is near. */
-const SMALL = new Set(['questboard', 'mailbox', 'games', 'hide', 'race', 'maps', 'fishing', 'uvas', 'pinata', 'rosca', 'aguas', 'chimes', 'geodes', 'bowling']);
+const SMALL = new Set(['questboard', 'mailbox', 'games', 'hide', 'race', 'maps', 'fishing', 'uvas', 'pinata', 'rosca', 'reyes', 'aguas', 'chimes', 'geodes', 'bowling']);
 const NAMELESS = new Set(['plot', 'tree', 'bench']);
 /** Where people take photos: they win over a shop at the same distance. */
 const SIGHTS = new Set(['none', 'lighthouse', 'telescope', 'wheel', 'library']);

@@ -151,8 +151,8 @@
   box-shadow: 0 5px 0 var(--tone-face), inset 0 0 0 3px rgb(255 255 255 / 0.7);
 }
 
-/* a fiesta piece / the crown */
-.s-fst__piece, .s-fst__crown {
+/* a fiesta piece */
+.s-fst__piece {
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -168,8 +168,7 @@
   overflow: hidden;
   animation: k-enter var(--dur-4) var(--ease-out) 0.35s both;
 }
-.s-fst__crown { background: var(--c-honey-soft); box-shadow: inset 0 0 0 3px var(--c-honey); animation-delay: 0s; }
-.s-fst__piece > .s-ppl__pic, .s-fst__crown > .s-ppl__pic { grid-area: pic; position: relative; z-index: 1; }
+.s-fst__piece > .s-ppl__pic { grid-area: pic; position: relative; z-index: 1; }
 .s-fst__pieceText { grid-area: text; align-self: end; }
 .s-fst__act { grid-area: act; position: relative; align-self: start; display: flex; }
 .s-fst__rays {
@@ -264,22 +263,6 @@
   margin-top: var(--sp-2);
   animation: k-enter var(--dur-4) var(--ease-out) both;
 }
-.s-fst--rosca.is-cut .s-fst__table, .s-fst--rosca.is-done .s-fst__table { width: min(100%, 280px); }
-.s-fst--rosca.is-off .s-fst__table .s-fart { filter: saturate(0.4); opacity: 0.6; }
-.s-fst__cover {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  margin: -48px 0 0 -48px;
-  border-radius: 50%;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-1), 0 5px 0 var(--c-lilac);
-}
-.s-fst--rosca .s-fst__say { font-size: var(--fs-xl); }
 
 @media (max-width: 520px) {
   .s-fst__stage { height: 260px; }
@@ -287,7 +270,7 @@
   .s-fst__bead.is-gift { width: 34px; height: 34px; }
   .s-fst__bead { width: 13px; height: 13px; }
   .s-fst__big { font-size: var(--fs-xl); }
-  .s-fst__piece, .s-fst__crown { grid-template-areas: "pic text" "act act"; column-gap: var(--sp-3); padding: var(--sp-3); }
+  .s-fst__piece { grid-template-areas: "pic text" "act act"; column-gap: var(--sp-3); padding: var(--sp-3); }
   .s-fst__act { justify-content: center; }
   .s-fst__pieceText { align-self: center; }
   .s-fst__act > .k-btn { flex: 1 1 auto; }

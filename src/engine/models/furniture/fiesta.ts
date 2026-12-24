@@ -4,6 +4,7 @@ import { Geo } from '../../kit/geo';
 import { MAT } from '../../kit/material';
 import { TAU, damp } from '../../kit/math';
 import { defineModels, type Model, type Params } from '../types';
+import { DOLLS, keepsake } from '../reyesBits';
 import { INK, colorP, grad2, lighten, mix, shade } from '../props/common';
 
 /**
@@ -83,4 +84,10 @@ function moonClock(p: Params): Model {
   };
 }
 
-defineModels({ fu_moon_clock: moonClock });
+/** The porcelain doll of the Rosca de Reyes, in a tiny rosca of its own; which one it is goes by its blanket. */
+function roscaDoll(p: Params): Model {
+  const n = Math.max(0, DOLLS.findIndex(d => d.wrap === colorP(p, 'c0', DOLLS[0].wrap))) as 0 | 1 | 2;
+  return { ...keepsake(n), radius: 0.18, thumb: { y: 0.17 } };
+}
+
+defineModels({ fu_moon_clock: moonClock, fu_rosca_doll: roscaDoll });

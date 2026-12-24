@@ -137,6 +137,9 @@ export const OUTFIT_MODELS: readonly OutfitModel[] = [
   { id: 'camera_toy', slot: 'hand', es: 'cámara de juguete', colors: ['cámara', 'tapa', 'botón'] },
   // ── Abecé's prizes ──
   { id: 'wand_honey', slot: 'hand', es: 'palito de miel, de madera, con miel que escurre', colors: ['madera', 'miel'] },
+  { id: 'tag_luggage', slot: 'neck', es: 'listón con etiqueta de equipaje y avioncito', colors: ['listón', 'etiqueta', 'avión'] },
+  { id: 'hat_aviator', slot: 'head', es: 'gorro de aviador con orejeras y gafas', colors: ['cuero', 'borreguito', 'gafas'] },
+  { id: 'pack_suitcase', slot: 'back', es: 'maletita con calcomanías para llevar en la espalda', colors: ['maleta', 'cuero', 'hebillas'] },
   { id: 'pack_honeypot', slot: 'back', es: 'mochila que es un tarro de miel con tapa', colors: ['tarro', 'miel', 'correas'] },
   { id: 'crown_comb', slot: 'head', es: 'corona de celditas de panal con gotas de miel', colors: ['panal', 'miel'] },
   { id: 'slippers_claw', slot: 'feet', es: 'pantuflas con garritas', colors: ['pantufla', 'garras'] },
@@ -169,6 +172,7 @@ export const RIDE_MODELS: readonly OutfitModel[] = [
   { id: 'ride_carpet', slot: 'ride', es: 'alfombra que vuela', colors: ['tela', 'orilla', 'centro'] },
   { id: 'ride_bee', slot: 'ride', es: 'abejorro peludo', colors: ['pelo', 'rayas', 'alas'] },
   { id: 'ride_cloud', slot: 'ride', es: 'nube dormida', colors: ['arriba', 'abajo', 'mejillas'] },
+  { id: 'ride_suitcase', slot: 'ride', es: 'maleta con alas y hélice', colors: ['maleta', 'cuero', 'alas', 'etiqueta'] },
   { id: 'ride_moon', slot: 'ride', es: 'luna creciente', colors: ['luna', 'brillo', 'cojín'] },
 ];
 
@@ -430,6 +434,7 @@ export const FURNITURE_MODELS: readonly FurnitureModel[] = [
   F('fu_fiesta_tree', 'floor', 2, 2, 1.35, 'arbolito de fiesta con esferas, luces y estrella', 'holiday tree', ['árbol', 'esferas', 'estrella'], { glow: true }),
   F('fu_gifts', 'floor', 1, 1, 0.45, 'tres regalos apilados con listón', 'presents', ['caja', 'listón', 'caja 2']),
   F('fu_nochebuena', 'surface', 1, 1, 0.4, 'flor de nochebuena en maceta', 'poinsettia', ['maceta', 'flor', 'hojas']),
+  F('fu_rosca_doll', 'surface', 1, 1, 0.34, 'muñequito de porcelana con corona, parado en medio de una rosca chiquita', 'little doll', ['cobija', 'orilla', 'corona']),
   F('fu_pinata', 'floor', 1, 1, 1.2, 'piñata de estrella colgada de un soporte', 'piñata', ['piñata', 'picos', 'flecos']),
   // ── Cuarto de Castillo (src/engine/models/furniture/castle.ts) ──
   F('fu_bed_castle', 'floor', 2, 3, 1.5, 'cama de castillo: dos torres, dosel de media carpa con corona y piecera de almenas', 'castle bed', ['piedra', 'tela', 'cobija y techos'], { seat: true }),

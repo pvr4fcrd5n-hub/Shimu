@@ -97,6 +97,8 @@ life quests + island quests. A parent can still add study as a normal task ("Rep
 | leaving a game | **Terminar** | any time, nothing is lost |
 | the spelling bee | **La abejita que deletrea** | Isla Shimu, spot `sh_bee`; the bee is **Abecé** |
 | a level of it / its last game | **frasco** (of honey) / **Gran Concurso** | ten jars; the contest opens with all of them full |
+| a short chat in English / the button for it | **plática** / **En inglés** | with any friend; who has one for today wears a "Hi!" sign |
+| what it leaves / where they are kept | **sello** / **Pasaporte de inglés** | a page for each friend, three places on each |
 | the treasure hunt | **Mapas del tesoro** | Isla Shimu, spot `sh_maps`, with Capitán Brisa |
 | where he keeps them | **Mesa de mapas** | a barrel with a map on it, by his balloon |
 | going to look for it | **¡A buscar!** | the map rolls up into the small scroll |
@@ -282,8 +284,8 @@ garden plots, orchard, beach with pier, balloon deck.
 - **Globo**: fly to unlocked islands; locked ones show their star price; islands marked `soon`
   show as "Próximamente".
 - **Piñata** (fiesta season, Dec 16 – Jan 6): once a day per profile; pays pearls and a candy,
-  and on fixed hit counts a piece of the fiesta collection. On Jan 5–6 the Rosca de Reyes table
-  gives the Reyes crown once.
+  and on fixed hit counts a piece of the fiesta collection. From Jan 5 on, the Rosca
+  de Reyes has a chapter of its own below.
 - **Lumi**: follows the player, points to the suggested quest, gives the daily gift.
 
 NPC cast (original): Tula (tortoise, librarian), Miss Robin (robin, speaks simple English with
@@ -914,6 +916,23 @@ The party of the last night of the year, on the beach of Isla Shimu from Dec 31 
 
 Check: `node tools/play.mjs --port <p> --scenario tools/scenarios/uvas.mjs --out <dir> --stub` (`ONLY=night,again,older,clock,leave,season,parent,longest`).
 
+### La Rosca de Reyes
+
+Nana Coco's long table on the meadow across from the shops of Isla Shimu, from Jan 5 to Jan 10 (spot `sh_reyes`, service `reyes`, prop `reyes_table`). In the days of the fiesta before that, the little table `rosca_small` (spot `rosca`) stands by the plaza and only says
+when the Rosca comes. Rules: `src/core/rosca.ts` and `CONFIG.rosca`; toppings, dolls and words: `src/data/rosca.ts`; the screen: `src/ui/screens/Reyes.tsx`; the table: `src/engine/world/reyes.ts`; the sounds: `src/audio/sfxReyes.ts`, the track `reyes`.
+- **Adorn it**: 16 places, 8 toppings. A piece of 2 to 5 toppings that repeats all the way round is a pattern and is cheered (`patternOf`; 16 places are not whole threes or fives, so those may have one seam, where they began). «Sorpréndeme» fills
+  what is empty: it goes on with the pattern that can be seen, or makes one that agrees with what is there, and never changes what the player put (`surprise`).
+- **Equal parts**: the very first round is cut 2 → 4 → 8 on 16 marks; later the days take turns between that and 3 → 6 on 12. A wrong mark closes again and says why; after 2, or 9 s without a touch, the right ones glow.
+- **Three little dolls** in three different seats. The last bite always finds one: it is the player's when they have one; if not, somebody bites before them and there is still one in the bread as they bite (`roscaRound`).
+- **Luck** (`lucky`): the first round ever finds one; later half of the days, and always after two paid days without one. It depends on the player and the day alone: leaving and coming back changes nothing. The dolls come home in order (Sol, Luna,
+  Estrella). With the three at home one still turns up, for the joy of it.
+- **Pay**, once a day: 40 pearls, 25 XP, a sticker, 2 slices to share and the Corona de Reyes (once ever) on the first day of each year; 10 pearls on the others; and the doll. It can be played again as often as one likes, without pay.
+- **The table remembers**: until the season ends the bread stands there the way this player adorned it last, already cut on the days it was shared.
+- **Letters**, once a year each, signed Nana Coco: the invitation (from Jan 5, to who has not come yet) and, from Feb 2 to Feb 15, 4 tamales to give to friends, to who shared a rosca that January.
+- **Saved** in `profile.stats`: `roscaYear`, `roscaDays`, `roscaDry`, `roscaTops` (one digit in base 9 for each place), `roscaInvited`, `roscaTamales`; and the daily counter `rosca`. The flag `roscaDone` is from the Rosca of before (that player got the crown there).
+
+Try it: `await __shimu.dev.rosca()` (with `?debug=1`): Jan 6 at 17:00, at the table, with the game open.
+
 ### La abejita que deletrea
 
 Abecé, a small round bee, spells English words with Miss Robin (Isla Shimu, spot `sh_bee`, service `bee`). Rules: `src/core/bee.ts` and `CONFIG.bee`; the words, the names of the letters
@@ -948,6 +967,21 @@ and what Miss Robin says: `src/data/beeWords.ts`; the sounds: `src/audio/sfxBee.
 - **Voices**: the words, the names of the letters and Abecé's two lines are the narrator's in English; "Listen!", "Spell it!" and "Well done!" are Miss Robin's.
 - **Aventura**: Deletrea con Abecé (`q_visit_bee`), a visit to `sh_bee` with Miss Robin: counted when the child opens the game.
 - **Saved** in `profile.stats` and the per-day markers: `game:bee` (jars full, and the day), `bee` (rounds won, the contest's too), `bee:star:<level>` and `bee:contest` (best stars).
+
+### Pláticas en inglés
+
+A friend says something in English and the player answers: with words, with a thing, with a movement or by building the sentence. Rules: `src/core/chats.ts`, `CONFIG.chats`; the chats: `src/data/chats/` (how to write one: docs/CHATS.md);
+the screens: `src/ui/screens/Chat.tsx` and `Passport.tsx`.
+- **39 chats**, three for each of the 13 friends (1 "Para empezar", 2 "Libro 1", 3 "Libro 2"), five turns each. A chat opens once every lesson in its `needs` was begun (its cards were seen); `grande` has them all from the start.
+- **The "Hi!" sign**: two friends a day at most, on islands the player can go to: the first open chats without a stamp, and when all have one, two old ones, others each day. Once chosen they stay all day; while there are fewer than two, a chat that opens
+  joins them at once. Any other sign goes first over the same friend, and the "Hi!" goes when that chat was had.
+- **Any open chat, any time**: talking to that friend ("En inglés") or from the passport.
+- **Nothing can be lost.** A wrong answer gets a kind, funny line and the same question again without it; after two the good one glows. No clock. Leaving half-way costs and pays nothing.
+- **It pays** 12 pearls, 10 XP and 3 friendship points the first time it is had to its end, and leaves its stamp, in gold ink with one miss at most (a later time can turn it gold; it never goes back). One of today's two, had again: 3 pearls and 3 XP,
+  once that day. Any other time it pays nothing.
+- **Pasaporte de inglés**: so many stamps bring a thing (`ChatCatalog.prizes`, src/data/chats/index.ts), once each, never sold. One that was missed because it was added later comes with the next chat.
+- **Parents** see "Pláticas en inglés: 5 de 39 sellos." in Zona de papás → Estudio, from the first stamp.
+- **Saved** in `profile.stats`: `chat:<id>` (times), `chat:gold:<id>`, `chat:day:<id>` (the last day it was had), `chat:pick:<id>` (the last day its place among the two was kept), `chat:prize:<item>`. Days are numbers, since 1970.
 
 ### Modo foto
 

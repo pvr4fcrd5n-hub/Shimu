@@ -349,6 +349,29 @@ export const hum: Instrument = (ctx, dest, o) => {
   return end;
 };
 
+/** A guitar with nylon strings, plucked with the thumb: round and dark, the string brighter for an instant, and it rings on. */
+export const nylon: Instrument = (ctx, dest, o) => {
+  const v = new Voice(ctx, dest, o.gain, o.pan), t = o.time, ring = Math.max(0.6, Math.min(1.7, o.dur + 0.8));
+  const lp = v.filter('lowpass', 1400, 0.6), g = v.gainNode(), end = strike(g.gain, t, 0.5, 0.005, ring);
+  lp.frequency.setValueAtTime(Math.min(o.freq * 5.5, 3400), t); lp.frequency.exponentialRampToValueAtTime(Math.max(o.freq * 1.5, 260), t + 0.16);
+  v.osc('sawtooth', o.freq, t, end).connect(lp); lp.connect(g); g.connect(v.out);
+  const body = v.gainNode(); strike(body.gain, t, 0.6, 0.006, ring * 0.85);
+  v.osc('triangle', o.freq * 1.0015, t, end).connect(body); body.connect(v.out);
+  // the box of the guitar answers, very short
+  const box = v.gainNode(); strike(box.gain, t, 0.12, 0.004, 0.09);
+  v.osc('sine', Math.min(o.freq, 196), t, t + 0.12).connect(box); box.connect(v.out);
+  return end;
+};
+
+/** A small accordion that breathes: two reeds a hair apart, so they shimmer, with their edges rounded off. */
+export const bellows: Instrument = (ctx, dest, o) => {
+  const v = new Voice(ctx, dest, o.gain, o.pan), t = o.time, g = v.gainNode(), end = swell(g.gain, t, 1, 0.28, 0.75, o.dur, 0.32), lp = v.filter('lowpass', Math.min(1700, o.freq * 4.5), 0.4);
+  for (const [cents, amp] of [[-5, 0.4], [6, 0.34]] as const) { const r = v.gainNode(); r.gain.value = amp; v.osc('sawtooth', o.freq, t, end, cents).connect(r); r.connect(lp); }
+  const deep = v.gainNode(); deep.gain.value = 0.35; v.osc('sine', o.freq, t, end).connect(deep); deep.connect(lp);
+  lp.connect(g); g.connect(v.out);
+  return end;
+};
+
 // ───────────────────────────── percussion ─────────────────────────────
 
 /** Wire brushes on a small drum: a soft "ch" with no edge. `dur` is how long the stroke is. */
@@ -479,7 +502,7 @@ export function audioClockTimer(ctx: BaseAudioContext, at: number, onEnd: () => 
 }
 
 export const INSTRUMENTS = {
-  musicBox, marimba, glock, softPluck, pad, softBass, flute, shaker, woodblock, softKick, reed, hum, brushes,
+  musicBox, marimba, glock, softPluck, pad, softBass, flute, shaker, woodblock, softKick, reed, hum, brushes, nylon, bellows,
 } as const;
 
 export type InstrumentName = keyof typeof INSTRUMENTS;

@@ -18,8 +18,9 @@ import { AguaShow } from '../engine/world/aguas';
 import { AGUA_FLAVORS } from '../data/aguas';
 import { NPC_LIST } from '../data/npcs';
 import { GrapeShow } from '../engine/world/uvas';
+import { RoscaShow } from '../engine/world/reyes';
 import { tiltOf, type SpotShow } from '../engine/world/spotShow';
-import type { AguaCue, GeodeCue } from '../engine/api';
+import type { AguaCue, GeodeCue, RoscaCue } from '../engine/api';
 
 type Script = [number, unknown][];
 function params0(k: string): string | null { return new URLSearchParams(location.search).get(k); }
@@ -29,7 +30,25 @@ const hit = (by: number, k: number): GeodeCue => ({ op: 'hit', by, k });
 const JARS: AguaCue = { op: 'set', jars: (['sandia', 'limon', 'mango', 'uva'] as const).map(f => ({ flavor: f, color: AGUA_FLAVORS[f].color, light: AGUA_FLAVORS[f].light })), guests: [{ npc: 'tula' }, { npc: 'tito' }, { npc: 'luna' }], glass: new URLSearchParams(location.search).get('glass') ?? 'clasico' };
 const FILL: [number, AguaCue][] = [[0.1, JARS], [0.3, { op: 'come' }], [2.4, { op: 'glass', parts: 4, line: true }], [2.5, { op: 'hold', on: true }], [3.2, { op: 'open', n: 0 }], [3.9, { op: 'close' }], [4.8, { op: 'open', n: 2 }], [5.7, { op: 'close' }]];
 const EXTRAS: AguaCue = { op: 'put', ice: 3, slices: 1, straw: true, umbrella: true }, SERVED: [number, AguaCue][] = [[0, { op: 'serve', ok: true }], [3.4, { op: 'pay', n: 4 }], [5.2, { op: 'leave' }]];
+/** The Rosca: a bread adorned in a pattern (or `&tops=` sixteen characters, 0 = nothing), and who comes. */
+const TOPS = (['cherry', 'sugar', 'green', 'pink'] as const), ADORNED = Array.from({ length: 16 }, (_, i) => TOPS[i % 4]!), WHO = ['coco', 'tula', 'castor', 'luna', 'robin', 'tito', 'mimi'].map(npc => ({ npc }));
+const BREAD = (cuts: number[], of = 16): RoscaCue => ({ op: 'bread', tops: ADORNED, cuts, of }), GUESTS = (n: number): RoscaCue => ({ op: 'guests', who: WHO.slice(0, n) as never }), EIGHT = BREAD([0, 2, 4, 6, 8, 10, 12, 14]);
 const SCRIPTS: Record<string, Record<string, Script>> = {
+  reyes: {
+    masa: [[0, { op: 'dough', tops: ADORNED.map((t, i) => (i < 9 ? t : null)) }], [0.3, { op: 'top', at: 9, top: 'orange' }], [0.55, { op: 'top', at: 10, top: 'fig' }], [0.8, { op: 'top', at: 11, top: 'nut' }], [1.05, { op: 'top', at: 12, top: 'red' }]],
+    cruda: [[0, { op: 'dough', tops: ADORNED }]],
+    esconde: [[0, { op: 'dough', tops: ADORNED }], [0.2, { op: 'hide', dolls: 3 }]],
+    hornea: [[0, { op: 'dough', tops: ADORNED }], [0.2, { op: 'bake' }]],
+    pan: [[0, BREAD([])]],
+    marcas: [[-3.5, GUESTS(3)], [0, BREAD([0, 8])], [0.2, { op: 'marks', of: 16, glow: params0('glow') ? [4, 12] : [] }]],
+    corta: [[-3.5, GUESTS(1)], [0, BREAD([0])], [0.2, { op: 'marks', of: 16 }], [0.6, { op: 'cut', at: 8, of: 16, ok: true }]],
+    mal: [[-3.5, GUESTS(1)], [0, BREAD([0])], [0.2, { op: 'marks', of: 16 }], [0.6, { op: 'cut', at: 3, of: 16, ok: false }]],
+    llegan: [[0, BREAD([0, 4, 8, 12])], [0.2, GUESTS(7)]],
+    escoge: [[-3.5, GUESTS(7)], [0, EIGHT], [0.2, { op: 'choose' }]],
+    reparte: [[-3.5, GUESTS(7)], [0, EIGHT], [0.2, { op: 'mine', piece: 2 }]],
+    muerde: [[-8, GUESTS(7)], [-4.5, EIGHT], [-4.4, { op: 'mine', piece: 2 }], [0, { op: 'bite', seat: Number(params0('seat') ?? 2), doll: params0('doll') ? Number(params0('doll')) : null }]],
+    fiesta: [[-8, GUESTS(7)], [-4.5, EIGHT], [-4.4, { op: 'mine', piece: 2 }], [0, { op: 'party' }]],
+  },
   geodes: {
     new: [[0.4, G('ruby')]],
     hits: [[0.4, G('sapphire', 5)], [1.2, hit(10, 0.3)], [1.9, hit(10, 0.6)], [2.6, hit(5, 0.76)], [3.2, hit(1, 0.8)]],
@@ -69,15 +88,15 @@ const SCRIPTS: Record<string, Record<string, Script>> = {
 };
 
 export async function show(stage: Stage, params: URLSearchParams, extras: ((dt: number, t: number) => void)[]): Promise<void> {
-  const game = params.get('game') ?? 'geodes', aguas = game === 'aguas', uvas = game === 'uvas', def = ISLAND_DEFS[aguas ? 'coral' : uvas ? 'shimu' : 'numeros']!, isl = new Island(def), fx = new Particles();
+  const game = params.get('game') ?? 'geodes', aguas = game === 'aguas', uvas = game === 'uvas', reyes = game === 'reyes', def = ISLAND_DEFS[aguas ? 'coral' : uvas || reyes ? 'shimu' : 'numeros']!, isl = new Island(def), fx = new Particles();
   stage.scene.add(isl.group, fx.group);
   stage.sea.setIsland(isl.terrain.sdf, isl.terrain.half); stage.setSeaColors(def.colors.shallow, def.colors.deep, false, def.colors.glow);
-  const show: SpotShow & { cue(c: never): void } = (game === 'chimes' ? new ChimeShow(fx) : game === 'bowling' ? new BowlShow(fx) : aguas ? new AguaShow(fx) : uvas ? new GrapeShow(fx) : new GeodeShow(fx)) as never;
+  const show: SpotShow & { cue(c: never): void } = (game === 'chimes' ? new ChimeShow(fx) : game === 'bowling' ? new BowlShow(fx) : aguas ? new AguaShow(fx) : uvas ? new GrapeShow(fx) : reyes ? new RoscaShow(fx) : new GeodeShow(fx)) as never;
   stage.scene.add(show.group);
   const me = new Actor({ species: (params.get('sp') ?? 'gatito') as never, fur: '#FFE2C4', belly: '#FFF6EA', accent: '#F2A65A', eyes: 'sparkle' } as never, undefined, 1), coco = NPC_LIST.find(n => n.id === 'coco')!;
-  const robin = NPC_LIST.find(n => n.id === 'robin')!, he = uvas ? new Actor(robin.avatar, robin.outfit, 2) : aguas ? new Actor(coco.avatar, coco.outfit, 2) : new Actor({ species: 'armadillo', fur: '#F3CFB2', belly: '#FFF3E2', accent: '#8E9BE4', eyes: 'sparkle' } as never, undefined, 2);
+  const robin = NPC_LIST.find(n => n.id === 'robin')!, he = uvas ? new Actor(robin.avatar, robin.outfit, 2) : aguas || reyes ? new Actor(coco.avatar, coco.outfit, 2) : new Actor({ species: 'armadillo', fur: '#F3CFB2', belly: '#FFF3E2', accent: '#8E9BE4', eyes: 'sparkle' } as never, undefined, 2);
   stage.scene.add(me.critter.root, he.critter.root);
-  const id = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane', aguas: 'co_aguas', uvas: 'uvas_table' }[game] ?? 'la_bench', prop = isl.props.find(p => p.def.id === id)!, r = prop.def.rot ?? 0;
+  const id = { geodes: 'la_bench', chimes: 'la_chimes', bowling: 'la_lane', aguas: 'co_aguas', uvas: 'uvas_table', reyes: 'reyes_table' }[game] ?? 'la_bench', prop = isl.props.find(p => p.def.id === id)!, r = prop.def.rot ?? 0;
   const spot = { def: { id, service: 'none', x: prop.x, z: prop.z, r: 2 }, x: prop.x + Math.sin(r) * 1.9, y: prop.y, z: prop.z + Math.cos(r) * 1.9, r: 2, prop, active: true };
   me.place(spot.x - 0.6, spot.z + 0.4, Math.PI, isl); he.place(spot.x + 1.2, spot.z - 0.3, Math.PI, isl);
   show.enter(spot as never, isl, me, he);

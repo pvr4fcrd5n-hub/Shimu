@@ -110,8 +110,14 @@ export interface ScreenProps {
   aguas: Record<string, never>;
   /** Las doce uvas (bare, world mode 'spotgame'): the table on the beach, from Dec 31 to Jan 6. */
   uvas: Record<string, never>;
+  /** La Rosca de Reyes (bare, world mode 'spotgame'): the long table on the plaza, from Jan 5 to Jan 10. */
+  reyes: Record<string, never>;
   /** La abejita que deletrea (bare, world mode 'bee'): Abecé's jars, spelling, and how it went. `level`: start with that jar at once. Opened with `enterBee` (screens/abeja/enter.ts). */
   bee: { level?: number | 'concurso' };
+  /** Una plática en inglés (bare, world mode 'dialogue' with that friend): `id` = that one ("robin-1"); else the one this friend has for today, or its next. */
+  chat: { npc: NpcId; id?: string };
+  /** Pasaporte de inglés (full): a page for each friend with the stamps of the chats. `npc`: open at that page; `stamp`: the one that has just been won falls on it. */
+  passport: { npc?: NpcId; stamp?: string };
   /** El cuaderno del Faro (full): the story's chapters, its clues and the rainbow of the colours that came home. */
   story: Record<string, never>;
   /** One scene of the story (bare, world mode 'story'): the one that waits, or with `opening` Lumi's words that begin a chapter. */

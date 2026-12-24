@@ -330,7 +330,7 @@ export const FIESTA: ItemDef[] = set('col_fiesta', [
     { sources: ['event'], season: FIESTA_SEASON, desc: 'Con picos de colores, como la piñata de estrella.' }),
 ]);
 
-/** Given once by the Rosca de Reyes table (Jan 5–6). */
+/** Given once, with the first Rosca de Reyes that is shared (Jan 5–10). */
 export const REYES_CROWN: ItemDef = piece('o_reyes_crown', 'Corona de Reyes', 'hat_crown', [X.gold, P.berry], 3,
   { sources: ['event'], season: FIESTA_SEASON, desc: '¡Te salió en la rosca! Brilla como el 6 de enero.' });
 
@@ -478,6 +478,13 @@ export const BEE_PIECES: ItemDef[] = [
   piece('o_crown_comb', 'Corona de Panal', 'crown_comb', ['#FFC93C', '#FF9F2E'], 4, { sources: ['friend'], desc: 'Regalo de Abecé. Brilla por tus diez frascos llenos.' }),
 ];
 
+/** Pasaporte de inglés: for the 5th, the 13th and the 26th stamp (src/data/chats/index.ts). Never sold, never in a box. */
+export const PASSPORT_PIECES: ItemDef[] = [
+  piece('o_pass_tag', 'Gafete de Viaje', 'tag_luggage', ['#5FC4DA', '#7C6BD6', X.gold], 2, { sources: ['friend'], desc: 'Por tus primeros sellos. Dice: aquí viaja alguien que habla inglés.' }),
+  piece('o_pass_hat', 'Gorro de Aviador', 'hat_aviator', ['#B5714A', '#FFF1D9', '#8FD8F2'], 3, { sources: ['friend'], desc: 'Calientito por dentro, y con gafas para las nubes.' }),
+  piece('o_pass_case', 'Maletita Viajera', 'pack_suitcase', ['#5FC9C4', '#B5714A', X.gold], 3, { sources: ['friend'], desc: 'Cada calcomanía es de una plática que tuviste.' }),
+];
+
 /** What "El secreto del Faro" gives (src/data/campaign). Never sold, never in a box. */
 export const STORY_PIECES: ItemDef[] = [
   piece('o_camp_hat', 'Gorra de Detective', 'hat_detective', ['#D9B48A', '#A8744E', P.berry], 3, { sources: ['quest'], desc: 'Era de la tía Casilda de Tula. Resolvió el caso del queso perdido.' }),
@@ -501,5 +508,6 @@ export const OUTFITS: ItemDef[] = [
   ...SECRET_PIECES,
   ...GEODE_PIECES,
   ...BEE_PIECES,
+  ...PASSPORT_PIECES,
   ...STORY_PIECES,
 ];

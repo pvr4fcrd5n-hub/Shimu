@@ -9,7 +9,7 @@ import type { SpotService } from '../data/islandDef';
 import type { Feel, HiddenId, LightId, SceneCue, SparkId, Voice as StoryVoice } from '../data/campaign/types';
 import type { FamilyCast } from '../data/stories/family';
 import type { Story, StoryMeta } from '../data/stories/types';
-import type { FireShape } from '../data/schema';
+import type { ChatAct, ChatColor, ChatFeel, ChatThing, FireShape, RoscaTop } from '../data/schema';
 
 export type { SpotService };
 
@@ -181,8 +181,42 @@ export type GrapeMoment = 'awake' | 'up' | 'year' | 'done' | 'open';
 /** What is heard there: a bell, a bite, the moon mumbles, wakes up and comes loose; a rocket leaves, opens, crackles, or rains gold. */
 export type GrapeSound = 'bell' | 'munch' | 'mumble' | 'wake' | 'loose' | 'launch' | 'burst' | 'crackle' | 'willow';
 
+/** Somebody at the table: a friend of the islands, or an animal of the family. */
+export type RoscaGuest = { npc: NpcId } | { look: AvatarSpec; outfit: EquippedOutfit };
+/**
+ * What the party of the Rosca de Reyes shows next ('reyes', in 'spotgame' mode). The screen owns the asking and the counting;
+ * the world has the long table, the ring of bread, the knife and everybody round it. Whatever is counted round the ring (places
+ * for toppings, marks where it can be cut) begins at the far side with 0 and goes clockwise, `of` of them all round. Once it is
+ * cut, piece `n` goes from the n-th cut to the next one, clockwise (the cuts counted round the ring, not in the order they were
+ * made). Seat 0 is the player, seat `n` is `who[n − 1]`: friends stand along the far side and both ends, the near side is open.
+ *   dough    raw dough on its tray, with the toppings it already has (one entry for each place)
+ *   top      a topping falls on place `at`, or the one that is there hops off (null)
+ *   hide     `dolls` little porcelain dolls hop into the dough and it spins, so that nobody can tell where they are ('hidden')
+ *   bake     it goes into the oven, grows and turns golden ('baked')
+ *   bread    at once, without any show: baked, with these toppings and cuts (numbers of `of`)
+ *   marks    where it can be cut: `of` little sugar marks all round (0 = none); those in `glow` shine
+ *   cut      the knife falls on mark `at`. `ok`: the bread opens there ('cut'); if not, it wobbles and closes again ('healed')
+ *   guests   everybody at the table besides the player: the new ones come walking and sit down ('seated')
+ *   choose   the pieces can be chosen: they breathe under the finger
+ *   mine     piece `piece` hops onto the player's plate, and one onto everybody else's ('served')
+ *   turn     it is their turn, and nothing happens yet: the camera goes to them (the player's own bite waits for a finger)
+ *   bite     whoever sits at `seat` bites. `doll`: which one was inside (0, 1, 2), it pops out and shines; null = only bread ('bitten')
+ *   party    confetti, everybody jumps
+ *   idle     nothing happens
+ * A finger on the picture tells what it touched with `reyesTouch`, always and at once: the screen decides what it means.
+ */
+export type RoscaCue =
+  | { op: 'dough'; tops: (RoscaTop | null)[] } | { op: 'top'; at: number; top: RoscaTop | null } | { op: 'hide'; dolls: number } | { op: 'bake' }
+  | { op: 'bread'; tops: (RoscaTop | null)[]; cuts: number[]; of: number } | { op: 'marks'; of: number; glow?: number[] } | { op: 'cut'; at: number; of: number; ok: boolean }
+  | { op: 'guests'; who: RoscaGuest[] } | { op: 'choose' } | { op: 'mine'; piece: number } | { op: 'turn'; seat: number } | { op: 'bite'; seat: number; doll: number | null } | { op: 'party' } | { op: 'idle' };
+export type RoscaMoment = 'hidden' | 'baked' | 'cut' | 'healed' | 'seated' | 'served' | 'bitten';
+/** What a finger touched: a place for toppings (while it is dough), a mark, a piece (once it is cut and before it is served), or somebody at the table. */
+export interface RoscaTouch { what: 'place' | 'mark' | 'piece' | 'seat'; at: number }
+/** What is heard there: a topping lands or hops off, a doll hops in, the ring spins, the oven door, its bell, the knife, the bread opens, a wrong cut, a step, a piece lands on a plate, a bite, a doll, everybody. */
+export type RoscaSound = 'land' | 'off' | 'doll' | 'spin' | 'oven' | 'ding' | 'knife' | 'crack' | 'no' | 'step' | 'plate' | 'bite' | 'found' | 'cheer';
+
 /** The games of 'spotgame' mode, by the service of their spot, and what each one is told. */
-export interface SpotCues { geodes: GeodeCue; chimes: ChimeCue; bowling: BowlCue; aguas: AguaCue; uvas: GrapeCue }
+export interface SpotCues { geodes: GeodeCue; chimes: ChimeCue; bowling: BowlCue; aguas: AguaCue; uvas: GrapeCue; reyes: RoscaCue }
 export type SpotGame = keyof SpotCues;
 /** What is heard in the alley: he rolls away, a pin is hit, the edge, the cushion, the pins land on their feet. */
 export type BowlSound = 'curl' | 'pin' | 'wall' | 'stop' | 'stand';
@@ -425,7 +459,7 @@ export type EmoteName = 'wave' | 'cheer' | 'dance' | 'sit' | 'think' | 'sad' | '
 export type CelebrateKind = 'confetti' | 'hearts' | 'sparkle' | 'levelup' | 'stars';
 
 /** 'party' is a rosette: somebody finished their whole day (shown over a sibling's casita). 'story' is a little lamp: El secreto del Faro goes on here. */
-export type MarkerKind = 'study' | 'island' | 'life' | 'mail' | 'gift' | 'new' | 'party' | 'story';
+export type MarkerKind = 'study' | 'island' | 'life' | 'mail' | 'gift' | 'new' | 'party' | 'story' | 'english';
 
 
 /**
@@ -572,6 +606,10 @@ export interface WorldEvents {
    *  (`at` −1 … 1), and how strong (`hard` 0 … 1; for a bell, how many of the twelve lamps are lit). */
   uvasAt: GrapeMoment;
   uvasSound: { what: GrapeSound; at: number; hard: number };
+  /** 'spotgame' at the Rosca de Reyes: a cue is over, what a finger touched, and what is heard (`at` −1 left … 1 right, `hard` 0 … 1). */
+  reyesAt: RoscaMoment;
+  reyesTouch: RoscaTouch;
+  reyesSound: { what: RoscaSound; at: number; hard: number };
   /** 'gift' mode: the present (or the open box) was tapped; what a cue started is over; and what is heard. */
   giftTouch: void;
   giftMoment: GiftMoment;
@@ -583,6 +621,7 @@ export interface WorldEvents {
   /** 'bee' mode: what was touched (told at once, when the finger comes down); what a cue started is over; and what is heard. */
   beeTap: BeeTap;
   beeMoment: BeeMoment;
+  chatMoment: ChatMoment;
   beeSound: { what: BeeNoise; /** From the left or the right, −1 … 1. */ at: number; step: number; of: number };
   /** The garden is on the screen (sent each time it opens; the first time it has to be built). */
   beeReady: void;
@@ -632,6 +671,25 @@ export type BeeMoment = 'open' | 'spelled' | 'poured' | 'full';
 export type BeeTap = { what: 'petal'; petal: number } | { what: 'thing' | 'host' | 'abece' };
 /** Names of `audio.bee` (src/audio/sfxBee.ts). */
 export type BeeNoise = 'fly' | 'pluck' | 'place' | 'no' | 'hint' | 'up' | 'word' | 'loop' | 'drip' | 'lid' | 'shelf' | 'curtain';
+
+// ───────────── Pláticas en inglés (src/engine/world/chat.ts, src/data/chats, src/ui/screens/Chat.tsx) ─────────────
+
+/**
+ * A chat in English happens in 'dialogue' mode with that friend. The screen owns the words, the questions and the order;
+ * the world only shows, so any cue is safe at any moment and a new one ends the one before:
+ *   feel   `who` shows once how they feel (talk, wave, laugh…)
+ *   act    the player's character does what was chosen, over and over, until another cue comes
+ *   give   the thing appears in the player's hands and flies in an arc to the friend's → 'given' when it is there (about
+ *          0.9 s). `ok`: the friend is glad and puts it away. Not `ok`: the friend shakes the head and it flies back and
+ *          is gone → 'back' (about 1.6 s after 'given')
+ *   rest   both stand as usual
+ */
+export type ChatCue =
+  | { op: 'feel'; who: 'friend' | 'you'; feel: ChatFeel }
+  | { op: 'act'; act: ChatAct }
+  | { op: 'give'; thing: ChatThing; ok: boolean }
+  | { op: 'rest' };
+export type ChatMoment = 'given' | 'back';
 
 // ───────────── Modo foto (src/engine/world/photo.ts) ─────────────
 
@@ -734,7 +792,7 @@ export type ThumbRequest =
   | { kind: 'item'; item: ItemId; size?: number }
   | { kind: 'avatar'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: 'bust' | 'full' }
   /** Somebody at the best moment of a pose of the Modo foto, whole; or, with `mood`, their head with that face. */
-  | { kind: 'posing'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: PhotoPose; mood?: Exclude<PhotoFace, 'auto'> }
+  | { kind: 'posing'; avatar: CritterLook; outfit?: EquippedOutfit; size?: number; pose?: PhotoPose | ChatAct; mood?: Exclude<PhotoFace, 'auto'> }
   | { kind: 'npc'; npc: NpcId; size?: number }
   | { kind: 'pet'; pet: PetLook; size?: number }
   /** A story's book, closed, its cover to the front. */
@@ -742,7 +800,8 @@ export type ThumbRequest =
   /** Any model by its id (the notebook of secrets, portraits of who speaks in one). */
   | { kind: 'model'; model: string; size?: number }
   /** A thing, an animal or somebody of the lessons, by its name (src/data/lessonThings.ts) or a friend's id. */
-  | { kind: 'thing'; is: string; size?: number }
+  /** `n` of them together (1 – 5), painted in a colour (a chat in English asks for "two red apples"). */
+  | { kind: 'thing'; is: string; size?: number; n?: number; color?: ChatColor }
   /** A whole 3D scene of a lesson, 16 : 10 (`you`: the player's own character, when the scene has it). */
   | { kind: 'picture'; spec: PictureSpec; you?: { avatar: AvatarSpec; outfit?: EquippedOutfit } }
   /** A cart of the Carrera de Planetitas, empty. */
@@ -795,7 +854,11 @@ export interface PictureInfo {
   limit: number;
 }
 
-export interface ViewInsets { top: number; right: number; bottom: number; left: number }
+export interface ViewInsets {
+  top: number; right: number; bottom: number; left: number;
+  /** A conversation filmed close: the two of them fill what is free. */
+  close?: boolean;
+}
 
 export interface WorldApi {
   /** Attach to a canvas and start the render loop. Resolves when the engine is initialised. */
@@ -915,6 +978,8 @@ export interface WorldApi {
   crystalTips(): { x: number; y: number }[] | null;
   /** While the drinks stand is played: where the label of each of its four jars is on the screen (CSS px, its middle) and how wide a jar is. Null otherwise. */
   jarTags(): { x: number; y: number; w: number }[] | null;
+  /** While the Rosca de Reyes is played: where that is on the screen (CSS px; of somebody at the table, their head, `r` = how big it is). Null when it cannot be seen. */
+  roscaAt(what: RoscaTouch, of?: number): { x: number; y: number; r: number } | null;
   /** The gems the player has found: they float on the ring round the Great Crystal of Laguna Cristal. */
   setGems(gems: readonly GemId[]): void;
   /**
@@ -928,6 +993,12 @@ export interface WorldApi {
   setBee(table: BeeTable): void;
   /** 'bee' mode: the next moment (see `BeeCue`). Ignored in other modes. */
   bee(cue: BeeCue): void;
+  /** 'dialogue' mode, a chat in English: what the player and the friend do next (see `ChatCue`). Ignored in other modes. */
+  chat(cue: ChatCue): void;
+  /** While the two of them talk ('dialogue' mode): where each head is on the screen (CSS px; `r` = half of its height), so that a bubble can point at who speaks. Null otherwise. */
+  chatHeads(): Record<'friend' | 'you', { x: number; y: number; r: number }> | null;
+  /** A chat needs the two of them side by side: a friend who is far away gets the player in front (at once, nobody walks). False: not on this island. */
+  meet(id: NpcId): boolean;
   /** Modo foto: who is in the photo and how they stand. Before 'photo' mode or during it; a new pose or face is for everybody. */
   setPhoto(set: PhotoSet): void;
   /** How close: 0 = everybody small, with the place around them … 0.5 = the group fills it … 1 = the player's face. The camera eases to it. */

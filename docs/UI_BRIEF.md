@@ -278,7 +278,8 @@ Two scenarios check sizes for you (`node tools/play.mjs --port <port> --scenario
   seed (`plantSeed`) or "Compra semillas con Tito"; growing → stage and Regar (`waterPlot`) or
   "Ya la regaste hoy"; ripe → Cosechar (`harvestPlot`).
 - **Fiesta** `pinata`, `rosca` (`modal`): the piñata (`fiesta`: once a day, `hitPinata`, the
-  hits so far and the next gift) and the Rosca de Reyes (`cutRosca`, Jan 5–6).
+  hits so far and the next gift) and the little table that says when the Rosca de
+  Reyes comes (from Jan 5 on its place is taken by the game `reyes`).
 
 ### Zona de papás: screen `Parent` (+ `src/ui/screens/parent/*`)
 

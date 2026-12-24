@@ -124,6 +124,9 @@ ever kept out by a tab left open somewhere.
 - Las doce uvas (Isla Shimu, Dec 31 – Jan 6), the same mode: `spotGame('uvas', cue)` (every cue in `GrapeCue`, src/engine/api.ts) tells `uvasAt` ('awake', 'up', 'year', 'done' of midnight; 'open' of a wish) and `uvasSound {what, at, hard}`, which the
   screen `uvas` hands to `audio.uvas(what, {at, hard})`. The screen asks (`grapeRound`), is told once (`eatGrapes`, `makeWishes`) and in the sky covers only its buttons: every other touch is the world's rocket. No event is waited for longer than `WAIT` (Grapes.tsx).
   Selector `grapes()`. The bridge shows `uvas_table` and `uvas_moon` only in those days and changes `uvas` for `uvasFiesta` when the year begins. `FireArt` draws the points of `firePoints` on buttons and cards.
+- La Rosca de Reyes (Isla Shimu, Jan 5 – Jan 10), the same mode: `spotGame('reyes', cue)` (every cue in `RoscaCue`, src/engine/api.ts) tells `reyesAt`, `reyesTouch {what, at}` and `reyesSound`; `roscaAt()` = where a place, a mark, a piece or a seat is on the screen. The round is dealt once (`roscaRound`) and told once (`shareRosca`); selector `rosca()`. The bridge changes `rosca_small` for `reyes_table` in those days and gives it `tops` (16 digits, `topsCode`) and `cut` (today's was shared).
+- The sounds of the Rosca de Reyes: `reyesSound {what, at, hard}` → `audio.reyes(what, at, hard)` (src/audio/sfxReyes.ts), one recipe for each word of `RoscaSound`, all in A major like its tune, the track `reyes`; `hard` of `land` = how
+  full the ring is (it climbs sixteen notes), of `doll` = which of the three. `REYES_MOST` = how many of each at once. `audio.sfx('stamp')` = the stamp of the English passport. In a track, `by` gives one section to another instrument.
 - El secreto del Faro: `setStory(show)` says what the story has on this island (`lamp`, the colours home; `along`, who floats
   beside the player; `waits`, who stands at a place; `things` to pick up; `flees`, Bruma's points; `trail`, where the dots
   lead; `over`), and `story(cue)` plays a scene in `story` mode (`open`, `say`, `cue`, `close`). Events: `storyPick {id}`,
@@ -183,6 +186,9 @@ ever kept out by a tab left open somewhere.
   The spelling is in the screen (`src/ui/screens/Abeja.tsx`, parts in `src/ui/screens/abeja/`), never behind the drawing: right letters wait in a line for the bee. It deals (`dealBee`) and tells core once, at the last letter
   (`winBee`); selector `bee()`. In, out and the change of light go behind the clouds (`abeja/enter.ts`); while they are closed nobody leaves. `ui.tune` is the track a screen asks for instead of its own (the contest's); whoever sets it clears it.
   Checks: `tools/scenarios/abeja.mjs` (`LEVEL=<n>`, `CONTEST=1`, `FAST=1`) plays it, `abeja-firme.mjs` with `--stub` tries to break it. `__shimu.dev.bee(level)` opens it.
+- Pláticas en inglés (GAME_DESIGN has the rules): `dialogue` mode with that friend, and `chat(cue)` for what the two do (`ChatCue`, src/engine/api.ts: `feel`, `act`, `give`, `rest`; a new cue ends the one before). Event `chatMoment` (`given`, `back`);
+  the drawing is `src/engine/world/chat.ts`, the words and the order are the screen's. Screens `chat` (`{npc, id?}`, tells core once, at the end: `finishChat`) and `passport` (`{npc?, stamp?}`). Selectors `chats()` and `friendChat()`; marker `'english'`,
+  the last one the bridge adds. `keepChats` goes around every action of the active player (`mine` in game.ts), so today's two do not change in the day; it writes only when one would. `await __shimu.dev.chat(id)` opens one, locked or not.
 - A celebration card stops the fingers on the world only while it can be on screen: under the screens of `holdsMoments` (`src/ui/hud/Moments.tsx`), and when it is a sibling's, it waits and the world goes on listening.
 - Biblioteca Mágica: `setLibrary(show)` says which stories fly and what the hall shows (`LibraryShow`:
   the shelf, one book picked, a story open at a page), and the world answers with `libraryReady` (the hall is built)
@@ -356,6 +362,7 @@ window.__shimu = {
       walkTo(friend): Promise<boolean>, find(),   // walk up to a hidden friend · press the button
       show(place | null, friend?),     // one friend at one place, without a game (to look at it)
     },
+    chat(id?): Promise<boolean>,       // Pláticas en inglés: that chat now, on its friend's island (its lessons count as begun)
     maps: { start(level?), hunt(), walkTo(x, z) },   // Mapas del tesoro: open the map of a level · where its X is · walk there
   },
   cloud: {                             // the family-cloud client (src/app/cloud.ts)

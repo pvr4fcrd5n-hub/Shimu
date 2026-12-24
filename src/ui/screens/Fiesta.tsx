@@ -9,21 +9,18 @@
  *   season   the hits so far on a little track with gift marks, and how many hits to the next gift
  *   off      out of season → "La piñata vuelve el 16 de diciembre."
  *
- * Rosca de Reyes (`rosca`, modal): Jan 5–6, once (`cutRosca`).
- *   ready    the rosca on its plate, "Partir la rosca"
- *   cut      a slice slides out and the Corona de Reyes rises with rays → "Ponérmela" (`equip`)
- *   done     already cut → the crown and "¡Feliz Día de Reyes!"; off season → when it comes.
+ * Rosca de Reyes (`rosca`, modal): the little table that waits by the plaza until Jan 5, when the long one is laid across from the shops
+ * (Reyes.tsx). It only says when that is.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../core/config';
 import { fiesta } from '../../core/selectors';
 import type { ItemId } from '../../core/types';
-import { inSeason } from '../../core/util/time';
 import { defineScreen, type ScreenComponentProps } from '../app/screens';
 import { useApp, useProfile, useProfileId, useSave } from '../app/context';
 import { Button, Chip, Icon, Panel, confetti, cx, prefersReducedMotion, rewardBurst } from '../kit';
 import { PinataArt, RoscaArt } from './fiesta/FiestaArt';
-import { ItemPic, useOnce } from './shop/parts';
+import { ItemPic } from './shop/parts';
 import './Fiesta.css';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -250,94 +247,24 @@ function SeasonTrack({ hits, next }: { hits: number; next: number | null }) {
 // ───────────── Rosca de Reyes ─────────────
 
 function RoscaScreen({ close }: ScreenComponentProps<'rosca'>) {
-  const app = useApp();
-  const pid = useProfileId();
-  const info = useSave((s, env) => (pid ? { ...fiesta(s, env, pid), window: inSeason(env.day, CONFIG.fiesta.rosca) } : null), [pid]);
-  const [got, setGot] = useState<ItemId | null>(null);
-  const [shown, setShown] = useState(false);
-  const pic = useRef<HTMLDivElement>(null);
-  const later = useLater();
-  const once = useOnce();
-  const { isOn, wear } = useWear();
-  if (!info) return null;
-
-  const crown = app.game.data.reyesCrown;
-  const crownName = app.game.data.items[crown]?.name ?? 'Corona de Reyes';
-  const state: 'ready' | 'cut' | 'done' | 'off' = got ? 'cut' : info.rosca ? 'ready' : info.window ? 'done' : 'off';
-
-  const cut = once((): void => {
-    const r = app.ok(app.actions.cutRosca());
-    if (!r) return;
-    setGot(r);
-    app.audio.sfx('whoosh');
-    later(650, () => {
-      setShown(true);
-      app.audio.sfx('rare');
-      if (!prefersReducedMotion()) confetti({ origin: pic.current ?? undefined, count: 100 });
-    });
-  });
-
-  const crownBlock = (title: string) => (
-    <div class="s-fst__crown" ref={pic}>
-      <span class="s-fst__rays" aria-hidden="true" />
-      <ItemPic item={crown} size={120} tone="honey" />
-      <span class="s-fst__pieceText">
-        <small>{title}</small>
-        <b>{crownName}</b>
-      </span>
-      <span class="s-fst__act">
-        {isOn(crown)
-          ? <span class="s-fst__worn"><Icon name="check" size={22} mono />¡Te queda increíble!</span>
-          : <Button size="md" variant="primary" icon="crown" onClick={() => wear(crown)}>Ponérmela</Button>}
-      </span>
-    </div>
-  );
-
   return (
     <Panel
       title="Rosca de Reyes"
       icon="crown"
       iconTone="honey"
       onClose={close}
-      class={cx('s-fst', 's-fst--rosca', `is-${state}`)}
-      footer={
-        <div class="s-fst__foot">
-          {state === 'ready'
-            ? <Button variant="primary" icon="star" block onClick={cut}>Partir la rosca</Button>
-            : <Button variant="good" icon="check" block onClick={close} disabled={state === 'cut' && !shown}>¡Listo!</Button>}
-        </div>
-      }
+      class="s-fst s-fst--rosca"
+      footer={<div class="s-fst__foot"><Button variant="good" icon="check" block onClick={close}>¡Ahí nos vemos!</Button></div>}
     >
       <div class="s-fst__body">
-        <div class={cx('s-fst__table', (state === 'cut' || state === 'done') && 'is-cut')}>
-          <RoscaArt cut={state === 'cut' || state === 'done'} />
-          {state === 'off' && <span class="s-fst__cover" aria-hidden="true"><Icon name="calendar" size={56} /></span>}
-        </div>
-
+        <div class="s-fst__table"><RoscaArt /></div>
         <div class="s-fst__side">
-        {state === 'ready' && (
           <div class="s-fst__note">
-            <h3 class="s-fst__big">¡Llegó la Rosca de Reyes!</h3>
-            <p>Parte tu rebanada. ¿Qué sorpresa trae escondida?</p>
+            <h3 class="s-fst__big">¡Ya casi!</h3>
+            <p>Nana Coco está preparando la masa.</p>
+            <p>La Rosca llega el <b>{monthDay(CONFIG.rosca.season.from)}</b>.</p>
+            <p>¡Tú la vas a adornar!</p>
           </div>
-        )}
-        {state === 'cut' && shown && crownBlock('¡En tu rebanada salió la…')}
-        {state === 'cut' && !shown && <p class="s-fst__say">¡A ver, a ver…!</p>}
-        {state === 'done' && (
-          <>
-            <div class="s-fst__note">
-              <h3 class="s-fst__big">¡Feliz Día de Reyes!</h3>
-              <p>Ya partiste tu rosca este año.</p>
-            </div>
-            {crownBlock('Tu premio de la rosca')}
-          </>
-        )}
-        {state === 'off' && (
-          <div class="s-fst__note">
-            <h3 class="s-fst__big">Todavía no es Día de Reyes</h3>
-            <p>La Rosca de Reyes llega el <b>{monthDay(CONFIG.fiesta.rosca.from)}</b>.</p>
-          </div>
-        )}
         </div>
       </div>
     </Panel>

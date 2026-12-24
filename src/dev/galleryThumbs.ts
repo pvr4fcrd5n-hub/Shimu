@@ -5,12 +5,19 @@ import { CATALOGS } from '../data';
 import { GIFT_BOWS, GIFT_PAPERS, GIFT_RIBBONS } from '../data/gifts';
 import type { ThumbRequest } from '../engine/api';
 import { LESSON_THINGS } from '../data/lessonThings';
+import type { ChatColor } from '../data/schema';
 import { POSES } from '../engine/world/photo';
 import { Thumbs } from '../engine/world/thumbs';
 import type { CritterLook } from '../core/types';
 
 const DEFAULT_LOOK = { species: 'gatito', fur: '#E8B27A', belly: '#FFF3DE', accent: '#F59BB8', eyes: 'spark' };
 const MOODS = ['smile', 'laugh', 'wink', 'silly', 'love', 'wow', 'surprise', 'grumpy', 'sad', 'sleepy'] as const;
+
+/** `door*4`, `rock:purple`: so many of them, in that colour. */
+function thing(text: string, size: number): ThumbRequest {
+  const [rest, color] = text.split(':'), [is, n] = rest!.split('*');
+  return { kind: 'thing', is: is!, size, ...(n ? { n: Number(n) } : {}), ...(color ? { color: color as ChatColor } : {}) };
+}
 
 export async function thumbsPage(q: URLSearchParams): Promise<void> {
   const size = Number(q.get('size') ?? 96), slot = q.get('slot');
@@ -22,7 +29,7 @@ export async function thumbsPage(q: URLSearchParams): Promise<void> {
     return [...POSES.map((pose): [string, ThumbRequest] => [pose, { kind: 'posing', avatar, outfit, pose, size }]), ...MOODS.map((mood): [string, ThumbRequest] => [mood, { kind: 'posing', avatar, outfit, mood, size }])];
   });
   const models = q.get('models')?.split(',');
-  const jobs: [string, ThumbRequest][] = posing ? posing : models ? models.map(m => [m, m.startsWith('=') ? { kind: 'thing', is: m.slice(1), size } : { kind: 'model', model: m, size }]) : names ? names.map(is => [is, { kind: 'thing', is, size }]) : q.has('gifts')
+  const jobs: [string, ThumbRequest][] = posing ? posing : models ? models.map(m => [m, m.startsWith('=') ? thing(m.slice(1), size) : { kind: 'model', model: m, size }]) : names ? names.map(is => [is, { kind: 'thing', is, size }]) : q.has('gifts')
     ? [...GIFT_PAPERS.map((p): [string, ThumbRequest] => [p.id, { kind: 'gift', part: 'paper', look: { paper: p.id, ribbon: 'rosa', bow: 'mono' }, size }]), ...GIFT_RIBBONS.map((r): [string, ThumbRequest] => [r.id, { kind: 'gift', part: 'ribbon', look: { paper: 'mar', ribbon: r.id, bow: 'mono' }, size }]),
       ...GIFT_BOWS.map((b): [string, ThumbRequest] => [b.id, { kind: 'gift', part: 'bow', look: { paper: 'mar', ribbon: 'cereza', bow: b.id }, size }]), ...GIFT_PAPERS.map((p, i): [string, ThumbRequest] => [p.id + ' +', { kind: 'gift', part: 'present', look: { paper: p.id, ribbon: GIFT_RIBBONS[(i + 2) % GIFT_RIBBONS.length]!.id, bow: GIFT_BOWS[i % 3]!.id }, size }])]
     : ids.map(id => [id, { kind: 'item', item: id, size }]);

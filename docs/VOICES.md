@@ -62,6 +62,24 @@ npm test && npm run build && node tools/check-offline.mjs
   name, so every device fetches them again. For one line: `pack --only farolito:3`. To take a line out, delete its
   entry in `index.json` and its file.
 - `tools/voces/free_voice.py` is a free local PLACEHOLDER to try all this without a studio. Never put it online.
+
+### The chats: recorded here, for nothing
+
+What the friends say in their chats in English (`from` = `platica:…`) never changes, and it is what is being learned: it has
+to sound well on every device, at once, also where nobody downloaded the natural voice. So those lines are made with that
+same voice, each friend with the voice and the tone of `WHO_ENGLISH`, by a tool that runs on this computer:
+
+```
+node tools/voces/collect.mjs --out work/lines.json
+node tools/voces/pack.mjs --lines work/lines.json --out work --only platica --missing --max 3200      # (or --only platica:tito-2)
+python tools/voces/natural_voice.py --model <model folder> --voices <voices folder> work/batch-*.json   # → work/batch-NN.wav
+VOCES_MODEL=base node tools/voces/cut.mjs work/batch-*.json                                             # → public/voces
+```
+
+(the folders are those of `pack.mjs` of the natural voice, below; a python with `phonon-tts`.) A line in doubt: `--take 2` makes it
+again, a little different. Give `--skip platica` to `pack` when the lines are for a studio. Lines with the player's name are recorded
+without it ("Hello! Look at my robot!"); where the natural voice lives on the device it says them whole, with the name, in the
+same voice (`betterWhole` in `src/audio/voices.ts`). A test fails if a chat has a line without its recording.
 - In a real browser: `node tools/play.mjs --port 5173 --stub --preset tablet --scenario tools/scenarios/voces.mjs --out shots`
   (needs the recordings of `farolito` and `film_gota`).
 
@@ -69,7 +87,7 @@ npm test && npm run build && node tools/check-offline.mjs
 
 A small neural voice (Phonon) that runs on the device and reads whatever has no recording: lessons, the tasks a parent
 types, letters, lines with a name. Nothing has to be recorded when a task or a lesson is added. A parent downloads it
-once per device (Zona de papás → Opciones → "Voz natural", 84 MB); from then on it works without a connection, and
+once per device (Zona de papás → Opciones → "Voz natural", 86 MB); from then on it works without a connection, and
 nothing that is read leaves the device. A device without the download is exactly as before: no request, no memory.
 
 - `src/audio/natural.ts`: when it is used, what it makes first, starting and freeing it. `naturalLine.ts`: a line in
@@ -84,7 +102,12 @@ nothing that is read leaves the device. A device without the download is exactly
   `naturalLine.ts`; a new one goes there, with a line in `tests/audio/natural.test.ts`). A line whose words do not add up
   after that is left to the device.
 - Who reads: each friend has the voice nearest to their recording, and the pages of stories and films (`who: 'cuento'`)
-  have Nico (`WHO` in `natural.ts`); the rest, the voice the parent chose (Ximena at first); English, Zoey.
+  have Nico (`WHO` in `natural.ts`); the rest, the voice the parent chose (Ximena at first); English, Zoey. In their
+  chats each friend has an American voice of their own (`WHO_ENGLISH`; `you` is what the player says).
+- `'hadley*1.24'` is a voice and its **tone**: these are the voices of grown people and a hummingbird is smaller, so the
+  sound is made shorter and higher and then played slower by as much: another pitch at the same speed. From 0.88 to
+  1.24 every word is still understood (tried with a recogniser); further it starts to sound like a toy. The tones come
+  from measuring how high each friend's recordings are.
 - It loads in a quiet moment after the first screen, and is freed after a minute out of sight or when reading aloud is
   turned off. There is never a second program beside one that is starting. Its speed is measured at the start and while
   it is used: under 1.3 times real time it is left off (by the sentence in the middle, not the average: a device that
@@ -104,13 +127,14 @@ npm run build && node tools/voz/check.mjs                 # download, speak, no 
 node tools/play.mjs --port 5173 --stub --preset phone --scenario tools/scenarios/natural.mjs --out shots    # the parents' page
 ```
 
-File names carry a hash. A device that has the voice keeps the one it has until a parent touches "Descargar lo nuevo",
-which brings only the files that changed. A new version of the package `phonon-tts` is packed the same way: its code
+File names carry a hash. A device that has the voice brings only the files that changed: by itself, in a quiet moment, when
+they only add up to 6 MB to what it has (new voices), and they speak from the next start on; anything else, when a
+parent touches "Descargar lo nuevo". A new version of the package `phonon-tts` is packed the same way: its code
 travels in `public/voz` with the model, not in the build, so the two always match.
 
 **Licences** (`public/voz/LICENSE.md`): the model is CC BY-NC 4.0 (Gradium; built on Kyutai's Pocket TTS and Mimi): it asks
 for the credit, which the parents' page shows ("Voz: Phonon, de Gradium"), and it may not be used to make money. The
-voices are Apache-2.0 and the program MIT or Apache-2.0.
+voices are Apache-2.0 and the program MIT or Apache-2.0. The recordings of the chats were made with it: the same applies to them.
 
 ## A new thing that speaks
 

@@ -4,7 +4,7 @@ import { Geo, type Paint, type Part, type V3 } from '../../kit/geo';
 import { colorP } from '../props/common';
 import { defineModels, type Model, type Params } from '../types';
 import {
-  CREAM, G, GOLD, Gf, INK, PI, TAU, WHITE, WOOD, blob, cord, drop, egg, gloss, grip, hi, lo, loft, metal, mix, pillow, poly, rbox, rr, sized, skin, slab, stand, type P2,
+  CREAM, G, GOLD, Gf, INK, PI, TAU, WHITE, WOOD, band, blob, cord, drop, egg, gloss, grip, hi, lo, loft, metal, mix, pillow, poly, rbox, rr, sized, skin, slab, stand, type P2,
 } from './cosas_parts';
 
 const main = (p: Params, d: string): string => colorP(p, 'c0', d);
@@ -128,6 +128,53 @@ function gloves(p: Params): Model {
   s.merge(one(1), { at: [-0.165, 0.008, 0], rot: [-0.05, 0.1, 0.1] });
   s.merge(one(-1), { at: [0.165, 0.008, 0], rot: [-0.05, -0.1, -0.1] });
   return { soft: drop(s)[0] };
+}
+
+/** A long knitted scarf round a neck that is not there: two turns, a knot, and two tails with stripes and a fringe. */
+function scarf(p: Params): Model {
+  const c = main(p, '#EF6F6C'), trim = colorP(p, 'c1', '#FFF1D2'), s = new Geo();
+  // each turn hangs lower at the front
+  const turn = (y: number, rx: number, rz: number, r: number, drop: number): void => {
+    const path = Array.from({ length: 18 }, (_, i): V3 => { const a = (i / 18) * TAU; return [Math.sin(a) * rx, y - Math.cos(a) * drop, Math.cos(a) * rz]; });
+    cord(s, path, r, { c: Gf(c, q => (q.y - y + drop + r) / (2 * (drop + r)), 0.2, 0.2) }, 60, 14, true);
+    for (const k of [-0.34, 0.34]) cord(s, path.map(([x, h, z]): V3 => { const l = Math.hypot(x, z) || 1; return [x + (x / l) * r * 0.93, h + k * r, z + (z / l) * r * 0.93]; }), r * 0.085, { c: lo(c, 0.24) }, 60, 5, true);
+  };
+  turn(0.66, 0.168, 0.14, 0.062, 0.035); turn(0.575, 0.2, 0.17, 0.07, 0.06);
+  // a tail: flat, a little wavy, two stripes and the fringe
+  const tail = (path: V3[]): void => {
+    const cv = new THREE.CatmullRomCurve3(path.map(q => new THREE.Vector3(...q))), part = (a: number, b: number): V3[] => Array.from({ length: 6 }, (_, i): V3 => { const q = cv.getPointAt(a + ((b - a) * i) / 5); return [q.x, q.y, q.z]; });
+    band(s, part(0, 1), t => 0.12 + 0.05 * Math.min(1, t * 2.2), 0.046, [1, 0, 0.12], { c: G(c, 0.16, 0.14) }, 22);
+    for (const [a, b] of [[0.66, 0.73], [0.8, 0.87]] as const) band(s, part(a, b), 0.176, 0.054, [1, 0, 0.12], { c: G(trim, 0.08, 0.4) }, 4);
+    const e = cv.getPointAt(1);
+    for (let i = -3; i <= 3; i++) cord(s, [[e.x + i * 0.0235, e.y + 0.012, e.z + i * 0.003], [e.x + i * 0.0255, e.y - 0.035, e.z + 0.006], [e.x + i * 0.029, e.y - 0.075 - (i % 2 ? 0.008 : 0), e.z]], 0.0098, { c: G(i % 2 ? trim : c, 0.1, 0.2) }, 5, 7);
+  };
+  tail([[0.03, 0.5, 0.215], [0.085, 0.36, 0.255], [0.115, 0.2, 0.235], [0.1, 0.06, 0.25]]);
+  tail([[-0.02, 0.5, 0.235], [-0.075, 0.33, 0.29], [-0.11, 0.12, 0.262], [-0.085, -0.13, 0.285]]);
+  // the knot over them
+  egg(s, [0.004, 0.52, 0.243], [0.092, 0.08, 0.062], Gf(c, q => (q.y + 1) / 2, 0.14, 0.24), 18, [0.2, 0, 0.16]);
+  for (const k of [-1, 1]) cord(s, [[k * 0.03 + 0.004, 0.582, 0.272], [k * 0.05 + 0.004, 0.525, 0.302], [k * 0.026 + 0.004, 0.462, 0.29]], 0.0055, { c: lo(c, 0.24) }, 8, 5);
+  return { soft: drop(s)[0], thumb: { yaw: 0.16 } };
+}
+
+/** A pair of sandals: thick soles that lean towards who looks, straps that cross and one round the heel. */
+function sandals(p: Params): Model {
+  const c = main(p, '#E07A5F'), s = new Geo(), sole = '#B9794E', inner = '#F3CFA0';
+  const one = (k: number): Geo => {
+    const g = new Geo(), foot = (d: number): THREE.Shape => blob(([[-0.05, -0.205], [0.05, -0.205], [0.078, -0.11], [0.068, 0], [0.1, 0.115], [0.074, 0.2], [0.008, 0.226], [-0.068, 0.19], [-0.088, 0.1], [-0.06, 0]] as P2[]).map(([x, y]): P2 => { const l = Math.hypot(x, y); return [(x - (x / l) * d) * k, y - (y / l) * d]; }), 44);
+    slab(g, foot(0), 0.05, { at: [0, 0.025, 0], rot: [PI / 2, 0, 0], c: sole }, 0.016, 6, 3);
+    slab(g, foot(0.013), 0.022, { at: [0, 0.052, 0], rot: [PI / 2, 0, 0], c: inner }, 0.008, 6, 2);
+    // where the toes and the heel go
+    egg(g, [k * 0.008, 0.061, 0.125], [0.056, 0.004, 0.06], lo(inner, 0.1), 14); egg(g, [0, 0.061, -0.14], [0.038, 0.004, 0.044], lo(inner, 0.1), 14);
+    const strap = G(c, 0.16, 0.2);
+    band(g, [[-0.094, 0.038, 0.13], [-0.075, 0.09, 0.115], [0, 0.128, 0.07], [0.06, 0.1, 0.03], [0.076, 0.038, 0.016]], 0.042, 0.014, [0.42, 0, 0.9], { c: strap }, 16);
+    band(g, [[0.1, 0.038, 0.13], [0.08, 0.096, 0.115], [0, 0.138, 0.07], [-0.056, 0.104, 0.03], [-0.07, 0.038, 0.016]], 0.042, 0.014, [-0.42, 0, 0.9], { c: strap }, 16);
+    band(g, [[-0.07, 0.045, -0.03], [-0.072, 0.115, -0.1], [-0.045, 0.142, -0.178], [0, 0.146, -0.2], [0.045, 0.142, -0.178], [0.075, 0.115, -0.1], [0.073, 0.045, -0.03]], 0.034, 0.014, [0, 0.9, 0.35], { c: strap }, 22);
+    egg(g, [0, 0.146, 0.07], [0.026, 0.014, 0.026], G(GOLD, 0.16, 0.4), 14);
+    egg(g, [k * 0.08, 0.1, -0.082], [0.008, 0.017, 0.017], G(GOLD, 0.16, 0.4), 10);
+    return g;
+  };
+  s.merge(one(1), { at: [0.128, 0, 0], rot: [0, 0.14, 0] }); s.merge(one(-1), { at: [-0.128, 0, 0.012], rot: [0, -0.14, 0] });
+  return { soft: stand([0.62, 0, 0], s)[0], thumb: { yaw: 0.2 } };
 }
 
 function watch(p: Params): Model {
@@ -574,7 +621,7 @@ function rocket(p: Params): Model {
 }
 
 defineModels({
-  wo_pants: pants, wo_skirt: skirt, wo_gloves: gloves, wo_watch: watch,
+  wo_pants: pants, wo_skirt: skirt, wo_gloves: gloves, wo_scarf: scarf, wo_sandals: sandals, wo_watch: watch,
   wo_bathtub: bathtub, wo_toilet: toilet, wo_towel: towel, wo_tooth: tooth,
   wo_bone: bone, wo_cube: cube, wo_pen: sized(0.85, pen), wo_pot: pot, wo_map: sized(0.8, map), wo_web: web,
   wo_crayon: sized(0.9, crayon), wo_magnifier: magnifier,

@@ -68,12 +68,21 @@ export type FireShape =
   | 'book' | 'bike' | 'fish' | 'palette' | 'note' | 'cake' | 'paw' | 'ball' | 'house';
 /** A wish for the year that begins, one of the cards. */
 export interface GrapeWish { id: string; text: string; icon: string; fire: FireShape; task: { title: string; category: TaskCategory } }
+/** What is put on the Rosca de Reyes: a cherry, red and green strips of ate, a slice of candied orange, a fig, sugar paste (white, pink), a walnut. */
+export type RoscaTop = 'cherry' | 'red' | 'green' | 'orange' | 'fig' | 'sugar' | 'pink' | 'nut';
 export interface GrapesCatalog {
   /** January to December. */
   months: GrapeMonth[];
   wishes: GrapeWish[];
   /** The prizes: the hat of the first time, and the clock of another day. */
   hat: ItemId; clock: ItemId;
+}
+/** La Rosca de Reyes: its prizes, and what is shared. */
+export interface RoscaCatalog {
+  crown: ItemId;
+  /** The three little dolls, in the order in which they are found. */
+  dolls: ItemId[];
+  slice: ItemId; tamal: ItemId;
 }
 
 /** A set of tasks a parent adds in one tap. */
@@ -143,6 +152,10 @@ export interface Catalogs {
   fishing?: FishingSpotDef[];
   /** Las doce uvas (src/data/grapes.ts). Optional only so older fixture catalogs keep compiling. */
   grapes?: GrapesCatalog;
+  /** La Rosca de Reyes. Optional for the same reason. */
+  rosca?: RoscaCatalog;
+  /** Pláticas en inglés (src/data/chats). Optional for the same reason. */
+  chats?: ChatCatalog;
   /** Secretos: the hidden surprises, the rubber ducks and their prizes (src/data/secrets.ts). */
   secrets?: SecretCatalog;
   /**
@@ -376,4 +389,54 @@ export interface BeeLevel {
   near: string;
   /** The letters are printed faintly in the cells (only to match them). */
   ghost?: true;
+}
+
+// ───────────── Pláticas en inglés (src/data/chats, src/core/chats.ts) ─────────────
+
+/** 1 = with the base, 2 = with the words of the first book, 3 = with those of the second. */
+export type ChatLevel = 1 | 2 | 3;
+/** What somebody does while they say a line. */
+export type ChatFeel = 'talk' | 'wave' | 'cheer' | 'nod' | 'no' | 'laugh' | 'think' | 'surprise' | 'sad' | 'spin' | 'dance' | 'heart' | 'hug' | 'shy';
+/** `{you}` in a line is the player's name. */
+export interface ChatLine { en: string; es: string; feel?: ChatFeel }
+/** What the player's character can be asked to do. */
+export type ChatAct = 'jump' | 'turn' | 'dance' | 'sit' | 'lie' | 'sleep' | 'wave' | 'fly' | 'star' | 'heart' | 'hug' | 'hide' | 'hands_up' | 'think';
+/** The colours a thing can be asked in. */
+export type ChatColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'brown' | 'white' | 'black';
+/** Something that goes from hand to hand: a name of LESSON_THINGS, how many of them, and painted in a colour. */
+export interface ChatThing { is: string; n?: 1 | 2 | 3 | 4 | 5; color?: ChatColor }
+
+interface ChatChoice {
+  /** It is a good answer (there may be more than one). */
+  ok?: true;
+  /** What the friend says to it. For a wrong one: kind, funny, and why. */
+  back: ChatLine;
+}
+/** `ask` is what the friend says. Every kind has two or three options, and at least one of them is good. */
+export type ChatTurn =
+  | { kind: 'say'; ask: ChatLine; options: (ChatChoice & { en: string; es: string })[] }
+  | { kind: 'give'; ask: ChatLine; options: (ChatChoice & { thing: ChatThing })[] }
+  | { kind: 'do'; ask: ChatLine; options: (ChatChoice & { act: ChatAct })[] }
+  /** The player builds the answer: `words` in their order, `end` its last sign. `also`: other orders that are right too. */
+  | { kind: 'build'; ask: ChatLine; words: string[]; end: '.' | '?' | '!'; es: string; also?: string[][]; back: ChatLine };
+
+export interface ChatDef {
+  /** `<friend>-<level>`: saved, so it is for ever. */
+  id: string;
+  npc: NpcId;
+  level: ChatLevel;
+  /** In Spanish, up to 30 letters: what it is about. */
+  title: string;
+  /** The lessons whose words it uses ("pack/unit/skill"): it opens once each of them was begun. */
+  needs: string[];
+  hello: ChatLine;
+  turns: ChatTurn[];
+  bye: ChatLine;
+}
+
+export interface ChatCatalog {
+  /** In the order in which they open: the two of the day are the first ones without a stamp. */
+  list: ChatDef[];
+  /** The thing that comes with so many stamps. */
+  prizes: Readonly<Record<number, ItemId>>;
 }

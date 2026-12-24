@@ -442,7 +442,7 @@ describe('finds and other things', () => {
 
   it('stickers exist for the streak, the lighthouse and every friend', () => {
     // 'constelaciones': all 12 constellations of the Gran Telescopio (CONFIG.telescope.allSticker).
-    const keys = ['streak14', 'faro', 'faro_oro', 'constelaciones', 'uvas', 'fotos', ...[...npcIds].map(n => `friend:${n}`)];
+    const keys = ['streak14', 'faro', 'faro_oro', 'constelaciones', 'uvas', 'rosca', 'fotos', ...[...npcIds].map(n => `friend:${n}`)];
     expect(Object.keys(C.stickers).sort()).toEqual(keys.sort());
     for (const id of Object.values(C.stickers)) expect(itemDef(id)?.kind, id).toBe('sticker');
   });
@@ -491,7 +491,7 @@ describe('furniture (Muebles)', () => {
       if (f.rarity === 4) {
         expect(f.price, f.id).toBeUndefined();
         expect(f.minLevel, f.id).toBeUndefined();
-        expect(f.sources, f.id).toEqual([SHELVES.some(q => q.prize === f.id) ? 'friend' : f.id === 'fu_camp_faro' ? 'quest' : f.id === 'fu_moon_clock' ? 'event' : 'box']); // a shelf's prize is earned reading (or at the cinema), the story's at its end, the moon clock with the twelve grapes
+        expect(f.sources, f.id).toEqual([SHELVES.some(q => q.prize === f.id) ? 'friend' : f.id === 'fu_camp_faro' ? 'quest' : f.id === 'fu_moon_clock' || f.id.startsWith('fu_rosca_doll') ? 'event' : 'box']); // a shelf's prize is earned reading (or at the cinema), the story's at its end, the moon clock with the twelve grapes
         continue;
       }
       expect(f.price !== undefined, f.id).toBe(f.sources.includes('shop'));

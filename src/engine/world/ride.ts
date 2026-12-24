@@ -213,10 +213,33 @@ const MOVES: Record<RideId, () => Moves> = {
       trail(p, _n, at) { const q = at(rand(-0.16, 0.16), rand(0.15, 0.5), -0.5); p.one('star', Math.random() < 0.7 ? '#FFE98A' : '#FFFFFF', { x: q.x, y: q.y, z: q.z, vx: rand(-0.12, 0.12), vz: rand(-0.12, 0.12), vy: -0.05, grav: -0.75, drag: 0.6, max: rand(0.9, 1.5), size: rand(0.4, 0.75), wy: rand(-3, 3), wz: rand(-2, 2), grow: 0.1 }); },
     };
   },
+
+  ride_suitcase: () => {
+    // its wings beat on their own clock, so going faster never makes them jump
+    let beat = 0; const tag = new Spring(0, 70, 3.2);
+    return {
+      lean: 0.32, nose: 0.17,
+      move(n, out, b) {
+        const quick = Math.min(1.3, n.v);
+        beat += n.dt * (3.6 + 5.2 * quick);
+        const flap = Math.sin(beat), size = 0.32 + 0.16 * quick;
+        n.o.wingL!.rotation.set(0.2, 0.12 * Math.cos(beat) - 0.1, 0.46 + flap * size); n.o.wingR!.rotation.set(0.2, 0.1 - 0.12 * Math.cos(beat), -0.46 - flap * size);
+        n.o.prop!.rotation.z += n.dt * (5 + 15 * quick);
+        n.o.tag!.rotation.set(tag.step(0.75 * n.v + 0.1 * Math.sin(n.t * 1.7), n.dt), 0, -0.4 * n.turn + 0.06 * Math.sin(n.t * 2.3));
+        // every beat pushes it up a little
+        out.y = 0.03 * Math.sin(n.t * 1.7) - 0.028 * Math.cos(beat - 0.5) * (0.5 + 0.5 * quick);
+        out.keys.lean = b.lean! + 0.1 * n.v; out.keys.headX = -0.06 * n.v; out.keys.ears = -0.16 * n.v; out.keys.roll = 0.02 * Math.sin(n.t * 1.7);
+      },
+      trail(p, _n, at) {
+        const q = at(rand(-0.3, 0.3), rand(0.2, 0.42), -0.42), star = Math.random() < 0.45;
+        p.one(star ? 'star' : 'puff', star ? ['#FFE27A', '#FFB8D2', '#C9B4F4'][Math.floor(rand(0, 3))]! : '#FFFFFF', { x: q.x, y: q.y, z: q.z, vx: rand(-0.15, 0.15), vz: rand(-0.15, 0.15), vy: star ? 0.12 : 0.02, grav: star ? -0.5 : 0.1, drag: 1.4, max: rand(0.8, 1.2), size: star ? rand(0.75, 1.15) : rand(0.55, 0.95) });
+      },
+    };
+  },
 };
 
 /** How often each one leaves something behind (own units of way) while it moves. */
-const EVERY: Record<RideId, number> = { ride_skate: 1.5, ride_scooter: 1.4, ride_trike: 1.7, ride_donut: 0.35, ride_leaf: 0.95, ride_snail: 0.8, ride_carpet: 0.42, ride_bee: 0.6, ride_cloud: 0.62, ride_moon: 0.5 };
+const EVERY: Record<RideId, number> = { ride_suitcase: 0.5, ride_skate: 1.5, ride_scooter: 1.4, ride_trike: 1.7, ride_donut: 0.35, ride_leaf: 0.95, ride_snail: 0.8, ride_carpet: 0.42, ride_bee: 0.6, ride_cloud: 0.62, ride_moon: 0.5 };
 
 // ───────────────────────── the snail's shining path ─────────────────────────
 

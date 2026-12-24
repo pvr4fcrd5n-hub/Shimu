@@ -37,7 +37,7 @@ colours rose + mint + lemon. Layout (north at top):
   two benches, four lamp posts, flower planters. The twin's avatar and Mimi hang around here.
   Seasonal dressing (Dec 16 – Jan 6): string lights between lamp posts, a big decorated pine
   with a star, a star-shaped piñata hanging from a post arch, a little table with Rosca de
-  Reyes on Jan 5–6.
+  Reyes (from Jan 5 to Jan 10 the long table of its game, `reyes_table`).
 - **Faro de Estrellas** (north, on a hill ~1.2 high): chunky lighthouse, cream and rose
   stripes, its lamp glows brighter with the family's lifetime stars; tiny star lanterns light
   up along its path as milestones are reached. Spot service `lighthouse`.

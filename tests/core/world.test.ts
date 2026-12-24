@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  collectFind, cutRosca, harvestPlot, hitPinata, islandViews, plantSeed, plotView, shakeTree, spawnItem, spawnsToday,
+  collectFind, harvestPlot, hitPinata, islandViews, plantSeed, plotView, shakeTree, spawnItem, spawnsToday,
   travel, waterPlot,
 } from '../../src/core/world';
 import { grantReward } from '../../src/core/economy';
@@ -137,15 +137,5 @@ describe('fiesta', () => {
     expect(pieces).toEqual(['1:fiesta_0', '4:fiesta_1', '8:fiesta_2', '12:fiesta_3']);
     h.at(2027, 2, 1);
     expect(h.run((s, ctx) => hitPinata(s, ctx, h.pid()))).toEqual({ ok: false, error: 'out_of_season' });
-  });
-
-  it('rosca: only Jan 5–6, the crown once', () => {
-    const h = createHarness({ profiles: 1, now: localMs(2027, 1, 4, 10) });
-    expect(h.run((s, ctx) => cutRosca(s, ctx, h.pid()))).toEqual({ ok: false, error: 'out_of_season' });
-    h.at(2027, 1, 5, 10);
-    expect(h.run((s, ctx) => cutRosca(s, ctx, h.pid()))).toEqual({ ok: true, value: 'reyes_crown' });
-    h.at(2027, 1, 6, 10);
-    expect(h.run((s, ctx) => cutRosca(s, ctx, h.pid()))).toEqual({ ok: false, error: 'already_done' });
-    expect(prof(h).inventory.reyes_crown).toBe(1);
   });
 });

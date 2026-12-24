@@ -3,7 +3,7 @@
  *   PinataArt   a seven-point star piñata with a happy face, tassels on every point; cracks
  *               after each hit; `broken` sends the points flying and candies falling.
  *   RoscaArt    a Rosca de Reyes seen from above at an angle: golden bread ring, sugar paste
- *               and candied-fruit strips; `cut` slides a slice out.
+ *               and candied-fruit strips.
  */
 import { cx } from '../../kit';
 import './FiestaArt.css';
@@ -118,40 +118,27 @@ const RX = 160;
 const RY = 112;
 const OUT = { x: 138, y: 76 };
 const INN = { x: 66, y: 32 };
-const SLICE: [number, number] = [62, 108];
 
-function pt(rx: number, ry: number, deg: number, dy = 0): [number, number] {
+function pt(rx: number, ry: number, deg: number): [number, number] {
   const a = (deg * Math.PI) / 180;
-  return [RX + Math.cos(a) * rx, RY + dy + Math.sin(a) * ry];
-}
-
-/** Ring segment from a0 to a1 (degrees, clockwise on screen), shifted down by dy. */
-function seg(a0: number, a1: number, dy = 0): string {
-  const large = a1 - a0 > 180 ? 1 : 0;
-  const o0 = pt(OUT.x, OUT.y, a0, dy);
-  const o1 = pt(OUT.x, OUT.y, a1, dy);
-  const i1 = pt(INN.x, INN.y, a1, dy);
-  const i0 = pt(INN.x, INN.y, a0, dy);
-  const f = (p: [number, number]) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-  return `M${f(o0)} A${OUT.x} ${OUT.y} 0 ${large} 1 ${f(o1)} L${f(i1)} A${INN.x} ${INN.y} 0 ${large} 0 ${f(i0)} Z`;
+  return [RX + Math.cos(a) * rx, RY + Math.sin(a) * ry];
 }
 
 const FRUIT = [
   { a: 0, c: '#e25d5d' }, { a: 36, c: '#6cc58a' }, { a: 85, c: '#e25d5d' }, { a: 130, c: '#f5c84b' },
-  { a: 172, c: '#6cc58a' }, { a: 214, c: '#e25d5d' }, { a: 256, c: '#f5c84b' }, { a: 296, c: '#6cc58a' }, { a: 330, c: '#f5c84b' },
+  { a: 172, c: '#6cc58a' }, { a: 214, c: '#e25d5d' }, { a: 256, c: '#f5c84b' }, { a: 296, c: '#6cc58a' }, { a: 322, c: '#f5c84b' },
 ];
-const SUGAR = [14, 50, 122, 158, 196, 236, 276, 314];
+const SUGAR = [14, 50, 122, 158, 196, 236, 276, 342];
 
-function Strips({ from, to }: { from: number; to: number }) {
-  const inside = (a: number) => (from <= to ? a >= from && a <= to : a >= from || a <= to);
+function Strips() {
   const mid = { x: (OUT.x + INN.x) / 2, y: (OUT.y + INN.y) / 2 };
   return (
     <>
-      {SUGAR.filter(inside).map(a => {
+      {SUGAR.map(a => {
         const [x, y] = pt(mid.x, mid.y, a);
         return <ellipse key={`s${a}`} cx={x} cy={y} rx="22" ry="11" fill="#fff3dc" stroke="#e7c48c" stroke-width="2" transform={`rotate(${(a + 90) % 180 - 90} ${x} ${y})`} />;
       })}
-      {FRUIT.filter(f => inside(f.a)).map(f => {
+      {FRUIT.map(f => {
         const [x, y] = pt(mid.x, mid.y, f.a);
         const rot = Math.atan2(Math.cos((f.a * Math.PI) / 180) * mid.y, -Math.sin((f.a * Math.PI) / 180) * mid.x) * (180 / Math.PI) + 90;
         return <rect key={`f${f.a}`} x={x - 6} y={y - 17} width="12" height="34" rx="6" fill={f.c} stroke="#4a3b5c" stroke-width="2.5" transform={`rotate(${rot.toFixed(1)} ${x} ${y})`} />;
@@ -160,33 +147,23 @@ function Strips({ from, to }: { from: number; to: number }) {
   );
 }
 
-/** The whole ring (no seam), shifted down by dy. */
+/** The ring, shifted down by dy. */
 function ring(dy = 0): string {
   const e = (rx: number, ry: number) =>
     `M${RX - rx} ${RY + dy} A${rx} ${ry} 0 1 1 ${RX + rx} ${RY + dy} A${rx} ${ry} 0 1 1 ${RX - rx} ${RY + dy} Z`;
   return `${e(OUT.x, OUT.y)} ${e(INN.x, INN.y)}`;
 }
 
-/** cut → a slice slides toward the viewer, leaving a gap. */
-export function RoscaArt({ cut = false, class: cls }: { cut?: boolean; class?: string }) {
-  const side = cut ? seg(SLICE[1], SLICE[0] + 360, 16) : ring(16);
-  const top = cut ? seg(SLICE[1], SLICE[0] + 360) : ring();
+export function RoscaArt() {
   return (
-    <svg class={cx('s-fart s-fart--rosca', cut && 'is-cut', cls)} viewBox="0 0 320 240" aria-hidden="true">
+    <svg class="s-fart s-fart--rosca" viewBox="0 0 320 240" aria-hidden="true">
       <ellipse cx={RX} cy={RY + 30} rx="150" ry="74" fill="#4a3b5c" opacity="0.12" />
       {/* plate */}
       <ellipse cx={RX} cy={RY + 16} rx="154" ry="88" fill="#fdfbff" stroke="#c9b4f4" stroke-width="3" />
       <ellipse cx={RX} cy={RY + 16} rx="132" ry="72" fill="none" stroke="#efe9fd" stroke-width="3" />
-      <g class="s-fart__ring">
-        <path d={side} fill="#c98636" fill-rule="evenodd" stroke="#4a3b5c" stroke-width="3.5" stroke-linejoin="round" />
-        <path d={top} fill="#eaa953" fill-rule="evenodd" stroke="#4a3b5c" stroke-width="3.5" stroke-linejoin="round" />
-        <Strips from={cut ? SLICE[1] : 0} to={cut ? SLICE[0] : 360} />
-      </g>
-      <g class="s-fart__slice">
-        <path d={seg(SLICE[0], SLICE[1], 16)} fill="#c98636" stroke="#4a3b5c" stroke-width="3.5" stroke-linejoin="round" />
-        <path d={seg(SLICE[0], SLICE[1])} fill="#eaa953" stroke="#4a3b5c" stroke-width="3.5" stroke-linejoin="round" />
-        <Strips from={SLICE[0]} to={SLICE[1]} />
-      </g>
+      <path d={ring(16)} fill="#c98636" fill-rule="evenodd" stroke="#4a3b5c" stroke-width="3.5" stroke-linejoin="round" />
+      <path d={ring()} fill="#eaa953" fill-rule="evenodd" stroke="#4a3b5c" stroke-width="3.5" stroke-linejoin="round" />
+      <Strips />
     </svg>
   );
 }

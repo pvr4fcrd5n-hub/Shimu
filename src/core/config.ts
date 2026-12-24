@@ -304,14 +304,13 @@ export const CONFIG = {
     selfTasksMaxNewPerDay: 3,
   },
 
-  // ── §7 / §10 Piñata and Rosca ──
+  // ── §7 / §10 Piñata ──
   fiesta: {
     season: { from: '12-16', to: '01-06' },
     pinataPearls: 15,
     pinataCandy: 1,
     /** Piñata hit counts (per season) that pay the fiesta pieces, in order. */
     pieceHitDays: [1, 4, 8, 12] as number[],
-    rosca: { from: '01-05', to: '01-06' },
   },
 
   // ── Las doce uvas (Dec 31 – Jan 6): a grape for each month, in English; three wishes; fireworks. ──
@@ -328,6 +327,29 @@ export const CONFIG = {
     remind: { from: '02-01', pearls: 10 },
     /** Wrong grapes, or seconds without a touch, before the right one glows. */
     hint: { misses: 2, seconds: 7 },
+  },
+
+  // ── La Rosca de Reyes (Jan 5 – Jan 10): patterns, equal parts, three little dolls; tamales in February. ──
+  rosca: {
+    season: { from: '01-05', to: '01-10' },
+    /** Places for toppings round the ring. */
+    places: 16,
+    /** How long the piece that repeats in a pattern may be. */
+    unit: { min: 2, max: 5 },
+    /** Marks round the ring, and the people at the table at each step; the days take turns. */
+    plans: { halves: { of: 16, people: [2, 4, 8] as number[] }, thirds: { of: 12, people: [3, 6] as number[] } },
+    /** The first one of the year, and those of another day (once a day). */
+    first: { pearls: 40, xp: 25 }, again: { pearls: 10 },
+    /** Slices to share, with the first. */
+    slices: 2,
+    /** Sticker (key into `ctx.data.stickers`) of the first time. */
+    sticker: 'rosca',
+    /** How often a doll is found after the first round ever, and the paid days without one after which it is certain. */
+    luck: 0.5, dry: 2,
+    /** The letter with the tamales, for who shared a rosca that year. */
+    tamales: { from: '02-02', to: '02-15', qty: 4 },
+    /** Wrong cuts, or seconds without a touch, before the right marks glow. */
+    hint: { misses: 2, seconds: 9 },
   },
 
   // ── Gran Telescopio (Cumbre Estelar): the "Constelación del día". Pearls and XP, never stars. ──
@@ -1040,6 +1062,18 @@ export const CONFIG = {
       a: 'eo', b: 'dpv', c: 'ksg', d: 'btp', e: 'iao', f: 'tvs', g: 'jcq', h: 'njb', i: 'eyl', j: 'gyi', k: 'cqg', l: 'itr', m: 'nwu',
       n: 'mhu', o: 'uae', p: 'bqd', q: 'pgk', r: 'lnv', s: 'zcx', t: 'dfl', u: 'oav', v: 'buw', w: 'vmu', x: 'szk', y: 'ijv', z: 'sxc',
     } as Readonly<Record<string, string>>,
+  },
+
+  // ── Pláticas en inglés (core/chats.ts) ──
+  chats: {
+    /** Friends who wear the "Hi!" sign each day. */
+    perDay: 2,
+    /** The first time a chat is had to its end: its stamp, and this. */
+    first: { pearls: 12, xp: 10, friendship: 3 },
+    /** One of today's two, had again. */
+    again: { pearls: 3, xp: 3 },
+    /** Wrong answers in a chat, at most, for its stamp in gold ink. */
+    goldMisses: 1,
   },
 } as const;
 

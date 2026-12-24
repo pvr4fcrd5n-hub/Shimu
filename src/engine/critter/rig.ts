@@ -35,7 +35,7 @@ export const DIM = {
 export const TORSO: [number, number][] = [[0, 0.068], [0.09, 0.074], [0.16, 0.115], [0.192, 0.19], [0.19, 0.262], [0.17, 0.328], [0.14, 0.39], [0.106, 0.445], [0.08, 0.482]];
 export const TORSO_Z = 0.9;
 
-export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive' | 'no'
+export type EmoteId = EmoteName | 'pick' | 'push' | 'hop' | 'give' | 'sleep' | 'eat' | 'water' | 'bounce' | 'drive' | 'no' | 'laugh' | 'take'
   /** Modo foto: held until they are told otherwise (see PHOTO_BEST for the moment a picture is taken at). */
   | 'pSmile' | 'pWave' | 'pHeart' | 'pStar' | 'pJump' | 'pFly' | 'pHug' | 'pHugMe' | 'pLie' | 'pShy' | 'pView';
 
@@ -44,7 +44,7 @@ const EMOTES: Record<EmoteId, EmoteDef> = {
   wave: { dur: 1.7, upper: true }, cheer: { dur: 1.5 }, dance: { dur: 3.2 }, sit: { dur: 0, hold: true }, think: { dur: 2.2, upper: true },
   sad: { dur: 2.4 }, spin: { dur: 0.9 }, talk: { dur: 1.6, upper: true }, nod: { dur: 0.9, upper: true }, surprise: { dur: 0.9 },
   pick: { dur: 0.75 }, push: { dur: 0.95 }, hop: { dur: 0.45 }, give: { dur: 1.0, upper: true }, sleep: { dur: 0, hold: true }, eat: { dur: 1.3, upper: true },
-  water: { dur: 1.3 }, bounce: { dur: 0, hold: true }, drive: { dur: 0, hold: true }, no: { dur: 1.2, upper: true },
+  water: { dur: 1.3 }, bounce: { dur: 0, hold: true }, drive: { dur: 0, hold: true }, no: { dur: 1.2, upper: true }, laugh: { dur: 1.9 }, take: { dur: 1.15, upper: true },
   pSmile: { dur: 0, hold: true }, pWave: { dur: 0, hold: true }, pHeart: { dur: 0, hold: true }, pStar: { dur: 0, hold: true }, pJump: { dur: 0, hold: true }, pFly: { dur: 0, hold: true },
   pHug: { dur: 0, hold: true }, pHugMe: { dur: 0, hold: true }, pLie: { dur: 0, hold: true }, pShy: { dur: 0, hold: true }, pView: { dur: 0, hold: true },
 };
@@ -373,6 +373,9 @@ export class Critter {
     this.def = SPECIES_DEFS[look.species];
     this.rebuild();
   }
+
+  /** For a picture of what it carries on its back: its own tail is out of the way (after `setOutfit`). */
+  tuckTail(): void { const b = this.outfit.back; if (!b?.tail && !b?.onTail) this.tailPivot.visible = false; }
 
   setOutfit(parts: OutfitParts): void {
     this.outfit = parts;
@@ -879,6 +882,20 @@ export class Critter {
         const k = Math.sin(u * TAU * 2.5) * Math.sin(Math.min(1, u * 1.1) * Math.PI);
         to('headY', 0.46 * k); to('headZ', 0.05 * k); to('headX', 0.04);
         face('open', 'rest');
+        break;
+      }
+      case 'laugh': { // paws on the tummy, the head back, and all of it shaking
+        const k = clamp01(tau * 6) * clamp01((dur - tau) * 4), ha = Math.abs(Math.sin(tau * 11));
+        to('armLs', 0.95 * k); to('armRs', 0.95 * k); to('armLr', lerp(0.2, -0.3, k)); to('armRr', lerp(0.2, -0.3, k));
+        to('headX', (-0.26 + ha * 0.09) * k); to('lean', (-0.07 + ha * 0.03) * k); add('lift', ha * 0.022 * k); add('squash', (ha - 0.5) * 0.05 * k); add('ears', -0.15 * k);
+        face('happy', 'open');
+        break;
+      }
+      case 'take': { // both paws held out for what comes flying, and it is brought to the chest
+        const k = clamp01(tau * 5) * clamp01((dur - tau) * 3.2), hold = clamp01((tau - 0.35) * 4);
+        to('armLs', (1.45 - 0.35 * hold) * k); to('armRs', (1.45 - 0.35 * hold) * k); to('armLr', lerp(0.2, -0.12 - 0.12 * hold, k)); to('armRr', lerp(0.2, -0.12 - 0.12 * hold, k));
+        to('headX', 0.1 * hold * k); to('lean', 0.05 * k);
+        face('happy', hold > 0.5 ? 'open' : 'rest');
         break;
       }
       case 'surprise': {

@@ -3,7 +3,7 @@
  * Thumbnails are simple coloured SVG placeholders. Use `fire` to simulate engine events in tests.
  */
 import type { Vec2 } from '../core/types';
-import type { AguaCue, AguaMoment, AguaSound, BeeCue, BowlCue, GiftLook, GiftMoment, GrapeCue, GrapeMoment, GrapeSound, InteractTarget, RaceCue, RaceShow, RoomScene, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
+import type { AguaCue, AguaMoment, AguaSound, BeeCue, BowlCue, GiftLook, GiftMoment, GrapeCue, GrapeMoment, GrapeSound, InteractTarget, RaceCue, RaceShow, RoomScene, RoscaCue, RoscaMoment, RoscaSound, RoscaTouch, ThumbRequest, WorldApi, WorldEvents, WorldMode } from './api';
 import { canPlace, firstFreeSpot } from '../core/room';
 import { CATALOGS } from '../data';
 import { giftPaper, giftRibbon } from '../data/gifts';
@@ -144,6 +144,49 @@ export function createStubWorld(): StubWorld {
     else if (c.op === 'wish') { uvas.sky = true; rocket(0); later(760, 'open'); }
     else if (c.op === 'sky') uvas.sky = true;
   };
+  // a pretend Rosca: a ring in the middle of the picture; whatever takes its time is over a moment later
+  const rosca = { state: 'off' as 'off' | 'dough' | 'marks' | 'bread' | 'choose' | 'eat', of: 16, cuts: [] as number[], seats: 1 };
+  const roscaHeard = (what: RoscaSound, at = 0, hard = 0.6): void => fire('reyesSound', { what, at, hard });
+  /** Where something round the ring is on the screen: `k` = its share of the way round, from the far side, clockwise. */
+  const roundRing = (k: number, wide = 1): { x: number; y: number; r: number } => {
+    const R = Math.min(window.innerWidth, window.innerHeight) * 0.36 * wide, a = k * Math.PI * 2;
+    return { x: window.innerWidth / 2 + Math.sin(a) * R, y: window.innerHeight * 0.44 - Math.cos(a) * R * 0.62, r: 26 };
+  };
+  const roscaSpot = (w: RoscaTouch, of?: number): { x: number; y: number; r: number } | null => {
+    if (w.what === 'seat') return w.at < 0 || w.at >= rosca.seats ? null : roundRing((w.at - (rosca.seats - 1) / 2) / 14, 1.35);
+    if (w.what !== 'piece') return roundRing(w.at / (of ?? rosca.of));
+    const n = rosca.cuts.length, a = rosca.cuts[w.at]; if (a === undefined) return null;
+    const b = w.at + 1 < n ? rosca.cuts[w.at + 1]! : rosca.cuts[0]! + (of ?? rosca.of);
+    return roundRing((a + b) / 2 / (of ?? rosca.of));
+  };
+  const roscaCue = (c: RoscaCue): void => {
+    const later = (ms: number, what: RoscaMoment): void => { window.setTimeout(() => fire('reyesAt', what), ms); };
+    if (c.op === 'dough') { rosca.state = 'dough'; rosca.of = c.tops.length; rosca.cuts = []; }
+    else if (c.op === 'top') roscaHeard(c.top ? 'land' : 'off');
+    else if (c.op === 'hide') { for (let i = 0; i < c.dolls; i++) window.setTimeout(() => roscaHeard('doll', 0, (i + 1) / c.dolls), 80 * i); window.setTimeout(() => roscaHeard('spin'), 260); later(420, 'hidden'); }
+    else if (c.op === 'bake') { rosca.state = 'bread'; roscaHeard('oven'); window.setTimeout(() => roscaHeard('ding'), 380); later(460, 'baked'); }
+    else if (c.op === 'bread') { rosca.state = 'bread'; rosca.of = c.of; rosca.cuts = [...c.cuts].sort((a, b) => a - b); }
+    else if (c.op === 'marks') { rosca.state = c.of ? 'marks' : 'bread'; if (c.of) rosca.of = c.of; }
+    else if (c.op === 'cut') {
+      roscaHeard('knife');
+      if (c.ok) { rosca.of = c.of; rosca.cuts = [...new Set([...rosca.cuts, c.at])].sort((a, b) => a - b); }
+      window.setTimeout(() => roscaHeard(c.ok ? 'crack' : 'no'), 120); later(c.ok ? 260 : 320, c.ok ? 'cut' : 'healed');
+    } else if (c.op === 'guests') { rosca.seats = c.who.length + 1; roscaHeard('step'); later(300, 'seated'); }
+    else if (c.op === 'choose') rosca.state = 'choose';
+    else if (c.op === 'mine') { rosca.state = 'eat'; roscaHeard('plate'); later(320, 'served'); }
+    else if (c.op === 'bite') { roscaHeard('bite'); if (c.doll !== null) window.setTimeout(() => roscaHeard('found'), 160); later(260, 'bitten'); }
+    else if (c.op === 'party') roscaHeard('cheer');
+    else if (c.op === 'idle') { rosca.state = 'off'; rosca.cuts = []; rosca.seats = 1; }
+  };
+  if (typeof window !== 'undefined') window.addEventListener('pointerdown', e => {
+    if (mode !== 'spotgame' || rosca.state === 'off' || (e.target as Element | null)?.tagName !== 'CANVAS') return;
+    const seats = Array.from({ length: rosca.seats }, (_, at): RoscaTouch => ({ what: 'seat', at }));
+    const ring = rosca.state === 'eat' ? [] : rosca.state === 'choose' || rosca.state === 'bread' ? rosca.cuts.map((_, at): RoscaTouch => ({ what: 'piece', at }))
+      : Array.from({ length: rosca.of }, (_, at): RoscaTouch => ({ what: rosca.state === 'dough' ? 'place' : 'mark', at }));
+    let best: RoscaTouch | null = null, far = 60;
+    for (const t of [...ring, ...seats]) { const p = roscaSpot(t); if (!p) continue; const d = Math.hypot(p.x - e.clientX, p.y - e.clientY); if (d < far) { far = d; best = t; } }
+    if (best) fire('reyesTouch', best);
+  });
   if (typeof window !== 'undefined') window.addEventListener('pointerdown', e => { if (mode === 'spotgame' && uvas.sky && (e.target as Element | null)?.tagName === 'CANVAS') rocket((e.clientX / window.innerWidth) * 2 - 1); });
   const gift = { wrapped: false };
   return {
@@ -196,6 +239,12 @@ export function createStubWorld(): StubWorld {
       if (moment) window.setTimeout(() => fire('giftMoment', moment), 260);
     },
     setBee(table) { note('setBee ' + (table.contest ? 'contest' : 'day')); },
+    chat(cue) {
+      note('chat ' + cue.op + (cue.op === 'feel' ? ` ${cue.who} ${cue.feel}` : cue.op === 'act' ? ' ' + cue.act : cue.op === 'give' ? ` ${cue.thing.is}${cue.ok ? '' : ' (no)'}` : ''));
+      if (mode !== 'dialogue' || cue.op !== 'give') return;
+      window.setTimeout(() => fire('chatMoment', 'given'), 160);
+      if (!cue.ok) window.setTimeout(() => fire('chatMoment', 'back'), 320);
+    },
     bee(cue: BeeCue) {
       note('bee ' + cue.op + (cue.op === 'word' ? ' ' + cue.word : ''));
       if (mode !== 'bee') return;
@@ -208,9 +257,14 @@ export function createStubWorld(): StubWorld {
     spotGame(game, cue) {
       note(game + ' ' + cue.op);
       if (mode !== 'spotgame') return;
-      if (game === 'bowling') bowlCue(cue as BowlCue); else if (game === 'aguas') aguaCue(cue as AguaCue); else if (game === 'uvas') uvasCue(cue as GrapeCue);
+      if (game === 'bowling') bowlCue(cue as BowlCue); else if (game === 'aguas') aguaCue(cue as AguaCue); else if (game === 'uvas') uvasCue(cue as GrapeCue); else if (game === 'reyes') roscaCue(cue as RoscaCue);
     },
+    roscaAt: (what, of) => (mode === 'spotgame' && rosca.state !== 'off' ? roscaSpot(what, of) : null),
     crystalTips: () => null,
+    chatHeads: () => (mode !== 'dialogue' ? null : window.innerWidth < window.innerHeight
+      ? { you: { x: window.innerWidth * 0.32, y: window.innerHeight * 0.46, r: 40 }, friend: { x: window.innerWidth * 0.7, y: window.innerHeight * 0.44, r: 40 } }
+      : { you: { x: window.innerWidth * 0.16, y: window.innerHeight * 0.5, r: 40 }, friend: { x: window.innerWidth * 0.36, y: window.innerHeight * 0.48, r: 40 } }),
+    meet(id) { note('meet ' + id); return true; },
     jarTags: () => (mode === 'spotgame' ? [0, 1, 2, 3].map(i => ({ x: window.innerWidth / 2 + (i - 1.5) * 84 + (i < 2 ? -14 : 14), y: window.innerHeight * 0.46, w: 78 })) : null),
     setGems(gems) { note('setGems ' + gems.length); },
     setPotion(p) { note('setPotion ' + (p ? p.effect : 'null')); },

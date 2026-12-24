@@ -19,6 +19,7 @@ import { ConstellationArt } from './telescope/ConstellationArt';
 import { GemsSection } from './album/GemsSection';
 import { SecretsTab } from './album/SecretsTab';
 import { PhotosCount, PhotosTab } from './album/PhotosTab';
+import { PassportDoor } from './passport/Door';
 import './Album.css';
 
 type Tab = 'finds' | 'photos' | 'collections' | 'stickers' | 'secrets';
@@ -247,6 +248,7 @@ function StickersTab() {
   const count = entries.filter(e => e.owned).length;
   return (
     <div class="s-album__stickers-wrap">
+      <PassportDoor class="s-album__passport" />
       {count === 0
         ? <EmptyState icon="sparkle" title="Aún no tienes estampas" text="Se ganan con tu racha, con el Faro y con tus mejores amigos." class="s-album__st-empty" />
         : <p class="s-album__lead"><Icon name="sparkle" size={28} /><span>¡Tienes {count} de {entries.length} estampas!</span></p>}

@@ -38,6 +38,7 @@ export const SFX_NAMES = [
   ...AGUA_SFX,
   ...GIFT_SFX,
   ...VISITOR_SFX,
+  'stamp',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -453,6 +454,19 @@ const RECIPES: Record<SfxName, Recipe> = {
   // ── who crosses the sky (sfxVisitors.ts) ──
   ...VISITOR_RECIPES,
 
+  // ── the English passport ──
+  /** The rubber stamp comes down: its wood, the paper under it, and far away two happy notes. Heard many times: small, and never twice the same. */
+  stamp: (c) => {
+    const p = 0.96 + Math.random() * 0.08, [a, b] = [[76, 81], [79, 84], [74, 79]][Math.floor(Math.random() * 3)]!;
+    return Math.max(
+      softKick(c.ctx, c.out, { freq: 150 * p * c.p, time: c.t, dur: 0.12, gain: 0.3 }),
+      woodblock(c.ctx, c.out, { freq: 310 * p * c.p, time: c.t + 0.003, dur: 0.05, gain: 0.2 }),
+      noiseSweep(c.ctx, c.out, { freq: 1200 * p, to: 520, time: c.t, dur: 0.09, gain: 0.34, q: 0.8, attack: 0.006 }),
+      noiseSweep(c.ctx, c.out, { freq: 1500 * p, to: 2300, time: c.t + 0.13, dur: 0.1, gain: 0.07, q: 0.9, attack: 0.05 }),
+      n(c, marimba, a!, 0.15, 0.2, 0.09, -0.2), n(c, marimba, b!, 0.235, 0.25, 0.08, 0.2),
+    );
+  },
+
   // ── Carrera de Planetitas ── (the bolt, the bump and the pad play again and again: short and soft)
   raceCount: (c) => Math.max(n(c, marimba, 72, 0, 0.22, 0.5), n(c, woodblock, 0, 0, 0.05, 0.14)),
   raceGo: (c) => Math.max(
@@ -511,6 +525,7 @@ const LEVEL: Partial<Record<SfxName, number>> = {
   wrong: 0.85, questDone: 0.8, dayComplete: 0.8, levelUp: 0.82, rare: 0.85, unlock: 0.88, boxShake: 1.3, treeShake: 2.4, rustle: 1.9,
   ...SECRET_LEVEL, ...GEODE_LEVEL, ...BOWL_LEVEL, ...LIGHT_LEVEL, ...AGUA_LEVEL, ...GIFT_LEVEL, ...VISITOR_LEVEL,
   raceCount: 0.75, raceBolt: 0.5, racePad: 1.4, raceWrong: 1.2,
+  stamp: 1.9,
 };
 
 /** Jingles that push the music down while they play: [duck amount, extra ms]. */

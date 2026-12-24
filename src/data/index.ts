@@ -9,7 +9,7 @@ import type {
 import type { Catalogs, IslandQuestTemplate, NpcDialogue } from './schema';
 import { OUTFITS, STARTER, TEAM, FIESTA, REYES_CROWN, FRIEND_PIECES, LEVEL_GIFTS } from './items/outfits';
 import { WARDROBE } from './items/wardrobe';
-import { RIDES } from './items/rides';
+import { RIDES, WON_RIDES } from './items/rides';
 import { FINDS, FIND_COLORS, TREE_TREASURES } from './items/finds';
 import { MISC, MISC_COLORS, CANDY, STICKERS, TIENDITA } from './items/misc';
 import { FURNITURE as FURNITURE_BASE, ROOM_STYLES as ROOM_STYLES_BASE, STARTER_FURNITURE, STARTER_ROOM } from './items/furniture';
@@ -33,11 +33,13 @@ import { dyedColors, splitId } from '../core/dye';
 import { SECRET_CATALOG } from './secrets';
 import { CAMPAIGN } from './campaign/chapters';
 import { GIFTS, clothesEnglish } from './gifts';
+import { CHATS } from './chats';
 import { GRAPES } from './grapes';
+import { ROSCA_DOLLS } from './rosca';
 import { PHOTO_FRAMES } from './photo';
 
 const FURNITURE: ItemDef[] = [...FURNITURE_BASE, ...ROOM_FURNITURE], ROOM_STYLES: ItemDef[] = [...ROOM_STYLES_BASE, ...ROOM_LOOKS];
-const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...RIDES, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
+const ITEM_LIST: ItemDef[] = [...OUTFITS, ...WARDROBE, ...RIDES, ...WON_RIDES, ...FINDS, ...CONSTELLATION_ITEMS, ...MISC, ...FURNITURE, ...ROOM_STYLES, ...GARDEN_PIECES, ...GARDEN_STYLES, ...POTIONS];
 
 const ITEMS: Record<ItemId, ItemDef> = {};
 for (const item of ITEM_LIST) {
@@ -82,6 +84,8 @@ export const CATALOGS: Catalogs = {
   campaign: CAMPAIGN,
   gifts: GIFTS,
   grapes: GRAPES,
+  rosca: { crown: REYES_CROWN.id, dolls: ROSCA_DOLLS.map(d => d.item), slice: 't_rosca', tamal: 't_tamal' },
+  chats: CHATS,
   photoFrames: PHOTO_FRAMES,
 };
 

@@ -241,6 +241,16 @@ function buildMarker(kind: MarkerKind): THREE.BufferGeometry {
     g.ball(0.08, { at: [0, 0.006, z + 0.012], s: [1, 1.05, 0.7], c: { y: ['#FFC94F', '#FFF1B0'] }, glow: 0.5 }, 14);
     g.cyl(0.062, 0.072, 0.03, { at: [0, -0.076, z + 0.012], c: '#8E6BB8' }, 14);
     g.cone(0.076, 0.055, { at: [0, 0.095, z + 0.012], c: '#8E6BB8' }, 14);
+  } else if (kind === 'english') {
+    // a speech bubble that says "Hi", in the violet of the English lessons
+    const violet = '#7C6BD6', deep = '#6553C4';
+    g.box(0.31, 0.225, 0.05, { at: [0, 0.016, z + 0.004], c: { y: [deep, '#9384E6'] } }, 0.05);
+    g.extrude([[-0.075, 0.02], [0.02, 0.02], [-0.085, -0.075]], 0.044, { at: [-0.01, -0.095, z + 0.002], c: deep }, 0.006, 2);
+    const up = 0.016, front = z + 0.034, white = '#FFFFFF';
+    for (const s of [-1, 1]) g.capsule(0.0155, 0.092, { at: [-0.052 + s * 0.036, up, front], c: white }, 8);
+    g.capsule(0.0145, 0.05, { at: [-0.052, up, front], rot: [0, 0, Math.PI / 2], c: white }, 8);
+    g.capsule(0.0155, 0.046, { at: [0.052, up - 0.023, front], c: white }, 8);
+    g.ball(0.02, { at: [0.052, up + 0.05, front], c: white }, 10);
   } else g.star(0.15, 0.06, { at: [0, 0, z + 0.01], c: '#FFC94F' });
   geo = g.build();
   markerGeo.set(kind, geo);
@@ -335,6 +345,8 @@ export class Ambient {
   private flies: THREE.InstancedMesh | null = null;
   private nB = 0; private nF = 0;
   private homes: { x: number; y: number; z: number }[] = [];
+  /** Where a game is played at its table: no wings in front of its camera. */
+  hushed: { x: number; z: number; r: number } | null = null;
 
   constructor(homes: { x: number; y: number; z: number }[], butterflies: number, fireflies: boolean) {
     this.homes = homes.length ? homes : [{ x: 0, y: 1, z: 0 }];
@@ -373,11 +385,11 @@ export class Ambient {
           const y = h.y + 0.55 + Math.sin(t * 1.4 + i * 3) * 0.22 + hash01(i + 3) * 0.5;
           const dx = -Math.sin(a) * r + Math.cos(t * 0.9 + i) * 0.36, dz = Math.cos(a * 1.3) * r * 1.3;
           const yaw = Math.atan2(dx, dz);
-          const flap = Math.sin(t * 17 + i * 4) * 0.95 + 0.25;
+          const flap = Math.sin(t * 17 + i * 4) * 0.95 + 0.25, w = this.hushed, big = w ? 1.25 * Math.max(0.0001, clamp01((Math.hypot(x - w.x, z - w.z) - w.r) * 2)) : 1.25;
           for (const s of [1, -1]) {
             // wing geometry points along +x; mirror for the other side, flap around the body axis (z)
             _e.set(0, yaw, s * flap, 'YXZ');
-            _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.set(s * 1.25, 1.25, 1.25));
+            _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.set(s * big, big, big));
             this.wings.setMatrixAt(i * 2 + (s > 0 ? 0 : 1), _m);
           }
         }
