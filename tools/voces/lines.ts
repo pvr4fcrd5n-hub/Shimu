@@ -24,6 +24,7 @@ import { ABECE_SAYS, BEE_HOST, BEE_LEVELS, BEE_ROBIN, BEE_TALK, LETTER_SAY } fro
 import { CHATS } from '../../src/data/chats';
 import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
 import { PHOTO_CHEESE, PHOTO_FACES, PHOTO_FRAMES, PHOTO_LIGHTS, PHOTO_POSES, PHOTO_WORDS } from '../../src/data/photo';
+import { ROSCA_LINES } from '../../src/data/rosca';
 import { DUCKS, SAY, SECRETS, SPEAKERS, type SpeakerId } from '../../src/data/secrets';
 import { TOWN_PROJECTS } from '../../src/data/town';
 import { ISLAND_DEFS } from '../../src/data/islands';
@@ -173,6 +174,8 @@ export function collectLines(packs: ContentPack[]): { lines: VoiceLine[]; named:
   add('amigos', `${GRAPES_HOST}:uvas`, 'en', midnightEn, GRAPES_HOST);
   for (const m of GRAPE_MONTHS) { word('uvas', m.en); word('uvas', m.clueEn); }
   for (const n of Object.values(SKY_NAMES)) word('uvas', n.en);
+  // La Rosca de Reyes: Nana Coco at her table, what each friend says after a bite, and the toppings and the parts in English
+  for (const l of ROSCA_LINES) if (l.who) add('amigos', `${l.who}:rosca`, l.lang, l.text, l.who); else word('rosca', l.text);
   // La abejita que deletrea: its words and the names of the letters are the narrator's; Miss Robin cheers in English
   for (const l of BEE_LEVELS) for (const w of l.words) word('abeja', w.w);
   for (const t of Object.values(LETTER_SAY)) word('abeja:letra', t);

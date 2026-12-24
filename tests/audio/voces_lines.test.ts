@@ -25,6 +25,7 @@ import { englishNumber } from '../../src/core/geodes';
 import { AGUA_FLAVORS, AGUA_LINES } from '../../src/data/aguas';
 import { BEE_HOST, BEE_LEVELS, BEE_ROBIN, LETTER_SAY } from '../../src/data/beeWords';
 import { GRAPE_MONTHS, GRAPES_HOST, GRAPES_SAY, SKY_NAMES, WISHES } from '../../src/data/grapes';
+import { ROSCA_LINES } from '../../src/data/rosca';
 
 const packs = Object.entries(import.meta.glob<ContentPack>('../../public/content/packs/*.json', { eager: true, import: 'default' }))
   .filter(([f]) => index.packs.some(p => f.endsWith(p.file))).map(([, p]) => p);
@@ -99,6 +100,10 @@ describe('the lines to record', () => {
     expect(has('es', GRAPES_SAY.howClues, GRAPES_HOST)).toMatchObject(robin);
     expect(has('en', GRAPES_SAY.midnightEn, GRAPES_HOST)).toMatchObject(robin);
     for (const n of Object.values(SKY_NAMES)) expect(has('en', n.en), n.en).toBeTruthy();
+  });
+
+  it('la Rosca de Reyes: Nana Coco and the friends in their own voices, toppings and parts in English', () => {
+    for (const l of ROSCA_LINES) expect(has(l.lang, l.text, l.who ?? undefined), l.text).toBeTruthy();
   });
 
   it('aguas: Nana Coco and the friends in their own voices, the waters in English', () => {
